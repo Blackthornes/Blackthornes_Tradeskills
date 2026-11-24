@@ -1783,12 +1783,14 @@ local function BuildDetails(container)
     end)
     search:SetPoint("LEFT", trendPeriod, "RIGHT", 8, 0)
     search:SetWidth(Widgets.SEARCH_WIDTH)
+    widgets.searchBox = search
 
     local reagentsOnly = Widgets.CreateSwitch(toolbar, L["Only What I Craft With:"], function(checked)
         state.reagentsOnly = checked
         ShowFromTop()
     end, false)
     reagentsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
+    widgets.reagentsBox = reagentsOnly
 
     -- Only the starred items (2026-10-06). Remembered, so the tab
     -- opens on the watch list for whoever keeps one.
@@ -1799,6 +1801,7 @@ local function BuildDetails(container)
         ShowFromTop()
     end, state.favouritesOnly)
     favouritesOnly:SetPoint("LEFT", reagentsOnly, "RIGHT", 12, 0)
+    widgets.favouritesBox = favouritesOnly
 
     -- Only the items given their own price (2026-10-06).
     local mineOnly = Widgets.CreateSwitch(toolbar, L["My Prices Only:"], function(checked)
@@ -1806,6 +1809,7 @@ local function BuildDetails(container)
         ShowFromTop()
     end, false)
     mineOnly:SetPoint("LEFT", favouritesOnly, "RIGHT", 12, 0)
+    widgets.mineBox = mineOnly
 
     -- Every enchanting material, scanned or not: the Enchanting tab's
     -- materials list, which moved here (2026-10-07).
@@ -1814,6 +1818,7 @@ local function BuildDetails(container)
         ShowFromTop()
     end, false)
     enchantingOnly:SetPoint("LEFT", mineOnly, "RIGHT", 12, 0)
+    widgets.enchantingBox = enchantingOnly
 
     -- No sort menu: the headings sort (2026-10-06). The list opens
     -- by market value.
@@ -1968,6 +1973,81 @@ function PricesUI:ShowView(key, itemID)
     else
         Refresh()
     end
+end
+
+--- Every filter off and the boxes unticked with them, the search box holding
+--- `text`: what typing it by hand would do.
+local function SetFilters(text)
+    state.reagentsOnly, state.favouritesOnly = false, false
+    state.mineOnly, state.enchantingOnly = false, false
+    ns.Config:Set("pricesFavouritesOnly", false)
+    for _, key in ipairs({ "reagentsBox", "favouritesBox", "mineBox", "enchantingBox" }) do
+        local box = widgets[key]
+        if box and box.SetChecked then box:SetChecked(false) end
+    end
+    state.search = text
+    if widgets.searchBox then widgets.searchBox:SetText(text) end
+end
+
+-- A window opened only for a lookup shows just the Prices tab: its rows of
+-- tabs are put away, and the tab it was on and the tab it opens on next
+-- time are given back when it closes.
+local lookup
+
+local function EndLookup()
+    if not lookup then return end
+    local kept = lookup
+    lookup = nil
+    UI.activeTab = kept.active
+    if ns.db then ns.db.lastTab = kept.last end
+    if UI.tabStrip then UI.tabStrip:Show() end
+end
+
+--- Open the Prices tab. With "One Window:" on and Tradeskills not in it yet,
+--- the one window opens on it (TSTabs:Route). Otherwise this window is shown
+--- and the tab picked; a window that was shut opens with no row of tabs.
+local function OpenPricesTab()
+    if not (UI.tabs and UI.tabs.prices) then return false end
+    local tabs = ns.TSTabs
+    if tabs and tabs.Route and tabs:Route("prices") then return true end
+
+    local fresh = not (UI.window and UI.window:IsShown())
+    local active, last = UI.activeTab, ns.db and ns.db.lastTab
+    if fresh then UI:Show() end
+    UI:SelectTab("prices")
+
+    if fresh and UI.window and tabs and not tabs.area then
+        lookup = { active = active, last = last }
+        for _, strip in ipairs(tabs.AllStrips()) do
+            if strip then strip:Hide() end
+        end
+        if not UI.lookupHooked then
+            UI.lookupHooked = true
+            UI.window:HookScript("OnHide", EndLookup)
+        end
+    end
+    return true
+end
+
+--- Item lookup from the Sell list: the Prices tab on Details, filtered to
+--- the item as if its name had been typed in the search box, and the item
+--- picked. Other filters are cleared so nothing hides it.
+function PricesUI:ShowItem(itemID)
+    if type(itemID) ~= "number" then return false end
+
+    -- Picked first, so every redraw below fills the detail pane for it.
+    state.selected = { itemID = itemID, record = ns.Prices:Get(itemID) or {} }
+
+    if not OpenPricesTab() then
+        ns.Print(L["Could not open the Prices tab."])
+        return false
+    end
+
+    PricesUI.view = "details"
+    SetFilters(PlainName(itemID) or Util.GetItemName(itemID) or "")
+    self:ShowView("details")
+    if widgets.list then widgets.list:ScrollToTop() end
+    return true
 end
 
 --- True while the Stats view is the one showing.

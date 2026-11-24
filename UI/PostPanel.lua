@@ -97,8 +97,14 @@ local QUANTITY_WIDTH = 42
 -- room. Beside the amount box it read as "x 8", so it sits apart from it.
 local IGNORE_WIDTH = 20
 
--- Right margin, ignore, gap, button, gap, quantity box, gap before the text.
-local TEXT_INSET = 6 + IGNORE_WIDTH + 6 + POST_WIDTH + 6 + QUANTITY_WIDTH + 10
+-- The "H" button between List and the x: opens the item in the Prices tab's
+-- Details view. The drawer grows by what it takes, so names keep their room.
+local PRICES_WIDTH = 20
+-- caused the self:SetSummary(count) to appear
+-- PANEL_WIDTH = PANEL_WIDTH + PRICES_WIDTH + 6
+
+-- Right margin, ignore, gap, prices, gap, button, gap, quantity box, gap before the text.
+local TEXT_INSET = 6 + IGNORE_WIDTH + 6 + PRICES_WIDTH + 6 + POST_WIDTH + 6 + QUANTITY_WIDTH + 10
 
 -- Queue From Sell List (the owner said build it, 2026-11-23): a row Craft
 -- First keeps back shows a gold Queue button where the amount box sits (it
@@ -305,7 +311,16 @@ local function CreateRow(row)
         end
         PostPanel:ListRow(row.data, IsShiftKeyDown and IsShiftKeyDown())
     end, { width = POST_WIDTH, height = 18 })
-    row.post:SetPoint("RIGHT", -(6 + IGNORE_WIDTH + 6), 0)
+    row.post:SetPoint("RIGHT", -(6 + IGNORE_WIDTH + 6 + PRICES_WIDTH + 6), 0)
+
+    -- Item lookup: opens this item in the Prices tab's Details view.
+    row.prices = Widgets.CreateButton(row, "H", function()
+        CommitTyping(PostPanel.list)
+        if not row.data or not row.data.itemID then return end
+        local PricesUI = ns.PricesUI
+        if PricesUI and PricesUI.ShowItem then PricesUI:ShowItem(row.data.itemID) end
+    end, { width = PRICES_WIDTH, height = 18, tooltip = L["Show Price History"] })
+    row.prices:SetPoint("RIGHT", -(6 + IGNORE_WIDTH + 6), 0)
 
     -- Shift held over List: it reads List Anyway, the box shows the whole
     -- stack, and the tooltip says so (PostPanel:ShowShift).
