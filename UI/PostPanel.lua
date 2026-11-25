@@ -3020,16 +3020,29 @@ function PostPanel.CreateShoppingRow(row)
     end, { width = SEARCH_WIDTH, height = 18, primary = true, tooltip = L["Searches the auction house. Pick it and how many you need fills in."] })
     row.search:SetPoint("RIGHT", row, "RIGHT", -8, 0)
 
-    local inset = -(8 + SEARCH_WIDTH + 6)
+    -- Price history: opens this item in the Prices tab's Details view.
+    row.prices = Widgets.CreateButton(row, "H", function()
+        if not row.data or not row.data.itemID then return end
+        local PricesUI = ns.PricesUI
+        if PricesUI and PricesUI.ShowItem then PricesUI:ShowItem(row.data.itemID) end
+    end, { width = PRICES_WIDTH, height = 18, tooltip = L["Show Price History"] })
+    row.prices:SetPoint("RIGHT", row, "RIGHT", -(8 + SEARCH_WIDTH + 6), 0)
+
+    local inset = -(8 + SEARCH_WIDTH + 6 + PRICES_WIDTH + 6)
     row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -4)
     row.tagRight = inset
     row.tag:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -15)
 end
 
 function PostPanel.UpdateShoppingRow(row, line)
-    if PostPanel.UpdateGroupedRow(row, line) then return end
+    if PostPanel.UpdateGroupedRow(row, line) then
+        -- Group bars, column headings and notes carry no item.
+        row.prices:SetShown(type(line) == "table" and line.itemID ~= nil)
+        return
+    end
     ns.CraftPanel.UpdateShoppingRow(row, line)
     row.search:SetShown(PostPanel:CanSearch(line))
+    row.prices:Show()
 end
 
 --- The Queue tab's tooltip, and what a click does.
