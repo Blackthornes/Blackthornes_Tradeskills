@@ -4005,10 +4005,11 @@ L["Clear##font"] = "Klar"
 L["Colors:"] = "Farben:"
 L["Warm"] = "Warm"
 L["Darker"] = "Dunkler"
+L["Blue##colors"] = "Blau"
 L["Fold Gem:"] = "Einklappen:"
 L["Small Bar"] = "Kleine Leiste"
 L["House, Game or Clear. Clear is plain and easy to read, and it has Russian letters."] = "Haus, Spiel oder Klar. Klar ist schlicht und gut zu lesen, und es hat russische Buchstaben."
-L["Warm is the look today. Darker takes the warm tint out of the glass."] = "Warm ist das Aussehen wie bisher. Dunkler nimmt den warmen Ton aus dem Glas."
+L["Warm is the look today. Darker takes the warm tint out of the glass. Blue is the cool blue look from before."] = "Warm ist das Aussehen wie bisher. Dunkler nimmt den warmen Ton aus dem Glas. Blau ist der kühle blaue Look von früher."
 L["What a folded window turns into: the round button, or a small bar with its title."] = "Was aus einem eingeklappten Fenster wird: der runde Knopf oder eine kleine Leiste mit seinem Namen."
 
 -- Queue Sort By and Queue Done Sound (2026-11-26)
