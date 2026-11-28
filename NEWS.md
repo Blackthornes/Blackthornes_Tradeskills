@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.52.0
+
+- Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.
+
+Fixes and changes:
+- Road to 300 Alchemy no longer sends you to a trainer for Troll's Blood Elixir or Elixir of Fortitude.
+- The Undercity trainer pins sit inside Undercity.
+- The Lists window opens in front of the Tradeskills window.
+
 ## 1.51.0
 
 - The Snipe tab is faster. It shows your last scan's deals first and tells you how far along it is.
