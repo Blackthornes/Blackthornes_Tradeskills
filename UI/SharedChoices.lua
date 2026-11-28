@@ -54,7 +54,7 @@
 --   ns.SharedChoices:SetLook(kind, value)   the player picked it here
 --   ns.SharedChoices:Drawn(kind)         font or colors, as drawn now
 --   ns.SharedChoices:FontPath(house)     the font file to draw with
---   ns.SharedChoices:Recolor(colors)     Darker, put into a palette
+--   ns.SharedChoices:Recolor(colors)     Darker or Blue, put into a palette
 
 local ADDON, ns = ...
 
@@ -158,7 +158,7 @@ end
 -- Each kind's values, the first the one players had before.
 Shared.LOOKS = {
     font = { "house", "game", "clear" },
-    colors = { "warm", "darker" },
+    colors = { "warm", "darker", "blue" },
     fold = { "round", "bar" },
 }
 
@@ -182,6 +182,31 @@ Shared.DARKER = {
     glassActive = { 0.122, 0.110, 0.071 },   -- #1F1C12, gold in the dark
     well        = { 0.031, 0.031, 0.039 },   -- #08080A
 }
+
+-- Blue (a player asked, the owner said build it, 2026-11-28): the cool blue
+-- grey every addon drew before the warm look went in on 2026-11-21, read
+-- back from Theme.lua's history. Lines and grey hints turn blue too; the
+-- gold rim, buttons, yellow headings and white text stay.
+Shared.BLUE = {
+    window      = { 0.055, 0.063, 0.078 },   -- #0E1014
+    panel       = { 0.086, 0.094, 0.114 },   -- #16181D
+    header      = { 0.110, 0.122, 0.145 },   -- #1C1F25
+    row         = { 0.133, 0.145, 0.172 },   -- #22252C
+    rowAlt      = { 0.106, 0.118, 0.141 },   -- #1B1E24
+    rowHover    = { 0.180, 0.200, 0.239 },   -- #2E333D
+    glass       = { 0.067, 0.075, 0.094 },   -- #111318
+    glassAlt    = { 0.039, 0.047, 0.063 },   -- #0A0C10, the well itself
+    glassHover  = { 0.094, 0.106, 0.129 },   -- #181B21
+    glassActive = { 0.141, 0.122, 0.078 },   -- #241F14, gold in the dark
+    well        = { 0.039, 0.047, 0.063 },   -- #0A0C10
+    border      = { 0.204, 0.224, 0.263 },   -- #343943
+    borderLit   = { 0.302, 0.333, 0.388 },   -- #4D5563
+    muted       = { 0.545, 0.569, 0.608 },   -- #8B919B
+    dim         = { 0.420, 0.440, 0.482 },   -- #6B707B
+}
+
+-- Each colors pick's palette; Warm has none, it is Theme's own.
+Shared.PALETTES = { darker = Shared.DARKER, blue = Shared.BLUE }
 
 -- This addon's save, nil until it loads.
 board.lookSaves[ADDON or "?"] = function()
@@ -279,16 +304,17 @@ end
 
 Shared.recolored = setmetatable({}, { __mode = "k" })
 
---- Put Darker into `colors` (a Theme palette), once, in place, so tables
---- other files kept see it too. Returns true when it changed anything.
+--- Put Darker or Blue into `colors` (a Theme palette), once, in place, so
+--- tables other files kept see it too. Returns true when it changed anything.
 function Shared:Recolor(colors)
     if type(colors) ~= "table" or self.recolored[colors] then return false end
-    if self:Drawn("colors") ~= "darker" then
+    local palette = self.PALETTES[self:Drawn("colors")]
+    if not palette then
         -- Warm, kept for the session: nothing to do, ever.
         if self.drawn.colors then self.recolored[colors] = true end
         return false
     end
-    for key, value in pairs(self.DARKER) do
+    for key, value in pairs(palette) do
         local color = colors[key]
         if type(color) == "table" then
             color[1], color[2], color[3] = value[1], value[2], value[3]

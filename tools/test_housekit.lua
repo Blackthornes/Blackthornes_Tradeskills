@@ -243,6 +243,18 @@ local oldLocale = GetLocale
 GetLocale = function() return "zhCN" end
 assert(fresh.SharedChoices:FontPath("HOUSE") == "HOUSE", "Clear has no Chinese letters: the house font")
 GetLocale = oldLocale
+-- Blue: the cool blue grey from before the warm look, lines and hints too.
+assert(Look:SetLook("colors", "blue"), "Blue is taken")
+local blueNs = MakeNs("Blackthornes_Four")
+blueNs.db = {}
+assert(blueNs.SharedChoices:Drawn("colors") == "blue", "an addon loaded later draws Blue")
+local cool = { glass = { 0.09, 0.075, 0.055 }, border = { 0.29, 0.235, 0.141 },
+    muted = { 0.608, 0.573, 0.486 }, text = { 1, 1, 1 }, heading = { 1, 0.82, 0 }, accent = { 0.78, 0.64, 0.30 } }
+assert(blueNs.SharedChoices:Recolor(cool), "Blue goes into the palette")
+assert(cool.glass[1] == 0.067 and cool.glass[3] == 0.094, "the glass is the old blue grey")
+assert(cool.border[3] == 0.263 and cool.muted[1] == 0.545, "lines and grey hints turn blue too")
+assert(cool.text[1] == 1 and cool.heading[2] == 0.82 and cool.accent[1] == 0.78, "white text, yellow headings and gold stay")
+assert(Look:NeedsReload("colors"), "this addon drew Darker: Blue waits for /reload")
 time = oldTime
 
 -- 7. Panel gems.

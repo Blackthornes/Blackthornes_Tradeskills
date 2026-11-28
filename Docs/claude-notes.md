@@ -4345,6 +4345,17 @@ use the keys `House##font`, `Game##font`, `Clear##font`, since "Clear" is a
 button's word elsewhere. Tested in `tools/test_housekit.lua` and
 `tools/test_foldwindow.lua`. Not yet seen in game.
 
+Blue (2026-11-28): a player asked for the old blue look back, and the owner
+said build it from `Docs/mockups/blue-colors-choice.html` in the project
+files, with its words. "Colors:" now steps Warm, Darker, Blue; Warm stays
+the default. `Shared.BLUE` is the cool blue grey every addon drew before
+the warm look went in on 2026-11-21 (read from Theme.lua's history), and it
+also recolors `border`, `borderLit`, `muted` and `dim`; the gold, white
+text and yellow headings stay. `Shared.PALETTES` maps each pick to its
+palette for `Recolor`. The pick's name uses the key `Blue##colors`, since
+"Blue" is a word elsewhere. No new save key. Tested in
+`tools/test_housekit.lua`. Not yet seen in game.
+
 ## Queue Sort By and Queue Done Sound (2026-11-26)
 
 The owner said do it (ts-improve-10 mockup). The Queue tab has "Sort By:"

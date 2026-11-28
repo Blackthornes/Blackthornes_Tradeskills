@@ -4008,10 +4008,11 @@ L["Clear##font"] = "Чёткий"
 L["Colors:"] = "Цвета:"
 L["Warm"] = "Тёплые"
 L["Darker"] = "Темнее"
+L["Blue##colors"] = "Синие"
 L["Fold Gem:"] = "Сворачивание:"
 L["Small Bar"] = "Маленькая полоска"
 L["House, Game or Clear. Clear is plain and easy to read, and it has Russian letters."] = "Фирменный, Игровой или Чёткий. Чёткий простой и легко читается, и в нём есть русские буквы."
-L["Warm is the look today. Darker takes the warm tint out of the glass."] = "Тёплые: вид как раньше. Темнее убирает тёплый оттенок со стекла."
+L["Warm is the look today. Darker takes the warm tint out of the glass. Blue is the cool blue look from before."] = "Тёплые: вид как раньше. Темнее убирает тёплый оттенок со стекла. Синие: прохладный синий вид, как было раньше."
 L["What a folded window turns into: the round button, or a small bar with its title."] = "Во что сворачивается окно: в круглую кнопку или в маленькую полоску с его названием."
 
 -- Queue Sort By and Queue Done Sound (2026-11-26)
