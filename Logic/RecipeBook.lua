@@ -110,6 +110,15 @@ local FOREVER_SKILLS = {
     ["rugged armor kit"] = 225,
 }
 
+-- Recipes Classic's trainers taught but Forever teaches only from a recipe
+-- item, by English name (a player's report, 2026-11-28: Road to 300 sent
+-- an alchemist to the trainer for Troll's Blood Elixir, a drop on Forever).
+-- A trainer's own window that shows one still wins.
+local FOREVER_ITEM_ONLY = {
+    ["mighty troll's blood potion"] = true, -- Troll's Blood Elixir on Forever
+    ["elixir of fortitude"] = true,
+}
+
 -- Required skills read from recipe items' tooltips, one read per item a
 -- session (a skill can change again on a patch, so it is read again on
 -- the next login).
@@ -339,6 +348,9 @@ function RecipeBook:GetAll()
         local fixed = name and FOREVER_SKILLS[name:lower()]
         if fixed then
             record.skill = fixed
+        end
+        if name and FOREVER_ITEM_ONLY[name:lower()] then
+            record.trainerCost = nil
         end
     end
     -- What a trainer's own window showed (Logic/TrainerRecipes.lua, then

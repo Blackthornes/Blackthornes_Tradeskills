@@ -4704,3 +4704,22 @@ each time one sold, so it topped My Crafts. Now:
   numbers and shows the mark and lines. `craftableNow` itself is unchanged,
   so the queue, Queue All and the Sell list work as before. No setting.
 - Tested in `tools/test_profitcooldowns.lua`.
+
+## Drop recipes and the Apothecarium (2026-11-28)
+
+A player's report: the Alchemy road said to train Troll's Blood Elixir
+(Classic's Mighty Troll's Blood Potion, 3451) at a trainer, but Forever
+teaches it only from "Recipe: Troll's Blood Elixir", a drop; Elixir of
+Fortitude (3450) is the same. `FOREVER_ITEM_ONLY` in `Logic/RecipeBook.lua`
+(by English book name) takes the Classic trainer price away; a trainer's
+own window that shows one still wins. The book has 7 more Classic recipes
+with both a trainer price and a recipe item (Thorium Grenade and Widget,
+Truesilver Transformer, Goblin Rocket Boots, Shadoweave Mask, Enchant Boots
+- Minor Stamina, Enchant Cloak - Minor Protection); left alone until a
+player says a trainer doesn't teach one.
+
+Show Me Where led above ground: Classic keeps the Apothecarium's trainers
+and vendors on Silverpine's map (72, 9). `LearnNext.InUndercity` moves a
+place in that box onto Undercity's own map (the client's UiMapAssignment
+corners), unless the game saw the spot. Tested in
+`tools/test_dropnottrainer.lua`.
