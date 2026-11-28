@@ -1368,6 +1368,11 @@ function View:BuildWindow()
     local frame = CreateFrame("Frame", WINDOW_NAME, UIParent)
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
     frame:SetFrameStrata("HIGH")
+    -- The Tradeskills window is HIGH too and comes to the front when
+    -- clicked, so a click on its Lists button left this window behind it
+    -- (the owner, 2026-11-28). Come to the front when clicked as well, and
+    -- when opened (View:OpenWindow).
+    if frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)
@@ -1431,6 +1436,7 @@ function View:OpenWindow()
     self:Build(frame, frame, frame.top, { bottom = 49, edge = 11, footHeight = 34,
         onLeave = function() View:CloseWindow() end })
     frame:Show()
+    if frame.Raise then pcall(frame.Raise, frame) end
     if ns.Titanforged and ns.Titanforged.Opened then pcall(ns.Titanforged.Opened, ns.Titanforged, frame) end
     self:SetShown(true)
     frame.summary:SetText(self:Summary())

@@ -13,6 +13,9 @@
 --   6. Away from the auction house the Lists window shows the same lists and
 --      changes them; the drawer's Lists tab takes them back and it closes
 --      (a player's report, 2026-11-28: lists only changed at the AH).
+--   7. The Lists window opens on top of the Tradeskills window, whose Lists
+--      button opened it (the owner, 2026-11-28: it opened behind). Both are
+--      HIGH, and the main window comes to the front when clicked.
 
 local function noop() end
 
@@ -40,6 +43,9 @@ local function Stub(fields)
     frame.SetFocus = function(self) self.focused = true end
     frame.ClearFocus = function(self) self.focused = false end
     frame.HasFocus = function(self) return self.focused == true end
+    frame.SetToplevel = function(self, on) self.toplevel = on end
+    frame.raised = 0
+    frame.Raise = function(self) self.raised = self.raised + 1 end
     frame.scripts = {}
     frame.SetScript = function(self, name, fn) self.scripts[name] = fn end
     return setmetatable(frame, { __index = function(self, key)
@@ -281,6 +287,8 @@ do
     win.Hide = function(self) plainHide(self); if self.scripts.OnHide then self.scripts.OnHide(self) end end
     check("the Lists window opens and holds the lists", win:IsShown() and View:HeldBy(win)
         and View.shown and View.list.shown)
+    check("the Lists window comes to the front when clicked", win.toplevel == true)
+    check("and opens in front of the window that opened it", (win.raised or 0) >= 1)
 
     local before = #Lists:All()
     buttons["New list"].click()
@@ -296,7 +304,9 @@ do
     check("the drawer's Lists tab takes them back and the window closes",
         View:HeldBy(drawer) and not win:IsShown())
 
+    local raisedBefore = win.raised or 0
     View:OpenWindow()
+    check("opened again it comes to the front again", (win.raised or 0) > raisedBefore)
     check("opened again it holds them again", win:IsShown() and View:HeldBy(win) and View.shown)
     View:ToggleWindow()
     check("closing it puts the lists away", not win:IsShown() and not View.shown)
