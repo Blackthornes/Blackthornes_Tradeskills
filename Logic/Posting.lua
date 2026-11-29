@@ -2612,6 +2612,9 @@ end
 --   are not drawn again one by one, since the list is built again anyway.
 function Posting:NoteChecked(itemID, itemKey, quiet)
     if not itemID then return end
+    -- A question on the row was asked with the prices from before this
+    -- check: it comes down, and the next click asks with the new ones.
+    if self:AskingFor(itemID) then self:EndAsking() end
     local suffix = type(itemKey) == "table" and tonumber(itemKey.itemSuffix) or 0
     if suffix ~= 0 then
         -- That one suffix's price, kept apart: only the copy with it may be

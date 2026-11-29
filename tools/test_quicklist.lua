@@ -574,6 +574,17 @@ settings.askBeforeListing = true
 recorded[POTION] = 290
 Posting:NoteChecked(POTION)
 RowFor(POTION).post:Click()
+check("asked", RowFor(POTION).post.text, "List It")
+recorded[POTION] = 250
+Posting:NoteChecked(POTION)
+check("a newer price check takes the old question down", RowFor(POTION).post.text, "List")
+check("and nothing was listed", #posted, 0)
+
+Reset()
+settings.askBeforeListing = true
+recorded[POTION] = 290
+Posting:NoteChecked(POTION)
+RowFor(POTION).post:Click()
 ns.Scanner.isAuctionHouseOpen = false
 Posting:ForgetChecks()
 check("leaving the auction house takes the question down", Posting:AskingFor(POTION) == nil, true)
