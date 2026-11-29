@@ -54,6 +54,10 @@ local DEFAULTS = {
         -- price, so a 1c undercut only jumps the line. Saves that already
         -- hold a number keep it (ApplyDefaults fills only what is missing).
         undercutCopper = 0,
+        -- List At (2026-11-29): "cheapest" lists at the cheapest listing,
+        -- "average" at the average price from scans (or the cheapest when
+        -- that is higher). Starts on "cheapest"; never rename it.
+        listAt = "cheapest",
 
         -- What to list a craft at when nothing is competing with it: what
         -- its materials are worth, plus this much. Two cases reach it --
