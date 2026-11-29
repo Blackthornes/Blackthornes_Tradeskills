@@ -332,6 +332,14 @@ local function CreateRow(page, column, labelText, description)
     row.description = description
     row:EnableMouse(true)
     row:SetScript("OnEnter", LightRow)
+    -- A click anywhere on the row flips its switch (Widgets.CreateSwitch
+    -- joins the row it is made on), so the switch is easy to hit.
+    row.flipsSwitch = true
+    row:SetScript("OnMouseUp", function(self, button)
+        local switch = rawget(self, "rowSwitch")
+        local click = switch and button ~= "RightButton" and switch:GetScript("OnClick")
+        if click then click(switch, "LeftButton") end
+    end)
 
     if description then
         -- "muted" rather than "dim": the small print says what each setting
@@ -627,7 +635,7 @@ local function BuildBar(outer)
     end
 
     -- The house order for an option bar: search, then tick boxes.
-    widgets.describe = Widgets.CreateCheckbox(bar, L["Show Descriptions"], function(checked)
+    widgets.describe = Widgets.CreateSwitch(bar, L["Show Descriptions"], function(checked)
         ns.Config:Set("settingsDescriptions", checked)
         ShowDescriptions(checked)
     end, false)
@@ -712,7 +720,7 @@ local function Build(outer)
     local listAtRow = CreateRow(pages.pricing, 1, L["List At:"],
         L["Cheapest Listing matches the lowest price up now. Average Price lists at what it usually sells for in your scans. When others ask more, it lists at their price. Others selling for less sell first."])
 
-    widgets.listAt = Widgets.CreateDropdown(listAtRow, {
+    widgets.listAt = Widgets.CreatePickDropdown(listAtRow, {
         { text = L["Cheapest Listing"], value = "cheapest" },
         { text = L["Average Price"], value = "average" },
     }, function(value)
@@ -743,7 +751,7 @@ local function Build(outer)
     -- when a few cheap ones below it should sell first. Off unless ticked.
     local overcutRow = CreateRow(pages.pricing, 1, L["Overcutting:"], ns.Profit.OVERCUT_HELP)
 
-    widgets.overcutting = Widgets.CreateCheckbox(overcutRow, L["On"], function(checked)
+    widgets.overcutting = Widgets.CreateSwitch(overcutRow, nil, function(checked)
         Config:Set("overcutting", checked)
         UI:RefreshActiveTab()
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
@@ -766,7 +774,7 @@ local function Build(outer)
 
     local depositRow = CreateRow(pages.pricing, 1, L["Ignore Deposit:"],
         L["Leaves the deposit out of profit and selling advice."])
-    widgets.ignoreDeposit = Widgets.CreateCheckbox(depositRow, L["On"], function(checked)
+    widgets.ignoreDeposit = Widgets.CreateSwitch(depositRow, nil, function(checked)
         Config:Set("ignoreDeposit", checked)
         UI:RefreshActiveTab()
     end, false)
@@ -788,7 +796,7 @@ local function Build(outer)
     local unscannedOnRow = CreateRow(pages.pricing, 1, L["Use That Markup:"],
         L["When off, crafts nobody else sells have no price."])
 
-    widgets.priceUnscanned = Widgets.CreateCheckbox(unscannedOnRow, L["On"], function(checked)
+    widgets.priceUnscanned = Widgets.CreateSwitch(unscannedOnRow, nil, function(checked)
         Config:Set("priceUnscannedCrafts", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -797,7 +805,7 @@ local function Build(outer)
     local ownedRow = CreateRow(pages.pricing, 1, L["Charge for Own Materials:"],
         L["When off, materials you already have count as free."])
 
-    widgets.valueOwned = Widgets.CreateCheckbox(ownedRow, L["On"], function(checked)
+    widgets.valueOwned = Widgets.CreateSwitch(ownedRow, nil, function(checked)
         Config:Set("valueOwnedMaterials", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -825,7 +833,7 @@ local function Build(outer)
     local soldRow = CreateRow(pages.queue, 1, L["Restock What Sells:"],
         L["When an auction sells, another goes in the queue. Never a craft that loses money."])
 
-    widgets.restockOnSale = Widgets.CreateCheckbox(soldRow, L["On"], function(checked)
+    widgets.restockOnSale = Widgets.CreateSwitch(soldRow, nil, function(checked)
         Config:Set("restockOnSale", checked)
     end, true)
     widgets.restockOnSale:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -837,7 +845,7 @@ local function Build(outer)
     local fromSalesRow = CreateRow(pages.queue, 1, L["Stock From Sales:"],
         L["Follow Sales: at 0, Keep in Stock follows about two days of your sales. Without it, crafts with no number are never queued. Raise When Sold Out: when every copy you listed sells, Keep in Stock goes up by 1. After 3 unsold in a row it goes down by 1, never below where it started."])
 
-    widgets.stockFromSales = Widgets.CreateDropdown(fromSalesRow, {
+    widgets.stockFromSales = Widgets.CreatePickDropdown(fromSalesRow, {
         { text = L["Off"], value = "off" },
         { text = L["Follow Sales"], value = "sales" },
         { text = L["Raise When Sold Out"], value = "sellout" },
@@ -869,7 +877,7 @@ local function Build(outer)
     })
     widgets.restockAt:SetPoint("TOPLEFT", CONTROL_X, 0)
 
-    widgets.restockWhenLow = Widgets.CreateCheckbox(restockRow, L["On"], function(checked)
+    widgets.restockWhenLow = Widgets.CreateSwitch(restockRow, nil, function(checked)
         Config:Set("restockWhenLow", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -887,7 +895,7 @@ local function Build(outer)
     })
     widgets.fastSellerExtra:SetPoint("TOPLEFT", CONTROL_X, 0)
 
-    widgets.fastSellerBoost = Widgets.CreateCheckbox(extraRow, L["On"], function(checked)
+    widgets.fastSellerBoost = Widgets.CreateSwitch(extraRow, nil, function(checked)
         Config:Set("fastSellerBoost", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -897,7 +905,7 @@ local function Build(outer)
     local subCraftRow = CreateRow(pages.queue, 1, L["Queue Sub-Crafts:"],
         L["Also queues materials that are cheaper to make than buy."])
 
-    widgets.subCrafts = Widgets.CreateCheckbox(subCraftRow, L["On"], function(checked)
+    widgets.subCrafts = Widgets.CreateSwitch(subCraftRow, nil, function(checked)
         Config:Set("autoQueueSubCrafts", checked)
 
         -- Sub-crafts are only worked out when the queue changes, so unticking
@@ -910,7 +918,7 @@ local function Build(outer)
     local shareRow = CreateRow(pages.queue, 1, L["Alts Make Sub-Crafts:"],
         L["Puts a sub-craft on the alt who can make it, and the mailbox lists what to send."])
 
-    widgets.shareQueue = Widgets.CreateCheckbox(shareRow, L["On"], function(checked)
+    widgets.shareQueue = Widgets.CreateSwitch(shareRow, nil, function(checked)
         Config:Set("queueAltCrafting", checked)
         -- Who makes each sub-craft is worked out when the queue is rebuilt,
         -- and a part an alt makes is priced at its materials only while on.
@@ -926,7 +934,7 @@ local function Build(outer)
     local altCraftRow = CreateRow(pages.queue, 1, L["Suggest Other Characters:"],
         L["Points out materials an alt can make for less."])
 
-    widgets.altCrafts = Widgets.CreateCheckbox(altCraftRow, L["On"], function(checked)
+    widgets.altCrafts = Widgets.CreateSwitch(altCraftRow, nil, function(checked)
         Config:Set("suggestOtherCharacters", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -936,7 +944,7 @@ local function Build(outer)
     local hideMaxedRow = CreateRow(pages.queue, 1, L["Hide Maxed Crafts:"],
         L["Hides crafts at their limit."])
 
-    widgets.hideMaxed = Widgets.CreateCheckbox(hideMaxedRow, L["On"], function(checked)
+    widgets.hideMaxed = Widgets.CreateSwitch(hideMaxedRow, nil, function(checked)
         Config:Set("hideAtPostLimit", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -945,7 +953,7 @@ local function Build(outer)
     local onlyMineRow = CreateRow(pages.queue, 1, L["Only My Crafts:"],
         L["Shows only the crafts this character makes. Crafts for your other characters stay in the queue and show when you log in on them."])
 
-    widgets.onlyMine = Widgets.CreateCheckbox(onlyMineRow, L["On"], function(checked)
+    widgets.onlyMine = Widgets.CreateSwitch(onlyMineRow, nil, function(checked)
         Config:Set("queueOnlyMine", checked)
         UI:RefreshActiveTab()
         if ns.CraftPanel and ns.CraftPanel.OnQueueChanged then ns.CraftPanel:OnQueueChanged() end
@@ -955,7 +963,7 @@ local function Build(outer)
     local freeSpaceRow = CreateRow(pages.queue, 1, L["Free Bag Space First:"],
         L["Craft Next picks the craft that frees the most bag slots."])
 
-    widgets.freeSpaceFirst = Widgets.CreateCheckbox(freeSpaceRow, L["On"], function(checked)
+    widgets.freeSpaceFirst = Widgets.CreateSwitch(freeSpaceRow, nil, function(checked)
         Config:Set("craftFreesSpaceFirst", checked)
         UI:RefreshActiveTab()
         if ns.CraftPanel and ns.CraftPanel.UpdateCraftButton then ns.CraftPanel:UpdateCraftButton() end
@@ -965,7 +973,7 @@ local function Build(outer)
     local followRow = CreateRow(pages.queue, 1, L["Goals Follow the Queue:"],
         L["With Farmer, goals from Set Goal change with the queue."])
 
-    widgets.followGoals = Widgets.CreateCheckbox(followRow, L["On"], function(checked)
+    widgets.followGoals = Widgets.CreateSwitch(followRow, nil, function(checked)
         Config:Set("farmerGoalsFollowQueue", checked)
         if checked then ns.FarmerGoals:Follow() end
     end, true)
@@ -975,7 +983,7 @@ local function Build(outer)
     local queueMailRow = CreateRow(pages.mail, 1, L["Queue Mail:"],
         L["At the mailbox, lists what to send your alts with a button that fills in the mail."])
 
-    widgets.queueMail = Widgets.CreateCheckbox(queueMailRow, L["Show"], function(checked)
+    widgets.queueMail = Widgets.CreateSwitch(queueMailRow, nil, function(checked)
         Config:Set("queueMailPanel", checked)
         if ns.QueueMailPanel then ns.QueueMailPanel:Refresh() end
     end, true)
@@ -1010,7 +1018,7 @@ local function Build(outer)
     local guessRow = CreateRow(pages.mail, 1, L["Pick One for Me:"],
         L["When the box is empty, picks your best enchanter."])
 
-    widgets.disenchanterGuess = Widgets.CreateCheckbox(guessRow, L["On"], function(checked)
+    widgets.disenchanterGuess = Widgets.CreateSwitch(guessRow, nil, function(checked)
         Config:Set("disenchanterGuess", checked)
         if ns.QueueMailPanel then ns.QueueMailPanel:Refresh() end
         ShowPickedDisenchanter()
@@ -1020,7 +1028,7 @@ local function Build(outer)
     local disenchantQualityRow = CreateRow(pages.mail, 1, L["Mail Gear Up To:"],
         L["The best quality that goes to your disenchanter."])
 
-    widgets.disenchantQuality = Widgets.CreateDropdown(disenchantQualityRow, {
+    widgets.disenchantQuality = Widgets.CreatePickDropdown(disenchantQualityRow, {
         { text = L["Greens only"], value = 2 },
         { text = L["Greens and blues"], value = 3 },
         { text = L["Up to purples"], value = 4 },
@@ -1046,7 +1054,7 @@ local function Build(outer)
     local mailBatchRow = CreateRow(pages.mail, 1, L["Take Mail in Batches:"],
         L["A button at the mailbox takes the queue's materials, as much as fits. Never COD mail."])
 
-    widgets.mailBatch = Widgets.CreateCheckbox(mailBatchRow, L["Show"], function(checked)
+    widgets.mailBatch = Widgets.CreateSwitch(mailBatchRow, nil, function(checked)
         Config:Set("mailBatchTake", checked)
         if ns.QueueMailPanel then ns.QueueMailPanel:Refresh() end
     end, false)
@@ -1057,7 +1065,7 @@ local function Build(outer)
     local deNextRow = CreateRow(pages.queue, 1, L["Disenchant Next Button:"],
         L["A button that disenchants the next item your queue marked DE, one per click."])
 
-    widgets.deNext = Widgets.CreateCheckbox(deNextRow, L["On"], function(checked)
+    widgets.deNext = Widgets.CreateSwitch(deNextRow, nil, function(checked)
         Config:Set("queueDisenchantNext", checked)
         UI:RefreshActiveTab()
     end, false)
@@ -1067,7 +1075,7 @@ local function Build(outer)
     local sellMarkedRow = CreateRow(pages.mail, 2, L["Sell Marked Items:"],
         L["A button at vendors sells what your queue marked Vendor, up to 12 a visit."])
 
-    widgets.sellMarked = Widgets.CreateCheckbox(sellMarkedRow, L["Show"], function(checked)
+    widgets.sellMarked = Widgets.CreateSwitch(sellMarkedRow, nil, function(checked)
         Config:Set("sellMarkedButton", checked)
         if ns.SellMarked then ns.SellMarked:Update() end
     end, true)
@@ -1078,7 +1086,7 @@ local function Build(outer)
     local vendorPinsRow = CreateRow(pages.mail, 2, L["Vendor Map Pins:"],
         L["Pins vendors on your world map that sell what your queue needs for less than the auction house."])
 
-    widgets.vendorMapPins = Widgets.CreateCheckbox(vendorPinsRow, L["On"], function(checked)
+    widgets.vendorMapPins = Widgets.CreateSwitch(vendorPinsRow, nil, function(checked)
         if ns.VendorPins then ns.VendorPins:SetOn(checked) else Config:Set("vendorMapPins", checked) end
     end, false)
     widgets.vendorMapPins:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1090,7 +1098,7 @@ local function Build(outer)
     local wishlistRow = CreateRow(pages.mail, 2, L["Recipe Wishlist:"],
         L["Star recipes you want to learn. A vendor or trainer that teaches one will tell you."])
 
-    widgets.recipeWishlist = Widgets.CreateCheckbox(wishlistRow, L["On"], function(checked)
+    widgets.recipeWishlist = Widgets.CreateSwitch(wishlistRow, nil, function(checked)
         if ns.Wishlist then ns.Wishlist:SetOn(checked) else Config:Set("recipeWishlistOn", checked) end
     end, false)
     widgets.recipeWishlist:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1100,7 +1108,7 @@ local function Build(outer)
     local fillBuyRow = CreateRow(pages.auction, 1, L["Fill In Buy Amount:"],
         L["Fills the quantity box with how many the queue still needs."])
 
-    widgets.fillBuy = Widgets.CreateCheckbox(fillBuyRow, L["On"], function(checked)
+    widgets.fillBuy = Widgets.CreateSwitch(fillBuyRow, nil, function(checked)
         Config:Set("fillBuyQuantity", checked)
     end, true)
     widgets.fillBuy:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1109,7 +1117,7 @@ local function Build(outer)
     local vendorAuctionRow = CreateRow(pages.auction, 1, L["AH for Vendor Items:"],
         L["Sends you to the auction house for vendor items when they're cheaper there."])
 
-    widgets.vendorAuction = Widgets.CreateCheckbox(vendorAuctionRow, L["On"], function(checked)
+    widgets.vendorAuction = Widgets.CreateSwitch(vendorAuctionRow, nil, function(checked)
         Config:Set("vendorItemsOnAuction", checked)
         if ns.Queue and ns.Queue.Notify then ns.Queue:Notify() end
         UI:RefreshActiveTab()
@@ -1141,10 +1149,10 @@ local function Build(outer)
     end
     local vendorForX = CONTROL_X
     for quality, key in ipairs({ "White", "Green", "Blue", "Purple" }) do
-        local box = Widgets.CreateCheckbox(vendorForRow, QualityWords(quality, L[key]),
+        local box = Widgets.CreateToggleChip(vendorForRow, QualityWords(quality, L[key]),
             SaveVendorPriceFor, true)
         box:SetPoint("TOPLEFT", vendorForX, -2)
-        vendorForX = vendorForX + box:GetWidth() + 12
+        vendorForX = vendorForX + box:GetWidth() + 6
         widgets.vendorPriceFor[quality] = box
     end
 
@@ -1168,7 +1176,7 @@ local function Build(outer)
     local lossRow = CreateRow(pages.pricing, 1, L["Sell at a Loss:"],
         L["When off, losses show in red but aren't listed."])
 
-    widgets.allowLoss = Widgets.CreateCheckbox(lossRow, L["On"], function(checked)
+    widgets.allowLoss = Widgets.CreateSwitch(lossRow, nil, function(checked)
         Config:Set("allowPostingAtALoss", checked)
         UI:RefreshActiveTab()
     end, true)
@@ -1179,7 +1187,7 @@ local function Build(outer)
     local paidRow = CreateRow(pages.pricing, 1, L["Never Below What I Paid:"],
         L["Won't list a craft for less than it cost to make."])
 
-    widgets.neverBelowPaid = Widgets.CreateCheckbox(paidRow, L["On"], function(checked)
+    widgets.neverBelowPaid = Widgets.CreateSwitch(paidRow, nil, function(checked)
         Config:Set("neverBelowCraftedCost", checked)
         UI:RefreshActiveTab()
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
@@ -1191,7 +1199,7 @@ local function Build(outer)
     local minProfitPostRow = CreateRow(pages.pricing, 1, L["Post at Minimum Profit:"],
         L["When others sell for less, your crafts list at the lowest price that still makes your Minimum Profit for their profession."])
 
-    widgets.postAtMinProfit = Widgets.CreateCheckbox(minProfitPostRow, L["On"], function(checked)
+    widgets.postAtMinProfit = Widgets.CreateSwitch(minProfitPostRow, nil, function(checked)
         Config:Set("postAtMinProfit", checked)
         UI:RefreshActiveTab()
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
@@ -1203,7 +1211,7 @@ local function Build(outer)
     local sisterKeepsRow = CreateRow(pages.pricing, 1, L["Keep What Other Addons Need:"],
         L["Goal items, your upgrades and pet food stay off List all. What Butler keeps always does."])
 
-    widgets.sisterKeeps = Widgets.CreateCheckbox(sisterKeepsRow, L["On"], function(checked)
+    widgets.sisterKeeps = Widgets.CreateSwitch(sisterKeepsRow, nil, function(checked)
         Config:Set("sellHoldsSisterKeeps", checked)
         if ns.SisterKeeps then ns.SisterKeeps:Forget() end
         UI:RefreshActiveTab()
@@ -1216,7 +1224,7 @@ local function Build(outer)
     local altKeepsRow = CreateRow(pages.pricing, 1, L["Keep Upgrades for Alts:"],
         L["Gear your other characters could wear stays off List all."])
 
-    widgets.altKeeps = Widgets.CreateCheckbox(altKeepsRow, L["On"], function(checked)
+    widgets.altKeeps = Widgets.CreateSwitch(altKeepsRow, nil, function(checked)
         Config:Set("sellHoldsAltUpgrades", checked)
         if ns.SisterKeeps then ns.SisterKeeps:Forget() end
         UI:RefreshActiveTab()
@@ -1229,7 +1237,7 @@ local function Build(outer)
     local craftFirstRow = CreateRow(pages.pricing, 1, L["Craft First:"],
         L["Keeps items in your bags when a craft you know makes them worth more."])
 
-    widgets.craftFirst = Widgets.CreateCheckbox(craftFirstRow, L["On"], function(checked)
+    widgets.craftFirst = Widgets.CreateSwitch(craftFirstRow, nil, function(checked)
         Config:Set("sellHoldsCraftFirst", checked)
         if ns.SisterKeeps then ns.SisterKeeps:Forget() end
         GreyQueueFromSell(widgets, checked)
@@ -1245,7 +1253,7 @@ local function Build(outer)
         L["Adds a Queue button to items worth more crafted, and a Queue All button above the list."])
     widgets.queueFromSellRow = queueFromSellRow
 
-    widgets.queueFromSell = Widgets.CreateCheckbox(queueFromSellRow, L["On"], function(checked)
+    widgets.queueFromSell = Widgets.CreateSwitch(queueFromSellRow, nil, function(checked)
         Config:Set("sellQueueFromList", checked)
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
     end, false)
@@ -1257,7 +1265,7 @@ local function Build(outer)
     local verifyRow = CreateRow(pages.auction, 1, L["Check Price First:"],
         L["Searches for the item first so your price is current."])
 
-    widgets.verifyPrice = Widgets.CreateCheckbox(verifyRow, L["On"], function(checked)
+    widgets.verifyPrice = Widgets.CreateSwitch(verifyRow, nil, function(checked)
         Config:Set("verifyPriceBeforePosting", checked)
     end, true)
     widgets.verifyPrice:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1267,7 +1275,7 @@ local function Build(outer)
     local aheadRow = CreateRow(pages.auction, 1, L["Check Prices Ahead:"],
         L["Checks prices on your Sell list when it opens, so one click lists an item."])
 
-    widgets.checkPricesAhead = Widgets.CreateCheckbox(aheadRow, L["On"], function(checked)
+    widgets.checkPricesAhead = Widgets.CreateSwitch(aheadRow, nil, function(checked)
         Config:Set("checkPricesAhead", checked)
     end, true)
     widgets.checkPricesAhead:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1277,7 +1285,7 @@ local function Build(outer)
     local fastRow = CreateRow(pages.auction, 1, L["Fast Listing:"],
         L["List All checks every price at once, then each click lists one with no Yes or No."])
 
-    widgets.fastListing = Widgets.CreateCheckbox(fastRow, L["On"], function(checked)
+    widgets.fastListing = Widgets.CreateSwitch(fastRow, nil, function(checked)
         Config:Set("fastListing", checked)
     end, true)
     widgets.fastListing:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1288,7 +1296,7 @@ local function Build(outer)
     local askRow = CreateRow(pages.auction, 1, L["Ask Before Listing:"],
         L["Shows a Yes or No box with the prices before each listing."])
 
-    widgets.askBeforeListing = Widgets.CreateCheckbox(askRow, L["On"], function(checked)
+    widgets.askBeforeListing = Widgets.CreateSwitch(askRow, nil, function(checked)
         Config:Set("askBeforeListing", checked)
     end, false)
     widgets.askBeforeListing:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1299,7 +1307,7 @@ local function Build(outer)
     local anywayRow = CreateRow(pages.auction, 1, L["Bypass Disallowed Postings:"],
         L["List items even when it would normally wait or be held back."])
 
-    widgets.postAnyway = Widgets.CreateCheckbox(anywayRow, L["On"], function(checked)
+    widgets.postAnyway = Widgets.CreateSwitch(anywayRow, nil, function(checked)
         Config:Set("postAnyway", checked)
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
     end, false)
@@ -1310,7 +1318,7 @@ local function Build(outer)
     local wheelRow = CreateRow(pages.auction, 1, L["Mouse Wheel:"],
         L["At the auction house, the wheel lists your next stack on Sell and cancels your next undercut auction on Auctions."])
 
-    widgets.mouseWheel = Widgets.CreateCheckbox(wheelRow, L["On"], function(checked)
+    widgets.mouseWheel = Widgets.CreateSwitch(wheelRow, nil, function(checked)
         Config:Set("mouseWheelListing", checked)
         if ns.AuctionWheel then ns.AuctionWheel:Update() end
     end, false)
@@ -1318,7 +1326,7 @@ local function Build(outer)
 
     -- The Snipe tab (off unless ticked) and wheel buying inside it.
     local snipeRow = CreateRow(pages.auction, 1, L["Snipe Tab:"], nil)
-    widgets.snipeTab = Widgets.CreateCheckbox(snipeRow, L["On"], function(checked)
+    widgets.snipeTab = Widgets.CreateSwitch(snipeRow, nil, function(checked)
         Config:Set("snipeTab", checked)
         if ns.PostPanel and ns.PostPanel.LayTabs then ns.PostPanel:LayTabs() end
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
@@ -1328,7 +1336,7 @@ local function Build(outer)
     -- The crate list on Buy (the owner said build it, 2026-11-16).
     local crateListRow = CreateRow(pages.auction, 1, L["Crate Shopping List:"],
         L["Shows what your Waylaid Crates need on the Buy list at the auction house."])
-    widgets.crateShoppingList = Widgets.CreateCheckbox(crateListRow, L["On"], function(checked)
+    widgets.crateShoppingList = Widgets.CreateSwitch(crateListRow, nil, function(checked)
         Config:Set("crateShoppingList", checked)
         if ns.PostPanel and ns.PostPanel.Refresh then
             ns.PostPanel.crateAt = nil
@@ -1339,7 +1347,7 @@ local function Build(outer)
 
     local snipeWheelRow = CreateRow(pages.auction, 1, L["Wheel Buys:"],
         L["On the Snipe tab, wheel up buys the best find."])
-    widgets.snipeWheel = Widgets.CreateCheckbox(snipeWheelRow, L["On"], function(checked)
+    widgets.snipeWheel = Widgets.CreateSwitch(snipeWheelRow, nil, function(checked)
         Config:Set("snipeWheel", checked)
         if ns.AuctionWheel then ns.AuctionWheel:Update() end
     end, false)
@@ -1351,7 +1359,7 @@ local function Build(outer)
     local mailReportRow = CreateRow(pages.mail, 2, L["Mail Report:"],
         L["Shows what you collected when you leave the mailbox."])
 
-    widgets.mailReport = Widgets.CreateCheckbox(mailReportRow, L["On"], function(checked)
+    widgets.mailReport = Widgets.CreateSwitch(mailReportRow, nil, function(checked)
         Config:Set("mailReport", checked)
     end, true)
     widgets.mailReport:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1369,7 +1377,7 @@ local function Build(outer)
     local saleChatRow = CreateRow(pages.mail, 2, L["Hide Sale Messages:"],
         L["Keeps \"A buyer has been found\" out of chat."])
 
-    widgets.hideSaleChat = Widgets.CreateCheckbox(saleChatRow, L["On"], function(checked)
+    widgets.hideSaleChat = Widgets.CreateSwitch(saleChatRow, nil, function(checked)
         Config:Set("hideSaleChat", checked)
         if checked and ns.SaleAlarm then ns.SaleAlarm:InstallChatHider() end
     end, false)
@@ -1455,7 +1463,7 @@ local function Build(outer)
     local hourRow = CreateRow(pages.pricing, 2, L["Gold an Hour:"],
         L["Shows whether buying the parts or making them earns more an hour. Only crafting time counts, not buying or selling."])
 
-    widgets.goldAnHour = Widgets.CreateCheckbox(hourRow, L["On"], function(checked)
+    widgets.goldAnHour = Widgets.CreateSwitch(hourRow, nil, function(checked)
         UI:SetGoldAnHour(checked == true)
     end, false)
     widgets.goldAnHour:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1464,7 +1472,7 @@ local function Build(outer)
     local staleRow = CreateRow(pages.pricing, 2, L["Prices Go Stale After:"],
         L["Older prices are greyed out but still used."])
 
-    widgets.stale = Widgets.CreateDropdown(staleRow, {
+    widgets.stale = Widgets.CreatePickDropdown(staleRow, {
         { text = L["12 hours"], value = 12 * 3600 },
         { text = L["24 hours"], value = 24 * 3600 },
         { text = L["2 days"], value = 48 * 3600 },
@@ -1482,7 +1490,7 @@ local function Build(outer)
     -- in `settingsQueueList`, as the page is in settingsPage.
     CreateSection(pages.queue, 2, L["YOUR LISTS"])
     local listRow = CreateRow(pages.queue, 2, L["Show:"], nil)
-    widgets.queueList = Widgets.CreateDropdown(listRow, {}, function(key)
+    widgets.queueList = Widgets.CreatePickDropdown(listRow, {}, function(key)
         Config:Set("settingsQueueList", key)
         widgets.queueListFound = nil
         ShowQueueList()
@@ -1639,7 +1647,7 @@ local function Build(outer)
 
     local keepRow = CreateRow(pages.data, 1, L["Keep Price History For:"],
         L["For items you don't craft, star or sell. Yours are always kept in full."])
-    widgets.keepHistory = Widgets.CreateDropdown(keepRow, {
+    widgets.keepHistory = Widgets.CreatePickDropdown(keepRow, {
         { text = L["30 Days"], value = 30 },
         { text = L["90 Days"], value = 90 },
         { text = L["A Year"], value = 365 },
@@ -1710,7 +1718,7 @@ local function Build(outer)
     local autoScanRow = CreateRow(pages.auction, 2, L["Auto Scan:"],
         L["Does one quick scan when you open the auction house, if you haven't scanned in the last 15 minutes."])
 
-    widgets.autoScan = Widgets.CreateCheckbox(autoScanRow, L["On"], function(checked)
+    widgets.autoScan = Widgets.CreateSwitch(autoScanRow, nil, function(checked)
         Config:Set("autoScan", checked)
     end, true)
     widgets.autoScan:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1718,7 +1726,7 @@ local function Build(outer)
     local saleTotalRow = CreateRow(pages.auction, 2, L["Potential Sale Total:"],
         L["What everything ready to sell should bring in, at the prices on the list. It stays the same as you list things, and follows the prices as a scan runs."])
 
-    widgets.saleTotal = Widgets.CreateCheckbox(saleTotalRow, L["On"], function(checked)
+    widgets.saleTotal = Widgets.CreateSwitch(saleTotalRow, nil, function(checked)
         Config:Set("saleTotal", checked)
         if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
     end, true)
@@ -1727,7 +1735,7 @@ local function Build(outer)
     local learnRow = CreateRow(pages.auction, 2, L["Learn From Searches:"],
         L["Also takes prices from your own searches."])
 
-    widgets.learnFromSearches = Widgets.CreateCheckbox(learnRow, L["On"], function(checked)
+    widgets.learnFromSearches = Widgets.CreateSwitch(learnRow, nil, function(checked)
         Config:Set("learnFromSearches", checked)
     end, true)
     widgets.learnFromSearches:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1739,7 +1747,7 @@ local function Build(outer)
     CreateSection(pages.tooltips, 1, L["ON ITEM TOOLTIPS"])
     local allLinesRow = CreateRow(pages.tooltips, 1, L["All Lines:"],
         L["Sets every line below at once. You can still change each one after."])
-    widgets.tooltipAll = Widgets.CreateDropdown(allLinesRow, {
+    widgets.tooltipAll = Widgets.CreatePickDropdown(allLinesRow, {
         { text = ns.TooltipShift.NAMES[ns.TooltipShift.OFF], value = ns.TooltipShift.OFF },
         { text = ns.TooltipShift.NAMES[ns.TooltipShift.SHIFT], value = ns.TooltipShift.SHIFT },
         { text = ns.TooltipShift.NAMES[ns.TooltipShift.ALWAYS], value = ns.TooltipShift.ALWAYS },
@@ -1765,7 +1773,7 @@ local function Build(outer)
                 if onChange then onChange() end
             end or nil)
         end
-        local dropdown = Widgets.CreateDropdown(row, options, function(mode)
+        local dropdown = Widgets.CreatePickDropdown(row, options, function(mode)
             ApplyMode(mode)
             ShowAllLinesMode()
         end, { width = 110 })
@@ -1833,7 +1841,7 @@ local function Build(outer)
     local professionValueRow = CreateRow(pages.tooltips, 2, L["Value in Profession Window:"],
         L["Shows what each recipe sells for beside its name."])
 
-    widgets.professionValue = Widgets.CreateCheckbox(professionValueRow, L["On"], function(checked)
+    widgets.professionValue = Widgets.CreateSwitch(professionValueRow, nil, function(checked)
         Config:Set("showValueInProfessionWindow", checked)
         if ns.RecipeValue then ns.RecipeValue:Refresh() end
     end, true)
@@ -1842,7 +1850,7 @@ local function Build(outer)
     local craftProfitRow = CreateRow(pages.tooltips, 2, L["Craft Cost and Profit:"],
         L["Show the profit beside each recipe in the game's profession window, and what the mats cost when you pick one."])
 
-    widgets.craftProfit = Widgets.CreateCheckbox(craftProfitRow, L["On"], function(checked)
+    widgets.craftProfit = Widgets.CreateSwitch(craftProfitRow, nil, function(checked)
         Config:Set("craftProfitInProfessionWindow", checked)
         if ns.RecipeValue then ns.RecipeValue:Refresh() end
         if ns.CraftProfitCard then ns.CraftProfitCard:Refresh() end
@@ -1852,7 +1860,7 @@ local function Build(outer)
     -- Enchant window (the owner said build it, 2026-11-05): since 2026-11-06 a
     -- strip under the recipe in the Enchanting window. Off unless ticked (Logic/EnchantWindow.lua).
     local enchantRow = CreateRow(pages.tooltips, 2, L["Enchant Window:"], nil)
-    widgets.enchantWindow = Widgets.CreateCheckbox(enchantRow, L["On"], function(checked)
+    widgets.enchantWindow = Widgets.CreateSwitch(enchantRow, nil, function(checked)
         if ns.EnchantWindow then ns.EnchantWindow:SetOn(checked) else Config:Set("enchantWindow", checked) end
     end, false)
     widgets.enchantWindow:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1861,7 +1869,7 @@ local function Build(outer)
     local upgradeRow = CreateRow(pages.tooltips, 2, L["Upgrade Arrows:"],
         L["A green arrow on gear that's an upgrade for you. Needs Blackthornes Equipment."])
 
-    widgets.upgradeArrows = Widgets.CreateCheckbox(upgradeRow, L["On"], function(checked)
+    widgets.upgradeArrows = Widgets.CreateSwitch(upgradeRow, nil, function(checked)
         Config:Set("showUpgradeArrows", checked)
         if ns.Upgrades then ns.Upgrades:Forget() end
         UI:RefreshActiveTab()
@@ -1875,7 +1883,7 @@ local function Build(outer)
     local cooldownRow = CreateRow(pages.tooltips, 2, L["Profession Cooldowns:"],
         L["Says in chat when a transmute, Mooncloth or the Salt Shaker is ready."])
 
-    widgets.cooldownAlerts = Widgets.CreateCheckbox(cooldownRow, L["On"], function(checked)
+    widgets.cooldownAlerts = Widgets.CreateSwitch(cooldownRow, nil, function(checked)
         Config:Set("cooldownAlerts", checked)
         if ns.Cooldowns then ns.Cooldowns:Schedule() end
     end, true)
@@ -1886,7 +1894,7 @@ local function Build(outer)
     local requestsRow = CreateRow(pages.tooltips, 2, L["Trade Requests:"],
         L["Says in chat when someone in Trade asks for something you can make."])
 
-    widgets.tradeRequests = Widgets.CreateCheckbox(requestsRow, L["On"], function(checked)
+    widgets.tradeRequests = Widgets.CreateSwitch(requestsRow, nil, function(checked)
         Config:Set("tradeRequests", checked)
     end, false)
     widgets.tradeRequests:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1894,7 +1902,7 @@ local function Build(outer)
     -- What each disenchant gave, in chat (a player asked, 2026-11-13).
     local deChatRow = CreateRow(pages.tooltips, 2, L["Disenchant Results:"],
         L["Says in chat what each disenchant gave."])
-    widgets.disenchantChat = Widgets.CreateCheckbox(deChatRow, L["Show"], function(checked)
+    widgets.disenchantChat = Widgets.CreateSwitch(deChatRow, nil, function(checked)
         if ns.DisenchantLog then ns.DisenchantLog:SetChat(checked) else Config:Set("disenchantChat", checked) end
     end, true)
     widgets.disenchantChat:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1903,7 +1911,7 @@ local function Build(outer)
     -- build it, 2026-11-24; Logic/DisenchantLog.lua, `salvagerApart`).
     local salvagerRow = CreateRow(pages.tooltips, 2, L["Keep Salvager Results Apart:"],
         L["Disenchants you do at an Arcane Salvager go in their own record, so you can see how much more they give. Your other disenchants and their chances stay the same."])
-    widgets.salvagerApart = Widgets.CreateCheckbox(salvagerRow, L["On"], function(checked)
+    widgets.salvagerApart = Widgets.CreateSwitch(salvagerRow, nil, function(checked)
         Config:Set("salvagerApart", checked)
         if not checked and ns.DisenchantLog then ns.DisenchantLog:StopSalvager() end
         if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
@@ -1950,7 +1958,7 @@ local function Build(outer)
     -- player asked, the owner said build it, 2026-11-17).
     local craftChatRow = CreateRow(pages.tooltips, 2, L["Craft Messages:"],
         L["Says in chat each time you make something from your queue."])
-    widgets.craftChat = Widgets.CreateCheckbox(craftChatRow, L["On"], function(checked)
+    widgets.craftChat = Widgets.CreateSwitch(craftChatRow, nil, function(checked)
         Config:Set("craftChat", checked)
     end, true)
     widgets.craftChat:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1967,7 +1975,7 @@ local function Build(outer)
     -- waits for /reload as Text size does. See UI/BlizzardLook.lua.
     local styleRow = CreateRow(pages.all, 1, L["Window Style:"])
 
-    widgets.windowStyle = Widgets.CreateDropdown(styleRow, {
+    widgets.windowStyle = Widgets.CreatePickDropdown(styleRow, {
         { text = "Titanforged", value = "titanforged" },
         { text = "Blizzard", value = "blizzard" },
     }, function(value)
@@ -1988,7 +1996,7 @@ local function Build(outer)
     -- window. Every size is read as text is drawn, so it waits for /reload.
     local textRow = CreateRow(pages.all, 1, L["Text Size:"])
 
-    widgets.textSize = Widgets.CreateDropdown(textRow, {
+    widgets.textSize = Widgets.CreatePickDropdown(textRow, {
         { text = L["Normal"], value = "normal" },
         { text = L["Large"], value = "large" },
         { text = L["Larger"], value = "larger" },
@@ -2039,7 +2047,7 @@ local function Build(outer)
             items[#items + 1] = { text = look.names[value], value = value }
         end
         local entry = {}
-        entry.dropdown = Widgets.CreateDropdown(row, items, function(value)
+        entry.dropdown = Widgets.CreatePickDropdown(row, items, function(value)
             Shared:SetLook(kind, value)
             if entry.reload then entry.reload:SetShown(Shared:NeedsReload(kind)) end
         end, { width = 130 })
@@ -2060,7 +2068,7 @@ local function Build(outer)
     -- size; one dragged to shows in the box as its percent.
     local sizeRow = CreateRow(pages.windows, 1, L["Window Size:"])
 
-    widgets.windowSize = Widgets.CreateDropdown(sizeRow, {}, function(value)
+    widgets.windowSize = Widgets.CreatePickDropdown(sizeRow, {}, function(value)
         UI:SetWindowScale(value)
     end, { width = 150 })
     widgets.windowSize:SetPoint("TOPLEFT", CONTROL_X, 0)
@@ -2070,7 +2078,7 @@ local function Build(outer)
     -- /reload as Text Size does. See Widgets.RowHeight.
     local rowSizeRow = CreateRow(pages.windows, 1, L["Row Size:"],
         L["Compact fits more rows in each list. Type /reload to see it."])
-    widgets.rowSize = Widgets.CreateDropdown(rowSizeRow, {
+    widgets.rowSize = Widgets.CreatePickDropdown(rowSizeRow, {
         { text = L["Roomy"], value = "roomy" },
         { text = L["Compact"], value = "compact" },
     }, function(value)
@@ -2087,7 +2095,7 @@ local function Build(outer)
 
     local effectsRow = CreateRow(pages.all, 1, L["Effects:"])
 
-    widgets.effects = Widgets.CreateDropdown(effectsRow, {
+    widgets.effects = Widgets.CreatePickDropdown(effectsRow, {
         { text = L["Full"], value = "full" },
         { text = L["Subtle"], value = "subtle" },
         { text = L["Off"], value = "off" },
@@ -2101,7 +2109,7 @@ local function Build(outer)
     -- A player asked (2026-10-28): one minimap button for every Blackthornes
     -- addon loaded. Ticked unless unticked; see UI/SharedMinimap.lua.
     local combineRow = CreateRow(pages.all, 1, L["Combine Addon Buttons:"])
-    widgets.combineButtons = Widgets.CreateCheckbox(combineRow, L["On"], function(checked)
+    widgets.combineButtons = Widgets.CreateSwitch(combineRow, nil, function(checked)
         if ns.SharedMinimap then ns.SharedMinimap.SetCombined(checked) end
     end, true)
     widgets.combineButtons:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2109,7 +2117,7 @@ local function Build(outer)
     -- The one Blackthornes window (the owner, 2026-10-30): every addon's tabs
     -- in one window with a rail. Ticked unless unticked; see UI/SharedWindow.lua.
     local oneRow = CreateRow(pages.all, 1, L["One Window:"])
-    widgets.oneWindow = Widgets.CreateCheckbox(oneRow, L["On"], function(checked)
+    widgets.oneWindow = Widgets.CreateSwitch(oneRow, nil, function(checked)
         if ns.TSTabs then ns.TSTabs:SetOneWindow(checked) end
     end, true)
     widgets.oneWindow:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2134,7 +2142,7 @@ local function Build(outer)
     }) do
         local key = UI.WINDOW_AT[place[1]]
         local row = CreateRow(pages.windows, 1, place[2], place[3])
-        local dropdown = Widgets.CreateDropdown(row, windowChoices, function(value)
+        local dropdown = Widgets.CreatePickDropdown(row, windowChoices, function(value)
             Config:Set(key, value)
         end, { width = 150 })
         dropdown:SetPoint("TOPLEFT", CONTROL_X, 0)
@@ -2145,8 +2153,8 @@ local function Build(outer)
     -- auction house and professions moved to the rows above; vendors stay
     -- here (`openWithShops`, off unless ticked).
     local openRow = CreateRow(pages.windows, 1, L["Open By Itself At:"],
-        L["Opens Tradeskills by itself at each place you tick."])
-    widgets.openWithShops = Widgets.CreateCheckbox(openRow, L["Vendors"], function(checked)
+        L["Opens Tradeskills by itself at each place you pick."])
+    widgets.openWithShops = Widgets.CreateToggleChip(openRow, L["Vendors"], function(checked)
         Config:Set("openWithShops", checked and true or false)
     end, false)
     widgets.openWithShops:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2200,13 +2208,13 @@ local function Build(outer)
     -- ticked. See Logic/AuctionTracker.lua and UI/AuctionTracker.lua.
     CreateSection(pages.windows, 1, L["AUCTION TRACKER"])
     local trackerRow = CreateRow(pages.windows, 1, L["Auction Tracker:"], nil)
-    widgets.auctionTracker = Widgets.CreateCheckbox(trackerRow, L["On"], function(checked)
+    widgets.auctionTracker = Widgets.CreateSwitch(trackerRow, nil, function(checked)
         if ns.AuctionTracker then ns.AuctionTracker:SetOn(checked) else Config:Set("auctionTracker", checked) end
     end, false)
     widgets.auctionTracker:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local soldFxRow = CreateRow(pages.windows, 1, L["Sold Effects:"], nil)
-    widgets.auctionTrackerEffects = Widgets.CreateDropdown(soldFxRow, {
+    widgets.auctionTrackerEffects = Widgets.CreatePickDropdown(soldFxRow, {
         { text = L["Full"], value = "full" },
         { text = L["Subtle"], value = "subtle" },
         { text = L["Off"], value = "off" },
@@ -2216,7 +2224,7 @@ local function Build(outer)
     widgets.auctionTrackerEffects:SetPoint("TOPLEFT", CONTROL_X, 0)
 
     local trackerClearRow = CreateRow(pages.windows, 1, L["Transparent:"], nil)
-    widgets.auctionTrackerSeeThrough = Widgets.CreateDropdown(trackerClearRow, {
+    widgets.auctionTrackerSeeThrough = Widgets.CreatePickDropdown(trackerClearRow, {
         { text = L["Off"], value = 0 },
         { text = L["Some"], value = 1 },
         { text = L["More"], value = 2 },
@@ -2238,7 +2246,7 @@ local function Build(outer)
     local goldRow = CreateRow(pages.windows, 1, L["Gold Tracker:"],
         L["A small bar with the gold on all your characters on this realm and side."])
 
-    widgets.goldTracker = Widgets.CreateCheckbox(goldRow, L["On"], function(checked)
+    widgets.goldTracker = Widgets.CreateSwitch(goldRow, nil, function(checked)
         if ns.GoldGoal then ns.GoldGoal:SetOn(checked) end
     end, false)
     widgets.goldTracker:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2246,7 +2254,7 @@ local function Build(outer)
     -- Count Gold On (asked 2026-10-21): every character, or only the one
     -- playing, with a goal of its own (Logic/GoldGoal.lua).
     local countRow = CreateRow(pages.windows, 1, L["Count Gold On:"])
-    widgets.goldCount = Widgets.CreateDropdown(countRow, {
+    widgets.goldCount = Widgets.CreatePickDropdown(countRow, {
         { text = L["All Characters"], value = "all" },
         { text = L["This Character"], value = "character" },
     }, function(value)
@@ -2279,7 +2287,7 @@ local function Build(outer)
     -- Transparent (asked 2026-10-19), as Farmer's panels have it: the
     -- bar's glass thins out and comes back under the mouse. Off by default.
     local goldClearRow = CreateRow(pages.windows, 1, L["Transparent:"])
-    widgets.goldSeeThrough = Widgets.CreateDropdown(goldClearRow, {
+    widgets.goldSeeThrough = Widgets.CreatePickDropdown(goldClearRow, {
         { text = L["Off"], value = 0 },
         { text = L["Some"], value = 1 },
         { text = L["More"], value = 2 },
@@ -2299,7 +2307,7 @@ local function Build(outer)
     -- the same file in every addon with an arrow). On unless unticked.
     local tomtomRow = CreateRow(pages.windows, 1, L["Use TomTom:"],
         L["With TomTom installed, its arrow shows the way instead."])
-    widgets.useTomTom = Widgets.CreateCheckbox(tomtomRow, L["On"], function(checked)
+    widgets.useTomTom = Widgets.CreateSwitch(tomtomRow, nil, function(checked)
         if ns.TomTom then ns.TomTom:SetOn(checked) end
     end, true)
     widgets.useTomTom:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2308,7 +2316,7 @@ local function Build(outer)
     -- (Logic/Travel.lua, the same in every addon). On unless unticked.
     local guideRow = CreateRow(pages.windows, 1, L["Guide Me:"],
         L["When the place is in another zone or across the sea, the arrow leads you there step by step."])
-    widgets.arrowRoute = Widgets.CreateCheckbox(guideRow, L["On"], function(checked)
+    widgets.arrowRoute = Widgets.CreateSwitch(guideRow, nil, function(checked)
         if ns.Travel then ns.Travel:SetOn(checked) end
     end, true)
     widgets.arrowRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2316,7 +2324,7 @@ local function Build(outer)
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = CreateRow(pages.windows, 1, L["Arrow Size:"])
-    widgets.arrowSize = Widgets.CreateDropdown(arrowSizeRow, {
+    widgets.arrowSize = Widgets.CreatePickDropdown(arrowSizeRow, {
         { text = "50%", value = 50 },
         { text = "75%", value = 75 },
         { text = "100%", value = 100 },
@@ -2334,14 +2342,14 @@ local function Build(outer)
     widgets.sounds = {}
 
     local muteHereRow = CreateRow(pages.sounds, 1, L["Mute All Sounds:"], nil)
-    widgets.muteSoundsHere = Widgets.CreateCheckbox(muteHereRow, L["On"], function(checked)
+    widgets.muteSoundsHere = Widgets.CreateSwitch(muteHereRow, nil, function(checked)
         UI:SetMuteSounds(checked)
     end, false)
     widgets.muteSoundsHere:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local function SoundRow(key, label, description, test)
         local row = CreateRow(pages.sounds, 1, label, description)
-        local box = Widgets.CreateCheckbox(row, L["On"], function(checked)
+        local box = Widgets.CreateSwitch(row, nil, function(checked)
             Config:Set(key, checked)
         end, key ~= "queueDoneSound")
         box:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2359,7 +2367,7 @@ local function Build(outer)
     -- One box quiets every sound every Blackthornes addon plays, this
     -- warning about saved data included (UI/SharedChoices.lua).
     local muteRow = CreateRow(pages.all, 1, L["Mute All Sounds:"], nil)
-    widgets.muteSounds = Widgets.CreateCheckbox(muteRow, L["On"], function(checked)
+    widgets.muteSounds = Widgets.CreateSwitch(muteRow, nil, function(checked)
         UI:SetMuteSounds(checked)
     end, false)
     widgets.muteSounds:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2375,7 +2383,7 @@ local function Build(outer)
         return ns.SaleAlarm and ns.SaleAlarm:Sound() or "register"
     end
 
-    widgets.saleAlarm = Widgets.CreateDropdown(saleRow, {
+    widgets.saleAlarm = Widgets.CreatePickDropdown(saleRow, {
         { text = L["Cash register"], value = "register" },
         { text = L["Coins"], value = "coins" },
         { text = L["Raid warning"], value = "raid" },
@@ -2440,7 +2448,7 @@ local function Build(outer)
         listOptions[#listOptions + 1] = { text = list.title, value = list.id }
     end
     -- Picking a list opens its tick list under the box.
-    widgets.columnsList = Widgets.CreateDropdown(columnsRow, listOptions, function(id)
+    widgets.columnsList = Widgets.CreatePickDropdown(columnsRow, listOptions, function(id)
         if id then ns.Columns:Open(id, widgets.columnsList) end
     end, { width = 160 })
     widgets.columnsList:SetPoint("TOPLEFT", CONTROL_X, 0)
@@ -2501,7 +2509,7 @@ local function Build(outer)
     widgets.linkShares = {}
     local function ShareRow(key, label, description, offByDefault)
         local row = CreateRow(pages.sharing, 1, label, description)
-        local box = Widgets.CreateCheckbox(row, L["On"], function(checked)
+        local box = Widgets.CreateSwitch(row, nil, function(checked)
             Config:Set(key, checked)
             if key == "linkShareSales" and checked and ns.AccountLink then ns.AccountLink:AskAgain() end
             if key == "linkShareLists" and ns.AccountLink then ns.AccountLink:ListsTicked(checked) end
@@ -2548,7 +2556,7 @@ local function Build(outer)
     CreateSection(pages.sharing, 2, L["GUILD"])
     local guildRow = CreateRow(pages.sharing, 2, L["Guild Prices:"],
         L["Swaps scans with guildmates who use Tradeskills. The newest scan is used, yours or theirs."])
-    widgets.guildPrices = Widgets.CreateCheckbox(guildRow, L["On"], function(checked)
+    widgets.guildPrices = Widgets.CreateSwitch(guildRow, nil, function(checked)
         Config:Set("guildPrices", checked)
         UI:RefreshActiveTab()
     end, false)
@@ -2562,7 +2570,7 @@ local function Build(outer)
 
     local craftersRow = CreateRow(pages.sharing, 2, L["Guild Crafters:"],
         L["Shows guildmates online who can make a craft. Your guild sees which recipes you know."])
-    widgets.guildCrafters = Widgets.CreateCheckbox(craftersRow, L["On"], function(checked)
+    widgets.guildCrafters = Widgets.CreateSwitch(craftersRow, nil, function(checked)
         if ns.GuildCrafters then ns.GuildCrafters:SetOn(checked) else Config:Set("guildCrafters", checked) end
         UI:RefreshActiveTab()
     end, false)
@@ -2571,7 +2579,7 @@ local function Build(outer)
     CreateSection(pages.sharing, 2, L["YOUR REALM"])
     local realmRow = CreateRow(pages.sharing, 2, L["Realm Prices:"],
         L["Swaps auction prices with players on your realm who use Tradeskills. Only prices are sent, never names. Your own scans always win."])
-    widgets.realmPrices = Widgets.CreateCheckbox(realmRow, L["On"], function(checked)
+    widgets.realmPrices = Widgets.CreateSwitch(realmRow, nil, function(checked)
         if ns.RealmPrices then ns.RealmPrices:SetOn(checked) else Config:Set("realmPrices", checked) end
         UI:RefreshActiveTab()
     end, true)
@@ -2585,7 +2593,7 @@ local function Build(outer)
     -- Chat Notice (2026-11-18): GuildPrices:NoteHeard, RealmPrices:NoteHeard.
     local noticeRow = CreateRow(pages.sharing, 2, L["Chat Notice:"],
         L["Says in chat when prices come in from your guild or realm."])
-    widgets.sharedChatNotice = Widgets.CreateCheckbox(noticeRow, L["On"], function(checked)
+    widgets.sharedChatNotice = Widgets.CreateSwitch(noticeRow, nil, function(checked)
         Config:Set("sharedChatNotice", checked)
     end, false)
     widgets.sharedChatNotice:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2593,7 +2601,7 @@ local function Build(outer)
     CreateSection(pages.pricing, 2, L["OTHER PRICE ADDONS"])
     local tsmRow = CreateRow(pages.pricing, 2, L["TSM Prices:"],
         L["Uses TradeSkillMaster prices for items you haven't priced."])
-    widgets.tsmPrices = Widgets.CreateCheckbox(tsmRow, L["On"], function(checked)
+    widgets.tsmPrices = Widgets.CreateSwitch(tsmRow, nil, function(checked)
         Config:Set("tsmPrices", checked)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         GreyPreferTSM(widgets, checked)
@@ -2611,7 +2619,7 @@ local function Build(outer)
     -- `preferTsmPrices`, account wide; never rename it. See Prices:PreferredTSM.
     local preferRow = CreateRow(pages.pricing, 2, L["Prefer TSM Prices:"],
         L["Uses TSM's price once your own scan is more than 1 hour old. Posting prices still come from your scans."])
-    widgets.preferTsmPrices = Widgets.CreateCheckbox(preferRow, L["On"], function(checked)
+    widgets.preferTsmPrices = Widgets.CreateSwitch(preferRow, nil, function(checked)
         Config:Set("preferTsmPrices", checked)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         UI:RefreshActiveTab()
@@ -2699,7 +2707,7 @@ local function Build(outer)
     -- TSMPrices:SoldPerDay.
     local soldRow = CreateRow(pages.pricing, 2, L["TSM Sold a Day:"],
         L["Takes the Sold a day number on item tooltips from TSM."])
-    widgets.tsmSoldPerDay = Widgets.CreateCheckbox(soldRow, L["On"], function(checked)
+    widgets.tsmSoldPerDay = Widgets.CreateSwitch(soldRow, nil, function(checked)
         Config:Set("tsmSoldPerDay", checked)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         UI:RefreshActiveTab()
@@ -2709,7 +2717,7 @@ local function Build(outer)
 
     local auctionatorRow = CreateRow(pages.pricing, 2, L["Auctionator Prices:"],
         L["Uses Auctionator prices for items nothing else has priced, or when its price is newer than your old one."])
-    widgets.auctionatorPrices = Widgets.CreateCheckbox(auctionatorRow, L["On"], function(checked)
+    widgets.auctionatorPrices = Widgets.CreateSwitch(auctionatorRow, nil, function(checked)
         Config:Set("auctionatorPrices", checked)
         if ns.AuctionatorPrices then ns.AuctionatorPrices:Forget() end
         UI:RefreshActiveTab()
@@ -2728,7 +2736,7 @@ local function Build(outer)
         { text = L["TSM First"], value = "tsm" },
         { text = L["Auctionator First"], value = "auctionator" },
     }
-    widgets.priceOrder = Widgets.CreateDropdown(orderRow, orderOptions, function(value)
+    widgets.priceOrder = Widgets.CreatePickDropdown(orderRow, orderOptions, function(value)
         Config:Set("priceOrder", value)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         if ns.AuctionatorPrices then ns.AuctionatorPrices:Forget() end
@@ -2762,7 +2770,7 @@ local function Build(outer)
         local text = L["Share your data with Blackthornes to improve the Tradeskills AddOn."]
         local holder = CreateFrame("Frame", nil, pages.about.content)
         holder:SetSize(COLUMN_WIDTH, 36)
-        local box = Widgets.CreateCheckbox(holder, text, function(checked)
+        local box = Widgets.CreateSwitch(holder, text, function(checked)
             ns.Contribute:SetOn(checked)
         end, Config:Get("shareData") == true)
         box:SetPoint("TOPLEFT", 0, -2)
@@ -2771,7 +2779,7 @@ local function Build(outer)
         box.box:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -1)
         box.label:ClearAllPoints()
         box.label:SetPoint("TOPLEFT", box.box, "TOPRIGHT", 6, 1)
-        box.label:SetWidth(COLUMN_WIDTH - 24)
+        box.label:SetWidth(COLUMN_WIDTH - Widgets.SWITCH_WIDTH - 6)
         box.label:SetJustifyH("LEFT")
         if box.label.SetWordWrap then box.label:SetWordWrap(true) end
         local ok, tall = pcall(box.label.GetStringHeight, box.label)
@@ -2789,7 +2797,7 @@ local function Build(outer)
     local sistersRow = CreateRow(pages.all, 1, L["Sister Addons:"],
         L["Says once in chat which Blackthornes addons you don't have."])
 
-    widgets.sisters = Widgets.CreateCheckbox(sistersRow, L["On"], function(checked)
+    widgets.sisters = Widgets.CreateSwitch(sistersRow, nil, function(checked)
         ns.SisterNote:SetOn(checked)
     end, true)
     widgets.sisters:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -2808,7 +2816,7 @@ local function Build(outer)
     -- Motion, over the same two saved choices (Off leaves motion as it was).
     local afterRow = CreateRow(pages.all, 2, L["After Updates:"],
         L["Opens What's New the first time you play after an update."])
-    widgets.whatsNewAfter = Widgets.CreateDropdown(afterRow, {
+    widgets.whatsNewAfter = Widgets.CreatePickDropdown(afterRow, {
         { text = L["Off"], value = "off" },
         { text = L["Show"], value = "show" },
         { text = L["Show With Motion"], value = "motion" },

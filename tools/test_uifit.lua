@@ -363,6 +363,21 @@ for _, name in ipairs({ "CreateScrollList", "CreateSearchBox", "CreateCheckbox",
         return widget
     end
 end
+-- Switches and chips stand in for tick boxes, and a pick bar for a short
+-- drop-down (Settings, 2026-11-29): kept with them, so the checks below
+-- find each by its row as before. A pick bar's fallback drop-down is
+-- already kept by CreateDropdown.
+for name, list in pairs({ CreateSwitch = "CreateCheckbox", CreateToggleChip = "CreateCheckbox",
+                          CreatePickDropdown = "CreateDropdown" }) do
+    local real = Widgets[name]
+    Widgets[name] = function(...)
+        local widget = real(...)
+        if name ~= "CreatePickDropdown" or rawget(widget, "isPickBar") then
+            table.insert(made[list], widget)
+        end
+        return widget
+    end
+end
 do
     local real = Widgets.CreateButton
     Widgets.CreateButton = function(parent, text, ...)
@@ -1101,6 +1116,18 @@ check("ticking Mute ticks both boxes", muteBoxes[1]:GetChecked() and muteBoxes[2
 ns.UI:SetMuteSounds(false)
 check("and unticking clears both", not muteBoxes[1]:GetChecked() and not muteBoxes[2]:GetChecked(), true)
 
+-- Switches in place of tick boxes (the owner said yes, 2026-11-29): a
+-- click anywhere on a row flips its switch.
+check("Show Descriptions is a switch", rawget(describe, "isSwitch"), true)
+check("Mute All Sounds is a switch", rawget(muteBoxes[1], "isSwitch"), true)
+local muteRow = muteBoxes[1]:GetParent()
+muteRow.scripts.OnMouseUp(muteRow, "LeftButton")
+check("a click on its row turns it on", muteBoxes[1]:GetChecked() and settings.muteSounds == true, true)
+muteRow.scripts.OnMouseUp(muteRow, "RightButton")
+check("a right click leaves it", muteBoxes[1]:GetChecked(), true)
+muteRow.scripts.OnMouseUp(muteRow, "LeftButton")
+check("a second click turns it off", muteBoxes[1]:GetChecked(), false)
+
 --- The control on the row whose label says `text`, if Settings offers one.
 local function Offered(text)
     for _, kind in ipairs({ "CreateCheckbox", "CreateNumberBox" }) do
@@ -1236,6 +1263,12 @@ local function RowDropdown(text)
     end
 end
 local function Pick(box, index)
+    -- A pick bar shows every choice: a click on the one wanted.
+    if rawget(box, "isPickBar") then
+        local segment = box.segments[index]
+        segment.scripts.OnClick(segment)
+        return
+    end
     box.scripts.OnMouseDown(box)
     local entry = box.menu.children[index]
     entry.scripts.OnClick(entry)
@@ -1268,6 +1301,7 @@ end
 
 local allLines = RowDropdown("All Lines:")
 check("Tooltips has All Lines", allLines ~= nil, true)
+check("Off, Shift and Always show side by side", rawget(allLines, "isPickBar"), true)
 check("on the same page as the lines", Holder(allLines) == Holder(RowDropdown("Value on Tooltips:")), true)
 settings.showValueOnItemTooltips, settings.tooltipTrend = true, false
 ns.db.tooltipShift = {}
@@ -1316,7 +1350,7 @@ check("a Vendors tick", vendors ~= nil, true)
 vendors.scripts.OnClick(vendors)
 check("ticking Vendors saves Open With AH and Vendors", settings.openWithShops, true)
 settings.openWithShops = nil
-atAH.scripts.OnMouseDown(atAH)
+if not rawget(atAH, "isPickBar") then atAH.scripts.OnMouseDown(atAH) end
 
 -- Stock From Sales and Raise When Sold Out in one box: each keeps its key.
 local fromSales = RowDropdown("Stock From Sales:")

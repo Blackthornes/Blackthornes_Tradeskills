@@ -4819,3 +4819,27 @@ picks Average Price.
 - Butler's `belowCost` reads `Posting:GetPostPrice`, so it follows the
   new price with no change.
 - Tested in `tools/test_listat.lua` and `tools/test_uifit.lua`.
+
+## Settings switches (2026-11-29)
+
+The owner said yes to the Settings makeover (mockups
+`settings-improve-1` to `5` in the project files); this is step 1, in all
+five addons. Every check box on the Settings pages is a switch
+(`Widgets.CreateSwitch`, the same calls as `CreateCheckbox`: SetChecked,
+GetChecked, SetDisabled, `.checked`, onToggle). Settings passes no word
+beside it (the old "On" and "Show" went). A settings row flips the first
+switch made on it when clicked anywhere (`row.flipsSwitch`, `rowSwitch`,
+OnMouseUp; right click does nothing). Rows that pick several things are
+chips (`Widgets.CreateToggleChip`, same calls; `Widgets.PlaceChips`).
+Two to four short choices show side by side in a pick bar:
+`Widgets.CreatePickBar` takes CreateChoice's opts and calls,
+`Widgets.CreatePickDropdown` takes CreateDropdown's; both keep the
+drop-down for more choices, headers, a multi pick or words wider than
+`Widgets.PICK_BAR_MAX` (150). A pick bar is as wide as its words and
+ignores SetWidth, so even-width checks skip `isPickBar`. The art is the
+goal arrow's `Media/Arrow/Pill*.tga` and the game's round mask; no file
+was added. The widget block is the same in all five `UI/Widgets.lua`
+files ("Switch, pick bar and toggle chips"); a fix to one belongs in all.
+Steps 2 to 5 (page list, one switch a group, changed marks, fewer words)
+build on these. Tested in `tools/test_switches.lua` (Tradeskills:
+`tools/test_uifit.lua`).
