@@ -779,7 +779,7 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
         label = Theme.CreateLabel(switch, "small", "text")
         label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         label:SetText(text)
-        local ok, width = pcall(Theme.TextWidth, "small", text)
+        local ok, width = pcall(Theme.MeasureText, "small", text)
         switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
     else
         switch:SetWidth(SWITCH_WIDTH)
@@ -873,7 +873,7 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
     label:SetPoint("CENTER", 0, 0)
     label:SetText(text or "")
-    local ok, width = pcall(Theme.TextWidth, "small", text or "")
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
     chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
 
     chip.label = label
@@ -934,7 +934,7 @@ Widgets.PICK_BAR_MAX = 150
 local PICK_PAD = 8
 
 local function PickWidth(text)
-    local ok, width = pcall(Theme.TextWidth, "small", text or "")
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
     return math.ceil(ok and tonumber(width) or 0) + PICK_PAD * 2
 end
 
