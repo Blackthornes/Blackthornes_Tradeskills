@@ -4112,3 +4112,10 @@ L["Cheapest Listing"] = "Oferta más barata"
 L["Average Price"] = "Precio medio"
 L["Cheapest Listing matches the lowest price up now. Average Price lists at what it usually sells for in your scans. When others ask more, it lists at their price. Others selling for less sell first."] = "Oferta más barata usa el precio más bajo a la venta ahora. Precio medio publica al precio al que suele venderse en tus escaneos. Si otros piden más, publica a su precio. Quien vende más barato vende primero."
 L["Average price from your scans"] = "Precio medio de tus escaneos"
+
+-- Price By: on the Disenchanting tab (2026-11-29)
+L["Price By:"] = "Precio según:"
+L["Price By"] = "Precio según"
+L["Plain prices each item by a normal disenchant. Salvager prices it by what your disenchants at an Arcane Salvager gave. An item with too few Salvager disenchants keeps its plain price."] = "Normal pone precio a cada objeto según un desencantamiento normal. Salvager le pone precio según lo que dieron tus desencantamientos junto a un Salvager arcano. Un objeto con pocos desencantamientos en el Salvager mantiene su precio normal."
+L["%d on plain results for now"] = "%d con resultados normales por ahora"
+L["This item keeps its plain price until you disenchant %d more at a Salvager."] = "Este objeto mantiene su precio normal hasta que desencantes %d más junto a un Salvager."

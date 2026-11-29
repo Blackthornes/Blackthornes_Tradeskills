@@ -4222,6 +4222,25 @@ nothing to move (`UI:RefreshSettingsPlain`). The Salvager record is only
 added to. Tested in `tools/test_delog.lua`, `tools/test_postconfirm.lua`
 and `tools/test_uifit.lua`.
 
+Price By (the owner said build it from a mockup, 2026-11-29, after a player
+saw -32s on a deal their Salvager results put at +81s; on 11-27 the lists
+had been kept plain on purpose). A "Price By:" pick bar (Plain / Salvager)
+on the Disenchanting tab's toolbar, Auction House and My Bags lists only,
+shown only while Keep Salvager Results Apart is on. Saved account wide as
+`disenchantPriceBy` ("plain" or "salvager", never rename it), Plain to
+start. `Disenchant:PricedBySalvager()` asks both; `Disenchant:ListValue`
+gives the Salvager value when the item has one (GetSalvagerValue's rule),
+else plain. Rows priced so carry `bySalvager` and their plain figures in
+`plain` (value, partial, net, gain, margin, beatsSale); `breakdown` stays
+the plain one. The tab draws a 6 px `way_disenchant` dot beside such a
+value, adds "%d on plain results for now" to the count line, and gives the
+detail a copy with the plain figures back (`PlainEntry`), so its Plain and
+Side by Side views stay plain and its Salvager view works its own out.
+Picking moves the detail's switch to the same view. Find a material, the
+deals line after a scan and Buy One read the same rows, so they follow the
+pick too; every other price stays plain. Tested in
+`tools/test_salvagerpriceby.lua`. Not yet seen in game.
+
 ## Any enchanter breaks any item
 
 A player with Enchanting 4 saw only low level deals on the Disenchanting tab

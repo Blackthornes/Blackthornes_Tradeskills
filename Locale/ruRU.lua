@@ -4113,3 +4113,10 @@ L["Cheapest Listing"] = "Самый дешёвый лот"
 L["Average Price"] = "Средняя цена"
 L["Cheapest Listing matches the lowest price up now. Average Price lists at what it usually sells for in your scans. When others ask more, it lists at their price. Others selling for less sell first."] = "Самый дешёвый лот ставит самую низкую цену, что есть сейчас. Средняя цена ставит обычную цену из твоих сканов. Если другие просят больше, ставит их цену. Кто продаёт дешевле, продаёт первым."
 L["Average price from your scans"] = "Средняя цена из твоих сканов"
+
+-- Price By: on the Disenchanting tab (2026-11-29)
+L["Price By:"] = "Цена по:"
+L["Price By"] = "Цена по"
+L["Plain prices each item by a normal disenchant. Salvager prices it by what your disenchants at an Arcane Salvager gave. An item with too few Salvager disenchants keeps its plain price."] = "«Обычно» оценивает каждый предмет по обычному распылению. Salvager оценивает его по тому, что дали твои распыления у Salvager. Предмет, у которого мало распылений у Salvager, сохраняет обычную цену."
+L["%d on plain results for now"] = "%d пока по обычным результатам"
+L["This item keeps its plain price until you disenchant %d more at a Salvager."] = "Этот предмет сохраняет обычную цену, пока ты не распылишь ещё %d у Salvager."
