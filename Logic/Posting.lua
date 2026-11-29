@@ -2080,6 +2080,8 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- wait, then ask the server what is actually listed.
     local listing = self.pending
     C_Timer.After(POST_VERIFY_DELAY, function() Posting:VerifyPending(listing) end)
+    -- The row's button reads Listing on this very click.
+    self:RowChanged(itemID)
     return true
 end
 

@@ -392,6 +392,7 @@ local function DisenchantFor(line)
 end
 
 PostPanel._DisenchantFor = DisenchantFor
+PostPanel._CreateRow = CreateRow
 PostPanel._TypingInList = TypingInList
 
 --- Whether a row's detail line runs past the room it has. False when it
