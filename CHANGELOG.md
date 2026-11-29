@@ -4,6 +4,20 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.53.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Quick List.** The Sell list checks prices while it shows at the auction house, so your first click on a row lists it. The row button reads Checking, Listing, then Listed, and a row says if its listing did not go up. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:. It starts on.
+- **List At.** New List At: setting picks the price the Sell list uses. 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price. Set it back to Cheapest Listing to list at the lowest price again.
+- **Kept items.** Items you keep on a character now count for that character's crafts, in the bank too.
+- **Settings switches.** Every check box on the Settings pages is now a switch, and short lists show each choice side by side. Click anywhere on a row to flip its switch. Your settings stay as they were.
+
+Fixes:
+
+- A listing the game asks you to confirm a second time now goes up when you click List.
+- Sell list rows show the item's name, never its number.
+
 ## 1.52.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

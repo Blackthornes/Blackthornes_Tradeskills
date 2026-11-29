@@ -5,6 +5,12 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.53.0", lines = {
+        "The Sell list checks prices ahead, so your first click on a row lists it. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:.",
+        "New List At: setting picks the price the Sell list uses. To change it: 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price.",
+        "Items you keep on a character now count for that character's crafts, in the bank too.",
+        "Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.",
+    } },
     { version = "1.52.0", lines = {
         "Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.",
     } },
@@ -14,11 +20,5 @@ ns.WHATS_NEW = {
         "Shift-click List lists one row anyway, and Shift-click + queues all your bags can make.",
         "A Lists button opens your shopping lists away from the auction house.",
         "Crafts with a wait, like Mooncloth, count once per wait on the Profit tab.",
-    } },
-    { version = "1.50.0", lines = {
-        "Recipe tooltips show which of your other characters can learn the recipe.",
-        "Butler can mail your alts the materials for their Road to 300. It is off unless ticked.",
-        "Butler can mail a recipe to the alt who can learn it. It is off unless ticked.",
-        "You can leave an alt out of both.",
     } },
 }
