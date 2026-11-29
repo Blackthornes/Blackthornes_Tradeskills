@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.54.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Price By.** The Disenchanting tab has a Price By: bar with Plain and Salvager. Salvager prices and sorts the Auction House and My Bags lists by your Salvager results, and a purple dot marks each value that comes from them. It shows only while Keep Salvager Results Apart is on, and it starts on Plain. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.
+
+Fixes:
+
+- The price graph on the Sell list now fills its 7 and 14 day views for items you don't craft.
+- Turning Mail Report off now also stops the "Mail collected" line in chat.
+
 ## 1.53.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
