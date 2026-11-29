@@ -61,12 +61,20 @@ do
     end
 end
 -- The row's post button reads List, Check Price, or Sell Anyway while Butler says wait,
+-- Checking, Listing, Listed or List It (Quick List, 2026-11-29),
 -- or a short wait label, so it is as wide as the longest of those. Every
 -- row keeps the same width, so the rows stay lined up.
+-- "Listing" and "Listed" already name columns, nouns in other languages, so
+-- the button's words have keys of their own.
+local LISTING_WORD = L["Listing##row"]
+if LISTING_WORD == "Listing##row" then LISTING_WORD = "Listing" end
+local LISTED_WORD = L["Listed##row"]
+if LISTED_WORD == "Listed##row" then LISTED_WORD = "Listed" end
 local POST_WIDTH = BUTTON_WIDTH
 do
     local measure = Theme and Theme.MeasureText
-    for _, word in ipairs({ L["List"], L["Check Price"], L["Sell Anyway"], L["wait"] }) do
+    for _, word in ipairs({ L["List"], L["Check Price"], L["Sell Anyway"], L["wait"],
+            L["Checking"], LISTING_WORD, LISTED_WORD, L["List It"] }) do
         local width
         if type(measure) == "function" then
             local ok, measured = pcall(measure, "small", word)
@@ -121,6 +129,30 @@ end
 -- The text gives way by what the Queue button needs past the amount box.
 local QUEUE_INSET = TEXT_INSET + math.max(0, QUEUE_WIDTH - QUANTITY_WIDTH)
 PostPanel.QUEUE_WIDTH = QUEUE_WIDTH
+
+-- Skip, beside List It, while "Ask Before Listing" asks on the row (Quick
+-- List, 2026-11-29). As wide as its word. It stands where the amount box
+-- and the x are; past their room, the row's text gives way.
+PostPanel.LISTING_WORD, PostPanel.LISTED_WORD = LISTING_WORD, LISTED_WORD
+
+local SKIP_WIDTH = 34
+do
+    local measure = Theme and Theme.MeasureText
+    local word, width = L["Skip"], nil
+    if type(measure) == "function" then
+        local ok, measured = pcall(measure, "small", word)
+        if ok and type(measured) == "number" then width = measured end
+    end
+    if not width and type(word) == "string" then
+        width = select(2, word:gsub("[^\128-\191]", "")) * 8
+    end
+    if width then SKIP_WIDTH = math.max(SKIP_WIDTH, width + 14) end
+end
+local SKIP_EXTRA = math.max(0, SKIP_WIDTH - (IGNORE_WIDTH + 6 + QUANTITY_WIDTH))
+PostPanel.SKIP_WIDTH = SKIP_WIDTH
+
+-- A line of a row's note, at the "tiny" size.
+local NOTE_LINE = 12
 
 -- Clear of the auction window's bevelled edge without opening a gap you could
 -- see the world through.
@@ -258,6 +290,14 @@ local function CreateRow(row)
         CommitTyping(PostPanel.list)
         if not row.data then return end
 
+        -- "Ask Before Listing" asked on this row: the button is List It,
+        -- and this click is the one that lists.
+        local asking = ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID)
+        if asking then
+            ns.Posting:AcceptConfirm(asking)
+            return
+        end
+
         -- Butler says wait: Sell Anyway tells Butler first, so it stops
         -- waiting for this visit, then lists it at the price shown.
         if row.data.butlerWait and ns.SisterKeeps then
@@ -318,6 +358,22 @@ local function CreateRow(row)
     end, { width = IGNORE_WIDTH, height = 18,
            tooltip = L["Hides this from Ready to sell. Restore it in Settings."] })
     row.ignore:SetPoint("RIGHT", -6, 0)
+
+    -- Skip, beside List It, while "Ask Before Listing" asks on this row
+    -- (Quick List, 2026-11-29). It stands where the amount box and the x
+    -- are, which hide for the question.
+    row.skip = Widgets.CreateButton(row, L["Skip"], function()
+        local asking = row.data and ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID)
+        if asking then ns.Posting:SkipConfirm(asking) end
+    end, { width = SKIP_WIDTH, height = 18 })
+    row.skip:SetPoint("RIGHT", -6, 0)
+    row.skip:Hide()
+
+    -- What the row has to say, under the price: "Price checked", the market
+    -- and lowest prices while it asks, or that a listing did not go up.
+    row.note = Theme.CreateLabel(row, "tiny", "muted")
+    if row.note.SetJustifyH then row.note:SetJustifyH("LEFT") end
+    row.note:Hide()
 end
 
 --- What one of this item is worth disenchanted, for an enchanter.
@@ -336,6 +392,7 @@ local function DisenchantFor(line)
 end
 
 PostPanel._DisenchantFor = DisenchantFor
+PostPanel._CreateRow = CreateRow
 PostPanel._TypingInList = TypingInList
 
 --- Whether a row's detail line runs past the room it has. False when it
@@ -344,6 +401,12 @@ PostPanel._TypingInList = TypingInList
 --- Check Price when the click will look up the price first, else List.
 --- Cheap enough for the label ticker: it never walks the bags.
 local function PostLabel(line)
+    -- What the listing is doing comes first (Posting:RowState).
+    local state = line and ns.Posting and ns.Posting.RowState and ns.Posting:RowState(line.itemID)
+    if state == "asking" then return L["List It"] end
+    if state == "listing" then return LISTING_WORD end
+    if state == "listed" then return LISTED_WORD end
+    if state == "checking" then return L["Checking"] end
     if line and line.butlerWait and not line.held then return L["Sell Anyway"] end
     if line and PostPanel.shiftKey ~= nil and PostPanel.shiftKey == PostPanel.ShiftKey(line) then
         return L["List Anyway"]
@@ -391,11 +454,13 @@ end
 --- lines. A long name used to run over the price line (a player's report,
 --- 2026-10-17), so a wrapped name pushes it down and the row grows to hold
 --- both. `need` is how tall the wrapped name stands, nil on one line.
-local function PlaceDetail(row, need)
+--- `aside` is the room kept at the line's right end for a short note
+--- ("Price checked"), nil when there is none.
+local function PlaceDetail(row, need, aside)
     local y = need and -(4 + need + 2) or -18
     local inset = rawget(row, "textInset") or TEXT_INSET
     row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 8, y)
-    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, y)
+    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(inset + (aside or 0)), y)
     if need then
         -- The price line under it, and a little room below.
         row.name.rowNeed = need + 16
@@ -403,6 +468,97 @@ local function PlaceDetail(row, need)
 end
 
 PostPanel._PlaceDetail = PlaceDetail
+
+--- What a row has to say under its price (Quick List, 2026-11-29).
+-- @return text, colour key, tall. `tall` notes take a line of their own
+--   under the price and the row grows for them; the short "Price checked"
+--   sits at the end of the price line, so a check never moves the rows.
+local function RowNote(line, state)
+    if state == "asking" then
+        local asking = ns.Posting:AskingFor(line.itemID)
+        return asking and asking.text or nil, "muted", true
+    end
+    if state == "missed" then
+        return L["Did not go up. Click List to try again."], "warn", true
+    end
+    if state == "checked" and line.unitPrice and not line.noted and not line.held
+            and not (line.butlerWait and not line.held) then
+        return L["Price checked"], "profit", false
+    end
+    return nil
+end
+
+PostPanel._RowNote = RowNote
+
+--- Lay the row for its state: Skip beside List It while it asks, and the
+--- note. `need` is how tall a wrapped name stands, nil on one line. Returns
+--- the room to keep at the end of the price line.
+local function LayState(row, line, state, need)
+    local asking = state == "asking"
+
+    -- Skip takes the place of the amount box and the x.
+    local skip, ignore = rawget(row, "skip"), rawget(row, "ignore")
+    if skip then skip:SetShown(asking) end
+    if ignore then ignore:SetShown(not asking) end
+    if asking then
+        row.quantity:Hide()
+        local queue = rawget(row, "queue")
+        if queue then queue:Hide() end
+    end
+    if (rawget(row, "askLaid") or false) ~= asking then
+        row.askLaid = asking
+        row.post:ClearAllPoints()
+        row.post:SetPoint("RIGHT", -(6 + (asking and SKIP_WIDTH or IGNORE_WIDTH) + 6), 0)
+    end
+
+    local note = rawget(row, "note")
+    if not note then return nil end
+    local text, colour, tall = RowNote(line, state)
+    row.noteTall = (text ~= nil and tall) or false
+    if not text then
+        note:Hide()
+        return nil
+    end
+
+    local inset = rawget(row, "textInset") or TEXT_INSET
+    local y = need and -(4 + need + 2) or -18
+    note:SetText(text)
+    note:SetTextColor(Theme.Unpack(colour))
+    note:ClearAllPoints()
+    note:Show()
+
+    if not tall then
+        -- At the end of the price line, as wide as its words.
+        pcall(note.SetWordWrap, note, false)
+        pcall(note.SetHeight, note, 0)
+        note:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, y)
+        local width = Theme.TextWidth(note) or (#text * 6)
+        return math.ceil(width) + 8
+    end
+
+    -- A line of its own under the price, wrapped when it is long, and the
+    -- row grows to hold it (the list reads the name's `rowNeed`).
+    pcall(note.SetWordWrap, note, true)
+    note:SetPoint("TOPLEFT", row, "TOPLEFT", 8, y - 15)
+    note:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, y - 15)
+    local lines = 1
+    local width = Theme.TextWidth(note)
+    local okRoom, room = pcall(note.GetWidth, note)
+    if not okRoom or type(room) ~= "number" or room <= 0 then
+        local okRow, rowWidth = pcall(row.GetWidth, row)
+        room = okRow and type(rowWidth) == "number" and (rowWidth - 8 - inset) or nil
+    end
+    if width and room and room > 0 then lines = math.max(1, math.ceil(width / room)) end
+    local height = lines * NOTE_LINE
+    local okHeight, drawn = pcall(note.GetStringHeight, note)
+    if okHeight and type(drawn) == "number" and drawn > height then height = math.ceil(drawn) end
+    pcall(note.SetHeight, note, height)
+
+    local okText, shown = pcall(row.name.GetText, row.name)
+    row.name.rowNeed = (need and (need + 16) or 28) + height + 2
+    row.name.rowNeedText = okText and shown or line.label
+    return nil
+end
 
 --- The row's tag: its list's name, or "Own price", and what each means.
 local function ListTag(line)
@@ -438,7 +594,8 @@ function UpdateRow(row, line)
     -- Queue From Sell List: the Queue button stands in the amount box's
     -- place, and the text gives way by what it needs past the box.
     local craft = PostPanel:CraftToQueue(line)
-    local inset = craft and QUEUE_INSET or TEXT_INSET
+    local state = ns.Posting.RowState and ns.Posting:RowState(line.itemID) or nil
+    local inset = (craft and QUEUE_INSET or TEXT_INSET) + (state == "asking" and SKIP_EXTRA or 0)
     local queue = rawget(row, "queue")
     if queue then
         if craft then
@@ -482,7 +639,11 @@ function UpdateRow(row, line)
     -- Whole, never cut to "...": smaller, then wrapped, when it is long.
     if Theme.SetRowName then Theme.SetRowName(row.name, line.label) else row.name:SetText(line.label) end
     local need = rawget(row.name, "rowNeed")
-    PlaceDetail(row, type(need) == "number" and need or nil)
+    need = type(need) == "number" and need or nil
+    PlaceDetail(row, need)
+    -- After the name's own need is set: a tall note adds to it.
+    local aside = LayState(row, line, state, need)
+    if aside then PlaceDetail(row, need, aside) end
     Theme.SetItemIcon(row.icon, line.itemID)
 
     local maxQuantity = line.maxQuantity or line.count or 1
@@ -662,10 +823,73 @@ end
 --- a Butler Says Wait row.
 function PostPanel:ListRow(line, shift)
     if shift and not (line.butlerWait and not line.held) then
-        ns.Posting:Request(line.itemID, PostPanel.AnywayQuantity(line), line.unitPrice, { anyway = true })
+        ns.Posting:Request(line.itemID, PostPanel.AnywayQuantity(line), line.unitPrice, { anyway = true, row = true })
     else
-        ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice)
+        ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice, { row = true })
     end
+end
+
+--------------------------------------------------------------------------------
+-- Quick List (the owner said build it, 2026-11-29)
+--------------------------------------------------------------------------------
+--
+-- The row itself says what its listing is doing (Posting:RowState): its
+-- button reads Checking, Listing, then Listed; "Price checked" stands at
+-- the end of its price line; a listing that did not go up says so under the
+-- price; and "Ask Before Listing" asks on the row, List It and Skip. Prices
+-- are checked ahead while the list shows (Logic/CheckAhead.lua).
+
+--- The rows on show, top first.
+function PostPanel:RowsOnShow()
+    local lines = {}
+    local list = self.list
+    if not (list and list.rows) then return lines end
+    for i = 1, #list.rows do
+        local row = list.rows[i]
+        if row and row.data and row.data.itemID then lines[#lines + 1] = row.data end
+    end
+    return lines
+end
+
+--- May "Ask Before Listing" ask on this item's row? Only while the Sell
+--- list shows and the row is on it.
+function PostPanel:CanAskOnRow(itemID)
+    if not (self.frame and self.frame:IsShown()) or self.view ~= "sell" then return false end
+    if self.IsCollapsed and self:IsCollapsed() then return false end
+    for _, line in ipairs(self:RowsOnShow()) do
+        if line.itemID == itemID then return true end
+    end
+    return false
+end
+
+--- One item's row has something new to say. Only that row is drawn again;
+--- the rows are laid out again only when its note came or went on a line
+--- of its own, which changes how tall it stands.
+function PostPanel:RedoRow(itemID)
+    local list = self.list
+    if not (list and list.rows and self.frame and self.frame:IsShown()) or self.view ~= "sell" then return 0 end
+    if TypingInList(list) then return 0 end
+
+    local redone, relay = 0, false
+    for i = 1, #list.rows do
+        local row = list.rows[i]
+        if row and row.data and row.data.itemID == itemID then
+            local was = rawget(row, "noteTall") or false
+            UpdateRow(row, row.data)
+            if (rawget(row, "noteTall") or false) ~= was then relay = true end
+            redone = redone + 1
+        end
+    end
+    if relay and list.Refresh then list:Refresh() end
+    return redone
+end
+
+--- Check prices ahead, from the label ticker: one cheap look.
+function PostPanel:LookAhead()
+    local ahead = ns.CheckAhead
+    if not (ahead and ahead.Look) or self.view ~= "sell" then return end
+    if self.IsCollapsed and self:IsCollapsed() then return end
+    return ahead:Look(self.shownLines, self:RowsOnShow())
 end
 
 --- Which row Shift is on, by item and copy: the list is drawn again every
@@ -3349,6 +3573,8 @@ function PostPanel:UpdateWaitLabels(seconds, reason)
     if not self.list or not self.list.rows then return end
     if not self.frame or not self.frame:IsShown() then return end
 
+    self:LookAhead()
+
     local Apply = ns.UI and ns.UI.ApplyWaitLabel
     if not Apply then return end
 
@@ -3369,7 +3595,11 @@ function PostPanel:UpdateWaitLabels(seconds, reason)
             -- Another copy of the item being confirmed does not wait for it.
             local pending = ns.Posting and ns.Posting.pending
             local label = PostLabel(row.data)
-            if pending and pending.itemID == row.data.itemID then
+            local state = ns.Posting.RowState and ns.Posting:RowState(row.data.itemID)
+            if state == "listing" or state == "listed" or state == "checking" then
+                -- What the row is doing, not a wait.
+                Apply(row.post, label)
+            elseif pending and pending.itemID == row.data.itemID then
                 Apply(row.post, label, ns.Posting:SecondsUntilPostable(row.data.itemID))
             else
                 Apply(row.post, label, seconds, reason)

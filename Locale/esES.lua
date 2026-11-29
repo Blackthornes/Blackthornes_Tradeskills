@@ -4097,3 +4097,13 @@ L["You can make one every %d hours."] = "Puedes hacer uno cada %d horas."
 L["So it counts %s a day."] = "Así que cuenta %s al día."
 L["Ready in %s"] = "Listo en %s"
 L["It has a wait, so gold an hour doesn't count it."] = "Tiene una espera, así que el oro por hora no lo cuenta."
+
+-- Quick List (2026-11-29)
+L["Price checked"] = "Precio comprobado"
+L["Checking"] = "Comprobando"
+L["Listing##row"] = "Publicando"
+L["Listed##row"] = "Publicado"
+L["Did not go up. Click List to try again."] = "No se publicó. Haz clic en Publicar para probar otra vez."
+L["Check Prices Ahead:"] = "Comprobar precios por adelantado:"
+L["Checks prices on your Sell list when it opens, so one click lists an item."] = "Comprueba los precios de tu lista de venta al abrirse. Así un clic publica un objeto."
+L["Market %s. Lowest %s."] = "Mercado %s. Más bajo %s."

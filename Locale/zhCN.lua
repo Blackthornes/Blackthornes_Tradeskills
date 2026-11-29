@@ -4094,3 +4094,13 @@ L["You can make one every %d hours."] = "每 %d 小时可以做一个。"
 L["So it counts %s a day."] = "所以每天按 %s 个算。"
 L["Ready in %s"] = "%s后就绪"
 L["It has a wait, so gold an hour doesn't count it."] = "它要等冷却，所以每小时金币不算它。"
+
+-- Quick List (2026-11-29)
+L["Price checked"] = "价格已查"
+L["Checking"] = "查价中"
+L["Listing##row"] = "上架中"
+L["Listed##row"] = "已上架"
+L["Did not go up. Click List to try again."] = "没有上架。点击上架再试一次。"
+L["Check Prices Ahead:"] = "提前查价："
+L["Checks prices on your Sell list when it opens, so one click lists an item."] = "出售列表一打开就查好价格，这样点一下就能上架。"
+L["Market %s. Lowest %s."] = "市场价 %s。最低 %s。"

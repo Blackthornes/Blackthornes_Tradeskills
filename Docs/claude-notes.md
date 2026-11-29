@@ -4723,3 +4723,61 @@ and vendors on Silverpine's map (72, 9). `LearnNext.InUndercity` moves a
 place in that box onto Undercity's own map (the client's UiMapAssignment
 corners), unless the game saw the spot. Tested in
 `tools/test_dropnottrainer.lua`.
+
+## Quick List on the Sell list (2026-11-29)
+
+The owner, after a player's report: "Make it easier to post items, needs
+to be much more responsive as well". He approved the mockup and its words
+and said build it, with the setting on.
+
+- **Prices checked ahead** (`Logic/CheckAhead.lua`). While the Sell list
+  shows at the auction house, `PostPanel:LookAhead` (from the label ticker,
+  `UpdateWaitLabels`, so no timer of its own) asks `CheckAhead:Look` with
+  every line and the rows on show. First one quiet search for all plain
+  items (`Posting:CheckAll(lines, { quiet = true })`: normal priority, no
+  chat line), then single searches (`Scanner:ScanItem`, normal priority,
+  quiet) for what that left out, top row first, one at a time,
+  `CheckAhead.BETWEEN` apart. `CheckAhead:Waits` says why nothing goes out:
+  a scan runs or was queued, a scan just priced everything
+  (`ScannedLately`), "Auto Scan:" may still start its scan
+  (`SCAN_FIRST` seconds), a search someone waits on is out
+  (`Scanner.pendingItem`), a listing is being confirmed, a click was just
+  made (`StandAside`, from `Posting:Request`, which also abandons the
+  search that is out so the click's own is a new one), the queue is not
+  ready or our sends would crowd the player's (`ROOM`). It never lists and
+  never asks. "Check Prices Ahead:" on the Auction House page
+  (`checkPricesAhead`, on unless unticked, never rename it).
+- **The row says what its listing is doing** (`Posting:RowState`):
+  "asking", "listing" (`PendingFor`), "listed" (`listedAt`, for
+  `LISTED_FOR` seconds), "checking" (a click's check in `requesting`, or
+  `CheckAhead:IsChecking`), "missed" (`missedAt`: the read back did not
+  find it, or the game refused; cleared by the next click) and "checked"
+  (`IsCheckedForRow`: `IsFresh`, or a suffix copy's check with the box
+  off, `checkedAnySuffix`). `PostLabel` turns it into Checking, Listing,
+  Listed or List It ("Listing" and "Listed" also name columns, so the
+  button's words are `L["Listing##row"]` and `L["Listed##row"]`).
+  `RowNote` gives the line: "Price checked" at the end of the price line
+  (the price text gives way, the row keeps its height, so a check never
+  moves the rows), and the miss or the question on a line of its own under
+  the price (the row grows through the name's `rowNeed`). The chat lines
+  stay.
+- **Only the row is redone.** `Posting:RowChanged(itemID)` calls
+  `PostPanel:RedoRow`, which runs `UpdateRow` on that item's row; the rows
+  are laid out again (`list:Refresh`, no new lines) only when a tall note
+  came or went. `NoteChecked(itemID, key, quiet)`: a scan's thousands
+  (`NoteScanned`) and the list search pass `quiet`.
+- **Ask Before Listing on the row** (`Posting:AskOnRow`, `AskingFor`,
+  `EndAsking`). A click on the row's own List (`Request` with
+  `opts.row`, from `PostPanel:ListRow`) asks on the row: List It (the
+  row's button, `AcceptConfirm` in that click), Skip (`row.skip`, where
+  the amount box and x stand) and "Market X. Lowest Y."
+  (`MarketAndLowest`). With the box on, a row click on a checked price
+  asks too, so prices checked ahead never take the question away; List
+  Next, the wheel and other callers list a checked price on the click as
+  before. Far under the usual price, a price typed by hand, a price under
+  what it cost to make, and a row not on show keep the box
+  (`UI/PostConfirm.lua`).
+
+Tested in `tools/test_quicklist.lua`. Not seen in game. Left out: the
+mockup's glow on a checked row's List button (the button's hover owns its
+glow).

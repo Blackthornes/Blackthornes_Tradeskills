@@ -2056,9 +2056,11 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         else
             ns.Warn(L.Format("the game refused the listing: %s",
                 (tostring(err):gsub("^.-:%d+: ", ""))))
+            self:NoteRow("missedAt", itemID)
         end
         return false
     end
+    self:NoteRow("missedAt", itemID, false)
 
     -- The return value is not a success flag. PostCommodity returns false on
     -- a listing that is genuinely created, so reading it as a refusal reports
@@ -2078,6 +2080,8 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- wait, then ask the server what is actually listed.
     local listing = self.pending
     C_Timer.After(POST_VERIFY_DELAY, function() Posting:VerifyPending(listing) end)
+    -- The row's button reads Listing on this very click.
+    self:RowChanged(itemID)
     return true
 end
 
@@ -2187,6 +2191,7 @@ function Posting:AcceptConfirm(data)
     if not data then return end
 
     self.confirming = nil
+    self:EndAsking(data)
     self:Post(data.itemID, data.quantity, data.unitPrice, data.byHand)
 end
 
@@ -2194,6 +2199,7 @@ end
 function Posting:SkipConfirm(data)
     data = data or self.confirming
     self.confirming = nil
+    self:EndAsking(data)
     if data then self:PassOver(data.itemID) end
     ns.Print(L["skipped."])
 end
@@ -2209,14 +2215,129 @@ end
 --   listings), "recent" (answered moments ago), "empty" (answered, nothing
 --   listed) or "unavailable" (no answer).
 function Posting:Confirm(itemID, quantity, unitPrice, check)
+    if self:AskOnRow(itemID, quantity, unitPrice, check) then return end
     self:ShowConfirm(itemID, quantity, unitPrice, self:BuildConfirmText(itemID, quantity, unitPrice, check),
         check and (check.byHand or check.farUnder))
 end
 
---- The confirmation's text, kept apart from the dialog so it can be tested.
-function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
-    check = check or {}
+--- Ask on the Sell list's own row, not in the box (Quick List, the owner
+--- said build it 2026-11-29): List It and Skip on the row, with the market
+--- and lowest prices under its name. Only for a click on that row's List,
+--- and only the plain question: far under the usual price, a price typed by
+--- hand and one under what it cost to make have more to say, so they keep
+--- the box. Returns true when the row took it.
+function Posting:AskOnRow(itemID, quantity, unitPrice, check)
+    if not (type(check) == "table" and check.onRow) or check.farUnder or check.byHand then return false end
+    local panel = ns.PostPanel
+    if not (panel and panel.CanAskOnRow and panel:CanAskOnRow(itemID)) then return false end
 
+    local unitCost = MadeCostOf(itemID, ns.Cost:FindAnyRecipeForItem(itemID))
+    if unitCost and unitPrice < unitCost then return false end
+
+    local marketText, lowestText = self:MarketAndLowest(itemID)
+    if check.state == "unavailable" then
+        lowestText = L.Format("%s (could not check, last seen)", lowestText)
+    end
+
+    local earlier = rawget(self, "asking")
+    local asking = { itemID = itemID, quantity = quantity, unitPrice = unitPrice,
+        text = L.Format("Market %s. Lowest %s.", marketText, lowestText) }
+    self.asking = asking
+    self.confirming = asking
+    if earlier and earlier.itemID ~= itemID then self:RowChanged(earlier.itemID) end
+    self:RowChanged(itemID)
+    return true
+end
+
+--- The question waiting on this item's row, if any.
+function Posting:AskingFor(itemID)
+    local asking = rawget(self, "asking")
+    if type(asking) == "table" and itemID ~= nil and asking.itemID == itemID then return asking end
+    return nil
+end
+
+--- Take the row's question down, answered or not.
+function Posting:EndAsking(data)
+    local asking = rawget(self, "asking")
+    if type(asking) ~= "table" or (data ~= nil and data ~= asking) then return end
+    self.asking = nil
+    if self.confirming == asking then self.confirming = nil end
+    self:RowChanged(asking.itemID)
+end
+
+--------------------------------------------------------------------------------
+-- What a Sell list row says (Quick List, 2026-11-29)
+--------------------------------------------------------------------------------
+--
+-- The news a listing made was in chat only. Now the row's own button reads
+-- Checking, Listing, then Listed, and a listing that did not go up says so
+-- under the row's name. The chat lines stay. Kept by item, since the list's
+-- lines are made again whenever the bags or prices move.
+
+-- How long a row's button reads Listed.
+Posting.LISTED_FOR = 3
+
+--- Stamp a row state for an item (`listedAt`, `missedAt`) and redo its row.
+--- `on` false clears it.
+function Posting:NoteRow(field, itemID, on)
+    if not itemID then return end
+    if type(rawget(self, field)) ~= "table" then self[field] = {} end
+    local had = self[field][itemID] ~= nil
+    if on == false then
+        if not had then return end
+        self[field][itemID] = nil
+    else
+        self[field][itemID] = GetTime()
+    end
+    self:RowChanged(itemID)
+end
+
+--- One row has something new to say: only that row is drawn again.
+function Posting:RowChanged(itemID)
+    local panel = ns.PostPanel
+    if itemID and panel and panel.RedoRow then pcall(panel.RedoRow, panel, itemID) end
+end
+
+--- What this item's row should say now: "asking", "listing", "listed",
+--- "checking", "missed", "checked" or nil. Read four times a second by the
+--- label ticker, so it never walks the bags.
+function Posting:RowState(itemID)
+    if not itemID then return nil end
+    if self:AskingFor(itemID) then return "asking" end
+    if self:PendingFor(itemID) then return "listing" end
+
+    local now = GetTime()
+    local listed = rawget(self, "listedAt")
+    local at = type(listed) == "table" and listed[itemID]
+    if type(at) == "number" and now - at <= Posting.LISTED_FOR then return "listed" end
+
+    local requesting = rawget(self, "requesting")
+    if type(requesting) == "table" and (requesting[itemID] or 0) > 0 then return "checking" end
+    local ahead = ns.CheckAhead
+    if ahead and ahead.IsChecking and ahead:IsChecking(itemID) then return "checking" end
+
+    local missed = rawget(self, "missedAt")
+    if type(missed) == "table" and missed[itemID] then return "missed" end
+
+    if ns.Scanner and ns.Scanner.isAuctionHouseOpen and self:IsCheckedForRow(itemID) then return "checked" end
+    return nil
+end
+
+--- Has the price a click on this row would list at been checked? The plain
+--- item's check, or a check of one of its random suffix copies while the
+--- box is off (CanListOnClick lists that copy on the click then).
+function Posting:IsCheckedForRow(itemID)
+    if self:IsFresh(itemID) then return true end
+    if self:AsksFirst() then return false end
+    local any = rawget(self, "checkedAnySuffix")
+    local at = type(any) == "table" and any[itemID]
+    return type(at) == "number" and (GetTime() - at) <= FRESH_FOR
+end
+
+--- What an item usually sells for and the cheapest listing from someone
+--- else, as words for the question before a listing (the box, and the row's
+--- own line). Also returns the market figure in copper.
+function Posting:MarketAndLowest(itemID)
     local function Money(copper)
         return Util.FormatMoney(copper, { noColor = true })
     end
@@ -2249,6 +2370,19 @@ function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
         local own = record and record.ownMin
         if own and own > 0 then lowestText = L.Format("%s (yours)", Money(own)) end
     end
+
+    return marketText, lowestText, market
+end
+
+--- The confirmation's text, kept apart from the dialog so it can be tested.
+function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
+    check = check or {}
+
+    local function Money(copper)
+        return Util.FormatMoney(copper, { noColor = true })
+    end
+
+    local marketText, lowestText, market = self:MarketAndLowest(itemID)
 
     -- A lone listing far below the rest is not undercut. Say so, or the
     -- dialog disagrees with the auction house the player is looking at.
@@ -2474,18 +2608,29 @@ end
 --- The auction house has just told us what this item sells for.
 -- @param itemKey optional: the key searched. A search for one random suffix
 --   ("of the Monkey") is not the price of the plain item, so it is not kept.
-function Posting:NoteChecked(itemID, itemKey)
+-- @param quiet true when many items are noted at once (a scan): the rows
+--   are not drawn again one by one, since the list is built again anyway.
+function Posting:NoteChecked(itemID, itemKey, quiet)
     if not itemID then return end
+    -- A question on the row was asked with the prices from before this
+    -- check: it comes down, and the next click asks with the new ones.
+    if self:AskingFor(itemID) then self:EndAsking() end
     local suffix = type(itemKey) == "table" and tonumber(itemKey.itemSuffix) or 0
     if suffix ~= 0 then
         -- That one suffix's price, kept apart: only the copy with it may be
         -- listed on the click, and only while the box is off.
         if type(rawget(self, "checkedSuffix")) ~= "table" then self.checkedSuffix = {} end
         self.checkedSuffix[itemID .. ":" .. suffix] = GetTime()
+        -- By item too, for the row's label (IsCheckedForRow), which must
+        -- not walk the bags for the copy's suffix.
+        if type(rawget(self, "checkedAnySuffix")) ~= "table" then self.checkedAnySuffix = {} end
+        self.checkedAnySuffix[itemID] = GetTime()
+        if not quiet then self:RowChanged(itemID) end
         return
     end
     if type(rawget(self, "checkedAt")) ~= "table" then self.checkedAt = {} end
     self.checkedAt[itemID] = GetTime()
+    if not quiet then self:RowChanged(itemID) end
 end
 
 --- A scan just priced these items (a table keyed by item ID): each counts
@@ -2498,7 +2643,7 @@ function Posting:NoteScanned(itemIDs, whole)
     if whole == true then self:NoteWholeScan() end
     if type(itemIDs) ~= "table" then return end
     for itemID in pairs(itemIDs) do
-        if type(itemID) == "number" then self:NoteChecked(itemID) end
+        if type(itemID) == "number" then self:NoteChecked(itemID, nil, true) end
     end
 end
 
@@ -2567,7 +2712,7 @@ function Posting:ClickChecksFirst(itemID)
     if not itemID or not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
     if ns.Config:Get("verifyPriceBeforePosting") == false then return false end
     if self:AsksFirst() and not self:FastListing() then return true end
-    return not self:IsFresh(itemID)
+    return not self:IsCheckedForRow(itemID)
 end
 
 --- Was this item's price checked recently enough to list on the click?
@@ -2583,8 +2728,12 @@ function Posting:ForgetChecks()
     self.passedOver = {}
     self.checkedAt = {}
     self.checkedSuffix = {}
+    self.checkedAnySuffix = {}
     self.bulkTried = {}
     self.checkAll = nil
+    -- What the rows said goes too: nothing lists away from the auction house.
+    self.listedAt, self.missedAt, self.asking = {}, {}, nil
+    if ns.CheckAhead and ns.CheckAhead.Stop then ns.CheckAhead:Stop() end
 end
 
 --- Passed over for the rest of this visit: its listing was refused at the
@@ -2666,8 +2815,11 @@ end
 -- view. One request instead of one a listing, and the clicks after it list
 -- straight away. Items with a random suffix are left out: one copy's price
 -- is not another's.
+-- @param opts.quiet  nobody clicked for it (Logic/CheckAhead.lua): it waits
+--   its turn behind the player's own requests and says nothing in chat.
 -- @return true and how many were asked about, or false and why
-function Posting:CheckAll(lines)
+function Posting:CheckAll(lines, opts)
+    local quiet = type(opts) == "table" and opts.quiet == true
     local scanner = ns.Scanner
     if not (scanner and scanner.isAuctionHouseOpen) then
         return false, L["the auction house must be open"]
@@ -2692,19 +2844,19 @@ function Posting:CheckAll(lines)
     end
     if #keys == 0 then return false end
 
-    local check = { wanted = wanted, count = #keys, found = 0 }
+    local check = { wanted = wanted, count = #keys, found = 0, quiet = quiet or nil }
     self.checkAll = check
 
     ns.AHQueue:Request({
         name = ("price check for %d items"):format(#keys),
         key = "price-check-all",
-        priority = ns.AHQueue.PRIORITY.urgent,
+        priority = quiet and ns.AHQueue.PRIORITY.normal or ns.AHQueue.PRIORITY.urgent,
         expires = 8,
         send = function()
             if rawget(Posting, "checkAll") ~= check then return true end
             if not pcall(C_AuctionHouse.SearchForItemKeys, keys, {}) then
                 Posting.checkAll = nil
-                ns.Warn(L["the game refused the search"])
+                if not quiet then ns.Warn(L["the game refused the search"]) end
                 return false
             end
             check.sentAt = GetTime()
@@ -2777,7 +2929,7 @@ function Posting:OnCheckResults()
             -- Recorded as a search the player made would be; the same
             -- reading again (passive capture got there first) is kept once.
             ns.Scanner:RecordPassive(itemID, item.price, item.price, item.quantity, rival, own)
-            self:NoteChecked(itemID)
+            self:NoteChecked(itemID, nil, true)
             check.wanted[itemID] = nil
             found = found + 1
         end
@@ -2790,7 +2942,9 @@ function Posting:OnCheckResults()
         if ns.PostPanel and ns.PostPanel.Refresh then pcall(ns.PostPanel.Refresh, ns.PostPanel) end
     end
 
-    if not check.told and (check.found or 0) > 0 then
+    check.answeredAt = check.answeredAt or GetTime()
+
+    if not check.told and not check.quiet and (check.found or 0) > 0 then
         check.told = true
         ns.Print(L.Format("checked the prices of %d items. Each click on List all now lists one.", check.found))
     end
@@ -2835,12 +2989,20 @@ end
 -- @param opts.anyway  Shift-click List: this one listing goes up as if
 --   "Bypass Disallowed Postings" were ticked (ListAnywayOnce). A plain click
 --   on the item ends that.
+-- @param opts.row  the click was on the item's own row of the Sell list:
+--   with "Ask Before Listing" on, the question shows on that row (AskOnRow).
 function Posting:Request(itemID, quantity, unitPrice, opts)
     if type(opts) == "table" and opts.anyway then
         self:ListAnywayOnce(itemID)
     else
         self:EndAnywayOnce(itemID)
     end
+    local onRow = type(opts) == "table" and opts.row == true or nil
+
+    -- A click is the player's: prices being checked ahead step aside for it,
+    -- and a miss the row was showing is let go.
+    if ns.CheckAhead and ns.CheckAhead.StandAside then ns.CheckAhead:StandAside() end
+    self:NoteRow("missedAt", itemID, false)
 
     local allowed, reason = self:CanPost(itemID)
     if not allowed then
@@ -2868,6 +3030,14 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
             return self:AskFarUnder(itemID, quantity, fastPrice)
         end
         if self:RefusesEarly(itemID, fastPrice, chosen ~= nil) then return false end
+        -- "Ask Before Listing" on, and the click was on the row itself: the
+        -- question shows there, with List It under the mouse. Prices checked
+        -- ahead must not take the question away from a player who asked
+        -- for it. List Next and the wheel list on the click, as before.
+        if onRow and self:AsksFirst() and self:AskOnRow(itemID, quantity, fastPrice,
+                { onRow = true, state = "recent", byHand = chosen ~= nil }) then
+            return true
+        end
         return self:Post(itemID, quantity, fastPrice, chosen ~= nil) and true or false
     end
 
@@ -2881,7 +3051,7 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
         if not self:AsksFirst() and ns.Scanner.isAuctionHouseOpen then
             return self:Post(itemID, quantity, unitPrice, chosen ~= nil) and true or false
         end
-        self:Confirm(itemID, quantity, unitPrice, { byHand = chosen ~= nil })
+        self:Confirm(itemID, quantity, unitPrice, { byHand = chosen ~= nil, onRow = onRow })
         return true
     end
 
@@ -2893,13 +3063,14 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
     self.requesting = self.requesting or {}
     local alreadyAsking = (self.requesting[itemID] or 0) > 0
     self.requesting[itemID] = (self.requesting[itemID] or 0) + 1
+    -- The row's button reads Checking until the answer is in.
+    self:RowChanged(itemID)
 
     -- A search that never answers must not leave the click doing nothing, so
     -- fall back to the price we already had and say that is what happened.
     local settled = false
 
-    local function Proceed(state)
-        if settled then return end
+    local function Settle(state)
         settled = true
         Posting.requesting[itemID] = math.max(0, (Posting.requesting[itemID] or 1) - 1)
 
@@ -2960,7 +3131,14 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
             return
         end
 
-        self:Confirm(itemID, quantity, price, { state = state, byHand = chosen ~= nil })
+        self:Confirm(itemID, quantity, price, { state = state, byHand = chosen ~= nil, onRow = onRow })
+    end
+
+    -- Whatever the answer led to, the row says it now.
+    local function Proceed(state)
+        if settled then return end
+        Settle(state)
+        Posting:RowChanged(itemID)
     end
 
     local function OnAnswer(_, _, _, _, _, _, status)
@@ -3151,6 +3329,12 @@ function Posting:ResolvePending(posted, appeared, target)
     if went and ns.StatsLog then
         -- A commodity goes up as one auction, however many units it holds.
         pcall(ns.StatsLog.NotePosted, ns.StatsLog, pending.itemID, pending.isCommodity and 1 or went)
+    end
+    -- The row says so too (RowState): Listed, or that it did not go up.
+    if went then
+        self:NoteRow("listedAt", pending.itemID)
+    elseif posted and not (posted > 0 and not pending.idsBefore) then
+        self:NoteRow("missedAt", pending.itemID)
     end
 
     if several and posted and gained >= pending.quantity then
