@@ -1843,6 +1843,15 @@ end)
 -- Listing
 --------------------------------------------------------------------------------
 
+--- Send the game's confirm call for a listing it answered true to.
+--- Returns ok and the error, as pcall does. A client without the call has
+--- nothing to send, and the read back says whether the listing went up.
+function Posting.ConfirmWithGame(name, ...)
+    local confirm = type(C_AuctionHouse) == "table" and C_AuctionHouse[name]
+    if type(confirm) ~= "function" then return true end
+    return pcall(confirm, ...)
+end
+
 --- List one item. Must be called from a hardware event.
 function Posting:Post(itemID, quantity, unitPrice, byHand)
     local allowed, reason = self:CanPost(itemID)
@@ -2014,6 +2023,21 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         -- were shown, which was the point of matching them in the first place.
         ok, err = pcall(C_AuctionHouse.PostItem, location, duration, quantity,
             nil, unitPrice)
+    end
+
+    -- Both calls return needsConfirmation. True means nothing is listed yet:
+    -- the game waits for the matching confirm call with the same arguments.
+    -- Its own Sell tab asks in a pop-up and sends it from there, but that
+    -- pop-up knows nothing of a listing sent from here, so ours never went
+    -- up ("did not appear in your auctions", a player's report 2026-11-29).
+    -- The player has already said yes with this click, so it is sent now,
+    -- inside the same click.
+    if ok and err == true then
+        if isCommodity then
+            ok, err = self.ConfirmWithGame("ConfirmPostCommodity", location, duration, quantity, unitPrice)
+        else
+            ok, err = self.ConfirmWithGame("ConfirmPostItem", location, duration, quantity, nil, unitPrice)
+        end
     end
 
     -- The listing went down the auction house's throttled channel like any
