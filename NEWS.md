@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.53.0
+
+- The Sell list checks prices ahead, so your first click on a row lists it. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:.
+- New List At: setting picks the price the Sell list uses. To change it: 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price.
+- Items you keep on a character now count for that character's crafts, in the bank too.
+- Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.
+
+Fixes and changes:
+- A listing the game asks you to confirm a second time now goes up when you click List.
+- Sell list rows show the item's name, never its number.
+
 ## 1.52.0
 
 - Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.
