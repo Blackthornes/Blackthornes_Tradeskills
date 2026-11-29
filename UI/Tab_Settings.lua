@@ -1235,6 +1235,16 @@ local function Build(outer)
     end, true)
     widgets.verifyPrice:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Check prices ahead (Quick List, the owner said build it 2026-11-29):
+    -- on unless unticked. Logic/CheckAhead.lua.
+    local aheadRow = CreateRow(pages.auction, 1, L["Check Prices Ahead:"],
+        L["Checks prices on your Sell list when it opens, so one click lists an item."])
+
+    widgets.checkPricesAhead = Widgets.CreateCheckbox(aheadRow, L["On"], function(checked)
+        Config:Set("checkPricesAhead", checked)
+    end, true)
+    widgets.checkPricesAhead:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- Fast listing (the owner, 2026-10-14): a fresh price lists on the
     -- click, with no Yes/No box. Unticked, every listing asks first.
     local fastRow = CreateRow(pages.auction, 1, L["Fast Listing:"],
@@ -3386,6 +3396,7 @@ local function Refresh()
     widgets.queueFromSell:SetChecked(Config:Get("sellQueueFromList") == true)
     GreyQueueFromSell(widgets, Config:Get("sellHoldsCraftFirst") == true)
     widgets.verifyPrice:SetChecked(Config:Get("verifyPriceBeforePosting") ~= false)
+    widgets.checkPricesAhead:SetChecked(Config:Get("checkPricesAhead") ~= false)
     widgets.fastListing:SetChecked(Config:Get("fastListing") ~= false)
     widgets.askBeforeListing:SetChecked(Config:Get("askBeforeListing") == true)
     widgets.postAnyway:SetChecked(Config:Get("postAnyway") == true)

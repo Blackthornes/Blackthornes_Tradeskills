@@ -122,6 +122,10 @@ local DEFAULTS = {
         verifyPriceBeforePosting = true,
         -- A fresh price lists on the click, no Yes/No box (2026-10-14).
         fastListing = true,
+        -- Prices on the Sell list are checked when it opens, so the first
+        -- click lists (Logic/CheckAhead.lua, 2026-11-29). On unless
+        -- unticked; never rename it.
+        checkPricesAhead = true,
         -- Post just under the big stack rather than under a few cheap ones
         -- that sell first (2026-10-15). Off unless ticked; never rename it.
         overcutting = false,

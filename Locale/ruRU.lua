@@ -4098,3 +4098,13 @@ L["You can make one every %d hours."] = "Можно делать одну шту
 L["So it counts %s a day."] = "Поэтому считается %s в день."
 L["Ready in %s"] = "Будет готово через %s"
 L["It has a wait, so gold an hour doesn't count it."] = "Здесь есть ожидание, поэтому золото в час его не считает."
+
+-- Quick List (2026-11-29)
+L["Price checked"] = "Цена проверена"
+L["Checking"] = "Проверка"
+L["Listing##row"] = "Выставляю"
+L["Listed##row"] = "Выставлено"
+L["Did not go up. Click List to try again."] = "Не выставлено. Нажми «Выставить», чтобы попробовать ещё раз."
+L["Check Prices Ahead:"] = "Проверять цены заранее:"
+L["Checks prices on your Sell list when it opens, so one click lists an item."] = "Проверяет цены в списке продажи, когда он открывается. Тогда хватит одного клика, чтобы выставить предмет."
+L["Market %s. Lowest %s."] = "Рынок %s. Минимум %s."
