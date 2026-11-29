@@ -458,9 +458,9 @@ end
 
 --- The room the search box and Show Descriptions take at the bar's right.
 local function ToolsWidth()
-    local describe = widgets.describe
-    local tick = describe and Theme.TextWidth and describe.label and Theme.TextWidth(describe.label)
-    tick = (type(tick) == "number" and tick or 110) + 24
+    -- The switch is as wide as its track and words together.
+    local tick = widgets.describe and widgets.describe:GetWidth()
+    tick = (type(tick) == "number" and tick > 0) and tick or 134
     local find = widgets.find and widgets.find:GetWidth()
     find = (type(find) == "number" and find > 0) and find or (Widgets.SEARCH_WIDTH or 170)
     return TOOLS_GAP + find + TOOLS_GAP + tick + 16

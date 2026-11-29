@@ -244,3 +244,13 @@ Check: A loop over thousands of items (a scan's rows, the price book) asks
 Why: A quick scan asked every row's stack size, rows of one too, and the
   flood of item data that came back made the game stutter for a few
   seconds (2026-11-27).
+
+## Measuring text before a label holds it
+Lines: Theme\.TextWidth|Theme\.MeasureText
+Check: Here `Theme.TextWidth(label)` takes a label and `Theme.MeasureText(size,
+  text)` takes words. The sister addons' `Theme.TextWidth(size, text)` is
+  the second one: code copied from them must ask `MeasureText`. A test
+  that loads the real `UI/Theme.lua` (not a stub) checks the call.
+Why: Settings pick bars copied from the sisters asked `TextWidth("small",
+  text)`, got 0 for every choice, and drew all the words on top of each
+  other (2026-11-29), with every test green on a stubbed Theme.
