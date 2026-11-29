@@ -884,6 +884,59 @@ function PostPanel:RedoRow(itemID)
     return redone
 end
 
+--- A row whose name is still the stand-in "item 12345": the game had not
+--- loaded the item when the row was made. During a scan it loads thousands
+--- of items, and a bag item's name can come late (the owner's screenshot,
+--- 2026-11-29).
+function PostPanel.NameWaits(line)
+    if type(line) ~= "table" or not line.itemID then return false end
+    local ok, waits = pcall(function()
+        return line.label == nil or line.label == L.Format("item %d", line.itemID)
+    end)
+    return ok and waits == true
+end
+
+--- The item's name once the game has it, or nil.
+function PostPanel.LoadedLabel(itemID)
+    if not (itemID and Util and Util.GetItemLabel) then return nil end
+    local ok, label = pcall(Util.GetItemLabel, itemID)
+    if ok and type(label) == "string" and label ~= "" and label ~= L.Format("item %d", itemID) then
+        return label
+    end
+    return nil
+end
+
+--- The game loaded an item. A Sell row still showing its number takes the
+--- name, and only that row is drawn again. Cheap: this runs for every item a
+--- scan loads, so it looks only at the rows on show.
+function PostPanel:ItemLoaded(itemID)
+    local list = self.list
+    if not (itemID and list and list.rows and self.frame and self.frame:IsShown()) or self.view ~= "sell" then
+        return 0
+    end
+    local label
+    for i = 1, #list.rows do
+        local row = list.rows[i]
+        local line = row and row.data
+        if line and line.itemID == itemID and PostPanel.NameWaits(line) then
+            label = label or PostPanel.LoadedLabel(itemID)
+            if not label then return 0 end
+            line.label = label
+        end
+    end
+    if not label then return 0 end
+    return self:RedoRow(itemID)
+end
+
+do
+    local NameWatch = {}
+    if ns.RegisterEvent then
+        ns.RegisterEvent(NameWatch, "GET_ITEM_INFO_RECEIVED", function(_, _, itemID)
+            PostPanel:ItemLoaded(itemID)
+        end)
+    end
+end
+
 --- Check prices ahead, from the label ticker: one cheap look.
 function PostPanel:LookAhead()
     local ahead = ns.CheckAhead
@@ -1631,6 +1684,9 @@ function PostPanel.KeepSteady(previous, all)
                 local copy = {}
                 for key, value in pairs(old) do copy[key] = value end
                 copy.carried = true
+                -- Made while the game had not loaded the item: read the
+                -- name again, so the row never keeps "item 12345".
+                if PostPanel.NameWaits(copy) then copy.label = PostPanel.LoadedLabel(copy.itemID) or copy.label end
                 if copy.count and copy.count > inBags then copy.count = inBags end
                 if copy.postQuantity and copy.postQuantity > inBags then copy.postQuantity = inBags end
                 if copy.maxQuantity and copy.maxQuantity > inBags then copy.maxQuantity = inBags end

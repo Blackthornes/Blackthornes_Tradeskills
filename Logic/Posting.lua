@@ -1197,6 +1197,20 @@ local function PlainName(itemID)
     return "item " .. tostring(itemID)
 end
 
+--- A Sell row's name. While the game has not loaded the item (a scan loads
+--- thousands), the bag copy's own link still carries its name, so the row
+--- never reads "item 12345" (the owner's screenshot, 2026-11-29).
+function Posting.LabelFor(itemID, held)
+    local label = Util.GetItemLabel(itemID)
+    if label ~= L.Format("item %d", itemID) then return label end
+    local link = held and held.link
+    local ok, named = pcall(function()
+        return type(link) == "string" and link:find("|h%[[^%]]+%]|h") ~= nil
+    end)
+    if ok and named then return link end
+    return label
+end
+
 function Posting:IsIgnored(itemID)
     return itemID ~= nil and ns.db ~= nil and ns.db.ignoredSellItems ~= nil
         and ns.db.ignoredSellItems[itemID] ~= nil
@@ -1598,7 +1612,7 @@ function Posting:GetPostable(opts)
                     bag = held and held.bag or nil,
                     slot = held and held.slot or nil,
                     label = held and Util.LinkSuffix(held.link) and held.link
-                        or Util.GetItemLabel(itemID),
+                        or Posting.LabelFor(itemID, held),
                     -- The list whose rules it follows, for the row's tag,
                     -- and whether its own price on the Prices tab wins.
                     listName = listRule and listRule.name or nil,
