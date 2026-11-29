@@ -107,12 +107,12 @@ local TEXT_INSET = 6 + IGNORE_WIDTH + 6 + POST_WIDTH + 6 + QUANTITY_WIDTH + 10
 -- languages, so the button's word has a key of its own.
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 local QUEUE_WORD = L["Queue##sell"]
-if QUEUE_WORD == "Queue##sell" then QUEUE_WORD = "Queue" end
-local QUEUED_WORD = CHECK .. " " .. L["Queued"]
-local QUEUE_WIDTH = QUANTITY_WIDTH
+if QUEUE_WORD == "Queue##sell" then QUEUE_WORD = "Q" end
+local QUEUED_WORD = CHECK .. " " .. L["Q'd"]
+local QUEUE_WIDTH = QUANTITY_WIDTH - 20
 do
     local measure = Theme and Theme.MeasureText
-    for _, word in ipairs({ QUEUE_WORD, L["Queued"] }) do
+    for _, word in ipairs({ QUEUE_WORD, L["Q'd"] }) do
         local width
         if type(measure) == "function" then
             local ok, measured = pcall(measure, "small", word)
@@ -123,7 +123,7 @@ do
             width = letters * 8
         end
         -- The check before "Queued" takes 12 more and a space.
-        if width then QUEUE_WIDTH = math.max(QUEUE_WIDTH, width + 14 + 16) end
+        if width then QUEUE_WIDTH = math.max(QUEUE_WIDTH, width) end
     end
 end
 -- The text gives way by what the Queue button needs past the amount box.
