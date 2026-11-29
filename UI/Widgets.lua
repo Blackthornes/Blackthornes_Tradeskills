@@ -1148,7 +1148,7 @@ function Widgets.CreatePickDropdown(parent, options, onSelect, opts)
     end
 
     function bar:GetValue()
-        return self.selected
+        return rawget(self, "selected")
     end
 
     --- New options; the choice stays when it is still one of them.
