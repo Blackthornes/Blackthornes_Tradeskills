@@ -4793,3 +4793,29 @@ and said build it, with the setting on.
 Tested in `tools/test_quicklist.lua`. Not seen in game. Left out: the
 mockup's glow on a checked row's List button (the button's hover owns its
 glow).
+
+## List At (Cheapest Listing or Average Price, 2026-11-29)
+
+A player asked to list at the price Butler shows; the owner said build it
+from the mockup (`Docs/mockups/ts-list-at-average-price.html` in the
+project files). Settings, Pricing, Auction Prices: "List At:" above
+"Undercut By:", saved account wide as `listAt` ("cheapest" or "average",
+never rename it), starting on "cheapest" so nothing changes until a player
+picks Average Price.
+
+- `Profit:ChooseRivalPostPrice`: with Average Price and a market value
+  (`Prices:GetValue(itemID, "market")`, the number Butler's Advise reads
+  before the cut), it lists at the higher of that and the cheapest rival's
+  price, basis "average" (why `Profit.AVERAGE_WHY`, "Average price from
+  your scans", shown on the Sell row's tooltip) or "match". Undercut By
+  plays no part. Item auctions: the average rounds down
+  (`Util.ItemAuctionPrice`), the cheapest up (`ItemAuctionPriceUp`). No
+  market value: priced as before.
+- "average" is in `Profit.RIVAL_BASES`, so Post at Minimum Profit still
+  lifts it; own prices, list rules, Never Below What I Paid run on top as
+  before (ChoosePostPrice, Posting).
+- `Profit:Overcutting()` is false under Average Price; the Settings row
+  and the Sell drawer's box grey out.
+- Butler's `belowCost` reads `Posting:GetPostPrice`, so it follows the
+  new price with no change.
+- Tested in `tools/test_listat.lua` and `tools/test_uifit.lua`.

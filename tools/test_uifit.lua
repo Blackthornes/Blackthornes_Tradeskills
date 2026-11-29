@@ -1241,6 +1241,31 @@ local function Pick(box, index)
     entry.scripts.OnClick(entry)
 end
 
+-- List At (2026-11-29): on Pricing above Undercut By, Cheapest Listing to
+-- start; Average Price greys Overcutting out.
+do
+    local listAt = RowDropdown("List At:")
+    check("Pricing has List At", listAt ~= nil, true)
+    check("on the same page as Undercut By", listAt and Holder(listAt) == Holder(undercut), true)
+    settings.listAt = nil
+    UI.tabs.settings.refresh()
+    check("it starts on Cheapest Listing", listAt.strings[1].text, "Cheapest Listing")
+    local overRow
+    for _, box in ipairs(made.CreateCheckbox) do
+        local label = box:GetParent().strings and box:GetParent().strings[1]
+        if label and label.text == "Overcutting:" then overRow = box:GetParent() end
+    end
+    check("Overcutting is lit", overRow:GetAlpha(), 1)
+    Pick(listAt, 2)
+    check("picking Average Price saves it", settings.listAt, "average")
+    check("and greys Overcutting", overRow:GetAlpha() < 1, true)
+    UI.tabs.settings.refresh()
+    check("a redraw keeps it grey", overRow:GetAlpha() < 1, true)
+    Pick(listAt, 1)
+    check("back to Cheapest Listing", settings.listAt, "cheapest")
+    check("lights Overcutting again", overRow:GetAlpha(), 1)
+end
+
 local allLines = RowDropdown("All Lines:")
 check("Tooltips has All Lines", allLines ~= nil, true)
 check("on the same page as the lines", Holder(allLines) == Holder(RowDropdown("Value on Tooltips:")), true)
