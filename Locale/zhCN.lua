@@ -4109,3 +4109,10 @@ L["Cheapest Listing"] = "最低挂单"
 L["Average Price"] = "平均价格"
 L["Cheapest Listing matches the lowest price up now. Average Price lists at what it usually sells for in your scans. When others ask more, it lists at their price. Others selling for less sell first."] = "最低挂单按当前最低价上架。平均价格按你扫描中的常见售价上架。别人要价更高时，按他们的价格上架。卖得更便宜的会先卖出。"
 L["Average price from your scans"] = "来自你扫描的平均价格"
+
+-- Price By: on the Disenchanting tab (2026-11-29)
+L["Price By:"] = "定价依据："
+L["Price By"] = "定价依据"
+L["Plain prices each item by a normal disenchant. Salvager prices it by what your disenchants at an Arcane Salvager gave. An item with too few Salvager disenchants keeps its plain price."] = "普通按一次普通分解为每件物品定价。Salvager 按你在奥术 Salvager 旁分解得到的结果定价。在 Salvager 旁分解次数太少的物品保持普通价格。"
+L["%d on plain results for now"] = "%d 件暂按普通结果"
+L["This item keeps its plain price until you disenchant %d more at a Salvager."] = "在 Salvager 旁再分解 %d 次之前，这件物品保持普通价格。"

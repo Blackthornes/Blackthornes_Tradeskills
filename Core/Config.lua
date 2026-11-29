@@ -530,6 +530,11 @@ local DEFAULTS = {
         -- (Logic/DisenchantLog.lua, `salvagerLog`). On to start with (the
         -- owner, 2026-11-24); Config:SalvagerApartOnOnce.
         salvagerApart = true,
+        -- What the Disenchanting tab's Auction House and My Bags lists are
+        -- priced and sorted by while salvagerApart is on: "plain" or
+        -- "salvager" (the owner, 2026-11-29; Price By: on the tab). Plain to
+        -- start with, so nothing changes until a player picks Salvager.
+        disenchantPriceBy = "plain",
         -- The "made 1 of X, 4 left" lines while crafting from the queue.
         craftChat = true,
         -- The cheer when Set goal makes a Farmer goal.

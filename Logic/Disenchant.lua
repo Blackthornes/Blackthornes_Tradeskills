@@ -710,6 +710,29 @@ function Disenchant:GetSalvagerValue(itemID)
     return self:ValueOf(outcomes, facts)
 end
 
+--- True when the Disenchanting tab's lists are priced by Salvager results:
+--- Price By: Salvager on the tab, with Keep Salvager Results Apart on.
+function Disenchant:PricedBySalvager()
+    local config = ns.Config
+    if not config or config:Get("disenchantPriceBy") ~= "salvager" then return false end
+    local log = ns.DisenchantLog
+    return log ~= nil and log.SalvagerApart ~= nil and log:SalvagerApart() == true
+end
+
+--- The value the Disenchanting lists use: the Salvager's when Price By is
+--- Salvager and the item has enough Salvager disenchants, else plain.
+-- @return value, partial, breakdown (always the plain one, for the item's
+--   facts and the detail's Plain view), plain ({ value, partial }, only
+--   when the value is the Salvager's)
+function Disenchant:ListValue(itemID)
+    local value, partial, breakdown = self:GetValue(itemID)
+    -- An item with no plain value stays out, as it always has.
+    if not value or not self:PricedBySalvager() then return value, partial, breakdown, nil end
+    local salvager, salvagerPartial = self:GetSalvagerValue(itemID)
+    if not salvager then return value, partial, breakdown, nil end
+    return salvager, salvagerPartial, breakdown, { value = value, partial = partial }
+end
+
 --------------------------------------------------------------------------------
 -- Value
 --------------------------------------------------------------------------------
@@ -1019,7 +1042,7 @@ function Disenchant:GetBagRows(opts)
 
     for itemID, count in pairs(counts) do
         if wanted[itemID] then
-            local value, partial, breakdown = self:GetValue(itemID)
+            local value, partial, breakdown, plain = self:ListValue(itemID)
 
             local vendor = Util.GetVendorSellPrice(itemID)
             local bound = Util.IsBoundOnPickup(itemID) == true
@@ -1054,6 +1077,14 @@ function Disenchant:GetBagRows(opts)
                 beatsSale = Beats(value, sells),
                 link = link,
             }
+            -- Priced by the Salvager: the plain figures stay for the
+            -- detail's Plain view.
+            if plain then
+                row.bySalvager = true
+                row.plain = { value = plain.value, partial = plain.partial,
+                    gain = sells and (plain.value - sells) or plain.value,
+                    beatsSale = Beats(plain.value, sells) }
+            end
 
             -- Bought on the auction house to disenchant: no more than carried.
             local buys = ns.DisenchantBuys
@@ -1228,7 +1259,7 @@ function Disenchant:AuctionRow(itemID, record, ctx)
     end
     if not disenchantable then return nil end
 
-    local value, partial, breakdown = self:GetValue(itemID)
+    local value, partial, breakdown, plain = self:ListValue(itemID)
     if not value then return nil end
 
     local facts = breakdown.facts or {}
@@ -1256,6 +1287,16 @@ function Disenchant:AuctionRow(itemID, record, ctx)
         age = ns.Prices:GetAge(itemID),
         stale = ns.Prices:IsStale(itemID),
     }
+
+    -- Priced by the Salvager: the plain figures stay for the detail's
+    -- Plain view.
+    if plain then
+        row.bySalvager = true
+        local plainNet = math.floor(plain.value * (1 - ctx.cut) + 0.5)
+        local plainGain = plainNet - buy
+        row.plain = { value = plain.value, partial = plain.partial, net = plainNet,
+            gain = plainGain, margin = plainGain / buy, beatsSale = plainGain > 0 }
+    end
 
     local clears = gain > 0 and gain >= ctx.minProfit and row.margin >= ctx.minMargin
 
