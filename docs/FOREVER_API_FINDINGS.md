@@ -212,6 +212,22 @@ that basis. They have since been restored.
 The realm's auction house was independently found to be broken (see below),
 which may account for every posting failure observed. Retest once it recovers.
 
+## A listing can need a second call (found 2026-11-29)
+
+`C_AuctionHouse.PostItem` and `PostCommodity` return `needsConfirmation`
+(the game's own API notes). On `true` nothing is listed: the game fires
+`AUCTION_HOUSE_POST_WARNING` and waits for `ConfirmPostItem` or
+`ConfirmPostCommodity` with the same arguments. Its Sell tab shows a pop-up
+and sends the confirm from its own saved copy of the post, which is empty
+for a listing an addon sent. So a listing from here that drew the warning
+never went up: chat said "listing 1x ...", then "did not appear in your
+auctions", and once a session "Interface action failed because of an AddOn"
+(most likely the game's pop-up, opened inside our call). A player reported
+it on a book page that sold fine from the game's Sell tab.
+`Posting:Post` now sends the confirm inside the same click
+(`Posting.ConfirmWithGame`); `tools/test_postneedsyes.lua` covers it. What
+draws the warning is not known, and it has not been seen in game by us.
+
 ## Realm-side: manual posting can fail
 
 Blizzard's own Sell tab intermittently fails with **"Internal auction error"**
