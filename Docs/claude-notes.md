@@ -1621,6 +1621,15 @@ the bank first, then the bags, then the mail. The shopping list (its
 plan's spare count and the holder for another character's craft read it.
 Tested in `tools/test_keepbanked.lua` and `tools/test_butler.lua`.
 
+For your own crafts the keep holds the bank only (a player, 2026-11-29:
+12 Elemental Fire kept through Butler, all in the bags, and the list said
+Have 0, buy 4). `KeepHere:ForCrafts(itemID, bags, bank, mail)` takes the
+keep off the bank and leaves the bags and mail. The shopping list,
+sub-craft sizing (`SpareOwned`), `Queue:HeldBy` for the character playing
+and `Butler:FromBank` read it. Mailing to another character (the mail
+plan's spare count, the holder for another character's craft, a mail job
+from the bank) still reads `Spare`, which holds the bags too.
+
 ## Goblin Gold
 
 The owner said build it (2026-10-17, from a mockup): a small bar on
