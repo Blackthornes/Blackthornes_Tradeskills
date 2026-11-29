@@ -1621,14 +1621,17 @@ the bank first, then the bags, then the mail. The shopping list (its
 plan's spare count and the holder for another character's craft read it.
 Tested in `tools/test_keepbanked.lua` and `tools/test_butler.lua`.
 
-For your own crafts the keep holds the bank only (a player, 2026-11-29:
-12 Elemental Fire kept through Butler, all in the bags, and the list said
-Have 0, buy 4). `KeepHere:ForCrafts(itemID, bags, bank, mail)` takes the
-keep off the bank and leaves the bags and mail. The shopping list,
-sub-craft sizing (`SpareOwned`), `Queue:HeldBy` for the character playing
-and `Butler:FromBank` read it. Mailing to another character (the mail
-plan's spare count, the holder for another character's craft, a mail job
-from the bank) still reads `Spare`, which holds the bags too.
+For your own crafts the keep holds nothing (a player, 2026-11-29: 12
+Elemental Fire kept through Butler, all in the bags, and the list said
+Have 0, buy 4; the owner, the same day: kept items in the bank count too).
+The keep only stops an item leaving the character. `KeepHere:ForCrafts`
+hands back the bags, bank and mail whole. The shopping list, sub-craft
+sizing (`SpareOwned`), `Queue:HeldBy` for the character playing and
+`Butler:FromBank` for its own crafts count every one. Mailing to another
+character (the mail plan's spare count, the holder for another
+character's craft, a mail job from the bank) still reads `Spare`, which
+holds the keep. Butler's `Errands:PastKeep` holds the keep only for
+Restock's mail wants, not Tradeskills' craft wants.
 
 ## Goblin Gold
 
