@@ -423,6 +423,7 @@ L["watch Ready to sell for 15 seconds and say why items come and go"] = "surveil
 L["the auction house closed, so %s was not listed."] = "l'hôtel des ventes s'est fermé, donc %s n'a pas été mis en vente."
 L["check whether the game lets this addon post and craft for you"] = "vérifie si le jeu laisse cet addon mettre en vente et fabriquer pour toi"
 L["%s cannot be auctioned"] = "%s ne peut pas être mis aux enchères"
+L["Still listing the last one. Try again in a moment."] = "La dernière mise en vente est encore en cours. Réessaie dans un instant."
 L["could not find that item in your bags"] = "impossible de trouver cet objet dans tes sacs"
 L["you have none of that to list"] = "tu n'en as aucun à mettre en vente"
 L["no price data for that item. Scan the auction house first"] = "pas de prix pour cet objet. Scanne d'abord l'hôtel des ventes"

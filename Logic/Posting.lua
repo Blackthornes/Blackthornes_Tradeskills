@@ -617,6 +617,10 @@ end
 -- sellSeen[itemID] = { bags = what the bags held then, count = how many }.
 local sellSeen = {}
 
+local function Now()
+    return type(GetTime) == "function" and GetTime() or 0
+end
+
 --- Forget what the auction house said this visit (it closed).
 function Posting:ForgetSellInfo()
     sellSeen = {}
@@ -661,16 +665,55 @@ function Posting:GetSellInfo(itemID, held, steady)
     local free = held and tonumber(held.free)
     if free and count and count > free then count = free end
 
-    if steady then
-        local seen = sellSeen[itemID]
-        if sellable and count and count > 0 then
-            sellSeen[itemID] = { bags = inBags, count = count }
-        elseif seen and inBags and inBags > 0 and seen.bags == inBags then
-            return true, math.min(seen.count, inBags)
-        end
+    local seen = sellSeen[itemID]
+    if sellable and count and count > 0 then
+        sellSeen[itemID] = { bags = inBags, count = count, at = Now() }
+    elseif steady and seen and inBags and inBags > 0 and seen.bags == inBags then
+        return true, math.min(seen.count, inBags)
     end
 
     return sellable, count
+end
+
+-- How long an earlier yes from the auction house still makes a "no" for the
+-- same item read as the auction house being busy, not as a refusal.
+local RECENT_YES_SECONDS = 10
+
+--- Does the bags hold a copy that is free to sell but locked right now?
+--- A copy goes locked while its listing goes up.
+local function HasLockedCopy(itemID)
+    for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
+        local slotsOk, slots = pcall(C_Container.GetContainerNumSlots, bag)
+        if slotsOk and slots then
+            for slot = 1, slots do
+                local infoOk, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+                if infoOk and info and info.itemID == itemID and info.isLocked
+                        and info.isBound ~= true then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+--- After GetSellInfo said no: is that only for a moment, while the last
+--- listing goes up? Then the item is not passed over (tghome, 2026-11-30:
+--- "cannot be auctioned" on a green the game's own Sell tab listed fine).
+---   1. No free copy was found, but one is locked: its listing is going up
+---      (a batch of greens that don't stack locks every copy at once).
+---   2. A free copy was found, but the game says no while the auction house
+---      is busy: a listing is still being confirmed, the game asks us to
+---      wait, or it said yes for this item a moment ago.
+function Posting:StillListing(itemID)
+    local bag = FindInBags(itemID)
+    if not bag then return HasLockedCopy(itemID) end
+
+    if self:IsThrottled() then return true end
+    if #self:AllPending() > 0 then return true end
+
+    local seen = sellSeen[itemID]
+    return seen ~= nil and seen.at ~= nil and Now() - seen.at <= RECENT_YES_SECONDS
 end
 
 --------------------------------------------------------------------------------
@@ -1881,6 +1924,10 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
 
     local sellable, available = self:GetSellInfo(itemID)
     if not sellable then
+        if self:StillListing(itemID) then
+            ns.Print(L["Still listing the last one. Try again in a moment."])
+            return false
+        end
         ns.Print(L.Format("%s cannot be auctioned", Util.GetItemLabel(itemID)))
         self:PassOver(itemID)
         return false
