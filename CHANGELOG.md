@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.54.1
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Fix.** Closing the Show the Way arrow with the red X also takes off the gold map marker.
+- **Fix.** Taking Tradeskills' waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good. TomTom clearing it when you arrive ends it too.
+- **Fix.** A newer Blackthornes arrow puts this one away for good once it has shown.
+- **Fix.** The Vendor Price For buttons in Settings read Common, Uncommon, Rare and Epic in their colors and no longer overlap the next column.
+- **Fix.** After Updates: in Settings fits inside its column.
+
 ## 1.54.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
