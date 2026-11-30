@@ -4862,3 +4862,31 @@ files ("Switch, pick bar and toggle chips"); a fix to one belongs in all.
 Steps 2 to 5 (page list, one switch a group, changed marks, fewer words)
 build on these. Tested in `tools/test_switches.lua` (Tradeskills:
 `tools/test_uifit.lua`).
+
+## Every arrow can be put away
+
+The owner, 2026-11-29, after a player clicked Butler's Show the Way and could
+not make the arrow go away: every arrow must always have a way to go away.
+Butler was fixed first (its PR 414); this is the same fix. With TomTom,
+taking our waypoint off TomTom more than `TomTomLink.ARRIVED` (40) yards from
+it puts the arrow away (`Take` returns a second true and `ArrowUI:Draw` calls
+`WayArrow:Clear`, as the close gem does), where before the pill came back in its
+place. Closer than that, TomTom cleared it on arrival and the pill still
+shows the last steps. And putting the arrow away takes off the gold world map marker laid with it (`SpotMarker.current.arrow`), which before stayed until you stood on it; a marker laid by something else stays. Never bring back an arrow the player put away.
+Files: `Logic/TomTom.lua`, `UI/WayArrow.lua`, `Logic/WayArrow.lua`. Tested in `tools/test_wayarrow_away.lua`.
+
+More of the same rule (2026-11-30, from Butler's PR 416). TomTom's "Clear
+waypoint from crazy arrow" leaves our waypoint on its list, so it came back
+at a reload or dungeon: `TomTomLink:Listen` hears TomTom's public
+`ArrowTargetChanged` callback inside a pcall, `ArrowMoved` marks when its
+arrow goes from our waypoint to nothing, and `Take` then forgets the arrow.
+Another waypoint taking TomTom's arrow is not a clearing. This arrow leads to one place (`TomTomLink.LIST = false`), so TomTom clearing it on arrival forgets the arrow too (before, the pill popped up in its place); only a trip stop cleared within `ARRIVED` keeps the pill for the next step.
+The close gem cancels what the arrow tracked, not only hides it (the owner,
+2026-11-30): it forgets the place (`WayArrow:Clear`, `wayArrowPlace`) and takes off the map marker laid with it. Nothing brings it back but the player.
+
+A newer Blackthornes arrow takes over for good (the owner, 2026-11-30, same
+as Butler's PR 417): once this arrow has shown (`ArrowUI.shown`), another
+arrow aimed later puts it away and cancels what it tracked, in the "not
+Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
+when the newer one went. One that never showed yet (another arrow already
+up at login) still waits, hidden.
