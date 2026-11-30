@@ -130,7 +130,7 @@ function DisenchantLog:Record(itemID, results, from, atSalvager)
 
     -- One bought to disenchant has been (Logic/DisenchantBuys.lua).
     local buys = ns.DisenchantBuys
-    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1) end
+    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1, results, false) end
 
     local log = self:GetTable()
     local band, newFinds = DisenchantLog.Add(log.bands, facts.key, results)
@@ -700,7 +700,7 @@ function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     local usual = ns.Disenchant:GetSalvagerValue(itemID) or ns.Disenchant:GetValue(itemID)
 
     local buys = ns.DisenchantBuys
-    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1) end
+    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1, results, true) end
 
     local log = self:GetSalvagerTable()
     DisenchantLog.Add(log.bands, facts.key, results)

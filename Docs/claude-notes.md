@@ -4890,3 +4890,31 @@ arrow aimed later puts it away and cancels what it tracked, in the "not
 Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
 when the newer one went. One that never showed yet (another arrow already
 up at login) still waits, hidden.
+
+## Bought and Broken (2026-11-30)
+
+The owner asked to see what he spent buying to disenchant against what it
+gave, and said build it from a mockup (`ts-snipe-to-de-results`). A fourth
+Disenchanting page, `UI/DisenchantLedgerView.lua`, over
+`Logic/DisenchantLedger.lua`.
+
+- Saved account wide per realm as `deLedger[realm].buys` (never rename it),
+  2000 buys a realm, finished ones dropped first. Each buy: `id`, `n`,
+  `paid`, `at`, `who` (GUID), `from` ("snipe", "quick" for Buy One,
+  "search", "hand"), `broke`, `left`, `got`, `worth` (on the day),
+  `salvager`, `brokeAt`. Nothing else saved changed.
+- Written in `DisenchantBuys:OnBought(itemID, quantity, paid)`, which
+  `AHBuys:Confirm` now calls with the price; when the gold leaves later,
+  `AHBuys:OnMoney` sets the real price (`DisenchantLedger:Repriced`).
+  `DisenchantBuys:Intend(itemID, from)` keeps where the search came from:
+  Snipe passes "snipe", Buy One "quick", the tab "search". A hand mark
+  (`Mark`) is written only with a buy log price from the last 30 days.
+- `DisenchantLog` passes results and the Salvager flag to
+  `DisenchantBuys:Used`, which gives them to the oldest open buy
+  (`DisenchantLedger:Broke`). Settle and Unmark close the oldest open ones
+  as left (`Left`), shown greyed as "Sold, not broken" and out of totals.
+- Spent counts only what was broken (a stack's price shared out); Got is at
+  today's lowest price (`Disenchant:GetMaterialPrice`), less `auctionCut`.
+  The page tab shows only once this realm has a buy; nothing runs while
+  the page is hidden. Tested in `tools/test_disenchantledger.lua`,
+  `tools/test_disenchantledgerview.lua` and `test_disenchantingbags.lua`.

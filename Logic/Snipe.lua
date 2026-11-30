@@ -1289,7 +1289,7 @@ end
 
 local function Intend(find)
     if find.kind == "disenchant" and ns.DisenchantBuys and ns.DisenchantBuys.Intend then
-        pcall(ns.DisenchantBuys.Intend, ns.DisenchantBuys, find.itemID)
+        pcall(ns.DisenchantBuys.Intend, ns.DisenchantBuys, find.itemID, "snipe")
     end
 end
 
