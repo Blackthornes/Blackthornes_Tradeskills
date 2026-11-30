@@ -4654,6 +4654,21 @@ Account-wide views stay account wide on purpose: the bank view
 Tested in `tools/test_oneside.lua` and `tools/test_butlerjobs.lua`.
 Equipment (`Alts`) and Butler already keep to this realm and side.
 
+## Butler's jobs never ask for the same materials twice (2026-11-30)
+
+A player's report: Butler's jobs told them to mail copper bars they didn't
+have, round four characters, one of them on the other side. Each short
+craft asked `Holder` in `Logic/Butler.lua` on its own, so one character
+was asked to mail the same bars to every crafter short of them, and the
+bars its own craft needed. `Jobs()` now keeps `Held(key, itemID)`: what a
+character's own queued crafts use plus what it was already asked to mail.
+`Holder` counts only the rest; the character playing's own crafts take
+its bank first. A mail for a craft needs both sides on record
+(`Butler.KnownSide`): a record whose side was never saved is not asked.
+Crafts owed to another character are listed only when `Queue:CanMail`
+says the two can mail. Tested in `tools/test_butlerjobs.lua` ("one
+character's materials are never asked for twice"). Butler needs no change.
+
 ## Shift-click + to queue all you can make (2026-11-28)
 
 A player asked, the owner said build it from the mockup. Shift-click on
@@ -4937,3 +4952,18 @@ Disenchanting page, `UI/DisenchantLedgerView.lua`, over
   The page tab shows only once this realm has a buy; nothing runs while
   the page is hidden. Tested in `tools/test_disenchantledger.lua`,
   `tools/test_disenchantledgerview.lua` and `test_disenchantingbags.lua`.
+
+## Never above your own cheapest listing (2026-11-30)
+
+A player's report, the owner said build it: the Sell list offered a writ at
+5g while the player's own 75s listings were up, and matched others at
+1g 50s a copper over their own 1g 49s 99c. Own auctions are left out of
+`rival`, so with only yours up the price fell back on `market`, which your
+old listings had set (and `Prices.Smooth` holds back a 3x drop for three
+scans). Now `Profit:YourCheapest` holds a listing from the bags (`forSale`)
+to `record.ownMin` when the book set the price (`market`, `uncontested`,
+`match`, `undercut`; basis `yours`, `Profit.YOURS_WHY`). List At: Average
+Price, Overcutting and random suffixes are left alone; the Prices tab, list
+rules and Post at Minimum Profit still come after. A browse row held aside
+as a lone low price (`Prices.BrowseLow`) still writes `ownMin`. Tested in
+`tools/test_ownlisting.lua`.
