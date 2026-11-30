@@ -1130,14 +1130,7 @@ local function Build(outer)
     -- vendor. See Posting.VendorPriceFor.
     local vendorForRow = CreateRow(pages.auction, 1, L["Vendor Price For:"],
         L["Items of these colors won't list on the auction house when a vendor pays more. Grey items always go to a vendor."])
-    local QUALITY_HEX = { "ffffff", "1eff00", "0070dd", "a335ee" }
-    local function QualityWords(quality, words)
-        local r, g, b = Util.GetQualityColor(quality)
-        local hex = r and string.format("%02x%02x%02x",
-            math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
-            or QUALITY_HEX[quality]
-        return "|cff" .. hex .. words .. "|r"
-    end
+    local QUALITY_RGB = { { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 } }
     widgets.vendorPriceFor = {}
     local function SaveVendorPriceFor()
         local picked = ""
@@ -1147,13 +1140,26 @@ local function Build(outer)
         Config:Set("vendorPriceFor", picked)
         UI:RefreshActiveTab()
     end
-    local vendorForX = CONTROL_X
-    for quality, key in ipairs({ "White", "Green", "Blue", "Purple" }) do
-        local box = Widgets.CreateToggleChip(vendorForRow, QualityWords(quality, L[key]),
-            SaveVendorPriceFor, true)
-        box:SetPoint("TOPLEFT", vendorForX, -2)
-        vendorForX = vendorForX + box:GetWidth() + 6
-        widgets.vendorPriceFor[quality] = box
+    for quality, key in ipairs({ "Common", "Uncommon", "Rare", "Epic" }) do
+        local r, g, b = Util.GetQualityColor(quality)
+        local color = r and { r, g, b } or QUALITY_RGB[quality]
+        widgets.vendorPriceFor[quality] = Widgets.CreateToggleChip(vendorForRow, L[key],
+            SaveVendorPriceFor, true, color)
+    end
+    -- Two to a line where four won't fit (a player's report, 2026-11-30:
+    -- they ran into the Scanning column). The row grows to hold them.
+    local _, chipLines = Widgets.PlaceChips(vendorForRow, widgets.vendorPriceFor, CONTROL_X, -2, 6,
+        COLUMN_WIDTH - CONTROL_X)
+    if chipLines > 1 then
+        local more = (chipLines - 1) * (widgets.vendorPriceFor[1]:GetHeight() + 4)
+        vendorForRow.compactHeight = vendorForRow.compactHeight + more
+        vendorForRow.fullHeight = vendorForRow.fullHeight + more
+        if vendorForRow.hint then
+            vendorForRow.hint:ClearAllPoints()
+            vendorForRow.hint:SetPoint("TOPLEFT", 0, -vendorForRow.compactHeight)
+        end
+        vendorForRow:SetHeight(vendorForRow.hint and vendorForRow.hint:IsShown()
+            and vendorForRow.fullHeight or vendorForRow.compactHeight)
     end
 
     -- Asked 2026-10-11: the real cost of many could run far past the estimate.
@@ -2824,7 +2830,7 @@ local function Build(outer)
         if not ns.WhatsNew then return end
         ns.WhatsNew:SetOn(value ~= "off")
         if value ~= "off" then ns.WhatsNew:SetMotionOn(value == "motion") end
-    end, { width = 170 })
+    end, { width = COLUMN_WIDTH - CONTROL_X })
     widgets.whatsNewAfter:SetPoint("TOPLEFT", CONTROL_X, 0)
 
     -- The Welcome card (2026-10-20): which professions' roads come first on

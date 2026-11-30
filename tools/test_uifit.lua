@@ -1152,6 +1152,27 @@ for text, button in pairs(buttons) do
 end
 table.sort(spills)
 check("no settings button runs past its column", table.concat(spills, ", "), "")
+
+-- Nor does a switch, chip or pick bar (a player's report, 2026-11-30: the
+-- four Vendor Price For chips ran into the Scanning column and covered
+-- its labels). Each is measured from where it really sits on its row.
+do
+    local overs = {}
+    for _, kind in ipairs({ "CreateCheckbox", "CreateDropdown" }) do
+        for _, control in ipairs(made[kind]) do
+            local row = control:GetParent()
+            local point, relativeTo, _, x = control:GetPoint(1)
+            if row and row.width == 400 and point == "TOPLEFT"
+                and (relativeTo == row or relativeTo == nil) and type(x) == "number"
+                and x + (control.width or 0) > row.width then
+                local label = row.strings and row.strings[1]
+                overs[#overs + 1] = label and label.text or "?"
+            end
+        end
+    end
+    table.sort(overs)
+    check("no settings switch or chip runs past its column", table.concat(overs, ", "), "")
+end
 -- The Tooltips and Windows pages (the owner said build it, 2026-11-16).
 -- The buttons that only opened a tab went; every row moved, none renamed.
 local function RowButton(text)
@@ -1196,7 +1217,24 @@ do
     end
     check("Vendor Price For has four boxes", #boxes, 4)
     local green = boxes[2]
-    check("the second is Green, in green", green and green.label.text, "|cff1eff00Green|r")
+    check("the second is Uncommon", green and green.label.text, "Uncommon")
+    -- Kept inside the column, two to a line, the row taller for them; dark
+    -- glass with the words in their color (a player's report, 2026-11-30).
+    local row = green and green:GetParent()
+    local lines = {}
+    for _, box in ipairs(boxes) do
+        local _, _, _, x, y = box:GetPoint(1)
+        lines[y] = true
+        check("a Vendor Price For chip stays in its column", x + box.width <= 400, true)
+    end
+    local count = 0
+    for _ in pairs(lines) do count = count + 1 end
+    check("the chips take two lines", count, 2)
+    check("the row grows to hold them", row and row.compactHeight > 24, true)
+    local seen
+    green.label.SetTextColor = function(_, r, g, b, a) seen = { r, g, b, a } end
+    green:SetChecked(true)
+    check("Uncommon's words are green", seen and seen[1] < 0.3 and seen[2] > 0.9, true)
     local ticked = 0
     for _, box in ipairs(boxes) do if box:GetChecked() then ticked = ticked + 1 end end
     check("all four start ticked", ticked, 4)
