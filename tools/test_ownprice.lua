@@ -300,6 +300,25 @@ do
     check("dimmed, saying why", held and held.held, "Waiting, others are selling for less")
     check("left out of what List all takes", LineFor(CLOTH), nil)
     check("other items list as before", LineFor(SWORD) ~= nil, true)
+    check("a plain true still gives the short words", held and held.heldBy, "cheaper")
+
+    -- The cheapest rival's price comes with it, and the row says both.
+    Posting.GetPostPrice = function(self, itemID, link)
+        if itemID == CLOTH then return 900, "floor", "the least you set", false, 700 end
+        return realPrice(self, itemID, link)
+    end
+    held = nil
+    for _, line in ipairs(Posting:GetPostable({ includeAll = true, showHeld = true })) do
+        if line.itemID == CLOTH then held = line end
+    end
+    check("says the cheapest listing and the least set", held and held.held,
+        "Waiting, cheapest listing " .. ns.Util.FormatMoney(700, { noColor = true })
+        .. ", your least is " .. ns.Util.FormatMoney(900, { noColor = true }))
+    check("keeps a short form", held and held.heldShort, "Waiting, others are selling for less")
+    Posting.GetPostPrice = function(self, itemID, link)
+        if itemID == CLOTH then return 900, "floor", "the least you set", false, true end
+        return realPrice(self, itemID, link)
+    end
 
     Posting:SetChosenPrice(CLOTH, 950)
     local chosen = LineFor(CLOTH)
