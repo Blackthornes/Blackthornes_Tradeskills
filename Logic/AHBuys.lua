@@ -294,6 +294,7 @@ function AHBuys:NotePaid(wait)
     if not self.settling or self.settling.entry ~= entry then
         self:NoteCost(entry)
     end
+    return entry
 end
 
 function AHBuys:NoteCost(entry)
@@ -315,7 +316,7 @@ function AHBuys:Confirm(auctionID)
     -- An item purchase names its auction; another one's answer is not ours.
     if auctionID and wait.auctionID and auctionID ~= wait.auctionID then return end
     self.awaiting = nil
-    self:NotePaid(wait)
+    local paidEntry = self:NotePaid(wait)
     -- What was bought is off the auction house now, so the lists that offer
     -- it (Disenchanting, Deals) stop offering it at that price. Before
     -- Record, whose redraw then shows it. An item's buyout names its unit
@@ -327,11 +328,23 @@ function AHBuys:Confirm(auctionID)
         if ok and changed and ns.Scanner and ns.Scanner.ForgetPassive then
             ns.Scanner:ForgetPassive(wait.itemID)
         end
+        -- But not the browse row that still shows the one just bought.
+        if ns.Scanner and ns.Scanner.NoteBought then
+            pcall(ns.Scanner.NoteBought, ns.Scanner, wait.itemID, unit)
+        end
     end
     self:Record(wait.itemID, wait.quantity)
     -- Bought after a search from the Disenchanting tab: marked to disenchant.
     local buys = ns.DisenchantBuys
-    if buys and buys.OnBought then pcall(buys.OnBought, buys, wait.itemID, wait.quantity) end
+    -- With what it cost, for Bought and Broken. When the gold leaves later,
+    -- OnMoney sets the real price on that record too.
+    if buys and buys.OnBought then
+        local ok, record = pcall(buys.OnBought, buys, wait.itemID, wait.quantity, paidEntry and paidEntry.paid)
+        local settling = self.settling
+        if ok and record and settling and paidEntry and settling.entry == paidEntry then
+            settling.ledgerBuy = record
+        end
+    end
     -- Bought from a shopping list's search: its results look again.
     local lists = ns.ShoppingListsView
     if lists and lists.OnBought then pcall(lists.OnBought, lists, wait.itemID, wait.quantity) end
@@ -351,6 +364,10 @@ function AHBuys:OnMoney()
         if money and settling.money - money > 0 and Now() - settling.at <= self.SETTLE_WINDOW then
             settling.entry.paid = settling.money - money
             Changed()
+            local ledger = ns.DisenchantLedger
+            if settling.ledgerBuy and ledger and ledger.Repriced then
+                pcall(ledger.Repriced, ledger, settling.ledgerBuy, settling.entry.paid)
+            end
         end
         self:NoteCost(settling.entry)
     end

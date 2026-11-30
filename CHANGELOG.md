@@ -4,6 +4,234 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.54.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The 7 Day and 14 Day price graphs show a craft's daily prices from before you learned it.
+
+## 1.54.1
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Fix.** Closing the Show the Way arrow with the red X also takes off the gold map marker.
+- **Fix.** Taking Tradeskills' waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good. TomTom clearing it when you arrive ends it too.
+- **Fix.** A newer Blackthornes arrow puts this one away for good once it has shown.
+- **Fix.** The Vendor Price For buttons in Settings read Common, Uncommon, Rare and Epic in their colors and no longer overlap the next column.
+- **Fix.** After Updates: in Settings fits inside its column.
+
+## 1.54.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Price By.** The Disenchanting tab has a Price By: bar with Plain and Salvager. Salvager prices and sorts the Auction House and My Bags lists by your Salvager results, and a purple dot marks each value that comes from them. It shows only while Keep Salvager Results Apart is on, and it starts on Plain. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.
+
+Fixes:
+
+- The price graph on the Sell list now fills its 7 and 14 day views for items you don't craft.
+- Turning Mail Report off now also stops the "Mail collected" line in chat.
+
+## 1.53.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Quick List.** The Sell list checks prices while it shows at the auction house, so your first click on a row lists it. The row button reads Checking, Listing, then Listed, and a row says if its listing did not go up. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:. It starts on.
+- **List At.** New List At: setting picks the price the Sell list uses. 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price. Set it back to Cheapest Listing to list at the lowest price again.
+- **Kept items.** Items you keep on a character now count for that character's crafts, in the bank too.
+- **Settings switches.** Every check box on the Settings pages is now a switch, and short lists show each choice side by side. Click anywhere on a row to flip its switch. Your settings stay as they were.
+
+Fixes:
+
+- A listing the game asks you to confirm a second time now goes up when you click List.
+- Sell list rows show the item's name, never its number.
+
+## 1.52.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Blue colors.** The Colors row on the All Addons page has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type `/reload`. To go back, pick Warm or Darker the same way.
+
+Fixes:
+
+- Road to 300 Alchemy no longer sends you to a trainer for Troll's Blood Elixir or Elixir of Fortitude.
+- The Undercity trainer pins sit inside Undercity.
+- The Lists window opens in front of the Tradeskills window.
+
+## 1.51.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Faster Snipe.** The Snipe tab shows deals from your last scan at once, marked Last Scan, and checks them first. Items that were close to a deal come up more often. The footer shows how many items it checked and how long a full pass takes, with a thin gold bar under the list
+- **Check Price Again.** When a material's price runs out on the Snipe tab, the buy stays and the button reads Check Price Again. A gold bar under the button shows how long the price holds
+- **Vendor Price For.** Pick which item colors a vendor price counts for on the Sell list. To turn a color off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page and find Buying and Posting. 4. Untick White, Green, Blue or Purple on Vendor Price For:. All four start ticked
+- **Shift-click List.** Shift-click List on a Sell list row lists that one row even when Tradeskills would hold it back. The button reads List Anyway while Shift is down
+- **Shift-click +.** Shift-click the + in the craft pane, or on a queued craft on the Queue tab, to queue all your bags can make
+- **Lists button.** A Lists button next to Scan Auctions, and `/bts lists`, open your shopping lists away from the auction house
+- **Crafts with a wait.** Crafts you can make once every few days, such as Mooncloth, count once per wait on the Profit tab. A pocket watch mark shows Ready or the time left on My Crafts, All Recipes and Your Time
+- **Fix.** The buy box on a shopping list item follows that item's own Most I'll Pay.
+- **Fix.** The craft queue, its materials list and mail show only crafts from your realm and side.
+- **Fix.** Fill Mail for Butler takes the version of an item it names, not the version you keep.
+- **Fix.** Keep on This Character holds what is in the bank too.
+- **Fix.** Tidy Up on Price History keeps a reading's place when it leaves out old ones.
+- **Fix.** A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- **Fix.** The vendor window sits under the stack split pop-up and other buy pop-ups.
+
+## 1.50.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** My Crafts, All Recipes and Recipes to Learn keep the same profession pick when you switch between them.
+- **Fix.** All professions carries over between those three views too.
+
+## 1.50.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Can Learn: line.** A recipe's tooltip lists which of your other characters can learn it, under Known By. It shows by itself.
+- **Level up materials for your alts.** Tradeskills works out what each alt on this realm and side still needs for its Road to 300, minus what that alt already has. Butler mails it. To turn it on: 1. Open Butler. 2. Click Settings. 3. On the Keep page, tick Send Level Up Materials to Alts:. It is off unless ticked.
+- **Recipes for the alt who can learn them.** Butler mails a recipe nobody knows to the alt with that profession. To turn it on: 1. Open Butler. 2. Click Settings. 3. On the Errands page, under Mail and Bank, tick Mail Recipes to Who Can Learn Them:. It is off unless ticked.
+- **Leave an alt out.** To skip a character: 1. Open Butler. 2. Click Settings. 3. On the Keep page, untick the character under Characters That Get Them:. The next alt gets the item.
+- **Sell list.** It holds back what an alt needs while Send Level Up Materials to Alts: is ticked. Anything past that still sells.
+- **Fix.** Buy materials at a vendor buys only what this character's own crafts use. Materials for an alt's crafts are bought when that alt is at a vendor.
+
+## 1.49.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Materials on your other characters only count when that character is on the same realm and faction, so they can mail them to you. This covers the craft pane, the Queue and gather lists, and the mail helper.
+- **Fix.** Price History on the Sell list opens the exact item you picked, including its suffix, such as "of the Monkey", with that item's own prices.
+
+## 1.49.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Merchant's Favor and Craftsman's Writs never say to make an item by transmute or another craft with a cooldown. They count it as bought, and a plain craft of the same item is still made.
+
+## 1.49.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Sell list shows your other copies of an item when one copy is soulbound.
+
+## 1.49.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Profit tab.** Each craft shows a 7 Days price line. A sell-speed bar sits under Demand. Three cards sit over the list: Best Right Now, Crafts That Pay and Prices Read. An empty list says what to do.
+- **How This Profit Adds Up.** Click a profit to see the sale, the cut, the deposit, each material and where it comes from, and how many one craft makes. Crafts with random rolls show a range.
+- **Road to 300.** Stop At buttons, Fewest Materials, No Auction House, a Skip on each step and Queue To.
+- **Queue.** Sort By chips: My Order, Profit, Gold per Hour and Frees Bag Space. Queue Done Sound plays a chime when the last craft is made. It is off unless ticked.
+- **My Auctions.** It lists today's sales under Sold Today.
+- **Opening Tradeskills.** Three rows on the Windows page pick Full Window, Slim Panel, Round Button or Stay Closed at the auction house, a profession and the mailbox.
+- **Price History.** A Price History button on the Sell list opens the Prices tab on the picked item. Keep Price History For and the Tidy Up window trim old readings. Keep Price History For starts at Always, and nothing is removed until you press Confirm.
+- **Recipes to Learn.** The pane shows every material, costliest first.
+- **Look.** The All Addons page has Font, Colors and Fold Gem rows, picked once for all five addons. Each starts on the look you had before.
+- **Tooltips.** Lines that show only while Shift is held go at the bottom of the block under a thin gold line.
+- **Fix.** The game no longer stutters while a quick scan is read.
+- **Fix.** The Prices, Disenchanting, Level Up and Profit tabs open without a stall.
+- **Fix.** Opening Settings no longer freezes the game while it measures the save.
+- **Fix.** The save is smaller. Price readings are kept as one short string.
+- **Fix.** Road to 300 skips recipes before their skill and cooldown crafts such as transmutes in every language.
+- **Fix.** The Sell list sells a new copy of gear while the equipment set's own copy is worn.
+- **Fix.** The minimap button stays where a button drawer puts it.
+
+## 1.48.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Bartering.** Vendor prices count the Bartering perk from the Legacy perks you have spent points on.
+- **Costs Now.** The item tooltip shows a Costs Now line above Profit Now.
+- **Bought stock.** Items you bought at the auction house are costed at what you paid, and their sales show under Flipped in Profit by Method.
+- **Arcane Salvager.** The Lucky line and its sound are back for lucky disenchants.
+- Various other bug fixes for Tradeskills.
+
+## 1.47.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Snipe and Disenchant Quick Buy.** Both buy the item when you press Buy.
+- **Salvager.** The cut and profit follow your Salvager value.
+- Various other bug fixes for Tradeskills.
+
+## 1.47.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Plain Disenchant Results.** Move to Salvager and Clear on the Tooltips page of Settings. Move to Salvager adds your old plain disenchants to your Salvager results. Clear removes them. Each asks you to confirm first.
+
+## 1.47.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Profit Now.** Profit Now on the item tooltip uses what one costs to make today, and shows for any item a recipe makes.
+- **Craft queue.** Hovering a craft's profit shows the profit for one craft.
+
+## 1.46.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- Lowest Posting on the item tooltip shows the cheapest listing.
+
+## 1.46.1
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- The guide arrow is now a slim bar that takes less room.
+
+## 1.46.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Quick Scan.** Quick scan reads big auction houses much faster.
+- **Specialties.** Road to 300 and Learn Next leave out recipes for a specialty you do not have.
+- **Road to 300.** Road to 300 leaves out cooldown crafts such as Mooncloth.
+- **Suffixes.** The sell drawer hover shows the suffix name. Suffix graphs show the scans they have. The Stats page lists suffixes under each item.
+- Various bug fixes for Tradeskills.
+
+## 1.45.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Buy One.** Buy One buys the next listing as soon as you click it again.
+- **Sales.** The Sales tab keeps 60 days of sales, up to 2,000.
+- Various bug fixes for Tradeskills.
+
+## 1.44.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Upgrades Only.** The Craft queue on the Crafting tab has an Upgrades Only box beside Search recipes. It shows when Equipment is installed. Ticked, the list holds only crafts that make an upgrade for you.
+- **Your Way There.** The Your Way There window is now a small see-through box. It shows only your current step, how far it is and the time left. A dial at the end turns to point the way. Stop and Show on Map show while the mouse is on the box. A red X puts it away for this trip. While the box shows, the big arrow keeps only its name. It sits under the big arrow.
+- **Arcane Salvager.** The Salvager notice goes away when the Boosted Disenchanting buff ends.
+- **Scroll bars.** Scroll bars move the way you drag them.
+
+## 1.43.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating, because a file and a key binding were added.
+
+- **Buy One.** On the Disenchanting tab, click Search the auction house, then the same button buys the cheapest listing on each click. No Accept pop-up shows. It stops at the highest price your Disenchanting minimums allow, and it skips your own listings. Double Check Over still asks you to confirm. You can bind a key to Disenchanting: Buy Next. It also works on armor and weapon listings.
+- **Arcane Salvager.** Keep Salvager Results Apart on the Tooltips page of Settings now starts ticked, so disenchants at an Arcane Salvager are kept in their own record. The addon spots a Salvager by its Boosted Disenchanting buff. `/bts salvager on` or `off` sets it by hand.
+- **Random suffixes.** Each suffix on the Prices tab has its own My Price. A suffix with none of its own uses the item's price. Item cards and Sales show the suffix name (of the Eagle, of Magic and so on), and each suffix gets its own By item row.
+- **Sell list.** Rows stay in the order they first showed in while the auction house is open, and new items join at the bottom. Rows no longer jump or vanish while a scan runs. The scroll bar is wider.
+- **Disenchanting.** Any enchanter can disenchant any item, so level 21 and up deals no longer show as too high for a low enchanter. The Disenchanting tab, the deals message, Profit and Butler all agree.
+- **Value on Tooltips.** Off now hides the Disenchant Value line too, for both Off and Shift.
+- **Buy For.** The Disenchanting and Deals tabs redraw when a search you start yourself shows a new price.
+- **Prices tab.** In a short window the graph stays readable when Never Below shows its limits. Side by Side no longer draws over the Disenchant Value and Sells For lines.
+
+## 1.42.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Restore Defaults.** The All Addons page in Settings has a Set Default button under Window Locations. After you click Confirm, it puts this addon's settings back to how they started.
+
+## 1.41.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Gathered goods.** Light Leather and other goods you gather now list at the auction price. Before, they were held back as if you crafted them.
+- **Buy Sets and Merchant's Favor.** They no longer stick on "auction house is busy" when gear sells one piece at a time.
+- **Disenchanting.** Buy For moves to the next price after you buy. The row leaves when none are left.
+
 ## 1.41.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

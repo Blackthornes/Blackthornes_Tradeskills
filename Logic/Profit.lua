@@ -89,6 +89,8 @@ local DEFAULT_MARKUP_PERCENT = 50
 function Profit:DeriveFromMaterials(itemID, knownCost)
     if not itemID then return nil end
     if ns.Config:Get("priceUnscannedCrafts") == false then return nil end
+    -- A trade good sells at the market's price, not what it is made of.
+    if Profit.IsTradeGood(itemID) then return nil end
 
     -- Any character's recipe: an alt's craft is worth as much to sell.
     local recipeID = ns.Cost:FindAnyRecipeForItem(itemID)
@@ -155,7 +157,7 @@ end
 -- @return price, basis, why, uncertain  -- basis is "undercut", "match",
 --   "market", "derived", "uncontested", "mine", "floor", "list" (raised to
 --   its list's Lowest Price), "highest" (lowered to the Highest the player
---   set) or "overcut", and nil price when there is
+--   set), "overcut" or "average" (List At: Average Price), and nil price when there is
 --   nothing to go on. "derived" (never scanned) and "uncontested" (scanned,
 --   but every listing is yours) are both the material-value figure from
 --   DeriveFromMaterials above, and are the two bases that are not evidence
@@ -178,9 +180,11 @@ function Profit:ChoosePostPrice(itemID, knownCost, link, forSale)
     -- A price the player set on the Prices tab (2026-10-06): "use"
     -- lists at it, "floor" undercuts as usual but never goes below it.
     -- A "floor" may also carry Highest and When Cheaper (2026-10-28).
+    -- A random suffix's own price, when the link names one that has it.
+    local suffix = link and ns.Prices.SuffixOf and ns.Prices.SuffixOf(link) or nil
     local mine, mode, high, wait
-    if ns.Prices.GetMine then mine, mode = ns.Prices:GetMine(itemID) end
-    if mode == "floor" and ns.Prices.GetMyLimits then high, wait = ns.Prices:GetMyLimits(itemID) end
+    if ns.Prices.GetMine then mine, mode = ns.Prices:GetMine(itemID, suffix) end
+    if mode == "floor" and ns.Prices.GetMyLimits then high, wait = ns.Prices:GetMyLimits(itemID, suffix) end
 
     -- Else its list's Lowest Price (Logic/ListRules.lua, 2026-10-19):
     -- undercuts as usual, never below it; and its Highest Price and When
@@ -403,7 +407,7 @@ end
 -- Only for listing what is already in the bags (the owner, 2026-11-17):
 -- the Profit tab, Queue, Level Up and the other craft lists keep the
 -- market's price, so turning it on never makes every craft look worth it.
-Profit.RIVAL_BASES = { match = true, undercut = true, overcut = true }
+Profit.RIVAL_BASES = { match = true, undercut = true, overcut = true, average = true }
 
 function Profit:PostAtMinimumProfit()
     return ns.Config:Get("postAtMinProfit") == true
@@ -563,6 +567,26 @@ function Profit:ChooseRivalPostPrice(itemID, knownCost, link)
 
     local undercut = ns.Config:Get("undercutCopper") or 0
 
+    -- List At: Average Price (the owner said build it, 2026-11-29, from a
+    -- mockup): list at the smoothed market value from scans, the same usual
+    -- price Butler reads before the cut, or at the cheapest rival's price
+    -- when that is higher. Never under what others ask. No market value
+    -- yet falls through to the usual undercut. The player's own price, list
+    -- rules and Post at Minimum Profit still apply on top (ChoosePostPrice).
+    if self:ListAtAverage() then
+        local market = Read("market")
+        if type(market) == "number" and market > 0 then
+            local cheapest = math.max(1, math.floor(rival))
+            if not isCommodity then cheapest = Util.ItemAuctionPriceUp(cheapest) end
+            local average = math.max(1, math.floor(market))
+            if not isCommodity then average = Util.ItemAuctionPrice(average) end
+            if average > cheapest then
+                return average, "average", Profit.AVERAGE_WHY, uncertain
+            end
+            return cheapest, "match", nil, uncertain
+        end
+    end
+
     -- Overcutting (the owner, 2026-10-15): post just under the big stack
     -- rather than under a few cheap ones that will sell first anyway.
     if status == true and not (link and Util.LinkSuffix and Util.LinkSuffix(link)) then
@@ -645,8 +669,18 @@ Profit.OVERCUT = { WALL_MIN = 5, WALL_RATIO = 2, FRESH = 3600, CAP = 1.25 }
 -- What the switch does, in Settings and on the auction house drawer.
 Profit.OVERCUT_HELP = L["Posts just under the big stack when a few cheaper ones should sell within a day. Only for things that stack."]
 
+-- List At (2026-11-29): "cheapest" (the start) lists at the cheapest
+-- listing, less Undercut By; "average" lists at the average price from
+-- scans, or the cheapest when that is higher. Saved as `listAt`, never
+-- rename it. Overcutting only works with Cheapest Listing.
+Profit.AVERAGE_WHY = L["Average price from your scans"]
+
+function Profit:ListAtAverage()
+    return ns.Config:Get("listAt") == "average"
+end
+
 function Profit:Overcutting()
-    return ns.Config:Get("overcutting") == true
+    return ns.Config:Get("overcutting") == true and not self:ListAtAverage()
 end
 
 --- The overcut price for one, or nil when Overcutting is off or the book
@@ -947,17 +981,14 @@ local NO_WAY_REASON = {
 
 --- Can one of your characters disenchant this? Read from what each last
 --- recorded, so an alt counts without logging in. nil when nobody knows
---- Enchanting, false when nobody has the skill for this item yet.
+--- Enchanting. On Forever any Enchanting skill breaks any item.
 local function CanDisenchant(itemID)
     local Disenchant = ns.Disenchant
     if not (Disenchant and Disenchant.GetBestEnchanter) then return nil end
 
     local skill = Disenchant:GetBestEnchanter()
     if skill == nil then return nil end
-
-    local facts = Disenchant.GetItemFacts and Disenchant:GetItemFacts(itemID)
-    local needs = type(facts) == "table" and facts.skill or nil
-    return needs == nil or skill >= needs
+    return true
 end
 
 --- The method the Profit tab and its commands rank by: Settings' choice,
@@ -986,6 +1017,33 @@ function Profit.MethodOptions()
         end
     end
     return options
+end
+
+--- The profession picked on the Profit tab, shared by My Crafts, All
+--- Recipes and Recipes to Learn (a player's ask, 2026-11-27: pick
+--- Engineering on one and the others jumped to another profession). Kept
+--- by English name, false for All professions, for this session only.
+--- Each view keeps the version it last took and takes a newer pick on its
+--- next redraw; a view that lacks the profession falls back on its own.
+local picked = { version = 0, english = nil }
+
+--- A view's profession drop-down was changed.
+-- @param english  the English profession name, or nil/false for all
+function Profit.PickProfession(english)
+    picked.version = picked.version + 1
+    picked.english = type(english) == "string" and english or false
+end
+
+--- The shared pick: its version (0 until one is made) and the English
+--- name, or false for All professions.
+function Profit.PickedProfession()
+    return picked.version, picked.english
+end
+
+--- The English name of a skill line's profession, or nil.
+function Profit.ProfessionOfLine(skillLineID)
+    local lines = ns.Recipes and ns.Recipes.SKILL_LINE_PROFESSIONS
+    return type(lines) == "table" and skillLineID ~= nil and lines[skillLineID] or nil
 end
 
 --- Set the Profit: choice, from either drop-down. The pane beside the
@@ -1040,8 +1098,12 @@ end
 --- number), no more than Keep in stock lists at once. The Profit tab's
 --- A DAY, in place of gold an hour, which said nothing of whether it sells
 --- (the owner, 2026-10-16). Only for a craft sold on the auction house.
--- @return copper a day, how many that counts, and true when Keep in stock
---         cut the count; nil while there is no sales estimate
+--- A craft with a wait (analysis.cooldown, from CooldownFor) counts no more
+--- than can be made a day: Mooncloth every 4 days is 0.25 (a Discord
+--- player, the owner said build it 2026-11-28).
+-- @return copper a day, how many that counts, true when Keep in stock
+--         cut the count, and true when the wait cut it; nil while there
+--         is no sales estimate
 function Profit:PerDay(analysis, itemID)
     if analysis.via ~= "auction" or type(analysis.profitPerUnit) ~= "number" then return nil end
     local ok, sells = pcall(ns.Prices.GetUnitsSoldPerDay, ns.Prices, itemID)
@@ -1053,7 +1115,112 @@ function Profit:PerDay(analysis, itemID)
         limit = fine and tonumber(limit) or 0
         if limit > 0 and sells > limit then sells, capped = limit, true end
     end
-    return analysis.profitPerUnit * sells, sells, capped
+    local byWait = false
+    local cooldown = analysis.cooldown
+    if type(cooldown) == "table" and type(cooldown.perDay) == "number" and cooldown.perDay < sells then
+        sells, capped, byWait = cooldown.perDay, false, true
+    end
+    return analysis.profitPerUnit * sells, sells, capped, byWait
+end
+
+--------------------------------------------------------------------------------
+-- Crafts with a wait (the owner said build it, 2026-11-28)
+--------------------------------------------------------------------------------
+--
+-- Mooncloth, transmutes and the like can be made once a wait. A DAY counts
+-- one per wait (PerDay), the row says Ready or the time left after the
+-- name, MAKE is 1 when ready and 0 while waiting, and GOLD/HR shows --.
+-- Which crafts: Cost:IsCooldownCraft, the same test as RoadPlan.OnCooldown.
+-- How long: Cooldowns:WaitFor. Tested in tools/test_profitcooldowns.lua.
+
+--- { wait, perDay, readyAt } for a craft with a wait, for the character who
+--- would make it; nil for any other craft. readyAt nil means ready.
+function Profit:CooldownFor(recipeID, recipe, characterKey)
+    local Cost, Cooldowns = ns.Cost, ns.Cooldowns
+    if not (Cost and Cost.IsCooldownCraft and Cooldowns and Cooldowns.WaitFor) then return nil end
+    local ok, has = pcall(Cost.IsCooldownCraft, Cost, recipeID, recipe)
+    if not ok or has ~= true then return nil end
+    local wait = Cooldowns:WaitFor(recipeID)
+    local readyAt = Cooldowns:ReadyAtFor(characterKey, recipeID, type(recipe) == "table" and recipe.name or nil)
+    return { wait = wait, perDay = Cooldowns.DAY / wait, readyAt = readyAt }
+end
+
+--- When the craft is ready, as a row shows it: for the character who would
+--- make it, or the soonest of every character who knows it (`everyone`,
+--- with All Characters ticked). nil means ready now.
+function Profit.CooldownReadyAt(analysis, everyone)
+    local cooldown = analysis and analysis.cooldown
+    if type(cooldown) ~= "table" then return nil end
+    local readyAt = cooldown.readyAt
+    if everyone and ns.Cooldowns and ns.Cooldowns.SoonestFor then
+        readyAt = ns.Cooldowns:SoonestFor(analysis.recipeID, analysis.name, analysis.owner)
+    end
+    if readyAt and readyAt <= time() then return nil end
+    return readyAt
+end
+
+--- How many MAKE shows: 1 at most for a craft with a wait, and 0 while it
+--- waits; the plain count for any other craft.
+function Profit.MakeNow(analysis)
+    local count = analysis and analysis.craftableNow or 0
+    if type(analysis) == "table" and type(analysis.cooldown) == "table" then
+        if Profit.CooldownReadyAt(analysis) then return 0 end
+        return math.min(count, 1)
+    end
+    return count
+end
+
+local HOURGLASS = "|TInterface\\Icons\\INV_Misc_PocketWatch_01:0|t"
+
+--- The name with the mark after it: "Ready" in green, or the time left
+--- muted. The name alone for a craft with no wait.
+function Profit.WithCooldownMark(name, analysis, everyone)
+    if type(analysis) ~= "table" or type(analysis.cooldown) ~= "table" then return name end
+    local colors = ns.COLORS or {}
+    local readyAt = Profit.CooldownReadyAt(analysis, everyone)
+    if readyAt then
+        local left = ns.Cooldowns and ns.Cooldowns.LeftText(readyAt - time()) or ""
+        return ("%s  %s |c%s%s|r"):format(name, HOURGLASS, colors.muted or "ff857c68", left)
+    end
+    return ("%s  %s |c%s%s|r"):format(name, HOURGLASS, colors.profit or "ff4fd17a", L["Ready"])
+end
+
+--- How often it can be made, in words.
+function Profit.CooldownWaitText(wait)
+    wait = tonumber(wait) or 86400
+    if wait >= 86400 * 1.5 then
+        return L.Format("You can make one every %d days.", math.floor(wait / 86400 + 0.5))
+    elseif wait >= 86400 * 0.75 then
+        return L["You can make one a day."]
+    end
+    return L.Format("You can make one every %d hours.", math.max(1, math.floor(wait / 3600 + 0.5)))
+end
+
+--- A count a day as the tooltip says it: "0.25", "1.5", "4".
+function Profit.CountText(count)
+    count = tonumber(count) or 0
+    if count >= 10 then return ("%d"):format(math.floor(count + 0.5)) end
+    local text = ("%.2f"):format(count):gsub("0+$", ""):gsub("%.$", "")
+    return text
+end
+
+--- The tooltip lines for a craft with a wait, in order: { text, ready }
+--- where `ready` is true for the green Ready line. `perDayNote` adds "So it
+--- counts N a day." when the wait is what holds A DAY back.
+function Profit.CooldownLines(analysis, everyone, perDayNote)
+    local lines = {}
+    if type(analysis) ~= "table" or type(analysis.cooldown) ~= "table" then return lines end
+    lines[#lines + 1] = { text = Profit.CooldownWaitText(analysis.cooldown.wait) }
+    if perDayNote and analysis.perDayByWait then
+        lines[#lines + 1] = { text = L.Format("So it counts %s a day.", Profit.CountText(analysis.perDaySells)) }
+    end
+    local readyAt = Profit.CooldownReadyAt(analysis, everyone)
+    if readyAt then
+        lines[#lines + 1] = { text = L.Format("Ready in %s", ns.Cooldowns.LeftText(readyAt - time())) }
+    else
+        lines[#lines + 1] = { text = L["Ready"], ready = true }
+    end
+    return lines
 end
 
 --- What one of a recipe's output cost to make, as Analyse gives it in
@@ -1120,6 +1287,10 @@ function Profit:Analyse(recipeID, characterKey, method)
     -- Read before the early exits below, so a craft that cannot be priced can
     -- still say it would raise your skill.
     analysis.skillUp = ns.SkillUp and ns.SkillUp:GetForRecipe(recipeID, recipe) or nil
+
+    -- A craft with a wait, read before the early exits too: the mark after
+    -- the name needs no price (CooldownFor).
+    analysis.cooldown = self:CooldownFor(recipeID, recipe, crafter)
 
     if not recipe.outputItemID then
         -- Enchants and similar have no sellable output item.
@@ -1417,7 +1588,9 @@ function Profit:Analyse(recipeID, characterKey, method)
     -- Buy the parts or make them, whichever earns more an hour (a Discord
     -- player, 2026-11-12). Only while "Gold an Hour:" is ticked, and only
     -- for a craft whose own cast is timed (Logic/HourPlans.lua).
-    if analysis.knownByMe and ns.HourPlans and ns.HourPlans:IsOn() then
+    -- A craft with a wait (Mooncloth, transmutes) can't be made again and
+    -- again for an hour, so it has no gold an hour (GOLD/HR shows --).
+    if analysis.knownByMe and not analysis.cooldown and ns.HourPlans and ns.HourPlans:IsOn() then
         analysis.hourPlans = ns.HourPlans:For(recipeID, analysis)
     end
 
@@ -1428,7 +1601,8 @@ function Profit:Analyse(recipeID, characterKey, method)
 
     analysis.confidence, analysis.confidenceReason = ns.Prices:GetConfidence(recipe.outputItemID)
     analysis.liquidity = ns.Prices:GetSalesPerDay(recipe.outputItemID)
-    analysis.perDay, analysis.perDaySells, analysis.perDayCapped = self:PerDay(analysis, recipe.outputItemID)
+    analysis.perDay, analysis.perDaySells, analysis.perDayCapped, analysis.perDayByWait =
+        self:PerDay(analysis, recipe.outputItemID)
     -- The age of the price the profit is for (Discord, 2026-10-08):
     -- a disenchant is valued at its material, so that scan's age is the one
     -- that says how far to trust it. A vendor's price does not age; the
@@ -1452,6 +1626,188 @@ function Profit:Analyse(recipeID, characterKey, method)
     analysis.recommended = ns.SkillUp and ns.SkillUp:IsWorthIt(analysis) or false
 
     return analysis
+end
+
+--------------------------------------------------------------------------------
+-- How a profit adds up (the owner said build it, 2026-11-26)
+--------------------------------------------------------------------------------
+--
+-- One sum, read by every place that shows a craft's profit: the Profit tab,
+-- the Queue and the craft pane all ask Counted, so the three can't disagree,
+-- and the How This Profit Adds Up card (UI/ProfitCard.lua) shows Sum's parts.
+-- Sum adds no new math: it lays out what Analyse already worked out, and its
+-- parts add up to analysis.profit to the copper.
+
+--- How the Profit tab's "Profit:" choice is counted outside the tab: the
+--- craft pane and the Queue. Auction stays the sale (max(auction, vendor)),
+--- as the craft pane always counted it.
+-- @return "best", "vendor", "disenchant", "vendordisenchant", or nil
+function Profit:CountedMethod()
+    local method = self:GetMethod()
+    if method == "auction" then return nil end
+    return method
+end
+
+--- One craft's profit as the Queue and the craft pane show it.
+function Profit:Counted(recipeID, characterKey)
+    return self:Analyse(recipeID, characterKey, self:CountedMethod())
+end
+
+--- What a material line's note says about where it comes from.
+local function MaterialNote(reagent)
+    local source = reagent.source
+    if source == "craft" then
+        local name = reagent.madeBy and ns.Cost and ns.Cost.MadeByName
+            and ns.Cost.MadeByName(reagent.madeBy) or nil
+        if not name and ns.Recipes and ns.Recipes.GetCharacterName and ns.Config then
+            local ok, mine = pcall(ns.Recipes.GetCharacterName, ns.Recipes, ns.Config:GetCharacterKey())
+            name = ok and type(mine) == "string" and mine ~= "" and mine or nil
+        end
+        -- Made, as the cheaper way, unless nothing sells it to compare.
+        local bought = ns.Cost and ns.Cost.GetReagentUnitCost
+            and select(1, ns.Cost:GetReagentUnitCost(reagent.itemID)) or nil
+        local cheaper = type(bought) == "number" and type(reagent.unitCost) == "number"
+            and reagent.unitCost < bought
+        if name and cheaper then return L.Format("Made by %s, cheaper than buying", name) end
+        if name then return L.Format("Made by %s", name) end
+        return L["Made by you"]
+    elseif source == "vendor" then
+        return L["From a vendor"]
+    elseif source == "mine" then
+        return L["Your own price"]
+    elseif source == "owned" then
+        return L["In your bags"]
+    end
+    return L["Bought, at today's price"]
+end
+
+--- What the Sells For line's note says.
+local function SaleNote(analysis)
+    local via = analysis.via
+    if via == "vendor" then return L["What a vendor pays"] end
+    if via == "disenchant" then return L["What it disenchants into"] end
+    local basis = analysis.priceBasis
+    if basis == "uncontested" then return L["What it last sold for"] end
+    if basis == "derived" then return L["Materials plus your markup"] end
+    return L["The lowest posting right now"]
+end
+
+--- Low and high profit for a craft whose output comes with random rolls
+--- (of the Bear, of the Eagle...): the same sum at each roll's lowest
+--- posting, cheapest roll to dearest. Only for the auction sale, and only
+--- with two or more rolls priced. Worked out once per analysis.
+-- @return low, high (copper for one craft), or nil
+function Profit:RollRange(analysis)
+    if type(analysis) ~= "table" then return nil end
+    if analysis.rollRange ~= nil then
+        if analysis.rollRange == false then return nil end
+        return analysis.rollRange[1], analysis.rollRange[2]
+    end
+    analysis.rollRange = false
+    if not analysis.priceable or analysis.via ~= "auction" then return nil end
+    local itemID = analysis.outputItemID
+    local prices = ns.Prices
+    if not (itemID and prices and prices.GetTable and prices.SuffixCount) then return nil end
+    local okCount, count = pcall(prices.SuffixCount, prices, itemID)
+    if not okCount or type(count) ~= "number" or count < 2 then return nil end
+
+    local okTable, all = pcall(prices.GetTable, prices)
+    local record = okTable and type(all) == "table" and all[itemID] or nil
+    local suffixes = type(record) == "table" and record.suffixes or nil
+    if type(suffixes) ~= "table" then return nil end
+
+    local oldest = time() - (prices.SUFFIX_KEEP or 0)
+    local yield = analysis.yield or 1
+    local cutRate = ns.Config:Get("auctionCut") or 0.05
+    local deposit = analysis.deposit or 0
+    local cost = analysis.totalCost or 0
+    local low, high
+    for _, entry in pairs(suffixes) do
+        local price = type(entry) == "table" and (tonumber(entry.seen) or 0) >= oldest
+            and tonumber(entry.min or entry.market) or nil
+        if price and price > 0 then
+            local revenue = price * yield
+            local profit = revenue - revenue * cutRate - deposit - cost
+            if not low or profit < low then low = profit end
+            if not high or profit > high then high = profit end
+        end
+    end
+    if not low or low == high then return nil end
+    analysis.rollRange = { low, high }
+    return low, high
+end
+
+--- The parts of one craft's profit, for the How This Profit Adds Up card.
+-- @param analysis  a Profit:Analyse result
+-- @return { itemID, name, lines = { { label, note, amount } }, yield, profit,
+--           low, high }, or nil for a craft with no profit worked out.
+--           Each amount is copper, signed: the sale counts up, the rest down.
+function Profit:Sum(analysis)
+    if type(analysis) ~= "table" or not analysis.priceable or type(analysis.profit) ~= "number" then
+        return nil
+    end
+    local lines = {}
+    lines[#lines + 1] = { label = L["Sells For"], note = SaleNote(analysis),
+        amount = analysis.revenue or 0, sale = true }
+
+    if (analysis.cut or 0) > 0 then
+        local rate = ns.Config:Get("auctionCut") or 0.05
+        local percent = math.floor(rate * 1000 + 0.5) / 10
+        local shown = percent == math.floor(percent) and tostring(math.floor(percent)) or tostring(percent)
+        lines[#lines + 1] = { label = L["Auction Cut"],
+            note = L.Format("%s%% of the sale", shown), amount = -analysis.cut }
+    end
+
+    if analysis.via == "auction" then
+        lines[#lines + 1] = { label = L["Deposit"], note = L["Lost if it doesn't sell the first time"],
+            amount = -(analysis.deposit or 0) }
+    end
+
+    local cost = analysis.cost
+    for _, reagent in ipairs((cost and cost.reagents) or {}) do
+        local name = Util.GetItemLabel and Util.GetItemLabel(reagent.itemID) or tostring(reagent.itemID)
+        lines[#lines + 1] = {
+            label = ("%d %s"):format(reagent.quantity or 0, name),
+            note = MaterialNote(reagent),
+            amount = -(reagent.lineCost or 0),
+            itemID = reagent.itemID,
+        }
+    end
+
+    -- Each line is shown to the copper, so the cut, the one part with a
+    -- fraction in it, takes what rounding leaves: the lines add up to the
+    -- profit as it is shown, on every row of the card.
+    local function Round(value) return math.floor((value or 0) + 0.5) end
+    local profit = Round(analysis.profit)
+    local rest, cutLine = 0, nil
+    for _, line in ipairs(lines) do
+        if line.label == L["Auction Cut"] then
+            cutLine = line
+        else
+            line.amount = line.sale and Round(line.amount) or -Round(-line.amount)
+            rest = rest + line.amount
+        end
+    end
+    if cutLine then cutLine.amount = profit - rest end
+
+    local low, high = self:RollRange(analysis)
+    return {
+        recipeID = analysis.recipeID,
+        itemID = analysis.outputItemID,
+        name = analysis.name,
+        lines = lines,
+        yield = analysis.yield or 1,
+        profit = analysis.profit,
+        low = low,
+        high = high,
+    }
+end
+
+--- A yield for the Makes line: whole numbers plain, an average to one place.
+function Profit.YieldText(yield)
+    yield = tonumber(yield) or 1
+    if yield == math.floor(yield) then return tostring(math.floor(yield)) end
+    return ("%.1f"):format(yield)
 end
 
 --------------------------------------------------------------------------------

@@ -568,7 +568,30 @@ function Widgets.ShowItemTooltip(owner, anchor, itemID, fallback, link)
         return false
     end
 
+    -- Drawn by ID, a random suffix copy shows the plain item's name. The
+    -- row's own name ("Captain's Breastplate of Magic") goes on top then
+    -- (a player's report, 2026-11-23).
+    Widgets.TakeFullName(fallback)
     return true
+end
+
+--- Put a row's full name on the tooltip's top line, when it is the name
+--- shown there with words added after it (a random suffix). A link counts
+--- by the name inside it. Anything else leaves the line alone.
+function Widgets.TakeFullName(full)
+    if type(full) ~= "string" then return false end
+    local ok, done = pcall(function()
+        full = full:match("|h%[(.-)%]|h") or full
+        local line = _G.GameTooltipTextLeft1
+        local shown = line and line.GetText and line:GetText()
+        if type(shown) ~= "string" or shown == "" or #full <= #shown + 1 then return false end
+        if full:sub(1, #shown + 1) ~= shown .. " " then return false end
+        -- A count ("Linen Cloth (20)") or a colour code is not a suffix.
+        if full:find("[%d%(%[|]", #shown + 1) then return false end
+        line:SetText(full)
+        return true
+    end)
+    return ok and done == true
 end
 
 --- A row whose whole tooltip is the item's own.
@@ -680,6 +703,491 @@ function Widgets.CreateCheckbox(parent, text, onToggle, initial)
     if ns.BlizzardLook then ns.BlizzardLook.Checkbox(checkbox, box, tick) end
 
     return checkbox
+end
+
+--------------------------------------------------------------------------------
+-- Switch, pick bar and toggle chips (Settings, the owner said yes 2026-11-29)
+--------------------------------------------------------------------------------
+
+-- The same in all five addons' Widgets.lua; a fix to one belongs in all.
+-- The art is the goal arrow's pill and the game's round mask, both already
+-- shipped, so no file is added.
+local SWITCH_ART = ([[Interface\AddOns\%s\Media\Arrow\]]):format(tostring((...) or ""))
+local SWITCH_ROUND = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+local SWITCH_WIDTH, SWITCH_HEIGHT, KNOB = 36, 18, 12
+
+Widgets.SWITCH_WIDTH = SWITCH_WIDTH
+
+--- A pill drawn in three slices, so it stretches to any width and keeps
+--- round ends `height` tall.
+local function PillSlices(frame, file, layer, sublevel, height)
+    local parts = {}
+    for index, coords in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
+        local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+        texture:SetTexture(file)
+        pcall(texture.SetTexCoord, texture, coords[1], coords[2], 0, 1)
+        parts[index] = texture
+    end
+    local left, middle, right = parts[1], parts[2], parts[3]
+    local cap = math.floor(height / 2)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(cap)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(cap)
+    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    return parts
+end
+
+local function TintSlices(parts, r, g, b, a)
+    for _, texture in ipairs(parts) do texture:SetVertexColor(r, g, b, a or 1) end
+end
+
+--- A settings row (SettingsPages' Page:Row, Tradeskills' CreateRow) flips
+--- the first switch on it when clicked anywhere, so the switch is easy to
+--- hit. Only rows that ask for it (`flipsSwitch`) take one.
+local function JoinRow(parent, control)
+    if type(parent) == "table" and rawget(parent, "flipsSwitch") and not rawget(parent, "rowSwitch") then
+        parent.rowSwitch = control
+    end
+end
+
+--- An on and off switch: a small pill with a round knob, gold and to the
+--- right when on. It takes CreateCheckbox's calls (SetChecked, GetChecked,
+--- SetDisabled, .checked, onToggle(checked)), so a row swaps one for the
+--- other and nothing else changes. `text` is optional: the setting's own
+--- name says what it does, so Settings passes none.
+function Widgets.CreateSwitch(parent, text, onToggle, initial)
+    local switch = CreateFrame("Button", nil, parent)
+    switch:SetHeight(SWITCH_HEIGHT)
+
+    local track = CreateFrame("Frame", nil, switch)
+    track:SetSize(SWITCH_WIDTH, SWITCH_HEIGHT)
+    track:SetPoint("LEFT")
+    local fill = PillSlices(track, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(track, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local knob = track:CreateTexture(nil, "ARTWORK")
+    knob:SetTexture(SWITCH_ROUND)
+    knob:SetSize(KNOB, KNOB)
+
+    local label
+    -- "" still makes the label, for a list that names its rows later.
+    if text ~= nil then
+        label = Theme.CreateLabel(switch, "small", "text")
+        label:SetPoint("LEFT", track, "RIGHT", 6, 0)
+        label:SetText(text)
+        local ok, width = pcall(Theme.MeasureText, "small", text)
+        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
+    else
+        switch:SetWidth(SWITCH_WIDTH)
+    end
+
+    switch.label = label
+    switch.box = track
+    switch.knob = knob
+    switch.isSwitch = true
+    switch.checked = initial and true or false
+    switch.disabled = false
+
+    local travel = SWITCH_WIDTH - KNOB - 6
+    local function PlaceKnob(p)
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", track, "LEFT", 3 + travel * p, 0)
+    end
+
+    --- Off: a dark well with a metal edge and a grey knob. On: gold with a
+    --- bright edge and a pale gold knob. The mouse lifts the edge to gold.
+    local function Paint()
+        local hover = switch.disabled and 0 or Motion:Value(switch, "hover")
+        local fade = switch.disabled and 0.45 or 1
+        if switch.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            knob:SetVertexColor(Theme.Unpack("accentHi", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("metal", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            knob:SetVertexColor(Theme.Unpack("muted", fade))
+        end
+        if label then
+            label:SetTextColor(Motion.Mix(switch.disabled and "dim" or "text", "accent", hover))
+        end
+    end
+
+    function switch:SetChecked(value)
+        self.checked = value and true or false
+        Motion:Stop(self, "knob")
+        PlaceKnob(self.checked and 1 or 0)
+        Paint()
+    end
+
+    function switch:GetChecked()
+        return self.checked
+    end
+
+    --- Shows its state but ignores clicks, for a setting this client
+    --- cannot honour.
+    function switch:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    switch:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self.checked = not self.checked
+        Paint()
+        -- The knob slides across rather than jumping.
+        local from, to = self.checked and 0 or 1, self.checked and 1 or 0
+        Motion:Run(self, "knob", 0.16, function(p) PlaceKnob(from + (to - from) * p) end)
+        if onToggle then onToggle(self.checked) end
+    end)
+
+    switch:SetScript("OnEnter", function(self)
+        Motion:Blend(self, "hover", 1, 0.12, Paint)
+    end)
+    switch:SetScript("OnLeave", function(self)
+        Motion:Blend(self, "hover", 0, 0.18, Paint)
+    end)
+
+    PlaceKnob(switch.checked and 1 or 0)
+    Paint()
+    JoinRow(parent, switch)
+    return switch
+end
+
+--- A chip that turns on and off, for a row that picks several things
+--- (Open Butler At: Vendors, Mailboxes, The Bank). Gold when on. It takes
+--- CreateCheckbox's calls too; set the chips side by side with
+--- Widgets.PlaceChips. With `color` ({ r, g, b }, an item quality's) the
+--- chip is dark glass with its words in that color, a gold rim when on and
+--- faded when off: colored words were hard to read on gold (2026-11-30).
+function Widgets.CreateToggleChip(parent, text, onToggle, initial, color)
+    local chip = CreateFrame("Button", nil, parent)
+    chip:SetHeight(SWITCH_HEIGHT)
+
+    local fill = PillSlices(chip, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(chip, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
+    label:SetPoint("CENTER", 0, 0)
+    label:SetText(text or "")
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
+    chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
+
+    chip.label = label
+    chip.isSwitch = true
+    chip.checked = initial and true or false
+    chip.disabled = false
+
+    local function Paint()
+        local hover = chip.disabled and 0 or Motion:Value(chip, "hover")
+        local fade = chip.disabled and 0.45 or 1
+        if color then
+            local on = chip.checked and 1 or 0.5
+            TintSlices(fill, Theme.Unpack("well", fade))
+            if chip.checked then
+                TintSlices(edge, Theme.Unpack("accentHi", fade))
+            else
+                local r, g, b = Motion.Mix("borderLit", "accent", hover)
+                TintSlices(edge, r, g, b, fade)
+            end
+            label:SetTextColor(color[1], color[2], color[3], fade * math.max(on, hover))
+        elseif chip.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            label:SetTextColor(Theme.Unpack("ink", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("borderLit", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            label:SetTextColor(Motion.Mix(chip.disabled and "dim" or "muted", "accent", hover))
+        end
+    end
+
+    function chip:SetChecked(value)
+        self.checked = value and true or false
+        Paint()
+    end
+    function chip:GetChecked() return self.checked end
+    function chip:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    chip:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self:SetChecked(not self.checked)
+        if onToggle then onToggle(self.checked) end
+    end)
+    chip:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+    chip:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+
+    Paint()
+    return chip
+end
+
+--- Set chips in a line from `x`, `y` on `parent`, `gap` apart. Given
+--- `room`, a chip that would reach past `x + room` starts a new line under
+--- the others (the Vendor Price For chips ran into the next column,
+--- 2026-11-30). Returns the right edge of the widest line and how many
+--- lines the chips took.
+function Widgets.PlaceChips(parent, chips, x, y, gap, room)
+    gap = gap or 6
+    local start, top = x or 0, y or 0
+    local left, widest, lines = start, start, 1
+    for _, chip in ipairs(chips) do
+        local width = chip:GetWidth()
+        if room and left > start and left + width > start + room then
+            left, lines = start, lines + 1
+            top = top - chip:GetHeight() - 4
+        end
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, top)
+        widest = math.max(widest, left + width)
+        left = left + width + gap
+    end
+    return widest, lines
+end
+
+-- How wide a pick bar may grow before it stays a drop-down.
+Widgets.PICK_BAR_MAX = 150
+local PICK_PAD = 8
+
+local function PickWidth(text)
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
+    return math.ceil(ok and tonumber(width) or 0) + PICK_PAD * 2
+end
+
+--- Whether `words` fit a pick bar: two to four of them, no wider together
+--- than `room`.
+function Widgets.FitsPickBar(words, room)
+    if #words < 2 or #words > 4 then return false end
+    local total = 0
+    for _, text in ipairs(words) do total = total + PickWidth(text) end
+    return total <= (room or Widgets.PICK_BAR_MAX)
+end
+
+--- The bar itself: choices side by side, the picked one in gold. `onPick`
+--- runs on a click on a choice not already picked. bar:SetChoices(list of
+--- { text, value }) lays them out; bar:ShowPick(value) lights one (none
+--- when no choice has that value).
+local function NewPickBar(parent, onPick)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(20)
+    bar.isPickBar = true
+    local RealSetWidth = bar.SetWidth
+    bar.options = {}
+    bar.segments = {}
+    bar.background = Theme.Fill(bar, "well")
+    Theme.Border(bar, "metal")
+
+    -- What a drop-down showed, for code that reads the pick's words.
+    local words = bar:CreateFontString(nil, "OVERLAY")
+    if words.SetFontObject and GameFontNormalSmall then pcall(words.SetFontObject, words, GameFontNormalSmall) end
+    words:Hide()
+    bar.text = words
+    bar.label = words
+
+    local function Paint()
+        local greyed = rawget(bar, "greyed")
+        for _, segment in ipairs(bar.segments) do
+            if segment:IsShown() then
+                local picked = segment.value == bar.picked
+                local hover = greyed and 0 or Motion:Value(segment, "hover")
+                segment.fill:SetShown(picked or hover > 0)
+                if picked then
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
+                    segment.label:SetTextColor(Theme.Unpack("ink"))
+                else
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", 0.15 * hover))
+                    segment.label:SetTextColor(Motion.Mix(greyed and "dim" or "muted", "accentHi", hover))
+                end
+            end
+        end
+    end
+    bar.Paint = Paint
+
+    local function Segment(index)
+        local segment = bar.segments[index]
+        if segment then return segment end
+        segment = CreateFrame("Button", nil, bar)
+        segment.fill = segment:CreateTexture(nil, "BACKGROUND", nil, 1)
+        segment.fill:SetAllPoints(segment)
+        segment.line = segment:CreateTexture(nil, "BORDER")
+        segment.line:SetPoint("TOPLEFT")
+        segment.line:SetPoint("BOTTOMLEFT")
+        segment.line:SetWidth(1)
+        segment.line:SetColorTexture(Theme.Unpack("border"))
+        segment.label = Theme.CreateLabel(segment, "small", "muted", "CENTER")
+        segment.label:SetPoint("CENTER", 0, 0)
+        segment:SetScript("OnClick", function(self)
+            if rawget(bar, "greyed") or self.value == bar.picked then return end
+            onPick(self.value, self.option)
+        end)
+        segment:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+        segment:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+        bar.segments[index] = segment
+        return segment
+    end
+
+    function bar:SetChoices(list)
+        self.options = list
+        local left = 1
+        for index, option in ipairs(list) do
+            local segment = Segment(index)
+            segment.value, segment.option = option.value, option
+            segment.label:SetText(option.text)
+            local width = PickWidth(option.text)
+            segment:ClearAllPoints()
+            segment:SetPoint("TOPLEFT", self, "TOPLEFT", left, -1)
+            segment:SetSize(width, 18)
+            segment.line:SetShown(index > 1)
+            segment:Show()
+            left = left + width
+        end
+        for index = #list + 1, #self.segments do self.segments[index]:Hide() end
+        self.naturalWidth = left + 1
+        RealSetWidth(self, self.naturalWidth)
+        Paint()
+    end
+
+    function bar:ShowPick(value)
+        self.picked = value
+        -- A value no choice has shows the drop-down's placeholder (Mixed).
+        local text = rawget(self, "placeholder") or ""
+        for _, option in ipairs(self.options) do
+            if option.value == value then text = option.text end
+        end
+        words:SetText(text)
+        Paint()
+    end
+
+    --- As wide as its words; a caller's width (FitStepper, EvenSteppers)
+    --- is left alone so the choices never squeeze.
+    function bar:SetWidth() end
+
+    --- Greyed out: drawn dim in its place, and a click does nothing.
+    function bar:SetEnabled(on)
+        self.greyed = not on
+        Paint()
+    end
+
+    function bar:IsEnabled()
+        return not rawget(self, "greyed")
+    end
+
+    return bar
+end
+
+--- A pick bar for two to four short choices (Off, Shift, Always). It takes
+--- CreateChoice's opts (min, max, step, value, format, onChange) and answers
+--- its calls (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
+--- IsEnabled, .text, .options), so a row swaps one for the other. More
+--- choices, or words wider than `opts.maxWidth` (PICK_BAR_MAX), keep the
+--- drop-down.
+function Widgets.CreatePickBar(parent, opts)
+    opts = opts or {}
+    local step = opts.step or 1
+    local low = opts.min or 0
+    local high = opts.max or 100
+    local function Words(value)
+        return opts.format and opts.format(value) or tostring(value)
+    end
+
+    local list = {}
+    for value = low, high, step do list[#list + 1] = Words(value) end
+    if not Widgets.FitsPickBar(list, opts.maxWidth) then
+        if Widgets.CreateChoice then return Widgets.CreateChoice(parent, opts) end
+        local options = {}
+        for value = low, high, step do options[#options + 1] = { text = Words(value), value = value } end
+        local dropdown = Widgets.CreateDropdown(parent, options, function(value)
+            if opts.onChange then opts.onChange(value) end
+        end, { width = opts.width })
+        dropdown:SetValue(opts.value or low)
+        return dropdown
+    end
+
+    local function Clamp(value)
+        value = low + math.floor((value - low) / step + 0.5) * step
+        return math.max(low, math.min(high, value))
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value) bar:Pick(value) end)
+
+    function bar:SetValue(value, silent)
+        self.value = Clamp(tonumber(value) or low)
+        -- The words are read again each time, since some follow the game.
+        local choices = {}
+        for v = low, high, step do choices[#choices + 1] = { text = Words(v), value = v } end
+        self:SetChoices(choices)
+        self:ShowPick(self.value)
+        if not silent and opts.onChange then opts.onChange(self.value) end
+    end
+
+    function bar:GetValue()
+        return self.value
+    end
+
+    function bar:Pick(value)
+        if Clamp(tonumber(value) or low) ~= self.value then self:SetValue(value) end
+    end
+
+    bar:SetValue(opts.value or low, true)
+    return bar
+end
+
+--- A pick bar in a drop-down's place: the same arguments as CreateDropdown
+--- (options of { text, value }, onSelect(value, option), opts) and its calls
+--- (SetValue(value) without onSelect, GetValue, SetOptions, SetEnabled,
+--- IsEnabled, .label, .options, .selected). A value no choice has lights
+--- none, as the drop-down showed its placeholder. More than four choices,
+--- words too wide, headers or a multi pick keep the drop-down.
+function Widgets.CreatePickDropdown(parent, options, onSelect, opts)
+    opts = opts or {}
+    local list = {}
+    local plain = not opts.multi
+    for _, option in ipairs(options or {}) do
+        if option.header then plain = false end
+        list[#list + 1] = option.text
+    end
+    if not (plain and Widgets.FitsPickBar(list, opts.maxWidth)) then
+        return Widgets.CreateDropdown(parent, options, onSelect, opts)
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value, option)
+        bar:SetValue(value)
+        if onSelect then onSelect(value, option) end
+    end)
+    bar.placeholder = opts.placeholder
+
+    function bar:SetValue(value)
+        self.selected = value
+        self:ShowPick(value)
+    end
+
+    function bar:GetValue()
+        return rawget(self, "selected")
+    end
+
+    --- New options; the choice stays when it is still one of them.
+    function bar:SetOptions(newOptions)
+        self:SetChoices(newOptions or {})
+        local value = self.options[1] and self.options[1].value
+        for _, option in ipairs(self.options) do
+            if option.value == self.selected then value = self.selected break end
+        end
+        self:SetValue(value)
+    end
+
+    bar:SetChoices(options)
+    bar:SetValue(nil)
+    return bar
 end
 
 --------------------------------------------------------------------------------
@@ -1770,6 +2278,135 @@ function Widgets.LightThumb(bar, thumb)
     end)
 end
 
+--- A scroll bar down a list's right edge: a dark track and a thumb that
+--- lights gold under the mouse.
+---
+--- Drawn and dragged by hand, not with the game's Slider: on Forever a
+--- vertical Slider runs the wrong way, so dragging the thumb down scrolled
+--- the list up (Butler met it 2026-10-13, the Sell list 2026-11-24). Here the
+--- thumb sits `value` steps down from the top and follows the cursor while it
+--- is held, so down is always down. It answers the Slider's calls
+--- (SetMinMaxValues, GetMinMaxValues, SetValue, GetValue), and
+--- `bar.onValueChanged(value)` hears each change, from the player or code.
+-- @param parent the frame it sits on
+-- @param width  pixels wide
+function Widgets.CreateScrollbar(parent, width)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetWidth(width)
+    bar.min, bar.max, bar.value = 0, 0, 0
+
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(bar)
+    track:SetColorTexture(Theme.Unpack("panel"))
+
+    local thumb = bar:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(Theme.Unpack("metal"))
+    thumb:SetSize(width, 40)
+    thumb:SetPoint("TOP", bar, "TOP", 0, 0)
+    bar.thumb = thumb
+    bar.thumbHeight = 40
+    Widgets.LightThumb(bar, thumb)
+
+    --- Pixels the thumb can travel: the bar less the thumb.
+    function bar:Room()
+        local height = tonumber(self:GetHeight()) or 0
+        return math.max(0, height - (self.thumbHeight or 0))
+    end
+
+    --- How far down the bar the thumb's top is, in pixels.
+    function bar:ThumbTop()
+        local span = (self.max or 0) - (self.min or 0)
+        if span <= 0 then return 0 end
+        return self:Room() * ((self.value or 0) - self.min) / span
+    end
+
+    local function Place()
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", bar, "TOP", 0, -bar:ThumbTop())
+    end
+
+    function bar:SetThumbHeight(height)
+        self.thumbHeight = tonumber(height) or 40
+        thumb:SetHeight(self.thumbHeight)
+        Place()
+    end
+
+    function bar:SetValue(value)
+        value = math.floor((tonumber(value) or 0) + 0.5)
+        value = math.max(self.min or 0, math.min(self.max or 0, value))
+        local before = self.value
+        self.value = value
+        Place()
+        if value ~= before and self.onValueChanged then self.onValueChanged(value) end
+    end
+
+    function bar:GetValue() return self.value end
+
+    function bar:SetMinMaxValues(low, high)
+        low = tonumber(low) or 0
+        self.min, self.max = low, math.max(low, tonumber(high) or 0)
+        self:SetValue(self.value)
+        Place()
+    end
+
+    function bar:GetMinMaxValues() return self.min, self.max end
+
+    --- The value that puts the thumb's top `pos` pixels down the bar.
+    function bar:ValueAt(pos)
+        local room = self:Room()
+        if room <= 0 then return self.min or 0 end
+        pos = math.max(0, math.min(room, pos))
+        return (self.min or 0) + pos / room * ((self.max or 0) - (self.min or 0))
+    end
+
+    --- How far down the bar the cursor is, in the bar's own pixels, or nil.
+    function bar:CursorDown()
+        local top = self:GetTop()
+        if type(top) ~= "number" or type(GetCursorPosition) ~= "function" then return nil end
+        local _, y = GetCursorPosition()
+        if type(y) ~= "number" then return nil end
+        local scale = self:GetEffectiveScale()
+        if type(scale) ~= "number" or scale <= 0 then scale = 1 end
+        return top - y / scale
+    end
+
+    --- Press on the thumb: it is held where it was caught. Off it, the
+    --- thumb's middle jumps under the cursor. Until the button comes up the
+    --- thumb follows the cursor (OnUpdate runs only then).
+    local function StartDrag(self)
+        if (self.max or 0) <= (self.min or 0) then return end
+        local pos = self:CursorDown()
+        if not pos then return end
+        local top, size = self:ThumbTop(), self.thumbHeight or 0
+        if pos >= top and pos <= top + size then
+            self.grabAt = pos - top
+        else
+            self.grabAt = size / 2
+            self:SetValue(self:ValueAt(pos - self.grabAt))
+        end
+        self:SetScript("OnUpdate", function(held)
+            local now = held:CursorDown()
+            if now then held:SetValue(held:ValueAt(now - (held.grabAt or 0))) end
+        end)
+    end
+
+    local function StopDrag(self)
+        self.grabAt = nil
+        self:SetScript("OnUpdate", nil)
+    end
+
+    bar:SetScript("OnMouseDown", function(self, button)
+        if button ~= nil and button ~= "LeftButton" then return end
+        StartDrag(self)
+    end)
+    bar:SetScript("OnMouseUp", StopDrag)
+    -- Hidden mid-drag (the list shrank), the mouse-up never comes: let go.
+    bar:SetScript("OnHide", StopDrag)
+    bar:SetScript("OnSizeChanged", function() Place() end)
+
+    return bar
+end
+
 --------------------------------------------------------------------------------
 -- Scroll frame
 --------------------------------------------------------------------------------
@@ -2049,31 +2686,16 @@ function Widgets.CreateScrollFrame(parent, opts)
     -- Parented to `parent`, not to the scroll child: anything inside the child
     -- scrolls with it, and a scrollbar that slides itself off the screen is a
     -- memorable bug to chase.
-    local bar = CreateFrame("Slider", nil, parent)
-    bar:SetOrientation("VERTICAL")
-    bar:SetWidth(8)
+    local bar = Widgets.CreateScrollbar(parent, 8)
     bar:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 8, 0)
     bar:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 8, 0)
-    bar:SetValueStep(1)
-    bar:SetObeyStepOnDrag(true)
-    bar:SetValue(0)
     bar:Hide()
-
-    local track = bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints(bar)
-    track:SetColorTexture(Theme.Unpack("panel"))
-
-    local thumb = bar:CreateTexture(nil, "ARTWORK")
-    thumb:SetColorTexture(Theme.Unpack("metal"))
-    thumb:SetSize(8, 40)
-    bar:SetThumbTexture(thumb)
-    Widgets.LightThumb(bar, thumb)
 
     scroll.scrollbar = bar
 
-    bar:SetScript("OnValueChanged", function(_, value)
+    bar.onValueChanged = function(value)
         scroll:SetVerticalScroll(value)
-    end)
+    end
 
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", function(_, delta)
@@ -2096,7 +2718,7 @@ function Widgets.CreateScrollFrame(parent, opts)
         if range > 0 and view > 0 then
             -- Thumb length tracks the visible fraction, so the bar says how
             -- much more there is rather than just that there is more.
-            thumb:SetHeight(math.max(20, view * (view / height)))
+            bar:SetThumbHeight(math.max(20, view * (view / height)))
         end
     end
 
@@ -2140,6 +2762,25 @@ end
 local function TipIdentity(entry)
     if type(entry) ~= "table" then return entry end
     return entry.itemID or entry.recipeID or entry.key or entry
+end
+
+--- True while a window up the line from `frame` is folded into its round
+--- button (UI/FoldWindow.lua). Forever lets the mouse reach rows inside a
+--- folded window, so they must not show tooltips or take clicks (a
+--- player's recording, 2026-11-24).
+function Widgets.InFoldedWindow(frame)
+    local current = frame
+    for _ = 1, 30 do
+        if type(current) ~= "table" then return false end
+        local fold = rawget(current, "blackthornesFold")
+        if type(fold) == "table" and fold.folded == true then return true end
+        local getParent = current.GetParent
+        if type(getParent) ~= "function" then return false end
+        local ok, parent = pcall(getParent, current)
+        if not ok then return false end
+        current = parent
+    end
+    return false
 end
 
 --- Whether the game's tooltip is showing for `frame` now.
@@ -2432,23 +3073,11 @@ function Widgets.CreateScrollList(parent, opts)
     list.rows = {}
     list.offset = 0
 
-    local scrollbar = CreateFrame("Slider", nil, list)
-    scrollbar:SetOrientation("VERTICAL")
-    scrollbar:SetWidth(8)
+    local barWidth = opts.scrollbarWidth or 8
+    local scrollbar = Widgets.CreateScrollbar(list, barWidth)
     scrollbar:SetPoint("TOPRIGHT", 0, 0)
     scrollbar:SetPoint("BOTTOMRIGHT", 0, 0)
-    scrollbar:SetValueStep(1)
-    scrollbar:SetObeyStepOnDrag(true)
-
-    local track = scrollbar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints(scrollbar)
-    track:SetColorTexture(Theme.Unpack("panel"))
-
-    local thumb = scrollbar:CreateTexture(nil, "ARTWORK")
-    thumb:SetColorTexture(Theme.Unpack("metal"))
-    thumb:SetSize(8, 40)
-    scrollbar:SetThumbTexture(thumb)
-    Widgets.LightThumb(scrollbar, thumb)
+    if opts.scrollbarEdge and Theme.Border then Theme.Border(scrollbar, "metal", 0.6) end
 
     list.scrollbar = scrollbar
 
@@ -2592,7 +3221,7 @@ function Widgets.CreateScrollList(parent, opts)
         row:SetScript("OnEnter", function(self)
             Motion:Blend(self, "hover", 1, 0.1, Light)
             self.hoverEdge:Show()
-            if opts.onEnter and self.data then
+            if opts.onEnter and self.data and not Widgets.InFoldedWindow(self) then
                 self.tipFor = TipIdentity(self.data)
                 opts.onEnter(self, self.data)
                 Widgets.AddClickHint(self, opts.clickHint, self.data)
@@ -2607,6 +3236,7 @@ function Widgets.CreateScrollList(parent, opts)
         end)
 
         row:SetScript("OnClick", function(self, mouseButton)
+            if Widgets.InFoldedWindow(self) then return end
             -- Shift-click any item row with the auction house open and the
             -- house searches for it (2026-10-04). Right-click stays
             -- what each list already made it.
@@ -2633,7 +3263,7 @@ function Widgets.CreateScrollList(parent, opts)
     --- needs. Returns how many were drawn and whether every entry from the
     --- offset to the end was.
     local function Layout(self, height, maxOffset)
-        local right = maxOffset > 0 and -10 or 0
+        local right = maxOffset > 0 and -(barWidth + 2) or 0
         local y, index, drawn = 0, 0, 0
         local full = false
 
@@ -2765,7 +3395,7 @@ function Widgets.CreateScrollList(parent, opts)
         -- scroll frame's is, so it says how much more there is rather than
         -- only that there is more.
         if maxOffset > 0 and drawn > 0 and total > 0 then
-            thumb:SetHeight(math.max(20, math.floor(height * drawn / total)))
+            scrollbar:SetThumbHeight(math.max(20, math.floor(height * drawn / total)))
         end
 
         if scrollbar:GetValue() ~= self.offset then
@@ -2840,13 +3470,13 @@ function Widgets.CreateScrollList(parent, opts)
         return self.data
     end
 
-    scrollbar:SetScript("OnValueChanged", function(_, value)
+    scrollbar.onValueChanged = function(value)
         local newOffset = math.floor(value + 0.5)
         if newOffset ~= list.offset then
             list.offset = newOffset
             list:Refresh()
         end
-    end)
+    end
 
     list:EnableMouseWheel(true)
 

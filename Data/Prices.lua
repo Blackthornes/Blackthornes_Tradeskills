@@ -143,8 +143,116 @@ local function IsFlat(history)
     return type(history[1]) ~= "table"
 end
 
---- How many readings a history holds, in either layout.
+--------------------------------------------------------------------------------
+-- The packed layout (2026-11-26, a lighter save). The game reads the whole
+-- save at every login and /reload, and price readings were a third of it:
+-- every number on a line of its own. So at logout each history is saved as
+-- one string, "t,m,q;dt,m,q;..." (dt is the time since the reading before;
+-- an empty field is a missing value). Every number is kept, and a history
+-- is packed only when unpacking it gives back exactly what it held. A
+-- history is unpacked into a table the first time it is read or added to
+-- (Prices.History), so nothing that reads it sees the string.
+--------------------------------------------------------------------------------
+
+local function PackNumber(v)
+    if v == false then return "" end
+    if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
+    if v == math.floor(v) and v > -1e15 and v < 1e15 then return ("%d"):format(v) end
+    return ("%.17g"):format(v)
+end
+
+--- A flat history as one string, or nil when it holds anything that can't
+--- be packed and read back the same (it then stays a table).
+function Prices.PackHistory(flat)
+    if type(flat) ~= "table" or type(flat[1]) == "table" or #flat % 3 ~= 0 then return nil end
+    local parts, lastT = {}, nil
+    for base = 0, #flat - 3, 3 do
+        local t, m, q = flat[base + 1], flat[base + 2], flat[base + 3]
+        local tt = t
+        if type(t) == "number" and lastT then tt = t - lastT end
+        local a, b, c = PackNumber(tt), PackNumber(m), PackNumber(q)
+        if not (a and b and c) then return nil end
+        parts[#parts + 1] = a .. "," .. b .. "," .. c
+        if type(t) == "number" then lastT = t end
+    end
+    return table.concat(parts, ";")
+end
+
+local function UnpackNumber(text)
+    if text == "" then return false end
+    return tonumber(text)
+end
+
+--- A packed history back as a new flat table.
+function Prices.UnpackHistory(text)
+    local flat, lastT = {}, nil
+    if type(text) ~= "string" or text == "" then return flat end
+    for a, b, c in (text .. ";"):gmatch("([^,;]*),([^,;]*),([^,;]*);") do
+        local t = UnpackNumber(a)
+        if type(t) == "number" and lastT then t = t + lastT end
+        if type(t) == "number" then lastT = t end
+        local n = #flat
+        flat[n + 1], flat[n + 2], flat[n + 3] = t, UnpackNumber(b), UnpackNumber(c)
+    end
+    return flat
+end
+
+local function SameFlat(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i] ~= b[i] then return false end
+    end
+    return true
+end
+
+--- Pack one record's history (an item's or a suffix's) in place. True when
+--- it was packed; a history that would not read back the same is left as
+--- it is.
+function Prices.PackRecord(record)
+    if type(record) ~= "table" or type(record.history) ~= "table" then return false end
+    if type(record.history[1]) == "table" then Prices.FlattenHistory(record) end
+    local text = Prices.PackHistory(record.history)
+    if not text or not SameFlat(Prices.UnpackHistory(text), record.history) then return false end
+    record.history = text
+    return true
+end
+
+--- A record's history as a table, unpacked in place the first time. Read
+--- and add to history through this or the readers below, never by index.
+function Prices.History(record)
+    if type(record) ~= "table" then return nil end
+    if type(record.history) == "string" then
+        record.history = Prices.UnpackHistory(record.history)
+    end
+    return type(record.history) == "table" and record.history or nil
+end
+
+--- Pack every history in the save, every realm's, items and suffixes. Run
+--- at logout, so the game writes the short form. Returns how many.
+function Prices:PackAll()
+    local db = ns.db
+    if type(db) ~= "table" or type(db.prices) ~= "table" then return 0 end
+    local packed = 0
+    for _, realm in pairs(db.prices) do
+        if type(realm) == "table" then
+            for _, record in pairs(realm) do
+                if type(record) == "table" then
+                    if Prices.PackRecord(record) then packed = packed + 1 end
+                    if type(record.suffixes) == "table" then
+                        for _, entry in pairs(record.suffixes) do
+                            if Prices.PackRecord(entry) then packed = packed + 1 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return packed
+end
+
+--- How many readings a history holds, in any layout.
 function Prices.HistoryCount(history)
+    if type(history) == "string" then history = Prices.UnpackHistory(history) end
     if type(history) ~= "table" then return 0 end
     if IsFlat(history) then return math.floor(#history / 3) end
     return #history
@@ -163,6 +271,7 @@ end
 
 --- Reading i (1 is the oldest): t, m, q. Missing values come back nil.
 function Prices.HistoryReading(history, i)
+    if type(history) == "string" then history = Prices.UnpackHistory(history) end
     if type(history) ~= "table" then return nil end
     if IsFlat(history) then
         local base = (i - 1) * 3
@@ -175,6 +284,7 @@ end
 
 --- Every reading, oldest first: for i, t, m, q in Prices.EachReading(history).
 function Prices.EachReading(history)
+    if type(history) == "string" then history = Prices.UnpackHistory(history) end
     local count = Prices.HistoryCount(history)
     local i = 0
     return function()
@@ -188,6 +298,10 @@ end
 -- kept; an entry that is not a reading table (never written by us) is left
 -- out only if it holds nothing at all. Returns true when it changed.
 function Prices.FlattenHistory(record)
+    if type(record) == "table" and type(record.history) == "string" then
+        Prices.History(record)
+        return true
+    end
     local history = type(record) == "table" and record.history
     if type(history) ~= "table" or IsFlat(history) then return false end
     local flat = {}
@@ -208,6 +322,7 @@ end
 
 --- Adds a reading at the end and keeps the newest MAX_HISTORY (or `most`).
 function Prices.AddReading(record, t, m, q, most)
+    Prices.History(record)
     if type(record.history) ~= "table" then record.history = {} end
     Prices.FlattenHistory(record)
     local history = record.history
@@ -629,7 +744,12 @@ end
 function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     local record = itemID and self:GetTable()[itemID]
     if type(record) ~= "table" then return false end
-    if askedAt and (record.seen or 0) > askedAt then return false end
+    -- Only a whole book read after the buy is known to leave it out. A
+    -- browse row read after it can still carry the listing just bought: on
+    -- Forever it is read again between the click and the client's answer,
+    -- at the old price (2026-11-24), and taking that as the newer word kept
+    -- a sold out price on the Disenchanting tab.
+    if askedAt and (record.ladderAt or 0) > askedAt then return false end
 
     quantity = math.max(1, math.floor(tonumber(quantity) or 1))
     local paid = tonumber(unitPrice)
@@ -929,6 +1049,45 @@ function Prices:ListedCounts(itemID, price)
     if type(record) ~= "table" then return nil, nil end
     local total = tonumber(record.quantity)
     return Prices.CountAtOrBelow(record, price), total
+end
+
+--- Equipment's auction house upgrades (the owner said build it,
+--- 2026-11-26): what was listed at this realm and side's recent scans, read
+--- only, so Equipment never scans on its own. Each item seen listed within
+--- `staleAfterSeconds` (48 hours): { price = the cheapest posting, count =
+--- how many were up, seen = when, rolls = { { link, price, count } } for
+--- random suffixes with a link of their own }. Second: when the last scan
+--- was (GetLastScan), or nil before any.
+-- Keep stable: Equipment's Logic/AuctionGear.lua reads it inside a pcall.
+function Prices:OnSale()
+    local out = {}
+    local last = self:GetLastScan()
+    if not last then return out, nil end
+    local keep = ns.Config and ns.Config.Get and ns.Config:Get("staleAfterSeconds") or 172800
+    local oldest = time() - keep
+    for itemID, record in pairs(self:GetTable()) do
+        if type(itemID) == "number" and type(record) == "table" and (tonumber(record.seen) or 0) >= oldest
+            and (tonumber(record.quantity) or 0) > 0 then
+            local price = Prices.LowestListed(record) or record.ignoredLow
+            if price then
+                local entry = { price = price, count = record.quantity, seen = record.seen }
+                if type(record.suffixes) == "table" then
+                    for suffix, roll in pairs(record.suffixes) do
+                        local cost = type(roll) == "table" and (tonumber(roll.min) or tonumber(roll.rival))
+                        if cost and (tonumber(roll.seen) or 0) >= oldest and (tonumber(roll.quantity) or 1) > 0 then
+                            local link = Prices.SuffixLink(itemID, suffix)
+                            if link then
+                                entry.rolls = entry.rolls or {}
+                                entry.rolls[#entry.rolls + 1] = { link = link, price = cost, count = roll.quantity }
+                            end
+                        end
+                    end
+                end
+                out[itemID] = entry
+            end
+        end
+    end
+    return out, last
 end
 
 -- One of TSM's or Auctionator's modules for a price, counted when used.
@@ -1431,6 +1590,18 @@ function Prices.SuffixName(itemID, suffix)
     return nil
 end
 
+--- A link for one suffix of an item, from the bonus known to be that
+--- suffix, so the game can draw that copy's card. Nil while no bonus is.
+function Prices.SuffixLink(itemID, suffix)
+    suffix = tonumber(suffix)
+    local words = SuffixWords()
+    if not (itemID and suffix and words) then return nil end
+    for bonus, known in pairs(words.bonuses) do
+        if known == suffix then return ("item:%d::::::::::::1:%d"):format(itemID, bonus) end
+    end
+    return nil
+end
+
 --- Every suffix of an item with a recent price, dearest first:
 --- { { suffix, market, min, rival, seen, name } }.
 function Prices:SuffixRows(itemID)
@@ -1455,18 +1626,23 @@ function Prices:SuffixRows(itemID)
 end
 
 --- How many suffixes of an item have a recent price: the rows SuffixRows
---- would give, counted without asking the client for any name.
+--- would give, counted without asking the client for any name. Second:
+--- the time until which that count holds, nil when none are counted.
 function Prices:SuffixCount(itemID)
     local record = itemID and self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
     if type(suffixes) ~= "table" then return 0 end
-    local oldest, count = time() - Prices.SUFFIX_KEEP, 0
+    local oldest, count, first = time() - Prices.SUFFIX_KEEP, 0, nil
     for _, entry in pairs(suffixes) do
-        if type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0) >= oldest then
+        local seen = type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0)
+        if seen and seen >= oldest then
             count = count + 1
+            if not first or seen < first then first = seen end
         end
     end
-    return count
+    -- Second: until when the count holds while the record stays as it is
+    -- (the day the first of the counted ones turns too old).
+    return count, first and first + Prices.SUFFIX_KEEP or nil
 end
 
 --- The suffix names known in the client's language, by suffix
@@ -1499,11 +1675,19 @@ function Prices:GetLinkValue(link, which)
             return nil, false
         end
     elseif suffix then
+        -- The suffix's own price the player set, else the item's.
+        local mine, mode, ownMine = self:GetMine(itemID, suffix)
         local own = self:GetSuffixValue(itemID, suffix, which)
         if own then
-            local mine, mode = self:GetMine(itemID)
             if mine and (mode == "use" or own < mine) then return mine, false end
             return own, true
+        end
+        if ownMine then
+            -- No recent price for this suffix: the scans' price for the
+            -- item, under this suffix's own price, not the item's.
+            local scanned = self.GetScanValue and self:GetScanValue(itemID, which) or nil
+            if mode == "use" or not scanned or scanned < mine then return mine, false end
+            return scanned, false
         end
     end
 
@@ -1642,7 +1826,7 @@ end
 -- is only ever presented as a confidence hint, never as a sale rate.
 function Prices:GetLiquidity(itemID)
     local record = self:GetTable()[itemID]
-    local history = record and record.history
+    local history = Prices.History(record)
     local count = Prices.HistoryCount(history)
     if count < 2 then
         return nil
@@ -1697,10 +1881,11 @@ Prices.SALES_MIN_SPAN = SALES_MIN_SPAN
 --- The stock's movement over the kept readings: listings gone, the average
 -- stock, and the days the readings span. nil when there is too little to go on.
 local function StockMovement(record)
-    if not record or type(record.history) ~= "table" then return nil end
+    local history = Prices.History(record)
+    if not history then return nil end
 
     local kept = {}
-    for _, t, _, q in Prices.EachReading(record.history) do
+    for _, t, _, q in Prices.EachReading(history) do
         if type(t) == "number" and type(q) == "number" and q > 0 then
             local last = kept[#kept]
             if not last or t - last.t >= SALES_GAP then
@@ -2010,7 +2195,7 @@ end
 --   "floor"  the auction price, but never below this: a craft worth more
 --            to you than the auction house is paying right now.
 -- Kept per realm, like the price table, in `myPrices[realm][itemID] =
--- { price, mode, name, high, under }`. Never rename it. Apart from the price table, so
+-- { price, mode, name, high, under, suffixes }`. Never rename it. Apart from the price table, so
 -- pruning old prices never takes a player's own price with it.
 
 local MY_MODES = { use = true, floor = true }
@@ -2033,28 +2218,97 @@ local function MyPrices(create)
     return realm
 end
 
---- The price the player set on an item, and its kind ("use" or "floor").
---- nil when none is set. A saved entry this cannot read is left alone.
-function Prices:GetMine(itemID)
-    local realm = itemID and MyPrices(false)
-    local entry = realm and realm[itemID]
-    if type(entry) ~= "table" then return nil end
+-- One suffix ("of the Monkey") can have a price of its own (a player's
+-- report, the owner chose it, 2026-11-24: one floor on "of Magic" was every
+-- suffix's, though they sold from 1g to 11g). Kept on the item's entry as
+-- `suffixes[suffix] = { price, mode, high, under }` (never rename it). A
+-- suffix with none of its own takes the item's. The item's entry may then
+-- hold suffix prices and no price of its own.
 
+local function ReadPrice(entry)
+    if type(entry) ~= "table" then return nil end
     local price = tonumber(entry.price)
     if not price or price < 1 or not MY_MODES[entry.mode] then return nil end
     return math.floor(price), entry.mode
 end
 
---- Set the player's price on an item. A price of nil or 0 clears it.
+local function SuffixKey(suffix)
+    suffix = tonumber(suffix)
+    if suffix and suffix ~= 0 then return suffix end
+    return nil
+end
+
+--- The saved table that answers for an item or one of its suffixes: the
+--- suffix's own when it has a price, else the item's. Second: true when the
+--- suffix's own answered.
+local function MyEntry(itemID, suffix)
+    local realm = itemID and MyPrices(false)
+    local entry = realm and realm[itemID]
+    if type(entry) ~= "table" then return nil end
+    suffix = SuffixKey(suffix)
+    local own = suffix and type(entry.suffixes) == "table" and entry.suffixes[suffix]
+    if ReadPrice(own) then return own, true end
+    return entry, false
+end
+
+--- The price the player set on an item, and its kind ("use" or "floor").
+--- With a suffix: that suffix's own price, else the item's; third return
+--- is true when it was the suffix's own. nil when none is set. A saved
+--- entry this cannot read is left alone.
+function Prices:GetMine(itemID, suffix)
+    local entry, own = MyEntry(itemID, suffix)
+    local price, mode = ReadPrice(entry)
+    if not price then return nil end
+    return price, mode, own or nil
+end
+
+--- True when the item, or any of its suffixes, has a price the player set.
+function Prices:HasMine(itemID)
+    if self:GetMine(itemID) then return true end
+    local realm = itemID and MyPrices(false)
+    local entry = realm and realm[itemID]
+    if type(entry) ~= "table" or type(entry.suffixes) ~= "table" then return false end
+    for _, own in pairs(entry.suffixes) do
+        if ReadPrice(own) then return true end
+    end
+    return false
+end
+
+--- Drop an item's entry once it holds no price and no suffix price.
+local function DropIfEmpty(realm, itemID)
+    local entry = realm[itemID]
+    if type(entry) ~= "table" then return end
+    if ReadPrice(entry) then return end
+    if type(entry.suffixes) == "table" and next(entry.suffixes) ~= nil then return end
+    realm[itemID] = nil
+end
+
+--- Set the player's price on an item, or with `suffix` on that suffix
+--- alone. A price of nil or 0 clears it.
 -- @return true when saved or cleared, false when the price was refused
-function Prices:SetMine(itemID, price, mode, name)
+function Prices:SetMine(itemID, price, mode, name, suffix)
     if not itemID then return false end
     price = tonumber(price)
+    suffix = SuffixKey(suffix)
 
     if not price or price < 1 then
         local realm = MyPrices(false)
-        if realm and realm[itemID] ~= nil then
-            realm[itemID] = nil
+        local entry = realm and realm[itemID]
+        if type(entry) ~= "table" then
+            if realm and entry ~= nil then realm[itemID] = nil; Prices:Touch(itemID) end
+            return true
+        end
+        if suffix then
+            if type(entry.suffixes) == "table" and entry.suffixes[suffix] ~= nil then
+                entry.suffixes[suffix] = nil
+                if next(entry.suffixes) == nil then entry.suffixes = nil end
+                DropIfEmpty(realm, itemID)
+                Prices:Touch(itemID)
+            end
+        elseif entry.price ~= nil or entry.mode ~= nil then
+            -- The item's own price goes; its suffixes keep theirs.
+            entry.price, entry.mode, entry.high, entry.under = nil, nil, nil, nil
+            DropIfEmpty(realm, itemID)
             Prices:Touch(itemID)
         end
         return true
@@ -2067,14 +2321,29 @@ function Prices:SetMine(itemID, price, mode, name)
     if not realm then return false end
 
     local old = realm[itemID]
+    if type(old) ~= "table" then old = nil end
     if type(name) ~= "string" or name == "" then
-        name = type(old) == "table" and type(old.name) == "string" and old.name or nil
+        name = old and type(old.name) == "string" and old.name or nil
+    end
+
+    if suffix then
+        local entry = old or {}
+        entry.name = name
+        if type(entry.suffixes) ~= "table" then entry.suffixes = {} end
+        local was = entry.suffixes[suffix]
+        was = type(was) == "table" and was or {}
+        entry.suffixes[suffix] = { price = math.floor(price), mode = mode, high = was.high, under = was.under }
+        realm[itemID] = entry
+        Prices:Touch(itemID)
+        return true
     end
 
     -- Highest and When Cheaper (below) stay with the price when it changes.
-    local high = type(old) == "table" and old.high or nil
-    local under = type(old) == "table" and old.under or nil
-    realm[itemID] = { price = math.floor(price), mode = mode, name = name, high = high, under = under }
+    local high = old and old.high or nil
+    local under = old and old.under or nil
+    local suffixes = old and old.suffixes or nil
+    realm[itemID] = { price = math.floor(price), mode = mode, name = name, high = high, under = under,
+        suffixes = suffixes }
     Prices:Touch(itemID)
     return true
 end
@@ -2087,22 +2356,31 @@ end
 -- Read only while the entry is a "floor" price; a "use" price is used as it is.
 
 --- The limits on a "floor" price: highest (copper or nil) and whether to
---- wait while the auction house is cheaper (true or nil).
-function Prices:GetMyLimits(itemID)
-    local _, mode = self:GetMine(itemID)
+--- wait while the auction house is cheaper (true or nil). With a suffix,
+--- the limits of whichever price GetMine answers with.
+function Prices:GetMyLimits(itemID, suffix)
+    local _, mode = self:GetMine(itemID, suffix)
     if mode ~= "floor" then return nil, nil end
-    local entry = MyPrices(false)[itemID]
+    local entry = MyEntry(itemID, suffix)
     local high = tonumber(entry.high)
     high = high and high >= 1 and math.floor(high) or nil
     return high, entry.under == "wait" or nil
 end
 
---- Set Highest on an item with a price of its own. nil or 0 takes it off.
--- @return true when saved or cleared, false when the item has no price set
-function Prices:SetMyHigh(itemID, high)
-    local realm = itemID and MyPrices(false)
-    local entry = realm and realm[itemID]
-    if type(entry) ~= "table" then return false end
+--- The saved table with a price of its own for exactly this item or suffix.
+local function OwnEntry(itemID, suffix)
+    local entry, own = MyEntry(itemID, suffix)
+    if SuffixKey(suffix) and not own then return nil end
+    if not ReadPrice(entry) then return nil end
+    return entry
+end
+
+--- Set Highest on an item (or one suffix) with a price of its own. nil or
+--- 0 takes it off.
+-- @return true when saved or cleared, false when it has no price set
+function Prices:SetMyHigh(itemID, high, suffix)
+    local entry = OwnEntry(itemID, suffix)
+    if not entry then return false end
     high = tonumber(high)
     if high and high >= 1 then
         if not Prices.IsCredible(high) then return false end
@@ -2117,12 +2395,11 @@ function Prices:SetMyHigh(itemID, high)
     return true
 end
 
---- Set When Cheaper on an item with a price of its own: true waits, false
---- or nil lists at the floor.
-function Prices:SetMyWait(itemID, wait)
-    local realm = itemID and MyPrices(false)
-    local entry = realm and realm[itemID]
-    if type(entry) ~= "table" then return false end
+--- Set When Cheaper on an item (or one suffix) with a price of its own:
+--- true waits, false or nil lists at the floor.
+function Prices:SetMyWait(itemID, wait, suffix)
+    local entry = OwnEntry(itemID, suffix)
+    if not entry then return false end
     local under = wait and "wait" or nil
     if entry.under ~= under then
         entry.under = under
@@ -2254,6 +2531,10 @@ function Prices:OnEnable()
     self:Scrub()
     self:Prune()
     self:FlattenSoon()
+    -- Last thing before the game writes the save: the short form.
+    ns.RegisterEvent(self, "PLAYER_LOGOUT", function()
+        pcall(Prices.PackAll, Prices)
+    end)
 end
 
 --------------------------------------------------------------------------------

@@ -46,14 +46,16 @@ do
     local prices = {}
     for itemID = 1, ITEMS do prices[itemID] = { market = itemID * 10, seen = clock - itemID } end
 
-    local read, stars = 0, {}
+    -- built: rows built (each asks its age once). read: stock histories
+    -- read for How fast it moves.
+    local built, read, stars = 0, 0, {}
     local ns = {
         Theme = {}, Widgets = {},
         Util = {
             HasFunction = function() return false end,
             Count = function(tbl) local n = 0; for _ in pairs(tbl) do n = n + 1 end; return n end,
         },
-        UI = { RegisterTab = noop },
+        UI = { tabs = {}, RegisterTab = function(self, tab) self.tabs[tab.key] = tab end },
         Config = { changes = 0 },
         Mail = { GetLedger = function() return { entries = {} } end },
         db = { characters = {} },
@@ -61,7 +63,10 @@ do
     ns.Prices = {
         changes = 0,
         GetTable = function() return prices end,
-        GetAge = function(_, itemID) return prices[itemID] and clock - prices[itemID].seen or nil end,
+        GetAge = function(_, itemID)
+            built = built + 1
+            return prices[itemID] and clock - prices[itemID].seen or nil
+        end,
         GetSalesPerDay = function() read = read + 1; return nil end,
         GetFavourites = function() return stars end,
     }
@@ -71,13 +76,22 @@ do
     local List = ns.UI._PricesList
 
     local first = List("")
-    check("the first pick reads every item", read, ITEMS)
+    check("the first pick builds every row", built, ITEMS)
+    -- Reading every item's stock history and trend was most of the first
+    -- draw after a scan on a big auction house (2026-11-26). A row reads
+    -- its own when it is first asked: on screen, or under a sort on it.
+    check("and reads no item's stock history yet", read, 0)
+    check("a row on screen reads its own", first[1].liquidity, nil)
+    check("that one read", read, 1)
+    local _ = first[1].liquidity
+    check("and only once", read, 1)
+    read = 0
     check("and lists them all", #first, ITEMS)
     check("dearest first", first[1].itemID, ITEMS)
 
     clock = clock + 60
     local again = List("")
-    check("a second pick reads none again", read, ITEMS)
+    check("a second pick builds none again", built, ITEMS)
     check("and gives the same rows in the same order", again[1] == first[1] and again[ITEMS] == first[ITEMS], true)
     check("with their age read again", again[1].age, ITEMS + 60)
 
@@ -85,7 +99,7 @@ do
     prices[7].market = 99999
     ns.Prices.changes = ns.Prices.changes + 1
     local scanned = List("")
-    check("a new price builds the list again", read, ITEMS * 2)
+    check("a new price builds the list again", built, ITEMS * 2)
     check("and the item moves to the top", scanned[1].itemID, 7)
 
     -- A starred item with no price shows with dashes.
@@ -96,31 +110,254 @@ do
     check("a star gone without a count still drops it", #List(""), ITEMS)
 
     -- A setting (the trend's days) and the day itself.
-    local before = read
+    local before = built
     ns.Config.changes = ns.Config.changes + 1
     List("")
-    check("a changed setting builds again", read > before, true)
-    before = read
+    check("a changed setting builds again", built > before, true)
+    before = built
     clock = clock + 86400
     List("")
-    check("so does a new day", read > before, true)
+    check("so does a new day", built > before, true)
 
     -- Searching wants names, which arrive late from the game: never kept.
-    before = read
+    before = built
     List("zzz")
     List("zzz")
-    check("a search that matches nothing reads no item's history", read, before)
+    check("a search that matches nothing builds no row", built, before)
     -- Names here are "~item N" (the game has none yet), so "item 12" finds
     -- 12 and 120 to 129, and only those rows are built, each time.
     List("item 12")
     List("item 12")
-    check("a search is built each time, only the rows it finds", read, before + 11 * 2)
+    check("a search is built each time, only the rows it finds", built, before + 11 * 2)
     check("and finds them", #List("item 12"), 11)
-    read = before
 
-    before = read
+    before = built
     List("")
-    check("and the plain list after it is the kept one still", read, before)
+    check("and the plain list after it is the kept one still", built, before)
+    check("with no stock history read along the way", read, 0)
+
+    -- A search or a post at the auction house moves a price or two. When
+    -- the prices say which items changed, only those rows are made again,
+    -- each put back where the sort would put it (2026-11-26: every row was
+    -- built and sorted again on the next pick).
+    local touchedSince
+    ns.Prices.TouchedSince = function() return touchedSince end
+    local function Order(list)
+        local ids = {}
+        for index, row in ipairs(list) do ids[index] = row.itemID end
+        return table.concat(ids, ",")
+    end
+    local function Change(itemID, market)
+        if market then prices[itemID] = prices[itemID] or { seen = clock }; prices[itemID].market = market
+        else prices[itemID] = nil end
+        ns.Prices.changes = ns.Prices.changes + 1
+        touchedSince = touchedSince or {}
+        touchedSince[itemID] = true
+    end
+    local function FullBuild()
+        ns.UI._PricesForget()
+        local order = Order(List(""))
+        return order
+    end
+
+    List("")
+    before = built
+    Change(40, 123456)     -- to the top
+    Change(250, 5)         -- to the bottom
+    Change(120, 1205)      -- a tie with item 120's neighbour is settled by item
+    Change(9100, 777)      -- a new item
+    Change(33, nil)        -- one pruned away
+    local patched = List("")
+    check("a few changed prices build only their rows", built - before, 4)
+    check("the dearest is on top", patched[1].itemID, 40)
+    check("the pruned one is gone", #patched, ITEMS)
+    local patchedOrder = Order(patched)
+    check("and the list is the one a full build gives", patchedOrder == FullBuild(), true)
+
+    -- Under a sort by age the changed rows find their place too.
+    touchedSince = nil
+    ns.UI._PricesSort("age")
+    List("")
+    prices[200].seen = clock
+    Change(200, 2000)
+    prices[10].seen = clock - 5000
+    Change(10, 100)
+    patchedOrder = Order(List(""))
+    check("the same under a sort by age", patchedOrder == FullBuild(), true)
+    ns.UI._PricesSort("market")
+
+    -- A change the prices cannot name (a guild's prices, a prune) builds all.
+    touchedSince = nil
+    List("")
+    before = built
+    ns.Prices.changes = ns.Prices.changes + 1
+    List("")
+    check("a change that names no item builds every row", built - before >= ITEMS, true)
+
+    -- Picked after such a change (a full scan), the tab built and sorted
+    -- every row in the pick's own frame (2026-11-26). Once rows are kept, it
+    -- leaves them up, builds a few a frame, and then draws the list an
+    -- at-once build gives.
+    do
+        local function Loose()
+            return setmetatable({}, { __index = function(self, key)
+                if key == "values" or key == "labels" then return {} end
+                if key == "graph" then return nil end
+                local child = Loose()
+                rawset(self, key, child)
+                return child
+            end, __call = function() return nil end })
+        end
+        local widgets = ns.UI._PricesWidgets()
+        local list = { sets = 0 }
+        function list:SetData(data) self.data = data; self.sets = self.sets + 1 end
+        widgets.list, widgets.emptyLabel, widgets.countLabel, widgets.detail = list, Loose(), Loose(), Loose()
+        ns.Util.Comma = tostring
+        ns.Prices.Count = function() return ITEMS end
+        ns.UI.activeTab = "prices"
+
+        -- A worker that does PER_FRAME items each time the test steps a frame.
+        local PER_FRAME, workers = 40, {}
+        ns.Util.NewWorker = function(opts)
+            local worker = { index = 0, running = false }
+            function worker:Start(items)
+                self.items, self.index, self.running = items, 0, true
+                workers[#workers + 1] = self
+                return self
+            end
+            function worker:Cancel() self.running = false end
+            function worker:Step()
+                local done = 0
+                while self.running and self.index < #self.items and done < PER_FRAME do
+                    self.index = self.index + 1
+                    done = done + 1
+                    opts.onItem(self.items[self.index], self.index, self)
+                end
+                if self.running and self.index >= #self.items then
+                    self.running = false
+                    if opts.onDone then opts.onDone(self) end
+                end
+            end
+            return worker
+        end
+        local function Frame()
+            local stepped = false
+            for _, worker in ipairs(workers) do
+                if worker.running then worker:Step(); stepped = true end
+            end
+            return stepped
+        end
+        local function Frames()
+            local count = 0
+            while Frame() do count = count + 1 end
+            return count
+        end
+        local Pick = ns.UI._PricesPicked
+        local function Unnamed() touchedSince = nil; ns.Prices.changes = ns.Prices.changes + 1 end
+
+        -- Enough items for several sorted runs to merge.
+        local MANY = 2600
+        for itemID = ITEMS + 1, MANY do
+            prices[itemID] = { market = (itemID * 7919) % 1000, seen = clock - (itemID % 50) }
+        end
+        prices[9100] = nil
+
+        ns.UI._PricesForget()
+        before = built
+        Pick()
+        check("the first pick draws at once, never an empty list", #(list.data or {}), MANY - 1)
+        check("every row built in that frame", built - before, MANY - 1)
+        check("with no build left under way", ns.UI._PricesBuilding(), false)
+        local firstRows = list.data
+
+        before = built
+        Pick()
+        check("picked with nothing changed, it draws the kept rows at once", built - before, 0)
+        check("and no build is under way", ns.UI._PricesBuilding(), false)
+
+        Unnamed()
+        prices[77].market = 999999
+        stars[9200] = true
+        before = built
+        local sets = list.sets
+        Pick()
+        check("picked after a full scan, the pick itself builds no row", built - before, 0)
+        check("and the rows it had stay up", list.sets == sets and list.data == firstRows, true)
+        Frame()
+        check("a frame later a few rows are built", built - before, PER_FRAME)
+        check("the old rows still up", list.sets, sets)
+        check("done over many frames", Frames() > 10, true)
+        check("every priced item built once, and the starred one with no price", built - before, MANY)
+        check("then the list is drawn", list.sets, sets + 1)
+        check("the new price on top", list.data[1].itemID, 77)
+        check("the starred one in it", #list.data, MANY)
+        local spread = Order(list.data)
+        check("the list is the one a full build gives", spread == FullBuild(), true)
+        before = built
+        Pick()
+        check("and its rows are kept for the next pick", built - before, 0)
+
+        -- Under a sort by age, with the clock ticking over while it builds:
+        -- two rows of one scan must not swap.
+        ns.UI._PricesSort("age")
+        Pick()
+        Unnamed()
+        Pick()
+        for _ = 1, 20 do Frame(); clock = clock + 1 end
+        Frames()
+        check("the same under a sort by age, as seconds pass", Order(list.data) == FullBuild(), true)
+        ns.UI._PricesSort("market")
+        Pick()
+
+        -- A click or an event redraws while a build is under way.
+        Unnamed()
+        prices[78].market = 888888
+        Pick()
+        Frame()
+        sets = list.sets
+        ns.UI.tabs.prices.refresh()
+        check("a refresh under way answers at once", list.sets, sets + 1)
+        check("with what is true now", list.data[2].itemID, 78)
+        before = built
+        check("and the build under way is dropped", Frames(), 0)
+        check("building nothing more", built - before, 0)
+
+        -- Another tab picked before the build is done.
+        Unnamed()
+        prices[79].market = 777777
+        Pick()
+        Frame()
+        sets, before = list.sets, built
+        ns.UI.activeTab = "queue"
+        Frames()
+        check("leaving the tab stops the build", built - before, 0)
+        check("and draws nothing behind the other tab", list.sets, sets)
+        ns.UI.activeTab = "prices"
+        Pick()
+        Frames()
+        check("coming back builds afresh", list.data[3].itemID, 79)
+
+        -- A price that moves while the rows build is mended in the draw.
+        Unnamed()
+        Pick()
+        Frame()
+        touchedSince = nil
+        Change(80, 666666)
+        Frames()
+        check("a price that moved while it built is in the list drawn", list.data[4].itemID, 80)
+        check("which is the one a full build gives", Order(list.data) == FullBuild(), true)
+
+        -- A search wants names and is never kept: at once, as before.
+        Pick()
+        Unnamed()
+        local found = List("item 12")
+        check("a search builds at once", #found > 0, true)
+        ns.UI._PricesList("")
+
+        stars[9200] = nil
+        widgets.list, widgets.emptyLabel, widgets.countLabel, widgets.detail = nil, nil, nil, nil
+        ns.UI.activeTab = nil
+    end
 
     ns.UI._PricesForget()
 end

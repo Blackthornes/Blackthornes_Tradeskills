@@ -304,12 +304,15 @@ end
 
 --- Existence check for a dotted API path, e.g. "C_AuctionHouse.SendBrowseQuery".
 -- Returns the value and true when every segment resolves.
+local function Index(tbl, key) return tbl[key] end
+
 function Util.ResolvePath(path)
     local current = _G
     for segment in path:gmatch("[^%.]+") do
         if type(current) ~= "table" then return nil, false end
 
-        local ok, value = pcall(function() return current[segment] end)
+        -- No function made for each segment: lists ask this for every row.
+        local ok, value = pcall(Index, current, segment)
         if not ok or value == nil then return nil, false end
 
         current = value
@@ -540,11 +543,15 @@ end
 -- When the stack size is not cached the old behaviour stands and the division
 -- happens. That is the case worth watching, which is why `/bts listings`
 -- prints the stack size it managed to read.
-function Util.UnitPriceFromStack(itemID, totalPrice, quantity)
+--
+-- @param maxStack optional stack size the caller already read; false for
+--   one it asked about and the client didn't know.
+function Util.UnitPriceFromStack(itemID, totalPrice, quantity, maxStack)
     if not quantity or quantity <= 1 then return totalPrice end
     if totalPrice < quantity then return totalPrice end
 
-    local maxStack = Util.GetMaxStackSize(itemID)
+    if maxStack == nil then maxStack = Util.GetMaxStackSize(itemID) end
+    maxStack = maxStack or nil
     if maxStack and quantity > maxStack then return totalPrice end
 
     return math.floor(totalPrice / quantity)
@@ -915,4 +922,23 @@ function Util.IsItemAuctionPrice(price)
         return false
     end
     return not Util.wholeSilverOnly or price % COPPER_PER_SILVER == 0
+end
+
+--- A copy of a recipe's materials with the costliest line first, so a list
+--- cut short only ever hides the cheapest (a player asked, 2026-11-25).
+--- Lines with no price go last; ties keep the recipe's own order.
+function Util.CostliestFirst(list, key)
+    key = key or "lineCost"
+    local copy, order = {}, {}
+    for index, entry in ipairs(list or {}) do
+        copy[index] = entry
+        order[entry] = index
+    end
+    table.sort(copy, function(a, b)
+        local ca, cb = a[key], b[key]
+        if ca and cb and ca ~= cb then return ca > cb end
+        if (ca ~= nil) ~= (cb ~= nil) then return ca ~= nil end
+        return order[a] < order[b]
+    end)
+    return copy
 end

@@ -5,14 +5,16 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
-    { version = "1.41.1", lines = {
-        "Road to 300 names the city for Undercity, Thunder Bluff and Darnassus trainers.",
-        "Scans finish without a freeze, and the Profit and Prices searches are quicker.",
+    { version = "1.54.0", lines = {
+        "The Disenchanting tab has a Price By: bar. Pick Salvager to price and sort the lists by your Salvager results. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.",
     } },
-    { version = "1.41.0", lines = {
-        "A new Queue From Sell List box in Settings puts crafts that Craft First holds back into your queue. It starts off.",
+    { version = "1.53.0", lines = {
+        "The Sell list checks prices ahead, so your first click on a row lists it. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:.",
+        "New List At: setting picks the price the Sell list uses. To change it: 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price.",
+        "Items you keep on a character now count for that character's crafts, in the bank too.",
+        "Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.",
     } },
-    { version = "1.40.0", lines = {
-        "A new Upgrades Only box on the profession window lists only the crafts that are upgrades for you.",
+    { version = "1.52.0", lines = {
+        "Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.",
     } },
 }

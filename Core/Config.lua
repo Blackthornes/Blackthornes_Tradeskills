@@ -54,6 +54,10 @@ local DEFAULTS = {
         -- price, so a 1c undercut only jumps the line. Saves that already
         -- hold a number keep it (ApplyDefaults fills only what is missing).
         undercutCopper = 0,
+        -- List At (2026-11-29): "cheapest" lists at the cheapest listing,
+        -- "average" at the average price from scans (or the cheapest when
+        -- that is higher). Starts on "cheapest"; never rename it.
+        listAt = "cheapest",
 
         -- What to list a craft at when nothing is competing with it: what
         -- its materials are worth, plus this much. Two cases reach it --
@@ -122,6 +126,10 @@ local DEFAULTS = {
         verifyPriceBeforePosting = true,
         -- A fresh price lists on the click, no Yes/No box (2026-10-14).
         fastListing = true,
+        -- Prices on the Sell list are checked when it opens, so the first
+        -- click lists (Logic/CheckAhead.lua, 2026-11-29). On unless
+        -- unticked; never rename it.
+        checkPricesAhead = true,
         -- Post just under the big stack rather than under a few cheap ones
         -- that sell first (2026-10-15). Off unless ticked; never rename it.
         overcutting = false,
@@ -214,6 +222,11 @@ local DEFAULTS = {
         -- The craft pane's "Ignore max on hand" box: list every craft and let
         -- Add queue past the Keep in stock limit, without changing the limit.
         craftPaneIgnoreLimit = false,
+
+        -- The craft pane's "Upgrades Only:" box: list only the crafts that
+        -- make an upgrade for the character playing (the owner, 2026-11-24).
+        -- Its own box, apart from upgradesOnlyRecipes. Never rename it.
+        craftPaneUpgradesOnly = false,
 
         -- Side panels folded down to their title strip by the small button at
         -- their top left (UI/Collapse.lua). Remembered between sessions.
@@ -326,6 +339,12 @@ local DEFAULTS = {
         -- column and a line on the item tooltip. Never rename either.
         priceTrendDays = 7,
         tooltipTrend = true,
+
+        -- Keep Price History For (2026-11-26, Logic/TidyUp.lua): days of
+        -- price readings kept for items you don't craft, star or sell. 0 is
+        -- Always, so nothing is removed until the player picks and confirms.
+        -- Never rename it.
+        keepPriceHistoryDays = 0,
 
         -- On a recipe item's tooltip (a Pattern, Plans, Formula...): what it
         -- teaches, what one craft costs, sells and disenchants for, and how
@@ -476,8 +495,12 @@ local DEFAULTS = {
         recipeBookWishlistFirst = true,
         -- Road to 300's "Pick By:" (2026-10-27): "lowest" ranks recipes by
         -- what their materials cost, "real" takes off what a craft sells
-        -- back for. Never rename it.
+        -- back for; "fewest" the fewest materials a point; "noah" no
+        -- auction house (2026-11-26). Never rename it.
         roadPickBy = "lowest",
+        -- Road to 300's "Stop At:" (2026-11-26): 150, 225 or 300, where the
+        -- road ends. Never rename it.
+        roadStopAt = 300,
 
         -- Keep the game's "A buyer has been found for your auction" lines out
         -- of chat. The sale still goes into the Sales tab (Data/Mail.lua's
@@ -503,6 +526,15 @@ local DEFAULTS = {
         disenchantSound = true,
         -- What each disenchant gave, said in chat (Logic/DisenchantLog.lua).
         disenchantChat = true,
+        -- Disenchants at an Arcane Salvager go in their own record
+        -- (Logic/DisenchantLog.lua, `salvagerLog`). On to start with (the
+        -- owner, 2026-11-24); Config:SalvagerApartOnOnce.
+        salvagerApart = true,
+        -- What the Disenchanting tab's Auction House and My Bags lists are
+        -- priced and sorted by while salvagerApart is on: "plain" or
+        -- "salvager" (the owner, 2026-11-29; Price By: on the tab). Plain to
+        -- start with, so nothing changes until a player picks Salvager.
+        disenchantPriceBy = "plain",
         -- The "made 1 of X, 4 left" lines while crafting from the queue.
         craftChat = true,
         -- The cheer when Set goal makes a Farmer goal.
@@ -525,9 +557,21 @@ local DEFAULTS = {
         -- profession window opens the small craft pane beside it, not the
         -- one window. Off unless ticked. Account wide; never rename it.
         craftPaneBeside = false,
+        -- How Tradeskills opens at the auction house, a profession window
+        -- and the mailbox: "full", "slim", "button" or "closed" (the owner
+        -- said build it, 2026-11-26). "auto" keeps what the three settings
+        -- above give (UI.WindowAt in UI/Main.lua). Account wide; never
+        -- rename them.
+        windowAtAuction = "auto",
+        windowAtProfession = "auto",
+        windowAtMail = "auto",
 
         -- A chime when a run of crafts (two or more) finishes.
         craftDoneSound = true,
+        -- Our own chime when the last craft in the queue is made
+        -- (2026-11-26). Off unless ticked. See Crafting:QueueDone. Never
+        -- rename it.
+        queueDoneSound = false,
         -- A warning when your bags fill up. See Logic/BagsFull.lua.
         bagsFullSound = true,
 
@@ -559,6 +603,12 @@ local DEFAULTS = {
         -- stock limit when it is listed for less (2026-10-13). Off: the
         -- shopping list sends you to the vendor. See Vendor:KeepsInStock.
         vendorItemsOnAuction = false,
+        -- The colors a vendor's price counts for on the Sell list
+        -- (2026-11-28), as the quality numbers ticked: 1 White, 2 Green,
+        -- 3 Blue, 4 Purple. Unticked, an item lists at its auction price
+        -- even when a vendor pays more. Grey always goes to a vendor.
+        -- See Posting.VendorPriceFor.
+        vendorPriceFor = "1234",
         -- A warning line on the auction house's buy window when buying a
         -- queue material costs this many percent more than the shopping list
         -- said (2026-10-11). 0 turns it off. See UI/BuyQuantity.lua.
@@ -577,6 +627,11 @@ local DEFAULTS = {
         -- character makes (a player asked, 2026-11-17). The queue itself
         -- stays shared; nothing is taken off it. See Queue:Shown.
         queueOnlyMine = false,
+
+        -- The Queue tab's Sort By (2026-11-26): "mine" (today's order),
+        -- "profit", "perHour" or "bags". See Queue:SortBy. Account wide;
+        -- never rename it.
+        queueSortBy = "mine",
 
         -- Point out a material another of your characters can make for less
         -- than it costs to buy. Only a suggestion; the queue still buys it, so
@@ -763,8 +818,13 @@ local DEFAULTS = {
     -- recipeID -> the craft's name: recipes the player skipped on Road to
     -- 300 (a player asked, 2026-11-12: a vendor's limited recipe was sold
     -- out), so the road picks the next one. Account wide; only the road
-    -- reads it; never rename it. See RoadPlan:Skip.
+    -- reads it; never rename it. See RoadPlan:Skip. Skips since
+    -- 2026-11-26 are per character in roadSkippedBy; these still count.
     roadSkipped = {},
+
+    -- GUID -> { recipeID -> the craft's name }: recipes each character
+    -- skipped on Road to 300 (2026-11-26). Never rename it.
+    roadSkippedBy = {},
 
     -- recipeID -> the craft's name: crafts always made to go into another
     -- craft, whatever buying costs (2026-10-13, Make on the Level Up tab).
@@ -911,12 +971,82 @@ local function SavedRealm(value)
     return value
 end
 
+--- The server part of a character's key ("Player-<server>-<id>"), or nil.
+--- On Forever one account's characters on one realm share it, and the
+--- realm's name (the server behind it) goes with it one to one.
+local function ServerOf(guid)
+    return type(guid) == "string" and guid:match("^Player%-([^%-]+)%-") or nil
+end
+
+--- Each saved realm name's home server: the server most of this account's
+--- own characters naming that realm are on. A tie is no home (it cannot be
+--- told). Characters from a linked account never count.
+local function RealmHomes(characters)
+    local counts = {}
+    for key, entry in pairs(characters) do
+        local server = ServerOf(key)
+        local realm = server and type(entry) == "table" and not entry.linkedFrom and SavedRealm(entry.realm)
+        if realm then
+            counts[realm] = counts[realm] or {}
+            counts[realm][server] = (counts[realm][server] or 0) + 1
+        end
+    end
+    local homes = {}
+    for realm, servers in pairs(counts) do
+        local best, bestCount, tied = nil, 0, false
+        for server, count in pairs(servers) do
+            if count > bestCount then
+                best, bestCount, tied = server, count, false
+            elseif count == bestCount then
+                tied = true
+            end
+        end
+        if not tied then homes[realm] = best end
+    end
+    return homes
+end
+
+--- A saved realm name that may be trusted for this character: not one
+--- whose home is another server. 1.35.4 to 1.45.0 gave a new character
+--- the realm most of the account was on, even one made on another realm
+--- (a player's PvP and RP characters all read "Realm 3 PvE", 2026-11-25).
+local function TrustedRealm(homes, guid, realm)
+    realm = SavedRealm(realm)
+    if not realm then return nil end
+    local home, server = homes[realm], ServerOf(guid)
+    if home and server and home ~= server then return nil end
+    return realm
+end
+
+--- The realm most of this account's own characters on this server name,
+--- leaving out the character itself and any name it cannot be trusted with.
+local function SameServerRealm(characters, homes, guid)
+    local server = ServerOf(guid)
+    if not server then return nil end
+    local counts, best, bestCount = {}, nil, 0
+    for key, entry in pairs(characters) do
+        if key ~= guid and ServerOf(key) == server and type(entry) == "table" and not entry.linkedFrom then
+            local realm = TrustedRealm(homes, key, entry.realm)
+            if realm then
+                counts[realm] = (counts[realm] or 0) + 1
+                local count = counts[realm]
+                if count > bestCount or (count == bestCount and realm < best) then
+                    best, bestCount = realm, count
+                end
+            end
+        end
+    end
+    return best
+end
+
 --- The realm this character played on last time the client said, when it
 --- will not say now. Forever 1.60.1 hands back an empty realm name for
 --- good, and every price, sale and gold line is filed under the realm: a
 --- new name would hide them all. In order: the character's own file, its
---- record, then the realm most of this account's characters are on (a
---- new character on the account). Nothing is moved or renamed.
+--- record (unless that name is another server's), then the realm this
+--- account's characters on the same server are on (a new character). A
+--- character on a server none of the others are on gets none: a guess
+--- from another realm is worse than none. Nothing is moved or renamed.
 local function RememberedRealm()
     local charDb = type(ns.charDb) == "table" and ns.charDb or nil
     local own = charDb and SavedRealm(charDb.realmName)
@@ -927,22 +1057,38 @@ local function RememberedRealm()
     if not characters then return nil end
 
     local guid = Config.characterKey or (charDb and type(charDb.guid) == "string" and charDb.guid) or nil
+    if not guid then guid = PlainString(UnitGUID, "player") end
+    local homes = RealmHomes(characters)
     local record = guid and characters[guid]
-    local mine = type(record) == "table" and SavedRealm(record.realm)
+    local mine = type(record) == "table" and TrustedRealm(homes, guid, record.realm)
     if mine then return mine end
 
-    local counts, best, bestCount = {}, nil, 0
-    for _, entry in pairs(characters) do
-        local realm = type(entry) == "table" and not entry.linkedFrom and SavedRealm(entry.realm)
-        if realm then
-            counts[realm] = (counts[realm] or 0) + 1
-            local count = counts[realm]
-            if count > bestCount or (count == bestCount and realm < best) then
-                best, bestCount = realm, count
-            end
+    return SameServerRealm(characters, homes, guid)
+end
+
+--- Put right the realm names 1.35.4 to 1.45.0 guessed from another server
+--- (see TrustedRealm), on every own character: the name its server's other
+--- characters carry, else "?" (no realm known). The guess is kept beside
+--- it as `realmGuessed` (never rename it). Run while the client gives no
+--- realm name. Returns how many records were put right.
+function Config:MendGuessedRealms()
+    local db = type(ns.db) == "table" and ns.db or nil
+    local characters = db and type(db.characters) == "table" and db.characters or nil
+    if not characters then return 0 end
+    local homes = RealmHomes(characters)
+    local wrong = {}
+    for key, entry in pairs(characters) do
+        if type(entry) == "table" and not entry.linkedFrom and SavedRealm(entry.realm)
+            and not TrustedRealm(homes, key, entry.realm) then
+            wrong[#wrong + 1] = key
         end
     end
-    return best
+    for _, key in ipairs(wrong) do
+        local entry = characters[key]
+        entry.realmGuessed = entry.realmGuessed or entry.realm
+        entry.realm = SameServerRealm(characters, homes, key) or "?"
+    end
+    return #wrong
 end
 
 local function SafeRealmName()
@@ -1177,13 +1323,28 @@ function Config:BlankRealmHome(strandedKey)
     local characters = type(ns.db) == "table" and type(ns.db.characters) == "table" and ns.db.characters
     if not side or not characters then return nil end
 
+    -- A character on a server none with a realm is on (made after the
+    -- realm went blank, on another realm) may own the bucket: then it
+    -- cannot be told.
+    local named = {}
+    for key, entry in pairs(characters) do
+        if ServerOf(key) and type(entry) == "table" and not entry.linkedFrom and SavedRealm(entry.realm) then
+            named[ServerOf(key)] = true
+        end
+    end
+
     local function OnlyRealm(sameSide)
         local found
-        for _, entry in pairs(characters) do
-            local realm = type(entry) == "table" and not entry.linkedFrom and SavedRealm(entry.realm)
-            if realm and (not sameSide or entry.faction == side) then
-                if found and found ~= realm then return nil, true end
-                found = realm
+        for key, entry in pairs(characters) do
+            if type(entry) == "table" and not entry.linkedFrom and (not sameSide or entry.faction == side) then
+                local realm = SavedRealm(entry.realm)
+                if not realm and ServerOf(key) and next(named) and not named[ServerOf(key)] then
+                    return nil, true
+                end
+                if realm then
+                    if found and found ~= realm then return nil, true end
+                    found = realm
+                end
             end
         end
         return found
@@ -1659,10 +1820,15 @@ function Config:Bootstrap()
 
     self:SisterKeepsOffOnce(db)
     self:RealmPricesOnOnce(db)
+    self:SalvagerApartOnOnce(db)
 
     -- Before any module reads prices or sales, so nothing caches the realm
     -- without them. Inside a pcall: a save it does not expect must never
     -- stop the addon loading.
+    if not (type(GetRealmName) == "function" and PlainString(GetRealmName)) then
+        local mended, mendErr = pcall(self.MendGuessedRealms, self)
+        if not mended then ns.Debug("guessed realms:", tostring(mendErr)) end
+    end
     local ok, err = pcall(self.FoldBlankRealm, self)
     if not ok then ns.Debug("blank realm fold:", tostring(err)) end
 end
@@ -1677,6 +1843,20 @@ function Config:RealmPricesOnOnce(db)
     if type(db.settings) == "table" and db.settings.realmPrices ~= true then
         ns.db = ns.db or db
         self:Set("realmPrices", true)
+    end
+end
+
+--- Keep Salvager Results Apart was off unless ticked for its first day
+--- (2026-11-24, before any release) until the owner asked for it on. The
+--- old default was copied into the save, so it is turned on once, and the
+--- save says so (`salvagerApartOnOnce`, never rename it). A player who
+--- unticks it after that keeps it off.
+function Config:SalvagerApartOnOnce(db)
+    if type(db) ~= "table" or db.salvagerApartOnOnce then return end
+    db.salvagerApartOnOnce = true
+    if type(db.settings) == "table" and db.settings.salvagerApart ~= true then
+        ns.db = ns.db or db
+        self:Set("salvagerApart", true)
     end
 end
 

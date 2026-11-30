@@ -96,6 +96,37 @@ change, heat, scans, readings), while sales, stock share and demand stay
 the item's (they are read by item only). A pick from Stats' own list shows
 the plain item. Tested in `tools/test_suffixdetails.lua`.
 
+My price per suffix (a player's report, the owner chose it 2026-11-24): a
+"Never below" set on "of Magic" was every suffix's. A suffix row on the
+Prices tab now sets that suffix's own price, kept on the item's entry as
+`myPrices[realm][itemID].suffixes[suffix] = { price, mode, high, under }`
+(never rename it). `Prices:GetMine(itemID, suffix)` answers with the
+suffix's own, else the item's (third return true when its own);
+`GetMyLimits`, `SetMine`, `SetMyHigh` and `SetMyWait` take the suffix last.
+`HasMine(itemID)` counts suffix prices too (My prices only, the list's
+"my price" tag). Clearing the item's price keeps its suffixes'. Posting
+(`Profit:ChoosePostPrice` by link), `GetLinkValue` and the tooltip read
+the copy's suffix. A suffix row with none of its own shows empty boxes and
+"Not set, the item's price is used". Tested in `tools/test_myprices.lua`
+and `tools/test_uifit.lua`.
+
+Suffix rows on the Stats tab (a player's report, the owner said build it
+from a mockup, 2026-11-25): the Stats list works like the Prices tab. An
+item with recent suffix prices shows "N suffixes" and a gold + or -
+before its icon; open, each suffix is its own row under it (`kid = true`,
+its full name and worth; `StatsUI.AddSuffixRows`). Open while a search
+finds `AUTO_OPEN_MOST` (30) or fewer items, else closed; a click is kept in
+`state.open[itemID]` (session only). Picking a suffix row shows that
+suffix's stats (`Select(itemID, suffix)`, `StatsUI.IsPicked`); the item's
+own row is still the plain item. Its hover draws `Prices.SuffixLink` when
+the bonus is known, else its full name on top. Same fix day: a kept item
+(crafted, a material or starred) with under two hourly prices draws its
+own last scans (`PriceGraph.Series`), so an item starred after its scans
+no longer shows an empty graph; and the Sell list draws a suffix copy's
+card from its bag slot (`line.bag`, `line.slot`), since a card drawn from
+a link was drawn again with the plain name. Tested in
+`tools/test_suffixdetails.lua` and `tools/test_suffixtooltips.lua`.
+
 ## Profession cooldowns
 
 The owner said yes (2026-10-12) to keeping profession cooldowns for every
@@ -115,6 +146,16 @@ page (`cooldownAlerts`, on unless unticked) and `/bts cooldowns`. Butler's
 `Jobs()` gives each ready group as a `cooldown` step, and `Butler:Craft`
 makes a ready cooldown craft once, queued or not. Tested in
 `tools/test_cooldowns.lua` and `tools/test_butlerjobs.lua`.
+
+Never "make" a cooldown craft for a favor or a writ (a player on Discord,
+2026-11-27: the Deals tab said make 10 Gold Bars by transmute). The
+Merchant's Favor and Craftsman's Writs views ask `Cost:FindRecipeToMake`,
+which skips any craft `Cost:IsCooldownCraft` names (its ID, the book's ID,
+or a name or book name starting "Transmute", the same test as
+`RoadPlan.OnCooldown`) unless it is set to Make on the Level Up tab.
+`FindAnyRecipeForItem` still names the transmute, for selling. The own and
+alt sub-craft lists use the same test. Tested in
+`tools/test_cooldowncost.lua`, `test_writs.lua` and `test_merchantsfavor.lua`.
 
 Priced to buy (a player on Discord, 2026-11-20): a craft with a cooldown
 (`Cooldowns:HasCooldown`) is never a sub-craft for the character playing
@@ -187,6 +228,19 @@ character was seen waiting on), one in `neverSubCrafts`, a dropped
 profession's, an alt this character can't mail, and anything bound when
 picked up. The character's own recipe always comes first. Nothing saved.
 Tested in `tools/test_altpartcost.lua`.
+
+## Buy materials at a vendor: your own crafts only
+
+The owner asked (2026-11-27): with "Alts Make Sub-Crafts:" on, the vendor's
+Buy materials button (and Butler's Buy row, through `Butler:VendorOffer`
+and `BuyFromVendor`) bought what an alt's crafts use too, such as Heavy
+Silken Thread for an alt's bag, which then had to be mailed with postage.
+`Vendor:GetNeeded` and `BuyStep` now buy only this character's part of each
+shopping line (`MyShortfall` in `Data/Vendor.lua`: the shortfall less the
+line's `forOthers`, less `othersHold`). The alt buys its part at a vendor
+when it is the one playing. The shopping list, the auction house and
+Butler's jobs are unchanged. No new setting or words. Tested in
+`tools/test_buying.lua` and `tools/test_sharedqueue.lua`.
 
 ## Craft next frees bag space first
 
@@ -350,8 +404,17 @@ have set"). Master Chef (found by its English name, or
 `MASTER_CHEF_NODE` once a probe shows its ID) raises a cooking recipe's
 yield in `Cost:GetCraftCost` by up to `MASTER_CHEF_MOST` (50% at its last
 rank), only for a recipe the character playing knows, so the Profit tab
-follows it. Bartering needs nothing: vendor prices come from the real
-merchant window. Nothing read, nothing changes. Nothing is saved and no
+follows it. Bartering (2026-11-26, the owner said yes): 5% off a rank,
+2 ranks, the gold price at every vendor (spell 1225459, found by spell ID
+or name; its node is not pinned). `Vendor:GetUnitPrice` takes today's
+discount off the shipped prices; a price seen at a merchant keeps the
+discount it was seen with as `off` (never rename) and is moved to today's,
+so it is never cut twice. A price seen before `off`, or before the perks
+are read (`Legacy:Known`), is left as seen. Shipped recipe prices on
+vendors follow it too (`RecipeBook:GetRecipePrice`). Vendor payouts do
+not change. `Legacy:CheckDiscount` throws the cost index away when the
+discount changes. Tested in `tools/test_bartering.lua`. Nothing read,
+nothing changes. Nothing is saved and no
 player words are new. `/bts probe` has "legacy" lines (the config, points
 left, each node's rank, Master Chef's yield, currencies 3485 and 3499).
 Since 2026-11-10 it also lists each perk's own words, read without
@@ -503,6 +566,25 @@ shared TomTom file: "Use TomTom:" on the Look page (`useTomTom`, account
 wide, on unless unticked, never rename it) hands TomTom the place
 instead. Never rename `wayArrowPlace`, `wayArrowX` or `wayArrowY`. Tested
 in `tools/test_learnnext.lua`.
+
+The slim pill (the owner picked "A. Slim Pill" 2026-11-25 from
+`Docs/mockups/arrow-redesign/index.html` in the project files, in place of
+the dial above, in all five addons): one thin dark glass pill, 26 tall at
+100% Arrow Size and 140 to 300 wide by its words (taller only when a long
+name wraps), a gold hairline edge, a round dark well at the left end, the
+red close gem inside the right end. The name on top in gilt, the distance
+under it in white; the place and note lines are gone. The chevron is flat,
+so it turns with SetRotation in 180 steps (`ArrowUI.FrameFor`, `TURNS`),
+touched only on a new step. There: a green check in the well, the edge and
+rim green, "You're there". Can't point (a boat, a Hearthstone, far away):
+a gold dot that pulses on Full only, and the second line says "Step N of
+M" (`ArrowUI.StepText`) on a trip. `make_arrow_art.py` now draws
+`Pill`/`PillEdge` (white, three slices), `Well`, `WellEdge` (white),
+`Chevron`, `ChevronGlow` (white), `Dot` (white) and `Check`; Ring, Blade
+and BladeGlow are gone, and the step box's small dial (`UI/TravelCard.lua`)
+uses the same Well, Chevron and Dot. `ArrowUI.dial` is the pill itself, so
+the step box hangs under it. No clicks, no hover card, as before. The
+build code is the same in all five arrow files apart from names.
 
 Our own map marker (a German player found nothing at the Crossroads; the
 owner said do all six fixes, 2026-10-29, in every addon): Forever turns
@@ -754,6 +836,67 @@ then, and on `UPDATE_FACTION` once a need was seen (no redraw on that
 one, since every kill can raise a standing). Known recipes and trainer
 steps are untouched; Learn Next still lists them. Nothing saved. Tested in
 `tools/test_roadto300.lua`.
+
+Specialties (players' reports, the owner said build it from a mockup and
+approved its words, 2026-11-25): a recipe that needs a specialty the
+character playing doesn't have is left off Road to 300
+(`RoadPlan:Candidates`) and Learn Next (`LearnNext:GetRows`). A known
+recipe stays. `LearnNext.SPECIALTIES` lists the ten (Armorsmith,
+Weaponsmith, the three master smiths, which count as Weaponsmith too, the
+three leatherworking ones, Gnomish and Goblin); `LearnNext.HasSpecialty`
+reads the game, never saved, and a client that won't say means none.
+`LearnNext.NeedsSpecialty` takes the specialists' own trainer recipes
+(`WEAPON_CRAFTS`, `ARMOR_CRAFTS`), the trainer line's `needs` in
+`trainerRecipes` (`TrainerRecipes.SpecialtyReq`; never rename it), and the
+recipe item's tooltip (`RoadPlan.ItemSpecialty`, read with its standing).
+`SPELLS_CHANGED` bumps `LearnNext.specialtyVersion` (in the road's key)
+only when a specialty changed. With none yet and something left off, the
+road shows "Recipes for a specialty stay off until you learn one." under
+its header (`RoadPlan.SpecialtyNote`, `RoadView:PlaceNote`). The probe's
+"specialties" line shows what the game says. Tested in
+`tools/test_roadto300.lua` and `tools/test_trainerrecipes.lua`.
+
+Cooldown crafts (a player's report, the owner said leave them off,
+2026-11-25): Tailoring's road asked for about 40 Mooncloth, one every 4
+days. A craft with a cooldown (`Cooldowns:HasCooldown`: Classic's
+transmutes and Mooncloth in `Cooldowns.KNOWN`, plus any craft a character
+was seen waiting on) is never a road step (`RoadPlan.OnCooldown` in
+`RoadPlan:Candidates`), known or not; the road takes the next best recipe
+at each step. Not counted as skipped and no note on the road. The Profit,
+Queue and Level Up tabs still show them. `Cooldowns.seenVersion` (in the
+road's key) moves only when a craft is first seen waiting. Tested in
+`tools/test_roadto300.lua`.
+
+Road choices (players' asks, the owner said "Do 1-10" on the 2026-11-26
+improvement mockups, `ts-improve-5-road-choices`, which covers its words):
+- **Stop At: 150 / 225 / 300** on the road's bar (`RoadPlan.StopAt`,
+  `RoadPlan.STOPS`; `roadStopAt` account wide, 300 unless picked, never
+  rename it; in the plan's key). The road walks to `RoadPlan.StopFor(skill,
+  stop)`: a stop the skill has passed goes on to the next, and that button
+  shows grey. A rank the road to the stop doesn't need (Expert on the way
+  to 150) is left out, and the step isn't split at it. `plan.stop`,
+  `plan.crafts`. The footer reads "To %d: %d crafts, about %s" and the
+  button "Queue To %d" (`RoadView.TotalText`); it still runs
+  `RoadPlan:QueueAll`, whose steps add up per recipe by `queueCrafts`
+  (tested: two steps of one recipe either side of a trainer queue the sum).
+  Fishing keeps "To 300:" and shows no stops.
+- **Pick By** adds Fewest Materials (`fewest`: materials a point, the gold
+  only breaking a tie, `RoadPlan.FEWEST_TIE`) and No Auction House (`noah`:
+  a recipe whose every material a vendor sells, the character makes
+  (`Cost:FindRecipeForItem`) or a disenchant gives (`Disenchant.MATERIALS`),
+  `RoadPlan.WithoutAuction`, `OffAuction`, kept on `price.offAuction`; then
+  ranked by cost). Same `roadPickBy` key.
+- **Skip** button on each craft step still to do (`RoadView.PlaceSkip`,
+  left of Show the Way and Queue Step; the right-click Skip This Recipe
+  stays). Skips are per character since: `roadSkippedBy[GUID][recipeID] =
+  name` (never rename it); a GUID the client won't read writes nothing.
+  Old account wide `roadSkipped` entries still count for every character.
+  Under the road "Skipped: %s." names them, with Bring Back (was Show All;
+  `RoadPlan:ShowAllOn`, `RoadPlan:BringBack(recipeID)` clears both). The
+  plan's key carries the GUID.
+Defaults read as before. The standing rules hold: no reputation or
+specialty recipes, no cooldown crafts, no "Get everything" row. Tested in
+`tools/test_roadto300.lua` and `tools/test_roadviewfit.lua`.
 
 ## Welcome card
 
@@ -1171,6 +1314,42 @@ in either order. Without Butler nothing changes. Tested in
 `tools/test_sharedwindow.lua` (all five) and Butler's `tools/test_onewindow.lua`.
 
 
+Window per place (ts-improve-2, the owner said "Do 1-10" on the
+mockups, 2026-11-26): "At The Auction House:", "At A Profession:" and
+"At The Mailbox:" on the Windows page, each Full Window, Slim Panel,
+Round Button or Stay Closed. Saved account wide as `windowAtAuction`,
+`windowAtProfession` and `windowAtMail` (never rename them), default
+"auto". `UI.WindowAt(place)` in `UI/Main.lua` answers for every caller:
+a pick wins; "auto" reads the older keys and never writes them
+(`openAtAuction` or `openAtProfessions` false is Stay Closed,
+`craftPaneBeside` true is Slim Panel, the mailbox is Slim Panel), else
+Full Window with the one window on and Slim Panel with it off. So nothing
+changes for a player who never picks. The rows took over the Auction House
+and Professions ticks of "Open By Itself At:" (now only a Vendors tick)
+and the "Small Craft Queue:" box.
+
+- Full Window: the one window opens docked, as before
+  (`TSTabs:AtAuctionHouse`, `TSTabs:AtDock`; the mailbox through
+  `UI:ArrivedAt("mail")` on MAIL_SHOW). With the one window off,
+  Tradeskills' own window opens beside the slim panel and closes with the
+  game's window (`UI.openedFor`, `CloseWithShop`).
+- Slim Panel: the drawer, craft pane or mail list beside the game's
+  window; the one window stays shut unless already open.
+- Round Button: as Full Window, then folded (`UI.FoldSoon`; the one window
+  folds through the drawing copy's `FoldWindow`, found by
+  `SharedWindow.Drawer().ns`). Opened by the player on that visit, it
+  opens full.
+- Stay Closed: nothing comes up; `/bts` or the minimap button opens it.
+  The mail list keeps out (`QueueMailPanel.StaysClosed`) unless the one
+  window is docked at the mailbox.
+
+The drawer beside the auction house has a Full Window button left of Scan
+(`UI:PlaceFullWindowButton`, `UI:OpenFullHere`), hidden while it is the
+one window's Auction House tab; `PostPanel:IntoOne`/`OutOfOne` place it
+again. `UI/SharedWindow.lua` is unchanged (FILE_VERSION 17). Tested in
+`tools/test_onewindow.lua` (parts 9 to 12), `tools/test_uifit.lua`,
+`tools/test_auctionbar.lua` and `tools/test_queuemaildock.lua`.
+
 ## The shared minimap button
 
 A player asked, the owner said build it from a mockup (2026-10-28), in all
@@ -1212,6 +1391,15 @@ opens the shared menu beside the bar's frame (`ToggleMenu(anchor)`,
 Farmer's `middle` (brings back its panels). The tooltip reuses the shared
 button's lines, no new words. Never name the bar addon that asked. Tested in
 `tools/test_sharedminimap.lua` (part 7).
+
+Left where a button drawer puts it (FILE_VERSION 5, 2026-11-27; a player's
+button went missing in a minimap button drawer, the owner said build it):
+a drawer takes a button by giving it a new parent. `SharedMinimap.TakenAway(button)`
+is true once a button's parent is no longer the minimap; then
+`SharedMinimap.Reposition` and each addon's own `UpdatePosition` leave it
+alone instead of pinning it back on the ring, where it ended up out of
+sight. Show and Hide still follow "Combine Addon Buttons:". Tested in
+`tools/test_sharedminimap.lua` (and Farmer's `tools/test_minimap.lua`).
 
 ## Off, Shift or Always on tooltips
 
@@ -1441,6 +1629,28 @@ _G.BlackthornesTS.KeepHere.IsAll(count)    -- true for Keep All
 
 Keep both stable; if one changes, change Butler's `Logic/KeepHere.lua`
 too. Tested in `tools/test_sisterkeeps.lua`.
+
+The keep holds for crafting too (a player, 2026-11-28: 3 Gold Power Cores
+kept in the bank, and the queue and Take from bank still used one).
+`KeepHere:Kept(itemID)` is the bigger of this number and Butler's
+`KeepHere:Count`; `KeepHere:Spare(itemID, bags, bank, mail)` takes it off
+the bank first, then the bags, then the mail. The shopping list (its
+`inBags`, `inBank` and `have` are past the keep), sub-craft sizing,
+`Queue:HeldBy` for the character playing, `Butler:FromBank`, the mail
+plan's spare count and the holder for another character's craft read it.
+Tested in `tools/test_keepbanked.lua` and `tools/test_butler.lua`.
+
+For your own crafts the keep holds nothing (a player, 2026-11-29: 12
+Elemental Fire kept through Butler, all in the bags, and the list said
+Have 0, buy 4; the owner, the same day: kept items in the bank count too).
+The keep only stops an item leaving the character. `KeepHere:ForCrafts`
+hands back the bags, bank and mail whole. The shopping list, sub-craft
+sizing (`SpareOwned`), `Queue:HeldBy` for the character playing and
+`Butler:FromBank` for its own crafts count every one. Mailing to another
+character (the mail plan's spare count, the holder for another
+character's craft, a mail job from the bank) still reads `Spare`, which
+holds the keep. Butler's `Errands:PastKeep` holds the keep only for
+Restock's mail wants, not Tradeskills' craft wants.
 
 ## Goblin Gold
 
@@ -2195,6 +2405,20 @@ takes a second click. `Logic/ShoppingLists.lua` keeps them account wide in
 Tested in `tools/test_shoppinglists.lua` and
 `tools/test_shoppinglistsview.lua`.
 
+Away from the auction house (a player's report, 2026-11-28: lists could
+only be changed with it open): a quiet **Lists** button left of Scan
+Auctions in the main window's header, and `/bts lists`, open the Lists
+window (`View:OpenWindow`, `ToggleWindow`, titled "Shopping lists", spot
+kept as `ts.lists`). There is one set of list pieces: `View:Place` moves
+them into whichever frame shows them, and the one before is told
+(`opts.onLeave`), so the window closes when the drawer's Lists tab takes
+them back (`PostPanel:TakeLists`, `listsSpot`). The drawer only shows or
+hides them while it holds them (`View:HeldBy`). At the auction house the
+button opens the drawer's Lists tab instead. Search still needs the
+auction house and says so. New words: "Make and change your shopping lists
+anywhere." and "open your shopping lists". Tested in part 6 of
+`tools/test_shoppinglistsview.lua`.
+
 ## List rules
 
 The owner said build it (2026-10-19, from a mockup; he approved the words):
@@ -2242,6 +2466,16 @@ Buy waits while Snipe is mid-buy (`ListSets:Busy`), and the auction house
 closing ends the run. Nothing is saved; the limit lasts the session.
 Events go in from `OnEnable`. Tested in `tools/test_listsets.lua`. Not
 yet seen in game.
+
+An item sold one at a time on the list (2026-11-24, found reading the
+code): Buy Sets asked `GetItemCommodityStatus` with an item ID, which
+Forever refuses, so gear read as sold in stacks. Its search answered on
+`ITEM_SEARCH_RESULTS_UPDATED`, which nothing read, and the run stopped
+with "the auction house is busy" every time. `IsStack` now asks
+`Scanner:GetCommodityStatus` first, and `ListSets:SingleResults` takes the
+single item answer for an item nobody knows yet: no listings, so no sets
+fit, as for any item that can't be bought by the unit. Merchant's Favor
+(`FavorsView.Kind`) asks the scanner first as well.
 
 ## Price limits
 
@@ -2330,6 +2564,14 @@ one window's area made each addon's page ask for a close, so the one
 window shut and never came back from its button (2026-11-22). A window
 closed anyway as it folds opens full instead. Tested in
 `tools/test_foldwindow.lua` (the same in all five).
+
+Folded, the window hears no mouse at all (a player, 2026-11-25: the
+game's ping said "Can't ping this." over the whole empty one window).
+`Deafen` turns off `EnableMouse`, `SetMouseClickEnabled`,
+`SetMouseMotionEnabled` and the wheel, and sets `SetHitRectInsets` so no
+part of the frame hears the mouse; `Hear` puts each back as it was when it
+opens. SharedWindow went to FILE_VERSION 17 so a fixed copy draws the one
+window. Tested in `tools/test_foldwindow.lua` (`Catches`).
 
 Here, the main window (opener `Main`), My Auctions (`round` key
 `MyAuctions`) and the side panels through `UI/Collapse.lua`: on a house
@@ -2625,7 +2867,8 @@ listings and the next click asks. Every
 buy let go after a click says why (`Tell`, `Snipe:Refused`); a quiet ready
 stays quiet. The row's badge shows "Pay X" for a planned buy too. Tested in
 `tools/test_snipestackkind.lua`. `Logic/ListSets.lua` and
-`UI/FavorsView.lua` still ask the game with an item ID.
+`UI/FavorsView.lua` ask the scanner's memory first too (2026-11-24, see
+"Buy Sets").
 
 To Disenchant with an empty pool (2026-11-23, a player's report: "Nothing
 to snipe yet. Scan the auction house first." after a scan). Disenchant
@@ -2637,6 +2880,59 @@ gear, at most `Snipe.READS_A_FRAME` (20) a frame. Gear the client does not
 hold is still left out. `Snipe.emptyWhy` now also says when nobody can
 disenchant and when the scan held no gear worth breaking, and the empty
 list shows it. Tested in `tools/test_snipedisenchant.lua`.
+
+Whose buy an event is (2026-11-26): the stack events (`COMMODITY_PRICE_*`,
+`COMMODITY_PURCHASE_*`) come for every buy at the auction house, the
+player's own too. `Snipe.OwnStackBuy(pending, paying)` says whether one is
+Snipe's: "it went through" only while its buy is being paid for (`buying`,
+set before `ConfirmCommoditiesPurchase`), a refusal also while it asks
+for a price. A readied buy waiting for the click is left alone. Snipe
+never calls `AHBuys:Record`: AHBuys hooks `PlaceBid` and
+`ConfirmCommoditiesPurchase` and writes every buy down itself, so a
+second call counted a stack buy twice. Tested in
+`tools/test_snipebuyonce.lua`, which loads both and fires each event at
+every handler.
+
+
+### A faster Snipe tab (2026-11-28)
+
+The owner said build it all from `Docs/mockups/ts-snipe-faster.html`.
+Not yet seen in game. Tested in `tools/test_snipestaleprice.lua`,
+`tools/test_snipefaster.lua` and `tools/test_snipebuyrow.lua`.
+
+- Bug: after a click priced a stack, `KeepFresh` called `Refresh`, which
+  asked `StartCommoditiesPurchase` from a timer. With
+  `ASK_OUTSIDE_CLICK = false` (Forever) nothing is asked on a timer now
+  (`Snipe:AsksOnTimer`): when `QuoteLeft` reaches 0 the buy turns
+  `phase = "expired"` (`Snipe:Expire`), the button reads "Check Price
+  Again", and `Pay` asks again from the click with the old total as the
+  most it may cost. Retail's path (`ASK_OUTSIDE_CLICK` true) is unchanged.
+- A stack priced by a click (`pending.fromClick`) shows "Pay %s" with a
+  thin gold bar under the row's button for the time left
+  (`SnipeView.HoldShare`, `DressHold`, only that row, from the 0.2 s
+  watcher).
+- At Start, `FindsFromScan` puts deals the last scan saw (records with
+  `seen` after `GetLastScan() - SCAN_SLACK`, price `ScanPrice`: rival
+  cheapest, a lone low one included) on the list as `fromScan` finds with
+  a "Last Scan" chip (tooltip "From your last scan. Snipe checks it
+  first."). Their items lead the first pass (`scanFirst`). A live search
+  that sees one clears the mark; a whole answer without it, or above the
+  deal line, drops it.
+- Passes: `NewPass` lays out `lane` from the pool: scan finds, then `hot`
+  rows (`IsHot`: last low within `HOT_NEAR` of the deal line, or
+  `LISTED_A_LOT` up; every list item; every item when there is no last
+  scan), then a third of the rest by `passNo % COLD_EVERY`.
+- Progress: `Snipe:Progress()` gives checked, total and a pass's seconds,
+  from `ns.db.snipePace` (seconds an item, weighed `PACE_WEIGHT`, never
+  rename) or after `PACE_LEAST` items this pass. The footer note adds
+  "Checked %d of %d. A full pass takes about %s." and a 2 px gold bar runs
+  under the list, both set from the watcher without a list redraw.
+- Split browse answers: `OnBrowseResults` keeps the search open while
+  `HasFullBrowseResults` is false, for `PART_WAIT` seconds or until the
+  rest comes (`AUCTION_HOUSE_BROWSE_RESULTS_ADDED` calls it again), and
+  reads every row. Only a search with no answer shrinks the next one.
+- deDE "Pay %s" is now "%s zahlen" (the owner's okayed wording), which
+  Favors' Buy button shares.
 
 ## The Enchant strip
 
@@ -2705,6 +3001,27 @@ dark glass rows ITEM / LEFT / PRICE, "%d up" foot, "Nothing up right now.").
   a slim gold thumb in the right margin while the list is longer than the
   window. No new words. Tested in `tools/test_verify.lua` and
   `tools/test_auctiontrackerui.lua`.
+- Sold Today list (a player asked, the owner said build it from the
+  ts-improve-7 mockup, 2026-11-26). A sold row still lights, stamps and
+  slides; once it is done going it settles under the auctions, under
+  "Sold Today: %d", newest first, with the time it sold ("2:14 PM" on an
+  English client, 24 hours on the others, `SoldTime`) and "+gold" in the
+  PRICE column. Each sale is kept in `auctionTrackerSold[key].sales`
+  (`{ key, itemID, link, quantity, copper, at }`, at most `SALES_KEPT`
+  100) and read by `AuctionTracker:SalesToday`; a new day clears it, and
+  `Tick` notices the day change. The top "Sold Today:" gold line and its
+  count-up stay. Sold rows sit on their own pool (`soldPool`) and scroll
+  with the rest; `upCount` leaves them out. Written fresh: a player posted
+  a patch for this on Discord, and it was not used.
+- Price History on the Sell list (the same mockup): a left-click on a Sell
+  row picks it (`PostPanel:Pick`, `IsPicked`; a click on it again lets it
+  go, and a row that leaves the list lets it go too). While one is picked,
+  Price History shows in the foot in the foot note's place; beside Queue
+  All, when the foot is too narrow, it takes Duration's place as well
+  (`AnchorFootNote`). It opens the Prices tab on Details with that item
+  picked (`PricesUI:ShowItem`), its row scrolled into sight, the filters
+  left as they were. Right-click still opens the keep box. Tested in
+  `tools/test_pricehistory.lua` and `tools/test_uifit.lua`.
 
 ## Mute All Sounds
 
@@ -3381,6 +3698,19 @@ Saved visits stay small (`KEEP_SALES` 10, `KEEP_ITEMS` 8). The list is a
 scroll list that draws only the rows on screen. Tested in
 `tools/test_mailhaul.lua`.
 
+## How many sales are kept (2026-11-24)
+
+A player asked to keep sales longer than about 3 days. The mail ledger
+(`mailLedger[realm].entries`, `Data/Mail.lua`) kept only the newest 400,
+which a busy seller fills in a day or three, and Recent Sales and By Item
+read only those. The owner said do it like Mailbox visits (2026-11-24).
+`Mail:TrimLedger(ledger, now)` runs after each mailbox read: the oldest go
+once there are more than `MAX_LEDGER` (2000) or once older than
+`LEDGER_KEEP_DAYS` (60), but at least `LEDGER_KEEP_ANYWAY` (400) stay.
+Each one dropped still goes to `MethodProfit:KeepOlderSale`. Sales sent to
+the other account stay at `AccountLink.MAX_SALES` (200). Tested in
+`tools/test_mail.lua`.
+
 ## Leave Out of Report (2026-11-17)
 
 The owner said build it from a mockup (2026-11-17). On the Sales tab's
@@ -3527,7 +3857,7 @@ shows two panes and splits ("Split Into Own Windows"); on an own window it
 shows one pane with a rail line and joins ("Join Into One Window"). Floating
 arrows, bars, trackers, the Zone Board and similar pieces get none.
 
-- `UI/SharedWindow.lua` (FILE_VERSION 16 since the round button's fixes, the same in all five):
+- `UI/SharedWindow.lua` (FILE_VERSION 17 since the fold stopped catching the mouse, the same in all five):
   `SharedWindow.AddSwap(frame, key)` puts the gem on a dressed window's
   trim (so it hides with the trim inside the one window); `key` nil is the
   one window. `SharedWindow.Swap(key, join)` is its click. Split: the
@@ -3551,7 +3881,7 @@ arrows, bars, trackers, the Zone Board and similar pieces get none.
 
 ## An empty realm name (Forever 1.60.1)
 
-Forever 1.60.1 (a hotfix, announced 2026-11-20) makes GetRealmName, GetRealmID and the C_BattleNet realm fields hand back "" or 0, and scrambles the realm, server and spawn parts of Creature, Vehicle, Pet and GameObject GUIDs (player GUIDs are not named). Every reader of a mob, vendor or trainer ID from a GUID takes any text in parts 2 to 5 (`[^%-]+`), never `%d+`; a new one must too. Prices, price history, sales, the gold log, guild and realm prices and posted auctions are all filed under `Config:GetRealmKey()`, so a blank realm would have opened an empty "UnknownRealm" bucket. When the client gives no realm, `SafeRealmName` uses the one remembered: the character's own file (`BlackthornesTSCharDB.realmName`, written each time the client names it; never rename it), then its record's `realm`, then the realm most of this account's own characters are on (linked accounts' copies never count). `Config:RealmName()` gives that name for others (a new record, Gold Goal, the Characters tab). Nothing saved is moved or renamed. The scanner takes a blank realm as no realm, so your own listings stay yours. Tested in `tools/test_realmblank.lua`.
+Forever 1.60.1 (a hotfix, announced 2026-11-20) makes GetRealmName, GetRealmID and the C_BattleNet realm fields hand back "" or 0, and scrambles the realm, server and spawn parts of Creature, Vehicle, Pet and GameObject GUIDs (player GUIDs are not named). Every reader of a mob, vendor or trainer ID from a GUID takes any text in parts 2 to 5 (`[^%-]+`), never `%d+`; a new one must too. Prices, price history, sales, the gold log, guild and realm prices and posted auctions are all filed under `Config:GetRealmKey()`, so a blank realm would have opened an empty "UnknownRealm" bucket. When the client gives no realm, `SafeRealmName` uses the one remembered: the character's own file (`BlackthornesTSCharDB.realmName`, written each time the client names it; never rename it), then its record's `realm`, then the realm this account's own characters on the same server are on (the server part of the GUID; linked accounts' copies never count). A character on a server no other is on gets no realm ("?", `UnknownRealm`), never another realm's: until 2026-11-25 the fallback was the account's most common realm, so a player's new PvP and RP characters all read "Realm 3 PvE". On Forever a realm name and a GUID server go together one to one within an account, so a saved realm whose home (the server most characters naming it are on) is another server is a guess: `Config:MendGuessedRealms` (run at load while the realm reads blank) sets it to its server's realm or "?" and keeps the guess as `realmGuessed` (never rename it). A tie is left alone. `BlankRealmHome` folds nothing while a character on a realm-less server could own the bucket. `Config:RealmName()` gives that name for others (a new record, Gold Goal, the Characters tab). Nothing saved is moved or renamed. The scanner takes a blank realm as no realm, so your own listings stay yours. Tested in `tools/test_realmblank.lua`.
 
 The bucket 1.35.3 left behind (2026-11-20, after players saw prices and price history gone). Players who played on 1.35.3 after the hotfix had a few hours of scans, sales and gold filed under "UnknownRealm-<side>". `Config:FoldBlankRealm()` runs at the end of `Config:Bootstrap`, before any module reads, and copies each such bucket into the realm all of this account's own characters on that side are on (`Config:BlankRealmHome`; two realms or none and nothing is guessed, it waits). It only adds: a record the realm already has is kept whole, price history (`priceHistory`, `priceListed`) gains the hours it lacks, the mail ledger gains entries it lacks (the same character, kind, item and money within 31 days counts as written, each matched once, then sorted by time), and the gold log adds the two stretches of an hour or day together. The stranded bucket is left as it was, and each fold is written down in `blankRealmFolded[key] = { into, at, mails }` (never rename it) so it runs once. Tested in `tools/test_realmblank.lua`.
 
@@ -3602,9 +3932,11 @@ stays the at-once one every event uses.
 
 ## The tooltip block (shared item tooltip lines)
 
-The owner said build it (2026-11-21, from the UI pass mockup), in Farmer, Tradeskills, Equipment and Butler. Every Blackthornes line on an item tooltip goes on in one block: a blank row with a thin gold line of our own on it (a texture, hidden when the tooltip clears), then each line as a yellow name ending ":" on the left and a white answer on the right, no blank rows between addons, "Hold Shift for more." last and once. `UI/TooltipBlock.lua` is the same file in the four (FILE_VERSION 1; a fix belongs in all four). `_G.BlackthornesTooltipBlock` holds the parts and the one hook (the item post call, else OnTooltipSetItem on GameTooltip, ItemRefTooltip and the shopping tooltips); the newest copy's writer wins. Each addon works out its own lines and hands them over with `TooltipBlock:Provide(part, section, order, fn)`, `fn(tooltip, data)` returning lines and whether one was held for Shift; it no longer writes item lines itself.
+The owner said build it (2026-11-21, from the UI pass mockup), in Farmer, Tradeskills, Equipment and Butler. Every Blackthornes line on an item tooltip goes on in one block: a blank row with a thin gold line of our own on it (a texture, hidden when the tooltip clears), then each line as a yellow name ending ":" on the left and a white answer on the right, no blank rows between addons, "Hold Shift for more." last and once. `UI/TooltipBlock.lua` is the same file in the four (FILE_VERSION 2; a fix belongs in all four). `_G.BlackthornesTooltipBlock` holds the parts and the one hook (the item post call, else OnTooltipSetItem on GameTooltip, ItemRefTooltip and the shopping tooltips); the newest copy's writer wins. Each addon works out its own lines and hands them over with `TooltipBlock:Provide(part, section, order, fn)`, `fn(tooltip, data)` returning lines and whether one was held for Shift; it no longer writes item lines itself.
 
 Order: price (Tradeskills `Tradeskills:price` 1, Butler vendor prices `Butler:price` 2), source (Farmer `Farmer:source` 1 "Farm At:", Equipment `Equipment:source` 2 "Drops From:"), advice (Equipment `Equipment:advice` 1 "For <spec>:", "For <alt>:", "Best Enchant:", "Weapon Master:", the suffix name or "Random Roll:", "Crafting:"; Butler `Butler:advice` 2 "Butler Says:"), holders (Butler `Butler:holders` 1 "You Have:", "Your Characters:"). Tradeskills maps its line names to the block's at write time (`ItemTooltip.BLOCK_LABELS`), so other windows keep "Demand" and the like; the stack count is read from the tooltip owner's bag slot. Pets' taming lines, Farmer's kill lines and Tradeskills' enchant spell lines are not item tooltips and are left alone. Tested in each addon's `tools/test_tooltipblock.lua`.
+
+Shift lines open at the bottom (the owner said build it, 2026-11-26, Tradeskills idea 8, a player asked). A line that shows only because Shift is held carries `shift = true`; the board writes every other line first, then a second blank row with its own thin gold line (`shared.shiftRules`, hidden on clear and at each write), then the Shift lines, each group in the block's order. Holding Shift adds to the bottom and nothing above moves. Each line keeps its Off, Shift or Always choice; a line on Always never gets `shift`. Detail lines that show only while Shift is held whatever the choice (Tradeskills' crate extras, Average Paid, Used In recipes) are always `shift`. The hook on OnTooltipCleared calls the newest copy's `Forget` (`shared.handlers.Forget`). No setting of its own: the hint shows only while a line is on Shift, so setting every line to Off or Always on the Tooltips page takes it away.
 ## The slim window frame and Row Size (2026-11-21)
 
 The owner said build it, Tradeskills first, from
@@ -3737,6 +4069,22 @@ when the box goes. `/bts value` prints an "upgrades only box" line saying
 which list it found. The list path is a guess until seen in game. Tested in
 `tools/test_upgradesonly.lua`.
 
+## Upgrades Only on the Craft queue (2026-11-24)
+
+The owner asked for the same box on the Crafting tab's Craft queue and said
+build it from the mockup (`ts-craft-queue-upgrades-only.html`).
+`UI/CraftPanel.lua`: "Upgrades Only:" right of Search recipes, shown only
+while Equipment can answer and the arrows are on (`UpgradesAvailable`,
+`UpdateUpgradesBox`, which narrows the search box to make room). Ticked,
+`RowFor` keeps only crafts whose made item passes `Upgrades:IsUpgrade`, or
+whose enchant `Upgrades:EnchantFor` says beats something worn
+(`CraftPanel.MakesUpgrade`). Upgrades at their Keep in stock limit still
+show; ignored crafts stay hidden; a search narrows the upgrades. Saved as
+`craftPaneUpgradesOnly` (never rename it), off until ticked, apart from the
+profession window's `upgradesOnlyRecipes`. Same words as that box, so no new
+strings. `Upgrades:RedrawSoon` already redraws the pane when gear changes.
+Tested in `tools/test_craftpane.lua`.
+
 ## The gamepad's window cursor (2026-11-23)
 
 A player on a gamepad got 14x "Blackthornes_TS tried to call the protected
@@ -3800,3 +4148,792 @@ Tested in `tools/test_salecost.lua`, `test_tooltipkept.lua`,
 `test_listplace.lua`, `test_scancommit.lua`, `test_sellticker.lua`,
 `test_pagecommit.lua`, `test_tabstall.lua` and `test_bagsfollow.lua`. None
 of it has been timed in game yet: `/bts perf` shows the big pieces.
+
+## Restore Defaults (Tradeskills Settings: Set Default)
+
+The owner said build it, 2026-11-23 (a player asked how to reset settings),
+in all five addons, from `Docs/mockups/restore-defaults.html` in the project
+files. A row on the ALL ADDONS page under Window Locations (renamed from
+Window Spots the same day): "Tradeskills Settings:" with Set Default. The
+first click turns it red (`SetConfirming`) and says Confirm; a second within
+`UI.RESTORE_CONFIRM_SECONDS` (4 s) runs `UI:ResetSettings()`, the same reset
+as `/bts reset confirm`. It now leaves `UI.RESET_KEEPS` alone: the ALL ADDONS
+choices (text size, window style, effects; changing them here changed all
+five), small windows' spots, the disenchanter picked and the link names. It
+also clears `UI.RESET_ALSO` (settings with no default). Chat says "Every
+Tradeskills setting is back to how it started." Tested in
+`tools/test_uifit.lua`.
+
+## Buy One on the Disenchanting tab
+
+The owner said build it (2026-11-24, from a mockup). After "Search the
+auction house" in the Disenchanting side pane, the same button reads "Buy
+One for %s" and each click places one bid on the cheapest listing
+(`Logic/DisenchantQuickBuy.lua`, `C_AuctionHouse.PlaceBid`, no Accept
+pop-up), marks it to disenchant (`DisenchantBuys:Intend`) and readies the
+next. It stops at the highest price that still meets the Disenchanting
+minimums (`DisenchantQuickBuy.MostToPay`, the same test as
+`Disenchant:AuctionRow`), skips your own listings, and a buy at or over
+Double Check Over (`snipeConfirmOver`, Snipe's setting) asks for Confirm.
+Under it: "%d more at %s or less"; when done the button reads "No more
+deals for this item" (disabled) over "Bought %d for %s". Key binding
+"Disenchanting: Buy Next" (`BLACKTHORNESTS_DEBUYNEXT` in Bindings.xml).
+One item search per Search click and none after; the list is read again
+only on the game's own `ITEM_SEARCH_RESULTS_UPDATED`. Never a loop or
+timer that buys. Picking another deal lets the last one go, so the key
+never buys what the pane doesn't show. Tested in
+`tools/test_disenchantquickbuy.lua` and the Buy One part of
+`tools/test_disenchantdeals.lua`. Not yet seen in game.
+
+## Arcane Salvager disenchants kept apart
+
+The owner said build it from a mockup (2026-11-24). "Keep Salvager Results
+Apart:" on the tooltips page under "Disenchant Results:" (`salvagerApart`,
+on to start with since the owner asked, 2026-11-24; the first day's `false`
+copied into saves is turned on once by `Config:SalvagerApartOnOnce`,
+`salvagerApartOnOnce`, never rename it; unticked after that stays off). With it ticked, a disenchant done in Salvager mode goes
+in `ns.db.salvagerLog` (never rename it; bands, items, recent, shaped like
+`disenchantLog`) and the plain record is not touched. Off, nothing changes.
+
+- Salvager mode (`Logic/DisenchantLog.lua`): on from the player's own cast
+  of spell 1263056 (item 279985), or from a buff at a disenchant whose
+  spell is 1263056 or whose name holds "salvager" or the client's name for
+  the spell. A cast mode ends after `SALVAGER_IDLE` (600 s) with no
+  disenchant, on `ZONE_CHANGED_NEW_AREA`, at logout (never saved) or from
+  Stop; a buff mode ends when the buff is gone (`UNIT_AURA` for the
+  player, read only while a buff mode is on, and `SalvagerUp` checks the
+  buff too: before 2026-11-24 it waited for the next disenchant, so the
+  purple line stayed on after walking away). One `C_Timer.After` clears
+  the purple line after the idle time, no ticker.
+- The buff is "Boosted Disenchanting" (spell 1283701, seen in game
+  2026-11-24); it is matched by spell or name. Placing the Salvager did not
+  show as spell 1263056, so a cast is also matched by a name holding
+  "Salvager", and `/bts salvager on|off` sets the mode by hand.
+- Before the buff was known: `/bts delog` prints the player's buffs
+  at the last disenchant (`DisenchantLog.lastAuras`, read in a pcall) and
+  the Salvager count, so the first disenchant at a Salvager names it.
+- `Disenchant:GetSalvagerOutcomes(itemID)` and `GetSalvagerValue`: the
+  item's own Salvager results after `SALVAGER_LEARN_AFTER` (5), else its
+  row's after `LEARN_AFTER`; too few gives `facts.need` and `facts.seen`.
+  Only the Disenchanting tab reads them; every price elsewhere stays on
+  plain chances. `Disenchant:ValueOf(outcomes, facts)` is GetValue's sum.
+- The tab (`UI/Tab_Disenchanting.lua`, `DrawView`): purple line at the top
+  of the detail panel with Stop when only the cast turned it on; a
+  Plain / Salvager / Side by Side switch above Breaks Into (opens on Side
+  by Side, `state.salvagerView`); Side by Side lists both chances, both
+  values and "The Salvager gives" with "%s more (%d%%)" or "%s less
+  (%d%%)". Buy, profit and the bag lines stay plain; the verdict line is
+  blank outside Plain.
+- Chat: "Salvager: Dire Wand gave Greater Magic Essence x2, ..." when
+  Disenchant Results is on; no learning or lucky lines for these.
+- Tested in `tools/test_delog.lua` (at an Arcane Salvager) and
+  `tools/test_disenchantingbags.lua`.
+
+Old plain results (a player asked, the owner said build it from a mockup,
+2026-11-25): disenchants from before this came in all sit in the plain
+record, Salvager ones too. The record is a tally, not a dated list, so the
+player picks. Settings, under Keep Salvager Results Apart, "Plain
+Disenchant Results:" with Move to Salvager (`DisenchantLog:MovePlainToSalvager`,
+merges bands, items and recent into `salvagerLog`) and Clear
+(`DisenchantLog:ClearPlain`). Each asks first in `UI/PostConfirm.lua`,
+which now takes `title`, `yes`, `no` and `noIcon`. Both grey out with
+nothing to move (`UI:RefreshSettingsPlain`). The Salvager record is only
+added to. Tested in `tools/test_delog.lua`, `tools/test_postconfirm.lua`
+and `tools/test_uifit.lua`.
+
+Price By (the owner said build it from a mockup, 2026-11-29, after a player
+saw -32s on a deal their Salvager results put at +81s; on 11-27 the lists
+had been kept plain on purpose). A "Price By:" pick bar (Plain / Salvager)
+on the Disenchanting tab's toolbar, Auction House and My Bags lists only,
+shown only while Keep Salvager Results Apart is on. Saved account wide as
+`disenchantPriceBy` ("plain" or "salvager", never rename it), Plain to
+start. `Disenchant:PricedBySalvager()` asks both; `Disenchant:ListValue`
+gives the Salvager value when the item has one (GetSalvagerValue's rule),
+else plain. Rows priced so carry `bySalvager` and their plain figures in
+`plain` (value, partial, net, gain, margin, beatsSale); `breakdown` stays
+the plain one. The tab draws a 6 px `way_disenchant` dot beside such a
+value, adds "%d on plain results for now" to the count line, and gives the
+detail a copy with the plain figures back (`PlainEntry`), so its Plain and
+Side by Side views stay plain and its Salvager view works its own out.
+Picking moves the detail's switch to the same view. Find a material, the
+deals line after a scan and Buy One read the same rows, so they follow the
+pick too; every other price stays plain. Tested in
+`tools/test_salvagerpriceby.lua`. Not yet seen in game.
+
+## Any enchanter breaks any item
+
+A player with Enchanting 4 saw only low level deals on the Disenchanting tab
+(2026-11-24). On Forever any enchanter can disenchant any item from skill 1;
+Classic's skill by item level (25 for item level 21 and up, and so on) does
+not hold. `Logic/Disenchant.lua` has no skill table now: `facts.skill` is
+nil, `canDisenchant` is true for any character with Enchanting and nil with
+none. Profit's way by disenchant and Butler's `Advise` read it the same way.
+The SKILL column and the "Needs Enchanting about N" words are gone. "Only
+ones I can disenchant" now hides deals only when no character has
+Enchanting. Tested in `tools/test_disenchantdeals.lua`.
+
+## The Sell list is not sorted again (2026-11-24)
+
+A player's report: during a scan, rows on Sell moved and went away, so the
+second click of Check Price then List hit another item. Since 1.42.0 a scan
+writes its prices a few items a frame, and the list (sorted by worth) was
+sorted again each second as they landed. The owner asked to stop sorting
+Sell (only Sell). `PostPanel:ShownLines` keeps the rows in the order they
+first showed this visit (`PostPanel.HoldOrder`): each item keeps its place
+with its new price, items no longer shown drop out, new ones join at the
+bottom. While the mouse is over the list, an item still in the bags stays
+even if Hide losses would now hide it; the one-second look in `UI/Main.lua`
+calls `PostPanel:LetGoOfOrder()` to drop it once the mouse leaves.
+`PostPanel:Hide` forgets the order, so each visit starts sorted by worth.
+The Sell list's scroll bar is 12 wide with a metal edge
+(`CreateScrollList`'s `scrollbarWidth` and `scrollbarEdge`; rows give up
+the bar's width plus 2). Tested in `tools/test_sellhold.lua`.
+
+## Scroll bars drawn by hand (2026-11-24)
+
+The owner: dragging the Sell list's thumb down scrolled the list up. On
+Forever the game's vertical Slider runs the wrong way (Butler met it
+2026-10-13). Every scroll bar here is now `Widgets.CreateScrollbar(parent,
+width)`, a plain frame copied from Butler's: the thumb sits `value` steps
+down from the top and follows the cursor while the button is held (OnUpdate
+only then); a press off the thumb jumps its middle there. It answers
+`SetMinMaxValues`, `GetMinMaxValues`, `SetValue` and `GetValue` like the
+Slider, `SetThumbHeight(h)` sizes the thumb, and `bar.onValueChanged(value)`
+hears each change, from the player or code (not `SetScript("OnValueChanged")`,
+which a plain frame refuses). Used by `CreateScrollList`, `CreateScrollFrame`
+and the import code box in `UI/Main.lua`. Never use the game's Slider for a
+scroll bar. Tested in `tools/test_scrollbar.lua`. Farmer's `UI/Widgets.lua`
+list and `UI/Export.lua` still use the Slider.
+
+## Sell rows stay while the auction house is busy (2026-11-24)
+
+The owner: Sell rows came and went while the auction house got ready to
+scan (sending your auctions, reading listings). The game can answer "cannot
+be sold" or "none" by fits then, for a stack it took a moment before. Two
+holds, both for the Sell list only:
+
+- `Posting:GetSellInfo(itemID, held, steady)`: with `steady` (asked by
+  `GetPostable` when `showNoted` is set, which only Sell sets), the last
+  yes this visit stands while the bags hold the same number
+  (`sellSeen`, cleared by `Posting:ForgetSellInfo` on AUCTION_HOUSE_CLOSED).
+  `Posting:Post` asks without it and takes the game's word.
+- `PostPanel.KeepSteady`: a row read before that goes missing stays while
+  the item is in the bags and not hidden with its x, its count capped at
+  the bags. It is marked `carried`; `GetNextPostable` and `GetSummary` pass
+  it over until it is read again. `self.readLines`, forgotten in `Hide`.
+
+Only listing an item or it leaving the bags (or its x) takes a row away.
+Tested in `tools/test_sellhold.lua` and `tools/test_bagstock.lua`.
+
+## The step box (Your Way There, 2026-11-24)
+
+The owner said build it, from the mockup `Docs/mockups/way-there-step-box.html`
+(project files). `UI/TravelCard.lua` (the same file in all five) is no longer
+a window of every step: it is one small row with the step you are on, its
+small line with how far (the arrow's `state.note`), and "Step 2 of 4 · About
+10 minutes". A small dial at the row's end uses the arrow's own art
+(`Media/Arrow/Blade`, frame by `state.turn`); with no way to point (mode
+`trip`: a Hearthstone or a ride) it shows a still gold dot. Stop and Show on
+Map show while the mouse is on it.
+
+It hangs under `Travel.Host.Hang()` when that frame shows (Equipment's small
+panel, as wide as it, no gem of its own), else under `Travel.Host.Dial()`'s
+`dial` (the arrow module: `frame` and `dial`), else where it was dragged
+(`travelCardX`/`travelCardY`, never rename) or on the right shelf; the red
+close gem sits in its corner whenever it is not under a panel (the owner
+asked). The gem hides it for this place only. Always see-through (the owner
+asked): glass at `GLASS_CLEAR`, solid on the mouse, every word outlined and
+shadowed. While it shows, each arrow's `ArrowUI.Words` asks
+`TravelCard:Words(state)` and keeps only its name. `travelCardScale` is no
+longer read (left in saves). Tested in `tools/test_stepbox.lua` (the same in
+all five). Not yet seen in game.
+
+## Profit Now at today's prices (2026-11-25)
+
+A player's report: the craft queue said -8g 74s for 3 Dreamweave Circlets,
+while the item tooltip said "Profit Now: +62s", worked out from Made For
+(what the last one cost, 3 hours before). The owner: Profit Now always
+shows the current amount.
+
+- `CraftedCost:CostNow(itemID)` is what one costs to make today:
+  `Cost:GetCraftCost` for the recipe from `Cost:FindAnyRecipeForItem`, with
+  no options, so it follows "Charge for Own Materials" as the queue does.
+  Nil for gear that binds when made, or an unpriced material.
+- `CraftedCost:Lines` puts Profit Now on `ProfitNowAt` (sale after the cut
+  minus `CostNow`), for any item a recipe makes, crafted before or not.
+  Made For and Last Posted stay, from the last craft. `ProfitAt` and the
+  "Never below what I paid" guard still use the last craft's cost.
+- The queue row keeps its total; hovering the number shows "Profit for N"
+  and "Each:" (`QueueProfitTip.Each`). The queue buys up the listings for
+  every craft, so with thin listings its "each" can read worse than the
+  tooltip's one.
+
+Tested in `tools/test_craftedcost.lua` and `tools/test_queuecrafttime.lua`.
+
+## Look choices (Font, Colors, Fold Gem, 2026-11-26)
+
+The owner said build it (Equipment improvement idea 9, words from its
+mockup). Three rows on the All Addons page of every addon, picked once for
+all five: "Font:" House (the game's own, as before), Game (the game's plain
+chat font) or Clear (Liberation Sans, SIL Open Font License 1.1, shipped
+unchanged in `Media/Fonts` with its license; Chinese and Korean clients
+draw the house font for it, since it has no such letters); "Colors:" Warm
+(as before) or Darker (the warm tint taken out of the glass, gold kept);
+"Fold Gem:" Round Button (as before) or Small Bar (badge, title and the
+window's small number, along the window's top right corner).
+
+The logic is in `UI/SharedChoices.lua` (the same in all five): `Look`,
+`SetLook`, `Drawn`, `NeedsReload`, `FontPath`, `Recolor`. Picks are kept in
+every loaded addon's save as `lookChoices = { font, colors, fold, at }`
+(never rename it), the newest `at` winning, and Restore Defaults leaves it.
+Font and Colors are read once, the first time the addon draws after its
+save is in, so they wait for /reload (Settings shows Reload). `Theme.FONT`
+is looked up as read (`Theme.Font()`), and `Theme.Unpack`/`Theme.Font` put
+Darker into the palette in place, once. The fold pick counts from the next
+fold (`FoldWindow.Style`, `FoldWindow.Bar`, `FoldWindow.FitBar`). Font names
+use the keys `House##font`, `Game##font`, `Clear##font`, since "Clear" is a
+button's word elsewhere. Tested in `tools/test_housekit.lua` and
+`tools/test_foldwindow.lua`. Not yet seen in game.
+
+Blue (2026-11-28): a player asked for the old blue look back, and the owner
+said build it from `Docs/mockups/blue-colors-choice.html` in the project
+files, with its words. "Colors:" now steps Warm, Darker, Blue; Warm stays
+the default. `Shared.BLUE` is the cool blue grey every addon drew before
+the warm look went in on 2026-11-21 (read from Theme.lua's history), and it
+also recolors `border`, `borderLit`, `muted` and `dim`; the gold, white
+text and yellow headings stay. `Shared.PALETTES` maps each pick to its
+palette for `Recolor`. The pick's name uses the key `Blue##colors`, since
+"Blue" is a word elsewhere. No new save key. Tested in
+`tools/test_housekit.lua`. Not yet seen in game.
+
+## Queue Sort By and Queue Done Sound (2026-11-26)
+
+The owner said do it (ts-improve-10 mockup). The Queue tab has "Sort By:"
+chips: My Order (the default, today's order and Craft Next rules), Profit,
+Gold per Hour and Frees Bag Space. Saved account wide as `queueSortBy`
+(never rename). `Queue:Ordered(list, costs)` lays out a copy, highest
+first, a part placed with the best craft it feeds and never below it
+(`Queue.LayOut`, shared with `ApplyOrder`); what can't be told goes last.
+The stored queue and `queueOrder` never move. `Crafting:PickNext` makes
+the first ready row in that order when Sort By isn't My Order. Move Up,
+Move Down and the row arrows are off outside My Order. Gold an hour is
+`Queue:EntryEarns`: the row's profit over its own casts (no sub-craft
+time), shown in a column only while Sort By is Gold per Hour. The craft
+pane's queued list follows the same order.
+
+When the last craft of this character's on the queue is made
+(`Crafting:NoteQueueMade`, from the bag walk), the tab's footer says
+"Queue done. N crafts made." until something new is queued, and with
+"Queue Done Sound:" ticked (`queueDoneSound`, off unless ticked, never
+rename) our own `Media/Sounds/queue-done.ogg` plays through
+`ns.PlaySoundFile` (Mute All Sounds). Made by `tools/make_sounds.py
+queue-done.ogg`, which writes only the files named. Emptying the queue by
+hand resets the count and stays quiet. The run chime (`craftDoneSound`)
+skips when the queue chime just played. The taskbar flash in the mockup is
+left out: `FlashClientIcon` has not been probed on Forever. The done
+line's Post Crafted button is left out too (it needs the auction house
+open, and `UI.POST_CRAFTED_BUTTON` is off). Tested in
+`tools/test_queuesort.lua` and the Queue part of `tools/test_uifit.lua`.
+
+
+## The Today tab (taken out)
+
+The owner said build it (2026-11-26, from the mockup ts-improve-1-today):
+a new first tab, `today` (order 0), that lists what is worth doing now.
+`Logic/Today.lua` finds the lines, each read inside a pcall from what
+another part already knows: heard sales still in the mail
+(`Mail:SettleHeard`, the character playing's only), undercut auctions
+(`MyAuctions:Rows`), cooldown crafts up and not queued
+(`Cooldowns:ReadyList`), crafts with their own Keep in Stock number that
+have none left anywhere (`db.postLimits`, `Auctions:GetRoom`), the Profit
+list's count and best (`Profit:BeginRanked`/`RankOne`/`FinishRanked`, a
+few recipes a frame, kept until prices, queue, settings or recipes move),
+writs that pay back more than they cost and are not done
+(`Writs:GetRows`), and the next stretch of Road to 300 (`RoadPlan:Get`,
+`Today.NextStretch`). Buttons only open a tab or queue (`Today:Run`).
+`UI/Tab_Today.lua` draws four cards (Gold Today from `GoldLog`, Up For
+Sale and Sold Today from `AuctionTracker`, Prices Read from
+`Prices:GetLastScan`) and the dark glass Do Next list; a row whose line
+key did not change keeps what it drew. The window opens on Today the
+first time it is opened by hand in a session (`UI.todayOpened`), never
+when docked. Each line kind has a box on the Windows page, saved as
+`todayHide_<kind>` (true hides it; never rename). Tested in
+`tools/test_today.lua`.
+
+Names (fixed 2026-11-26, the owner saw "item 5764 sold out"): a line's
+item name comes from `Today.ItemName(itemID, ...)`. When the game has not
+loaded the item yet it asks for it and shows a name the addon already
+holds (the recipe's, a link's, `Disenchant:KnownName`), "item N" only as
+a last resort. `GET_ITEM_INFO_RECEIVED` for an item a line waited on
+redraws the tab once (coalesced), and the line's key changes so its row
+draws again.
+
+The seven-tab grouping (PR 1506) was taken back out the same day: the
+owner wants the old bottom tabs, with Today kept first.
+
+Taken out (the owner, 2026-11-26): the tab made Tradeskills hang as it
+opened and was not worth a tab spot. `Logic/Today.lua`, `UI/Tab_Today.lua`,
+`tools/test_today.lua`, its Settings boxes, its words and
+`SalesTab.ShowView` are gone; the window opens on the last tab used, else
+Profit. Saved `todayHide_<kind>` keys are left in place, unread. Don't
+bring the tab back without his yes.
+
+## A lighter save (2026-11-26)
+
+The owner said yes to the lighter save idea (ts-improve-4). The game reads
+the whole save at every login and /reload. His save measured 20.6 MB with
+`tools/measure_save.py` (read only; prints sizes and counts, every realm,
+character and item key shown as `*`; `--ages` adds rows up by how long
+since they were seen). Forever writes the save without spaces or line
+breaks, so key names and numbers are what cost. `prices` was 72% of it,
+and the random suffix rows in it (`record.suffixes`) 44%, half of that
+their readings.
+
+Step one, no setting: at logout (`Prices:PackAll` on PLAYER_LOGOUT) every
+price history, items' and suffixes', every realm, is saved as one string
+(`Prices.PackHistory`): `t,m,q;dt,m,q;...`, dt the seconds since the
+reading before, an empty field a missing value. A history is packed only
+when `Prices.UnpackHistory` gives back exactly what it held. It is
+unpacked in place the first time it is read or added to
+(`Prices.History(record)`); `HistoryCount`, `HistoryReading` and
+`EachReading` also read the string as it is. Read history only through
+those, never by index or with `type(record.history) == "table"`. A version
+from before reads a packed history as none and starts it again (only the
+twelve kept readings). Tested in `tools/test_packedhistory.lua`.
+
+Step two (the owner picked "build it as the mockup", 2026-11-26), on the
+Data page under Remove Old Prices: "Saved Data:" shows about how big the
+save is (`TidyUp:Measure`, added up over frames, measured again after ten
+minutes or a tidy) with a Tidy Up button, and "Keep Price History For:"
+(30 Days, 90 Days, A Year, Always; `keepPriceHistoryDays`, 0 is Always,
+never rename it). Logic/TidyUp.lua and UI/TidyUpBox.lua. Picking a period
+opens the Tidy Up window; only its Confirm saves the choice and removes
+anything; Cancel, the close gem and Escape put the choice back. Tidy Up is
+greyed while Always. A tidy removes, for items not yours, readings older
+than the period and suffix rows not seen for that long, on every realm,
+a slice of records a frame. Yours (`TidyUp:Yours`): crafted or used by a
+character and starred (`PriceHistory:GetTracked`), `myPrices`,
+`lastPosted`. An item's own price is never removed. While a period is
+kept, the tidy runs again `TidyUp.LOGIN_DELAY` seconds after login. The
+mockup's "Scans kept twice" row was left out: nothing in the save is
+kept twice. Because Prices:Prune already drops items not seen for 21
+days, a tidy frees little on a save that scans often. Tested in
+`tools/test_tidyup.lua`.
+## How This Profit Adds Up (one profit sum, 2026-11-26)
+
+The owner said build it (ts-improve-3). One sum everywhere:
+
+- `Profit:Counted(recipeID)` is `Analyse` with `Profit:CountedMethod()` (the
+  Profit tab's "Profit:" choice; Auction counts as the sale, max(auction,
+  vendor), as the craft pane always did). The Queue rows, the Queue's
+  totals and snapshots (`CountedProfit` in `Logic/Queue.lua` and
+  `UI/Tab_Queue.lua`, which falls back to `Analyse` for old test stubs) and
+  the craft pane (`PaneMethod`) read it.
+- The game's profession window (`Logic/CraftProfit.lua`) takes the same
+  number through `CraftProfit.TakeCounted`: Sells For is the counted profit
+  plus the materials, so Sells For less Mats Cost is the profit. A grey, or
+  a craft the sum can't price, keeps its own figures.
+- The tooltip's Profit Now (`CraftedCost:ProfitNowAt`, `:NetOfListing`)
+  counts the deposit through `Profit:NetFromListing`, and a vendor that
+  pays more is the sale, as `Analyse` with no method counts it.
+- `Profit:Sum(analysis)` lays out the parts for the side card
+  (`UI/ProfitCard.lua`, `windowSpots["ts.profitcard"]`): Sells For, Auction
+  Cut, Deposit, each material with where it comes from, Makes, Profit. It
+  adds no math; the cut takes what rounding leaves so the lines add to the
+  profit as shown. Opened by a click on a Profit tab row's profit, the
+  detail pane's Profit line, or a Queue row's profit.
+- `Profit:RollRange(analysis)`: for a craft sold at the AH whose output has
+  two or more priced random rolls, the same sum at each roll's lowest
+  posting. The Profit tab shows "by roll" under Sells For and the range in
+  Profit (sorting stays on profit); the card shows it under the profit.
+- Tested in `tools/test_profitsum.lua`.
+
+## Lists that read faster (the Profit list, 2026-11-26)
+
+The owner said build it (ts-improve-6), the Profit list first. Look only:
+the same rows, numbers, sorting and clicks.
+
+- 7 DAYS column (`trend`, beside the name): a small line of the price over
+  the last 7 days from `PriceGraph.Series(itemID, "week")`, bucketed into
+  `TREND_POINTS` steps, green when it rose over 2%, red when it fell
+  (`TrendFor`, kept per item until `Prices.changes` moves or the hour turns;
+  a row redraws its line only when the shape changes). First to be squeezed
+  out when the list is narrow. Sorts by the change.
+- DEMAND gets a small bar under it: a third for Low, two thirds for Some,
+  full for High, in the demand's colour.
+- Three cards over the headings (`UpdateCards`, run by `Draw`): Best Right
+  Now (the listed craft that makes most each), Crafts That Pay (listed
+  crafts with a profit, of every craft in view), Prices Read (the last
+  full scan's age, gold when stale).
+- No prices at all: "No prices yet. Visit an auctioneer and the list fills
+  in by itself." with Scan Auctions as before. The mockup's Show The Way
+  button waits: no auctioneer spots are kept to point the arrow at.
+- Icons with a rarity ring were already on every row (UI/ItemLook.lua).
+- Tested in `tools/test_profitdetail.lua`.
+
+## The note stack's own spot (2026-11-26)
+
+`UI/Notice.lua` (shared by all five) reads `windowSpots["shared.notice"]`
+through `Notice.Spot`: the middle of the stack's top, in screen pixels.
+Farmer's Move Windows writes it when the player drags the Notes box. While
+it is set, every addon's notes stack there and leave the top shelf free.
+Window Locations: Set Default clears it with the other window spots. Never
+rename it.
+
+## Tab picks that stalled (2026-11-26)
+
+The owner asked for a look at hitches when the window opens and a tab is
+picked. Each tab was timed with a save of about 7,500 priced items. Nothing
+a player sees changed: every row, column and sort is as before.
+
+- **Settings.** `TidyUp:Measure` added the save's size up a whole top
+  table at a time: two seconds of work in frames of up to 200 ms each time
+  the page opened. Now `Walker` goes value by value and each frame stops
+  after `TidyUp.FRAME_MS` (3 ms, `Share`); with no clock it does
+  `TidyUp.VALUES` a frame. The sum is the one `Size` gives. Whole numbers
+  are counted without making a string (`NumberSize`). The last size stays
+  up while it is measured again. Tidy Up's find and remove keep to the
+  same 3 ms.
+- **Prices.** A row reads How fast it moves and its trend when first asked
+  (the rows on screen, or every row under a sort on that column): the
+  rows' metatable in `BuildList`. A kept row takes its age off its record
+  and counts its suffixes again only once the first one turns too old
+  (`Prices:SuffixCount` gives that time second, `row.suffixHolds`). When
+  `Prices:TouchedSince` names the items that changed and no heading is
+  clicked, only their rows are made again and put back by `RowBefore`,
+  the sort's own test. `Prices.changes` is no longer in `KeptKey`; it is
+  kept beside it as `keptRows.changes`.
+- **Level Up.** Picked, it keeps its rows and builds a few a frame
+  (`LevelUp:BeginRanked`, `RankOne`, `FinishRanked`, the steps `GetRanked`
+  takes; `RankInSlices` and `refreshPicked` in the tab), as Profit does.
+  Any other refresh is at once and drops a build under way.
+- **Sales.** `Mail.PlainName` keeps each name's answer.
+- **Disenchanting.** One build of the deal rows prices each material once
+  (`Disenchant.materialPrices`, set only while `GetAuctionRows` runs).
+- **Five seconds after login.** `Mail:ResolveItemName` asked
+  `Recipes:GetAccountWide`, which copies every recipe, for each name not
+  matched. It asks `GetAccountWideOutputs`, which copies nothing.
+- **Disenchanting and Prices, picked when the whole list must be built
+  again** (the follow-up, same day). Once rows are kept, such a pick
+  (`refreshPicked`) leaves them up and builds over frames of 4 ms, then
+  draws the list an at-once build gives. Disenchanting walks a few scanned
+  items a frame (`Disenchant:BeginAuctionRows`, `AuctionRowStep`,
+  `FinishAuctionRows`, the steps `GetAuctionRows` takes; `BuildInSlices` in
+  the tab); a step holds `materialPrices` only while it runs. Prices builds
+  a few rows a frame, sorts them in runs of `RUN` (1000) as it goes and
+  merges two runs a step (`MERGE`, `MergeTwo`): `RowBefore` has no ties, so
+  the order is `table.sort`'s. Every row's age comes off one clock, so a
+  second ticking over between frames cannot swap two rows of one scan. Both
+  keep what they built as of when the build began, then call their plain
+  refresh, which mends what moved since the way it does for any kept list
+  (the items `Prices:TouchedSince` names, else a fresh build at once). Any
+  other refresh is at once and drops a build under way; leaving the tab
+  drops it too. The first draw of a session is still at once (about 50 ms
+  for Disenchanting and 30 ms for Prices with 7,500 priced items), so a
+  list never opens empty.
+- The timing was done in a loose fake game, not kept in the repo: every
+  file in the TOC loaded with a stand-in for each widget, the real save
+  staged read only, the login events fired, then `UI:SelectTab` timed and
+  each frame's timers and OnUpdates timed after it.
+- Tested in `tools/test_tidyup.lua`, `test_tabstall.lua`, `test_disenchantdeals.lua`,
+  `test_learnfilters.lua`, `test_levelup.lua` and `test_mailslots.lua`.
+
+## Materials only from this side (2026-11-27)
+
+A player's report: a Horde character was told cloth on the same realm's
+Alliance character was there to use. Items never cross sides. The counts
+of what other characters hold now ask `Characters:InReach(key)` (the same
+realm and side as the one playing, through `Characters:CanMail`; a field
+a record lacks counts as the same): the craft pane's "on <name>"
+(`CraftPanel:AltHolder`) and "On other characters" in the queue and gather
+lists (`Inventory:GetAltCounts`). Butler's helper (`Holder` in
+`Logic/Butler.lua`) skips anyone who can't mail the crafter, so an
+Alliance alt with more never hides the Horde one that can send it.
+Account-wide views stay account wide on purpose: the bank view
+(`Banks:Collect`) and the disenchant buy marks (`DisenchantBuys:Held`).
+Tested in `tools/test_oneside.lua` and `tools/test_butlerjobs.lua`.
+Equipment (`Alts`) and Butler already keep to this realm and side.
+
+## Shift-click + to queue all you can make (2026-11-28)
+
+A player asked, the owner said build it from the mockup. Shift-click on
+either + (the craft pane's row, `CraftPanel:QueueAll`, and the Queue tab's
+row, `ns.QueuePlus.Click` through `CraftPanel:QueueAllForEntry`) sets the
+queued total to `Profit:GetCraftableCount` (bags only), never lower, and
+stops at the max on hand the way + does (`QueueMore`). With none to make
+it queues nothing, shakes the + (`CraftPanel.Shake`, an animation) and
+prints "Your bags don't have the materials for any %s." Sub-crafts on the
+Queue tab are left alone. Both hovers add `CraftPanel.ShiftClickLine`;
+the Queue tab + got its first hover, "Add one more." No setting. Tested
+in `tools/test_shiftqueueall.lua`.
+
+## The queue only from this side (2026-11-28)
+
+A player's report: with an Alliance and a Horde character on one realm,
+the queue and mail kept naming the other side's characters. The queue is
+one list for the whole account, so a Horde character saw the Alliance
+one's crafts, its materials on the list to buy, and "on Ana" as who makes
+them. `Queue:InReach(entry)` asks `Characters:InReach` of the craft's
+maker; `Queue:Reachable()` is the queue without the crafts out of reach
+(the stored list itself when none are). The Queue tab and craft pane
+(`Queue:Shown`), the materials list (`BuildShoppingList`), the row prices
+(`BuildEntryCosts`), the items kept off the sell list
+(`GetReservedItems`), and `GetTotals`/`GetCraftTime` with no list all read
+`Reachable`. The stored queue is unchanged; each side sees its own crafts
+when it logs in, and the empty Queue tab says so with the Only My Crafts
+words. `Queue:GetCrafter` never falls back to a character that can't mail
+the craft back (it stays with whoever queued it), and Butler's restock
+"who can make it" (`Butler:MakersOf`) skips characters out of reach.
+Tested in `tools/test_queueoneside.lua` and `tools/test_butlercraft.lua`.
+
+## Vendor pop-ups on top (2026-11-28)
+
+Two players saw the one window cover the game's stack split pop-up
+(shift-click an item at a vendor) and another addon's buy pop-up. The owner
+picked plan A from the mockup: no new words, no setting, no saved key
+changed. `UI/SharedWindow.lua` is FILE_VERSION 18, the same in all five.
+The window is still built at `HIGH` with toplevel. Docked at a place marked
+`below` (only the vendor), `SharedWindow.Strata()` gives the vendor
+window's own layer, read in a pcall: `MEDIUM` when it won't say or says one
+not under `HIGH` (the stack split pop-up is `HIGH`). A local `Stack` sets it
+from `Dock` and `Undock`, only when it changed (`frame.blackthornesStrata`),
+so leaving the vendor, or moving beside the mailbox or the character sheet,
+puts it back at `HIGH`. Clicking still brings it to the front of its layer.
+Tested in `tools/test_sharedwindow.lua` (18). Not yet seen in game.
+
+## Shift-click List on the Sell list (2026-11-28)
+
+A player asked, the owner said build it from a mockup. Shift-click a Sell
+list row's List and that one listing goes up as if "Bypass Disallowed
+Postings:" (`postAnyway`) were ticked: `PostPanel:ListRow` asks
+`Posting:Request(..., { anyway = true })`, which sets
+`Posting:ListAnywayOnce(itemID)`. `Posting:PostsAnyway(itemID)` answers yes
+for that item only, until it is listed (`EndAnywayOnce` in `Post`), a plain
+click on it comes, or `ANYWAY_ONCE_SECONDS` (120) pass. Asked without an
+item it is the setting alone, so `GetPostable`, List Next, List All, the
+wheel and the Far Under ask never see the one-shot. `Post` and
+`RefusesEarly` ask with the item. On a row Tradeskills holds back
+(`PostPanel.HoldsBack`: held, kept, `queueKept`, `listCapped`, at a loss,
+below crafted, noted, under the floor) Shift over List turns the button to
+"List Anyway" and the box to `Posting:WholeStack` (watched through
+`MODIFIER_STATE_CHANGED` only while the mouse is on a List button); a plain
+row's Shift-click keeps its own amount. Butler Says Wait rows are
+unchanged. A refusal while the Sell list is open adds "Shift-click List to
+list it anyway." (`Posting:HintShiftClick`). No new setting. Tested in
+`tools/test_sellnowclick.lua` and `tools/test_sellnowclick_ui.lua`.
+
+## Crafts with a wait on the Profit tab (2026-11-28)
+
+A Discord player asked, the owner said build it from the mockup: Mooncloth
+can be made once every 4 days, but A DAY counted it as if one could be made
+each time one sold, so it topped My Crafts. Now:
+
+- `Profit:CooldownFor(recipeID, recipe, characterKey)` gives
+  `analysis.cooldown = { wait, perDay, readyAt }` for a craft
+  `Cost:IsCooldownCraft` calls one (the same test as `RoadPlan.OnCooldown`),
+  read before Analyse's early exits so unpriced rows get the mark too.
+- `Profit:PerDay` counts min(sells a day, `cooldown.perDay`) and returns a
+  fourth value, `analysis.perDayByWait`, when the wait is what cut it.
+- The wait: `Cooldowns:WaitFor(recipeID)`, the longest `wait` saved on any
+  character's entry, else `Cooldowns.WAITS` (Classic's: Mooncloth 4 days,
+  Iron to Gold, Mithril to Truesilver and Arcanite 2 days), else
+  `Cooldowns.DAY`. `wait` is a new field inside `professionCooldowns`
+  entries (never rename it or the table), written by `Note` from the game's
+  spell or item cooldown duration while one runs (the global cooldown,
+  under `MIN_SECONDS`, never writes it).
+- Ready or time left: `Cooldowns:ReadyAtFor(key, recipeID, name)` (crafts
+  of one group share a wait, so every transmute waits when one was cast),
+  and `Cooldowns:SoonestFor` with All Characters ticked. `Profit.CooldownReadyAt`,
+  `Profit.WithCooldownMark` (name, pocket watch icon, "Ready" green or
+  `Cooldowns.LeftText` muted), `Profit.MakeNow` (MAKE 1 when ready, else 0;
+  the MAKE sort uses it), `Profit.CooldownLines` (tooltip lines).
+- Rows: My Crafts and All Recipes show the mark; My Crafts' tooltip adds the
+  lines after "About N sell a day.", plus a GOLD/HR line with Gold an Hour
+  ticked. Analyse skips `hourPlans` for these crafts, so GOLD/HR shows --.
+  Your Time (`CraftOrFarm` rows carry `cooldown` and `owner`) keeps its
+  numbers and shows the mark and lines. `craftableNow` itself is unchanged,
+  so the queue, Queue All and the Sell list work as before. No setting.
+- Tested in `tools/test_profitcooldowns.lua`.
+
+## Drop recipes and the Apothecarium (2026-11-28)
+
+A player's report: the Alchemy road said to train Troll's Blood Elixir
+(Classic's Mighty Troll's Blood Potion, 3451) at a trainer, but Forever
+teaches it only from "Recipe: Troll's Blood Elixir", a drop; Elixir of
+Fortitude (3450) is the same. `FOREVER_ITEM_ONLY` in `Logic/RecipeBook.lua`
+(by English book name) takes the Classic trainer price away; a trainer's
+own window that shows one still wins. The book has 7 more Classic recipes
+with both a trainer price and a recipe item (Thorium Grenade and Widget,
+Truesilver Transformer, Goblin Rocket Boots, Shadoweave Mask, Enchant Boots
+- Minor Stamina, Enchant Cloak - Minor Protection); left alone until a
+player says a trainer doesn't teach one.
+
+Show Me Where led above ground: Classic keeps the Apothecarium's trainers
+and vendors on Silverpine's map (72, 9). `LearnNext.InUndercity` moves a
+place in that box onto Undercity's own map (the client's UiMapAssignment
+corners), unless the game saw the spot. Tested in
+`tools/test_dropnottrainer.lua`.
+
+## Quick List on the Sell list (2026-11-29)
+
+The owner, after a player's report: "Make it easier to post items, needs
+to be much more responsive as well". He approved the mockup and its words
+and said build it, with the setting on.
+
+- **Prices checked ahead** (`Logic/CheckAhead.lua`). While the Sell list
+  shows at the auction house, `PostPanel:LookAhead` (from the label ticker,
+  `UpdateWaitLabels`, so no timer of its own) asks `CheckAhead:Look` with
+  every line and the rows on show. First one quiet search for all plain
+  items (`Posting:CheckAll(lines, { quiet = true })`: normal priority, no
+  chat line), then single searches (`Scanner:ScanItem`, normal priority,
+  quiet) for what that left out, top row first, one at a time,
+  `CheckAhead.BETWEEN` apart. `CheckAhead:Waits` says why nothing goes out:
+  a scan runs or was queued, a scan just priced everything
+  (`ScannedLately`), "Auto Scan:" may still start its scan
+  (`SCAN_FIRST` seconds), a search someone waits on is out
+  (`Scanner.pendingItem`), a listing is being confirmed, a click was just
+  made (`StandAside`, from `Posting:Request`, which also abandons the
+  search that is out so the click's own is a new one), the queue is not
+  ready or our sends would crowd the player's (`ROOM`). It never lists and
+  never asks. "Check Prices Ahead:" on the Auction House page
+  (`checkPricesAhead`, on unless unticked, never rename it).
+- **The row says what its listing is doing** (`Posting:RowState`):
+  "asking", "listing" (`PendingFor`), "listed" (`listedAt`, for
+  `LISTED_FOR` seconds), "checking" (a click's check in `requesting`, or
+  `CheckAhead:IsChecking`), "missed" (`missedAt`: the read back did not
+  find it, or the game refused; cleared by the next click) and "checked"
+  (`IsCheckedForRow`: `IsFresh`, or a suffix copy's check with the box
+  off, `checkedAnySuffix`). `PostLabel` turns it into Checking, Listing,
+  Listed or List It ("Listing" and "Listed" also name columns, so the
+  button's words are `L["Listing##row"]` and `L["Listed##row"]`).
+  `RowNote` gives the line: "Price checked" at the end of the price line
+  (the price text gives way, the row keeps its height, so a check never
+  moves the rows), and the miss or the question on a line of its own under
+  the price (the row grows through the name's `rowNeed`). The chat lines
+  stay.
+- **Only the row is redone.** `Posting:RowChanged(itemID)` calls
+  `PostPanel:RedoRow`, which runs `UpdateRow` on that item's row; the rows
+  are laid out again (`list:Refresh`, no new lines) only when a tall note
+  came or went. `NoteChecked(itemID, key, quiet)`: a scan's thousands
+  (`NoteScanned`) and the list search pass `quiet`.
+- **Ask Before Listing on the row** (`Posting:AskOnRow`, `AskingFor`,
+  `EndAsking`). A click on the row's own List (`Request` with
+  `opts.row`, from `PostPanel:ListRow`) asks on the row: List It (the
+  row's button, `AcceptConfirm` in that click), Skip (`row.skip`, where
+  the amount box and x stand) and "Market X. Lowest Y."
+  (`MarketAndLowest`). With the box on, a row click on a checked price
+  asks too, so prices checked ahead never take the question away; List
+  Next, the wheel and other callers list a checked price on the click as
+  before. Far under the usual price, a price typed by hand, a price under
+  what it cost to make, and a row not on show keep the box
+  (`UI/PostConfirm.lua`).
+
+Tested in `tools/test_quicklist.lua`. Not seen in game. Left out: the
+mockup's glow on a checked row's List button (the button's hover owns its
+glow).
+
+## List At (Cheapest Listing or Average Price, 2026-11-29)
+
+A player asked to list at the price Butler shows; the owner said build it
+from the mockup (`Docs/mockups/ts-list-at-average-price.html` in the
+project files). Settings, Pricing, Auction Prices: "List At:" above
+"Undercut By:", saved account wide as `listAt` ("cheapest" or "average",
+never rename it), starting on "cheapest" so nothing changes until a player
+picks Average Price.
+
+- `Profit:ChooseRivalPostPrice`: with Average Price and a market value
+  (`Prices:GetValue(itemID, "market")`, the number Butler's Advise reads
+  before the cut), it lists at the higher of that and the cheapest rival's
+  price, basis "average" (why `Profit.AVERAGE_WHY`, "Average price from
+  your scans", shown on the Sell row's tooltip) or "match". Undercut By
+  plays no part. Item auctions: the average rounds down
+  (`Util.ItemAuctionPrice`), the cheapest up (`ItemAuctionPriceUp`). No
+  market value: priced as before.
+- "average" is in `Profit.RIVAL_BASES`, so Post at Minimum Profit still
+  lifts it; own prices, list rules, Never Below What I Paid run on top as
+  before (ChoosePostPrice, Posting).
+- `Profit:Overcutting()` is false under Average Price; the Settings row
+  and the Sell drawer's box grey out.
+- Butler's `belowCost` reads `Posting:GetPostPrice`, so it follows the
+  new price with no change.
+- Tested in `tools/test_listat.lua` and `tools/test_uifit.lua`.
+
+## Settings switches (2026-11-29)
+
+The owner said yes to the Settings makeover (mockups
+`settings-improve-1` to `5` in the project files); this is step 1, in all
+five addons. Every check box on the Settings pages is a switch
+(`Widgets.CreateSwitch`, the same calls as `CreateCheckbox`: SetChecked,
+GetChecked, SetDisabled, `.checked`, onToggle). Settings passes no word
+beside it (the old "On" and "Show" went). A settings row flips the first
+switch made on it when clicked anywhere (`row.flipsSwitch`, `rowSwitch`,
+OnMouseUp; right click does nothing). Rows that pick several things are
+chips (`Widgets.CreateToggleChip`, same calls; `Widgets.PlaceChips`).
+Two to four short choices show side by side in a pick bar:
+`Widgets.CreatePickBar` takes CreateChoice's opts and calls,
+`Widgets.CreatePickDropdown` takes CreateDropdown's; both keep the
+drop-down for more choices, headers, a multi pick or words wider than
+`Widgets.PICK_BAR_MAX` (150). A pick bar is as wide as its words and
+ignores SetWidth, so even-width checks skip `isPickBar`. The art is the
+goal arrow's `Media/Arrow/Pill*.tga` and the game's round mask; no file
+was added. The widget block is the same in all five `UI/Widgets.lua`
+files ("Switch, pick bar and toggle chips"); a fix to one belongs in all.
+Steps 2 to 5 (page list, one switch a group, changed marks, fewer words)
+build on these. Tested in `tools/test_switches.lua` (Tradeskills:
+`tools/test_uifit.lua`).
+
+## Every arrow can be put away
+
+The owner, 2026-11-29, after a player clicked Butler's Show the Way and could
+not make the arrow go away: every arrow must always have a way to go away.
+Butler was fixed first (its PR 414); this is the same fix. With TomTom,
+taking our waypoint off TomTom more than `TomTomLink.ARRIVED` (40) yards from
+it puts the arrow away (`Take` returns a second true and `ArrowUI:Draw` calls
+`WayArrow:Clear`, as the close gem does), where before the pill came back in its
+place. Closer than that, TomTom cleared it on arrival and the pill still
+shows the last steps. And putting the arrow away takes off the gold world map marker laid with it (`SpotMarker.current.arrow`), which before stayed until you stood on it; a marker laid by something else stays. Never bring back an arrow the player put away.
+Files: `Logic/TomTom.lua`, `UI/WayArrow.lua`, `Logic/WayArrow.lua`. Tested in `tools/test_wayarrow_away.lua`.
+
+More of the same rule (2026-11-30, from Butler's PR 416). TomTom's "Clear
+waypoint from crazy arrow" leaves our waypoint on its list, so it came back
+at a reload or dungeon: `TomTomLink:Listen` hears TomTom's public
+`ArrowTargetChanged` callback inside a pcall, `ArrowMoved` marks when its
+arrow goes from our waypoint to nothing, and `Take` then forgets the arrow.
+Another waypoint taking TomTom's arrow is not a clearing. This arrow leads to one place (`TomTomLink.LIST = false`), so TomTom clearing it on arrival forgets the arrow too (before, the pill popped up in its place); only a trip stop cleared within `ARRIVED` keeps the pill for the next step.
+The close gem cancels what the arrow tracked, not only hides it (the owner,
+2026-11-30): it forgets the place (`WayArrow:Clear`, `wayArrowPlace`) and takes off the map marker laid with it. Nothing brings it back but the player.
+
+A newer Blackthornes arrow takes over for good (the owner, 2026-11-30, same
+as Butler's PR 417): once this arrow has shown (`ArrowUI.shown`), another
+arrow aimed later puts it away and cancels what it tracked, in the "not
+Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
+when the newer one went. One that never showed yet (another arrow already
+up at login) still waits, hidden.
+
+## Bought and Broken (2026-11-30)
+
+The owner asked to see what he spent buying to disenchant against what it
+gave, and said build it from a mockup (`ts-snipe-to-de-results`). A fourth
+Disenchanting page, `UI/DisenchantLedgerView.lua`, over
+`Logic/DisenchantLedger.lua`.
+
+- Saved account wide per realm as `deLedger[realm].buys` (never rename it),
+  2000 buys a realm, finished ones dropped first. Each buy: `id`, `n`,
+  `paid`, `at`, `who` (GUID), `from` ("snipe", "quick" for Buy One,
+  "search", "hand"), `broke`, `left`, `got`, `worth` (on the day),
+  `salvager`, `brokeAt`. Nothing else saved changed.
+- Written in `DisenchantBuys:OnBought(itemID, quantity, paid)`, which
+  `AHBuys:Confirm` now calls with the price; when the gold leaves later,
+  `AHBuys:OnMoney` sets the real price (`DisenchantLedger:Repriced`).
+  `DisenchantBuys:Intend(itemID, from)` keeps where the search came from:
+  Snipe passes "snipe", Buy One "quick", the tab "search". A hand mark
+  (`Mark`) is written only with a buy log price from the last 30 days.
+- `DisenchantLog` passes results and the Salvager flag to
+  `DisenchantBuys:Used`, which gives them to the oldest open buy
+  (`DisenchantLedger:Broke`). Settle and Unmark close the oldest open ones
+  as left (`Left`), shown greyed as "Sold, not broken" and out of totals.
+- Spent counts only what was broken (a stack's price shared out); Got is at
+  today's lowest price (`Disenchant:GetMaterialPrice`), less `auctionCut`.
+  The page tab shows only once this realm has a buy; nothing runs while
+  the page is hidden. Tested in `tools/test_disenchantledger.lua`,
+  `tools/test_disenchantledgerview.lua` and `test_disenchantingbags.lua`.

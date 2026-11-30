@@ -24,6 +24,12 @@ local ROW_GAP = 6
 -- A search opens items to show their suffixes when it finds this many or fewer.
 local AUTO_OPEN_MOST = 30
 local FOLDED_ROWS = { quantity = true, scans = true, confidence = true }
+-- The price graph's plot never gets less than this. In a short window a
+-- "Never below" price (with its Highest and When Cheaper rows) left it one
+-- line tall (a player's report, 2026-11-23), so while it would be shorter
+-- these rows go under the Market value row's hover too, in this order.
+local GRAPH_MIN = 60
+local SQUEEZE_ORDER = { "bags", "liquidity", "rival", "own" }
 
 -- Right to left. Money sits to the right, so its coins line up; the rest is
 -- centred under its heading. `width` is the least each gets:
@@ -139,13 +145,20 @@ local function IsFavourite(itemID)
     return ns.Prices.IsFavourite ~= nil and ns.Prices:IsFavourite(itemID)
 end
 
---- The price the player set on an item, and its kind, or nil.
-local function Mine(itemID)
+--- The price the player set on an item (or one suffix of it), its kind,
+--- and true when it was the suffix's own; or nil.
+local function Mine(itemID, suffix)
     if not ns.Prices.GetMine then return nil end
-    return ns.Prices:GetMine(itemID)
+    return ns.Prices:GetMine(itemID, suffix)
 end
 
-local SortRows, SuffixMatcher, AddSuffixRows
+--- The item or any of its suffixes has a price the player set.
+local function AnyMine(itemID)
+    if ns.Prices.HasMine then return ns.Prices:HasMine(itemID) end
+    return Mine(itemID) ~= nil
+end
+
+local SortRows, SuffixMatcher, AddSuffixRows, Refresh
 
 -- Picking the tab built a row for every priced item (thousands after a
 -- scan), read each one's stock history and trend, and sorted them all, in
@@ -157,12 +170,17 @@ local SortRows, SuffixMatcher, AddSuffixRows
 -- since those move with the clock. Not kept while names are wanted (a
 -- search or a sort by name: names arrive late from the game) or under
 -- Reagents Only (it follows the recipes).
-local keptRows = { key = nil, rows = nil }
+--
+-- A price or two changing (a search or a post at the auction house) built
+-- and sorted every row again on the next pick. When the prices say which
+-- items changed (Prices:TouchedSince) and no heading is clicked, only those
+-- items' rows are taken out and put back in their sorted place (2026-11-26).
+local keptRows = { key = nil, changes = nil, rows = nil }
 
 local function KeptKey(prices, trendDays)
     local sorter = widgets.sorter
     return table.concat({
-        tostring(prices), tostring(ns.Prices.changes or 0),
+        tostring(prices),
         tostring(ns.Config and ns.Config.changes or 0),
         tostring(math.floor(time() / 86400)), tostring(trendDays),
         tostring(state.sortBy), tostring(sorter and sorter.key), tostring(sorter and sorter.ascending),
@@ -172,22 +190,93 @@ local function KeptKey(prices, trendDays)
     }, ":")
 end
 
---- The kept rows with what the clock moves read again, or nil.
-local function KeptRows(key)
-    if keptRows.key ~= key or not keptRows.rows then return nil end
+--- The kept rows with what the clock moves read again, or nil. An age is
+--- taken off the record the row holds, and a suffix count is counted again
+--- only once the first of its suffixes has turned too old (it walked every
+--- suffix of every item on each pick, 2026-11-26).
+local function KeptRows(key, changes)
+    if keptRows.key ~= key or keptRows.changes ~= changes or not keptRows.rows then return nil end
+    local now = time()
+    local Prices = ns.Prices
     for _, row in ipairs(keptRows.rows) do
-        row.age = ns.Prices:GetAge(row.itemID) or math.huge
-        row.suffixCount = type(row.record.suffixes) == "table" and ns.Prices.SuffixCount
-            and ns.Prices:SuffixCount(row.itemID) or 0
+        local seen = row.record.seen
+        row.age = seen and now - seen or math.huge
+        local holds = row.suffixHolds
+        if holds == nil or now > holds then
+            if type(row.record.suffixes) == "table" and Prices.SuffixCount then
+                row.suffixCount, row.suffixHolds = Prices:SuffixCount(row.itemID)
+            else
+                row.suffixCount = 0
+            end
+            if not row.suffixHolds then row.suffixHolds = math.huge end
+        end
         row.open = nil
     end
     return keptRows.rows
 end
 
 --- Forget the kept rows (for the tests, whose pretend prices change).
-function UI._PricesForget() keptRows.key, keptRows.rows = nil, nil end
+function UI._PricesForget() keptRows.key, keptRows.changes, keptRows.rows = nil, nil, nil end
 
-local function BuildList()
+--- Pick the menu's sort (for the tests).
+function UI._PricesSort(sortBy) state.sortBy = sortBy end
+
+local RowBefore
+
+-- Picked after a change that names no item (a full scan), the tab built and
+-- sorted every row in that one frame. Once rows are kept, such a pick leaves
+-- the rows it had up and builds a few a frame, then draws the list an
+-- at-once build gives. The rows are sorted in runs as they are built and the
+-- runs merged two at a time in later frames: the sort has no ties (RowBefore
+-- ends on the item), so the order is table.sort's. Any other refresh (a click, a filter, a
+-- search) still answers at once and drops a build under way, and so does the
+-- first draw, so the list never opens empty. The same way Level Up and
+-- Profit build when picked (2026-11-26).
+local SLICE_MS = 4
+local RUN = 1000
+-- A step of the build that merges two runs, where the others add an item.
+local MERGE = {}
+local spreadNext = false
+local building = nil
+-- Still on this tab's list; set once the views are made.
+local StillShowing = function() return true end
+
+local function StopBuilding()
+    local worker = building
+    building = nil
+    if worker then worker:Cancel() end
+end
+
+--- Two sorted runs as one.
+local function MergeTwo(a, b, Before)
+    local out, x, y, n = {}, 1, 1, 0
+    local countA, countB = #a, #b
+    while x <= countA and y <= countB do
+        n = n + 1
+        if Before(b[y], a[x]) then
+            out[n] = b[y]
+            y = y + 1
+        else
+            out[n] = a[x]
+            x = x + 1
+        end
+    end
+    for i = x, countA do n = n + 1; out[n] = a[i] end
+    for i = y, countB do n = n + 1; out[n] = b[i] end
+    return out
+end
+
+--- Merge the two oldest runs, the smallest there are. False with one left.
+local function MergeOnce(runs, Before)
+    if #runs < 2 then return false end
+    local a, b = table.remove(runs, 1), table.remove(runs, 1)
+    runs[#runs + 1] = MergeTwo(a, b, Before)
+    return true
+end
+
+--- The list to draw, or nil when `spread` was asked and the rows are being
+--- built over frames: they draw themselves when done.
+local function BuildList(spread)
     local rows = {}
     local reagents = state.reagentsOnly and GetReagentSet() or nil
     local favourites = ns.Prices.GetFavourites and ns.Prices:GetFavourites() or {}
@@ -203,7 +292,8 @@ local function BuildList()
 
     local keepKey = not wantNames and not reagents and type(time) == "function"
         and Util and Util.Count and KeptKey(prices, trendDays) or nil
-    local kept = keepKey and KeptRows(keepKey)
+    local changes = ns.Prices.changes or 0
+    local kept = keepKey and KeptRows(keepKey, changes)
     if kept then return AddSuffixRows(kept) end
 
     -- The Enchanting tab's materials list lives here now
@@ -225,16 +315,40 @@ local function BuildList()
     local needle = state.search ~= "" and state.search:lower() or nil
     local matcher
 
+    -- How fast an item moves and its trend are read when first asked for:
+    -- by the rows on screen, or by every row under a sort on that column.
+    -- Reading both for every priced item was most of the tab's first draw
+    -- after each scan (2026-11-26).
+    local lazy = { __index = function(row, key)
+        if key == "liquidity" then
+            if rawget(row, "readMoves") then return nil end
+            rawset(row, "readMoves", true)
+            local value = ns.Prices:GetSalesPerDay(row.itemID)
+            if value ~= nil then rawset(row, "liquidity", value) end
+            return value
+        elseif key == "trend" then
+            if rawget(row, "readTrend") then return nil end
+            rawset(row, "readTrend", true)
+            local value = ns.Prices.GetTrend and (ns.Prices:GetTrend(row.itemID, trendDays)) or nil
+            if value ~= nil then rawset(row, "trend", value) end
+            return value
+        end
+        return nil
+    end }
+
     local function Add(itemID, record)
         if reagents and not reagents[itemID] then return end
         if materials and not materials[itemID] then return end
         if state.favouritesOnly and favourites[itemID] == nil then return end
-        if state.mineOnly and not Mine(itemID) then return end
+        if state.mineOnly and not AnyMine(itemID) then return end
 
         local name = wantNames and (PlainName(itemID) or stored[itemID]
             or ("~item %d"):format(itemID)) or ""
-        local suffixCount = type(record.suffixes) == "table" and ns.Prices.SuffixCount
-            and ns.Prices:SuffixCount(itemID) or 0
+        local suffixCount, suffixHolds = 0, nil
+        if type(record.suffixes) == "table" and ns.Prices.SuffixCount then
+            suffixCount, suffixHolds = ns.Prices:SuffixCount(itemID)
+            suffixCount = suffixCount or 0
+        end
         local onlySuffixes
         if needle and not name:lower():find(needle, 1, true) then
             -- "of the Bear" finds the item, showing only its Bear.
@@ -244,58 +358,164 @@ local function BuildList()
             if not onlySuffixes then return end
         end
 
-        rows[#rows + 1] = {
+        rows[#rows + 1] = setmetatable({
             itemID = itemID,
             record = record,
             market = record.market or 0,
             min = record.min or 0,
             quantity = record.quantity or 0,
             age = ns.Prices:GetAge(itemID) or math.huge,
-            liquidity = ns.Prices:GetSalesPerDay(itemID),
-            trend = ns.Prices.GetTrend and (ns.Prices:GetTrend(itemID, trendDays)) or nil,
             name = name,
             suffixCount = suffixCount,
+            suffixHolds = suffixHolds or math.huge,
             onlySuffixes = onlySuffixes,
-        }
+        }, lazy)
+    end
+
+    -- Only a few items' prices moved since the kept rows were built: their
+    -- rows alone are made again. Each goes back where the sort would put
+    -- it, so the list is the one a full build gives.
+    local mine = ns.Prices.GetAllMine and ns.Prices:GetAllMine() or {}
+    if keepKey and keptRows.key == keepKey and keptRows.rows
+        and not (widgets.sorter and widgets.sorter.key) and ns.Prices.TouchedSince then
+        local touched = ns.Prices:TouchedSince(keptRows.changes)
+        if touched then
+            local old, stay = keptRows.rows, {}
+            for _, row in ipairs(old) do
+                if not touched[row.itemID] then stay[#stay + 1] = row end
+            end
+            for itemID in pairs(touched) do
+                local record = prices[itemID]
+                if type(itemID) == "number" and not record and (favourites[itemID] ~= nil
+                    or (mine[itemID] ~= nil and AnyMine(itemID))
+                    or (materials and materials[itemID])) then
+                    record = {}
+                end
+                if record then Add(itemID, record) end
+            end
+            local Before = RowBefore(state.sortBy)
+            for _, row in ipairs(rows) do
+                -- The first row this one goes before.
+                local low, high = 1, #stay + 1
+                while low < high do
+                    local middle = math.floor((low + high) / 2)
+                    if Before(row, stay[middle]) then high = middle else low = middle + 1 end
+                end
+                table.insert(stay, low, row)
+            end
+            keptRows.rows, keptRows.changes = stay, changes
+            return AddSuffixRows(KeptRows(keepKey, changes))
+        end
+    end
+
+    local function AddUnpriced()
+        -- A starred item with no price yet (never scanned, or pruned for age)
+        -- still shows, with dashes, so it never quietly drops off the list.
+        local added = {}
+        for itemID in pairs(favourites) do
+            if type(itemID) == "number" and not prices[itemID] then
+                Add(itemID, {})
+                added[itemID] = true
+            end
+        end
+
+        -- So does an item given its own price.
+        for itemID in pairs(mine) do
+            if type(itemID) == "number" and not prices[itemID] and not added[itemID] and AnyMine(itemID) then
+                Add(itemID, {})
+                added[itemID] = true
+            end
+        end
+
+        -- And, with Enchanting materials ticked, a material never scanned.
+        for itemID in pairs(materials or {}) do
+            if not prices[itemID] and not added[itemID] then Add(itemID, {}) end
+        end
+    end
+
+    if spread and keepKey and keptRows.rows and type(Util.NewWorker) == "function" then
+        -- Every priced item, then a step for each merge its runs can need.
+        local ids = {}
+        for itemID in pairs(prices) do ids[#ids + 1] = itemID end
+        for _ = 1, math.floor(#ids / RUN) + 3 do ids[#ids + 1] = MERGE end
+
+        -- One clock for every row's age, so a second ticking over between
+        -- frames cannot put two rows of one scan out of order.
+        local now = time()
+        local Before = RowBefore(state.sortBy)
+        local runs = {}
+        local function CloseRun()
+            if #rows == 0 then return end
+            for _, row in ipairs(rows) do
+                local seen = row.record.seen
+                row.age = seen and now - seen or math.huge
+            end
+            table.sort(rows, Before)
+            runs[#runs + 1] = rows
+            rows = {}
+        end
+
+        local allAdded = false
+        local function Merge()
+            if not allAdded then
+                allAdded = true
+                AddUnpriced()
+                CloseRun()
+            end
+            MergeOnce(runs, Before)
+        end
+
+        local worker
+        worker = Util.NewWorker({
+            budgetMs = SLICE_MS,
+            onItem = function(itemID)
+                if building ~= worker then return end
+                -- Another tab or view was picked, or the window shut: the
+                -- next time this one shows it builds afresh.
+                if not StillShowing() then
+                    StopBuilding()
+                    return
+                end
+                if itemID == MERGE then return Merge() end
+                local record = prices[itemID]
+                if record then Add(itemID, record) end
+                if #rows >= RUN then CloseRun() end
+            end,
+            onDone = function()
+                if building ~= worker then return end
+                building = nil
+                if not StillShowing() then return end
+
+                repeat Merge() until #runs < 2
+                local sorted = runs[1] or {}
+                -- A clicked heading's order over the menu's.
+                if widgets.sorter then sorted = widgets.sorter:Sort(sorted) end
+
+                -- Kept as of when the build began. The draw then mends
+                -- whatever moved since, as it does for any kept rows: the
+                -- items named, or a fresh build at once.
+                keptRows.key, keptRows.changes, keptRows.rows = keepKey, changes, sorted
+                Refresh()
+            end,
+        })
+        building = worker
+        worker:Start(ids)
+        return nil
     end
 
     for itemID, record in pairs(prices) do
         Add(itemID, record)
     end
-
-    -- A starred item with no price yet (never scanned, or pruned for age)
-    -- still shows, with dashes, so it never quietly drops off the list.
-    local added = {}
-    for itemID in pairs(favourites) do
-        if type(itemID) == "number" and not prices[itemID] then
-            Add(itemID, {})
-            added[itemID] = true
-        end
-    end
-
-    -- So does an item given its own price.
-    for itemID in pairs(ns.Prices.GetAllMine and ns.Prices:GetAllMine() or {}) do
-        if type(itemID) == "number" and not prices[itemID] and not added[itemID] and Mine(itemID) then
-            Add(itemID, {})
-            added[itemID] = true
-        end
-    end
-
-    -- And, with Enchanting materials ticked, a material never scanned.
-    for itemID in pairs(materials or {}) do
-        if not prices[itemID] and not added[itemID] then Add(itemID, {}) end
-    end
+    AddUnpriced()
 
     rows = SortRows(rows)
-    if keepKey then keptRows.key, keptRows.rows = keepKey, rows end
+    if keepKey then keptRows.key, keptRows.changes, keptRows.rows = keepKey, changes, rows end
     return AddSuffixRows(rows)
 end
 
---- Sort item rows, or one item's suffix rows, by the picked column.
-function SortRows(rows)
-    local sortBy = state.sortBy
-
-    table.sort(rows, function(a, b)
+--- Whether row a goes before row b under the menu's sort.
+function RowBefore(sortBy)
+    return function(a, b)
         -- Age sorts ascending: freshest first is the useful direction.
         if sortBy == "age" then
             -- One scan prices many items at once; ties go by item so those
@@ -317,7 +537,12 @@ function SortRows(rows)
             return (tonumber(a.suffix) or 0) < (tonumber(b.suffix) or 0)
         end
         return left > right
-    end)
+    end
+end
+
+--- Sort item rows, or one item's suffix rows, by the picked column.
+function SortRows(rows)
+    table.sort(rows, RowBefore(state.sortBy))
 
     -- A clicked heading's order over the menu's.
     if widgets.sorter then rows = widgets.sorter:Sort(rows) end
@@ -464,7 +689,6 @@ end
 -- Rows
 --------------------------------------------------------------------------------
 
-local Refresh
 local BuildMyPrice
 
 --- The favourite star: a gold star when the item is starred, a grey one when
@@ -621,7 +845,12 @@ local function UpdateRow(row, entry)
     if entry.kid then
         row.waitsFor = nil
         local color = type(entry.label) == "string" and entry.label:match("^|c%x%x%x%x%x%x%x%x") or ""
-        Theme.SetRowName(row.name, color .. entry.name .. (color ~= "" and "|r" or ""))
+        local label = color .. entry.name .. (color ~= "" and "|r" or "")
+        -- A suffix with its own price says so, as its item does.
+        if select(3, Mine(entry.itemID, entry.suffix)) then
+            label = L.Format("%s  |c%smy price|r", label, ns.COLORS.warn)
+        end
+        Theme.SetRowName(row.name, label)
     else
         -- An item the game had not loaded yet shows "item 1234". The row
         -- remembers it, so its name is put in once the game sends it.
@@ -752,7 +981,7 @@ local function SaveMyPrice()
     local itemID = my and my.itemID
     if not itemID then return end
 
-    ns.Prices:SetMine(itemID, MyPriceTyped(my), my.mode:GetValue() or "use", PlainName(itemID))
+    ns.Prices:SetMine(itemID, MyPriceTyped(my), my.mode:GetValue() or "use", PlainName(itemID), my.suffix)
     if Refresh then Refresh() end
 end
 
@@ -768,9 +997,9 @@ local function SaveMyLimits(field)
     local itemID = my and my.itemID
     if not itemID or not ns.Prices.SetMyHigh then return end
     if field == "high" then
-        ns.Prices:SetMyHigh(itemID, MyHighTyped(my))
+        ns.Prices:SetMyHigh(itemID, MyHighTyped(my), my.suffix)
     else
-        ns.Prices:SetMyWait(itemID, my.under:GetValue() == "wait")
+        ns.Prices:SetMyWait(itemID, my.under:GetValue() == "wait", my.suffix)
     end
     if Refresh then Refresh() end
 end
@@ -820,7 +1049,7 @@ BuildMyPrice = function(detail, anchor)
 
     my.clear = Widgets.CreateButton(detail, L["Clear"], function()
         if not my.itemID then return end
-        ns.Prices:SetMine(my.itemID, nil)
+        ns.Prices:SetMine(my.itemID, nil, nil, nil, my.suffix)
         if Refresh then Refresh() end
     end, { width = 64, height = 22, tooltip = L["Back to the auction house price"] })
     my.clear:SetPoint("TOPRIGHT", my.mode, "BOTTOMRIGHT", 0, -6)
@@ -927,18 +1156,21 @@ BuildMyPrice = function(detail, anchor)
         return type(edit.HasFocus) == "function" and edit:HasFocus() == true
     end
 
-    function my:Show(itemID)
+    function my:Show(itemID, suffix)
         -- Another item: a box still being typed in saves first, to its own.
-        if self.itemID ~= itemID then
+        if self.itemID ~= itemID or self.suffix ~= suffix then
             for _, box in ipairs({ self.gold, self.silver, self.copper }) do
                 if Focused(box) then box.editBox:ClearFocus() end
             end
         end
-        self.itemID = itemID
+        self.itemID, self.suffix = itemID, suffix
 
         -- A redraw while typing (the auction house redraws often) leaves
-        -- the box being typed in alone.
-        local price, mode = Mine(itemID)
+        -- the box being typed in alone. A suffix row shows only its own
+        -- price; one it takes from its item is named on the status line.
+        local price, mode, own = Mine(itemID, suffix)
+        local fromItem = suffix ~= nil and price ~= nil and not own
+        if fromItem then price, mode = nil, nil end
         local gold, silver, copper = Util.SplitMoney(price or 0)
         if not Focused(self.gold) then self.gold:SetValue(gold, true) end
         if not Focused(self.silver) then self.silver:SetValue(silver, true) end
@@ -948,7 +1180,7 @@ BuildMyPrice = function(detail, anchor)
 
         local limited = price ~= nil and mode == "floor" and ns.Prices.GetMyLimits ~= nil
         local high, wait
-        if limited then high, wait = ns.Prices:GetMyLimits(itemID) end
+        if limited then high, wait = ns.Prices:GetMyLimits(itemID, suffix) end
         ShowLimits(limited)
         if limited then
             local hg, hs, hc = Util.SplitMoney(high or 0)
@@ -965,6 +1197,9 @@ BuildMyPrice = function(detail, anchor)
                     Util.FormatMoney(high, { noColor = true })))
             end
             status:SetTextColor(Theme.Unpack("warn"))
+        elseif fromItem then
+            status:SetText(L["Not set, the item's price is used"])
+            status:SetTextColor(Theme.Unpack("dim"))
         else
             status:SetText(L["Not set, the AH price is used"])
             status:SetTextColor(Theme.Unpack("dim"))
@@ -1074,7 +1309,7 @@ local function BuildDetail(parent)
         GameTooltip:AddDoubleLine(detail.labels.market:GetText(), detail.values.market:GetText(),
             1, 1, 1, 1, 1, 1)
         for _, key in ipairs(detail.rowOrder) do
-            if FOLDED_ROWS[key] then
+            if FOLDED_ROWS[key] or (detail.squeezed and detail.squeezed[key]) then
                 GameTooltip:AddDoubleLine(detail.labels[key]:GetText(), detail.values[key]:GetText(),
                     0.7, 0.7, 0.7, 1, 1, 1)
             end
@@ -1145,6 +1380,45 @@ local function LayoutRows(detail)
     end
 end
 
+--- Which rows to fold so the plot gets GRAPH_MIN, given its height now, the
+--- rows shown and how much room each frees. Least needed first.
+local function Squeeze(plotHeight, shown, step)
+    local fold = {}
+    plotHeight = tonumber(plotHeight) or 0
+    for _, key in ipairs(SQUEEZE_ORDER) do
+        if plotHeight >= GRAPH_MIN then break end
+        if shown[key] then
+            fold[#fold + 1] = key
+            plotHeight = plotHeight + step
+        end
+    end
+    return fold, plotHeight
+end
+
+--- Fold rows while the price graph is squeezed. Only once the pane has a
+--- size: before that every plot measures nothing.
+local function FitGraph(detail)
+    detail.squeezed = {}
+    local graph = rawget(detail, "graph")
+    if type(graph) ~= "table" or type(graph.plot) ~= "table" then return end
+    local paneHeight = tonumber(detail:GetHeight()) or 0
+    local plotHeight = tonumber(graph.plot:GetHeight())
+    if paneHeight < 1 or not plotHeight then return end
+
+    local shown = {}
+    for _, key in ipairs(SQUEEZE_ORDER) do shown[key] = detail.labels[key]:IsShown() end
+    local rowHeight = tonumber(detail.labels.market:GetHeight()) or 0
+    if rowHeight < 1 then rowHeight = 12 end
+    local fold = Squeeze(plotHeight, shown, rowHeight + ROW_GAP)
+    if #fold == 0 then return end
+    for _, key in ipairs(fold) do
+        detail.squeezed[key] = true
+        detail.labels[key]:Hide()
+        detail.values[key]:Hide()
+    end
+    LayoutRows(detail)
+end
+
 local function UpdateDetail(entry)
     local detail = widgets.detail
     local shown = entry ~= nil
@@ -1194,7 +1468,7 @@ local function UpdateDetail(entry)
     detail.title:SetText(title)
     Theme.SetItemIcon(detail.icon, entry.itemID)
     detail.star:SetItem(entry.itemID)
-    detail.myPrice:Show(entry.itemID)
+    detail.myPrice:Show(entry.itemID, entry.kid and entry.suffix or nil)
 
     -- A name that wraps to two lines pushes the rows down with it.
     local titleHeight = detail.title.GetStringHeight and detail.title:GetStringHeight() or 0
@@ -1289,6 +1563,7 @@ local function UpdateDetail(entry)
     detail.labels.suffixNote:SetShown(entry.kid == true)
     detail.values.suffixNote:SetShown(entry.kid == true)
     LayoutRows(detail)
+    FitGraph(detail)
 
     detail.deepScan:SetEnabledState(ns.Scanner.isAuctionHouseOpen)
     detail.deepScan.tooltipText = ns.Scanner.isAuctionHouseOpen
@@ -1313,7 +1588,11 @@ end
 function Refresh()
     if not widgets.list then return end
 
-    local data = BuildList()
+    StopBuilding()
+    local spread = spreadNext
+    spreadNext = false
+    local data = BuildList(spread)
+    if not data then return end
     widgets.list:SetData(data)
 
     widgets.emptyLabel:SetShown(#data == 0)
@@ -1401,6 +1680,24 @@ end
 
 --- For the tests: the tab's widgets and state.
 function UI._PricesWidgets() return widgets, state, UpdateRow end
+
+--- The hover on a row: the item's own card. A suffix row shows that suffix
+--- (its link when its bonus is known, else its full name on top); the
+--- item's own row stays the plain item.
+function UI._PricesRowTooltip(row, entry)
+    if not (entry and entry.itemID) then return end
+    local link, name = nil, entry.label
+    if entry.kid then
+        local suffixLink = ns.Prices and ns.Prices.SuffixLink
+        if suffixLink then
+            local ok, found = pcall(suffixLink, entry.itemID, entry.suffix)
+            link = ok and found or nil
+        end
+        name = entry.fullName
+    end
+    Widgets.ShowItemTooltip(row, "ANCHOR_RIGHT", entry.itemID, name, link)
+    GameTooltip:Show()
+end
 
 --------------------------------------------------------------------------------
 -- Build
@@ -1526,7 +1823,7 @@ local function BuildDetails(container)
         rowHeight = ROW_HEIGHT,
         createRow = CreateRow,
         updateRow = UpdateRow,
-        onEnter = function(row, entry) Widgets.ShowItemOnly(row, entry.itemID, entry.label) end,
+        onEnter = function(row, entry) UI._PricesRowTooltip(row, entry) end,
         onLeave = function() GameTooltip:Hide() end,
         -- The row the detail pane is showing stays lit.
         isSelected = function(entry)
@@ -1557,6 +1854,15 @@ local function BuildDetails(container)
     detail:SetPoint("TOPRIGHT", container, "TOPRIGHT", -8, -40)
     detail:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
     widgets.detail = detail
+    -- A pane resized (the window dragged taller or shorter) fits again.
+    detail:SetScript("OnSizeChanged", function()
+        if detail.fitSoon then return end
+        detail.fitSoon = true
+        C_Timer.After(0, function()
+            detail.fitSoon = nil
+            if state.selected then UpdateDetail(state.selected) end
+        end)
+    end)
 
     UpdateDetail(nil)
 
@@ -1575,6 +1881,7 @@ end
 
 local PricesUI = {}
 ns.PricesUI = PricesUI
+PricesUI.Squeeze = Squeeze
 PricesUI.view = "details"
 
 local VIEW_TOP = 32
@@ -1617,6 +1924,67 @@ function PricesUI:ShowView(key, itemID)
     else
         Refresh()
     end
+end
+
+--- Open the window on the Prices tab's Details, with `itemID` picked: the
+--- auction house Sell list's Price History button (2026-11-26, the owner
+--- said build it from a mockup). Its row is scrolled into sight when the
+--- list shows it; the filters are left as the player set them, and the
+--- details still show the item when they hide its row.
+---
+--- `link` is the copy picked on the Sell list. When it has a random suffix
+--- its own row is opened and picked, so the details show "of the Monkey"
+--- and that suffix's prices, not the plain item (a player's report,
+--- 2026-11-27: it showed the plain item). A suffix with no price of its
+--- own still shows under its own name.
+function PricesUI:ShowItem(itemID, link)
+    if type(itemID) ~= "number" then return end
+    local suffix = link ~= nil and Util.LinkSuffix and tonumber((Util.LinkSuffix(link))) or nil
+    if suffix == 0 then suffix = nil end
+    if suffix then state.open[itemID] = true end
+    UI:Show()
+    UI:SelectTab("prices")
+    self:ShowView("details")
+    local list = widgets.list
+    if not list then return end
+    local found, plain
+    for index, entry in ipairs(list:GetData() or {}) do
+        if entry.itemID == itemID then
+            if entry.kid then
+                if suffix and tonumber(entry.suffix) == suffix then found = index break end
+            elseif not plain then
+                plain = index
+                if not suffix then break end
+            end
+        end
+    end
+    found = found or (not suffix and plain) or nil
+    if found then
+        state.selected = list:GetData()[found]
+        list.offset = math.max(0, found - 1)
+    else
+        local record = ns.Prices:Get(itemID) or {}
+        state.selected = { itemID = itemID, record = record }
+        if suffix then
+            local own
+            for _, row in ipairs(ns.Prices.SuffixRows and ns.Prices:SuffixRows(itemID) or {}) do
+                if tonumber(row.suffix) == suffix then own = row break end
+            end
+            local name = own and own.name
+                or (ns.Prices.SuffixName and ns.Prices.SuffixName(itemID, suffix))
+                or (type(link) == "string" and link:match("|h%[(.-)%]|h"))
+            own = own or {}
+            state.selected = {
+                kid = true, itemID = itemID, suffix = suffix, fullName = name, name = name or "",
+                record = { market = own.market, min = own.min, rivalMin = own.rival,
+                           quantity = own.quantity, seen = own.seen },
+                market = own.market or 0, min = own.min or 0, quantity = own.quantity or 0,
+            }
+        end
+        if plain then list.offset = math.max(0, plain - 1) end
+    end
+    list:Refresh()
+    UpdateDetail(state.selected)
 end
 
 --- True while the Stats view is the one showing.
@@ -1662,12 +2030,31 @@ local function RefreshShown()
     end
 end
 
+StillShowing = function()
+    if UI.activeTab ~= "prices" or PricesUI.view == "stats" then return false end
+    return not (UI.window and UI.window.IsShown) or UI.window:IsShown() == true
+end
+
+--- The tab was picked (UI:SelectTab): a list that must be built whole again
+--- builds a few rows a frame.
+local function RefreshPicked()
+    spreadNext = true
+    local ok, err = pcall(RefreshShown)
+    spreadNext = false
+    if not ok then error(err, 0) end
+end
+
+--- Pick the tab, and whether a build is under way (for the tests).
+function UI._PricesPicked() RefreshPicked() end
+function UI._PricesBuilding() return building ~= nil end
+
 UI:RegisterTab({
     key = "prices",
     text = L["Prices"],
     order = 8,
     build = Build,
     refresh = RefreshShown,
+    refreshPicked = RefreshPicked,
     onShow = function()
         if PricesUI.view == "stats" and StatsView() and StatsView().onShow then StatsView().onShow() end
     end,

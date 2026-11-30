@@ -79,6 +79,48 @@ function KeepHere:Count(itemID)
     return nil
 end
 
+--- How many of an item the character playing keeps, its own number or
+--- Butler's, the bigger one (the owner, 2026-10-18): 0 for none. Read
+--- inside a pcall; Butler's is read only.
+function KeepHere:Kept(itemID)
+    local keep = self:Count(itemID) or 0
+    local butler = _G.BlackthornesButler
+    local theirs = type(butler) == "table" and type(butler.KeepHere) == "table" and butler.KeepHere
+    if theirs and type(theirs.Count) == "function" then
+        local ok, count = pcall(theirs.Count, theirs, itemID)
+        count = ok and tonumber(count) or 0
+        if count > keep then keep = math.min(KeepHere.MOST, math.floor(count)) end
+    end
+    return keep
+end
+
+--- What of an item the character playing can give away: its bags, bank
+--- and mail less what it keeps, for mail to another character. The keep
+--- comes out of the bank first, then the bags, then the mail. Its own
+--- crafts ask ForCrafts, which holds nothing back. Returns the three
+--- counts left.
+function KeepHere:Spare(itemID, bags, bank, mail)
+    bags, bank, mail = math.max(0, tonumber(bags) or 0), math.max(0, tonumber(bank) or 0), math.max(0, tonumber(mail) or 0)
+    local keep = self:Kept(itemID)
+    if keep <= 0 then return bags, bank, mail end
+    local fromBank = math.min(bank, keep)
+    keep = keep - fromBank
+    local fromBags = math.min(bags, keep)
+    keep = keep - fromBags
+    return bags - fromBags, bank - fromBank, math.max(0, mail - keep)
+end
+
+--- What of an item the character playing can use for its own crafts: all
+--- of it, bags, bank and mail. The keep only stops an item leaving the
+--- character (mail to another, the Sell list), never its own crafts (a
+--- player kept their 12 Elemental Fire and the list said to buy 4,
+--- 2026-11-29; the owner, the same day: the bank counts too). Mailing to
+--- another character asks Spare, which holds the keep. Returns the three
+--- counts.
+function KeepHere:ForCrafts(itemID, bags, bank, mail)
+    return math.max(0, tonumber(bags) or 0), math.max(0, tonumber(bank) or 0), math.max(0, tonumber(mail) or 0)
+end
+
 --- Keep `count` of an item on the character playing. 0 or nil takes it off
 --- the list. True, or false and why.
 function KeepHere:Set(itemID, count)

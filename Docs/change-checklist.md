@@ -223,3 +223,34 @@ Why: The gamepad cursor left our Upgrades Only box as the profession window
   closed, our code ran inside the game's close steps, and the game blocked
   its next one 14 times ("SetPreferredGamepadInteractTarget()"); the
   gamepad stopped working right (2026-11-22).
+
+## An auction house buy event
+Lines: COMMODITY_PURCHASE_(SUCCEEDED|FAILED)|COMMODITY_PRICE_(UPDATED|UNAVAILABLE)|AUCTION_HOUSE_PURCHASE_COMPLETED|AHBuys[.:]Record
+Check: These come for every buy at the auction house, the player's own
+  too. A handler acts only while its own buy waits on that answer (Snipe:
+  `OwnStackBuy`; My Lists: the row is `buying`). Nothing but AHBuys writes
+  a buy down as waiting in the mail: it hooks `PlaceBid` and
+  `ConfirmCommoditiesPurchase` itself.
+Why: Snipe took any stack buy going through as its own readied buy, and
+  wrote its own stack buys down a second time, so My Lists counted twice
+  what was on the way (2026-11-26).
+
+## Item data asked for in a big loop
+Lines: GetItemInfo|GetMaxStackSize|GetSellPrice|StackOf\(
+Check: A loop over thousands of items (a scan's rows, the price book) asks
+  the client for item data only when the answer is used. Each item the
+  client hasn't cached is fetched from the server and comes back as a
+  GET_ITEM_INFO_RECEIVED event, which every addon hears.
+Why: A quick scan asked every row's stack size, rows of one too, and the
+  flood of item data that came back made the game stutter for a few
+  seconds (2026-11-27).
+
+## Measuring text before a label holds it
+Lines: Theme\.TextWidth|Theme\.MeasureText
+Check: Here `Theme.TextWidth(label)` takes a label and `Theme.MeasureText(size,
+  text)` takes words. The sister addons' `Theme.TextWidth(size, text)` is
+  the second one: code copied from them must ask `MeasureText`. A test
+  that loads the real `UI/Theme.lua` (not a stub) checks the call.
+Why: Settings pick bars copied from the sisters asked `TextWidth("small",
+  text)`, got 0 for every choice, and drew all the words on top of each
+  other (2026-11-29), with every test green on a stubbed Theme.

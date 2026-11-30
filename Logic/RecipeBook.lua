@@ -105,6 +105,18 @@ local FOREVER_SKILLS = {
     -- Road to 300 never offers it before the trainer would let you make it.
     ["rugged leather"] = 225,
     ["cured rugged hide"] = 225,
+    -- A player saw its trainer ask for 225 (2026-11-21), where the
+    -- estimate said 205.
+    ["rugged armor kit"] = 225,
+}
+
+-- Recipes Classic's trainers taught but Forever teaches only from a recipe
+-- item, by English name (a player's report, 2026-11-28: Road to 300 sent
+-- an alchemist to the trainer for Troll's Blood Elixir, a drop on Forever).
+-- A trainer's own window that shows one still wins.
+local FOREVER_ITEM_ONLY = {
+    ["mighty troll's blood potion"] = true, -- Troll's Blood Elixir on Forever
+    ["elixir of fortitude"] = true,
 }
 
 -- Required skills read from recipe items' tooltips, one read per item a
@@ -253,6 +265,9 @@ function RecipeBook:GetAll()
             recipeID = recipeID,
             bookID = recipeID,
             name = row[7],
+            -- The English name, kept when a window in another language
+            -- renames the recipe: fixes below go by it.
+            bookName = row[7],
             skillLineID = row[1],
             profession = book.PROFESSIONS[row[1]],
             skill = row[2],
@@ -326,9 +341,16 @@ function RecipeBook:GetAll()
         end
     end
     for _, record in pairs(merged) do
-        local fixed = record.name and FOREVER_SKILLS[record.name:lower()]
+        -- By the English name: a window in another language renames the
+        -- recipe, and the fix missed it (a player's report, 2026-11-26:
+        -- Cured Thick Hide from 155 to 175).
+        local name = record.bookName or record.name
+        local fixed = name and FOREVER_SKILLS[name:lower()]
         if fixed then
             record.skill = fixed
+        end
+        if name and FOREVER_ITEM_ONLY[name:lower()] then
+            record.trainerCost = nil
         end
     end
     -- What a trainer's own window showed (Logic/TrainerRecipes.lua, then
@@ -909,6 +931,12 @@ end
 function RecipeBook:GetRecipePrice(record, extraItemID)
     local best, how, which
 
+    -- Shipped vendor prices are full price; Bartering takes its share off.
+    local function Barter(price)
+        if ns.Vendor and ns.Vendor.Discounted then return ns.Vendor:Discounted(price) end
+        return price
+    end
+
     local function Offer(price, way, itemID)
         if price and price > 0 and (not best or price < best) then
             best, how, which = price, way, itemID
@@ -925,10 +953,10 @@ function RecipeBook:GetRecipePrice(record, extraItemID)
         if seenAtVendor then
             Offer(ns.Vendor:GetUnitPrice(itemID), "vendor", itemID)
         elseif row and row.v and #VendorsOf(itemID) > 0 then
-            Offer(row[2], "vendor", itemID)
+            Offer(Barter(row[2]), "vendor", itemID)
         end
         for _, seller in ipairs(SellersOf(itemID)) do
-            Offer(seller.gold, "vendor", itemID)
+            Offer(Barter(seller.gold), "vendor", itemID)
         end
         Offer(ns.Prices and ns.Prices:GetValue(itemID, "lowest"), "auction", itemID)
     end
@@ -1098,6 +1126,20 @@ end
 
 local WAY_NAMES = { vendor = L["vendor"], auction = L["auction"], disenchant = L["disenchant"] }
 
+--- "Mira Ashvale (Tailoring 162)" for the alt who can learn a recipe now,
+--- "Mira Ashvale at Tailoring 115 (has 98)" when none can yet; nil when no
+--- alt the character playing can mail has the profession and lacks it.
+function RecipeBook:CanLearnText(record)
+    local alts = ns.AltLevelUp
+    if not (alts and alts.CanLearn) then return nil end
+    local best = alts:CanLearn(record)[1]
+    if not best then return nil end
+    if best.short then
+        return L.Format("%s at %s %d (has %d)", best.name, best.profession, tonumber(record.skill) or 0, best.skill)
+    end
+    return L.Format("%s (%s %d)", best.name, best.profession, best.skill)
+end
+
 --- Lines for a recipe item's tooltip, in ItemTooltip's `{ label, value }`
 --- shape. Nothing for an item that teaches no recipe the book knows.
 function RecipeBook:TooltipLines(itemID)
@@ -1134,6 +1176,11 @@ function RecipeBook:TooltipLines(itemID)
     else
         lines[#lines + 1] = { L["Known by"], L["nobody on this account"], color = "warn" }
     end
+
+    -- The alt who could learn it (2026-11-27): the one Butler's "Mail
+    -- Recipes to Who Can Learn Them:" would mail it to.
+    local canLearn = self:CanLearnText(record)
+    if canLearn then lines[#lines + 1] = { L["Can Learn"], canLearn } end
 
     local value = self:Value(record, itemID)
 

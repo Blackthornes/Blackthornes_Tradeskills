@@ -360,6 +360,23 @@ do
   ItemTooltip.AddDemandLines = addDemand
 end
 
+-- The Disenchant Value line is a price, so it follows Value on Tooltips
+-- (a player's report, 2026-11-24: every tooltip setting off, and the
+-- disenchant value still showed).
+do
+  local disenchant = ns.Disenchant
+  ns.Disenchant = { GetValue = function() return 900 end }
+  local labels = {}
+  for _, l in ipairs(ItemTooltip:LinesFor(LINEN_CLOTH, nil)) do labels[#labels + 1] = l[1] end
+  check("value off hides the disenchant value", table.concat(labels, ","), "")
+  ns.settings.showValueOnItemTooltips = true
+  labels = {}
+  for _, l in ipairs(ItemTooltip:LinesFor(LINEN_CLOTH, nil)) do labels[#labels + 1] = l[1] end
+  check("value on shows it", table.concat(labels, ","):find("Disenchant value", 1, true) ~= nil, true)
+  ns.settings.showValueOnItemTooltips = false
+  ns.Disenchant = disenchant
+end
+
 ns.settings.showValueOnItemTooltips = true
 check("on when switched on", ItemTooltip:IsEnabled(), true)
 
@@ -403,10 +420,23 @@ do
   ns.Prices.LowestListed = module.LowestListed
 end
 
--- As Summarise records a book of 200, 1900, 1900: the 200 is ignored.
+-- As Summarise records a book of 200, 1900, 1900: the value leaves the 200
+-- out, but the lowest posting is the lowest posting (a player's report,
+-- 2026-11-22: an earring listed at 20s and 4.83g said 4.83g for both).
 RECORDS[LINEN_CLOTH] = { market = 2300, min = 200, rivalMin = 1900, ignoredLow = 200 }
 lines = ItemTooltip:LinesFor(LINEN_CLOTH, nil)
-check("a lone low listing is left out", lines[2][2], "<1900>")
+check("a lone low listing is still the lowest posting", lines[2][2], "<200>")
+
+-- Once that one is bought, its price is gone with it, though min still
+-- holds it until the next look.
+RECORDS[LINEN_CLOTH] = { market = 2300, min = 200, rivalMin = 1900 }
+lines = ItemTooltip:LinesFor(LINEN_CLOTH, nil)
+check("a bought lone listing is not shown", lines[2][2], "<1900>")
+
+-- A browse row far under the usual price (Prices.BrowseLow) shows too.
+RECORDS[LINEN_CLOTH] = { market = 2300, min = 200, ignoredLow = 200 }
+lines = ItemTooltip:LinesFor(LINEN_CLOTH, nil)
+check("a lone low browse row is the lowest posting", lines[2][2], "<200>")
 
 -- Two low ones are a real price and count.
 RECORDS[LINEN_CLOTH] = { market = 2300, min = 200, rivalMin = 200 }

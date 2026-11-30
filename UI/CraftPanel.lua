@@ -338,6 +338,7 @@ end
 -- @return "best", "vendor", "disenchant", or nil for the sale alone
 local function PaneMethod()
     local Profit = ns.Profit
+    if Profit and Profit.CountedMethod then return Profit:CountedMethod() end
     local method = Profit and Profit.GetMethod and Profit:GetMethod() or nil
     if method == "auction" then return nil end
     return method
@@ -363,6 +364,30 @@ local function RowSources(self, opts)
     return list, search
 end
 
+--- Can the "Upgrades Only:" box be shown? Only while Equipment can answer
+--- and the upgrade arrows are on; without them every answer would be "no".
+function CraftPanel:UpgradesAvailable()
+    local upgrades = ns.Upgrades
+    if type(upgrades) ~= "table" or type(upgrades.Equipment) ~= "function" then return false end
+    return upgrades:Equipment() ~= nil and upgrades:IsEnabled() == true
+end
+
+--- Is the "Upgrades Only:" box ticked, and can it be?
+function CraftPanel:UpgradesOnly()
+    return ns.Config:Get("craftPaneUpgradesOnly") == true and self:UpgradesAvailable()
+end
+
+--- Does this recipe make an upgrade for the character playing: gear that
+--- beats what is worn (the green arrow's answer), or an enchant that does.
+local function MakesUpgrade(recipeID, recipe)
+    local upgrades = ns.Upgrades
+    if type(upgrades) ~= "table" then return false end
+    if recipe.outputItemID and upgrades:IsUpgrade(recipe.outputItemID) then return true end
+    return type(upgrades.EnchantFor) == "function" and upgrades:EnchantFor(recipeID) ~= nil
+end
+
+CraftPanel.MakesUpgrade = MakesUpgrade
+
 --- One recipe's row, or nil when it is left out. `tally` counts what the
 --- Keep in stock limit and the ignored crafts hid.
 local function RowFor(recipeID, recipe, opts, search, tally)
@@ -375,6 +400,9 @@ local function RowFor(recipeID, recipe, opts, search, tally)
         tally.ignored = (tally.ignored or 0) + 1
         return nil
     end
+
+    -- Upgrades Only: what is not an upgrade is left out, searched for or not.
+    if opts.upgradesOnly and not MakesUpgrade(recipeID, recipe) then return nil end
 
     -- Plain substring, not a pattern: a recipe name with a hyphen in
     -- it would otherwise be a malformed pattern and match nothing.
@@ -400,6 +428,7 @@ local function RowFor(recipeID, recipe, opts, search, tally)
         local suppressed = atLimit
             and search == ""
             and not opts.ignoreLimit
+            and not opts.upgradesOnly
             and not (opts.keepOrder and opts.keepOrder[recipeID])
             and ns.Config:Get("hideAtPostLimit") ~= false
 
@@ -473,7 +502,9 @@ end
 
 --- The rows to draw: one per recipe, with what it is worth and what is queued.
 --
--- @param opts { search, sortBy = "profit"|"levelup"|"name", ignoreLimit }
+-- @param opts { search, sortBy = "profit"|"levelup"|"name", ignoreLimit,
+--   upgradesOnly } (upgradesOnly also shows upgrades at their limit: they
+--   are made to wear, not to sell)
 function CraftPanel:GetRows(opts)
     opts = opts or {}
 
@@ -508,7 +539,8 @@ function CraftPanel:OrderKey(opts)
     end
 
     return table.concat({ tostring(opts.sortBy), opts.search or "",
-        tostring(opts.ignoreLimit), tostring(opts.method), count, sum }, "|")
+        tostring(opts.ignoreLimit), tostring(opts.method),
+        tostring(opts.upgradesOnly), count, sum }, "|")
 end
 
 --------------------------------------------------------------------------------
@@ -623,6 +655,97 @@ function CraftPanel:SetQueued(line, wanted)
     end
 end
 
+--- Is Shift held? Read in a pcall, as every client value is.
+local function ShiftDown()
+    local ok, down = pcall(function() return IsShiftKeyDown and IsShiftKeyDown() end)
+    return ok and down == true
+end
+
+CraftPanel.ShiftDown = ShiftDown
+
+--- A short side to side shake: Shift-click on + with nothing to make.
+-- An animation the game plays, so the button's anchors never move.
+function CraftPanel.Shake(button)
+    if not (button and button.CreateAnimationGroup) then return end
+    local group = rawget(button, "shakeGroup")
+    if not group then
+        local ok, made = pcall(button.CreateAnimationGroup, button)
+        if not ok or type(made) ~= "table" then return end
+        group = made
+        local steps = { 3, -6, 6, -3 }
+        for order, x in ipairs(steps) do
+            local okAnim, move = pcall(group.CreateAnimation, group, "Translation")
+            if okAnim and type(move) == "table" then
+                pcall(move.SetOffset, move, x, 0)
+                pcall(move.SetDuration, move, 0.05)
+                pcall(move.SetOrder, move, order)
+            end
+        end
+        button.shakeGroup = group
+    end
+    pcall(group.Stop, group)
+    pcall(group.Play, group)
+end
+
+--- The Shift-click line for a + button's tooltip: how many the bags can
+--- make, or a grey line when they can make none.
+function CraftPanel.ShiftClickLine(craftable)
+    if (craftable or 0) > 0 then
+        return L.Format("Shift-click to queue all %d your bags can make.", craftable)
+    end
+    return "|cff9a9a9a" .. L["Shift-click queues all you can make. Your bags have the materials for none right now."] .. "|r"
+end
+
+--- Shift-click on +: queue as many as the bags can make right now.
+--
+-- Sets the total rather than adding: 3 queued with room for 10 makes 10,
+-- and more than that queued already is left alone. Bags only, the same
+-- count as the Craft button, and the max on hand still stops it, as + does.
+-- With nothing to make, nothing is queued: the button shakes and chat says
+-- why.
+-- @return how many were asked for on top of what was queued
+function CraftPanel:QueueAll(line, button)
+    local craftable = ns.Profit:GetCraftableCount(line.recipeID) or 0
+    if craftable <= 0 then
+        CraftPanel.Shake(button)
+        ns.Print(L.Format("Your bags don't have the materials for any %s.", line.name or ""))
+        return 0
+    end
+
+    local _, entry = ns.Queue:Find(line.recipeID, true)
+    local current = entry and entry.quantity or 0
+    if craftable <= current then return 0 end
+
+    QueueMore(line, craftable - current)
+    return craftable - current
+end
+
+--- Shift-click on a Queue tab +: the same, for a queued craft.
+--
+-- A sub-craft's count comes from the crafts it serves, so it is left alone.
+-- The row there carries no limit figures, so they are read here, the way
+-- the craft pane reads them.
+function CraftPanel:QueueAllForEntry(entry, button)
+    if not entry or entry.isDependency then return 0 end
+
+    local recipe = ns.Recipes:GetAny(entry.recipeID)
+    local outputItemID = recipe and recipe.outputItemID
+    local line = {
+        recipeID = entry.recipeID,
+        name = (recipe and recipe.name) or tostring(entry.recipeID),
+        outputItemID = outputItemID,
+    }
+
+    if outputItemID and ns.Auctions and ns.Auctions.GetRoom then
+        local room, posted, onHand, _, limit = ns.Auctions:GetRoom(outputItemID)
+        line.stock = (posted or 0) + (onHand or 0)
+        line.postLimit = limit or 0
+        line.roomInCrafts = RoomInCrafts(room, recipe)
+    end
+
+    return self:QueueAll(line, button)
+end
+
 --- The row's Craft button: make this recipe's queued crafts now.
 --
 -- A real click, so the game accepts it, the same as Craft next. One click
@@ -686,9 +809,16 @@ local function CreateRow(row)
     -- Reads - [box] +, the way a number you nudge up and down usually looks.
     -- The box is how many are queued: + and - change it by one, or type the
     -- number you want.
+    -- Shift-click queues all the bags can make (a player asked, the owner
+    -- said build it, 2026-11-28).
     row.add = Widgets.CreateButton(row, "+", function()
-        if row.data and not CraftPanel.ClickMeantElsewhere() then QueueMore(row.data, 1) end
-    end, { width = STEP_WIDTH, height = 15, primary = true })
+        if not row.data or CraftPanel.ClickMeantElsewhere() then return end
+        if ShiftDown() then
+            CraftPanel:QueueAll(row.data, row.add)
+        else
+            QueueMore(row.data, 1)
+        end
+    end,{ width = STEP_WIDTH, height = 15, primary = true })
     row.add:SetPoint("TOPRIGHT", -8, -1)
 
     row.quantity = Widgets.CreateNumberBox(row, {
@@ -891,6 +1021,7 @@ local function UpdateRow(row, line)
                 line.stock or 0, line.name))
     else
         row.add.tooltipText = L.Format("Queue one more %s, or type how many in the box.", line.name)
+            .. "\n" .. CraftPanel.ShiftClickLine(line.craftable)
     end
 
     -- Greyed out with nothing of this recipe's own in the queue, so the
@@ -1033,6 +1164,8 @@ function CraftPanel.OutOfSight(pane, inOne, activeTab, docked)
     if Read(pane, "IsVisible") == false then return true end
     local alpha = tonumber(Read(pane, "GetEffectiveAlpha"))
     if alpha and alpha < 0.05 then return true end
+    -- Inside a window folded into its round button (2026-11-24).
+    if ns.Widgets and ns.Widgets.InFoldedWindow and ns.Widgets.InFoldedWindow(pane) then return true end
     if inOne then return activeTab ~= nil and activeTab ~= "crafting" end
     return docked == true
 end
@@ -1180,6 +1313,23 @@ function CraftPanel:Build()
     search:SetPoint("TOPLEFT", 14, ns.Collapse.CONTENT_TOP)
     search:SetSize(PANEL_WIDTH - 28, 22)
     self.search = search
+
+    -- "Upgrades Only:" beside the search, shown only while Equipment can
+    -- answer (UpdateUpgradesBox). The words are the profession window's box's.
+    local upgradesBox = Widgets.CreateCheckbox(body, L["Upgrades Only:"], function(checked)
+        ns.Config:Set("craftPaneUpgradesOnly", checked)
+        CraftPanel:Refresh()
+    end, ns.Config:Get("craftPaneUpgradesOnly") == true)
+    upgradesBox:SetPoint("LEFT", search, "RIGHT", 10, 0)
+    upgradesBox:HookScript("OnEnter", function(box)
+        GameTooltip:SetOwner(box, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Upgrades Only:"])
+        GameTooltip:AddLine(L["Shows only the gear you can make that beats what you wear now."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    upgradesBox:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    upgradesBox:Hide()
+    self.upgradesBox = upgradesBox
 
     local divider = Theme.CreateDivider(body)
     divider:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
@@ -1944,11 +2094,13 @@ function CraftPanel:BeginRefresh()
     end
 
     self.title:SetText(L["Craft queue"])
+    self:UpdateUpgradesBox()
 
     local opts = {
         search = self.search and self.search:GetText() or "",
         sortBy = self.sortBy,
         ignoreLimit = self:IgnoringLimit(),
+        upgradesOnly = self:UpgradesOnly(),
         method = PaneMethod(),
         methodRead = true,
     }
@@ -1959,6 +2111,27 @@ function CraftPanel:BeginRefresh()
     end
     opts.keepOrder = self.heldOrder
     return opts
+end
+
+--- Show the "Upgrades Only:" box only while Equipment can answer, and give
+--- the search box back the room when it goes. Moves nothing while unchanged.
+function CraftPanel:UpdateUpgradesBox()
+    local box, search = self.upgradesBox, self.search
+    if not (box and search) then return end
+
+    local show = self:UpgradesAvailable()
+    if box.shownFor == show then return end
+    box.shownFor = show
+
+    local full = PANEL_WIDTH - 28
+    if show then
+        local room = math.ceil(box:GetWidth() or 0) + 10
+        search:SetSize(math.max(80, full - room), 22)
+        box:Show()
+    else
+        box:Hide()
+        search:SetSize(full, 22)
+    end
 end
 
 --- Is the cursor on the pane? The order is held only then, so a row never
@@ -2017,6 +2190,8 @@ function CraftPanel:ApplyRows(rows, opts)
 
         self.empty:SetText(searching
             and L["Nothing here matches that."]
+            or opts and opts.upgradesOnly
+                and L["Nothing you can make here is an upgrade right now."]
             or (self.hiddenAtLimit or 0) > 0
                 and L["Every recipe here is at its Keep in stock limit.\n\nTick Ignore max on hand to see them."]
             or (self.hiddenIgnored or 0) > 0
@@ -2349,6 +2524,8 @@ local QUEUED_MAX_SHARE = 0.45
 --
 -- From the counts Inventory already saved for each character; nothing new is
 -- read. Only a hint: stock on another character is not in reach of the craft.
+-- Only characters this one can mail (the same realm and side): a Horde
+-- crafter was told its Alliance alt held the cloth (2026-11-27).
 -- @return name, count  (nil when no other character has any)
 function CraftPanel:AltHolder(itemID)
     local characters = ns.db and ns.db.characters
@@ -2356,9 +2533,11 @@ function CraftPanel:AltHolder(itemID)
 
     local selfKey = ns.Config:GetCharacterKey()
     local bestKey, bestCount = nil, 0
+    local who = ns.Characters
 
     for key, record in pairs(characters) do
-        if key ~= selfKey and type(record) == "table" then
+        if key ~= selfKey and type(record) == "table"
+            and not (who and who.InReach and not who:InReach(key)) then
             local count = 0
             if type(record.inventory) == "table" then count = count + (record.inventory[itemID] or 0) end
             if type(record.bank) == "table" then count = count + (record.bank[itemID] or 0) end
@@ -2719,6 +2898,8 @@ function CraftPanel:RefreshQueued()
 
     -- With "Only My Crafts:" ticked, only this character's crafts.
     local entries = wanted and (ns.Queue.Shown and ns.Queue:Shown() or ns.Queue:GetAll())
+    -- In the Queue tab's Sort By order (2026-11-26).
+    if entries and ns.Queue.Ordered then entries = ns.Queue:Ordered(entries) end
     if not entries or #entries == 0 then
         if self.queuedFrame then self.queuedFrame:Hide() end
         if container then self:LayOutInOne(false) end
@@ -2944,7 +3125,8 @@ function CraftPanel:Toggle()
     if self:IsShown() then
         local _, frameName = self:FindTradeSkillFrame()
 
-        local count = #self:GetRows({ sortBy = self.sortBy, ignoreLimit = self:IgnoringLimit() })
+        local count = #self:GetRows({ sortBy = self.sortBy, ignoreLimit = self:IgnoringLimit(),
+            upgradesOnly = self:UpgradesOnly() })
         ns.Print(frameName
             and L.Format("craft pane shown, docked to the profession window, %d recipe(s) listed.", count)
             or L.Format("craft pane shown (no profession window open), %d recipe(s) listed.", count))
@@ -2975,6 +3157,13 @@ end
 
 --- True unless "Open at Professions:" on the Queue page is unticked.
 function CraftPanel.OpensWithProfession()
+    -- "At A Profession:" Stay Closed (UI.WindowAt in UI/Main.lua), which
+    -- an unticked openAtProfessions still reads as.
+    local UI = ns.UI
+    if UI and UI.WindowAt then
+        local ok, choice = pcall(UI.WindowAt, "profession")
+        if ok and choice then return choice ~= "closed" end
+    end
     return ns.Config:Get("openAtProfessions") ~= false
 end
 
@@ -2987,6 +3176,9 @@ function CraftPanel:OnEnable()
         -- request, 2026-11-05): the pane waits for /bts pane.
         if not CraftPanel.OpensWithProfession() then return end
         CraftPanel:Attach()
+        -- With the one window off, Full Window or Round Button opens
+        -- Tradeskills' own window too (UI:ArrivedAt).
+        if ns.UI and ns.UI.ArrivedAt then pcall(ns.UI.ArrivedAt, ns.UI, "profession") end
 
         C_Timer.After(0.5, function()
             if ns.Crafting and ns.Crafting.isTradeSkillOpen then

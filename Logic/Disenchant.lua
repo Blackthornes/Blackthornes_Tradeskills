@@ -128,23 +128,22 @@ local RARE = {
                                      { NEXUS_CRYSTAL, 0.005, 1, 1 } } },
 }
 
--- Epic (purple) items.
+-- Epic (purple) items. Past item level 60 Classic's table says one or two
+-- Nexus Crystals; the owner wants one counted until a player's own
+-- disenchants average more (2026-11-29), and GetOutcomes hands over to
+-- those once there are LEARN_AFTER of them.
 local EPIC = {
     { upTo = 45, outcomes = { { SMALL_RADIANT, 1.0, 2, 4 } } },
     { upTo = 50, outcomes = { { LARGE_RADIANT, 1.0, 2, 4 } } },
     { upTo = 55, outcomes = { { SMALL_BRILLIANT, 1.0, 2, 4 } } },
     { upTo = 60, outcomes = { { NEXUS_CRYSTAL, 1.0, 1, 1 } } },
-    { upTo = math.huge, outcomes = { { NEXUS_CRYSTAL, 1.0, 1, 2 } } },
+    { upTo = math.huge, outcomes = { { NEXUS_CRYSTAL, 1.0, 1, 1 } } },
 }
 
--- The Enchanting skill needed, by item level. Roughly: the published figures
--- vary a little between sources.
-local SKILL = {
-    { upTo = 20, skill = 1 },   { upTo = 25, skill = 25 },  { upTo = 30, skill = 50 },
-    { upTo = 35, skill = 75 },  { upTo = 40, skill = 100 }, { upTo = 45, skill = 125 },
-    { upTo = 50, skill = 150 }, { upTo = 55, skill = 175 }, { upTo = 60, skill = 200 },
-    { upTo = math.huge, skill = 225 },
-}
+-- No skill table: on Forever any enchanter breaks any item, from Enchanting
+-- 1 (a player with Enchanting 4 saw only low level deals, 2026-11-24).
+-- Classic's 25 for item level 21 and up, and so on, does not hold here, so
+-- facts.skill stays nil and every check below reads nil as "any skill".
 
 -- Item classes that can be disenchanted.
 local CLASS_WEAPON, CLASS_ARMOR = 2, 4
@@ -613,7 +612,6 @@ function Disenchant:GetOutcomes(itemID)
         }
     end
 
-    facts.skill = Band(SKILL, level).skill
     facts.key = BandKey(facts, band)
     facts.source = "table"
     facts.casts = 0
@@ -659,6 +657,83 @@ function Disenchant:GetOutcomes(itemID)
 end
 
 --------------------------------------------------------------------------------
+-- At an Arcane Salvager
+--------------------------------------------------------------------------------
+
+-- An item's own Salvager results are shown once it has this many.
+Disenchant.SALVAGER_LEARN_AFTER = 5
+
+--- What one disenchant of this item gives at an Arcane Salvager, from your
+--- own Salvager disenchants only (Logic/DisenchantLog.lua, `salvagerLog`).
+--- Only the Disenchanting tab reads it: every price elsewhere stays on the
+--- plain chances.
+--
+-- The item's own results once it has SALVAGER_LEARN_AFTER, else its kind
+-- of item's once those reach LEARN_AFTER.
+--
+-- @return outcomes (nil when too few), facts
+--   facts.casts   how many the chances come from
+--   facts.byItem  true when they are this item's own
+--   facts.seen    the item's own record so far ({ casts, got }), or nil
+--   facts.need    how many more of this item before it shows, when too few
+--   nil, nil when the item cannot be disenchanted.
+function Disenchant:GetSalvagerOutcomes(itemID)
+    local _, plain = self:GetOutcomes(itemID)
+    if not plain or not plain.key then return nil, nil end
+
+    local log = ns.DisenchantLog
+    local own = log and log.GetSalvagerItem and log:GetSalvagerItem(itemID)
+    local band = log and log.GetSalvagerBand and log:GetSalvagerBand(plain.key)
+
+    local facts = { key = plain.key, seen = own, casts = 0 }
+
+    if own and (own.casts or 0) >= self.SALVAGER_LEARN_AFTER then
+        facts.casts, facts.byItem = own.casts, true
+        return Learned(own), facts
+    end
+
+    if band and (band.casts or 0) >= self.LEARN_AFTER then
+        facts.casts = band.casts
+        return Learned(band), facts
+    end
+
+    facts.casts = own and own.casts or 0
+    facts.need = self.SALVAGER_LEARN_AFTER - facts.casts
+    return nil, facts
+end
+
+--- GetValue at an Arcane Salvager: value, partial, breakdown; nil value
+--- when there are too few Salvager disenchants (breakdown still has facts).
+function Disenchant:GetSalvagerValue(itemID)
+    local outcomes, facts = self:GetSalvagerOutcomes(itemID)
+    if not outcomes then return nil, nil, facts and { outcomes = {}, facts = facts } or nil end
+    return self:ValueOf(outcomes, facts)
+end
+
+--- True when the Disenchanting tab's lists are priced by Salvager results:
+--- Price By: Salvager on the tab, with Keep Salvager Results Apart on.
+function Disenchant:PricedBySalvager()
+    local config = ns.Config
+    if not config or config:Get("disenchantPriceBy") ~= "salvager" then return false end
+    local log = ns.DisenchantLog
+    return log ~= nil and log.SalvagerApart ~= nil and log:SalvagerApart() == true
+end
+
+--- The value the Disenchanting lists use: the Salvager's when Price By is
+--- Salvager and the item has enough Salvager disenchants, else plain.
+-- @return value, partial, breakdown (always the plain one, for the item's
+--   facts and the detail's Plain view), plain ({ value, partial }, only
+--   when the value is the Salvager's)
+function Disenchant:ListValue(itemID)
+    local value, partial, breakdown = self:GetValue(itemID)
+    -- An item with no plain value stays out, as it always has.
+    if not value or not self:PricedBySalvager() then return value, partial, breakdown, nil end
+    local salvager, salvagerPartial = self:GetSalvagerValue(itemID)
+    if not salvager then return value, partial, breakdown, nil end
+    return salvager, salvagerPartial, breakdown, { value = value, partial = partial }
+end
+
+--------------------------------------------------------------------------------
 -- Value
 --------------------------------------------------------------------------------
 
@@ -667,8 +742,18 @@ end
 --- (2026-09-27: "based on DE mat's lowest posting value disregarding
 --- outliers"), since that is what the materials would sell for today.
 function Disenchant:GetMaterialPrice(itemID)
+    -- While GetAuctionRows walks every scanned item, each material is
+    -- priced once: the same few dusts, essences and shards were priced
+    -- again for every item, a third of the build.
+    local kept = self.materialPrices
+    if kept then
+        local known = kept[itemID]
+        if known ~= nil then return known or nil end
+    end
+
     local value = ns.Prices and ns.Prices:GetValue(itemID, "lowest")
-    if not value or value <= 0 then return nil end
+    if not value or value <= 0 then value = nil end
+    if kept then kept[itemID] = value or false end
     return value
 end
 
@@ -685,6 +770,12 @@ end
 function Disenchant:GetValue(itemID)
     local outcomes, facts = self:GetOutcomes(itemID)
     if not outcomes then return nil end
+    return self:ValueOf(outcomes, facts)
+end
+
+--- GetValue's sum for any list of outcomes (the plain ones, or the
+--- Salvager's).
+function Disenchant:ValueOf(outcomes, facts)
 
     -- Each disenchant gives one outcome, never the likely one plus extras
     -- (a player's math, 2026-11-19: Burnside Rifle showed 1.5 essence at
@@ -951,7 +1042,7 @@ function Disenchant:GetBagRows(opts)
 
     for itemID, count in pairs(counts) do
         if wanted[itemID] then
-            local value, partial, breakdown = self:GetValue(itemID)
+            local value, partial, breakdown, plain = self:ListValue(itemID)
 
             local vendor = Util.GetVendorSellPrice(itemID)
             local bound = Util.IsBoundOnPickup(itemID) == true
@@ -986,6 +1077,14 @@ function Disenchant:GetBagRows(opts)
                 beatsSale = Beats(value, sells),
                 link = link,
             }
+            -- Priced by the Salvager: the plain figures stay for the
+            -- detail's Plain view.
+            if plain then
+                row.bySalvager = true
+                row.plain = { value = plain.value, partial = plain.partial,
+                    gain = sells and (plain.value - sells) or plain.value,
+                    beatsSale = Beats(plain.value, sells) }
+            end
 
             -- Bought on the auction house to disenchant: no more than carried.
             local buys = ns.DisenchantBuys
@@ -1100,10 +1199,11 @@ end
 
 Disenchant._BuyPrice = BuyPrice
 
---- Can your best enchanter break this? nil when no character has Enchanting.
-local function CanDisenchant(skill, needs)
+--- Can one of your characters break this? On Forever any Enchanting skill
+--- breaks any item. nil when no character has Enchanting.
+local function CanDisenchant(skill)
     if skill == nil then return nil end
-    return needs == nil or skill >= needs
+    return true
 end
 
 --- Every disenchantable item someone else has on the auction house, with
@@ -1159,7 +1259,7 @@ function Disenchant:AuctionRow(itemID, record, ctx)
     end
     if not disenchantable then return nil end
 
-    local value, partial, breakdown = self:GetValue(itemID)
+    local value, partial, breakdown, plain = self:ListValue(itemID)
     if not value then return nil end
 
     local facts = breakdown.facts or {}
@@ -1180,14 +1280,23 @@ function Disenchant:AuctionRow(itemID, record, ctx)
         gain = gain,
         margin = gain / buy,
         beatsSale = gain > 0,
-        needs = facts.skill,
         enchanter = ctx.enchanter,
         enchanterSkill = ctx.skill,
         -- nil when no character has Enchanting at all.
-        canDisenchant = CanDisenchant(ctx.skill, facts.skill),
+        canDisenchant = CanDisenchant(ctx.skill),
         age = ns.Prices:GetAge(itemID),
         stale = ns.Prices:IsStale(itemID),
     }
+
+    -- Priced by the Salvager: the plain figures stay for the detail's
+    -- Plain view.
+    if plain then
+        row.bySalvager = true
+        local plainNet = math.floor(plain.value * (1 - ctx.cut) + 0.5)
+        local plainGain = plainNet - buy
+        row.plain = { value = plain.value, partial = plain.partial, net = plainNet,
+            gain = plainGain, margin = plainGain / buy, beatsSale = plainGain > 0 }
+    end
 
     local clears = gain > 0 and gain >= ctx.minProfit and row.margin >= ctx.minMargin
 
@@ -1217,28 +1326,55 @@ end
 --   are read while the auction house is open), and each item's place
 --   ([itemID] = "row", "hidden" or "pending"), for PatchAuctionRows
 function Disenchant:GetAuctionRows(opts)
+    local steps = self:BeginAuctionRows(opts)
+    for _, itemID in ipairs(steps.items) do
+        self:AuctionRowStep(steps, itemID)
+    end
+    return self:FinishAuctionRows(steps)
+end
+
+--- GetAuctionRows in steps, so a list can build over frames (the tab does,
+--- when picked): BeginAuctionRows, AuctionRowStep for each of steps.items
+--- in any order, then FinishAuctionRows for what GetAuctionRows returns.
+--- A price that moves between steps is the caller's to notice
+--- (Prices.changes) and mend (PatchAuctionRows, or a fresh build).
+function Disenchant:BeginAuctionRows(opts)
     -- Counted for /bts readysell, which says how often this ran.
     self.rowBuilds = (self.rowBuilds or 0) + 1
 
-    local rows, hidden, pending, places = {}, 0, 0, {}
     local prices = ns.Prices and ns.Prices:GetTable() or {}
-    local ctx = self:AuctionContext(opts)
+    local items = {}
+    for itemID in pairs(prices) do items[#items + 1] = itemID end
 
-    for itemID, record in pairs(prices) do
-        local place, row = self:AuctionRow(itemID, record, ctx)
-        places[itemID] = place
-        if place == "row" then
-            rows[#rows + 1] = row
-        elseif place == "hidden" then
-            hidden = hidden + 1
-        elseif place == "pending" then
-            pending = pending + 1
-        end
+    return {
+        items = items, prices = prices, ctx = self:AuctionContext(opts),
+        rows = {}, hidden = 0, pending = 0, places = {},
+        -- Nothing prices an item while a step runs, so a material's price
+        -- is kept for the build (GetMaterialPrice) and let go after each
+        -- step, even when a row raises.
+        materialPrices = {},
+    }
+end
+
+function Disenchant:AuctionRowStep(steps, itemID)
+    self.materialPrices = steps.materialPrices
+    local ok, place, row = pcall(self.AuctionRow, self, itemID, steps.prices[itemID], steps.ctx)
+    self.materialPrices = nil
+    if not ok then error(place, 0) end
+
+    steps.places[itemID] = place
+    if place == "row" then
+        steps.rows[#steps.rows + 1] = row
+    elseif place == "hidden" then
+        steps.hidden = steps.hidden + 1
+    elseif place == "pending" then
+        steps.pending = steps.pending + 1
     end
+end
 
-    table.sort(rows, BestFirst)
-
-    return rows, hidden, pending, places
+function Disenchant:FinishAuctionRows(steps)
+    table.sort(steps.rows, BestFirst)
+    return steps.rows, steps.hidden, steps.pending, steps.places
 end
 
 --- Redo the rows of a few items in a list GetAuctionRows built, in place:
@@ -1291,10 +1427,9 @@ function Disenchant:AnnounceDeals()
     local ok, all = pcall(self.GetAuctionRows, self, { profitableOnly = true })
     if not ok or type(all) ~= "table" then return 0 end
 
-    -- Only deals one of your characters can break at their Enchanting skill
-    -- today. The tab still lists the rest, marked; the message is what says
-    -- "go and buy", so it leaves them out. With no enchanter known at all,
-    -- canDisenchant is nil and every deal counts, as before.
+    -- Only deals one of your characters can break. On Forever any enchanter
+    -- breaks any item, so this leaves out nothing today. With no enchanter
+    -- known at all, canDisenchant is nil and every deal counts, as before.
     local rows = {}
     for _, row in ipairs(all) do
         if row.canDisenchant ~= false then rows[#rows + 1] = row end
@@ -1345,10 +1480,9 @@ local function Report(input)
     local value, partial, breakdown = Disenchant:GetValue(itemID)
     local facts = breakdown and breakdown.facts or {}
 
-    ns.Print(L.Format(facts.isWeapon and L["%s: item level %d, %s weapon, needs Enchanting about %d"]
-            or L["%s: item level %d, %s armor, needs Enchanting about %d"],
-        Util.GetItemLabel(itemID), facts.itemLevel or 0, QUALITY_WORDS[facts.qualityName] or facts.qualityName or "?",
-        facts.skill or 0))
+    ns.Print(L.Format(facts.isWeapon and L["%s: item level %d, %s weapon"]
+            or L["%s: item level %d, %s armor"],
+        Util.GetItemLabel(itemID), facts.itemLevel or 0, QUALITY_WORDS[facts.qualityName] or facts.qualityName or "?"))
 
     if facts.source == "yours" then
         ns.Print(L.Format("  from %s", Disenchant:YoursPhrase(facts)))

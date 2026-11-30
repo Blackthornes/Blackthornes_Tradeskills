@@ -197,6 +197,17 @@ the players' reports in `FOREVER_SKILLS`, then Classic's book.
 Keep these stable as well; if one changes, change Equipment's
 `Logic/Crafting.lua` in the same breath.
 
+Auction house upgrades (the owner said build it from a mockup, 2026-11-26):
+Equipment's Find Upgrades lists gear on the auction house from the scans
+this addon already made, never a scan of its own. It reads, inside a pcall
+and read only, `ns.Prices:OnSale()` (`Data/Prices.lua`): `{ [itemID] = {
+price, count, seen, rolls } }` for items seen listed within
+`staleAfterSeconds`, and `GetLastScan()`'s time. `rolls` holds random
+suffixes with a link of their own (`Prices.SuffixLink`). It also listens
+through `Prices:WatchScans(fn)` to read again after a scan. Keep both
+stable; if one changes, change Equipment's `Logic/AuctionGear.lua`.
+Tested in `tools/test_onsale.lua`.
+
 Equipment's **Queue it** button (a player asked on Discord, the owner agreeing
 2026-10-10; on crafted rows in Where to get upgrades and the Upgrade
 quest's Crafted tab) calls, inside a pcall, through its
@@ -349,6 +360,12 @@ Butler's gold top-ups).
 The playing character's bags are live (`Inventory:GetBagCounts`), the rest
 the saved snapshots (`inventory`, `bank`, `mail` on its record). Keep it
 stable too; Butler's `Logic/Everyone.lua` reads it.
+Since 2026-11-26 (Butler's search that knows words) each entry also has
+`auctions`, a fresh `{ [itemID] = count }` of what the character has up at
+this realm's auction houses (`Auctions:GetListings`, listings not yet
+ended), and `auctionsAt`, when that was last read (nil when never).
+Butler counts them as "on auction" in All Characters. Tested in
+`tools/test_butler.lua`.
 
 Mail running out (the owner said build it from a mockup, 2026-11-09, for
 Butler's "Mail Running Out"): each inbox read (`Mail:Read`) saves
@@ -390,7 +407,9 @@ _G.BlackthornesTS.Butler:FromBank()             -- { [itemID] = count }, or nil;
 `FillMail` fills the Send Mail page through `QueueMail:Fill` for one of
 the player's characters (`name` as Advise gave it, resolved with
 `QueueMail:FindCharacter` and `MailName`; `items` a list of `{ itemID,
-count }`, subject "From Blackthornes Butler"; `money`, optional copper,
+count, link }`, where a link (since 2026-11-28) sends only that version
+of the item, through `QueueMail.OnlyLink`, the same as Butler's
+MailFill; subject "From Blackthornes Butler"; `money`, optional copper,
 goes in the gold boxes through `QueueMail.PutMoney`, gold alone being a
 mail of its own, never with COD ticked and never more than the purse less
 postage); the player presses Send and
@@ -627,6 +646,23 @@ under the window stays hidden (`WishlistCard.ButlerShows`), so an older
 Butler leaves the card showing. Tested in `tools/test_wishlist.lua`. Keep
 it stable; Butler's `Logic/Wishlist.lua` reads it.
 
+Butler's Set Up Butler card (the owner said build it, 2026-11-26, from
+a mockup) reads and types the disenchanter on the Mail page, inside a
+pcall:
+
+```lua
+_G.BlackthornesTS.Butler:Disenchanter()        -- the typed name, trimmed, or nil
+_G.BlackthornesTS.Butler:SetDisenchanter(name) -- true, or false
+```
+
+`Disenchanter` is only what is typed in the box (`disenchanterName`),
+never the one "Pick One for Me:" picks; the card shows only while the box
+is empty. `SetDisenchanter` writes the box as the Mail page does and
+redraws the mail panel; nil or "" empties it; the character playing
+(`QueueMail:IsPlayingName`) is refused and nothing is written. Tested in
+`tools/test_butlerdisenchanter.lua`. Keep both stable; Butler's
+`UI/QuickSetup.lua` calls them.
+
 Butler's "Craft When It Pays More" (a player asked, the owner said build
 it, 2026-10-19; off unless ticked in Butler) asks, only while it is on,
 inside a pcall:
@@ -650,6 +686,58 @@ lookup. Tested in `tools/test_butlercraft.lua`. Keep both stable; Butler's
 `Logic/Sisters.lua` reads them.
 
 
+### Who can make it (Butler's restock list, 2026-11-26)
+
+`Butler:MakersOf(itemID)` answers Butler's restock list: the recipe on
+this account that makes the item and is known by the most characters,
+`{ recipeID, name, per, makers = { { key, name, short, playing } } }`, or
+nil. Linked characters (another account) and dropped professions are left
+out. Read only, inside a pcall, never raises. Butler shows "NAME can make
+them." and a Queue button that calls `QueueCraft`. Tested in
+`tools/test_butlercraft.lua`.
+
+## Mats and recipes to alts (2026-11-27)
+
+A player asked, the owner said build it (2026-11-27, from a mockup whose
+words he approved). Two Butler boxes, both off unless ticked in Butler,
+read two calls here (`Logic/Butler.lua`, worked out in
+`Logic/AltLevelUp.lua`):
+
+- `Butler:AltLevelUp()` for "Send Level Up Materials to Alts:":
+  `{ [itemID] = { to, count, profession } }`. For each alt the one playing
+  can mail (`Characters:CanMail`, never itself, never `linkedFrom`, each
+  once by `Characters:Same`; nobody with no GUID for the one playing), each
+  profession under 300 gets a Road to 300 (`RoadPlan:Plan`) from only the
+  recipes it knows (`RoadPlan:KnownCandidates`, `RoadPlan.LineFor`, no
+  places to learn, no cooldown crafts). What the steps still want less its
+  bags, bank, mail and `QueueMail:InFlight` is the count; an item two alts
+  need goes to the one needing most. Kept by a key (the alts' saved
+  times, sent mail, scans, Pick By, skips, the queue), priced
+  `AltLevelUp.BUDGET` recipes a frame; nil while the first answer is
+  worked out, then `_G.BlackthornesButler.Verdicts:Changed()` (pcall)
+  when a new answer differs.
+- `Butler:RecipeFor(itemID)` for "Mail Recipes to Who Can Learn Them:":
+  `{ to, profession, skill, has, now }` for a recipe item nobody on the
+  account knows, that the one playing can't learn now, and that the alt
+  doesn't already hold; the alt is `AltLevelUp:CanLearn`'s first (can
+  learn now first, then higher skill).
+- The recipe tooltip's "Can Learn:" line (`RecipeBook:CanLearnText`):
+  "%s (%s %d)" or "%s at %s %d (has %d)", with the recipe lines.
+- The Sell list holds the alt's count (`SisterKeeps.AltHold`) while
+  Butler's `Verdicts:AltLevelUpOn()` or `AltRecipesOn()` says so, the
+  rest still sells; held whether or not "Keep What Other Addons Need" is
+  ticked, as Butler's own lists are.
+
+Both calls take an optional `leaveOut` (`{ [key] = true }`, since
+2026-11-27): the alts the player unticked under Butler's "Characters That
+Get Them:" (`Verdicts:AltsLeftOut()`, which the Sell list reads too). The
+roads are kept per alt and profession, so leaving one out only picks the
+next alt again. `Butler:Holdings()` entries carry `professions` (`{ { name,
+skill } }`) for that list's rows.
+
+Nothing new is saved. Tested in `tools/test_altlevelup.lua`,
+`tools/test_recipebook.lua` and `tools/test_sisterkeeps.lua`.
+
 ## Butler Says Wait on the auction house drawer
 
 The owner said build it from a mockup (2026-11-14). Butler folds an item
@@ -668,3 +756,8 @@ unless unticked, never rename it), "Waiting: N" and Sell All Waiting sit in
 a strip under the summary, shown only while something waits. Without
 Butler nothing waits. Tested in `tools/test_butlerwait.lua`. If Butler
 changes those calls, change `Logic/SisterKeeps.lua` too.
+
+Butler also reads `_G.BlackthornesTS.Prices.changes` (with rawget, no
+call) and judges again when it moves, so its Wait prices follow a new
+scan (Butler's `Verdicts:PricesMoved`, 2026-11-25). Keep `Prices.changes`
+a number that grows with every price written; never rename it.

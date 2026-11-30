@@ -23,6 +23,204 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.54.2
+
+Fixes and changes:
+- The 7 Day and 14 Day price graphs show a craft's daily prices from before you learned it.
+
+## 1.54.1
+
+Fixes and changes:
+- Closing the Show the Way arrow with the red X also takes off the gold map marker.
+- Taking Tradeskills' waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good. TomTom clearing it when you arrive ends it too.
+- A newer Blackthornes arrow puts this one away for good once it has shown.
+- The Vendor Price For buttons in Settings read Common, Uncommon, Rare and Epic in their colors and no longer overlap the next column.
+- After Updates: in Settings fits inside its column.
+
+## 1.54.0
+
+- The Disenchanting tab has a Price By: bar. Pick Salvager to price and sort the lists by your Salvager results. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.
+
+Fixes and changes:
+- The price graph fills its 7 and 14 day views for items you don't craft.
+- Turning Mail Report off now also stops the "Mail collected" line in chat.
+
+## 1.53.0
+
+- The Sell list checks prices ahead, so your first click on a row lists it. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:.
+- New List At: setting picks the price the Sell list uses. To change it: 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price.
+- Items you keep on a character now count for that character's crafts, in the bank too.
+- Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.
+
+Fixes and changes:
+- A listing the game asks you to confirm a second time now goes up when you click List.
+- Sell list rows show the item's name, never its number.
+
+## 1.52.0
+
+- Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.
+
+Fixes and changes:
+- Road to 300 Alchemy no longer sends you to a trainer for Troll's Blood Elixir or Elixir of Fortitude.
+- The Undercity trainer pins sit inside Undercity.
+- The Lists window opens in front of the Tradeskills window.
+
+## 1.51.0
+
+- The Snipe tab is faster. It shows your last scan's deals first and tells you how far along it is.
+- Vendor Price For lets you choose which item colors count a vendor price on the Sell list.
+- Shift-click List lists one row anyway, and Shift-click + queues all your bags can make.
+- A Lists button opens your shopping lists away from the auction house.
+- Crafts with a wait, like Mooncloth, count once per wait on the Profit tab.
+
+Fixes and changes:
+- The buy box on a shopping list item follows that item's own Most I'll Pay.
+- The craft queue, its materials list and mail show only crafts from your realm and side.
+- Fill Mail for Butler takes the version of an item it names, not the version you keep.
+- Keep on This Character holds what is in the bank too.
+- Tidy Up on Price History keeps a reading's place when it leaves out old ones.
+- A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- The vendor window sits under the stack split pop-up and other buy pop-ups.
+
+## 1.50.1
+
+Fixes and changes:
+- My Crafts, All Recipes and Recipes to Learn keep the same profession pick when you switch between them.
+
+## 1.50.0
+
+- Recipe tooltips show which of your other characters can learn the recipe.
+- Butler can mail your alts the materials for their Road to 300. It is off unless ticked.
+- Butler can mail a recipe to the alt who can learn it. It is off unless ticked.
+- You can leave an alt out of both.
+
+Fixes and changes:
+- Buy materials at a vendor buys only for the character you are playing.
+
+## 1.49.3
+
+Fixes and changes:
+- Materials on your other characters only count when that character is on the same realm and faction.
+- Price History on the Sell list opens the exact item you picked, including its suffix.
+
+## 1.49.2
+
+Fixes and changes:
+- Favors and writs no longer say to make an item by transmute or another craft with a cooldown.
+
+## 1.49.1
+
+- The Sell list shows your other copies of an item when one copy is soulbound.
+
+## 1.49.0
+
+- The Profit tab shows a 7 Days price line, a sell-speed bar and three cards. Click any profit to see how it adds up.
+- Road to 300 has Stop At buttons, Fewest Materials, No Auction House and Skip on each step.
+- The Queue has Sort By chips and an optional chime when it is done.
+- My Auctions lists today's sales under Sold Today.
+- Pick how Tradeskills opens at the auction house, a profession and the mailbox.
+- New Font, Colors and Fold Gem choices on the All Addons page.
+
+Fixes and changes:
+- The game no longer stutters while a quick scan is read.
+- The Prices, Disenchanting, Level Up and Profit tabs open without a stall.
+- Opening Settings no longer freezes the game.
+- The save is smaller.
+- Road to 300 skips recipes before their skill and cooldown crafts such as transmutes.
+- The Recipes to Learn pane shows every material, costliest first.
+- A new copy of gear sells while the equipment set's own copy is worn.
+- The minimap button stays where a button drawer puts it.
+- Shift tooltip lines sit at the bottom of the tooltip.
+
+## 1.48.0
+
+- Vendor prices count the Bartering perk.
+- The item tooltip shows what an item costs to make now, above Profit Now.
+- Stock you bought is costed at what you paid and shows under Flipped.
+- Lucky disenchants at an Arcane Salvager say so again, with the sound.
+
+Fixes and changes:
+- Various other bug fixes for Tradeskills.
+
+## 1.47.2
+
+Fixes and changes:
+- Snipe and Disenchant Quick Buy buy the item when you press Buy.
+- The Salvager tab shows the cut and profit from your Salvager value.
+- Various other bug fixes for Tradeskills.
+
+## 1.47.1
+
+Fixes and changes:
+- Plain Disenchant Results in Settings lets you move your old disenchants to your Salvager results, or clear them.
+
+## 1.47.0
+
+- Profit Now on the item tooltip uses what one costs to make today, and shows for any item a recipe makes.
+- Hovering a craft's profit in the Craft queue shows the profit for one craft.
+
+## 1.46.2
+
+Fixes and changes:
+- Lowest Posting on the item tooltip shows the cheapest listing.
+
+## 1.46.1
+
+Fixes and changes:
+- The guide arrow is now a slim bar that takes less room.
+
+## 1.46.0
+
+- The Stats page lists suffixes under each item.
+
+Fixes and changes:
+- Quick scan reads big auction houses much faster.
+- Road to 300 and Learn Next leave out recipes for a specialty you do not have.
+- Road to 300 leaves out cooldown crafts such as Mooncloth.
+- The sell drawer hover shows the suffix name, and suffix graphs show the scans they have.
+- Various bug fixes.
+
+## 1.45.0
+
+- Buy One buys the next listing as soon as you click it again.
+- The Sales tab keeps 60 days of sales, up to 2,000.
+
+Fixes and changes:
+- Various bug fixes.
+
+## 1.44.0
+
+- The Craft queue has an Upgrades Only box that lists only crafts that make an upgrade for you.
+- Your Way There is now a small see-through box with only your current step and a dial that points the way.
+
+Fixes and changes:
+- The Salvager notice goes away when the Boosted Disenchanting buff ends.
+- Scroll bars move the way you drag them.
+
+## 1.43.0
+
+- Buy One on the Disenchanting tab buys the cheapest listing on each click, with no pop-up. You can bind a key to it.
+- Each random suffix on the Prices tab has its own My Price, and item cards and Sales show the suffix name.
+- The Sell list keeps its order while the auction house is open.
+- Disenchants at an Arcane Salvager are kept in their own record from the start. The addon spots the Salvager by its buff.
+
+Fixes and changes:
+- Any enchanter can disenchant any item.
+- Value on Tooltips set to Off hides the Disenchant Value line too.
+- The Disenchanting and Deals tabs update when you search the auction house yourself.
+- The Prices graph stays readable in a short window, and Side by Side no longer covers the value lines.
+
+## 1.42.0
+
+- The All Addons page in Settings has a Set Default button. Click Confirm and this addon's settings go back to how they started.
+
+## 1.41.2
+
+Fixes and changes:
+- Light Leather and other gathered goods list at the auction price.
+- Buy Sets and Merchant's Favor no longer stick on "auction house is busy".
+- Buy For on Disenchanting moves to the next price after you buy.
+
 ## 1.41.1
 
 - Road to 300 names the city for Undercity, Thunder Bluff and Darnassus trainers.

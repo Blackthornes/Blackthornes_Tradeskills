@@ -212,6 +212,22 @@ that basis. They have since been restored.
 The realm's auction house was independently found to be broken (see below),
 which may account for every posting failure observed. Retest once it recovers.
 
+## A listing can need a second call (found 2026-11-29)
+
+`C_AuctionHouse.PostItem` and `PostCommodity` return `needsConfirmation`
+(the game's own API notes). On `true` nothing is listed: the game fires
+`AUCTION_HOUSE_POST_WARNING` and waits for `ConfirmPostItem` or
+`ConfirmPostCommodity` with the same arguments. Its Sell tab shows a pop-up
+and sends the confirm from its own saved copy of the post, which is empty
+for a listing an addon sent. So a listing from here that drew the warning
+never went up: chat said "listing 1x ...", then "did not appear in your
+auctions", and once a session "Interface action failed because of an AddOn"
+(most likely the game's pop-up, opened inside our call). A player reported
+it on a book page that sold fine from the game's Sell tab.
+`Posting:Post` now sends the confirm inside the same click
+(`Posting.ConfirmWithGame`); `tools/test_postneedsyes.lua` covers it. What
+draws the warning is not known, and it has not been seen in game by us.
+
 ## Realm-side: manual posting can fail
 
 Blizzard's own Sell tab intermittently fails with **"Internal auction error"**
@@ -497,6 +513,18 @@ knows, the event that answers says what it is (and is kept with
 needing the player's own click, so a clicked buy is planned from the
 listings and the next click asks. Not yet seen in game.
 
+**A stack's price is never asked again on a timer (2026-11-28).** After a
+click priced a stack, the keep-fresh timer still called
+`StartCommoditiesPurchase` again. With the click rule above Forever never
+answers that, so the button waited 10 seconds and the buy was dropped. Now,
+while `ASK_OUTSIDE_CLICK` is false, the price is marked run out once
+`GetQuoteDurationRemaining` reaches 0 and the next click asks again.
+`GetQuoteDurationRemaining` itself is not yet seen in game; without it the
+price is taken to hold `READY_KEEP` seconds. A browse search can answer in
+parts (`HasFullBrowseResults` false, the rest on
+`AUCTION_HOUSE_BROWSE_RESULTS_ADDED`); Snipe now waits `PART_WAIT` for the
+rest. How often Forever splits an answer is not measured.
+
 ## Bank slot events fire with the bank shut
 
 `PLAYERBANKSLOTS_CHANGED` and `PLAYERREAGENTBANKSLOTS_CHANGED` arrive on
@@ -579,3 +607,41 @@ Read from saved links and saved suffix prices, not from a probe.
   (`Prices:LearnSuffix`) or by the name's tail (`Prices:LearnKeyName`).
 - Still unverified: that `C_AuctionHouse.GetItemKeyInfo(key).itemName`
   carries the suffix, and that it answers with the auction house shut.
+
+## Arcane Salvager (2026-11-24)
+
+- Item 279985, placed with spell 1263056 (needs Enchanting 140 and a
+  campfire). The game does not publish how much more it gives.
+- Seen in game 2026-11-24: standing near one gives the buff "Boosted
+  Disenchanting" (spell 1283701); a campfire gives "Campfire Nearby"
+  (1283391). Placing it did not fire spell 1263056 as the player's
+  UNIT_SPELLCAST_SUCCEEDED; the buff is what Salvager mode reads now.
+
+## Crafting specialties (2026-11-25)
+
+- Road to 300 and Learn Next read the character's specialty by Classic's
+  spell numbers (Armorsmith 9788, Weaponsmith 9787, Master Swordsmith
+  17039, Hammersmith 17040, Axesmith 17041, Dragonscale 10656, Elemental
+  10658, Tribal 10660, Gnomish 20219, Goblin 20222) through
+  `IsPlayerSpell`, `IsSpellKnown` and `C_SpellBook.IsSpellKnown`, then by
+  name through `C_Spell.GetSpellInfo`.
+- Which recipes need one: a recipe item's tooltip ("Requires Armorsmith",
+  `ITEM_REQ_SKILL`) and a trainer line's `GetTrainerServiceAbilityReq`
+  (ability name first, then whether it is met).
+- The probe's "specialties" line shows each name in the client and
+  whether the character has it. Still to see: that Forever keeps these
+  spell numbers and that its trainers list the specialty as an ability
+  requirement.
+
+## The stack split pop-up's layer (2026-11-28)
+
+- Not read from the client yet. Blizzard's own UI files for retail and
+  Classic both build `StackSplitFrame` at strata `HIGH`, toplevel, and
+  leave `MerchantFrame` at the default, `MEDIUM`. Forever runs a retail
+  engine, so it most likely matches.
+- So the one window, `HIGH` and toplevel too, covered the pop-up whenever
+  it was raised last. Docked at the vendor it now takes the vendor
+  window's layer (read in a pcall; `MEDIUM` when that fails or is not under
+  `HIGH`). See "Vendor pop-ups on top" in Docs/claude-notes.md.
+- To check in game at a vendor: `/dump StackSplitFrame:GetFrameStrata()`
+  and `/dump MerchantFrame:GetFrameStrata()`.
