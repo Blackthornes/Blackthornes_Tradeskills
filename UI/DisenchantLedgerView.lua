@@ -17,7 +17,7 @@ local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
 
-local View = ns.NewModule("DisenchantLedgerView")
+local LedgerView = ns.NewModule("DisenchantLedgerView")
 
 local ROW_HEIGHT = 26
 local BUY_ROW_HEIGHT = 30
@@ -27,7 +27,7 @@ local GAP = 6
 local DAY = 86400
 
 --- Right to left, as the cells are laid out.
-View.COLUMNS = {
+LedgerView.COLUMNS = {
     { key = "profit", label = L["PROFIT"], width = 66, money = true },
     { key = "got",    label = L["GOT"],    width = 66, money = true },
     { key = "spent",  label = L["SPENT"],  width = 66, money = true },
@@ -35,14 +35,14 @@ View.COLUMNS = {
     { key = "bought", label = L["BOUGHT"], width = 50 },
 }
 
-View.BUY_COLUMNS = {
+LedgerView.BUY_COLUMNS = {
     { key = "profit", label = L["PROFIT"], width = 56, money = true },
     { key = "gave",   label = L["GAVE"],   width = 72, money = true },
     { key = "paid",   label = L["PAID"],   width = 56, money = true },
 }
 
 local state = { period = "all", from = "all", rows = {}, totals = nil, selected = nil, seen = nil }
-View.state = state
+LedgerView.state = state
 
 local w = {}
 local awaitingItemData = false
@@ -67,7 +67,7 @@ local function NameOf(id)
     if type(label) ~= "string" then return tostring(id) end
     return label:match("%[(.-)%]") or label
 end
-View.NameOf = NameOf
+LedgerView.NameOf = NameOf
 
 local function ColorName(label, id)
     local r, g, b = Util.GetItemQualityColor(id)
@@ -80,7 +80,7 @@ local function ColorName(label, id)
 end
 
 --- "Snipe", "Buy One", "Search", or nothing for a mark set by hand.
-function View.FromText(from)
+function LedgerView.FromText(from)
     if from == "snipe" then return L["Snipe"] end
     if from == "quick" then return L["Buy One"] end
     if from == "search" then return L["Search"] end
@@ -88,7 +88,7 @@ function View.FromText(from)
 end
 
 --- "1h ago", "yesterday", "2d ago".
-function View.WhenText(at, now)
+function LedgerView.WhenText(at, now)
     now = now or time()
     local age = math.max(0, now - (at or now))
     if age >= DAY and age < 2 * DAY then return L["yesterday"] end
@@ -96,7 +96,7 @@ function View.WhenText(at, now)
 end
 
 --- "98 Strange Dust, 31 Lesser Magic Essence", most first.
-function View.GaveText(got)
+function LedgerView.GaveText(got)
     local parts = {}
     for materialID, count in pairs(type(got) == "table" and got or {}) do
         parts[#parts + 1] = { id = materialID, count = count }
@@ -135,13 +135,13 @@ local function CreateRow(row)
     row.icon:SetPoint("LEFT", 8, 0)
 
     row.cells = {}
-    for _, column in ipairs(View.COLUMNS) do
+    for _, column in ipairs(LedgerView.COLUMNS) do
         local justify = column.money and "RIGHT" or "CENTER"
         local cell = Theme.CreateLabel(row, "small", "text", justify)
         cell:SetWordWrap(true)
         row.cells[column.key] = cell
     end
-    local left = PlaceCells(row.cells, View.COLUMNS)
+    local left = PlaceCells(row.cells, LedgerView.COLUMNS)
 
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("LEFT", 32, 0)
@@ -199,12 +199,12 @@ end
 
 local function CreateBuyRow(row)
     row.cells = {}
-    for _, column in ipairs(View.BUY_COLUMNS) do
+    for _, column in ipairs(LedgerView.BUY_COLUMNS) do
         local cell = Theme.CreateLabel(row, "small", "text", "RIGHT")
         cell:SetWordWrap(true)
         row.cells[column.key] = cell
     end
-    local left = PlaceCells(row.cells, View.BUY_COLUMNS)
+    local left = PlaceCells(row.cells, LedgerView.BUY_COLUMNS)
 
     row.when = Theme.CreateLabel(row, "small", "text")
     row.when:SetPoint("TOPLEFT", 8, -3)
@@ -229,9 +229,9 @@ local function UpdateBuyRow(row, buy)
     local gone = broke == 0 and (tonumber(buy.left) or 0) > 0
     local soft = gone and "dim" or "text"
 
-    row.when:SetText(View.WhenText(buy.at))
+    row.when:SetText(LedgerView.WhenText(buy.at))
     row.when:SetTextColor(Theme.Unpack(soft))
-    row.from:SetText(View.FromText(buy.from))
+    row.from:SetText(LedgerView.FromText(buy.from))
 
     row.cells.paid:SetText(Money(buy.paid))
     row.cells.paid:SetTextColor(Theme.Unpack(soft))
@@ -262,7 +262,7 @@ local function ShowBuyTip(row, buy)
     local tr, tg, tb = Theme.Unpack("text")
     GameTooltip:AddDoubleLine(L.Format("Bought %d for", tonumber(buy.n) or 0), Money(buy.paid), dr, dg, db, tr, tg, tb)
     if (tonumber(buy.broke) or 0) > 0 then
-        GameTooltip:AddDoubleLine(L["Gave"], View.GaveText(buy.got), dr, dg, db, tr, tg, tb)
+        GameTooltip:AddDoubleLine(L["Gave"], LedgerView.GaveText(buy.got), dr, dg, db, tr, tg, tb)
         GameTooltip:AddDoubleLine(L["Got"], Money(tonumber(buy.worth) or 0), dr, dg, db, tr, tg, tb)
     end
     GameTooltip:Show()
@@ -314,7 +314,7 @@ local function BuildDetail(parent)
     divider:SetPoint("TOPLEFT", detail.profit.label, "BOTTOMLEFT", 0, -10)
     divider:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
 
-    if Widgets.FitColumns then Widgets.FitColumns(View.BUY_COLUMNS) end
+    if Widgets.FitColumns then Widgets.FitColumns(LedgerView.BUY_COLUMNS) end
     local headings = CreateFrame("Frame", nil, detail)
     headings:SetHeight(14)
     headings:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", -4, -6)
@@ -323,12 +323,12 @@ local function BuildDetail(parent)
     whenHeading:SetPoint("LEFT", 8, 0)
     whenHeading:SetText(L["WHEN"])
     headings.cells = {}
-    for _, column in ipairs(View.BUY_COLUMNS) do
+    for _, column in ipairs(LedgerView.BUY_COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", "dim", "RIGHT")
         cell:SetText(column.label)
         headings.cells[column.key] = cell
     end
-    PlaceCells(headings.cells, View.BUY_COLUMNS)
+    PlaceCells(headings.cells, LedgerView.BUY_COLUMNS)
 
     local buys = Widgets.CreateScrollList(detail, {
         rowHeight = BUY_ROW_HEIGHT,
@@ -382,7 +382,7 @@ local function UpdateDetail(row)
         end
     end
     detail.gave.value:SetText(row.broken > 0 and Money(row.got) or "-")
-    detail.gaveText:SetText(View.GaveText(got))
+    detail.gaveText:SetText(LedgerView.GaveText(got))
 
     if row.broken > 0 then
         detail.each.value:SetText(Money(math.floor(row.spent / row.broken + 0.5)))
@@ -420,7 +420,7 @@ end
 
 --- Lay the view out inside the tab's container, under `above` (the tab's
 --- page strip). Hidden until the view is picked.
-function View:Build(container, above)
+function LedgerView:Build(container, above)
     local panel = CreateFrame("Frame", nil, container)
     panel:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -6)
     panel:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
@@ -441,7 +441,7 @@ function View:Build(container, above)
         { text = L["All"], value = "all" },
     }, state.period, function(value)
         state.period = value or "all"
-        View:Refresh()
+        LedgerView:Refresh()
     end)
     period:SetPoint("LEFT", showLabel, "RIGHT", 6, 0)
     w.period = period
@@ -455,7 +455,7 @@ function View:Build(container, above)
         { text = L["Buy One"], value = "quick" },
     }, state.from, function(value)
         state.from = value or "all"
-        View:Refresh()
+        LedgerView:Refresh()
     end)
     from:SetPoint("LEFT", fromLabel, "RIGHT", 6, 0)
     w.from = from
@@ -529,7 +529,7 @@ function View:Build(container, above)
         spent = function(row) return row.spent end,
         got = function(row) return row.got end,
         profit = function(row) return row.profit end,
-    }, function() View:Draw() end)
+    }, function() LedgerView:Draw() end)
     if w.sorter then
         w.sorter:SetText({ "name" })
         w.sorter.key = "name"
@@ -582,28 +582,28 @@ function View:Build(container, above)
 
     -- Item names the client had not cached yet: one redraw for a burst.
     local queued = false
-    ns.RegisterEvent(ns.UI or View, "GET_ITEM_INFO_RECEIVED", function()
+    ns.RegisterEvent(ns.UI or LedgerView, "GET_ITEM_INFO_RECEIVED", function()
         if queued or not awaitingItemData or not panel:IsVisible() then return end
         queued = true
         C_Timer.After(0.3, function()
             queued = false
-            if panel:IsVisible() then View:Draw() end
+            if panel:IsVisible() then LedgerView:Draw() end
         end)
     end)
 
     panel:Hide()
 end
 
-function View:Show(shown)
+function LedgerView:Show(shown)
     if w.panel then w.panel:SetShown(shown and true or false) end
 end
 
-function View:IsShown()
+function LedgerView:IsShown()
     return w.panel ~= nil and w.panel:IsVisible() and true or false
 end
 
 --- Read the ledger again only when it changed or a pick did.
-function View:Refresh()
+function LedgerView:Refresh()
     if not w.panel then return 0 end
     local Ledger = ns.DisenchantLedger
     if not Ledger then return 0 end
@@ -611,7 +611,7 @@ function View:Refresh()
     return self:Draw()
 end
 
-function View:Draw()
+function LedgerView:Draw()
     if not w.panel then return 0 end
     awaitingItemData = false
     local rows, totals = state.rows or {}, state.totals
