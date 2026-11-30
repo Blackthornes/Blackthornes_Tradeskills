@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.54.2
+
+Fixes and changes:
+- The 7 Day and 14 Day price graphs show a craft's daily prices from before you learned it.
+
 ## 1.54.1
 
 Fixes and changes:
