@@ -862,8 +862,10 @@ end
 --- A chip that turns on and off, for a row that picks several things
 --- (Open Butler At: Vendors, Mailboxes, The Bank). Gold when on. It takes
 --- CreateCheckbox's calls too; set the chips side by side with
---- Widgets.PlaceChips.
-function Widgets.CreateToggleChip(parent, text, onToggle, initial)
+--- Widgets.PlaceChips. With `color` ({ r, g, b }, an item quality's) the
+--- chip is dark glass with its words in that color, a gold rim when on and
+--- faded when off: colored words were hard to read on gold (2026-11-30).
+function Widgets.CreateToggleChip(parent, text, onToggle, initial, color)
     local chip = CreateFrame("Button", nil, parent)
     chip:SetHeight(SWITCH_HEIGHT)
 
@@ -884,7 +886,17 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     local function Paint()
         local hover = chip.disabled and 0 or Motion:Value(chip, "hover")
         local fade = chip.disabled and 0.45 or 1
-        if chip.checked then
+        if color then
+            local on = chip.checked and 1 or 0.5
+            TintSlices(fill, Theme.Unpack("well", fade))
+            if chip.checked then
+                TintSlices(edge, Theme.Unpack("accentHi", fade))
+            else
+                local r, g, b = Motion.Mix("borderLit", "accent", hover)
+                TintSlices(edge, r, g, b, fade)
+            end
+            label:SetTextColor(color[1], color[2], color[3], fade * math.max(on, hover))
+        elseif chip.checked then
             TintSlices(fill, Theme.Unpack("accent", fade))
             TintSlices(edge, Theme.Unpack("accentHi", fade))
             label:SetTextColor(Theme.Unpack("ink", fade))
@@ -918,15 +930,27 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     return chip
 end
 
---- Set chips in a line from `x`, `y` on `parent`, `gap` apart.
-function Widgets.PlaceChips(parent, chips, x, y, gap)
-    local left = x or 0
+--- Set chips in a line from `x`, `y` on `parent`, `gap` apart. Given
+--- `room`, a chip that would reach past `x + room` starts a new line under
+--- the others (the Vendor Price For chips ran into the next column,
+--- 2026-11-30). Returns the right edge of the widest line and how many
+--- lines the chips took.
+function Widgets.PlaceChips(parent, chips, x, y, gap, room)
+    gap = gap or 6
+    local start, top = x or 0, y or 0
+    local left, widest, lines = start, start, 1
     for _, chip in ipairs(chips) do
+        local width = chip:GetWidth()
+        if room and left > start and left + width > start + room then
+            left, lines = start, lines + 1
+            top = top - chip:GetHeight() - 4
+        end
         chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y or 0)
-        left = left + chip:GetWidth() + (gap or 6)
+        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, top)
+        widest = math.max(widest, left + width)
+        left = left + width + gap
     end
-    return left - (gap or 6)
+    return widest, lines
 end
 
 -- How wide a pick bar may grow before it stays a drop-down.
