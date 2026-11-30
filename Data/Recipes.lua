@@ -446,7 +446,8 @@ function Recipes:AddNotes(entry, record)
     entry.seenAt = tonumber(record.seenAt) or tonumber(record.inventoryAt)
     if Notes then
         entry.levelShare = Notes.LevelShare(record)
-        entry.rested, entry.restedGuess = Notes.Rested(record, entry.isCurrent)
+        entry.rested, entry.restedGuess, entry.restCap = Notes.Rested(record, entry.isCurrent)
+        entry.wellRested = tonumber(record.wellRested)
         entry.played = Notes.Played(record, entry.isCurrent)
     end
 

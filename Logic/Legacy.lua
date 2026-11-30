@@ -32,6 +32,12 @@ local _, ns = ...
 
 local Legacy = ns.NewModule("Legacy")
 
+--- Tell the Characters tab's notes the ranks may have moved.
+local function NoteCharacter()
+    local notes = ns.CharacterNotes
+    if notes and type(notes.NoteSoon) == "function" then pcall(notes.NoteSoon, notes) end
+end
+
 -- Where the Legacy trees' nodes sit in the client's numbering. The Forever
 -- client's game tables put them in trees 1187 to 1189 (trait system 45):
 -- 110284 to 110319, and the later perks 113506 to 113513. Used to tell the
@@ -66,6 +72,9 @@ Legacy.PERKS = {
     masterChef = { spell = 1225457, node = 110289, name = "master chef" },
     workingOvertime = { spell = 1225451, node = 110290, name = "working overtime", per = 0.04 },
     performanceBonus = { spell = 1225456, node = 110292, name = "performance bonus", per = 0.05 },
+    -- Well Rested: rested XP builds 4% faster a rank and its cap grows 4% a
+    -- rank (the probe, 2026-11-10), so 150% of a level up to 180% at rank 5.
+    wellRested = { spell = 1225478, name = "well rested", per = 0.04 },
     bartering = { spell = 1225459, name = "bartering", per = 0.05, most = 0.10 },
 }
 
@@ -225,6 +234,7 @@ function Legacy:Search(done)
         if self.configID or index > #list then
             self.searching, self.searched = false, true
             self:Forget()
+            if self.configID then NoteCharacter() end
             self:CheckDiscount()
             if done then done() end
             return
@@ -392,6 +402,13 @@ function Legacy:FavorBonus()
     return self:Rank("performanceBonus") * self.PERKS.performanceBonus.per
 end
 
+--- Well Rested: the ranks spent, 0 to 5, or nil while the Legacy tree has
+--- not been found, so an unknown rank is never taken for none.
+function Legacy:WellRested()
+    if not self.configID then return nil end
+    return (self:Rank("wellRested"))
+end
+
 --- Bartering: how much less vendors charge, 0 to 0.1 (0 with no ranks
 --- spent or nothing read).
 function Legacy:VendorDiscount()
@@ -539,6 +556,7 @@ end
 
 function Legacy:Changed()
     self:Forget()
+    if self.configID then NoteCharacter() end
     self:CheckDiscount()
     if not self.configID and self.searched and not self.searching then
         self.searched = false
