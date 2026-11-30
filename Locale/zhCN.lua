@@ -421,6 +421,7 @@ L["watch Ready to sell for 15 seconds and say why items come and go"] = "观察�
 L["the auction house closed, so %s was not listed."] = "拍卖行关闭了，所以 %s 没有上架。"
 L["check whether the game lets this addon post and craft for you"] = "检查游戏是否允许这个插件替你上架和制造"
 L["%s cannot be auctioned"] = "%s 不能拍卖"
+L["Still listing the last one. Try again in a moment."] = "上一件还在上架。请稍后再试。"
 L["could not find that item in your bags"] = "在你的背包里找不到那件物品"
 L["you have none of that to list"] = "你没有那个可以上架"
 L["no price data for that item. Scan the auction house first"] = "那件物品没有价格数据。先扫描拍卖行"

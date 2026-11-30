@@ -425,6 +425,7 @@ L["watch Ready to sell for 15 seconds and say why items come and go"] = "сле�
 L["the auction house closed, so %s was not listed."] = "аукцион закрылся, поэтому %s не выставлен."
 L["check whether the game lets this addon post and craft for you"] = "проверяет, даёт ли игра этому аддону выставлять и создавать за тебя"
 L["%s cannot be auctioned"] = "%s нельзя выставить на аукцион"
+L["Still listing the last one. Try again in a moment."] = "Последний лот ещё выставляется. Попробуй ещё раз чуть позже."
 L["could not find that item in your bags"] = "этот предмет не найден в твоих сумках"
 L["you have none of that to list"] = "у тебя нет этого для выставления"
 L["no price data for that item. Scan the auction house first"] = "нет данных о цене этого предмета. Сначала просканируй аукцион"
