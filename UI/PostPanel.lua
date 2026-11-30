@@ -727,7 +727,11 @@ function UpdateRow(row, line)
 
     -- Another Blackthornes addon wants it kept: why, in place of the price
     -- (the price is on the tooltip and the List button).
-    if line.held then row.detail:SetText(line.held) end
+    if line.held then
+        row.detail:SetText(line.held)
+        -- Too long for the row: the short form, the tooltip has it all.
+        if line.heldShort and DetailTooWide(row) then row.detail:SetText(line.heldShort) end
+    end
 
     -- Butler says wait for a better price (2026-11-14): its few words in
     -- place of the price, and the button reads Sell Anyway.
@@ -1060,6 +1064,14 @@ local function ShowRowTooltip(row, line)
     -- Another Blackthornes addon wants it kept (Logic/SisterKeeps.lua).
     if line.held then
         GameTooltip:AddLine(line.held, Theme.Unpack("accent"))
+        if line.heldBy == "cheaper" then
+            GameTooltip:AddLine(L["Held by your When Cheaper rule."], 0.7, 0.7, 0.7, true)
+        elseif line.heldBy == "usual" then
+            GameTooltip:AddLine(L["Held because the auction house usually pays more than a vendor."], 0.7, 0.7, 0.7, true)
+        end
+        if line.butlerWait then
+            GameTooltip:AddLine(L["Butler also says wait."], 0.7, 0.7, 0.7, true)
+        end
         GameTooltip:AddLine(L["List all leaves it. Its List button still lists it."], 0.5, 0.5, 0.5, true)
         GameTooltip:AddLine(" ")
     elseif line.butlerWait then

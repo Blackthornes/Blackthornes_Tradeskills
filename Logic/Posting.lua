@@ -1205,7 +1205,7 @@ function Posting.UsuallyPaysMore(itemID, vendorPrice)
     if not (prices and prices.GetValue) then return false end
     local ok, market = pcall(prices.GetValue, prices, itemID, "market")
     if not ok or type(market) ~= "number" or market <= 0 then return false end
-    return not Posting.VendorPaysMore(itemID, market, vendorPrice)
+    return not Posting.VendorPaysMore(itemID, market, vendorPrice), market
 end
 
 function Posting:GetLossFloor(itemID, unitCost, held)
@@ -1461,6 +1461,8 @@ function Posting:GetPostable(opts)
             -- (showHeld), so the player can list it by hand, but List all
             -- and Post Crafted never pick it (GetNextPostable).
             local heldAll, kept, keptWhy, craftHeld
+            -- A shorter line for a narrow row, and which rule held it.
+            local heldShort, heldBy
             -- The list the item is on (Logic/ListRules.lua): its Keep in
             -- Bags is one more keep, the bigger one wins.
             local listRule = ns.ListRules and ns.ListRules:For(itemID)
@@ -1506,6 +1508,14 @@ function Posting:GetPostable(opts)
             -- session still lists, and so does its own List button.
             if waits and not chosen and not anyway and count and count > 0 and not heldAll then
                 heldAll = L["Waiting, others are selling for less"]
+                heldShort, heldBy = heldAll, "cheaper"
+                -- Say both numbers: what the cheapest listing is, and the
+                -- least the player set.
+                if type(waits) == "number" and price then
+                    heldAll = L.Format("Waiting, cheapest listing %s, your least is %s",
+                        Util.FormatMoney(waits, { noColor = true }),
+                        Util.FormatMoney(price, { noColor = true }))
+                end
             end
 
             if keep and count and count <= 0 then
@@ -1549,10 +1559,18 @@ function Posting:GetPostable(opts)
 
             -- Only today's cheapest loses to the vendor, and the usual price
             -- beats it: wait, as Butler does, rather than sell to a vendor.
-            if toVendor and Posting.UsuallyPaysMore(itemID, vendorPrice) then
+            local usuallyMore, usualMarket
+            if toVendor then usuallyMore, usualMarket = Posting.UsuallyPaysMore(itemID, vendorPrice) end
+            if toVendor and usuallyMore then
                 toVendor = false
                 if not chosen and count and count > 0 and not heldAll then
-                    heldAll = L["Waiting, others are selling for less"]
+                    heldShort, heldBy = L["Waiting, it usually sells for more"], "usual"
+                    heldAll = heldShort
+                    if usualMarket and vendorPrice then
+                        heldAll = L.Format("Waiting, vendor pays %s, auction usually %s",
+                            Util.FormatMoney(vendorPrice, { noColor = true }),
+                            Util.FormatMoney(usualMarket, { noColor = true }))
+                    end
                     if not opts.showHeld then skipped[itemID] = "waiting, others sell for less than usual" end
                 end
             end
@@ -1637,6 +1655,8 @@ function Posting:GetPostable(opts)
                     -- Why another addon wants it all kept, or how many it
                     -- kept back and why (SisterKeeps).
                     held = heldAll,
+                    heldShort = heldShort,
+                    heldBy = heldBy,
                     craftHeld = craftHeld,
                     -- Left out of List all for the Sell tab's own reasons
                     -- (opts.showNoted), not another addon's keep.

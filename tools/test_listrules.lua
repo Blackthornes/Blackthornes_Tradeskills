@@ -217,7 +217,7 @@ market = 800
 local waits
 price, basis, why, _, waits = ns.Profit:ChoosePostPrice(MAGE)
 check("under the Lowest Price: lists at it", price == 1000 and basis == "list")
-check("and waits, since others sell for less", waits == true)
+check("and waits, with the cheapest rival price", waits == 800)
 ns.Profit.ChooseMarketPostPrice = function() return market, "derived" end
 price, basis, why, _, waits = ns.Profit:ChoosePostPrice(MAGE)
 check("a price from the materials is no rival: no wait", price == 1000 and waits == nil)

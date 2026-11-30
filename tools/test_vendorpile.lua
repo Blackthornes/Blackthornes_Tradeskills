@@ -279,7 +279,11 @@ do
     local line = LineFor(lines, WOOL)
     check("wool is not sent to the vendor", toVendor, 1)
     check("its row stays on the list", line ~= nil, true)
-    check("saying it waits", line and line.held, "Waiting, others are selling for less")
+    check("saying it waits, with both prices", line and line.held,
+        "Waiting, vendor pays " .. ns.Util.FormatMoney(33, { noColor = true })
+        .. ", auction usually " .. ns.Util.FormatMoney(133, { noColor = true }))
+    check("a short form for a narrow row", line and line.heldShort, "Waiting, it usually sells for more")
+    check("told it is the usual-price rule", line and line.heldBy, "usual")
     check("List all never picks it",
         (Posting:GetNextPostable({ includeAll = true }, lines) or {}).itemID ~= WOOL, true)
     check("a usual price over the vendor pays more", Posting.UsuallyPaysMore(WOOL, 33), true)

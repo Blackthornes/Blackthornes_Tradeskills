@@ -165,9 +165,10 @@ end
 --   of what anybody else is charging. why is a sentence explaining a match
 --   or either of those, since none of those words says on its own where the
 --   number came from. uncertain is true when the item's commodity status is
---   not known, see below. A fifth return, waits, is true when the player
---   said to wait while others sell for less than their Lowest Price: the
---   price is that Lowest Price, and the Sell list holds the item back.
+--   not known, see below. A fifth return, waits, is the cheapest rival's
+--   price (copper, never nil when set) when the player said to wait while
+--   others sell for less than their Lowest Price: the price is that Lowest
+--   Price, and the Sell list holds the item back, saying both numbers.
 -- @param knownCost  optional, passed straight to DeriveFromMaterials; see
 --   there for when it is used and when it is ignored.
 -- @param link optional: the copy to be listed. A random suffix ("of the
@@ -226,8 +227,8 @@ function Profit:ChoosePostPrice(itemID, knownCost, link, forSale)
         -- When Cheaper, Wait: others are selling for less, so it stays in
         -- the bags. Only while others really are: a price worked out from
         -- the materials, or one where every listing is yours, is no rival.
-        local waits = wait and price and basis ~= "derived" and basis ~= "uncontested"
-            and basis ~= "yours" or nil
+        local waits = (wait and price and basis ~= "derived" and basis ~= "uncontested"
+            and basis ~= "yours") and price or nil
         if listName then
             return floor, "list", L.Format("Following your %s list.", listName), status == nil, waits
         end
