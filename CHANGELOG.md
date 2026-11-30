@@ -4,6 +4,22 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.55.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Bought and Broken.** The Disenchanting tab has a new Bought and Broken page. It shows what you spent on items you bought to disenchant, what they gave, and your profit, for Today, 7 Days, 30 Days or All, and for Snipe or Buy One buys. The page shows up once this realm has a buy marked to disenchant. Nothing to turn on.
+- **Keep Kept Items Out of Crafts.** Your queue skips the items you keep on a character, bank first and then bags. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Switch on Keep Kept Items Out of Crafts:. It starts off.
+- **Waiting words.** A Sell list row that waits says the prices: "Waiting, cheapest listing X, your least is Y", or "Waiting, vendor pays X, auction usually Y". A narrow row keeps the short words.
+- **Well Rested.** The Characters tab shows Rested as Full at each character's own cap, so a character with Well Rested ranks reads Full only at its higher cap. A character shows it after it logs in once.
+- **Sell list keeps.** The Sell list holds back what Butler keeps for leveling and for the restock list.
+- **Fix.** Never list above your own cheapest listing: the Sell list matches your own lower listing.
+- **Fix.** "Cannot be auctioned" no longer shows for an item while your last listing is still going up. It says "Still listing the last one. Try again in a moment." and keeps the item.
+- **Fix.** A Queue row you set to AH, DE or Vendor counts that pick in its profit, its hover, the footer total and Gold per Hour.
+- **Fix.** The buy warning under Buy Now expects the same price the shopping list shows.
+- **Fix.** Butler's jobs no longer ask you to mail the same materials twice, or materials a character's own craft needs.
+- **Fix.** The slim craft pane keeps its round button when the queue is empty.
+
 ## 1.54.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
