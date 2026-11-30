@@ -1290,6 +1290,20 @@ do
   CraftPanel:OnQueueChanged()
   check("and it stays while shown by hand", pane.shown, true)
 
+  -- Two players' reports (2026-11-30): minimized into its round button,
+  -- then the queue cleared, the pane and its round button were both gone
+  -- at the next profession, with nothing to click to bring them back. The
+  -- round button covers nothing, so the pane opens and folds into it.
+  CraftPanel.shownByHand = false
+  pane.shown = false
+  folded, queued = true, 0
+  ns.Collapse.round = { craftPaneCollapsed = true }
+  CraftPanel:Attach(true)
+  check("minimized to its round button, queue empty: still comes up", pane.shown, true)
+  CraftPanel:OnQueueChanged()
+  check("and an empty queue does not hide it again", pane.shown, true)
+  ns.Collapse.round = nil
+
   ns.Collapse, ns.Queue, ns.TSTabs, ns.Crafting, _G.C_Timer, ns.Motion =
     oldCollapse, oldQueue, oldTabs, oldCrafting, oldTimer, oldMotion
   for key, value in pairs(saved) do CraftPanel[key] = value end
