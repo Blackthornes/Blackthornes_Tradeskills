@@ -358,7 +358,7 @@ function QuickBuy:Click()
     end
 
     if ns.DisenchantBuys and ns.DisenchantBuys.Intend then
-        pcall(ns.DisenchantBuys.Intend, ns.DisenchantBuys, cur.itemID)
+        pcall(ns.DisenchantBuys.Intend, ns.DisenchantBuys, cur.itemID, "quick")
     end
 
     -- Noted before PlaceBid: the game can take the money (and send

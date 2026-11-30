@@ -85,6 +85,7 @@ Logic\ListRules.lua
 Logic\AHBuys.lua
 Logic\ListSets.lua
 Logic\DisenchantBuys.lua
+Logic\DisenchantLedger.lua
 Logic\MaterialFinder.lua
 Logic\AuctionTracker.lua
 Logic\MyAuctions.lua
@@ -198,6 +199,7 @@ UI\Tab_Profit.lua
 UI\RoadView.lua
 UI\Tab_LevelUp.lua
 UI\Welcome.lua
+UI\DisenchantLedgerView.lua
 UI\Tab_Disenchanting.lua
 UI\DealsFavor.lua
 UI\DealsWrits.lua
