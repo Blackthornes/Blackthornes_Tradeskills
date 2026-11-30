@@ -761,3 +761,26 @@ Butler also reads `_G.BlackthornesTS.Prices.changes` (with rawget, no
 call) and judges again when it moves, so its Wait prices follow a new
 scan (Butler's `Verdicts:PricesMoved`, 2026-11-25). Keep `Prices.changes`
 a number that grows with every price written; never rename it.
+
+## Keep Kept Items Out of Crafts (2026-11-30)
+
+The owner asked for it, off by default: while it's on, this character's own
+crafts leave its keep alone ("Keep on This Character", Tradeskills' or
+Butler's, the bigger), as mail to another character already does.
+`KeepHere:ForCrafts` asks `KeepHere:Spare` then (the bank's keep first, then
+the bags). Every craft count goes through `ForCrafts`: the shopping list
+(`Queue`), `Butler:FromBank` (so Butler's Take from bank follows) and
+`Butler:CraftFor`. Off, 2026-11-29's rule stands: a keep only stops an item
+leaving.
+
+One switch in both addons (Queue page here, the Keep page in Butler). Each
+saves `keepOutOfCrafts` and `keepOutOfCraftsAt` in its account save (never
+rename) and reads the other's, the newest winning:
+
+```lua
+_G.BlackthornesTS.KeepHere:OutOfCraftsSaved()      -- on, when set (0 for never)
+_G.BlackthornesButler.KeepHere:OutOfCraftsSaved()  -- the same, Butler's
+```
+
+Tested in `tools/test_keepbanked.lua` (Tradeskills) and Butler's
+`tools/test_keepoutofcrafts.lua`.
