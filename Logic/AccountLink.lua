@@ -34,7 +34,8 @@ local Comm = ns.Comm
 -- identity, so the other account's characters show their XP, rest, zone
 -- and played time too.
 local IDENTITY = { "name", "realm", "faction", "class", "level", "surname",
-                   "race", "classFile", "xp", "xpMax", "restXP", "resting", "zone", "played", "seenAt" }
+                   "race", "classFile", "xp", "xpMax", "restXP", "resting", "zone", "played", "seenAt",
+                   "wellRested" }
 AccountLink.SECTIONS = {
     { setting = "linkShareRecipes", fields = { "professions", "professionLines", "recipes", "recipesCachedAt" } },
     { setting = "linkShareBags", fields = { "inventory", "inventoryAt", "bank", "bankAt", "mail", "mailAt" } },
@@ -469,6 +470,7 @@ local CLEANERS = {
     recipesCachedAt = CleanNumber, inventoryAt = CleanNumber, bankAt = CleanNumber, mailAt = CleanNumber,
     race = CleanString, classFile = CleanString, zone = CleanString,
     xp = CleanNumber, xpMax = CleanNumber, restXP = CleanNumber, played = CleanNumber, seenAt = CleanNumber,
+    wellRested = CleanNumber,
     resting = function(value) if type(value) == "boolean" then return value end end,
     queueNeeds = CleanNeeds,
 }

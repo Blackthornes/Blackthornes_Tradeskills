@@ -380,6 +380,25 @@ up" and "legacy favor". No new player words. Tested in
 `tools/test_legacy.lua`, `tools/test_roadto300.lua` and
 `tools/test_merchantsfavor.lua`.
 
+## Rested cap with Well Rested
+
+A Discord report, the owner said build it (2026-11-30, mockup
+`Docs/mockups/ts-rested-cap.png` in the project files). The Well Rested
+legacy perk (spell 1225478, 5 ranks) raises the rested cap 4% a rank and
+makes rest build 4% a rank faster, so the cap is 150% of a level up to
+180% at rank 5. `Legacy.PERKS.wellRested`, read by `Legacy:WellRested()`,
+which is nil until the Legacy tree is found, so a rank never read is not
+taken for 0. `CharacterNotes:Note` saves it on the character's record as
+`wellRested` (never rename; it goes with the identity in
+`Logic/AccountLink.lua`); Legacy calls `CharacterNotes:NoteSoon()` once
+the tree is found and on trait events. `CharacterNotes.RestCap(record)`
+and the third return of `Rested()` give the character's own cap, nil
+with no rank saved. The Characters tab's Rested column always shows the
+number and adds "Full" in gold at that cap; with no rank saved it never
+says Full. The bar fills to the cap. The row's hover adds "Rested Cap:"
+and "Well Rested:" ("3 of 5"). Tested in `tools/test_characternotes.lua`
+and `tools/test_uifit.lua`.
+
 ## Learn next
 
 The owner said build it (2026-10-12), from a mockup he picked

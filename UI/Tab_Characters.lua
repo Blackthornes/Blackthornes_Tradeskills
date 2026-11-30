@@ -67,7 +67,7 @@ local COLUMNS = {
     { key = "mail",        label = L["MAIL"],        width = 40, justify = "CENTER" },
     { key = "professions", label = L["PROFESSIONS"], width = 150, justify = "LEFT" },
     { key = "gold",        label = L["GOLD"],        width = 96, money = true, justify = "RIGHT" },
-    { key = "rested",      label = L["RESTED"],      width = 56, justify = "CENTER" },
+    { key = "rested",      label = L["RESTED"],      width = 80, justify = "CENTER" },
     { key = "level",       label = L["LEVEL"],       width = 52, justify = "CENTER" },
 }
 
@@ -152,9 +152,23 @@ local function ProfessionLine(profession)
     return ("%s %d"):format(profession.name, profession.skillLevel or 0)
 end
 
--- Rested XP tops out at a level and a half.
-local function RestMost()
-    return ns.CharacterNotes and ns.CharacterNotes.REST_MOST or 150
+-- Rested XP tops out at a level and a half, more with Well Rested. A
+-- character whose rank was never read fills its bar to the plain cap.
+local function RestMost(entry)
+    return entry and entry.restCap or ns.CharacterNotes and ns.CharacterNotes.REST_MOST or 150
+end
+
+--- The Rested cell: always the number, and "Full" in gold once it reaches
+--- the character's own cap. A character whose cap is not known never says
+--- Full, since it may still be filling.
+local function RestedText(entry)
+    local text = ("%d%%"):format(entry.rested)
+    if entry.restCap and entry.rested >= entry.restCap then
+        local r, g, b = Theme.Unpack("accentHi")
+        text = ("%s |cff%02x%02x%02x%s|r"):format(text,
+            math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), L["Full"])
+    end
+    return text
 end
 
 --- A realm's name to compare by: case, spaces and Forever's "Realm N"
@@ -576,9 +590,9 @@ local function UpdateCharacter(row, entry)
 
     Seat(row, "rested", entry.rested and 4 or 0)
     if entry.rested then
-        cells.rested:SetText(entry.rested >= RestMost() and L["Full"] or ("%d%%"):format(entry.rested))
+        cells.rested:SetText(RestedText(entry))
         cells.rested:SetTextColor(Theme.Unpack("rested"))
-        row.restBar:Set(row.offsets.rested and entry.rested / RestMost() or nil, "rested")
+        row.restBar:Set(row.offsets.rested and entry.rested / RestMost(entry) or nil, "rested")
     else
         cells.rested:SetText("--")
         cells.rested:SetTextColor(Theme.Unpack("dim"))
@@ -673,8 +687,15 @@ local function ShowRowTooltip(row, entry)
         end
     end
 
-    if character.rested and character.restedGuess then
+    if character.rested and character.restCap then
         GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(L["Rested Cap:"], ("%d%%"):format(character.restCap), 0.9, 0.9, 0.9, 0.44, 0.66, 1)
+        local ranks = ns.CharacterNotes and ns.CharacterNotes.WELL_RESTED_RANKS or 5
+        GameTooltip:AddDoubleLine(L["Well Rested:"],
+            L.Format("%d of %d", math.min(character.wellRested or 0, ranks), ranks), 0.9, 0.9, 0.9, 0.44, 0.66, 1)
+    end
+    if character.rested and character.restedGuess then
+        if not character.restCap then GameTooltip:AddLine(" ") end
         GameTooltip:AddLine(L["Rested has grown since you last played them."], 0.44, 0.66, 1)
     end
     if character.mailCount and character.mailCount > 0 then

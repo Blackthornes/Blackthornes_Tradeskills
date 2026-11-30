@@ -225,6 +225,7 @@ GameTooltip.SetOwner = function(self, owner) self.owner, self.lines = owner, {} 
 GameTooltip.IsOwned = function(self, frame) return self.owner == frame end
 GameTooltip.SetText = function(self, text) self.text, self.lines = text, { text } end
 GameTooltip.AddLine = function(self, text) self.lines[#self.lines + 1] = text end
+GameTooltip.AddDoubleLine = function(self, left, right) self.lines[#self.lines + 1] = left .. " " .. right end
 GameTooltip.NumLines = function(self) return #self.lines end
 GameTooltip.Show = function(self) self.shown = true end
 GameTooltip.Hide = function(self) self.shown, self.owner = false, nil end
@@ -1303,7 +1304,7 @@ characters = {
         Profession("Tailoring", 300), Profession("Enchanting", 300), Profession("Alchemy", 300),
         Profession("Cooking", 300), Profession("First Aid", 300), Profession("Fishing", 300) } },
     { key = "B", name = "Brannoc Ironhill", realm = "Forever", gold = 500, recipeCount = 3, isCurrent = true,
-      faction = "Alliance", level = 30, rested = 150,
+      faction = "Alliance", level = 30, rested = 150, restCap = 150, wellRested = 0,
       professions = { Profession("Mining", 75), Profession("Herbalism", 80) } },
 }
 
@@ -1324,7 +1325,13 @@ check("the side you're playing comes first", rows[1].name.text, "ALLIANCE")
 check("with how many are on it", rows[1].count.text, "1 character")
 check("its character under it", rows[2].name.text, "Brannoc Ironhill")
 check("the character playing is here now", rows[2].cells.seen.text, "Here now")
-check("rested to the top says Full", rows[2].cells.rested.text, "Full")
+check("rested to its own cap keeps the number", rows[2].cells.rested.text:match("^150%%") ~= nil, true)
+check("and adds Full", rows[2].cells.rested.text:find("Full", 1, true) ~= nil, true)
+rows[2].scripts.OnEnter(rows[2])
+local restHover = table.concat(GameTooltip.lines, "\n")
+check("the hover says its rested cap", restHover:find("Rested Cap: 150%", 1, true) ~= nil, true)
+check("and its Well Rested ranks", restHover:find("Well Rested: 0 of 5", 1, true) ~= nil, true)
+if rows[2].scripts.OnLeave then rows[2].scripts.OnLeave(rows[2]) end
 check("then the other side", rows[3].name.text, "HORDE")
 local aldra = rows[4]
 check("one line a row: race and class moved to the hover", aldra.sub.text, "")

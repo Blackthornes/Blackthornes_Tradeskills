@@ -10,6 +10,10 @@
 --   3. Rested grows for a character not playing (faster in an inn), tops
 --      out at a level and a half, and says nothing at the level cap.
 --   4. GetCharacters gives each character its side, notes and mail waiting.
+--   5. Well Rested (a Discord report, 2026-11-30): its rank raises the cap
+--      4% a rank (180% at rank 5) and the rate rested builds. Rank 5 at
+--      163% is not full; at 180% it is. With no rank read, no cap is told,
+--      so the tab never says Full for it.
 
 local GLOBALS = { "time", "GetTime", "C_Timer", "UnitRace", "UnitClass", "UnitLevel", "UnitXP",
     "UnitXPMax", "GetXPExhaustion", "IsResting", "GetRealZoneText", "GetZoneText",
@@ -116,6 +120,44 @@ check("XP into the level as a share", Notes.LevelShare({ level = 20, xp = 2500, 
 check("a record without notes says nothing", Notes.Rested({ level = 10 }, false, now), nil)
 
 print("")
+print("Well Rested")
+
+-- Rank 5 at 163%: the old code stopped every character at 150% and called it full.
+local rested5 = { level = 20, xpMax = 10000, restXP = 16300, seenAt = now, resting = true, wellRested = 5 }
+local pct, _, cap = Notes.Rested(rested5, true, now)
+check("rank 5 at 163% reads 163", pct, 163)
+check("rank 5's cap is 180", cap, 180)
+check("so it is not full yet", pct >= (cap or 150), false)
+rested5.restXP = 18000
+pct, _, cap = Notes.Rested(rested5, true, now)
+check("rank 5 at 180% reads 180", pct, 180)
+check("and is full", pct >= (cap or 0), true)
+check("never grows past its own cap", (Notes.Rested(rested5, false, now + 1000 * 86400)), 180)
+check("rank 3's cap is 168", Notes.RestCap({ wellRested = 3 }), 168)
+check("rank 0's cap is 150", Notes.RestCap({ wellRested = 0 }), 150)
+check("a rank never read tells no cap", Notes.RestCap({}), nil)
+check("a wild shared rank stops at 5", Notes.RestCap({ wellRested = 40 }), 180)
+-- 4% a rank faster: 5% every 8 hours in an inn becomes 6% at rank 5.
+local grow5 = { level = 20, xpMax = 10000, restXP = 1000, seenAt = now, resting = true, wellRested = 5 }
+check("rank 5 builds rest 20% faster", (Notes.Rested(grow5, false, now + 8 * 3600)), 16)
+-- No rank read: grows only to 150, but what the game said is kept.
+local unread = { level = 20, xpMax = 10000, restXP = 17000, seenAt = now, resting = true }
+local upct, _, ucap = Notes.Rested(unread, false, now + 8 * 3600)
+check("no rank read: the game's 170% is kept", upct, 170)
+check("and no cap is told", ucap, nil)
+
+-- The rank is saved on the character's own record once the tree is read.
+ns.Legacy = { WellRested = function() return nil end }
+local mine = ns.Recipes:GetCharacterRecord()
+mine.wellRested = nil
+Notes:Note()
+check("tree not read: no rank saved", mine.wellRested, nil)
+ns.Legacy.WellRested = function() return 3 end
+Notes:Note()
+check("tree read: rank saved", mine.wellRested, 3)
+ns.Legacy = nil
+
+print("")
 print("what the Characters tab reads")
 
 -- Recipes:AddNotes on its own, as GetCharacters calls it.
@@ -134,6 +176,11 @@ check("side", entry.faction, "Horde")
 check("race", entry.race, "Orc")
 check("level share", entry.levelShare, 0.5)
 check("rested", entry.rested, 20)
+check("no rank read: no cap on the row", entry.restCap, nil)
+local ranked = { isCurrent = true }
+Recipes:AddNotes(ranked, { level = 20, xp = 0, xpMax = 10000, restXP = 18000, seenAt = now, wellRested = 5 })
+check("the row's cap", ranked.restCap, 180)
+check("the row's rank", ranked.wellRested, 5)
 check("played", entry.played, 3600)
 check("zone", entry.zone, "Durotar")
 check("mail waiting, every item counted", entry.mailCount, 23)
