@@ -4952,3 +4952,18 @@ Disenchanting page, `UI/DisenchantLedgerView.lua`, over
   The page tab shows only once this realm has a buy; nothing runs while
   the page is hidden. Tested in `tools/test_disenchantledger.lua`,
   `tools/test_disenchantledgerview.lua` and `test_disenchantingbags.lua`.
+
+## Never above your own cheapest listing (2026-11-30)
+
+A player's report, the owner said build it: the Sell list offered a writ at
+5g while the player's own 75s listings were up, and matched others at
+1g 50s a copper over their own 1g 49s 99c. Own auctions are left out of
+`rival`, so with only yours up the price fell back on `market`, which your
+old listings had set (and `Prices.Smooth` holds back a 3x drop for three
+scans). Now `Profit:YourCheapest` holds a listing from the bags (`forSale`)
+to `record.ownMin` when the book set the price (`market`, `uncontested`,
+`match`, `undercut`; basis `yours`, `Profit.YOURS_WHY`). List At: Average
+Price, Overcutting and random suffixes are left alone; the Prices tab, list
+rules and Post at Minimum Profit still come after. A browse row held aside
+as a lone low price (`Prices.BrowseLow`) still writes `ownMin`. Tested in
+`tools/test_ownlisting.lua`.

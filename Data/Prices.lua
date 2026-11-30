@@ -624,6 +624,9 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     if ladder == nil and Prices.BrowseLow(record, marketValue) then
         record.min = minBuyout
         record.ignoredLow = marketValue
+        -- Your own listing is no stray low price: it is what you listed at,
+        -- and a new one never goes above it (Profit:YourCheapest, 2026-11-30).
+        if ownMin then record.ownMin = ownMin end
         return record, "lone low"
     end
 
