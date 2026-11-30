@@ -1728,6 +1728,11 @@ end
 
 function CraftPanel:WaitsForQueue()
     if self.inOne then return false end
+    -- Minimized into its round button (UI/FoldWindow.lua) it covers
+    -- nothing, and hiding it hid the button too, with nothing left to
+    -- click (two players' reports, 2026-11-30).
+    local round = ns.Collapse and ns.Collapse.round
+    if type(round) == "table" and round[COLLAPSE_KEY] then return false end
     local count = 0
     local Queue = ns.Queue
     if Queue and type(Queue.Count) == "function" then
