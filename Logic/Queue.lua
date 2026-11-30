@@ -12,6 +12,19 @@ local function CountedProfit(recipeID)
     return Profit:Analyse(recipeID)
 end
 
+--- One queued craft's profit for one craft. A row whose AH, DE or Vendor
+--- button was picked by hand counts that way; any other row counts as the
+--- Profit tab does. On Discord (2026-11-30): Clam Chowder flipped from AH
+--- to Vendor kept the same profit, since only the marks followed the pick.
+local function EntryProfit(entry)
+    local actions = ns.QueueActions
+    if entry and entry.action and actions and actions.Get then
+        local action, chosen = actions:Get(entry)
+        if action and chosen then return ns.Profit:Analyse(entry.recipeID, nil, action) end
+    end
+    return CountedProfit(entry.recipeID)
+end
+
 --- One key for a realm name, the same on every account of one player.
 --- Forever's GetRealmName names the server behind the realm, and each of a
 --- player's accounts can sit on a different one ("CAMWOW US2 Realm 7 PvE"
@@ -1516,8 +1529,8 @@ function Queue:EntryEarns(entry, costs)
     local priced = (costs or self:GetEntryCosts())[entry]
     local profit = priced and priced.profit
     if profit == nil and ns.Profit and (ns.Profit.Counted or ns.Profit.Analyse) then
-        -- The same profit sum as the row shows (CountedProfit).
-        local analysis = CountedProfit(entry.recipeID)
+        -- The same profit sum as the row shows (EntryProfit).
+        local analysis = EntryProfit(entry)
         if analysis and analysis.priceable and analysis.profit then
             profit = analysis.profit * count
         end
@@ -2026,6 +2039,13 @@ function Queue:Keeping(fn, ...)
     return Done(pcall(fn, ...))
 end
 
+--- One queued craft's profit for one craft, the way its row counts it:
+--- the way picked on its AH, DE or Vendor button, else as the Profit tab.
+function Queue:EntryProfit(entry)
+    if not entry or entry.isDependency then return nil end
+    return EntryProfit(entry)
+end
+
 --- The cost and profit of each queued craft, by entry.
 function Queue:GetEntryCosts()
     return Kept("costs", function() return self:BuildEntryCosts() end)
@@ -2175,7 +2195,7 @@ function Queue:BuildEntryCosts()
     end
 
     for _, entry in ipairs(self:Reachable()) do
-        local analysis = not entry.isDependency and CountedProfit(entry.recipeID)
+        local analysis = not entry.isDependency and EntryProfit(entry)
         local count = entry.quantity
         local cost
 
