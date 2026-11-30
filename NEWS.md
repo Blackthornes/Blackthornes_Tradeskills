@@ -23,6 +23,22 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.55.0
+
+- The Disenchanting tab has a Bought and Broken page. It shows what you spent on items you bought to disenchant, what they gave, and your profit. It shows up once this realm has a buy marked to disenchant.
+- Your queue can skip the items you keep on a character. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Switch on Keep Kept Items Out of Crafts:.
+- A Sell list row that waits says the prices it is comparing.
+- The Characters tab shows Rested as Full at each character's own cap, with Well Rested ranks counted.
+- The Sell list holds back what Butler keeps for leveling and for the restock list.
+
+Fixes and changes:
+- The Sell list never lists above your own cheapest listing.
+- "Cannot be auctioned" no longer shows while your last listing is still going up.
+- A Queue row you set to AH, DE or Vendor counts that pick in its profit and in Gold per Hour.
+- The buy warning under Buy Now expects the same price the shopping list shows.
+- Butler's jobs no longer ask you to mail the same materials twice.
+- The slim craft pane keeps its round button when the queue is empty.
+
 ## 1.54.2
 
 Fixes and changes:
