@@ -11,6 +11,15 @@
 -- copy, or a "no" from an idle auction house, still says "cannot be
 -- auctioned".
 
+-- The suites share one Lua state: put back every global this one sets.
+local NAMES = { "sellValid", "maxStacks", "C_Item", "C_Container", "ItemLocation",
+    "CreateFrame", "C_AuctionHouse", "GetTime", "C_Timer", "time" }
+local before = {}
+for _, name in ipairs(NAMES) do before[name] = _G[name] end
+local function PutBack()
+    for _, name in ipairs(NAMES) do _G[name] = before[name] end
+end
+
 sellValid = true
 
 local ns = {}
@@ -251,9 +260,10 @@ clock = clock + 30
 check("an old yes does not count", Posting:Post(GREEN, 1, 5000, true), false)
 check("old yes says cannot be auctioned", Said("cannot be auctioned"), true)
 
+PutBack()
+
 print("")
 if failures > 0 then
-    print(failures .. " check(s) FAILED")
-    os.exit(1)
+    error(("FAIL -- %d check(s) failed"):format(failures))
 end
-print("all checks passed")
+print("PASS -- a short no while the last listing goes up keeps the item")
