@@ -4,6 +4,31 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.56.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Use Merchant's Favor.** A new switch for the Road to 300. It starts off, and recipes that cost Merchant's Favor or a token stay off the road. Switch it on and the road can pick favor recipes, as far as your favor goes. The step says Buy it from NAME in ZONE for N Merchant's Favor, and a line under the bar says how much favor the road uses. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Pricing page. 4. Under Road to 300, switch on Use Merchant's Favor:.
+- **Quest recipes.** The Road to 300 can pick a recipe a quest gives, such as the Imperial Plate pieces from Derotain Mudsipper in Tanaris. The step tells you which quest to do.
+- **Where the road stops.** When the road ends short of 300, a line says so and names the way past it: learn a specialty, or find a drop or quest. The Tailoring road now goes to 295.
+- **Green crafts.** A green craft wins over a costly yellow one when a point costs at most half as much and saves at least 1g a point.
+- **Fishing zones.** The Fishing road names Stranglethorn Vale for 125 to 150, Dustwallow Marsh for 150 to 225 and Tanaris for 225 to 300.
+- **Camp stations.** A recipe that needs a station a camp builds, such as an Iron Oven or a Loom, stays off the road until you know how to make the station or carry one.
+- **Enchanting rods.** An enchant that needs a rod you lack gets a step to make the plainest rod first. A later step says Keep this rod. The next enchants need it.
+- **Recipe sellers.** The road knows eight more recipe sellers, and a recipe sold for gold and for favor is bought for gold.
+- **Steady routes.** The arrow keeps the way you are on unless a new way saves a tenth of the trip or 30 seconds.
+- **Tram.** Trips take the Deeprun Tram between Stormwind and Ironforge once you have ridden it. The step says Take the tram to NAME and Get on at the NAME station.
+- **Teleports.** Trips can start with a Mage or Druid teleport you know, when you carry its rune and it is ready. The step says Cast SPELL.
+- **Walk Around Danger.** Walks go around zones far above your level and the other side's towns. The step says Goes around ZONE.
+- **Lead Me to My Body.** When you die, the arrow points to your body and shows how far.
+- **Trail on Minimap.** Gold dots on the minimap show the walk ahead.
+- **Boat and zeppelin waits.** After your first ride on a boat or zeppelin, the step says when the next one leaves. Trips pick the one that comes soonest.
+- **Learned paths.** Walks over a zone line follow the roads and tunnels you have walked. The step says Along the road to NAME or Through the tunnel at NAME.
+- **To change them.** 1. Open Tradeskills. 2. Click Settings. 3. Open the Windows page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:. All four start on.
+- **Fix.** The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- **Fix.** The Salvager chat line says what the materials are worth.
+- **Fix.** Less stutter when prices change, a scan finishes, you loot and the Sell list redraws.
+
 ## 1.55.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
