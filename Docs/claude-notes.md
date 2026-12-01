@@ -4981,3 +4981,41 @@ Price, Overcutting and random suffixes are left alone; the Prices tab, list
 rules and Post at Minimum Profit still come after. A browse row held aside
 as a lone low price (`Prices.BrowseLow`) still writes `ownMin`. Tested in
 `tools/test_ownlisting.lua`.
+
+## Less CPU in bursts (2026-12-01)
+
+Players reported heavy CPU use; the owner said build all six fixes. At
+rest Tradeskills was already quiet (every timer, OnUpdate and busy event
+handler is guarded), so these are the bursts. None changes what a feature
+does or shows.
+
+- **Shared prices** (`Prices:SharedAnswer`, `Prices:SharedMoved`): a
+  guild, realm or other-account price is counted as a change, by item
+  (`Prices:Touch`), only when it moves what `Prices:GetValue` answers
+  (value, "lowest", "min"). Each message used to move `Prices.changes`,
+  and the auction house's Sell list (`UI.SellListKey`) was built again
+  for prices a fresh scan of your own outranks. A module that stores a
+  shared price must ask the same way. `tools/test_sharedpricesquiet.lua`.
+- **One frame's time for all workers** (`Core/Util.lua`): the frame's
+  limit is the largest `budgetMs` among the workers running, they take
+  the first turn in rounds (`startOrder`), and each handles at least one
+  item a frame. One worker alone is unchanged. `tools/test_workershare.lua`.
+- **Disenchant deals after a scan** (`Disenchant:AnnounceDealsSoon`,
+  `AnnounceRows`): a few items a frame, the same message and chime at the
+  end. `AnnounceDeals` is still the at-once form.
+- **Sharing a scan** (`GuildPrices:ShareSoon`, `RealmPrices:ShareSoon`,
+  `GuildPrices.BatchesSoon`, `BatchItems`, `SendShare`): the once a minute
+  look makes the messages over frames, the same ones byte for byte.
+  `Share` and `Batches` are still the at-once forms. `Batches` and
+  `BatchesSoon` are called with RealmPrices as self, so they ask nothing
+  of self but its limits. `tools/test_sharesoon.lua`.
+- **Bags** (`Data/Inventory.lua`): `Inventory:Snapshot` copies the walk
+  `GetBagCounts` keeps (up to `SNAPSHOT_REUSE` seconds old; every bag
+  event throws it away), and PLAYER_MONEY alone reads no slot
+  (`bagsMoved`). `tools/test_bagreads.lua`.
+- **Wait labels** (`ApplyWaitLabel` in `UI/Main.lua`): a button's words
+  are set only when its label does not say them already.
+
+Timed in the test runner before the change: the deals message 12.5 ms and
+a share 13.7 ms for 7,500 priced items. `/bts perf` in game times every
+event handler and the big jobs; ask for it before guessing at a hitch.
