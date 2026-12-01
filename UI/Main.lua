@@ -655,7 +655,14 @@ function UI:OnScanComplete(result)
 
         -- A moment later, so its chime does not land on the scan's own.
         if ns.Disenchant and C_Timer and C_Timer.After then
-            C_Timer.After(1.5, function() ns.Disenchant:AnnounceDeals() end)
+            C_Timer.After(1.5, function()
+                -- A few items a frame, not every priced item in one.
+                if ns.Disenchant.AnnounceDealsSoon then
+                    ns.Disenchant:AnnounceDealsSoon()
+                else
+                    ns.Disenchant:AnnounceDeals()
+                end
+            end)
         end
         -- Not while the flips are put away (UI/Tab_Deals.lua).
         if UI.DEALS_SHOW_FLIPS and ns.VendorFlips and C_Timer and C_Timer.After then
