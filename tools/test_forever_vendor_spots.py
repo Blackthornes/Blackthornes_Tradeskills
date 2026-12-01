@@ -77,6 +77,41 @@ check("a shipped vendor keeps its recipes", "[190009] = { gold = 700 }" in text,
 check("a vendor with no recipes has no recipe table",
       '[340] = { "Kendor Kabonka", 1453, 70.1, 30.2, "A", { [2678] = true } },' in text, True)
 
+# Recipe sellers from the game's data: added only where no save and no
+# shipped row has the NPC; gold only; a bad row is skipped.
+import json  # noqa: E402
+
+with tempfile.TemporaryDirectory() as folder:
+    tool.OUTPUT = os.path.join(folder, "ForeverVendorSpots.lua")
+    with open(tool.OUTPUT, "w", encoding="utf-8") as f:
+        f.write('local _, ns = ...\nns.FOREVER_VENDOR_SPOTS = {\n'
+                '    [500] = { "Seen Shop", 2521, 60.7, 72.7, "", { [159] = true } },\n}\n'
+                'ns.FOREVER_TRAINER_SPOTS = {\n}\n')
+    sellers = os.path.join(folder, "sellers.json")
+    with open(sellers, "w", encoding="utf-8") as f:
+        json.dump([
+            {"npc": 266901, "name": "Pexmit", "mapID": 2482, "x": 58.8, "y": 41.8, "side": "",
+             "recipes": {"254124": 100000}},
+            {"npc": 500, "name": "Seen Shop", "mapID": 2521, "x": 1, "y": 1, "side": "",
+             "recipes": {"6342": 300}},
+            {"npc": 501, "name": "Off The Map", "mapID": 2482, "x": 400, "y": 1, "side": "",
+             "recipes": {"1": 5}},
+            {"npc": 502, "name": "No Recipes", "mapID": 2482, "x": 1, "y": 1, "side": "", "recipes": {}},
+            {"npc": 503, "name": "Odd Side", "mapID": 2482, "x": 1, "y": 1, "side": "X",
+             "recipes": {"1": 5}},
+        ], f)
+    tool.main(["--sellers", sellers])
+    with open(tool.OUTPUT, encoding="utf-8") as f:
+        text = f.read()
+
+check("a seller nobody has seen is added",
+      '[266901] = { "Pexmit", 2482, 58.8, 41.8, "", {}, { [254124] = { gold = 100000 } } },' in text, True)
+check("a seller the game showed stays as shown",
+      '[500] = { "Seen Shop", 2521, 60.7, 72.7, "", { [159] = true } },' in text, True)
+check("a seller off the map is skipped", "Off The Map" in text, False)
+check("a seller with no recipes is skipped", "No Recipes" in text, False)
+check("a seller with an odd side is skipped", "Odd Side" in text, False)
+
 print("")
 if failures:
     sys.exit(f"{failures} check(s) failed")
