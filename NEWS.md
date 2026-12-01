@@ -23,6 +23,20 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.56.0
+
+- The Road to 300 can use Merchant's Favor. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Pricing page. 4. Under Road to 300, switch on Use Merchant's Favor:.
+- The Road to 300 can pick recipes that quests give, says where the road stops, leaves off recipes that need a camp station, and adds a step to make an Enchanting rod.
+- The arrow keeps the way you are on unless a new one is clearly quicker, takes the Deeprun Tram, starts with a Mage or Druid teleport you know, and goes around zones far above your level and the other side's towns.
+- Boat and zeppelin steps tell you when the next one leaves, after your first ride. Walks over a zone line follow the roads and tunnels you have walked.
+- When you die, the arrow points to your body, and gold dots on the minimap show the walk ahead.
+- To change any of these: 1. Open Tradeskills. 2. Click Settings. 3. Open the Windows page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:.
+
+Fixes and changes:
+- The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- The Salvager chat line says what the materials are worth.
+- Less stutter when prices change, a scan finishes, you loot and the Sell list redraws.
+
 ## 1.55.1
 
 Fixes and changes:
