@@ -1409,6 +1409,32 @@ again. `UI/SharedWindow.lua` is unchanged (FILE_VERSION 17). Tested in
 `tools/test_onewindow.lua` (parts 9 to 12), `tools/test_uifit.lua`,
 `tools/test_auctionbar.lua` and `tools/test_queuemaildock.lua`.
 
+
+## The window stays on screen (2026-12-01)
+
+The owner saw the one window hang off the bottom of the screen again
+(Farmer tab, 1.40.1), after fixes on 2026-11-01 (`SharedWindow.Fit`),
+2026-11-16 (`Settle`) and Butler's 2026-11-18 (`ButlerTabs.MostHeight`).
+Why each came back: `Fit` only capped the height. A window whose saved
+top sat low kept that top, so a page that grew it pushed the bottom off;
+the game's clamp to the screen acts only while the window is dragged.
+The cap's 60 pixel margin also left out the rim, plate and size grip, a
+host that grew the window without calling `Fit` was never held, and a
+new UI scale or screen size was never looked at.
+
+Now (`UI/SharedWindow.lua` FILE_VERSION 19, the same in all five):
+`SharedWindow.Room` takes the screen less what reaches past the edges
+(`SharedWindow.Reach`: Titanforged's rim and plate, `GRIP_ROOM` below);
+`Fit` caps the height (folded, the size it opens to) and then calls
+`SharedWindow.KeepOnScreen`, which moves the window so all of it is on
+screen, top first, never while dragged or folded, and never writes the
+saved place. The window calls `Fit` itself on `OnSizeChanged` and
+`OnShow`, after `Dock` places it beside a game window, and on
+`DISPLAY_SIZE_CHANGED` and `UI_SCALE_CHANGED`, so no host can skip it.
+Guard: `tools/test_windowonscreen.lua` (the same in all five) fails if
+the size hook, the move, the dock fit, the screen events or the rim's
+room is taken out. Never remove those; a host may still call `Fit`.
+
 ## The shared minimap button
 
 A player asked, the owner said build it from a mockup (2026-10-28), in all
