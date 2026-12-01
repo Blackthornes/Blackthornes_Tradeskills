@@ -5019,3 +5019,26 @@ does or shows.
 Timed in the test runner before the change: the deals message 12.5 ms and
 a share 13.7 ms for 7,500 priced items. `/bts perf` in game times every
 event handler and the big jobs; ask for it before guessing at a hitch.
+
+## Road to 300 data refresh (2026-12-01)
+
+- `tools/forever_vendor_spots.py --sellers <sellers.json>` lays in recipe
+  sellers Forever added that no save has seen, from the game's own data
+  (Pexmit in Mount Hyjal with Runecloth Cuffs, Kor'gar in Riverglades with
+  the Thorium Tube schematic, and a few more). Gold-only offers; a seller
+  asking for standing or tokens is left for the game to show. A seller only
+  goes in when neither a save nor the shipped file has that NPC, and a later
+  save replaces it. The sellers file is made outside the repo and never
+  committed.
+- `tools/make_learn_spots.py --refresh <client tables>` lays a newer
+  build's yellow, grey, materials and items made over `Data/LearnSpots.lua`
+  and keeps its trainers and vendors, so a game patch needs no Classic
+  sources. It reproduces the shipped file byte for byte on the build it was
+  made from. Run it with `make_forever_recipes.py` on every table re-pull.
+- The Tailoring road now goes to 295 (was 280) on Runecloth Cuffs. Past 295
+  every Forever Tailoring recipe is a drop, needs a standing or is Mooncloth
+  (a cooldown), so the road still stops there.
+- The owner's save had no trainer lines yet (`trainerRecipes` empty), so
+  `Data/ForeverTrainerRecipes.lua` still holds 6 rows. Rerun
+  `tools/forever_trainer_recipes.py` at the next fold-in after trainer visits.
+- Tested in `tools/test_roaddata.lua` and `tools/test_forever_vendor_spots.py`.
