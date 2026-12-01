@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.55.1
+
+Fixes and changes:
+- With Keep Kept Items Out of Crafts on, the queue makes a part you keep and can craft.
+- Adding, changing or removing a craft in the Queue works on this side's row when the other side has the same craft queued.
+- Clear All in the Queue clears only this side's crafts.
+
 ## 1.55.0
 
 - The Disenchanting tab has a Bought and Broken page. It shows what you spent on items you bought to disenchant, what they gave, and your profit. It shows up once this realm has a buy marked to disenchant.
