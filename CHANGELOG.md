@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.55.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Keep Kept Items Out of Crafts on, the queue makes a part you keep and can craft, and the list no longer says to buy it.
+- **Fix.** Adding, changing or removing a craft in the Queue works on this side's row when the other side has the same craft queued.
+- **Fix.** Clear All in the Queue clears only this side's crafts.
+
 ## 1.55.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
