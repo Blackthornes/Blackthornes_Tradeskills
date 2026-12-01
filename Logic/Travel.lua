@@ -1799,9 +1799,13 @@ function Travel:OnEnable()
     end)
     -- Docks are looked at on a slow timer, faster near one, to learn rides.
     if C_Timer and C_Timer.After then
+        local looking = false
         local function Look()
+            if looking then return end    -- a timer that ran at once
+            looking = true
             local ok, delay = pcall(Travel.LookAtDocks, Travel)
             C_Timer.After(ok and tonumber(delay) or Travel.DOCK_FAR_LOOK, Look)
+            looking = false
         end
         C_Timer.After(5, Look)
     end

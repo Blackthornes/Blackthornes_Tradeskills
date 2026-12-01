@@ -234,6 +234,15 @@ local line = Travel.RideCheck and Travel:RideCheck() or ""
 check("the arrow check counts known rides", line == "  boat and zeppelin times known: 2 of 2", line)
 _G.BlackthornesTravel.copies.Other = nil
 
+-- 9. The dock timer: a timer that runs at once (as in other tests' fake
+-- games) must not loop forever.
+local calls = 0
+C_Timer = { After = function(_, fn) calls = calls + 1 if calls < 50 then fn() end end }
+Travel.Host.Here = function() return At(0, 0, 0) end
+Travel:OnEnable()
+check("the dock timer does not run itself over and over", calls < 5, calls)
+C_Timer = nil
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesTravel = savedShared
 if failures == 0 then
