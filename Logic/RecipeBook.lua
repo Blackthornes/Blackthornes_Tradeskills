@@ -281,6 +281,10 @@ function RecipeBook:GetAll()
             forever = row.f == 1 or nil,
             yellow = row.y,
             grey = row.g,
+            -- The camp station it needs, and the Runed Rod (as its mask),
+            -- from Data/ForeverRecipes.lua; Road to 300 reads them.
+            station = book.STATIONS and book.STATIONS[recipeID] or nil,
+            rod = book.RODS and book.RODS[recipeID] or nil,
         }
 
         merged[recipeID] = record

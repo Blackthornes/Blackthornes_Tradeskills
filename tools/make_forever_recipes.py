@@ -15,6 +15,13 @@ makes), SpellReagents (what it takes), Item, ItemEffect, ItemXItemEffect
 vendor price). The tables are never copied into the repository; only the
 rows below go in the data file.
 
+Road to 300 also reads four more, when the folder has them:
+SpellCastingRequirements and SpellFocusObject (which recipes need a camp
+station the player builds, such as a Tanning Rack, Loom or Iron Oven, and
+which recipe makes that station), and SpellTotems and TotemCategory
+(which enchants need which Runed Rod, and which recipe makes each rod).
+Without them the file keeps the station and rod lists it had.
+
 Only recipes in Forever's own spell range (FOREVER_FIRST and up) are kept.
 The client also carries recipes from other Classic seasons below it, which
 are not part of Forever. A recipe the book already has is left alone, and
@@ -73,6 +80,21 @@ SKIP_NAME = re.compile(r"\[DNT\]|\bUNUSED\b|\(OLD\)|^Test\b|\bTEST\b|^zz", re.I)
 FEWEST_ROWS = 1000
 # And tens of thousands of spell names.
 FEWEST_NAMES = 20000
+
+
+# Stations every town has, though Forever lets a camp build them too: never
+# a reason to leave a recipe off. (Classic's own Alchemy Lab, which the
+# flasks need, keeps its name; the camp's is an Alchemy Laboratory.)
+WORLD_STATIONS = {"Anvil", "Forge", "Cooking Fire"}
+# TotemCategory's type for the enchanter's Runed Rods. A rod's mask holds
+# every lower rod's, so a better rod does what a lower one does.
+ROD_TYPE = "3"
+# The tables the station and rod lists come from.
+STATION_TABLES = ("SpellCastingRequirements", "SpellFocusObject", "SpellTotems", "TotemCategory")
+
+
+def has_tables(folder, names):
+    return all(os.path.exists(os.path.join(folder, n + ".csv")) for n in names)
 
 
 def rows(folder, name):
@@ -229,11 +251,113 @@ def collect(folder, book, book_items, book_rows=None):
     return recipes, items, gone, gone_items, fixes
 
 
+def stations_and_rods(folder):
+    """Which recipes need a camp station, and which enchants need a rod.
+
+    Returns (stations, makers, rods, rod_makers):
+    stations   { recipe: station } for the stations a profession recipe makes
+    makers     { station: (recipe, item, name) }
+    rods       { recipe: mask } for the recipes that need a Runed Rod
+    rod_makers [ (mask, recipe, item, name) ] from the plainest rod up
+    """
+    names = {number(r["ID"]): r["Name_lang"] for r in rows(folder, "SpellName")}
+    professional = set()
+    for r in rows(folder, "SkillLineAbility"):
+        if number(r["SkillLine"]) in PROFESSIONS:
+            professional.add(number(r["Spell"]))
+    made = {}
+    for r in rows(folder, "SpellEffect"):
+        spell = number(r["SpellID"])
+        if spell in professional and r["Effect"] == CREATE_ITEM and number(r["EffectItemType"]) > 0:
+            made.setdefault(spell, number(r["EffectItemType"]))
+
+    # A camp station is a spell focus a Forever profession recipe makes.
+    by_name = {}
+    for spell in professional:
+        if spell >= FOREVER_FIRST and spell in made and names.get(spell):
+            by_name.setdefault(names[spell], spell)
+    makers = {}
+    for r in rows(folder, "SpellFocusObject"):
+        focus, name = number(r["ID"]), r["Name_lang"]
+        spell = by_name.get(name)
+        if spell and name not in WORLD_STATIONS:
+            makers[focus] = (spell, made[spell], name)
+    stations = {}
+    for r in rows(folder, "SpellCastingRequirements"):
+        spell, focus = number(r["SpellID"]), number(r["RequiresSpellFocus"])
+        if focus in makers and spell in professional:
+            stations[spell] = focus
+    makers = {focus: maker for focus, maker in makers.items() if focus in stations.values()}
+
+    masks = {}
+    for r in rows(folder, "TotemCategory"):
+        if r["TotemCategoryType"] == ROD_TYPE:
+            masks[number(r["ID"])] = number(r["TotemCategoryMask"])
+    rods = {}
+    for r in rows(folder, "SpellTotems"):
+        spell = number(r["SpellID"])
+        if spell not in professional:
+            continue
+        for key in ("RequiredTotemCategoryID_0", "RequiredTotemCategoryID_1"):
+            mask = masks.get(number(r.get(key)))
+            if mask:
+                rods[spell] = max(rods.get(spell, 0), mask)
+    item_mask = {}
+    for r in rows(folder, "ItemSparse"):
+        mask = masks.get(number(r.get("TotemCategoryID")))
+        if mask:
+            item_mask[number(r["ID"])] = mask
+    rod_makers = sorted((item_mask[item], spell, item, names.get(spell, ""))
+                        for spell, item in made.items() if item in item_mask)
+    return stations, makers, rods, rod_makers
+
+
+STATIONS_START = "-- Road to 300: stations and rods"
+STATIONS_END = "-- End of stations and rods"
+
+
+def render_stations(stations, makers, rods, rod_makers):
+    out = [
+        STATIONS_START,
+        "-- [recipe ID] = the camp station it needs (a spell focus ID)",
+        "Book.STATIONS = {",
+    ]
+    for spell in sorted(stations):
+        out.append(f"    [{spell}] = {stations[spell]},")
+    out += ["}", "-- [station] = { recipe that makes it, its item, \"name\" }", "Book.STATION_MAKERS = {"]
+    for focus in sorted(makers):
+        spell, item, name = makers[focus]
+        out.append(f"    [{focus}] = {{ {spell}, {item}, {lua_string(name)} }},")
+    out += ["}", "-- [recipe ID] = the Runed Rod it needs, as its mask (a better rod's mask holds a lower one's)",
+            "Book.RODS = {"]
+    for spell in sorted(rods):
+        out.append(f"    [{spell}] = {rods[spell]},")
+    out += ["}", "-- { mask, recipe that makes the rod, the rod's item, \"name\" }, plainest first",
+            "Book.ROD_MAKERS = {"]
+    for mask, spell, item, name in rod_makers:
+        out.append(f"    {{ {mask}, {spell}, {item}, {lua_string(name)} }},")
+    out += ["}", STATIONS_END]
+    return out
+
+
+def old_stations(path):
+    """The station and rod lines the file has now, or []."""
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return []
+    if STATIONS_START not in text or STATIONS_END not in text:
+        return []
+    start = text.index(STATIONS_START)
+    end = text.index(STATIONS_END) + len(STATIONS_END)
+    return text[start:end].split("\n")
+
+
 def pairs_of(mats):
     return sorted(zip(mats[0::2], mats[1::2]))
 
 
-def render(recipes, items, build, gone=None, gone_items=None, fixes=None):
+def render(recipes, items, build, gone=None, gone_items=None, fixes=None, station_lines=None):
     gone, gone_items, fixes = gone or {}, gone_items or {}, fixes or {}
     out = [
         "-- Blackthornes Tradeskills -- Data/ForeverRecipes.lua",
@@ -298,6 +422,8 @@ def render(recipes, items, build, gone=None, gone_items=None, fixes=None):
         "for id, row in pairs(recipes) do",
         "    if RECIPES[id] == nil then RECIPES[id] = row end",
         "end",
+        "",
+    ] + (station_lines or []) + [
         "for id, row in pairs(items) do",
         "    if ITEMS[id] == nil then ITEMS[id] = row end",
         "end",
@@ -322,7 +448,15 @@ def main(argv):
     book_rows = {}
     book, book_items = book_recipes(BOOK, book_rows)
     recipes, items, gone, gone_items, fixes = collect(args[0], book, book_items, book_rows)
-    text = render(recipes, items, build, gone, gone_items, fixes)
+    if has_tables(args[0], STATION_TABLES):
+        station_parts = stations_and_rods(args[0])
+        station_lines = render_stations(*station_parts)
+    else:
+        station_parts = None
+        station_lines = old_stations(OUTPUT)
+        print("No station or rod tables in the folder; keeping the file's station and rod lists",
+              file=sys.stderr)
+    text = render(recipes, items, build, gone, gone_items, fixes, station_lines)
     if stdout:
         sys.stdout.write(text)
         return
@@ -333,6 +467,11 @@ def main(argv):
     by_line = collections.Counter(old for _, _, old, _ in fixes.values())
     print(f"Put right {len(fixes)} Classic recipes: " +
           ", ".join(f"{line}: {n}" for line, n in sorted(by_line.items())))
+    if station_parts:
+        stations, makers, rods, rod_makers = station_parts
+        print(f"{len(stations)} recipes need one of {len(makers)} camp stations"
+              f" ({', '.join(m[2] for m in makers.values())}); {len(rods)} need a rod,"
+              f" {len(rod_makers)} rods")
 
 
 if __name__ == "__main__":

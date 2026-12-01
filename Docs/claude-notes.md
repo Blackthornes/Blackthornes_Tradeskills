@@ -926,6 +926,37 @@ specialty recipes, no cooldown crafts, no "Get everything" row. Tested in
   Marsh (150-225, levels 130) and Tanaris (225-300, 205), or Feralas when
   Farmer's casts show Feralas and not Tanaris (`FISH_LAST_OR`). Nine steps.
 
+### Road filters, 2026-12-01 (the owner said build it)
+
+- **Camp stations.** `tools/make_forever_recipes.py` reads
+  SpellCastingRequirements and SpellFocusObject and writes
+  `Book.STATIONS[recipeID] = station` and `Book.STATION_MAKERS[station] =
+  { recipe, item, name }` into `Data/ForeverRecipes.lua`. A station counts
+  only when a Forever profession recipe builds it (Tanning Rack, Spinning
+  Wheel, Sewing Machine, Loom, Iron Oven, Fermenter, Master Forge, Molten
+  Foundry, Arcane Forge, Anarchist's Workbench); a town's Anvil, Forge or
+  Cooking Fire never does, and Classic's Alchemy Lab (flasks) isn't the
+  camp's Alchemy Laboratory. `RoadPlan.HasStation(station[, knows])`: the
+  character knows the station's recipe or carries one, bags or bank (the
+  station item is used up when placed). `Candidates` and `KnownCandidates`
+  leave the rest off; `RoadPlan.stationOff[line]` counts them. Cooking's
+  285-300 was Hot Smoked Bass (Iron Oven), now Nightfin Soup.
+- **Enchanting's rods.** The same tool reads SpellTotems and TotemCategory
+  (type 3) and writes `Book.RODS[recipeID] = mask` and `Book.ROD_MAKERS =
+  { { mask, recipe, item, name } }`, plainest first. A rod's mask holds
+  every lower one's (`RoadPlan.Covers`). In `Plan`, an enchant that needs
+  a rod the character doesn't hold (bags or bank) gets a one-craft step
+  (`step.rod`) for the plainest rod that does, once that rod can be
+  learned; until then the enchant is left out of `Best`. The step says
+  "Keep this rod. The next enchants need it." Rods come only where the
+  road's enchants need them: on today's data Copper at 1, Silver at 130,
+  Golden at 165, Truesilver at 206, and no Arcanite (Shield - Greater
+  Stamina doesn't need it). About 2g more.
+- The four tables were added to the build 71139 pull on 2026-12-01; the
+  Saturday pull must include them. Without them the tool keeps the file's
+  station and rod lists. Tested in `tools/test_roadfilters.lua` and
+  `tools/test_forever_recipes.py`.
+
 ## Welcome card
 
 The owner said build it (2026-10-20, from the same mockup): the first

@@ -4155,3 +4155,4 @@ L["The road stops at %d. Learn a specialty to get more recipes."] = "路线停�
 L["The road stops at %d. Past here, recipes drop from mobs or come from quests. Find one to go on."] = "路线停在 %d。再往后，配方要从怪物身上掉落或从任务中获得。找到一个就能继续。"
 L["You don't know this recipe yet. Do the quest %s for %s in %s to get it."] = "你还不会这个配方。在%3$s为%2$s完成任务%1$s就能得到它。"
 L["They ask for %d %s."] = "他们要 %d 个%s。"
+L["Keep this rod. The next enchants need it."] = "留着这根符文棒。接下来的附魔要用到它。"
