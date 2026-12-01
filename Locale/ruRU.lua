@@ -4155,3 +4155,7 @@ L["Waiting, it usually sells for more"] = "Ждёт, обычно он прод�
 L["Held by your When Cheaper rule."] = "Удержан твоим правилом «Если дешевле»."
 L["Held because the auction house usually pays more than a vendor."] = "Удержан, потому что аукцион обычно платит больше торговца."
 L["Butler also says wait."] = "Butler тоже советует ждать."
+L["The road stops at %d. Learn a specialty to get more recipes."] = "Путь заканчивается на %d. Изучи специализацию, чтобы получить больше рецептов."
+L["The road stops at %d. Past here, recipes drop from mobs or come from quests. Find one to go on."] = "Путь заканчивается на %d. Дальше рецепты падают с монстров или даются за задания. Найди один, чтобы идти дальше."
+L["You don't know this recipe yet. Do the quest %s for %s in %s to get it."] = "Ты ещё не знаешь этот рецепт. Выполни задание «%s» для %s (%s), чтобы получить его."
+L["They ask for %d %s."] = "Просят %d × %s."
