@@ -29,6 +29,17 @@ Check: Nothing places the window while it is dragged, a spot is saved only
 Why: The one window snapped back under the cursor mid-drag (2026-11-16),
   with every test green.
 
+## The one window's size or place
+Files: ^tools/test_windowonscreen\.lua$
+Lines: SharedWindow\.(Fit|Room|Reach|KeepOnScreen|Settle)|one:SetHeight|one:SetWidth|OnSizeChanged
+Check: All of the one window stays on screen: its height is capped to
+  `SharedWindow.Room` and `KeepOnScreen` moves it up when its bottom would
+  leave the screen. Keep the `OnSizeChanged` hook and the move in `Fit`;
+  `tools/test_windowonscreen.lua` must pass.
+Why: The window hung off the bottom four times (last 2026-12-01). Each
+  fix capped only the height, so a low saved top, or an addon that grew it
+  without asking, ran it off the screen again.
+
 ## A saved key
 Lines: muteSounds|muteSoundsAt|windowSpots|oneWindowDockSpots|formerCharacters|retiredInto|SavedVariables
 Check: Never rename or drop a saved key. Old saves must still load: read the
