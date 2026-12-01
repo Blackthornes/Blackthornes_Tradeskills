@@ -1426,6 +1426,52 @@ end
 function Disenchant:AnnounceDeals()
     local ok, all = pcall(self.GetAuctionRows, self, { profitableOnly = true })
     if not ok or type(all) ~= "table" then return 0 end
+    return self:AnnounceRows(all)
+end
+
+-- A frame's share of the after-scan look at every priced item.
+Disenchant.ANNOUNCE_MS = 3
+
+--- AnnounceDeals a few items a frame: every priced item used to be looked
+--- at in the one frame a moment after a scan. The same message and chime,
+--- said when the last item has been looked at. A newer call drops one
+--- still under way. At once where there is no worker. True when started
+--- (or said).
+function Disenchant:AnnounceDealsSoon()
+    local older = self.announcing
+    self.announcing = nil
+    if older then older:Cancel() end
+
+    if not (Util and type(Util.NewWorker) == "function") then
+        self:AnnounceDeals()
+        return true
+    end
+
+    local ok, steps = pcall(self.BeginAuctionRows, self, { profitableOnly = true })
+    if not ok or type(steps) ~= "table" then return false end
+
+    local worker
+    worker = Util.NewWorker({
+        budgetMs = Disenchant.ANNOUNCE_MS,
+        onItem = function(itemID)
+            if Disenchant.announcing ~= worker then return end
+            -- One item that raises costs its own row, never the message.
+            pcall(Disenchant.AuctionRowStep, Disenchant, steps, itemID)
+        end,
+        onDone = function()
+            if Disenchant.announcing ~= worker then return end
+            Disenchant.announcing = nil
+            local done, rows = pcall(Disenchant.FinishAuctionRows, Disenchant, steps)
+            if done and type(rows) == "table" then Disenchant:AnnounceRows(rows) end
+        end,
+    })
+    self.announcing = worker
+    worker:Start(steps.items)
+    return true
+end
+
+--- Say what a scan found, from GetAuctionRows' profitable rows.
+function Disenchant:AnnounceRows(all)
 
     -- Only deals one of your characters can break. On Forever any enchanter
     -- breaks any item, so this leaves out nothing today. With no enchanter

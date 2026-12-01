@@ -513,7 +513,28 @@ function RealmPrices:Share(now)
     if why then return false, why end
 
     -- The guild's batching, with this file's limits.
-    local batches, head, count = ns.GuildPrices.Batches(self, scanAt)
+    return self:SendShare(now, scanAt, ns.GuildPrices.Batches(self, scanAt))
+end
+
+--- Share, with the messages made over a few frames (GuildPrices'
+--- BatchesSoon). What the once a minute look calls. True when a share was
+--- started (or its messages lined up).
+function RealmPrices:ShareSoon(now)
+    if self.building then return false, "still building" end
+    local why, scanAt = self:WhyNotShare(now or time())
+    if why then return false, why end
+
+    self.building = ns.GuildPrices.BatchesSoon(self, scanAt, function(batches, head, count)
+        RealmPrices.building = nil
+        -- Turned off, or the channel said no, in the frames between.
+        local sentAt = now or time()
+        if RealmPrices:WhyNotShare(sentAt) then return end
+        RealmPrices:SendShare(sentAt, scanAt, batches, head, count)
+    end)
+    return true
+end
+
+function RealmPrices:SendShare(now, scanAt, batches, head, count)
     if #batches == 0 then return false, "nothing priced" end
 
     ns.db.realmPricesSent = type(ns.db.realmPricesSent) == "table" and ns.db.realmPricesSent or {}
@@ -590,7 +611,7 @@ function RealmPrices:OnPrices(sender, body, channel, channelName, target)
         self.counts[who] = tally
     end
 
-    local taken = 0
+    local taken, moved = 0, false
     local items = {}
     for idText, marketText, lowestText in list:gmatch("(%w+),(%w+),?(%w*);") do
         if tally.items >= self.MAX_PER_SENDER_HOUR then break end
@@ -601,12 +622,22 @@ function RealmPrices:OnPrices(sender, body, channel, channelName, target)
         if itemID and itemID > 0 and itemID <= self.MAX_ITEM_ID and itemID == math.floor(itemID)
             and ns.Prices.IsCredible(market) and ns.Prices.IsCredible(lowest)
             and not TooFar(itemID, market) then
-            self:Store(itemID, who, at, market, lowest)
+            -- Counted as a change only when it moves a price a list
+            -- reads (Prices:SharedMoved).
+            local prices = ns.Prices
+            if prices.SharedAnswer and prices.SharedMoved then
+                local a, b, c = prices:SharedAnswer(itemID)
+                self:Store(itemID, who, at, market, lowest)
+                prices:SharedMoved(itemID, a, b, c)
+            else
+                self:Store(itemID, who, at, market, lowest)
+                moved = true
+            end
             items[itemID] = true
             taken = taken + 1
         end
     end
-    if taken > 0 then ns.Prices.changes = (ns.Prices.changes or 0) + 1 end
+    if moved then ns.Prices.changes = (ns.Prices.changes or 0) + 1 end
     if taken > 0 then self:NoteHeard(who, items, now) end
 end
 
@@ -727,7 +758,7 @@ function RealmPrices:OnEnable()
         self.ticker = C_Timer.NewTicker(60, function()
             if RealmPrices:IsOn() then
                 RealmPrices:Join()
-                RealmPrices:Share()
+                RealmPrices:ShareSoon()
             end
         end)
         self.dripper = C_Timer.NewTicker(self.SEND_GAP, function() RealmPrices:Drip() end)
