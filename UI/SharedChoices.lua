@@ -18,7 +18,7 @@
 --
 -- Choices and values: textSize ("normal", "large", "larger"), windowStyle
 -- ("titanforged", "blizzard"), effects ("full", "subtle", "off"),
--- useTomTom and arrowRoute (true or false), arrowSize (50, 75 or 100),
+-- useTomTom, arrowRoute and arrowTeleports (true or false), arrowSize (50, 75 or 100),
 -- muteSounds (true or false).
 --
 -- Mute All Sounds (a player asked, the owner said build it, 2026-11-12):
@@ -63,7 +63,7 @@ ns.SharedChoices = Shared
 
 Shared.CHOICES = {
     textSize = true, windowStyle = true, effects = true,
-    useTomTom = true, arrowRoute = true, arrowSize = true,
+    useTomTom = true, arrowRoute = true, arrowTeleports = true, arrowSize = true,
     muteSounds = true, look = true,
 }
 

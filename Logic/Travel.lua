@@ -14,6 +14,14 @@
 --   * Boats and zeppelins between docks (Data/Travel.lua), your side's.
 --   * Your Hearthstone, once the spot it lands on has been seen: kept,
 --     account wide, by the inn's name in `travelHearth[bind]`.
+--   * The Deeprun Tram between Stormwind and Ironforge, once both its doors
+--     are placed: the tables place one, and where you come out of the tram
+--     is kept, account wide, in `travelTram[end]`.
+--   * Mage and Druid teleports this character knows and can cast now (Use
+--     Teleports:, `arrowTeleports`, on unless switched off). Each lands at
+--     its town's flight master until the spot it really lands on is seen,
+--     kept account wide in `travelTeleports[spell]`. The game won't let an
+--     addon cast for you, so the step names the spell.
 --   * Walking between any two stops on one continent. When the walk passes
 --     through other zones (Data/TravelZones.lua), the arrow aims at the spot
 --     you crossed that border before (`travelCrossings["From|To"]`, account
@@ -37,8 +45,9 @@
 -- flights you know, where you crossed, where your Hearthstone lands) the
 -- others read too, so a flight learned with one addon loaded counts in all.
 --
--- Saved in each addon's account save, never renamed: `arrowRoute` (on
--- unless ticked), `travelFlights`, `travelCrossings`, `travelHearth`.
+-- Saved in each addon's account save, never renamed: `arrowRoute` and
+-- `arrowTeleports` (on unless switched off), `travelFlights`,
+-- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`.
 -- Nothing is shared with anyone.
 
 local addonName, ns = ...
@@ -46,7 +55,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 3
+Travel.FILE_VERSION = 4
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -56,6 +65,12 @@ Travel.FLIGHT_DETOUR = 1.3
 Travel.FLIGHT_WAIT = 20
 Travel.RIDE_COST = { boat = 300, zeppelin = 240 }
 Travel.HEARTH_COST = 40
+-- The tram: the walk down to the platform, the wait and the ride.
+Travel.TRAM_COST = 150
+-- A teleport: its cast and the loading screen.
+Travel.TELEPORT_COST = 40
+-- Coming out of the tram this long after getting on counts as its end.
+Travel.TRAM_RIDE = 600
 
 -- How near a stop counts as there, yards.
 Travel.AT_STOP = 30
@@ -78,7 +93,7 @@ Travel.CROSSING_KEEP = 20
 -- The map type the client gives a continent.
 local CONTINENT = 2
 
-local DATA = ns.TRAVEL_DATA or { flights = {}, paths = {}, docks = {}, rides = {} }
+local DATA = ns.TRAVEL_DATA or { flights = {}, paths = {}, docks = {}, rides = {}, teleports = {} }
 Travel.DATA = DATA
 local ZONES = ns.TRAVEL_ZONES or { maps = {}, borders = {}, inside = {}, aliases = {} }
 Travel.ZONES = ZONES
@@ -315,6 +330,21 @@ function Travel:SetOn(on)
     Host.Changed()
 end
 
+--- Use Teleports: trips can start with a Mage or Druid teleport you know.
+function Travel.UsesTeleports()
+    local db = DB()
+    return type(db) == "table" and db.arrowTeleports ~= false
+end
+
+function Travel:SetTeleports(on)
+    local db = DB()
+    if type(db) ~= "table" then return end
+    db.arrowTeleports = on and true or false
+    if ns.SharedChoices then ns.SharedChoices:Changed("arrowTeleports", db.arrowTeleports) end
+    self:Forget()
+    Host.Changed()
+end
+
 local function Store(key)
     local db = DB()
     if type(db[key]) ~= "table" then db[key] = {} end
@@ -453,6 +483,109 @@ function Travel:Hearth()
     return { continent = kept[1], north = kept[2], west = kept[3], zone = kept[4], name = bind }
 end
 
+--- Whether this character knows `spell`, by the client, read safely.
+local function Knows(spell)
+    if type(IsPlayerSpell) == "function" and Read(IsPlayerSpell, spell) == true then return true end
+    if type(IsSpellKnown) == "function" and Read(IsSpellKnown, spell) == true then return true end
+    return false
+end
+
+--- Whether `spell` can be cast now: no missing rune, no cooldown running.
+local function SpellReady(spell)
+    local usable = (_G.C_Spell and _G.C_Spell.IsSpellUsable) or _G.IsUsableSpell
+    if type(usable) == "function" and Read(usable, spell) == false then return false end
+    local start, duration
+    if _G.C_Spell and type(_G.C_Spell.GetSpellCooldown) == "function" then
+        local info = Read(_G.C_Spell.GetSpellCooldown, spell)
+        if type(info) == "table" then
+            start = Number(Read(function() return info.startTime end))
+            duration = Number(Read(function() return info.duration end))
+        end
+    elseif type(_G.GetSpellCooldown) == "function" then
+        local a, b = Read(_G.GetSpellCooldown, spell)
+        start, duration = Number(a), Number(b)
+    end
+    start, duration = start or 0, duration or 0
+    if start > 0 and duration > 2 and start + duration - Clock() > 1 then return false end
+    return true
+end
+
+--- A spell's name as the client shows it ("Teleport: Orgrimmar").
+function Travel.SpellName(spell, town)
+    local name
+    if _G.C_Spell and type(_G.C_Spell.GetSpellName) == "function" then
+        name = Readable(Read(_G.C_Spell.GetSpellName, spell))
+    end
+    if not name and type(_G.GetSpellInfo) == "function" then name = Readable(Read(_G.GetSpellInfo, spell)) end
+    return name or ("Teleport: " .. tostring(town or "?"))
+end
+
+--- The teleports this character can cast now, side's own, each
+--- { spell, name, continent, north, west, zone }; nil when there are none or
+--- Use Teleports: is off.
+function Travel:Teleports(side)
+    if not Travel.UsesTeleports() then return nil end
+    local list
+    for spell, row in pairs(DATA.teleports or {}) do
+        if type(row) == "table" and SideAllows(row[2], side) and Knows(spell) and SpellReady(spell) then
+            local continent, north, west, zone = row[3], row[4], row[5], row[6]
+            local kept = self:Kept("travelTeleports", spell)
+            if kept then
+                continent, north, west, zone = tonumber(kept[1]), tonumber(kept[2]), tonumber(kept[3]), kept[4] or zone
+            end
+            if continent and north and west then
+                list = list or {}
+                list[#list + 1] = { spell = spell, name = row[1], continent = continent, north = north, west = west,
+                    zone = Defaults.ZoneOf(zone) }
+            end
+        end
+    end
+    if list then table.sort(list, function(a, b) return a.spell < b.spell end) end
+    return list
+end
+
+--- The tram's ends when both are placed, each { key, name, zone,
+--- continent, north, west }; nil while one is still to be seen.
+function Travel:TramEnds()
+    local tram = DATA.tram
+    if type(tram) ~= "table" or type(tram.ends) ~= "table" then return nil end
+    local ends = {}
+    for _, row in ipairs(tram.ends) do
+        local continent, north, west = row[4], row[5], row[6]
+        local kept = self:Kept("travelTram", row[1])
+        if kept then continent, north, west = tonumber(kept[1]), tonumber(kept[2]), tonumber(kept[3]) end
+        if not (continent and north and west) then return nil end
+        ends[#ends + 1] = { key = row[1], name = row[2], zone = Defaults.ZoneOf(row[3]),
+            continent = continent, north = north, west = west }
+    end
+    return #ends >= 2 and ends or nil
+end
+
+--- Whether you are on the tram: its map, by your spot or the instance.
+function Travel.OnTram(here)
+    local map = type(DATA.tram) == "table" and DATA.tram.map
+    if not map then return false end
+    if here and here.continent == map then return true end
+    if type(GetInstanceInfo) == "function" then
+        local result = { Read(GetInstanceInfo) }
+        if Number(result[8]) == map then return true end
+    end
+    return false
+end
+
+--- Keeps where you came out of the tram, as that end's door.
+function Travel:NoteTramEnd(here)
+    if not (here and here.continent and here.north and here.west) then return end
+    if here.continent ~= 0 and here.continent ~= 1 then return end
+    local zone = Defaults.ZoneOf(here.zone)
+    for _, row in ipairs(type(DATA.tram) == "table" and DATA.tram.ends or {}) do
+        if zone and Defaults.ZoneOf(row[3]) == zone then
+            Store("travelTram")[row[1]] = { here.continent, math.floor(here.north + 0.5), math.floor(here.west + 0.5) }
+            return row[1]
+        end
+    end
+end
+
 --------------------------------------------------------------------------------
 -- The plan
 --------------------------------------------------------------------------------
@@ -529,18 +662,41 @@ end
 
 --- The quickest way from `from` to `to` (each { continent, north, west,
 --- zone }): a list of legs { kind, from, to, cost }, kind "walk", "fly",
---- "boat", "zeppelin" or "hearth" (cost in seconds each), and the whole cost. Nil when
---- there is no way the character can take.
-function Travel:Search(from, to, side, known, hearth)
+--- "boat", "zeppelin", "tram", "hearth" or "teleport" (cost in seconds
+--- each), and the whole cost. Nil when there is no way the character can
+--- take. `more` may give `tram` (Travel:TramEnds) and `teleports`
+--- (Travel:Teleports).
+function Travel:Search(from, to, side, known, hearth, more)
     local stops = self:Stops(side, known)
     stops.start = { key = "start", kind = "start", continent = from.continent, north = from.north, west = from.west, zone = from.zone }
     stops.goal = { key = "goal", kind = "goal", continent = to.continent, north = to.north, west = to.west, zone = to.zone, name = to.name }
     if hearth then
         stops.hearth = { key = "hearth", kind = "hearth", continent = hearth.continent, north = hearth.north,
-            west = hearth.west, zone = hearth.zone, name = hearth.name }
+            west = hearth.west, zone = hearth.zone, name = hearth.name, jump = true }
+    end
+    more = type(more) == "table" and more or {}
+    local tram = type(more.tram) == "table" and #more.tram >= 2 and more.tram
+    for _, door in ipairs(tram or {}) do
+        stops["r" .. door.key] = { key = "r" .. door.key, kind = "tram", name = door.name, continent = door.continent,
+            north = door.north, west = door.west, zone = door.zone }
+    end
+    for _, port in ipairs(type(more.teleports) == "table" and more.teleports or {}) do
+        stops["t" .. port.spell] = { key = "t" .. port.spell, kind = "teleport", spell = port.spell, name = port.name,
+            continent = port.continent, north = port.north, west = port.west, zone = port.zone, jump = true }
     end
     local rides = self:Rides(stops, side)
-    if hearth then rides.start = { { to = "hearth", kind = "hearth", cost = Travel.HEARTH_COST } } end
+    rides.start = {}
+    if hearth then table.insert(rides.start, { to = "hearth", kind = "hearth", cost = Travel.HEARTH_COST }) end
+    for _, port in ipairs(type(more.teleports) == "table" and more.teleports or {}) do
+        table.insert(rides.start, { to = "t" .. port.spell, kind = "teleport", cost = Travel.TELEPORT_COST })
+    end
+    if tram then
+        local a, b = "r" .. tram[1].key, "r" .. tram[2].key
+        rides[a] = rides[a] or {}
+        rides[b] = rides[b] or {}
+        table.insert(rides[a], { to = b, kind = "tram", cost = Travel.TRAM_COST })
+        table.insert(rides[b], { to = a, kind = "tram", cost = Travel.TRAM_COST })
+    end
 
     local cost, back, how, done = { start = 0 }, {}, {}, {}
     while true do
@@ -560,7 +716,7 @@ function Travel:Search(from, to, side, known, hearth)
         end
 
         for key, other in pairs(stops) do
-            if key ~= current and key ~= "start" and key ~= "hearth" and other.continent == stop.continent then
+            if key ~= current and key ~= "start" and not other.jump and other.continent == stop.continent then
                 Relax(key, "walk", WalkCost(stop, other))
             end
         end
@@ -589,8 +745,8 @@ function Travel.FromHere(legs, here)
     if first.kind == "walk" then
         if not first.to or first.to.continent ~= here.continent then return nil end
         out = { { kind = "walk", from = start, to = first.to, cost = WalkCost(start, first.to) } }
-    elseif first.kind == "hearth" then
-        out = { { kind = "hearth", from = start, to = first.to, cost = first.cost or Travel.HEARTH_COST } }
+    elseif first.kind == "hearth" or first.kind == "teleport" then
+        out = { { kind = first.kind, from = start, to = first.to, cost = first.cost or Travel.HEARTH_COST } }
     else
         return nil
     end
@@ -602,6 +758,21 @@ function Travel.FromHere(legs, here)
         cost = cost + leg.cost
     end
     return out, cost
+end
+
+--- Whether the way in `legs` still starts with something you can use now:
+--- a Hearthstone or teleport the new search offered too.
+function Travel.StillOffered(legs, hearth, teleports)
+    local first = legs and legs[1]
+    if not first then return false end
+    if first.kind == "hearth" then return hearth ~= nil end
+    if first.kind == "teleport" then
+        for _, port in ipairs(teleports or {}) do
+            if first.to and port.spell == first.to.spell then return true end
+        end
+        return false
+    end
+    return true
 end
 
 --- Whether a way costing `new` seconds is clearly quicker than one costing
@@ -725,9 +896,13 @@ function Travel:Plan(target, here, clock)
         return nil
     end
 
-    local legs, cost = self:Search(here, place, Travel.Side(), self:AllFlights(), self:Hearth())
-    -- On the clock, keep the way you are on unless the new one is clearly quicker.
-    if legs and not fresh and plan.legs then
+    local side, hearth = Travel.Side(), self:Hearth()
+    local teleports = self:Teleports(side)
+    local legs, cost = self:Search(here, place, side, self:AllFlights(), hearth,
+        { tram = self:TramEnds(), teleports = teleports })
+    -- On the clock, keep the way you are on unless the new one is clearly
+    -- quicker, or starts with a Hearthstone or teleport you can't use now.
+    if legs and not fresh and plan.legs and Travel.StillOffered(plan.legs, hearth, teleports) then
         local kept, keptCost = Travel.FromHere(plan.legs, here)
         if kept and not Travel.ClearlyFaster(cost, keptCost) then legs, cost = kept, keptCost end
     end
@@ -796,8 +971,14 @@ function Travel.StepWords(step, atStop, onTaxi)
     elseif step.kind == "zeppelin" then
         if atStop then return L.Format("Wait here for the zeppelin to %s", to), L["Get on when it stops"] end
         return L.Format("Take the zeppelin to %s", to), ""
+    elseif step.kind == "tram" then
+        local from = step.from and Travel.ShortName(step.from.name) or "?"
+        return L.Format("Take the tram to %s", to), L.Format("Get on at the %s station", from)
     elseif step.kind == "hearth" then
         return L["Use your Hearthstone"], L.Format("It takes you to %s", to)
+    elseif step.kind == "teleport" then
+        local spell = step.to and step.to.spell
+        return L.Format("Cast %s", Travel.SpellName(spell, to)), L.Format("It takes you to %s", to)
     end
     return L.Format("Walk to %s", to), ""
 end
@@ -816,7 +997,7 @@ function Travel:Use(target, here, clock)
     end
 
     local onTaxi = type(UnitOnTaxi) == "function" and Read(UnitOnTaxi, "player") == true
-    if self.plan then self.plan.frozen = onTaxi or nil end
+    if self.plan then self.plan.frozen = (onTaxi or Travel.OnTram(here)) or nil end
     local inFight = type(InCombatLockdown) == "function" and Read(InCombatLockdown) == true
     local plan = (inFight and self.plan and self.plan.key == key) and self.plan
         or self:Plan(target, here, clock or Clock())
@@ -826,7 +1007,7 @@ function Travel:Use(target, here, clock)
     local trip = { index = plan.done + 1, count = plan.done + #plan.steps, step = step, plan = plan, onTaxi = onTaxi }
 
     local aim = step.kind == "walk" and step.to or step.from
-    if step.kind == "hearth" then aim = nil end
+    if step.kind == "hearth" or step.kind == "teleport" then aim = nil end
     local atStop = false
     if aim then
         local continent, north, west, toward = self:Toward(here, aim)
@@ -892,17 +1073,44 @@ function Travel:OnZoneChanged()
     local zone = here and Host.ZoneOf(here.zone)
     local onTaxi = type(UnitOnTaxi) == "function" and Read(UnitOnTaxi, "player") == true
     local inside = Host.InInstance()
-    if zone and self.lastZone and zone ~= self.lastZone and not onTaxi and not inside and not self.hearthing then
+    local onTram = Travel.OnTram(here)
+    local offTram = not onTram and self.tramAt and Clock() - self.tramAt < Travel.TRAM_RIDE
+    if zone and self.lastZone and zone ~= self.lastZone and not onTaxi and not inside and not self.hearthing
+        and not self.teleporting and not onTram and not offTram then
         self:NoteCrossing(self.lastZone, zone, here)
     end
     if zone then self.lastZone = zone end
+
+    if onTram then
+        self.tramAt = Clock()
+    elseif offTram and here and here.continent then
+        self:NoteTramEnd(here)
+        self.tramAt = nil
+    end
 
     if self.hearthing and here and here.continent and Clock() - self.hearthing.at < 60 then
         local saved = Store("travelHearth")
         saved[self.hearthing.bind] = { here.continent, math.floor(here.north + 0.5), math.floor(here.west + 0.5), zone }
     end
     self.hearthing = nil
+    local port = self.teleporting
+    if port and here and (here.continent == 0 or here.continent == 1) and Clock() - port.at < 60 then
+        Store("travelTeleports")[port.spell] = { here.continent, math.floor(here.north + 0.5),
+            math.floor(here.west + 0.5), zone }
+    end
+    self.teleporting = nil
     self:Due()
+end
+
+--- A spell you cast: the Hearthstone or a teleport, to see where it lands.
+function Travel:OnSpellCast(spell)
+    if not spell then return end
+    if spell == Travel.HEARTH_SPELL then
+        local bind = type(GetBindLocation) == "function" and Readable(Read(GetBindLocation))
+        if bind then self.hearthing = { bind = bind, at = Clock() } end
+    elseif type(DATA.teleports) == "table" and DATA.teleports[spell] then
+        self.teleporting = { spell = spell, at = Clock() }
+    end
 end
 
 local function Later(seconds, fn)
@@ -920,8 +1128,7 @@ function Travel:OnEnable()
     end)
     local register = ns.RegisterPlayerEvent or ns.RegisterEvent
     register(self, "UNIT_SPELLCAST_SUCCEEDED", function(_, _, unit, _, spellID)
-        if unit ~= "player" or Number(spellID) ~= Travel.HEARTH_SPELL then return end
-        local bind = type(GetBindLocation) == "function" and Readable(Read(GetBindLocation))
-        if bind then Travel.hearthing = { bind = bind, at = Clock() } end
+        if unit ~= "player" then return end
+        Travel:OnSpellCast(Number(spellID))
     end)
 end
