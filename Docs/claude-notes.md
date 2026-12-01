@@ -898,6 +898,34 @@ Defaults read as before. The standing rules hold: no reputation or
 specialty recipes, no cooldown crafts, no "Get everything" row. Tested in
 `tools/test_roadto300.lua` and `tools/test_roadviewfit.lua`.
 
+### Road logic, 2026-12-01 (the owner said build it)
+
+- **Quest recipes.** `RoadPlan.QUEST_RECIPES[recipeID] = { level, quest,
+  hand }` and `RoadPlan.QuestHow` give a recipe no trainer or vendor has a
+  quest chain like the Cooking and First Aid Artisan ranks.
+  `RoadPlan.QuestPlace` makes it a learning place (`kind = "quest"`, the
+  quest to do now via `HowNow`, `price` = the hand-in at auction value).
+  Candidates use it only when `LearnNext:Place` finds nothing. A craft step
+  learned so is `locked` with the quest's `level` while the character is
+  under it. First case: Imperial Plate Belt, Bracers, Boots and Leggings
+  from Derotain Mudsipper, Tanaris (quests 7652 first, then 7653, 7655,
+  7654, 7658, all in the build 71139 tables; Thorium Bars 20, 20, 40, 60).
+  His spot is Classic's guess (51.6, 28.7) until VendorPins sees him.
+  Blacksmithing now reaches 300 without a specialty.
+- **Where the road stops.** `RoadPlan.StuckText(plan)`: a specialty when
+  the road left a specialty's recipes off and the character has none,
+  else drops or quests. `RoadView.StuckLine` shows it in the empty list
+  and the footer, now also under "What you own already takes off".
+- **Green over costly yellow.** `Best` takes a green craft over the
+  cheapest orange or yellow one when its cost a point (chance counted) is
+  at most `GREEN_EDGE` (0.5) of it and saves at least `GREEN_SAVE` (1g) a
+  point; Fewest Materials keeps green for last. Leatherworking 295-300 now
+  takes Runic Leather Headbands (road about 282g, was 468g); Cooking and
+  the rest are unchanged.
+- **Fishing zones.** `FISH_FAR` is Stranglethorn Vale (125-150), Dustwallow
+  Marsh (150-225, levels 130) and Tanaris (225-300, 205), or Feralas when
+  Farmer's casts show Feralas and not Tanaris (`FISH_LAST_OR`). Nine steps.
+
 ## Welcome card
 
 The owner said build it (2026-10-20, from the same mockup): the first
