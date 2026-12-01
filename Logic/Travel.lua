@@ -24,7 +24,11 @@
 -- seconds. The plan is worked out again only when it could have changed (a
 -- new place, a zone change, a landing, a flight learned) or every REPLAN
 -- seconds, never mid flight, never in a fight. The steps already behind you
--- are counted so "Step 2 of 3" holds as you go.
+-- are counted so "Step 2 of 3" holds as you go. A plan on the clock keeps
+-- the way you are on unless the new one saves a tenth of the trip or 30
+-- seconds (SWITCH_SHARE, SWITCH_SECONDS), so the arrow does not flip
+-- between two ways that take about the same time; a zone change, a landing
+-- or a new place plans fresh.
 --
 -- The same file goes in every Blackthornes addon (a fix to it belongs in
 -- all of them). What is different in each addon comes through
@@ -42,7 +46,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 2
+Travel.FILE_VERSION = 3
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -58,6 +62,11 @@ Travel.AT_STOP = 30
 
 -- Seconds between plans while nothing happened.
 Travel.REPLAN = 15
+
+-- A plan on the clock takes a new way only when it saves this share of the
+-- trip, or this many seconds.
+Travel.SWITCH_SHARE = 0.1
+Travel.SWITCH_SECONDS = 30
 
 -- Hearthstone: the item and the spell it casts.
 Travel.HEARTHSTONE = 6948
@@ -520,7 +529,7 @@ end
 
 --- The quickest way from `from` to `to` (each { continent, north, west,
 --- zone }): a list of legs { kind, from, to, cost }, kind "walk", "fly",
---- "boat", "zeppelin" or "hearth", and the whole cost in seconds. Nil when
+--- "boat", "zeppelin" or "hearth" (cost in seconds each), and the whole cost. Nil when
 --- there is no way the character can take.
 function Travel:Search(from, to, side, known, hearth)
     local stops = self:Stops(side, known)
@@ -561,10 +570,46 @@ function Travel:Search(from, to, side, known, hearth)
     if cost.goal == nil then return nil end
     local legs, key = {}, "goal"
     while key ~= "start" do
-        table.insert(legs, 1, { kind = how[key], from = stops[back[key]], to = stops[key] })
+        table.insert(legs, 1, { kind = how[key], from = stops[back[key]], to = stops[key],
+            cost = cost[key] - cost[back[key]] })
         key = back[key]
     end
     return legs, cost.goal
+end
+
+--- The way in `legs` picked up from `here`: its first walk (or the
+--- Hearthstone) starts where you stand, the rest is as it was. Returns the
+--- legs and their cost in seconds, or nil when it can't be picked up there.
+function Travel.FromHere(legs, here)
+    local first = legs and legs[1]
+    if not (first and here and here.continent) then return nil end
+    local start = { key = "start", kind = "start", continent = here.continent, north = here.north,
+        west = here.west, zone = here.zone }
+    local out
+    if first.kind == "walk" then
+        if not first.to or first.to.continent ~= here.continent then return nil end
+        out = { { kind = "walk", from = start, to = first.to, cost = WalkCost(start, first.to) } }
+    elseif first.kind == "hearth" then
+        out = { { kind = "hearth", from = start, to = first.to, cost = first.cost or Travel.HEARTH_COST } }
+    else
+        return nil
+    end
+    local cost = out[1].cost
+    for index = 2, #legs do
+        local leg = legs[index]
+        if type(leg.cost) ~= "number" then return nil end
+        out[#out + 1] = leg
+        cost = cost + leg.cost
+    end
+    return out, cost
+end
+
+--- Whether a way costing `new` seconds is clearly quicker than one costing
+--- `old`: it saves a tenth of the trip, or 30 seconds.
+function Travel.ClearlyFaster(new, old)
+    if type(new) ~= "number" or type(old) ~= "number" then return true end
+    local saved = old - new
+    return saved > 0 and (saved >= old * Travel.SWITCH_SHARE or saved >= Travel.SWITCH_SECONDS)
 end
 
 --- Legs as the steps a player reads. A walk to a stop folds into the ride
@@ -672,6 +717,7 @@ function Travel:Plan(target, here, clock)
     if plan and not self.due and clock - (plan.at or 0) < Travel.REPLAN and clock >= (plan.at or 0) then
         return plan
     end
+    local fresh = self.due or not plan
     self.due = false
 
     if not Travel.WorthATrip(here, place) then
@@ -680,6 +726,11 @@ function Travel:Plan(target, here, clock)
     end
 
     local legs, cost = self:Search(here, place, Travel.Side(), self:AllFlights(), self:Hearth())
+    -- On the clock, keep the way you are on unless the new one is clearly quicker.
+    if legs and not fresh and plan.legs then
+        local kept, keptCost = Travel.FromHere(plan.legs, here)
+        if kept and not Travel.ClearlyFaster(cost, keptCost) then legs, cost = kept, keptCost end
+    end
     local steps = Travel.Steps(legs)
     if not legs or #steps == 0 then
         self.plan = nil
@@ -696,7 +747,8 @@ function Travel:Plan(target, here, clock)
         while #behind > done do table.remove(behind, 1) end
     end
     local previous = plan and plan.steps[1]
-    self.plan = { key = key, place = place, steps = steps, cost = cost, done = done, behind = behind, at = clock }
+    self.plan = { key = key, place = place, steps = steps, legs = legs, cost = cost, done = done, behind = behind,
+        at = clock }
     if previous and done > (plan.done or 0) and self.OnNext then self:OnNext(steps[1]) end
     return self.plan
 end
