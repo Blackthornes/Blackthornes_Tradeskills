@@ -234,14 +234,31 @@ local line = Travel.RideCheck and Travel:RideCheck() or ""
 check("the arrow check counts known rides", line == "  boat and zeppelin times known: 2 of 2", line)
 _G.BlackthornesTravel.copies.Other = nil
 
--- 9. The dock timer: a timer that runs at once (as in other tests' fake
--- games) must not loop forever.
-local calls = 0
-C_Timer = { After = function(_, fn) calls = calls + 1 if calls < 50 then fn() end end }
-Travel.Host.Here = function() return At(0, 0, 0) end
+-- 9. The dock ticker: one ticker, never a timer that sets itself again
+-- (a test that runs every waiting timer would never end), looking each
+-- beat near a dock and every few beats far from all of them.
+local tickers, afters = 0, 0
+C_Timer = { After = function() afters = afters + 1 end,
+    NewTicker = function(_, fn) tickers = tickers + 1 return { fn = fn } end }
+Travel.dockTicker = nil
 Travel:OnEnable()
-check("the dock timer does not run itself over and over", calls < 5, calls)
+Travel:OnEnable()
+check("one dock ticker", tickers == 1, tickers)
+check("no timer that sets itself again", afters == 0, afters)
 C_Timer = nil
+local looks = 0
+local realLook = Travel.LookAtDocks
+local spot = At(0, 0, 0)
+Travel.Host.Here = function() return spot end
+Travel.LookAtDocks = function(self) looks = looks + 1 return realLook(self) end
+Travel.nextDockLook = nil
+for beat = 0, 9 do Travel:DockTick(5000 + beat * 2) end
+check("near a dock, a look each beat", looks == 10, looks)
+looks, spot = 0, At(0, 3000, 3000)
+Travel.nextDockLook = nil
+for beat = 0, 9 do Travel:DockTick(6000 + beat * 2) end
+check("far from docks, a look every five beats", looks == 2, looks)
+Travel.LookAtDocks = realLook
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesTravel = savedShared

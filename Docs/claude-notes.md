@@ -5293,7 +5293,7 @@ Shared files: `Logic/Travel.lua` (FILE_VERSION 7) and test
 `tools/test_travelboats.lua`, the same in all five. No switch, no new file.
 
 - The game has no timetables and no "on a boat" call, so a ride is told by
-  where you stand. A slow timer (`Travel:LookAtDocks`, every 2 s within
+  where you stand. A ticker (`Travel:DockTick`, a look every 2 s within
   500 yards of a dock, else 10 s; skipped on a flight, as a ghost and in a
   dungeon) keeps when you were last within 120 yards of each dock
   (`seenDocks`, session only). Coming to a dock fresh within 30 to 900 s

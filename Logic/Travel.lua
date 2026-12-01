@@ -85,8 +85,8 @@ Travel.RIDE_SHORTEST = 30
 Travel.RIDE_LONGEST = 900
 Travel.DOCK_AWAY = 30
 Travel.DOCK_STOP = 60
--- How often docks are looked at: DOCK_LOOK seconds within DOCK_NEAR yards
--- of one, else DOCK_FAR_LOOK. RIDE_KEEP rides are averaged; a later ride
+-- How often docks are looked at: DOCK_LOOK seconds (the ticker's beat)
+-- within DOCK_NEAR yards of one, else DOCK_FAR_LOOK. RIDE_KEEP rides are averaged; a later ride
 -- fits the loop when only one count of loops, up to LOOP_MOST, comes
 -- within LOOP_FIT of the guess (LOOP_FIRM once fitted).
 Travel.DOCK_LOOK = 2
@@ -780,6 +780,14 @@ function Travel:LookAtDocks()
     end
     if Host.InInstance() then return Travel.DOCK_FAR_LOOK end
     return self:WatchDocks(Host.Here(), Travel.Now())
+end
+
+--- One tick of the dock ticker at `clock` (GetTime): looks at the docks
+--- when the last look asked for it.
+function Travel:DockTick(clock)
+    if self.nextDockLook and clock < self.nextDockLook then return end
+    local ok, delay = pcall(Travel.LookAtDocks, self)
+    self.nextDockLook = clock + ((ok and tonumber(delay)) or Travel.DOCK_FAR_LOOK) - 0.5
 end
 
 --- The step's small line for a boat or zeppelin leaving in `seconds`.
@@ -1797,17 +1805,11 @@ function Travel:OnEnable()
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
         Later(2, function() Travel:OnZoneChanged() end)
     end)
-    -- Docks are looked at on a slow timer, faster near one, to learn rides.
-    if C_Timer and C_Timer.After then
-        local looking = false
-        local function Look()
-            if looking then return end    -- a timer that ran at once
-            looking = true
-            local ok, delay = pcall(Travel.LookAtDocks, Travel)
-            C_Timer.After(ok and tonumber(delay) or Travel.DOCK_FAR_LOOK, Look)
-            looking = false
-        end
-        C_Timer.After(5, Look)
+    -- Docks are looked at on a ticker, to learn rides: each tick near one,
+    -- every few ticks far from all of them.
+    if not self.dockTicker and C_Timer and type(C_Timer.NewTicker) == "function" then
+        local ok, ticker = pcall(C_Timer.NewTicker, Travel.DOCK_LOOK, function() Travel:DockTick(Clock()) end)
+        self.dockTicker = ok and ticker or nil
     end
     local register = ns.RegisterPlayerEvent or ns.RegisterEvent
     register(self, "UNIT_SPELLCAST_SUCCEEDED", function(_, _, unit, _, spellID)
