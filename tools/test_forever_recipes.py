@@ -98,6 +98,54 @@ with tempfile.TemporaryDirectory() as folder:
     check("the file lists the fixes", "[100] = { 165, { 8170, 40, 12810, 2 } }" in text, True)
     check("the file lays the fixes over the book", "row[6] = fix[2]" in text, True)
 
+
+# Road to 300: which recipes need a camp station, and which enchants a rod.
+with tempfile.TemporaryDirectory() as folder:
+    write(folder, "SpellName", ["ID", "Name_lang"],
+          [[1263031, "Tanning Rack"], [1263041, "Anvil"], [3778, "Gem-studded Leather Belt"],
+           [2663, "Copper Bracers"], [7421, "Runed Copper Rod"], [7795, "Runed Silver Rod"],
+           [13419, "Enchant Cloak - Minor Agility"], [7418, "Enchant Bracer - Minor Health"]])
+    write(folder, "SkillLineAbility", SLA,
+          [[165, 1263031, 1, 125, 125, 0], [164, 1263041, 1, 1, 1, 0], [165, 3778, 1, 1, 1, 0],
+           [164, 2663, 1, 1, 1, 0], [333, 7421, 1, 5, 10, 1], [333, 7795, 100, 130, 170, 0],
+           [333, 13419, 110, 135, 155, 0], [333, 7418, 1, 20, 25, 1]])
+    write(folder, "SpellEffect",
+          ["SpellID", "Effect", "EffectItemType", "EffectBasePointsF", "EffectTriggerSpell"],
+          [[1263031, 24, 279941, 1, 0], [1263041, 24, 279988, 1, 0],
+           [7421, 24, 6218, 1, 0], [7795, 24, 6339, 1, 0]])
+    write(folder, "SpellFocusObject", ["ID", "Name_lang"],
+          [[1, "Anvil"], [2249, "Tanning Rack"], [4, "Cooking Fire"]])
+    write(folder, "SpellCastingRequirements", ["ID", "SpellID", "RequiresSpellFocus"],
+          [[1, 3778, 2249], [2, 2663, 1]])
+    write(folder, "TotemCategory", ["ID", "Name_lang", "TotemCategoryType", "TotemCategoryMask"],
+          [[373, "Runed Copper Rod", 3, 1], [374, "Runed Silver Rod", 3, 3], [162, "Blacksmith Hammer", 24, 4]])
+    write(folder, "SpellTotems", ["ID", "SpellID", "RequiredTotemCategoryID_0", "RequiredTotemCategoryID_1"],
+          [[1, 13419, 374, 0], [2, 7418, 373, 0], [3, 2663, 162, 0]])
+    write(folder, "ItemSparse", ["ID", "TotemCategoryID"], [[6218, 373], [6339, 374]])
+
+    stations, makers, rods, rod_makers = tool.stations_and_rods(folder)
+    print("\nstations and rods")
+    check("a recipe that needs a Tanning Rack says so", stations.get(3778), 2249)
+    check("an anvil, in every town, leaves nothing off", 2663 in stations, False)
+    check("the Tanning Rack's own recipe makes it", makers.get(2249), (1263031, 279941, "Tanning Rack"))
+    check("no maker for a town's anvil", 1 in makers, False)
+    check("an enchant takes the rod it needs", rods.get(13419), 3)
+    check("the plainest rod too", rods.get(7418), 1)
+    check("a smith's hammer is not a rod", 2663 in rods, False)
+    check("rods from the plainest up", [m[1] for m in rod_makers], [7421, 7795])
+    lines = tool.render_stations(stations, makers, rods, rod_makers)
+    text = "\n".join(lines)
+    check("the file lists the station", "[3778] = 2249," in text, True)
+    check("and the rods", "{ 3, 7795, 6339, \"Runed Silver Rod\" }," in text, True)
+
+    # A folder without those tables keeps what the file had.
+    with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False, encoding="utf-8") as f:
+        f.write("local x = 1\n" + text + "\nfor id in pairs(items) do end\n")
+        old = f.name
+    check("the old lists are kept", tool.old_stations(old), lines)
+    os.unlink(old)
+    check("no tables, no lists", tool.has_tables(folder, ("Nope",)), False)
+
 if failures:
     sys.exit(f"{failures} check(s) failed")
 print("\n  Forever recipe fixes: all checks passed")

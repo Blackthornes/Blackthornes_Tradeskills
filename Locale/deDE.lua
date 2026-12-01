@@ -4156,3 +4156,4 @@ L["The road stops at %d. Learn a specialty to get more recipes."] = "Der Weg end
 L["The road stops at %d. Past here, recipes drop from mobs or come from quests. Find one to go on."] = "Der Weg endet bei %d. Ab hier droppen Rezepte von Gegnern oder kommen aus Quests. Finde eins, um weiterzumachen."
 L["You don't know this recipe yet. Do the quest %s for %s in %s to get it."] = "Du kennst dieses Rezept noch nicht. Mach die Quest %s für %s in %s, um es zu bekommen."
 L["They ask for %d %s."] = "Sie wollen dafür %d %s."
+L["Keep this rod. The next enchants need it."] = "Behalte diese Rute. Die nächsten Verzauberungen brauchen sie."
