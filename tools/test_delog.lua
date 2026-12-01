@@ -419,6 +419,11 @@ soundsBefore = #sounds
 Disenchantment({ click = 4, loot = { { GREATER_MAGIC, 1 } } })
 check("an ordinary Salvager disenchant is not lucky", Said("Lucky:", p1 + 1) == nil
     and #sounds == soundsBefore)
+-- A Discord report, 2026-12-01: at a Salvager the chat line gave the worth
+-- only on a lucky one. Every Salvager line says it, like the plain line.
+local ordinary = Said("Salvager:", p1 + 1)
+check("an ordinary Salvager line says what it was worth",
+    ordinary ~= nil and ordinary:find(", worth ") ~= nil)
 ns.db.salvagerLog = salvagerSaved -- the counts below start from one
 
 local plainValue = Disenchant:GetValue(1004)
