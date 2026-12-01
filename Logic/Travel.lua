@@ -37,6 +37,10 @@
 --     you crossed that border before (`travelCrossings["From|To"]`, account
 --     wide, learned as you walk), else at the nearest edge of the next zone,
 --     "toward NAME". Never a made up spot.
+--   * Paths you walked over zone lines (`travelPaths["From|To"]`, account
+--     wide, and the best of them shipped in Data/TravelPaths.lua): a walk
+--     near one follows it, through the tunnel or along the road, instead
+--     of straight at the hills (see "Learned paths").
 --
 -- The quickest way is a shortest-path search over that map, cost in
 -- seconds. The plan is worked out again only when it could have changed (a
@@ -59,7 +63,7 @@
 -- `arrowTeleports`, `arrowDanger`, `arrowCorpse` and `arrowTrail` (on unless
 -- switched off), `travelFlights`,
 -- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`,
--- `travelBoats`.
+-- `travelBoats`, `travelPaths`.
 -- Nothing is shared with anyone.
 
 local addonName, ns = ...
@@ -67,7 +71,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 7
+Travel.FILE_VERSION = 8
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -785,6 +789,8 @@ end
 --- One tick of the dock ticker at `clock` (GetTime): looks at the docks
 --- when the last look asked for it.
 function Travel:DockTick(clock)
+    -- Every beat: where you walk, for learned paths.
+    pcall(Travel.WalkTick, self, clock)
     if self.nextDockLook and clock < self.nextDockLook then return end
     local ok, delay = pcall(Travel.LookAtDocks, self)
     self.nextDockLook = clock + ((ok and tonumber(delay)) or Travel.DOCK_FAR_LOOK) - 0.5
@@ -804,6 +810,345 @@ function Travel:RideCheck()
         if self:Timetable(ride[1] .. ">" .. ride[2]) then count = count + 1 end
     end
     return ("  boat and zeppelin times known: %d of %d"):format(count, #(DATA.rides or {}))
+end
+
+--------------------------------------------------------------------------------
+-- Learned paths
+--------------------------------------------------------------------------------
+
+-- The arrow aims in a straight line, and between zones a straight line can
+-- run into hills. So the way you walk over a zone line is kept: while you
+-- walk (never flying, on the tram, as a ghost or in a dungeon), a spot every
+-- PATH_GAP yards, up to PATH_BEFORE spots back; once you cross into a
+-- bordering zone, PATH_AFTER spots more. A jump faster than PATH_JUMP yards
+-- a second (a Hearthstone, a teleport) starts afresh. The walk is thinned to
+-- the spots that turn it (PATH_SMOOTH yards) and kept, account wide, in
+-- `travelPaths["From|To"]` when it is at least PATH_SHORTEST yards end to
+-- end and no more than PATH_DETOUR times that long (a walk that wandered or
+-- chased a mob is not a path). A straighter walk over the same line takes
+-- the place of the one kept. Each row: `c` continent, `x` the first spot
+-- past the line, `t` the tunnel's name when PATH_INDOORS spots were indoors,
+-- `r` how much longer than straight it is, `w` walks counted, `a` when, and
+-- `p` the spots as north, west, north, west.
+-- At each release the best paths are folded into Data/TravelPaths.lua
+-- (tools/make_travel_paths.py), so a path is known before you walk it.
+-- A walk toward a zone line that has a path (either way along it) follows
+-- it while the path is within PATH_FAR yards and going by it costs no more
+-- than PATH_JOIN times the straight way: the arrow aims PATH_LEAD yards
+-- ahead along it, and the step says "Through the tunnel at NAME" or "Along
+-- the road to NAME". Just past a line, the end of the path that brought you
+-- is followed too. Only one copy keeps paths (the newest file, the first
+-- addon by name), so a walk is not kept five times; the others read it.
+
+Travel.PATH_GAP = 20
+Travel.PATH_BEFORE = 30
+Travel.PATH_AFTER = 8
+Travel.PATH_JUMP = 40
+Travel.PATH_SMOOTH = 6
+Travel.PATH_SHORTEST = 150
+Travel.PATH_DETOUR = 1.6
+Travel.PATH_INDOORS = 2
+Travel.PATH_FAR = 300
+Travel.PATH_JOIN = 1.5
+Travel.PATH_LEAD = 40
+Travel.PATH_LOOK = 5
+
+local PATHS = ns.TRAVEL_PATHS or {}
+Travel.PATHS = PATHS
+
+--- Whether this copy is the one that keeps paths: the newest file, and of
+--- those the first addon by name.
+function Travel.KeepsPaths()
+    local mine = addonName or "?"
+    for name, copy in pairs(shared.copies) do
+        if type(copy) == "table" and name ~= mine then
+            local version = tonumber(copy.version) or 0
+            if version > Travel.FILE_VERSION or (version == Travel.FILE_VERSION and tostring(name) < mine) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+--- `points` ({ north, west, ... }) with only the spots that turn the walk
+--- more than `slack` yards kept, the first and last always.
+function Travel.Thin(points, slack)
+    if #points <= 2 then return points end
+    local keep = { [1] = true, [#points] = true }
+    local function Mark(first, last)
+        local a, b = points[first], points[last]
+        local dn, dw = b.north - a.north, b.west - a.west
+        local length = math.sqrt(dn * dn + dw * dw)
+        local far, at = 0, nil
+        for index = first + 1, last - 1 do
+            local p = points[index]
+            local off
+            if length < 0.01 then
+                off = Distance(p, a)
+            else
+                off = math.abs((p.north - a.north) * dw - (p.west - a.west) * dn) / length
+            end
+            if off > far then far, at = off, index end
+        end
+        if at and far > slack then
+            keep[at] = true
+            Mark(first, at)
+            Mark(at, last)
+        end
+    end
+    Mark(1, #points)
+    local out = {}
+    for index, p in ipairs(points) do
+        if keep[index] then out[#out + 1] = p end
+    end
+    return out
+end
+
+local function Length(points, first, last)
+    local yards = 0
+    for index = (first or 1) + 1, last or #points do yards = yards + Distance(points[index - 1], points[index]) end
+    return yards
+end
+
+--- Keeps the walk over a zone line in `walk` ({ from, to, continent,
+--- points, cross }) when it is a good path. Returns the row kept, or nil.
+function Travel:NotePath(walk)
+    if not (walk and walk.from and walk.to and walk.continent and walk.points and walk.cross) then return nil end
+    local points, cross = walk.points, walk.cross
+    if cross < 2 or cross > #points then return nil end
+    -- The line's spot stays a spot of its own, so thin each side alone.
+    local before, after = {}, {}
+    for index = 1, cross - 1 do before[#before + 1] = points[index] end
+    for index = cross, #points do after[#after + 1] = points[index] end
+    before, after = Travel.Thin(before, Travel.PATH_SMOOTH), Travel.Thin(after, Travel.PATH_SMOOTH)
+    local thin = {}
+    for _, p in ipairs(before) do thin[#thin + 1] = p end
+    local crossAt = #thin + 1
+    for _, p in ipairs(after) do thin[#thin + 1] = p end
+    if #thin < 3 then return nil end
+
+    local straight = Distance(thin[1], thin[#thin])
+    if straight < Travel.PATH_SHORTEST then return nil end
+    local ratio = Length(thin) / straight
+    if ratio > Travel.PATH_DETOUR then return nil end
+
+    local indoors, tunnel = 0, nil
+    for _, p in ipairs(points) do
+        if p.indoors then
+            indoors = indoors + 1
+            tunnel = tunnel or p.sub
+        end
+    end
+    if indoors < Travel.PATH_INDOORS then tunnel = nil end
+
+    local paths = Store("travelPaths")
+    local key = walk.from .. "|" .. walk.to
+    local kept = paths[key]
+    local walks = (type(kept) == "table" and tonumber(kept.w) or 0) + 1
+    if type(kept) == "table" and kept.c == walk.continent and (tonumber(kept.r) or 99) <= ratio then
+        kept.w = walks
+        kept.a = Travel.Now()
+        return kept
+    end
+    local flat = {}
+    for _, p in ipairs(thin) do
+        flat[#flat + 1] = math.floor(p.north + 0.5)
+        flat[#flat + 1] = math.floor(p.west + 0.5)
+    end
+    self.pathTries = nil
+    paths[key] = { c = walk.continent, x = crossAt, t = tunnel, r = math.floor(ratio * 100 + 0.5) / 100, w = walks,
+        a = Travel.Now(), p = flat }
+    return paths[key]
+end
+
+--- One look at where you walk, at `clock` (GetTime), from the dock ticker.
+function Travel:WalkTick(clock)
+    local onTaxi = type(UnitOnTaxi) == "function" and Read(UnitOnTaxi, "player") == true
+    local here = not onTaxi and not Travel.IsGhost() and not Host.InInstance() and Host.Here() or nil
+    local zone = here and here.continent and here.north and here.west and Host.ZoneOf(here.zone)
+    if not zone or Travel.OnTram(here) or not Travel.KeepsPaths() then
+        self:EndWalk()
+        return
+    end
+    local walk = self.walk
+    local last = walk and walk.points[#walk.points]
+    if last and (walk.continent ~= here.continent
+        or Distance(last, here) > Travel.PATH_JUMP * math.max(1, clock - (walk.at or clock))) then
+        self:EndWalk()
+        walk, last = nil, nil
+    end
+    if not walk then
+        walk = { continent = here.continent, zone = zone, points = {}, at = clock }
+        self.walk = walk
+    end
+    walk.at = clock
+    if last and Distance(last, here) < Travel.PATH_GAP and zone == walk.zone then return end
+
+    local spot = { north = here.north, west = here.west }
+    if type(IsIndoors) == "function" and Read(IsIndoors) == true then
+        spot.indoors = true
+        spot.sub = type(GetSubZoneText) == "function" and Readable(Read(GetSubZoneText)) or nil
+    end
+    local points = walk.points
+    points[#points + 1] = spot
+    local over = self.overLine
+    if over then
+        over.points[#over.points + 1] = spot
+        if #over.points - over.cross + 1 >= Travel.PATH_AFTER then
+            self.overLine = nil
+            pcall(Travel.NotePath, self, over)
+        end
+    end
+    if zone ~= walk.zone then
+        if over then
+            self.overLine = nil
+            pcall(Travel.NotePath, self, over)
+        end
+        local near = false
+        for _, other in ipairs(ZONES.borders[walk.zone] or {}) do
+            if other == zone then near = true end
+        end
+        if near and #points >= 2 then
+            local copy = {}
+            for index, p in ipairs(points) do copy[index] = p end
+            self.overLine = { from = walk.zone, to = zone, continent = walk.continent, points = copy, cross = #copy }
+        end
+        walk.zone = zone
+        walk.points = { spot }
+        return
+    end
+    while #points > Travel.PATH_BEFORE do table.remove(points, 1) end
+end
+
+--- The walk stops being one (a flight, a jump, a dungeon): what was walked
+--- over a line is kept when it is enough.
+function Travel:EndWalk()
+    local over = self.overLine
+    self.overLine, self.walk = nil, nil
+    if over and #over.points > over.cross then pcall(Travel.NotePath, self, over) end
+end
+
+-- Paths read back, by the row they came from.
+local readPaths = setmetatable({}, { __mode = "k" })
+
+local function ReadPath(row, back)
+    if type(row) ~= "table" or type(row.p) ~= "table" then return nil end
+    local cache = readPaths[row]
+    if cache and cache.flat == row.p and cache.count == #row.p then return back and cache.back or cache.ahead end
+    local points = {}
+    for index = 1, #row.p - 1, 2 do
+        local north, west = tonumber(row.p[index]), tonumber(row.p[index + 1])
+        if not (north and west) then return nil end
+        points[#points + 1] = { north = north, west = west }
+    end
+    if #points < 2 then return nil end
+    local cross = math.max(1, math.min(#points, tonumber(row.x) or 1))
+    local ahead = { continent = tonumber(row.c), cross = cross, tunnel = Readable(row.t), points = points,
+        ratio = tonumber(row.r) or 99 }
+    local reversed = {}
+    for index = #points, 1, -1 do reversed[#reversed + 1] = points[index] end
+    -- Walked the other way, the first spot past the line is the one before it.
+    local behind = { continent = ahead.continent, cross = #points - cross + 2, tunnel = ahead.tunnel,
+        points = reversed, ratio = ahead.ratio }
+    behind.cross = math.min(#points, behind.cross)
+    readPaths[row] = { flat = row.p, count = #row.p, ahead = ahead, back = behind }
+    return back and behind or ahead
+end
+
+--- The path from zone `from` into zone `to`: walked that way, else the
+--- other way round; the straightest of what you have kept (any copy) and
+--- what shipped. { continent, cross, tunnel, points, ratio, to }, or nil.
+function Travel:Path(from, to)
+    if not (from and to) then return nil end
+    local best
+    for _, pair in ipairs({ { from .. "|" .. to, false }, { to .. "|" .. from, true } }) do
+        local rows = { self:Kept("travelPaths", pair[1]), PATHS[pair[1]] }
+        for _, row in pairs(rows) do
+            local path = ReadPath(row, pair[2])
+            if path and (not best or path.ratio < best.ratio) then best = path end
+        end
+        if best then break end
+    end
+    if best then best.to = to end
+    return best
+end
+
+--- The paths worth trying walking from `from` into `nextZone`, looked up
+--- again only when the zones change or every PATH_LOOK seconds.
+function Travel:PathTries(from, nextZone)
+    local key, clock = from .. "|" .. (nextZone or ""), Clock()
+    local cache = self.pathTries
+    if cache and cache.key == key and clock >= cache.at and clock - cache.at < Travel.PATH_LOOK then
+        return cache.tries
+    end
+    local tries = {}
+    if nextZone then tries[#tries + 1] = { path = self:Path(from, nextZone) } end
+    -- Just past a line: the end of the path that brought you here.
+    for _, zone in ipairs(ZONES.borders[from] or {}) do
+        if zone ~= nextZone then tries[#tries + 1] = { path = self:Path(zone, from), past = true } end
+    end
+    self.pathTries = { key = key, at = clock, tries = tries }
+    return tries
+end
+
+--- Where to aim to follow a learned path toward `goal` from `here`, walking
+--- from zone `from` into `nextZone` (nil just past a line, in the zone you
+--- walk to). Returns continent, north, west and { tunnel, to }, or nil when
+--- no path is near and on the way.
+function Travel:FollowPath(here, goal, from, nextZone)
+    if not (here and goal and from) then return nil end
+    local tries = self:PathTries(from, nextZone)
+    local direct = Distance(here, goal)
+    local best
+    for _, try in ipairs(tries) do
+        local path = try.path
+        if path and path.continent == here.continent then
+            local points = path.points
+            local nearest, yards
+            for index, p in ipairs(points) do
+                local gap = Distance(here, p)
+                if not yards or gap < yards then nearest, yards = index, gap end
+            end
+            local usable = yards <= Travel.PATH_FAR and nearest < #points and (not try.past or nearest >= path.cross)
+            if usable then
+                local via = yards + Length(points, nearest, #points) + Distance(points[#points], goal)
+                if via <= direct * Travel.PATH_JOIN + 1 and (not best or via < best.via) then
+                    best = { path = path, nearest = nearest, via = via }
+                end
+            end
+        end
+    end
+    if not best then return nil end
+    local points = best.path.points
+    local aim = points[#points]
+    for index = best.nearest, #points do
+        if Distance(here, points[index]) >= Travel.PATH_LEAD then
+            aim = points[index]
+            break
+        end
+    end
+    return here.continent, aim.north, aim.west, { tunnel = best.path.tunnel, to = best.path.to }
+end
+
+--- The step's small line for a path: "Through the tunnel at NAME" or
+--- "Along the road to NAME".
+function Travel.WayLine(way)
+    if type(way) ~= "table" then return nil end
+    if way.tunnel then return L.Format("Through the tunnel at %s", way.tunnel) end
+    if way.to then return L.Format("Along the road to %s", Host.Show(way.to)) end
+    return nil
+end
+
+--- One line for the arrow check: how many paths are known.
+function Travel:PathCheck()
+    local mine, shipped = 0, 0
+    for _, copy in ipairs(Travel.Copies()) do
+        local all = copy.Saved and copy:Saved("travelPaths")
+        for _ in pairs(all or {}) do mine = mine + 1 end
+    end
+    for _ in pairs(PATHS) do shipped = shipped + 1 end
+    return ("  walking paths known: %d kept, %d shipped"):format(mine, shipped)
 end
 
 --------------------------------------------------------------------------------
@@ -1491,13 +1836,20 @@ function Travel:WorldOf(target)
     return { continent = continent, north = north, west = west, zone = zone, name = target.name }
 end
 
---- Whether a place is worth a trip: on the other continent, or a walk that
---- passes through another zone first.
+--- Whether a place is worth a trip: on the other continent, a walk that
+--- passes through another zone first, or a walk into the next zone along
+--- a learned path near you.
 function Travel.WorthATrip(here, place)
     if not (here and place and here.continent) then return false end
     if place.continent ~= here.continent then return true end
-    local path = Travel.ZonePath(Host.ZoneOf(here.zone), place.zone)
-    return path ~= nil and #path >= 3
+    local from = Host.ZoneOf(here.zone)
+    local path = Travel.ZonePath(from, place.zone)
+    if path ~= nil and #path >= 3 then return true end
+    if path ~= nil and #path == 2 then
+        local ok, continent = pcall(Travel.FollowPath, Travel, here, place, from, path[2])
+        return ok and continent ~= nil
+    end
+    return false
 end
 
 function Travel:Forget()
@@ -1573,7 +1925,8 @@ end
 --- Where the arrow aims for walking toward `goal` from `here`: the goal, or
 --- the way into the next zone when the walk passes through others first.
 --- Returns continent, north, west, the zone it heads toward (or nil) and
---- the zone it goes round (or nil). With `danger` (Travel:Danger) the walk
+--- the zone it goes round (or nil), and the learned path it follows (or
+--- nil, see "Learned paths"). With `danger` (Travel:Danger) the walk
 --- goes round zones far above your level.
 function Travel:Toward(here, goal, danger)
     if here.continent ~= goal.continent then return nil end
@@ -1581,6 +1934,14 @@ function Travel:Toward(here, goal, danger)
     local walk = Travel.ZoneWalk(danger, from, to)
     local path = walk and walk.path or Travel.ZonePath(from, to)
     local around = walk and walk.around or nil
+    -- A learned path near you and on the way: follow it.
+    if from then
+        local nextZone = path and path[2] or nil
+        local continent, north, west, way = self:FollowPath(here, goal, from, nextZone)
+        if continent then
+            return continent, north, west, (path and #path >= 3) and nextZone or nil, around, way
+        end
+    end
     if not path or #path < 3 then return goal.continent, goal.north, goal.west, nil, around end
 
     local nextZone = path[2]
@@ -1659,8 +2020,8 @@ function Travel:Use(target, here, clock)
     local atStop = false
     if aim then
         local danger = Travel.AvoidsDanger() and self.dangerNow or nil
-        local continent, north, west, toward, around = self:Toward(here, aim, danger)
-        trip.continent, trip.north, trip.west, trip.toward = continent, north, west, toward
+        local continent, north, west, toward, around, way = self:Toward(here, aim, danger)
+        trip.continent, trip.north, trip.west, trip.toward, trip.way = continent, north, west, toward, way
         if continent == here.continent and not toward then
             atStop = Distance(here, aim) <= Travel.AT_STOP
         end
@@ -1691,7 +2052,12 @@ function Travel:Use(target, here, clock)
             trip.small = L["Wait times show after your first ride"]
         end
     end
-    if trip.toward then
+    local wayLine = Travel.WayLine(trip.way)
+    if wayLine then
+        trip.small = trip.small ~= "" and (trip.small .. ", " .. wayLine) or wayLine
+    end
+    -- "Along the road to NAME" already names the zone it heads toward.
+    if trip.toward and not (trip.way and not trip.way.tunnel and trip.way.to == trip.toward) then
         local toward = L.Format("toward %s", Host.Show(trip.toward))
         trip.small = trip.small ~= "" and (trip.small .. ", " .. toward) or toward
     end
@@ -1781,6 +2147,7 @@ function Travel:OnSpellCast(spell)
     if not spell then return end
     if spell == Travel.HEARTH_SPELL or (type(DATA.teleports) == "table" and DATA.teleports[spell]) then
         self.seenDocks = nil    -- not a boat ride
+        pcall(Travel.EndWalk, self)    -- nor a walk
     end
     if spell == Travel.HEARTH_SPELL then
         local bind = type(GetBindLocation) == "function" and Readable(Read(GetBindLocation))

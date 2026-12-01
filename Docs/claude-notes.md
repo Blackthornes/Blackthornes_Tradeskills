@@ -5317,3 +5317,39 @@ Shared files: `Logic/Travel.lua` (FILE_VERSION 7) and test
 - Not yet seen in game: the dock spots are the docks' NPCs, so a boat may
   berth farther than 120 yards. The arrow check prints "boat and zeppelin
   times known: N of 7" (`Travel:RideCheck`).
+
+## Learned paths (2026-12-01)
+
+Guided travel step 6, the last approved one (plan and mockup as for step 5).
+Shared: `Logic/Travel.lua` (FILE_VERSION 8), new `Data/TravelPaths.lua`
+(in every TOC after `Data\TravelZones.lua`; full restart), test
+`tools/test_travelpaths.lua` and tool `tools/make_travel_paths.py`, the
+same in all five. No switch.
+
+- Kept: `Travel:WalkTick` runs on the dock ticker's beat (2 s). While you
+  walk (not on a flight, the tram, as a ghost or in a dungeon) it keeps a
+  spot every 20 yards, the last 30; crossing into a bordering zone starts
+  `overLine`, which takes 8 spots more. A move faster than 40 yards a
+  second, a Hearthstone or a teleport ends the walk. `Travel:NotePath`
+  thins each side of the line (6 yards), and keeps it account wide in
+  `travelPaths["From|To"]` (never rename): `c`, `x` (first spot past the
+  line), `t` (tunnel: the subzone name when 2 or more spots were
+  `IsIndoors`), `r` (length against straight), `w` (walks), `a`, `p`
+  (north, west, ...). Only 150+ yards end to end and at most 1.6 times
+  straight; a straighter walk takes the place of the one kept.
+- Only one copy keeps paths (`Travel.KeepsPaths`: newest FILE_VERSION,
+  then first addon by name); the others read it through `Travel:Kept`.
+- Followed: `Travel:Path(from, to)` reads that way or the other way back,
+  the straightest of the saves and `ns.TRAVEL_PATHS`. `Travel:FollowPath`
+  (from `Toward`) takes a path within 300 yards when going by it costs at
+  most 1.5 times the straight way, and aims 40 yards ahead along it. Just
+  past a line, the end of the path that brought you is followed too.
+  Lookups are cached 5 s (`PathTries`).
+- A walk into the next zone used to get no trip at all; now
+  `WorthATrip` gives it one when a path is near and on the way, so the
+  step box shows "Walk to NAME".
+- Words: "Through the tunnel at NAME" (the subzone name as the client
+  wrote it, so a shipped name is English) or "Along the road to NAME"
+  (no second "toward NAME"). The arrow check prints "walking paths known".
+- `UI/TravelMap.lua` was left alone: the world map line stays straight.
+- Not yet seen in game: whether `IsIndoors` is true in Forever's tunnels.
