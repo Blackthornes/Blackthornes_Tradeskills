@@ -2360,6 +2360,15 @@ local function Build(outer)
     end, true)
     widgets.arrowTeleports:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Walks go around zones far above your level and the other side's
+    -- towns (Logic/Travel.lua), on unless switched off.
+    local dangerRow = CreateRow(pages.windows, 1, L["Walk Around Danger:"],
+        L["Walks go around zones far above your level and the other side's towns."])
+    widgets.arrowDanger = Widgets.CreateSwitch(dangerRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetDanger(checked) end
+    end, true)
+    widgets.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = CreateRow(pages.windows, 1, L["Arrow Size:"])
@@ -3597,6 +3606,7 @@ local function Refresh()
     widgets.recipeWishlist:SetChecked(Config:Get("recipeWishlistOn") == true)
     widgets.arrowRoute:SetChecked(type(ns.db) == "table" and ns.db.arrowRoute ~= false)
     widgets.arrowTeleports:SetChecked(type(ns.db) == "table" and ns.db.arrowTeleports ~= false)
+    widgets.arrowDanger:SetChecked(type(ns.db) == "table" and ns.db.arrowDanger ~= false)
     widgets.useTomTom:SetChecked(type(ns.db) ~= "table" or ns.db.useTomTom ~= false)
     widgets.arrowSize:SetValue(ns.WayArrowUI and ns.WayArrowUI.Size() or 100, true)
     widgets.goldTracker:SetChecked(Config:Get("goldTracker") == true)
@@ -3905,6 +3915,8 @@ if ns.SharedChoices then
             if ns.Travel then ns.Travel:SetOn(value and true or false) end
         elseif choice == "arrowTeleports" then
             if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
+        elseif choice == "arrowDanger" then
+            if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
         elseif choice == "arrowSize" then
             if ns.WayArrowUI then ns.WayArrowUI:SetSize(value) end
         elseif choice == "muteSounds" then

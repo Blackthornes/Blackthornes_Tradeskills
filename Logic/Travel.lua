@@ -22,6 +22,9 @@
 --     its town's flight master until the spot it really lands on is seen,
 --     kept account wide in `travelTeleports[spell]`. The game won't let an
 --     addon cast for you, so the step names the spell.
+--   * Walk Around Danger: (`arrowDanger`, on unless switched off): zones
+--     far above your level and the other side's towns count as slower, so
+--     walks go round them when there is a way (see "Walking around danger").
 --   * Walking between any two stops on one continent. When the walk passes
 --     through other zones (Data/TravelZones.lua), the arrow aims at the spot
 --     you crossed that border before (`travelCrossings["From|To"]`, account
@@ -45,8 +48,8 @@
 -- flights you know, where you crossed, where your Hearthstone lands) the
 -- others read too, so a flight learned with one addon loaded counts in all.
 --
--- Saved in each addon's account save, never renamed: `arrowRoute` and
--- `arrowTeleports` (on unless switched off), `travelFlights`,
+-- Saved in each addon's account save, never renamed: `arrowRoute`,
+-- `arrowTeleports` and `arrowDanger` (on unless switched off), `travelFlights`,
 -- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`.
 -- Nothing is shared with anyone.
 
@@ -55,7 +58,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 4
+Travel.FILE_VERSION = 5
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -89,6 +92,19 @@ Travel.HEARTH_SPELL = 8690
 
 -- A crossing keeps the average of at most this many walks.
 Travel.CROSSING_KEEP = 20
+-- Walk Around Danger: a zone this many levels above you counts twice as
+-- slow to walk through, DANGER_MOST times at DANGER_FULL levels above.
+Travel.DANGER_LEVELS = 5
+Travel.DANGER_FULL = 10
+Travel.DANGER_MOST = 6
+-- The other side's towns: how far round a flight master's town reaches, how
+-- much slower walking inside one counts, and how far past its edge the
+-- arrow aims (times its size).
+Travel.TOWN_YARDS = 120
+Travel.TOWN_COST = 6
+Travel.PAST_TOWN = 1.3
+-- Yards between two bordering zones when the client won't place them.
+Travel.ZONE_HOP = 1000
 
 -- The map type the client gives a continent.
 local CONTINENT = 2
@@ -595,8 +611,312 @@ local function Distance(a, b)
     return math.sqrt(north * north + west * west)
 end
 
-local function WalkCost(a, b)
-    return Distance(a, b) * Travel.WALK_DETOUR / Travel.WALK_SPEED
+--------------------------------------------------------------------------------
+-- Walking around danger
+--------------------------------------------------------------------------------
+
+-- Walk Around Danger: (`arrowDanger`, on unless switched off). A zone whose
+-- low level is DANGER_LEVELS or more above yours counts as slower to walk
+-- through, twice at DANGER_LEVELS above and DANGER_MOST times at
+-- DANGER_FULL above, so a walk goes round it through the zones beside it
+-- when there is a way, and a flight or boat wins when there is not. The
+-- zone you start in and the zone you walk to never count. The other side's
+-- towns (its flight masters, TOWN_YARDS round, and its capitals, their map
+-- round) count TOWN_COST times for the part of a walk inside them, and the
+-- arrow aims past their edge. Zone levels come from Data/TravelZones.lua.
+-- Worked out once per level and side, a zone at a time, never on a timer.
+
+--- Whether walks go around danger.
+function Travel.AvoidsDanger()
+    local db = DB()
+    return type(db) == "table" and db.arrowDanger ~= false
+end
+
+function Travel:SetDanger(on)
+    local db = DB()
+    if type(db) ~= "table" then return end
+    db.arrowDanger = on and true or false
+    if ns.SharedChoices then ns.SharedChoices:Changed("arrowDanger", db.arrowDanger) end
+    self.dangerNow = nil
+    self:Forget()
+    Host.Changed()
+end
+
+--- The character's level, or nil while the client will not say.
+function Travel.PlayerLevel()
+    if type(UnitLevel) ~= "function" then return nil end
+    local level = Number(Read(UnitLevel, "player"))
+    return level and level > 0 and level or nil
+end
+
+--- How much slower walking through `zone` counts at `level`: 1 for a zone
+--- in reach or one with no level range.
+function Travel.ZoneFactor(zone, level)
+    local range = ZONES.levels and ZONES.levels[zone]
+    local low = type(range) == "table" and tonumber(range[1])
+    if not (low and level) then return 1 end
+    local above = low - level
+    if above < Travel.DANGER_LEVELS then return 1 end
+    local share = math.min(1, (above - Travel.DANGER_LEVELS) / (Travel.DANGER_FULL - Travel.DANGER_LEVELS))
+    return 2 + share * (Travel.DANGER_MOST - 2)
+end
+
+local middles = {}
+
+--- The middle of a zone's map as { continent, north, west }, or nil.
+function Travel.ZoneMiddle(zone)
+    local known = middles[zone]
+    if known then return known end
+    local mapID = ZONES.maps[zone]
+    local continent, north, west = Travel.WorldPos(mapID, 0.5, 0.5)
+    if not continent then return nil end
+    known = { continent = continent, north = north, west = west }
+    middles[zone] = known
+    return known
+end
+
+--- The other side's capitals as towns: { name, continent, north, west,
+--- yards }, round as far as the nearer edge of their map. Nil for one the
+--- client won't place yet.
+local function CityTown(city)
+    local mapID = ZONES.maps[city]
+    local c1, n1, w1 = Travel.WorldPos(mapID, 0, 0)
+    local c2, n2, w2 = Travel.WorldPos(mapID, 1, 1)
+    if not (c1 and c1 == c2) then return nil end
+    return { name = Host.Show(city), continent = c1, north = (n1 + n2) / 2, west = (w1 + w2) / 2,
+        yards = math.min(math.abs(n1 - n2), math.abs(w1 - w2)) / 2, city = city }
+end
+
+--- What walks go around now: { level, side, towns, ... } with room to keep
+--- the routes worked out; nil when Walk Around Danger: is off.
+function Travel:Danger()
+    if not Travel.AvoidsDanger() then return nil end
+    local level, side = Travel.PlayerLevel(), Travel.Side()
+    local key = tostring(level) .. "|" .. tostring(side)
+    local now = self.dangerNow
+    if now and now.key == key and not (now.partial and Clock() - now.at >= Travel.REPLAN) then return now end
+
+    local enemy = (side == "A" and "H") or (side == "H" and "A") or nil
+    local towns, partial = {}, false
+    if enemy then
+        for city, owner in pairs(ZONES.sides or {}) do
+            if owner == enemy then
+                local town = CityTown(city)
+                if town then towns[#towns + 1] = town else partial = true end
+            end
+        end
+        local cities = #towns
+        for _, row in pairs(DATA.flights or {}) do
+            if row[2] == enemy then
+                local town = { name = Travel.ShortName(row[1]), continent = row[3], north = row[4], west = row[5],
+                    yards = Travel.TOWN_YARDS }
+                local inCity = false
+                for index = 1, cities do
+                    local city = towns[index]
+                    if city.continent == town.continent and Distance(city, town) <= city.yards then inCity = true end
+                end
+                if not inCity then towns[#towns + 1] = town end
+            end
+        end
+    end
+    now = { key = key, level = level, side = side, towns = towns, partial = partial, at = Clock(),
+        factors = {}, hops = {}, spread = {}, walks = {}, legs = {} }
+    self.dangerNow = now
+    return now
+end
+
+local function Factor(danger, zone, from)
+    if zone == from then return 1 end
+    local known = danger.factors[zone]
+    if not known then
+        known = Travel.ZoneFactor(zone, danger.level)
+        danger.factors[zone] = known
+    end
+    return known
+end
+
+-- How far apart two bordering zones are: their middles, or ZONE_HOP when
+-- the client won't place them.
+local function Hop(danger, a, b)
+    local row = danger.hops[a]
+    if not row then row = {} danger.hops[a] = row end
+    local known = row[b]
+    if known then return known end
+    local one, two = Travel.ZoneMiddle(a), Travel.ZoneMiddle(b)
+    known = (one and two and one.continent == two.continent) and math.max(1, Distance(one, two)) or Travel.ZONE_HOP
+    row[b] = known
+    return known
+end
+
+-- The cheapest ways from zone `from` to every zone, by the borders.
+local function Spread(danger, from, safe)
+    local borders = ZONES.borders
+    local cost, back, done = { [from] = 0 }, {}, {}
+    while true do
+        local current, best
+        for zone, value in pairs(cost) do
+            if not done[zone] and (not best or value < best) then current, best = zone, value end
+        end
+        if not current then break end
+        done[current] = true
+        for _, near in ipairs(borders[current] or {}) do
+            local step = Hop(danger, current, near)
+            if safe then step = step * (Factor(danger, current, from) + Factor(danger, near, from)) / 2 end
+            local total = best + step
+            if not done[near] and (cost[near] == nil or total < cost[near]) then
+                cost[near], back[near] = total, current
+            end
+        end
+    end
+    return cost, back
+end
+
+local function Back(back, last, first)
+    local path, zone = {}, last
+    while zone do
+        table.insert(path, 1, zone)
+        if zone == first then break end
+        zone = back[zone]
+    end
+    return path
+end
+
+--- A walk from zone `from` to zone `to` with danger in mind: { ratio,
+--- path, around }. `ratio` is how much longer it counts than the plain
+--- way (1 or more), `path` the zones it goes through, `around` the zone it
+--- goes round, if any. Nil for one zone, or zones the borders don't join.
+function Travel.ZoneWalk(danger, from, to)
+    local borders = ZONES.borders
+    if not (danger and from and to) or from == to or not (borders[from] and borders[to]) then return nil end
+    local row = danger.walks[from]
+    if not row then row = {} danger.walks[from] = row end
+    if row[to] ~= nil then return row[to] or nil end
+
+    local spread = danger.spread[from]
+    if not spread then
+        local plain, plainBack = Spread(danger, from, false)
+        local safe, safeBack = Spread(danger, from, true)
+        spread = { plain = plain, plainBack = plainBack, safe = safe, safeBack = safeBack }
+        danger.spread[from] = spread
+    end
+    if not spread.plain[to] or spread.plain[to] <= 0 then
+        row[to] = false
+        return nil
+    end
+    -- The zone you walk to never counts, so the last step in is costed
+    -- here rather than taken from the spread.
+    local best, last
+    for _, near in ipairs(borders[to]) do
+        local before = spread.safe[near]
+        if before then
+            local total = before + Hop(danger, near, to) * (Factor(danger, near, from) + 1) / 2
+            if not best or total < best then best, last = total, near end
+        end
+    end
+    if not best then
+        row[to] = false
+        return nil
+    end
+    local path = Back(spread.safeBack, last, from)
+    path[#path + 1] = to
+    local plainPath = Back(spread.plainBack, to, from)
+    local on = {}
+    for _, zone in ipairs(path) do on[zone] = true end
+    local around
+    -- Only a way that is really longer goes round anything: two ways the
+    -- same length are just two ways.
+    local longer = best > spread.plain[to] * 1.001
+    for index = 2, longer and #plainPath - 1 or 0 do
+        local zone = plainPath[index]
+        if not on[zone] and Factor(danger, zone, from) > 1 then around = zone break end
+    end
+    local walk = { ratio = math.max(1, best / spread.plain[to]), path = path, around = around }
+    row[to] = walk
+    return walk
+end
+
+--- How far of the straight walk from `a` to `b` lies inside `town`.
+local function Inside(a, b, town)
+    local dn, dw = b.north - a.north, b.west - a.west
+    local length2 = dn * dn + dw * dw
+    if length2 <= 0 then return 0 end
+    local fn, fw = a.north - town.north, a.west - town.west
+    local half = (fn * dn + fw * dw) / length2
+    local rest = (fn * fn + fw * fw - town.yards * town.yards) / length2
+    local spread = half * half - rest
+    if spread <= 0 then return 0 end
+    local root = math.sqrt(spread)
+    local enter, leave = math.max(0, -half - root), math.min(1, -half + root)
+    if leave <= enter then return 0 end
+    return (leave - enter) * math.sqrt(length2)
+end
+
+--- The other side's towns a straight walk from `a` to `b` passes through,
+--- leaving out one you start or end in: the town and the yards inside it,
+--- for the first one, and the yards inside them all.
+function Travel.TownsOnWalk(danger, a, b)
+    if not (danger and a and b) then return nil, 0 end
+    local first, firstYards, yards = nil, 0, 0
+    local lowN, highN = math.min(a.north, b.north), math.max(a.north, b.north)
+    local lowW, highW = math.min(a.west, b.west), math.max(a.west, b.west)
+    for _, town in ipairs(danger.towns) do
+        local reach = town.yards
+        -- Most towns are nowhere near the walk: a quick look at its box first.
+        if town.continent == a.continent and town.north + reach > lowN and town.north - reach < highN
+            and town.west + reach > lowW and town.west - reach < highW
+            and Distance(a, town) > reach and Distance(b, town) > reach then
+            local inside = Inside(a, b, town)
+            if inside > 0 then
+                yards = yards + inside
+                if not first then first, firstYards = town, inside end
+            end
+        end
+    end
+    return first, yards, firstYards
+end
+
+--- Where to aim to pass the first of the other side's towns on the way
+--- from `here` to `aim`: a spot past its edge on the side nearer the
+--- straight line, and the town; nil when the way is clear.
+function Travel.PastTown(danger, here, aim)
+    local town = Travel.TownsOnWalk(danger, here, aim)
+    if not town then return nil end
+    local dn, dw = aim.north - here.north, aim.west - here.west
+    local length2 = dn * dn + dw * dw
+    local along = ((town.north - here.north) * dn + (town.west - here.west) * dw) / length2
+    local nearN, nearW = here.north + dn * along, here.west + dw * along
+    local offN, offW = nearN - town.north, nearW - town.west
+    local off = math.sqrt(offN * offN + offW * offW)
+    if off < 1 then
+        -- Straight through the middle: go round on the left.
+        local length = math.sqrt(length2)
+        offN, offW, off = dw / length, -dn / length, 1
+    end
+    local reach = town.yards * Travel.PAST_TOWN
+    return { continent = town.continent, north = town.north + offN / off * reach,
+        west = town.west + offW / off * reach }, town
+end
+
+local function WalkCost(a, b, danger)
+    local cost = Distance(a, b) * Travel.WALK_DETOUR / Travel.WALK_SPEED
+    if not danger then return cost end
+    -- Walks between flight masters and docks stay the same while your level
+    -- does, so they are kept; ones from where you stand are not.
+    local plain = (a.kind == "flight" or a.kind == "dock") and (b.kind == "flight" or b.kind == "dock")
+    local row = plain and danger.legs[a.key]
+    if row and row[b.key] then return row[b.key] end
+    local zoneA, zoneB = a.zone and Host.ZoneOf(a.zone), b.zone and Host.ZoneOf(b.zone)
+    local walk = Travel.ZoneWalk(danger, zoneA, zoneB)
+    if walk then cost = cost * walk.ratio end
+    local _, yards = Travel.TownsOnWalk(danger, a, b)
+    if yards > 0 then
+        cost = cost + yards * (Travel.TOWN_COST - 1) * Travel.WALK_DETOUR / Travel.WALK_SPEED
+    end
+    if plain then
+        if not row then row = {} danger.legs[a.key] = row end
+        row[b.key] = cost
+    end
+    return cost
 end
 
 --- A flight master's name as players say it: "Stormwind", not
@@ -664,9 +984,10 @@ end
 --- zone }): a list of legs { kind, from, to, cost }, kind "walk", "fly",
 --- "boat", "zeppelin", "tram", "hearth" or "teleport" (cost in seconds
 --- each), and the whole cost. Nil when there is no way the character can
---- take. `more` may give `tram` (Travel:TramEnds) and `teleports`
---- (Travel:Teleports).
+--- take. `more` may give `tram` (Travel:TramEnds), `teleports`
+--- (Travel:Teleports) and `danger` (Travel:Danger).
 function Travel:Search(from, to, side, known, hearth, more)
+    local danger = type(more) == "table" and more.danger or nil
     local stops = self:Stops(side, known)
     stops.start = { key = "start", kind = "start", continent = from.continent, north = from.north, west = from.west, zone = from.zone }
     stops.goal = { key = "goal", kind = "goal", continent = to.continent, north = to.north, west = to.west, zone = to.zone, name = to.name }
@@ -717,7 +1038,7 @@ function Travel:Search(from, to, side, known, hearth, more)
 
         for key, other in pairs(stops) do
             if key ~= current and key ~= "start" and not other.jump and other.continent == stop.continent then
-                Relax(key, "walk", WalkCost(stop, other))
+                Relax(key, "walk", WalkCost(stop, other, danger))
             end
         end
         for _, ride in ipairs(rides[current] or {}) do Relax(ride.to, ride.kind, ride.cost) end
@@ -736,7 +1057,8 @@ end
 --- The way in `legs` picked up from `here`: its first walk (or the
 --- Hearthstone) starts where you stand, the rest is as it was. Returns the
 --- legs and their cost in seconds, or nil when it can't be picked up there.
-function Travel.FromHere(legs, here)
+--- `danger` (Travel:Danger) costs the walk as Search does.
+function Travel.FromHere(legs, here, danger)
     local first = legs and legs[1]
     if not (first and here and here.continent) then return nil end
     local start = { key = "start", kind = "start", continent = here.continent, north = here.north,
@@ -744,7 +1066,7 @@ function Travel.FromHere(legs, here)
     local out
     if first.kind == "walk" then
         if not first.to or first.to.continent ~= here.continent then return nil end
-        out = { { kind = "walk", from = start, to = first.to, cost = WalkCost(start, first.to) } }
+        out = { { kind = "walk", from = start, to = first.to, cost = WalkCost(start, first.to, danger) } }
     elseif first.kind == "hearth" or first.kind == "teleport" then
         out = { { kind = first.kind, from = start, to = first.to, cost = first.cost or Travel.HEARTH_COST } }
     else
@@ -898,12 +1220,13 @@ function Travel:Plan(target, here, clock)
 
     local side, hearth = Travel.Side(), self:Hearth()
     local teleports = self:Teleports(side)
+    local danger = self:Danger()
     local legs, cost = self:Search(here, place, side, self:AllFlights(), hearth,
-        { tram = self:TramEnds(), teleports = teleports })
+        { tram = self:TramEnds(), teleports = teleports, danger = danger })
     -- On the clock, keep the way you are on unless the new one is clearly
     -- quicker, or starts with a Hearthstone or teleport you can't use now.
     if legs and not fresh and plan.legs and Travel.StillOffered(plan.legs, hearth, teleports) then
-        local kept, keptCost = Travel.FromHere(plan.legs, here)
+        local kept, keptCost = Travel.FromHere(plan.legs, here, danger)
         if kept and not Travel.ClearlyFaster(cost, keptCost) then legs, cost = kept, keptCost end
     end
     local steps = Travel.Steps(legs)
@@ -934,15 +1257,20 @@ end
 
 --- Where the arrow aims for walking toward `goal` from `here`: the goal, or
 --- the way into the next zone when the walk passes through others first.
---- Returns continent, north, west and the zone it heads toward (or nil).
-function Travel:Toward(here, goal)
+--- Returns continent, north, west, the zone it heads toward (or nil) and
+--- the zone it goes round (or nil). With `danger` (Travel:Danger) the walk
+--- goes round zones far above your level.
+function Travel:Toward(here, goal, danger)
     if here.continent ~= goal.continent then return nil end
-    local path = Travel.ZonePath(Host.ZoneOf(here.zone), Host.ZoneOf(goal.zone))
-    if not path or #path < 3 then return goal.continent, goal.north, goal.west, nil end
+    local from, to = Host.ZoneOf(here.zone), Host.ZoneOf(goal.zone)
+    local walk = Travel.ZoneWalk(danger, from, to)
+    local path = walk and walk.path or Travel.ZonePath(from, to)
+    local around = walk and walk.around or nil
+    if not path or #path < 3 then return goal.continent, goal.north, goal.west, nil, around end
 
     local nextZone = path[2]
     local continent, north, west = self:Crossing(path[1], nextZone)
-    if continent == here.continent then return continent, north, west, nextZone end
+    if continent == here.continent then return continent, north, west, nextZone, around end
 
     -- The nearest edge of the next zone's map.
     local mapID = ZONES.maps[nextZone]
@@ -952,10 +1280,10 @@ function Travel:Toward(here, goal)
         if c1 == here.continent and c2 == here.continent then
             local edgeNorth = math.max(math.min(n1, n2), math.min(math.max(n1, n2), here.north))
             local edgeWest = math.max(math.min(w1, w2), math.min(math.max(w1, w2), here.west))
-            return c1, edgeNorth, edgeWest, nextZone
+            return c1, edgeNorth, edgeWest, nextZone, around
         end
     end
-    return goal.continent, goal.north, goal.west, nil
+    return goal.continent, goal.north, goal.west, nil, around
 end
 
 --- The step's words: the line ("Take the boat to Theramore") and the small
@@ -984,7 +1312,8 @@ function Travel.StepWords(step, atStop, onTaxi)
 end
 
 --- Everything the arrow needs while a trip is on: { index, count, line,
---- small, continent, north, west, toward, step, plan, point }, or nil when
+--- small, around, continent, north, west, toward, step, plan, point }, or
+--- nil when
 --- the arrow should point as it always has.
 function Travel:Use(target, here, clock)
     if not Travel.IsOn() or not (here and here.continent) then return nil end
@@ -1010,10 +1339,22 @@ function Travel:Use(target, here, clock)
     if step.kind == "hearth" or step.kind == "teleport" then aim = nil end
     local atStop = false
     if aim then
-        local continent, north, west, toward = self:Toward(here, aim)
+        local danger = Travel.AvoidsDanger() and self.dangerNow or nil
+        local continent, north, west, toward, around = self:Toward(here, aim, danger)
         trip.continent, trip.north, trip.west, trip.toward = continent, north, west, toward
         if continent == here.continent and not toward then
             atStop = Distance(here, aim) <= Travel.AT_STOP
+        end
+        local past, town
+        if continent == here.continent then
+            past, town = Travel.PastTown(danger, here, { continent = continent, north = north, west = west })
+        end
+        if past then
+            trip.north, trip.west = past.north, past.west
+            trip.around = L.Format("Goes around %s (other side's town)", town.name)
+        elseif around then
+            local range = ZONES.levels and ZONES.levels[around]
+            trip.around = L.Format("Goes around %s (level %d to %d)", Host.Show(around), range[1], range[2])
         end
     end
     trip.line, trip.small = Travel.StepWords(step, atStop and step.kind ~= "walk", onTaxi)

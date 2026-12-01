@@ -149,6 +149,26 @@ local d, p, n = TravelCard:Words({ trip = trip })
 check("the arrow's words step aside", d == "" and p == "" and n == "")
 check("no trip: the arrow speaks", TravelCard:Words({}) == nil)
 
+-- 7. The grey line of what the walk goes round (Walk Around Danger:).
+local walkPlan = { key = "round", done = 0, cost = 300, steps = { Step("walk", "Sentinel Hill", "Westfall") } }
+local walkTrip = { plan = walkPlan, index = 1, count = 1, step = walkPlan.steps[1], line = "Walk to Westfall",
+    small = "toward Westfall" }
+TravelCard:Update({ trip = walkTrip, mode = "trip" })
+local plainTall = TravelCard.frame.height
+check("no grey line on a plain walk", TravelCard.around and not TravelCard.around:IsShown())
+walkTrip.around = "Goes around Duskwood (level 18 to 30)"
+TravelCard:Update({ trip = walkTrip, mode = "trip" })
+check("the grey line shows", TravelCard.around and TravelCard.around:IsShown()
+    and TravelCard.around:GetText() == walkTrip.around, TravelCard.around and TravelCard.around:GetText())
+check("the step count sits under it", TravelCard.count.point and TravelCard.count.point[2] == TravelCard.around)
+check("the box grows for it", TravelCard.frame.height and plainTall and TravelCard.frame.height > plainTall,
+    tostring(plainTall) .. " / " .. tostring(TravelCard.frame.height))
+walkTrip.around = nil
+TravelCard:Update({ trip = walkTrip, mode = "trip" })
+check("and goes when the way is clear", not TravelCard.around:IsShown())
+check("the step count back under the small line", TravelCard.count.point and TravelCard.count.point[2] == TravelCard.sub)
+TravelCard:Update({ trip = trip, mode = "trip" })
+
 -- 6. The close gem, then Stop.
 TravelCard:Close()
 TravelCard:Update({ trip = trip, mode = "trip" })
