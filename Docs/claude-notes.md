@@ -1652,6 +1652,11 @@ character's craft, a mail job from the bank) still reads `Spare`, which
 holds the keep. Butler's `Errands:PastKeep` holds the keep only for
 Restock's mail wants, not Tradeskills' craft wants.
 
+With "Keep Kept Items Out of Crafts:" on, `SpareOwned` holds the keep
+back through `KeepHere:ForCrafts`, as the shopping list does (a bug pass,
+2026-12-01). It had counted the kept items whole, so the queue made no
+sub-craft for a kept part while the list said to buy one.
+
 ## Goblin Gold
 
 The owner said build it (2026-10-17, from a mockup): a small bar on
@@ -4700,6 +4705,15 @@ words. `Queue:GetCrafter` never falls back to a character that can't mail
 the craft back (it stays with whoever queued it), and Butler's restock
 "who can make it" (`Butler:MakersOf`) skips characters out of reach.
 Tested in `tools/test_queueoneside.lua` and `tools/test_butlercraft.lua`.
+
+Changing the queue keeps to this side too (a bug pass, 2026-12-01).
+`Queue:Find` skips a craft out of reach, so `Add`, `AddUpToLimit`,
+`SetQuantity` and `Remove` work on this side's row: a Horde character
+queueing a craft the Alliance one had queued gets its own row, where
+before the hidden row grew and nothing showed. `Queue:Clear` takes off
+only the crafts in reach and their places in `queueOrder`; it had emptied
+the other side's crafts as well. Not sure who is playing, nothing is
+hidden and Clear All empties it all.
 
 ## Vendor pop-ups on top (2026-11-28)
 
