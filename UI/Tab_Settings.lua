@@ -2351,6 +2351,15 @@ local function Build(outer)
     end, true)
     widgets.arrowRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Mage and Druid teleports on a trip (Logic/Travel.lua), on unless
+    -- switched off.
+    local teleportsRow = CreateRow(pages.windows, 1, L["Use Teleports:"],
+        L["Trips can start with a Mage or Druid teleport you know."])
+    widgets.arrowTeleports = Widgets.CreateSwitch(teleportsRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetTeleports(checked) end
+    end, true)
+    widgets.arrowTeleports:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = CreateRow(pages.windows, 1, L["Arrow Size:"])
@@ -3587,6 +3596,7 @@ local function Refresh()
     widgets.vendorMapPins:SetChecked(Config:Get("vendorMapPins") == true)
     widgets.recipeWishlist:SetChecked(Config:Get("recipeWishlistOn") == true)
     widgets.arrowRoute:SetChecked(type(ns.db) == "table" and ns.db.arrowRoute ~= false)
+    widgets.arrowTeleports:SetChecked(type(ns.db) == "table" and ns.db.arrowTeleports ~= false)
     widgets.useTomTom:SetChecked(type(ns.db) ~= "table" or ns.db.useTomTom ~= false)
     widgets.arrowSize:SetValue(ns.WayArrowUI and ns.WayArrowUI.Size() or 100, true)
     widgets.goldTracker:SetChecked(Config:Get("goldTracker") == true)
@@ -3893,6 +3903,8 @@ if ns.SharedChoices then
             if ns.TomTom then ns.TomTom:SetOn(value and true or false) end
         elseif choice == "arrowRoute" then
             if ns.Travel then ns.Travel:SetOn(value and true or false) end
+        elseif choice == "arrowTeleports" then
+            if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
         elseif choice == "arrowSize" then
             if ns.WayArrowUI then ns.WayArrowUI:SetSize(value) end
         elseif choice == "muteSounds" then

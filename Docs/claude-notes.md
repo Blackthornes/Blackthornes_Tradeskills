@@ -5141,3 +5141,39 @@ walk or the Hearthstone starts here, the rest as it was; each leg from
 landing, a new place or the first plan still plan fresh (`Travel.due`). No
 new words, no new saved keys. Tested in `tools/test_travelsteady.lua`, the
 same file in all five, which loads `Logic/Travel.lua` by itself.
+
+## The tram and teleports on a trip (2026-12-01)
+
+Guided travel step 2 (the owner said build it, 2026-12-01, from the guided
+travel mockup and its words). `Logic/Travel.lua` FILE_VERSION 4, the same
+file in all five, with `Data/Travel.lua`, `UI/TravelCard.lua` and
+`UI/TravelMap.lua` (a teleport, like the Hearthstone, draws no line).
+
+- The Deeprun Tram: `tools/make_travel.py` writes `tram = { map, ends }`.
+  The Stormwind door is the tram map's corpse spot in the Map table (where
+  a ghost who died on the tram is put, the door you go in by). The tables
+  place no Ironforge door, so where you come out of the tram is kept,
+  account wide, in `travelTram[end]` (never rename), and the tram joins
+  trips once both doors are placed (`Travel:TramEnds`). Coming off it is
+  never a crossing on foot. A plan holds while you ride (`Travel.OnTram`).
+  `TRAM_COST` 150 seconds. Words "Take the tram to NAME", "Get on at the
+  NAME station".
+- Mage and Druid teleports: `teleports[spell] = { town, side, continent,
+  north, west, zone }`, the "Teleport:" spells on the Arcane and Balance
+  lines (SpellName, SkillLineAbility), side from the race mask, spot the
+  town's flight master until the landing is seen (Darnassus has none and
+  waits). Only spells known (`IsPlayerSpell`/`IsSpellKnown`) and castable
+  now (usable, so the rune is in the bags, no cooldown), the side's own,
+  read in a pcall. Where one really lands is kept in
+  `travelTeleports[spell]` (never rename), seen after
+  UNIT_SPELLCAST_SUCCEEDED like the Hearthstone. `TELEPORT_COST` 40. A
+  kept plan that starts with a Hearthstone or teleport the new search no
+  longer offers gives way at once (`Travel.StillOffered`). Words "Cast
+  SPELL" (the client's spell name), "It takes you to NAME".
+- Use Teleports: (`arrowTeleports`, on unless switched off, never rename)
+  on the Map page under Guide Me, shared through `UI/SharedChoices.lua`
+  (`Travel:SetTeleports`).
+- Lifts are not in yet: the client tables place no lift, only road signs
+  near some.
+
+Tested in `tools/test_travelways.lua`, the same file in all five.
