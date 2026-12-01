@@ -5203,3 +5203,45 @@ file in all five, with `Data/Travel.lua`, `UI/TravelCard.lua` and
   near some.
 
 Tested in `tools/test_travelways.lua`, the same file in all five.
+
+## Walking around danger (2026-12-01)
+
+Guided travel step 3 (the owner said build it, 2026-12-01, from the guided
+travel mockup and its words). `Logic/Travel.lua` FILE_VERSION 5, the same
+file in all five, with `Data/TravelZones.lua`, `UI/TravelCard.lua` and
+`UI/SharedChoices.lua`.
+
+- Zone levels: `tools/make_travel_zones.py` writes `levels[zone] = { low,
+  high }` from the mobs in Farmer's `Data/Data_Harvested.lua` and
+  `Data/Data_ClassicDrops.lua` (a tenth of the mobs at or under the low
+  end, a tenth at or over the high end; zones with fewer than 4 mobs and
+  the capitals get none), and `sides[city]` for the six capitals.
+- A zone whose low level is 5 or more above yours counts twice as slow to
+  walk through, 6 times at 10 above (`DANGER_LEVELS`, `DANGER_FULL`,
+  `DANGER_MOST`). The zone path is a cheapest-path search over the borders,
+  zone middle to zone middle (`ZONE_HOP` yards when the client won't place
+  them); the zone you start in and the zone you walk to never count. A walk
+  between two zones costs its straight line times how much longer the safe
+  way is than the plain one (`Travel.ZoneWalk`: `ratio`, `path`, `around`),
+  so with no way round a flight or boat wins. The arrow follows the safe
+  path (`Travel:Toward`).
+- The other side's towns: its flight masters (`TOWN_YARDS` round) and its
+  capitals (round to the nearer edge of their map, the flight master inside
+  left out). The part of a walk inside one counts `TOWN_COST` times
+  (`Travel.TownsOnWalk`), and the arrow aims `PAST_TOWN` times its size
+  past its edge, on the side nearer the straight line (`Travel.PastTown`).
+  One you start or end in never counts.
+- Worked out per level and side (`Travel:Danger`, kept in
+  `Travel.dangerNow`), one zone's routes at a time; walks between flight
+  masters and docks are kept until your level changes. Nothing new on a
+  timer.
+- The step box's grey line, between the small line and the step count
+  (`trip.around`): "Goes around NAME (level X to Y)" when the safe path
+  left out a zone the plain one crossed and is really longer, "Goes around
+  NAME (other side's town)" while the arrow aims past a town.
+- Walk Around Danger: (`arrowDanger`, on unless switched off, never rename)
+  under Guide Me in Settings, in all five, shared through
+  `UI/SharedChoices.lua` (`Travel:SetDanger`).
+
+Tested in `tools/test_traveldanger.lua` (the same file in all five, loads
+`Logic/Travel.lua` by itself) and `tools/test_stepbox.lua`.

@@ -3,7 +3,9 @@
 -- 2026-11-24, from the mockup, in place of the old window of every step):
 -- only the step you are on, in one dark glass row. The row's first line is
 -- the step, the second its small line and how far, the third "Step 2 of 4"
--- and about how long the rest takes. A small dial at the row's end turns
+-- and about how long the rest takes. When the walk goes round a zone far
+-- above your level or the other side's town (Walk Around Danger:), a grey
+-- line between them says so. A small dial at the row's end turns
 -- with the arrow (the same gold chevron, turned with SetRotation); on a step
 -- with no way to point (a Hearthstone, a ride) it shows a still gold dot. Stop and Show on Map show while the
 -- mouse is on the box.
@@ -162,10 +164,16 @@ function TravelCard:Build()
     self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -2)
     self.sub:SetPoint("RIGHT", dial, "LEFT", -6, 0)
     self.sub:SetWordWrap(true)
+    self.around = Readable(Theme.CreateLabel(frame, "small", "muted"))
+    self.around:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", 0, -2)
+    self.around:SetPoint("RIGHT", dial, "LEFT", -6, 0)
+    self.around:SetWordWrap(true)
+    self.around:Hide()
     self.count = Readable(Theme.CreateLabel(frame, "small", "muted"))
     self.count:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", 0, -2)
     self.count:SetPoint("RIGHT", dial, "LEFT", -6, 0)
     self.count:SetWordWrap(true)
+    self.dial = dial
 
     -- Stop and Show on Map, only while the mouse is on the box.
     self.show = Widgets.CreateButton(frame, L["Show on Map"], function() TravelCard:ShowOnMap() end,
@@ -233,6 +241,9 @@ function TravelCard:Fit()
     local tall = PAD + TravelCard.Tall(self.title, "normal", inner)
         + 2 + TravelCard.Tall(self.sub, "small", inner)
         + 2 + TravelCard.Tall(self.count, "small", inner) + PAD
+    if self.aroundText and self.aroundText ~= "" then
+        tall = tall + 2 + TravelCard.Tall(self.around, "small", inner)
+    end
     tall = math.max(tall, DIAL + PAD * 2)
     if self.solid then tall = tall + BUTTONS end
     frame:SetHeight(tall)
@@ -339,8 +350,9 @@ function TravelCard.TimeText(plan)
     return L.Format("About %d minutes", minutes)
 end
 
---- The box's three lines for the dial's state: the step, its small line
---- (with how far, from the arrow), and "Step 2 of 4 · About 10 minutes".
+--- The box's lines for the dial's state: the step, its small line (with
+--- how far, from the arrow), "Step 2 of 4 · About 10 minutes", and the
+--- grey line of what the walk goes round ("" when nothing).
 function TravelCard.Lines(state)
     local trip = state.trip
     local plan = trip.plan
@@ -353,7 +365,8 @@ function TravelCard.Lines(state)
     local index = trip.index or ((plan.done or 0) + 1)
     local count = trip.count or ((plan.done or 0) + #(plan.steps or {}))
     local where = L.Format("Step %d of %d", index, count) .. " · " .. TravelCard.TimeText(plan)
-    return title, sub or "", where
+    local around = type(trip.around) == "string" and trip.around or ""
+    return title, sub or "", where, around
 end
 
 --- Shows the box for the dial's state, or hides it.
@@ -375,13 +388,19 @@ function TravelCard:Update(state)
     local frame = self:Build()
     self:Hang()
 
-    local title, sub, where = TravelCard.Lines(state)
-    local key = title .. "\n" .. sub .. "\n" .. where
+    local title, sub, where, around = TravelCard.Lines(state)
+    local key = title .. "\n" .. sub .. "\n" .. where .. "\n" .. around
     if key ~= self.drawnKey then
         self.drawnKey = key
         self.title:SetText(title)
         self.sub:SetText(sub)
         self.count:SetText(where)
+        self.aroundText = around
+        self.around:SetText(around)
+        self.around:SetShown(around ~= "")
+        self.count:ClearAllPoints()
+        self.count:SetPoint("RIGHT", self.dial, "LEFT", -6, 0)
+        self.count:SetPoint("TOPLEFT", around ~= "" and self.around or self.sub, "BOTTOMLEFT", 0, -2)
         self:Fit()
     end
 
