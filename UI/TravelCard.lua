@@ -423,7 +423,8 @@ end
 --- box says the step. Nil when the arrow should say them itself.
 function TravelCard:Words(state)
     if type(state) ~= "table" or not state.trip then return nil end
-    if not Showing(self.frame) then return nil end
+    -- The corpse run has no steps: the pill says it alone.
+    if not state.trip.plan or not Showing(self.frame) then return nil end
     return "", "", "", "muted"
 end
 

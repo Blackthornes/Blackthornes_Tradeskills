@@ -87,6 +87,9 @@ local COLORS = {
     edgeThere = { 0.37, 0.88, 0.48 },
     rim = { 0.61, 0.45, 0.15 },
     rimThere = { 0.25, 0.54, 0.31 },
+    -- The corpse run's ghostly blue.
+    edgeGhost = { 0.62, 0.72, 0.80 },
+    rimGhost = { 0.50, 0.59, 0.67 },
     glass = { 0.090, 0.075, 0.055 },
     soft = { 0.81, 0.78, 0.68 },
 }
@@ -439,6 +442,9 @@ function ArrowUI:Draw(force)
     if distance == "" then distance = ArrowUI.StepText(state) end
     -- Nothing to name: the place goes on top.
     if title == "" then title = place or "" end
+    -- The corpse run: the pill says "Your body", in a ghostly blue.
+    local ghost = type(state.trip) == "table" and state.trip.corpse == true
+    if ghost then title = place or title end
 
     -- Joined by hand: a table here was one more for the collector 33 times
     -- a second.
@@ -456,10 +462,11 @@ function ArrowUI:Draw(force)
         self:Fit()
     end
 
-    if self.drawnMode ~= state.mode then
-        self.drawnMode = state.mode
-        Tint(self.edge, arrived and COLORS.edgeThere or COLORS.edge, 0.9)
-        Tint(self.rim, arrived and COLORS.rimThere or COLORS.rim)
+    local look = ghost and (state.mode .. ":ghost") or state.mode
+    if self.drawnMode ~= look then
+        self.drawnMode = look
+        Tint(self.edge, arrived and COLORS.edgeThere or (ghost and COLORS.edgeGhost) or COLORS.edge, 0.9)
+        Tint(self.rim, arrived and COLORS.rimThere or (ghost and COLORS.rimGhost) or COLORS.rim)
         self.chevron:SetShown(pointing)
         self.glow:SetShown(pointing)
         self.check:SetShown(arrived)

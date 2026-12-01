@@ -2369,6 +2369,24 @@ local function Build(outer)
     end, true)
     widgets.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Gold dots on the minimap show the walk ahead (UI/TravelTrail.lua),
+    -- on unless switched off.
+    local trailRow = CreateRow(pages.windows, 1, L["Trail on Minimap:"],
+        L["Gold dots on the minimap show the walk ahead."])
+    widgets.arrowTrail = Widgets.CreateSwitch(trailRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetTrail(checked) end
+    end, true)
+    widgets.arrowTrail:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- When you die, the arrow points to your body (Logic/Travel.lua), on
+    -- unless switched off.
+    local corpseRow = CreateRow(pages.windows, 1, L["Lead Me to My Body:"],
+        L["When you die, the arrow points to your body."])
+    widgets.arrowCorpse = Widgets.CreateSwitch(corpseRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetCorpse(checked) end
+    end, true)
+    widgets.arrowCorpse:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = CreateRow(pages.windows, 1, L["Arrow Size:"])
@@ -3607,6 +3625,8 @@ local function Refresh()
     widgets.arrowRoute:SetChecked(type(ns.db) == "table" and ns.db.arrowRoute ~= false)
     widgets.arrowTeleports:SetChecked(type(ns.db) == "table" and ns.db.arrowTeleports ~= false)
     widgets.arrowDanger:SetChecked(type(ns.db) == "table" and ns.db.arrowDanger ~= false)
+    widgets.arrowTrail:SetChecked(type(ns.db) == "table" and ns.db.arrowTrail ~= false)
+    widgets.arrowCorpse:SetChecked(type(ns.db) == "table" and ns.db.arrowCorpse ~= false)
     widgets.useTomTom:SetChecked(type(ns.db) ~= "table" or ns.db.useTomTom ~= false)
     widgets.arrowSize:SetValue(ns.WayArrowUI and ns.WayArrowUI.Size() or 100, true)
     widgets.goldTracker:SetChecked(Config:Get("goldTracker") == true)
@@ -3917,6 +3937,10 @@ if ns.SharedChoices then
             if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
         elseif choice == "arrowDanger" then
             if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
+        elseif choice == "arrowTrail" then
+            if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
+        elseif choice == "arrowCorpse" then
+            if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
         elseif choice == "arrowSize" then
             if ns.WayArrowUI then ns.WayArrowUI:SetSize(value) end
         elseif choice == "muteSounds" then

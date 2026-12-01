@@ -25,6 +25,9 @@
 --   * Walk Around Danger: (`arrowDanger`, on unless switched off): zones
 --     far above your level and the other side's towns count as slower, so
 --     walks go round them when there is a way (see "Walking around danger").
+--   * Lead Me to My Body: (`arrowCorpse`): as a ghost the arrow points to
+--     your body, then the trip comes back (see "The corpse run and the minimap
+--     trail").
 --   * Walking between any two stops on one continent. When the walk passes
 --     through other zones (Data/TravelZones.lua), the arrow aims at the spot
 --     you crossed that border before (`travelCrossings["From|To"]`, account
@@ -49,7 +52,8 @@
 -- others read too, so a flight learned with one addon loaded counts in all.
 --
 -- Saved in each addon's account save, never renamed: `arrowRoute`,
--- `arrowTeleports` and `arrowDanger` (on unless switched off), `travelFlights`,
+-- `arrowTeleports`, `arrowDanger`, `arrowCorpse` and `arrowTrail` (on unless
+-- switched off), `travelFlights`,
 -- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`.
 -- Nothing is shared with anyone.
 
@@ -58,7 +62,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 5
+Travel.FILE_VERSION = 6
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -640,6 +644,116 @@ function Travel:SetDanger(on)
     self.dangerNow = nil
     self:Forget()
     Host.Changed()
+end
+
+--------------------------------------------------------------------------------
+-- The corpse run and the minimap trail
+--------------------------------------------------------------------------------
+
+-- Lead Me to My Body: (`arrowCorpse`, on unless switched off). As a ghost,
+-- the arrow points to your body ("Your body" and how far) wherever it was
+-- aimed, and once you are alive again the trip comes back by itself. The
+-- body's spot is read from the client in a pcall
+-- (C_DeathInfo.GetCorpseMapPosition, else the older GetCorpseMapPosition),
+-- on the continent's map, then the map you stand on; when the client won't
+-- say, the arrow carries on as before. Trail on Minimap: (`arrowTrail`, on
+-- unless switched off) is drawn by UI/TravelTrail.lua.
+
+function Travel.LeadsToBody()
+    local db = DB()
+    return type(db) == "table" and db.arrowCorpse ~= false
+end
+
+function Travel:SetCorpse(on)
+    local db = DB()
+    if type(db) ~= "table" then return end
+    db.arrowCorpse = on and true or false
+    if ns.SharedChoices then ns.SharedChoices:Changed("arrowCorpse", db.arrowCorpse) end
+    Host.Changed()
+end
+
+function Travel.ShowsTrail()
+    local db = DB()
+    return type(db) == "table" and db.arrowTrail ~= false
+end
+
+function Travel:SetTrail(on)
+    local db = DB()
+    if type(db) ~= "table" then return end
+    db.arrowTrail = on and true or false
+    if ns.SharedChoices then ns.SharedChoices:Changed("arrowTrail", db.arrowTrail) end
+    Host.Changed()
+end
+
+--- A ghost after releasing: true only when the client says so.
+function Travel.IsGhost()
+    if type(UnitIsGhost) ~= "function" then return false end
+    return Read(UnitIsGhost, "player") == true
+end
+
+--- The body's spot on map `mapID` as x, y (0 to 1), or nil.
+function Travel.CorpseOnMap(mapID)
+    if not mapID then return nil end
+    local position
+    local death = type(_G.C_DeathInfo) == "table" and _G.C_DeathInfo or nil
+    if death and type(death.GetCorpseMapPosition) == "function" then
+        position = Read(death.GetCorpseMapPosition, mapID)
+    end
+    local x, y
+    if type(position) == "table" and type(position.GetXY) == "function" then
+        local ok, px, py = pcall(position.GetXY, position)
+        if ok then x, y = Number(px), Number(py) end
+    elseif type(GetCorpseMapPosition) == "function" then
+        x, y = Read(GetCorpseMapPosition)
+        x, y = Number(x), Number(y)
+    end
+    if not (x and y) or (x == 0 and y == 0) then return nil end
+    if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
+    return x, y
+end
+
+--- Where your body lies in the world, { continent, north, west }, or nil
+--- when you are not a ghost or the client won't say.
+function Travel.Corpse(here)
+    if not (here and here.continent) or not Travel.IsGhost() then return nil end
+    local maps = {}
+    local continentMap = Travel.ContinentOf(here.map)
+    if continentMap then maps[#maps + 1] = continentMap end
+    if here.map and here.map ~= continentMap then maps[#maps + 1] = here.map end
+    for _, mapID in ipairs(maps) do
+        local x, y = Travel.CorpseOnMap(mapID)
+        if x then
+            local continent, north, west = Travel.WorldPos(mapID, x, y)
+            if continent and north and west then
+                return { continent = continent, north = north, west = west }
+            end
+        end
+    end
+    return nil
+end
+
+--- The arrow's trip while you run back to your body, or nil.
+function Travel:CorpseRun(here)
+    if not Travel.LeadsToBody() then return nil end
+    local body = Travel.Corpse(here)
+    if not body or body.continent ~= here.continent then return nil end
+    -- Alive again, the trip is worked out fresh.
+    self.due = true
+    return { corpse = true, index = 1, count = 1, line = L["Your body"], small = "",
+        continent = body.continent, north = body.north, west = body.west, atStop = true, step = { kind = "walk" } }
+end
+
+--- One line for the arrow check: can the client give the body's spot.
+function Travel.CorpseCheck(here)
+    local death = type(_G.C_DeathInfo) == "table" and type(_G.C_DeathInfo.GetCorpseMapPosition) == "function"
+    local old = type(GetCorpseMapPosition) == "function"
+    local can = (death and "C_DeathInfo.GetCorpseMapPosition") or (old and "GetCorpseMapPosition") or nil
+    local line = "  body's spot: " .. (can and ("yes (" .. can .. ")") or "no")
+    if can and Travel.IsGhost() then
+        local body = Travel.Corpse(here)
+        line = line .. (body and (", body at %.0f, %.0f"):format(body.north, body.west) or ", not given now")
+    end
+    return line
 end
 
 --- The character's level, or nil while the client will not say.
@@ -1316,7 +1430,11 @@ end
 --- nil when
 --- the arrow should point as it always has.
 function Travel:Use(target, here, clock)
-    if not Travel.IsOn() or not (here and here.continent) then return nil end
+    if not (here and here.continent) then return nil end
+    -- As a ghost, the arrow leads to your body first.
+    local body = self:CorpseRun(here)
+    if body then return body end
+    if not Travel.IsOn() then return nil end
 
     local key = Host.Key(target)
     self.lastKey = key
@@ -1375,7 +1493,7 @@ function Travel:Guide(target)
     if not (here and here.continent) or Host.InInstance() then return nil end
     self.stopped, self.due = nil, true
     local trip = self:Use(target, here, Clock())
-    if not trip then return nil end
+    if not trip or not trip.plan then return nil end
     local lines = {}
     for index, step in ipairs(trip.plan.steps) do
         lines[#lines + 1] = ("%d. %s"):format(trip.index + index - 1, (Travel.StepWords(step)))
@@ -1464,6 +1582,8 @@ function Travel:OnEnable()
         Later(1, function() Travel:OnZoneChanged() end)
     end)
     ns.RegisterEvent(self, "PLAYER_CONTROL_GAINED", function() Travel:Due() end)
+    -- Alive again after a corpse run: the trip is worked out fresh.
+    ns.RegisterEvent(self, "PLAYER_UNGHOST", function() Travel:Due() end)
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
         Later(2, function() Travel:OnZoneChanged() end)
     end)

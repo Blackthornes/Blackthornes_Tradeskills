@@ -5245,3 +5245,42 @@ file in all five, with `Data/TravelZones.lua`, `UI/TravelCard.lua` and
 
 Tested in `tools/test_traveldanger.lua` (the same file in all five, loads
 `Logic/Travel.lua` by itself) and `tools/test_stepbox.lua`.
+
+## The corpse run and the minimap trail (2026-12-01)
+
+Guided travel step 4 (Trent approved the plan and mockup 2026-12-01:
+`Docs/handoff/guided-travel-plan.md`, `Docs/mockups/guided-travel-steps-1-6.html`).
+Shared files: `Logic/Travel.lua` (FILE_VERSION 6), `UI/TravelCard.lua`,
+new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
+`tools/test_travelcorpse.lua`, the same in all five.
+
+- **Lead Me to My Body:** (`arrowCorpse`, on unless switched off, never
+  rename). As a ghost, `Travel:Use` returns a trip with `corpse = true`,
+  `line = "Your body"`, aimed at the body and with no `plan`, before
+  anything else, even with Guide Me: off. Each addon's arrow `TripState`
+  shows how far as the second line, and its pill takes the title "Your
+  body" with a ghostly blue edge and rim (`COLORS.edgeGhost`, `rimGhost`).
+  The step box hides (no plan). The body's spot: `C_DeathInfo.GetCorpseMapPosition`
+  in a pcall, else the older `GetCorpseMapPosition`, on the continent's map
+  then the map you stand on (`Travel.Corpse`). Nothing given, 0,0, or the
+  other continent: no corpse run, the arrow carries on. `PLAYER_UNGHOST`
+  and the corpse run itself set `due`, so the trip is worked out fresh the
+  moment you are alive. `Travel:Guide` gives nothing for a corpse run.
+  Not yet seen in game: the arrow check (`/farm arrow check`, `/beq arrow
+  check` and the like) prints a "body's spot:" line from
+  `Travel.CorpseCheck` to probe it.
+- **Trail on Minimap:** (`arrowTrail`, on unless switched off, never
+  rename). Pale gold dots with a dark ring on the minimap, every 25 yards
+  (`TravelTrail.GAP`) for 200 yards ahead (`AHEAD`), while the arrow points
+  (`state.mode == "point"`): at a trip's stop, else from `state.yards` and
+  `state.bearing`. The dots lie on a line laid from where you stood to the
+  aim, laid again when the aim moves 20 yards, you stray 40 off it or pass
+  its end. Dots behind you fade over 30 yards; none within 6 yards of you.
+  Placed again only when where you stand, the minimap's turn, zoom or
+  shape changed (10 looks a second, at most 11 dots made once). Only one
+  copy draws: `_G.BlackthornesTravel.trail = { by, at }`, held 0.5 s. No
+  dots on a flight, in a dungeon, or while the addon's pill (or Equipment's
+  small panel) is hidden.
+- Settings rows on the Map page under Guide Me, after Walk Around Danger:,
+  as switches; both in `SETTING_KEYS` and on the shared choices board
+  (`UI/SharedChoices.lua`).
