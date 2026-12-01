@@ -322,7 +322,7 @@ function DisenchantLog:Announce(itemID, results, key, band, usual, newFinds, ite
     end
 end
 
---- "Salvager: Dire Wand gave Greater Magic Essence x2, Soul Dust x2."
+--- "Salvager: Dire Wand gave Greater Magic Essence x2, Soul Dust x2, worth 1g 20s."
 --- A lucky one says so too, with its sound (a Discord report, 2026-11-26:
 --- at a Salvager the lucky line and sound had stopped).
 function DisenchantLog:AnnounceSalvager(itemID, results, usual)
@@ -332,10 +332,13 @@ function DisenchantLog:AnnounceSalvager(itemID, results, usual)
     end
     table.sort(parts)
 
+    -- Its worth too, like the plain line (a Discord report, 2026-12-01:
+    -- only a lucky one said what it was worth).
+    local worth = Worth(results)
     Say(L.Format("%s %s gave %s.", Colour("accent", L["Salvager:"]), Util.GetItemLabel(itemID),
-        table.concat(parts, ", ")))
+        table.concat(parts, ", ") .. (worth and L.Format(", worth %s", Util.FormatMoney(worth)) or "")))
 
-    if TellLucky(Worth(results), usual, true) then Chime(false) end
+    if TellLucky(worth, usual, true) then Chime(false) end
 end
 
 --- This session's running total, for the Disenchanting tab's bags list.
