@@ -4157,3 +4157,11 @@ L["The road stops at %d. Past here, recipes drop from mobs or come from quests. 
 L["You don't know this recipe yet. Do the quest %s for %s in %s to get it."] = "Du kennst dieses Rezept noch nicht. Mach die Quest %s für %s in %s, um es zu bekommen."
 L["They ask for %d %s."] = "Sie wollen dafür %d %s."
 L["Keep this rod. The next enchants need it."] = "Behalte diese Rute. Die nächsten Verzauberungen brauchen sie."
+
+-- Road to 300: Use Merchant's Favor
+L["ROAD TO 300"] = "WEG BIS 300"
+L["Use Merchant's Favor:"] = "Merchant's Favor nutzen:"
+L["The road can pick recipes you buy with Merchant's Favor, if you have enough."] = "Der Weg kann Rezepte nehmen, die du mit Merchant's Favor kaufst, wenn du genug hast."
+L["This road uses %d of your %d Merchant's Favor."] = "Dieser Weg nutzt %d von deinen %d Merchant's Favor."
+L["You don't know this recipe yet. Buy it from %s in %s for %d Merchant's Favor."] = "Du kennst dieses Rezept noch nicht. Kauf es bei %s in %s für %d Merchant's Favor."
+L["You don't know this recipe yet. Buy it from %s for %d Merchant's Favor."] = "Du kennst dieses Rezept noch nicht. Kauf es bei %s für %d Merchant's Favor."

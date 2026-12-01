@@ -1372,6 +1372,123 @@ spells = {}
 Learn.OnSpellsChanged()
 ns.TrainerRecipes = hadTrainer
 
+print("\nrecipes bought with Merchant's Favor")
+;(function()
+-- Use Merchant's Favor (the owner said build it, 2026-12-01, from a
+-- mockup). The trade camps sell recipes for Merchant's Favor or a token
+-- (Carved Centaur Totems), not gold, and the road took them as free to
+-- learn. Off: they stay off the road. On: favor recipes come on, only as
+-- far as the favor held goes, each favor counted at what it costs to earn.
+local FAVORED, TOKEN, BOTH = 7101, 7102, 7103
+ns.RECIPE_BOOK.RECIPES[81] = { 164, 40, 8101, 1, 1, { BAR, 2 }, "Favor Boots" }
+ns.RECIPE_BOOK.RECIPES[82] = { 164, 40, 8102, 1, 1, { BAR, 2 }, "Totem Kit" }
+ns.RECIPE_BOOK.RECIPES[83] = { 164, 40, 8103, 1, 1, { BAR, 2 }, "Gold Or Favor Gloves" }
+for id = 81, 83 do ns.LEARN_SPOTS.SKILLS[id] = { 40, 60, 80 } end
+ns.RECIPE_BOOK.ITEMS[FAVORED] = { 81, 0 }
+ns.RECIPE_BOOK.ITEMS[TOKEN] = { 82, 0 }
+ns.RECIPE_BOOK.ITEMS[BOTH] = { 83, 0 }
+cached[FAVORED], cached[TOKEN], cached[BOTH] = true, true, true
+ns.RecipeBook.merged = nil
+Road:Forget()
+local favorCost = { { name = "Merchant's Favor", amount = 30, currency = 3402 } }
+local jimbek = { name = "Jim'bek", mapID = 1413, x = 49.6, y = 29.5, costs = favorCost }
+local gorhak = { name = "Gorhak", mapID = 1443, x = 66.3, y = 79.5,
+  costs = { { name = "Carved Centaur Totem", amount = 60, item = 254432 } } }
+local goldSeller = { name = "Gold Vendor", mapID = 1413, x = 50, y = 30, gold = 2500 }
+ns.VendorPins = { RecipeSellers = function(_, id)
+  if id == FAVORED then return { jimbek } end
+  if id == TOKEN then return { gorhak } end
+  if id == BOTH then return { jimbek, goldSeller } end
+  return {}
+end }
+local function CandidateFor(id)
+  for _, c in ipairs(Road:Candidates(164)) do if c.record.recipeID == id then return c end end
+end
+
+check("what a vendor asks: favor", (Learn.OtherCosts(favorCost)), 30)
+check("what a vendor asks: a token", select(2, Learn.OtherCosts(gorhak.costs)), true)
+check("gold alone asks nothing else", (Learn.OtherCosts(nil)), nil)
+check("off by default", Road.UseFavor(), false)
+check("off: a favor recipe stays off the road", CandidateFor(81) == nil, true)
+check("off: a token recipe stays off the road", CandidateFor(82) == nil, true)
+local both = CandidateFor(83)
+check("a gold vendor wins over a favor one", both and both.place.name, "Gold Vendor")
+check("and asks no favor", both and both.place.favor, nil)
+
+settings.roadUseFavor = true
+local worth = nil
+ns.MerchantsFavor = {
+  FavorHave = function() return 210 end,
+  PerFavor = function() return worth end,
+  IsFavorCost = function(cost) return cost.currency == 3402 end,
+}
+check("on: the switch reads true", Road.UseFavor(), true)
+local favored = CandidateFor(81)
+check("on: a favor recipe comes on", favored ~= nil, true)
+check("its favor", favored and favored.place.favor, 30)
+check("no crate priced: favor counts as no gold", favored and favored.place.favorWorth, 0)
+worth = 100
+favored = CandidateFor(81)
+check("favor counted at what it costs to earn", favored and favored.place.favorWorth, 3000)
+check("on: a token recipe still stays off", CandidateFor(82) == nil, true)
+check("how much favor the character has", Road.FavorHave(), 210)
+
+-- The plan: two favor recipes cheaper than the gold one, Boots for 40 to
+-- 50 and Gloves for 50 to 60, then the gold one.
+local function Favored(id, name, favor, worthEach, matCost, skill, yellow, grey)
+  return { record = { recipeID = id, name = name, skill = skill, yellow = yellow, grey = grey,
+      reagents = { { itemID = BAR, quantity = 1 } } }, known = false,
+    place = { kind = "vendor", name = "Jim'bek", zone = "The Barrens", favor = favor,
+      favorWorth = favor * worthEach },
+    price = { cost = matCost, reagents = { { itemID = BAR, quantity = 1, unit = matCost } } } }
+end
+local function Golden(id, name, gold, matCost)
+  return { record = { recipeID = id, name = name, skill = 40, yellow = 60, grey = 80,
+      reagents = { { itemID = BAR, quantity = 1 } } }, known = false,
+    place = { kind = "trainer", name = "Master Mo", zone = "Ironforge", price = gold },
+    price = { cost = matCost, reagents = { { itemID = BAR, quantity = 1, unit = matCost } } } }
+end
+local function FavorPlan(favor, worthEach)
+  return Road:Plan({ line = 164, skill = 40, max = 75, level = 60, owned = {}, favor = favor,
+    candidates = { Favored(91, "Favor Boots", 30, worthEach, 10, 40, 45, 50),
+      Favored(92, "Favor Gloves", 30, worthEach, 12, 48, 55, 60),
+      Golden(93, "Gold Belt", 500, 15) } })
+end
+local function Learned(plan)
+  local names = {}
+  for _, step in ipairs(plan.steps) do
+    if step.learn then names[#names + 1] = step.name end
+  end
+  return table.concat(names, ",")
+end
+local favorPlan = FavorPlan(40, 0)
+check("only what 40 favor covers: one favor recipe", Learned(favorPlan), "Favor Boots,Gold Belt")
+check("the road says how much favor it spends", favorPlan.favorUsed, 30)
+check("and how much there is", favorPlan.favorHave, 40)
+check("the line under the bar",
+  Road.FavorNote(favorPlan), "This road uses 30 of your 40 Merchant's Favor.")
+check("enough for both", FavorPlan(60, 0).favorUsed, 60)
+check("no favor: no favor recipe", Learned(FavorPlan(0, 0)), "Gold Belt")
+check("no favor: no line", Road.FavorNote(FavorPlan(0, 0)), nil)
+check("favor that costs more to earn than gold: the gold recipe", Learned(FavorPlan(60, 10000)), "Gold Belt")
+local favorStep
+for _, step in ipairs(favorPlan.steps) do
+  if step.name == "Favor Boots" and step.learn then favorStep = step end
+end
+check("the favor isn't gold in the road's total", favorStep.cost <= 10 * favorStep.crafts, true)
+local favorTexts = Road.Texts(favorStep, "Blacksmithing", 60, 164)
+check("the step says what the recipe costs", favorTexts.lines[#favorTexts.lines],
+  "You don't know this recipe yet. Buy it from Jim'bek in The Barrens for 30 Merchant's Favor.")
+favorStep.learn = { kind = "vendor", name = "Jim'bek", favor = 30 }
+favorTexts = Road.Texts(favorStep, "Blacksmithing", 60, 164)
+check("with no zone", favorTexts.lines[#favorTexts.lines],
+  "You don't know this recipe yet. Buy it from Jim'bek for 30 Merchant's Favor.")
+
+settings.roadUseFavor = nil
+ns.MerchantsFavor = nil
+Road:Forget()
+end)()
+
 C_TooltipInfo, C_Item, C_Reputation = nil, nil, nil
 ns.VendorPins = nil
 

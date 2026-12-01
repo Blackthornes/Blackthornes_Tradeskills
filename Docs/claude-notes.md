@@ -5101,3 +5101,29 @@ event handler and the big jobs; ask for it before guessing at a hitch.
   `Data/ForeverTrainerRecipes.lua` still holds 6 rows. Rerun
   `tools/forever_trainer_recipes.py` at the next fold-in after trainer visits.
 - Tested in `tools/test_roaddata.lua` and `tools/test_forever_vendor_spots.py`.
+
+## Road to 300: Use Merchant's Favor (2026-12-01)
+
+The owner said build it from a mockup (Job 4 of the road plan).
+
+- Forever's trade camps sell recipes for Merchant's Favor (Jim'bek and
+  Beneris, Horde, The Barrens) or a token (Gorhak, Carved Centaur Totems).
+  `VendorPins:RecipeSellers` hands them over with `costs` and no `gold`, so
+  the road took them as free to learn. Now `LearnNext.OtherCosts(costs)`
+  marks a seller's place `favor = n` or `token = true`, and `Place` picks a
+  gold-only vendor first.
+- `RoadPlan:Candidates` leaves token recipes off always, and favor recipes
+  off unless "Use Merchant's Favor:" is on (`roadUseFavor`, account wide,
+  never rename, off by default; Settings, Pricing page, ROAD TO 300).
+- On: `place.favorWorth` is the favor times `MerchantsFavor:PerFavor()`
+  (cheapest crate's cost a favor, 0 while none is priced), added to the
+  point cost only, never to the road's gold total. `Plan` spends
+  `RoadPlan.FavorHave()` down the road (opts.favor in tests); a recipe
+  asking more than is left is not usable. The plan carries `favorUsed`
+  and `favorHave`; `RoadPlan.FavorNote` is the line under the bar, and the
+  step's learn line names the vendor and the favor.
+- `MerchantsFavor.FAVOR_CURRENCY` is 3402 (seen in the shipped spots);
+  `FavorHave` reads it before a turn-in taught the currency, only when the
+  game names it Merchant's Favor.
+- Only Horde favor sellers are in `Data/ForeverVendorSpots.lua` so far.
+- Tested in `tools/test_roadto300.lua` and `tools/test_merchantsfavor.lua`.
