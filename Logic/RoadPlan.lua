@@ -640,6 +640,40 @@ function RoadPlan.QuestPlace(record)
     return place
 end
 
+--- Use Merchant's Favor (the owner said build it, 2026-12-01, from a
+--- mockup): the road may pick recipes the trade camps sell for Merchant's
+--- Favor. Kept account wide in `roadUseFavor` (never rename it); off unless
+--- turned on.
+function RoadPlan.UseFavor()
+    local ok, value = pcall(function() return ns.Config and ns.Config:Get("roadUseFavor") end)
+    return ok and value == true
+end
+
+--- How much Merchant's Favor the character playing has: 0 when the game
+--- hasn't said, so no favor recipe is picked on a guess.
+function RoadPlan.FavorHave()
+    local favor = ns.MerchantsFavor
+    if not (favor and favor.FavorHave) then return 0 end
+    local ok, have = pcall(favor.FavorHave, favor)
+    return ok and tonumber(have) or 0
+end
+
+--- What one favor is worth in copper to the road: what it costs to earn by
+--- the cheapest crate, or 0 while no crate is priced.
+function RoadPlan.FavorWorth()
+    local favor = ns.MerchantsFavor
+    if not (favor and favor.PerFavor) then return 0 end
+    local ok, worth = pcall(favor.PerFavor, favor)
+    return ok and tonumber(worth) or 0
+end
+
+--- The line under the road's header when it buys recipes with Merchant's
+--- Favor, or nil.
+function RoadPlan.FavorNote(plan)
+    if not (plan and plan.favorUsed and plan.favorUsed > 0) then return nil end
+    return L.Format("This road uses %d of your %d Merchant's Favor.", plan.favorUsed, plan.favorHave or 0)
+end
+
 --- The recipes that could level a profession: known, or taught by a trainer
 --- or vendor of the player's side. Each { record, known, place }.
 function RoadPlan:Candidates(line)
@@ -657,6 +691,8 @@ function RoadPlan:Candidates(line)
         end
     end
     local learn = ns.LearnNext
+    local useFavor = RoadPlan.UseFavor()
+    local favorWorth = useFavor and RoadPlan.FavorWorth() or 0
     local leftOff, noStation = 0, 0
     local stations = {}
     local function Usable(station)
@@ -688,6 +724,17 @@ function RoadPlan:Candidates(line)
             if not known and place and place.kind == "vendor"
                 and RoadPlan.NeedsStanding(place.itemID) ~= false then
                 place = nil
+            end
+            -- Only a vendor who asks Merchant's Favor or a token teaches it
+            -- (Forever's trade camps): off the road, but for favor while Use
+            -- Merchant's Favor is on, its favor counted at what it costs to
+            -- earn. Before, these counted as free to learn.
+            if not known and place and place.kind == "vendor" and (place.favor or place.token) then
+                if place.token or not useFavor then
+                    place = nil
+                else
+                    place.favorWorth = place.favor * favorWorth
+                end
             end
             -- It needs a specialty the character doesn't have: off the road.
             if not known and place and learn and learn.WrongSpecialty and learn.WrongSpecialty(record) then
@@ -944,7 +991,8 @@ local function PointCost(candidate, skill, learned, pick, spare)
     local cost = craft / chance
     if not candidate.known and not learned[candidate.record.recipeID] then
         local left = math.max(1, candidate.record.grey - skill)
-        cost = cost + ((candidate.place and candidate.place.price) or 0) / left
+        local place = candidate.place
+        cost = cost + (((place and place.price) or 0) + ((place and place.favorWorth) or 0)) / left
     end
     return cost
 end
@@ -1061,7 +1109,24 @@ function RoadPlan:Plan(opts)
             end
         end
     end
+    -- Merchant's Favor the road may still spend (Use Merchant's Favor):
+    -- a recipe it buys comes off as the road goes, and one that asks more
+    -- than is left stays off.
+    local favorHave = opts.favor
+    if favorHave == nil then favorHave = RoadPlan.FavorHave() end
+    local favorLeft, favorUsed = favorHave or 0, 0
+    local function Spend(place)
+        if place and place.favor then
+            favorLeft = favorLeft - place.favor
+            favorUsed = favorUsed + place.favor
+        end
+    end
     local function Usable(candidate, skill)
+        local place = candidate.place
+        if place and place.favor and not candidate.known and not learned[candidate.record.recipeID]
+            and place.favor > favorLeft then
+            return false
+        end
         local need = candidate.record.rod
         return not need or RoadPlan.Covers(rodHave, need) or RodFor(need, skill) ~= nil
     end
@@ -1145,12 +1210,20 @@ function RoadPlan:Plan(opts)
                         outputItemID = rodRecord.outputItemID, from = p, to = p + gain, crafts = 1,
                         orange = tier == "optimal", tier = tier, price = rod.price, rod = true,
                     }
-                    if not rod.known and not learned[rodRecord.recipeID] then rodStep.learn = rod.place end
+                    if not rod.known and not learned[rodRecord.recipeID] then
+                        rodStep.learn = rod.place
+                        Spend(rod.place)
+                    end
                     learned[rodRecord.recipeID] = true
                     steps[#steps + 1] = rodStep
                     rodHave = math.max(rodHave, mask)
                     p = p + gain
                 end
+                -- Its favor is spent now, so what the road weighs next
+                -- counts only what is left.
+                local buys = not done and not candidate.known and not learned[record.recipeID]
+                    and candidate.place
+                if buys then Spend(buys) end
                 local yellow, green, grey = RoadPlan.Edges(record)
                 local tier = RoadPlan.Band(record, p)
                 local orange = tier == "optimal"
@@ -1268,6 +1341,7 @@ function RoadPlan:Plan(opts)
     return {
         steps = steps, current = current, total = total, saved = saved, back = back, stuck = stuck,
         skill = now, max = opts.max, line = line, pickBy = pick, stop = target, crafts = crafts,
+        favorUsed = favorUsed > 0 and favorUsed or nil, favorHave = favorHave,
     }
 end
 
@@ -1414,6 +1488,8 @@ local function Key(profession, level)
         tostring(ns.Cooldowns and ns.Cooldowns.seenVersion or 0),
         tostring(ns.LearnNext and ns.LearnNext.specialtyVersion or 0),
         tostring(ns.Config and ns.Config:Get("valueOwnedMaterials") ~= false),
+        RoadPlan.UseFavor() and (tostring(RoadPlan.FavorHave() or 0) .. "/"
+            .. tostring(math.floor(RoadPlan.FavorWorth()))) or "",
         -- Farmer's fishing pace moves with every cast it counts.
         profession.line == RoadPlan.FISHING and tostring(RoadPlan.FarmerPaceVersion()) or "",
     }, "|")
@@ -2146,9 +2222,17 @@ function RoadPlan.Texts(step, professionName, level, line)
             end
         else
             local zone = step.learn.zone
-            texts.lines[#texts.lines + 1] = zone
-                and L.Format("You don't know this recipe yet. Buy it from a vendor in %s.", zone)
-                or L["You don't know this recipe yet. Buy it from a vendor."]
+            if step.learn.favor and step.learn.name then
+                texts.lines[#texts.lines + 1] = zone
+                    and L.Format("You don't know this recipe yet. Buy it from %s in %s for %d Merchant's Favor.",
+                        step.learn.name, zone, step.learn.favor)
+                    or L.Format("You don't know this recipe yet. Buy it from %s for %d Merchant's Favor.",
+                        step.learn.name, step.learn.favor)
+            else
+                texts.lines[#texts.lines + 1] = zone
+                    and L.Format("You don't know this recipe yet. Buy it from a vendor in %s.", zone)
+                    or L["You don't know this recipe yet. Buy it from a vendor."]
+            end
         end
     end
     if step.sells and step.sells > 0 and ns.Util and ns.Util.FormatMoney then

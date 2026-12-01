@@ -501,6 +501,10 @@ local DEFAULTS = {
         -- Road to 300's "Stop At:" (2026-11-26): 150, 225 or 300, where the
         -- road ends. Never rename it.
         roadStopAt = 300,
+        -- Road to 300's "Use Merchant's Favor:" (2026-12-01): the road may
+        -- pick recipes bought with Merchant's Favor, as far as the favor
+        -- held goes. Off unless turned on. Never rename it.
+        roadUseFavor = false,
 
         -- Keep the game's "A buyer has been found for your auction" lines out
         -- of chat. The sale still goes into the Sales tab (Data/Mail.lua's

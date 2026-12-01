@@ -4156,3 +4156,11 @@ L["The road stops at %d. Past here, recipes drop from mobs or come from quests. 
 L["You don't know this recipe yet. Do the quest %s for %s in %s to get it."] = "你还不会这个配方。在%3$s为%2$s完成任务%1$s就能得到它。"
 L["They ask for %d %s."] = "他们要 %d 个%s。"
 L["Keep this rod. The next enchants need it."] = "留着这根符文棒。接下来的附魔要用到它。"
+
+-- Road to 300: Use Merchant's Favor
+L["ROAD TO 300"] = "300 之路"
+L["Use Merchant's Favor:"] = "使用 Merchant's Favor："
+L["The road can pick recipes you buy with Merchant's Favor, if you have enough."] = "够用时，这条路可以选用 Merchant's Favor 购买的配方。"
+L["This road uses %d of your %d Merchant's Favor."] = "这条路用掉你 %2$d 个 Merchant's Favor 中的 %1$d 个。"
+L["You don't know this recipe yet. Buy it from %s in %s for %d Merchant's Favor."] = "你还不会这个配方。去%2$s找%1$s，花 %3$d 个 Merchant's Favor 购买。"
+L["You don't know this recipe yet. Buy it from %s for %d Merchant's Favor."] = "你还不会这个配方。去找%s，花 %d 个 Merchant's Favor 购买。"

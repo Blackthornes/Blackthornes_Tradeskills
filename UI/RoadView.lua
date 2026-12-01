@@ -487,7 +487,7 @@ function RoadView:Refresh()
         return
     end
 
-    RoadView:PlaceNote(ns.RoadPlan.SpecialtyNote and ns.RoadPlan.SpecialtyNote(profession.line))
+    RoadView:PlaceNote(RoadView.NoteText(profession.line, plan))
     widgets.list:SetData(ns.RoadPlan.Listed(plan))
     if plan.current then
         widgets.stepOf:SetText(L.Format("Step %d of %d", plan.current, #plan.steps))
@@ -515,6 +515,18 @@ function RoadView:Refresh()
     local names = RoadView.SkippedNames(profession.line)
     widgets.saved:SetText(RoadView.FootText(plan, names))
     self:PlaceShowAll(#names)
+end
+
+--- The line under the header: the specialty note and how much Merchant's
+--- Favor the road spends, either or both, or nil.
+function RoadView.NoteText(line, plan)
+    local road = ns.RoadPlan
+    local lines = {}
+    local specialty = road.SpecialtyNote and road.SpecialtyNote(line)
+    if specialty then lines[#lines + 1] = specialty end
+    local favor = road.FavorNote and road.FavorNote(plan)
+    if favor then lines[#lines + 1] = favor end
+    return #lines > 0 and table.concat(lines, "\n") or nil
 end
 
 --- The specialty line under the header, or none; the meter moves down

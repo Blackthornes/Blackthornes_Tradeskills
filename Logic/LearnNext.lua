@@ -530,6 +530,28 @@ local function OwnRecipe(pattern, name)
     return type(pattern) == "string" and name:find(pattern) ~= nil
 end
 
+--- What a vendor asks for a recipe besides gold (VendorPins' costs):
+--- the Merchant's Favor, and true when it asks anything else (a token
+--- such as Carved Centaur Totems). Nil, nil for gold alone.
+function LearnNext.OtherCosts(costs)
+    if type(costs) ~= "table" then return nil, nil end
+    local favorModule = ns.MerchantsFavor
+    local favor, token
+    for _, cost in ipairs(costs) do
+        local amount = type(cost) == "table" and tonumber(cost.amount) or nil
+        if amount and amount > 0 then
+            local isFavor
+            if favorModule and favorModule.IsFavorCost then
+                isFavor = favorModule.IsFavorCost(cost)
+            else
+                isFavor = cost.currency == 3402
+            end
+            if isFavor then favor = (favor or 0) + amount else token = true end
+        end
+    end
+    return favor, token
+end
+
 function LearnNext:Place(record)
     if not record then return nil end
     local side = Side()
@@ -592,10 +614,11 @@ function LearnNext:Place(record)
         if pins and pins.RecipeSellers then ok, sellers = pcall(pins.RecipeSellers, pins, itemID) end
         for _, seller in ipairs(ok and type(sellers) == "table" and sellers or {}) do
             local zone = pins.ZoneName and pins.ZoneName(seller)
+            local favor, token = LearnNext.OtherCosts(seller.costs)
             vendors[#vendors + 1] = {
                 kind = "vendor", name = seller.name, zone = zone ~= "" and zone or nil,
                 x = seller.x, y = seller.y, mapID = seller.mapID,
-                price = seller.gold, itemID = itemID,
+                price = seller.gold, itemID = itemID, favor = favor, token = token,
             }
         end
     end
@@ -605,7 +628,13 @@ function LearnNext:Place(record)
     local ways = { trainer = #trainers > 0 or nil, vendor = #vendors > 0 or nil }
 
     -- A trainer first: it is how most recipes are learned, and the cheaper.
-    local place = Nearest(trainers, side) or Nearest(vendors, side)
+    -- A vendor who takes only gold before one who asks Merchant's Favor
+    -- or a token too.
+    local forGold = {}
+    for _, vendor in ipairs(vendors) do
+        if not vendor.favor and not vendor.token then forGold[#forGold + 1] = vendor end
+    end
+    local place = Nearest(trainers, side) or Nearest(forGold, side) or Nearest(vendors, side)
     if place then
         place.ways = ways
         return place

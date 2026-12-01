@@ -811,6 +811,18 @@ local function Build(outer)
     end, true)
     widgets.valueOwned:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Use Merchant's Favor (the owner said build it, 2026-12-01, from a
+    -- mockup): Road to 300 may pick recipes bought with favor.
+    CreateSection(pages.pricing, 1, L["ROAD TO 300"])
+    local favorRow = CreateRow(pages.pricing, 1, L["Use Merchant's Favor:"],
+        L["The road can pick recipes you buy with Merchant's Favor, if you have enough."])
+
+    widgets.roadUseFavor = Widgets.CreateSwitch(favorRow, nil, function(checked)
+        Config:Set("roadUseFavor", checked)
+        UI:RefreshActiveTab()
+    end, false)
+    widgets.roadUseFavor:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- The Queue page in three groups (the owner said build it, 2026-11-16,
     -- from a mockup): how many to keep, sub-crafts and alts, the list.
     CreateSection(pages.queue, 1, L["RESTOCKING"])
@@ -3491,6 +3503,7 @@ local function Refresh()
     widgets.disenchantQuality:SetValue(ns.QueueMail and ns.QueueMail:GetDisenchantQuality()
         or Config:Get("disenchanterQuality") or 2, true)
     widgets.valueOwned:SetChecked(Config:Get("valueOwnedMaterials") ~= false)
+    widgets.roadUseFavor:SetChecked(Config:Get("roadUseFavor") == true)
     widgets.autoScan:SetChecked(Config:Get("autoScan") ~= false)
     widgets.saleTotal:SetChecked(Config:Get("saleTotal") ~= false)
     widgets.learnFromSearches:SetChecked(Config:Get("learnFromSearches") ~= false)

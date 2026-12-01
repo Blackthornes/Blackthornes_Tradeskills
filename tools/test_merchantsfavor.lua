@@ -387,6 +387,34 @@ check("a secret currency is ignored, not an error", ok)
 C_CurrencyInfo.GetCurrencyInfo = raising
 
 --------------------------------------------------------------------------------
+print("\nwhat Road to 300 asks (Use Merchant's Favor, 2026-12-01)")
+
+check("favor by the trade camps' currency", MerchantsFavor.IsFavorCost({ amount = 30, currency = 3402 }))
+check("favor by the currency a turn-in taught", MerchantsFavor.IsFavorCost({ amount = 30, currency = 3001 }))
+check("favor by name when no currency is given", MerchantsFavor.IsFavorCost({ name = "Merchant's Favor", amount = 5 }))
+check("a token item is not favor", not MerchantsFavor.IsFavorCost({ name = "Carved Centaur Totem", amount = 60, item = 254432 }))
+check("another currency is not favor", not MerchantsFavor.IsFavorCost({ name = "Honor", amount = 5, currency = 1792 }))
+
+-- Before any turn-in taught the currency, the trade camps' one is read,
+-- but only when the game names it Merchant's Favor.
+local taught = ns.db.merchantsFavor.favorCurrency
+ns.db.merchantsFavor.favorCurrency = nil
+local currencyName = "Merchant's Favor"
+C_CurrencyInfo.GetCurrencyInfo = function(id)
+    if id == 3402 then return { name = currencyName, quantity = 77 } end
+    return { name = "Honor", quantity = 1 }
+end
+check("favor held, read before any turn-in", MerchantsFavor:FavorHave() == 77)
+currencyName = "Something Else"
+check("not when the game names that currency otherwise", MerchantsFavor:FavorHave() ~= 77)
+ns.db.merchantsFavor.favorCurrency = taught
+C_CurrencyInfo.GetCurrencyInfo = raising
+
+local perFavor = MerchantsFavor:PerFavor()
+check("what a favor costs: a number or nil", perFavor == nil or type(perFavor) == "number")
+check("kept for the next ask", MerchantsFavor:PerFavor() == perFavor)
+
+--------------------------------------------------------------------------------
 print("\nthe crate list on the auction house's Buy tab")
 
 -- Two Apprentice Textiles and one Apprentice Herbs in the bags, 23 Linen
