@@ -513,7 +513,28 @@ function RealmPrices:Share(now)
     if why then return false, why end
 
     -- The guild's batching, with this file's limits.
-    local batches, head, count = ns.GuildPrices.Batches(self, scanAt)
+    return self:SendShare(now, scanAt, ns.GuildPrices.Batches(self, scanAt))
+end
+
+--- Share, with the messages made over a few frames (GuildPrices'
+--- BatchesSoon). What the once a minute look calls. True when a share was
+--- started (or its messages lined up).
+function RealmPrices:ShareSoon(now)
+    if self.building then return false, "still building" end
+    local why, scanAt = self:WhyNotShare(now or time())
+    if why then return false, why end
+
+    self.building = ns.GuildPrices.BatchesSoon(self, scanAt, function(batches, head, count)
+        RealmPrices.building = nil
+        -- Turned off, or the channel said no, in the frames between.
+        local sentAt = now or time()
+        if RealmPrices:WhyNotShare(sentAt) then return end
+        RealmPrices:SendShare(sentAt, scanAt, batches, head, count)
+    end)
+    return true
+end
+
+function RealmPrices:SendShare(now, scanAt, batches, head, count)
     if #batches == 0 then return false, "nothing priced" end
 
     ns.db.realmPricesSent = type(ns.db.realmPricesSent) == "table" and ns.db.realmPricesSent or {}
@@ -737,7 +758,7 @@ function RealmPrices:OnEnable()
         self.ticker = C_Timer.NewTicker(60, function()
             if RealmPrices:IsOn() then
                 RealmPrices:Join()
-                RealmPrices:Share()
+                RealmPrices:ShareSoon()
             end
         end)
         self.dripper = C_Timer.NewTicker(self.SEND_GAP, function() RealmPrices:Drip() end)

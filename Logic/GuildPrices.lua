@@ -200,8 +200,55 @@ end
 -- base 36, the lowest left out when it is the market value. Each message
 -- stands alone, so a lost one only loses its own prices.
 
+-- Batches in three steps, so a scan can be put into messages over frames
+-- (BatchesSoon) and come out the same.
+local function NewBatchBuild(scanAt)
+    local head = "P" .. Comm.ToBase36(scanAt) .. ":"
+    return { head = head, batches = {}, parts = {}, length = #head }
+end
+
+local function AddToBatch(build, prices, itemID)
+    local record = prices[itemID]
+    -- Gone since the list was made (a few frames ago): left out.
+    if type(record) ~= "table" or type(record.market) ~= "number" then return end
+    local market = math.floor(record.market + 0.5)
+    local lowest = ns.Prices.LowestListed(record)
+    local entry = Comm.ToBase36(itemID) .. "," .. Comm.ToBase36(market)
+    if lowest and ns.Prices.IsCredible(lowest) and math.floor(lowest + 0.5) ~= market then
+        entry = entry .. "," .. Comm.ToBase36(math.floor(lowest + 0.5))
+    end
+    entry = entry .. ";"
+    if build.length + #entry > Comm.MAX_MESSAGE then
+        build.batches[#build.batches + 1] = table.concat(build.parts)
+        build.parts, build.length = {}, #build.head
+    end
+    build.parts[#build.parts + 1] = entry
+    build.length = build.length + #entry
+end
+
+local function FinishBatches(build)
+    if #build.parts > 0 then
+        build.batches[#build.batches + 1] = table.concat(build.parts)
+        build.parts = {}
+    end
+    return build.batches
+end
+
 --- The prices from the last scan, as message bodies.
 function GuildPrices:Batches(scanAt)
+    -- Called for the realm's prices too, with RealmPrices as self and its
+    -- limits, so nothing here is asked of self but those.
+    local ids, prices = GuildPrices.BatchItems(self, scanAt)
+    local build = NewBatchBuild(scanAt)
+    for index = 1, math.min(#ids, self.MAX_ITEMS) do
+        AddToBatch(build, prices, ids[index])
+    end
+    return FinishBatches(build), build.head, #ids
+end
+
+--- The items Batches sends, lowest ID first (every one that qualifies; the
+--- first MAX_ITEMS go), and the price table they were read from.
+function GuildPrices:BatchItems(scanAt)
     local prices = ns.Prices:GetTable()
     local ids = {}
     for itemID, record in pairs(prices) do
@@ -217,27 +264,36 @@ function GuildPrices:Batches(scanAt)
         end
     end
     table.sort(ids)
+    return ids, prices
+end
 
-    local head = "P" .. Comm.ToBase36(scanAt) .. ":"
-    local batches, parts, length = {}, {}, #head
-    for index = 1, math.min(#ids, self.MAX_ITEMS) do
-        local record = prices[ids[index]]
-        local market = math.floor(record.market + 0.5)
-        local lowest = ns.Prices.LowestListed(record)
-        local entry = Comm.ToBase36(ids[index]) .. "," .. Comm.ToBase36(market)
-        if lowest and ns.Prices.IsCredible(lowest) and math.floor(lowest + 0.5) ~= market then
-            entry = entry .. "," .. Comm.ToBase36(math.floor(lowest + 0.5))
-        end
-        entry = entry .. ";"
-        if length + #entry > Comm.MAX_MESSAGE then
-            batches[#batches + 1] = table.concat(parts)
-            parts, length = {}, #head
-        end
-        parts[#parts + 1] = entry
-        length = length + #entry
+-- A frame's share of putting a scan into messages.
+GuildPrices.BATCH_MS = 2
+
+--- Batches a few items a frame: a whole scan was put into its messages in
+--- one frame (13.7 ms for 7,500 priced items in the test runner). `done`
+--- is called with what Batches returns, the same messages byte for byte.
+--- At once where there is no worker. Returns the worker, or nil when done
+--- was called already.
+function GuildPrices:BatchesSoon(scanAt, done)
+    local Util = ns.Util
+    if not (Util and type(Util.NewWorker) == "function") then
+        done(GuildPrices.Batches(self, scanAt))
+        return nil
     end
-    if #parts > 0 then batches[#batches + 1] = table.concat(parts) end
-    return batches, head, #ids
+
+    local ids, prices = GuildPrices.BatchItems(self, scanAt)
+    local build = NewBatchBuild(scanAt)
+    local send = {}
+    for index = 1, math.min(#ids, self.MAX_ITEMS) do send[index] = ids[index] end
+
+    local worker = Util.NewWorker({
+        budgetMs = GuildPrices.BATCH_MS,
+        onItem = function(itemID) AddToBatch(build, prices, itemID) end,
+        onDone = function() done(FinishBatches(build), build.head, #ids) end,
+    })
+    worker:Start(send)
+    return worker
 end
 
 --- When this realm's prices were last shared: { at, scanAt }, or nil.
@@ -280,7 +336,27 @@ function GuildPrices:Share(now)
     local why, scanAt = self:WhyNotShare(now)
     if why then return false, why end
 
-    local batches, head, count = self:Batches(scanAt)
+    return self:SendShare(now, scanAt, self:Batches(scanAt))
+end
+
+--- Share, with the messages made over a few frames (BatchesSoon). What the
+--- once a minute look calls. True when a share was started (or sent).
+function GuildPrices:ShareSoon(now)
+    if self.building then return false, "still building" end
+    local why, scanAt = self:WhyNotShare(now or time())
+    if why then return false, why end
+
+    self.building = self:BatchesSoon(scanAt, function(batches, head, count)
+        GuildPrices.building = nil
+        -- Turned off, or shared some other way, in the frames between.
+        local sentAt = now or time()
+        if GuildPrices:WhyNotShare(sentAt) then return end
+        GuildPrices:SendShare(sentAt, scanAt, batches, head, count)
+    end)
+    return true
+end
+
+function GuildPrices:SendShare(now, scanAt, batches, head, count)
     if #batches == 0 then return false, "nothing priced" end
 
     -- Saved, so a /reload does not send the same scan again.
@@ -551,5 +627,5 @@ function GuildPrices:OnEnable()
     C_Timer.After(self.ASK_AFTER, function() GuildPrices:Ask() end)
 
     -- Looked at once a minute; Share decides whether anything goes.
-    self.ticker = C_Timer.NewTicker(60, function() GuildPrices:Share() end)
+    self.ticker = C_Timer.NewTicker(60, function() GuildPrices:ShareSoon() end)
 end
