@@ -406,6 +406,7 @@ function WayArrow:Check()
     ns.PrintRaw(("  in an instance: %s"):format(WayArrow.Inside() and "yes, so the arrow hides" or "no"))
     if ns.TomTom then ns.PrintRaw(ns.TomTom.CheckLine()) end
     if ns.Travel and ns.Travel.CorpseCheck then ns.PrintRaw(ns.Travel.CorpseCheck(self:Here())) end
+    if ns.Travel and ns.Travel.RideCheck then ns.PrintRaw(ns.Travel:RideCheck()) end
     if ns.Travel then
         local count = 0
         for _ in pairs(ns.Travel:AllFlights()) do count = count + 1 end

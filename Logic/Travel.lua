@@ -12,6 +12,10 @@
 --     its map opens (TAXIMAP_OPENED), kept per character by GUID in
 --     `travelFlights[guid] = { [node] = true }`. Never one it has not seen.
 --   * Boats and zeppelins between docks (Data/Travel.lua), your side's.
+--     The game has no timetables, so each ride's is learned from your own
+--     rides, on any character, kept account wide in `travelBoats[ride]`;
+--     once known a trip counts the real wait and the step says when it
+--     leaves (see "Boat and zeppelin waits").
 --   * Your Hearthstone, once the spot it lands on has been seen: kept,
 --     account wide, by the inn's name in `travelHearth[bind]`.
 --   * The Deeprun Tram between Stormwind and Ironforge, once both its doors
@@ -54,7 +58,8 @@
 -- Saved in each addon's account save, never renamed: `arrowRoute`,
 -- `arrowTeleports`, `arrowDanger`, `arrowCorpse` and `arrowTrail` (on unless
 -- switched off), `travelFlights`,
--- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`.
+-- `travelCrossings`, `travelHearth`, `travelTram`, `travelTeleports`,
+-- `travelBoats`.
 -- Nothing is shared with anyone.
 
 local addonName, ns = ...
@@ -62,7 +67,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 6
+Travel.FILE_VERSION = 7
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -71,6 +76,26 @@ Travel.FLIGHT_SPEED = 32
 Travel.FLIGHT_DETOUR = 1.3
 Travel.FLIGHT_WAIT = 20
 Travel.RIDE_COST = { boat = 300, zeppelin = 240 }
+-- Boat and zeppelin waits: you are at a dock within DOCK_YARDS of it; a
+-- ride takes RIDE_SHORTEST to RIDE_LONGEST seconds; a dock unseen for
+-- DOCK_AWAY seconds counts as reached afresh. Before a second ride fits
+-- the loop, it is guessed as both rides plus DOCK_STOP at each end.
+Travel.DOCK_YARDS = 120
+Travel.RIDE_SHORTEST = 30
+Travel.RIDE_LONGEST = 900
+Travel.DOCK_AWAY = 30
+Travel.DOCK_STOP = 60
+-- How often docks are looked at: DOCK_LOOK seconds within DOCK_NEAR yards
+-- of one, else DOCK_FAR_LOOK. RIDE_KEEP rides are averaged; a later ride
+-- fits the loop when only one count of loops, up to LOOP_MOST, comes
+-- within LOOP_FIT of the guess (LOOP_FIRM once fitted).
+Travel.DOCK_LOOK = 2
+Travel.DOCK_FAR_LOOK = 10
+Travel.DOCK_NEAR = 500
+Travel.RIDE_KEEP = 10
+Travel.LOOP_FIT = 0.25
+Travel.LOOP_FIRM = 0.05
+Travel.LOOP_MOST = 30
 Travel.HEARTH_COST = 40
 -- The tram: the walk down to the platform, the wait and the ride.
 Travel.TRAM_COST = 150
@@ -616,6 +641,164 @@ local function Distance(a, b)
 end
 
 --------------------------------------------------------------------------------
+-- Boat and zeppelin waits
+--------------------------------------------------------------------------------
+
+-- The game has no timetables and no "on a boat" call, so a ride is told by
+-- where you are: seen at one dock, then at the other end of its ride
+-- RIDE_SHORTEST to RIDE_LONGEST seconds later, with no flight, Hearthstone
+-- or teleport between. The last moment at the first dock is when the boat
+-- left, the first at the other is when it came in. Each ride keeps, account
+-- wide in `travelBoats["a>b"]` (a and b as Data/Travel.lua lists them):
+-- `leave` (a time it left a, server seconds), `ride` (seconds on board),
+-- `loop` (seconds until it leaves a again), `seen` (rides counted), `at`
+-- (when last learned) and `fitted` (the loop came from two rides, not a
+-- guess). Leaving b counts as leaving a half a loop later.
+-- The newest kept by any loaded copy is used.
+
+--- Seconds on the server's clock, the same for every character.
+function Travel.Now()
+    local now = Number(Read(_G.GetServerTime))
+    if now then return now end
+    return type(time) == "function" and time() or 0
+end
+
+--- The ride between docks `from` and `to`: its key, whether it goes the
+--- way the tables list it, and its row; nil when no ride joins them.
+function Travel.RideKey(from, to)
+    for _, ride in ipairs(DATA.rides or {}) do
+        if ride[1] == from and ride[2] == to then return ride[1] .. ">" .. ride[2], true, ride end
+        if ride[2] == from and ride[1] == to then return ride[1] .. ">" .. ride[2], false, ride end
+    end
+    return nil
+end
+
+--- The newest timetable any copy keeps for ride `key`, or nil.
+function Travel:Timetable(key)
+    local best
+    for _, copy in ipairs(Travel.Copies()) do
+        local all = copy.Saved and copy:Saved("travelBoats")
+        local kept = all and all[key]
+        if type(kept) == "table" and tonumber(kept.leave) and tonumber(kept.ride) and (tonumber(kept.loop) or 0) > 0
+            and (not best or (tonumber(kept.at) or 0) > (tonumber(best.at) or 0)) then
+            best = kept
+        end
+    end
+    return best
+end
+
+--- When the ride in `kept` next leaves at or after `at`: from a when
+--- `forward`, else from b.
+function Travel.NextLeave(kept, forward, at)
+    local loop = tonumber(kept.loop)
+    local base = tonumber(kept.leave) + (forward and 0 or loop / 2)
+    return base + math.ceil((at - base) / loop) * loop
+end
+
+--- The wait at dock `from` for the ride to `to` for someone there at `at`
+--- (server seconds), and the seconds on board; nil before its first ride.
+function Travel:RideWait(from, to, at)
+    local key, forward = Travel.RideKey(from, to)
+    local kept = key and self:Timetable(key)
+    if not kept then return nil end
+    return Travel.NextLeave(kept, forward, at) - at, tonumber(kept.ride)
+end
+
+--- Keeps a ride from dock `from` to `to`: left at `leftAt`, came in at
+--- `arrivedAt` (server seconds).
+function Travel:NoteRide(from, to, leftAt, arrivedAt)
+    local key, forward = Travel.RideKey(from, to)
+    local ride = (arrivedAt or 0) - (leftAt or 0)
+    if not key or ride < Travel.RIDE_SHORTEST or ride > Travel.RIDE_LONGEST then return nil end
+    local db = DB()
+    if type(db) ~= "table" then return nil end
+    local boats = Store("travelBoats")
+    local kept = self:Timetable(key)
+    local seen = kept and math.min(tonumber(kept.seen) or 1, Travel.RIDE_KEEP) or 0
+    local length = kept and (tonumber(kept.ride) * seen + ride) / (seen + 1) or ride
+    local loop = kept and tonumber(kept.loop) or 2 * (length + Travel.DOCK_STOP)
+    local leave = forward and leftAt or leftAt - loop / 2
+    local fitted = kept and kept.fitted or nil
+    if kept then
+        -- Loops between the two times it left a: fit the loop to them when
+        -- only one count of loops comes near what it was.
+        local gap = leave - tonumber(kept.leave)
+        local near = loop * (fitted and Travel.LOOP_FIRM or Travel.LOOP_FIT)
+        local found, count = nil, 0
+        for turns = 1, Travel.LOOP_MOST do
+            if math.abs(gap / turns - loop) <= near then found, count = turns, count + 1 end
+        end
+        if count == 1 then
+            loop, fitted = gap / found, true
+            leave = forward and leftAt or leftAt - loop / 2
+        end
+    end
+    boats[key] = { leave = math.floor(leave + 0.5), ride = math.floor(length + 0.5), loop = math.floor(loop + 0.5),
+        seen = seen + 1, at = arrivedAt, fitted = fitted }
+    return boats[key]
+end
+
+--- Looks at the docks near `here` at `now` (server seconds) and keeps a
+--- ride when you came in at the other end of one. Returns the seconds
+--- until docks are looked at again.
+function Travel:WatchDocks(here, now)
+    local seen = self.seenDocks or {}
+    self.seenDocks = seen
+    for key, at in pairs(seen) do
+        if now - at > Travel.RIDE_LONGEST then seen[key] = nil end
+    end
+    if not (here and here.continent and here.north and here.west) then return Travel.DOCK_FAR_LOOK end
+    local nearest
+    for key, row in pairs(DATA.docks or {}) do
+        if row[2] == here.continent then
+            local yards = Distance(here, { north = row[3], west = row[4] })
+            if not nearest or yards < nearest then nearest = yards end
+            if yards <= Travel.DOCK_YARDS then
+                if not seen[key] or now - seen[key] > Travel.DOCK_AWAY then
+                    for _, ride in ipairs(DATA.rides or {}) do
+                        local other = (ride[1] == key and ride[2]) or (ride[2] == key and ride[1]) or nil
+                        local left = other and seen[other]
+                        if left and now - left >= Travel.RIDE_SHORTEST then
+                            self:NoteRide(other, key, left, now)
+                            seen[other] = nil
+                        end
+                    end
+                end
+                seen[key] = now
+            end
+        end
+    end
+    return (nearest and nearest <= Travel.DOCK_NEAR) and Travel.DOCK_LOOK or Travel.DOCK_FAR_LOOK
+end
+
+--- One look at the docks, from the timer.
+function Travel:LookAtDocks()
+    local onTaxi = type(UnitOnTaxi) == "function" and Read(UnitOnTaxi, "player") == true
+    if onTaxi or Travel.IsGhost() then
+        self.seenDocks = nil
+        return Travel.DOCK_FAR_LOOK
+    end
+    if Host.InInstance() then return Travel.DOCK_FAR_LOOK end
+    return self:WatchDocks(Host.Here(), Travel.Now())
+end
+
+--- The step's small line for a boat or zeppelin leaving in `seconds`.
+function Travel.LeavesLine(seconds)
+    local minutes = math.max(1, math.floor((seconds or 0) / 60 + 0.5))
+    if minutes == 1 then return L["Leaves in about 1 minute"] end
+    return L.Format("Leaves in about %d minutes", minutes)
+end
+
+--- One line for the arrow check: the rides whose times are known.
+function Travel:RideCheck()
+    local count = 0
+    for _, ride in ipairs(DATA.rides or {}) do
+        if self:Timetable(ride[1] .. ">" .. ride[2]) then count = count + 1 end
+    end
+    return ("  boat and zeppelin times known: %d of %d"):format(count, #(DATA.rides or {}))
+end
+
+--------------------------------------------------------------------------------
 -- Walking around danger
 --------------------------------------------------------------------------------
 
@@ -1066,7 +1249,7 @@ function Travel:Rides(stops, side)
     local function Add(from, to, kind, cost)
         if not (stops[from] and stops[to]) then return end
         rides[from] = rides[from] or {}
-        table.insert(rides[from], { to = to, kind = kind, cost = cost })
+        table.insert(rides[from], { to = to, kind = kind, cost = cost, dock = stops[from].dock, dockTo = stops[to].dock })
     end
 
     local paths = DATA.paths or {}
@@ -1099,9 +1282,12 @@ end
 --- "boat", "zeppelin", "tram", "hearth" or "teleport" (cost in seconds
 --- each), and the whole cost. Nil when there is no way the character can
 --- take. `more` may give `tram` (Travel:TramEnds), `teleports`
---- (Travel:Teleports) and `danger` (Travel:Danger).
+--- (Travel:Teleports), `danger` (Travel:Danger) and `now` (Travel.Now):
+--- with `now` a boat or zeppelin whose times are known costs its real wait
+--- from when you would reach the dock, plus the ride.
 function Travel:Search(from, to, side, known, hearth, more)
     local danger = type(more) == "table" and more.danger or nil
+    local now = type(more) == "table" and tonumber(more.now) or nil
     local stops = self:Stops(side, known)
     stops.start = { key = "start", kind = "start", continent = from.continent, north = from.north, west = from.west, zone = from.zone }
     stops.goal = { key = "goal", kind = "goal", continent = to.continent, north = to.north, west = to.west, zone = to.zone, name = to.name }
@@ -1155,7 +1341,14 @@ function Travel:Search(from, to, side, known, hearth, more)
                 Relax(key, "walk", WalkCost(stop, other, danger))
             end
         end
-        for _, ride in ipairs(rides[current] or {}) do Relax(ride.to, ride.kind, ride.cost) end
+        for _, ride in ipairs(rides[current] or {}) do
+            local extra = ride.cost
+            if now and ride.dock and ride.dockTo then
+                local wait, length = self:RideWait(ride.dock, ride.dockTo, now + best)
+                if wait then extra = wait + length end
+            end
+            Relax(ride.to, ride.kind, extra)
+        end
     end
 
     if cost.goal == nil then return nil end
@@ -1336,7 +1529,7 @@ function Travel:Plan(target, here, clock)
     local teleports = self:Teleports(side)
     local danger = self:Danger()
     local legs, cost = self:Search(here, place, side, self:AllFlights(), hearth,
-        { tram = self:TramEnds(), teleports = teleports, danger = danger })
+        { tram = self:TramEnds(), teleports = teleports, danger = danger, now = Travel.Now() })
     -- On the clock, keep the way you are on unless the new one is clearly
     -- quicker, or starts with a Hearthstone or teleport you can't use now.
     if legs and not fresh and plan.legs and Travel.StillOffered(plan.legs, hearth, teleports) then
@@ -1476,6 +1669,20 @@ function Travel:Use(target, here, clock)
         end
     end
     trip.line, trip.small = Travel.StepWords(step, atStop and step.kind ~= "walk", onTaxi)
+    if (step.kind == "boat" or step.kind == "zeppelin") and step.from and step.to then
+        -- When the one you can catch leaves, counted from now.
+        local walk = 0
+        if not atStop and aim and aim.continent == here.continent then
+            walk = Distance(here, aim) * Travel.WALK_DETOUR / Travel.WALK_SPEED
+        end
+        local now = Travel.Now()
+        local wait = self:RideWait(step.from.dock, step.to.dock, now + walk)
+        if wait then
+            trip.small = Travel.LeavesLine(walk + wait)
+        elseif not atStop then
+            trip.small = L["Wait times show after your first ride"]
+        end
+    end
     if trip.toward then
         local toward = L.Format("toward %s", Host.Show(trip.toward))
         trip.small = trip.small ~= "" and (trip.small .. ", " .. toward) or toward
@@ -1564,6 +1771,9 @@ end
 --- A spell you cast: the Hearthstone or a teleport, to see where it lands.
 function Travel:OnSpellCast(spell)
     if not spell then return end
+    if spell == Travel.HEARTH_SPELL or (type(DATA.teleports) == "table" and DATA.teleports[spell]) then
+        self.seenDocks = nil    -- not a boat ride
+    end
     if spell == Travel.HEARTH_SPELL then
         local bind = type(GetBindLocation) == "function" and Readable(Read(GetBindLocation))
         if bind then self.hearthing = { bind = bind, at = Clock() } end
@@ -1587,6 +1797,14 @@ function Travel:OnEnable()
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
         Later(2, function() Travel:OnZoneChanged() end)
     end)
+    -- Docks are looked at on a slow timer, faster near one, to learn rides.
+    if C_Timer and C_Timer.After then
+        local function Look()
+            local ok, delay = pcall(Travel.LookAtDocks, Travel)
+            C_Timer.After(ok and tonumber(delay) or Travel.DOCK_FAR_LOOK, Look)
+        end
+        C_Timer.After(5, Look)
+    end
     local register = ns.RegisterPlayerEvent or ns.RegisterEvent
     register(self, "UNIT_SPELLCAST_SUCCEEDED", function(_, _, unit, _, spellID)
         if unit ~= "player" then return end

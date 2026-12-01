@@ -5284,3 +5284,36 @@ new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
 - Settings rows on the Map page under Guide Me, after Walk Around Danger:,
   as switches; both in `SETTING_KEYS` and on the shared choices board
   (`UI/SharedChoices.lua`).
+
+## Boat and zeppelin waits (2026-12-01)
+
+Guided travel step 5 (Trent approved the plan and mockup 2026-12-01:
+`Docs/handoff/guided-travel-plan.md`, `Docs/mockups/guided-travel-steps-1-6.html`).
+Shared files: `Logic/Travel.lua` (FILE_VERSION 7) and test
+`tools/test_travelboats.lua`, the same in all five. No switch, no new file.
+
+- The game has no timetables and no "on a boat" call, so a ride is told by
+  where you stand. A slow timer (`Travel:LookAtDocks`, every 2 s within
+  500 yards of a dock, else 10 s; skipped on a flight, as a ghost and in a
+  dungeon) keeps when you were last within 120 yards of each dock
+  (`seenDocks`, session only). Coming to a dock fresh within 30 to 900 s
+  of being at the other end of its ride counts a ride
+  (`Travel:WatchDocks`, `NoteRide`): left at the last moment seen at the
+  first dock, in at the first moment at the second. A flight, Hearthstone
+  or teleport between clears it.
+- Kept account wide in `travelBoats["a>b"]` (a and b as `Data/Travel.lua`
+  lists the ride; never rename): `leave` (a time it left a, server
+  seconds from `GetServerTime`), `ride`, `loop`, `seen`, `at`, `fitted`.
+  Leaving b counts as half a loop after leaving a. The first loop is a
+  guess (both rides plus 60 s at each dock); a later ride fits it when only
+  one count of loops comes within 25% (5% once fitted). The newest kept by
+  any loaded copy is read (`Travel:Timetable`).
+- The step's small line: "Leaves in about N minutes" (or "1 minute") for
+  the one you can catch, counting the walk to the dock; before a ride
+  "Wait times show after your first ride"; at the dock before a ride, still
+  "Get on when it stops". `Travel:Search` with `more.now` costs a known
+  ride as its wait from when you reach the dock plus the ride, so trips
+  pick the boat that comes soonest.
+- Not yet seen in game: the dock spots are the docks' NPCs, so a boat may
+  berth farther than 120 yards. The arrow check prints "boat and zeppelin
+  times known: N of 7" (`Travel:RideCheck`).
