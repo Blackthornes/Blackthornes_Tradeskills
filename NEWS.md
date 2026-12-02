@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.57.1
+
+Fixes and changes:
+- Quick scan keeps listening after the game sends an empty answer first.
+- Alts mail the materials for sub-crafts, like Stonescale Oil, to the character who crafts the potion.
+
 ## 1.57.0
 
 Fixes and changes:
