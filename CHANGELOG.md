@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.57.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Windows.** Windows no longer have the pointed name plate on top. The name sits in the top left corner.
+- **Salvager.** Butler's Disenchant worth uses your Salvager results once you have learned them at a Salvager. Chat says when.
+- **Fix.** Snipe stops buying once a shopping list is full, counting buys still in the mail.
+- **Fix.** Learn Next and Road to 300 no longer stall the game when they open.
+
 ## 1.56.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
