@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.56.1
+
+Fixes and changes:
+- Show the Way no longer sends a character to a trainer of a specialty it does not have.
+- Butler's gold goal leaves out recipes for a specialty the character does not have.
+- Recipes that need a specialty are mailed only to alts that have it. An alt shows its specialty after you log in on it once.
+
 ## 1.56.0
 
 - The Road to 300 can use Merchant's Favor. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Pricing page. 4. Under Road to 300, switch on Use Merchant's Favor:.
