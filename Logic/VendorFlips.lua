@@ -455,7 +455,7 @@ ns.RegisterCommand("sellprice", L["say what the item info and the tooltip each s
     if ns.Vendor and ns.Vendor.GetPaid then paid, paidFrom = ns.Vendor:GetPaid(itemID) end
 
     local function Money(copper) return copper and Util.FormatMoney(copper, { noColor = true }) or "none" end
-    local paidText = paid and (paidFrom == "sold" and "a vendor paid you %s" or "reported on Forever as %s"):format(Money(paid))
+    local paidText = paid and (paidFrom == "sold" and "a vendor paid you %s" or "reported in game as %s"):format(Money(paid))
         or "never seen sold"
     ns.Print(("sellprice: %s (%d): item info %s, tooltip %s%s%s, %s, used %s")
         :format(Util.GetItemLabel(itemID), itemID, Money(info), Money(tooltip),

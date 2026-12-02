@@ -101,6 +101,9 @@ They are the same in every addon's notes; keep them the same.
   only what changed. Coalesce burst events (bag, loot, cast, skill,
   profession list), skip hidden windows, and spread work over hundreds of
   items across frames. Clicks and typing answer at once.
+- **Made for Forever** (the owner, 2026-12-02): no badge, tag, note,
+  filter or sort sets Forever's content apart as "Forever" or "Forever's
+  own". `tools/test_noforeverlabel.lua` guards player text.
 - **Never shorten a character's last name.** Show the whole name, made to
   fit by growing or wrapping (`Theme.SetRowName`, `FitText`).
 - **The client is WoW: Forever, a retail engine** (`## Interface: 16001`),

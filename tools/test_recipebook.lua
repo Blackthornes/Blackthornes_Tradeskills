@@ -253,7 +253,7 @@ check("says how widely", dropWhere[1], "World drop (569 kinds of creature)")
 local campRecipe = { forever = true, recipeItems = { 190001 } }
 local unknownShort, unknownWhere = Book:LearnFrom(campRecipe)
 check("never seen anywhere, still unknown", unknownShort, "Unknown")
-check("and says so", unknownWhere[1], "New on Forever. Where to get it isn't known yet.")
+check("and says so", unknownWhere[1], "Where to get it isn't known yet.")
 ns.VendorPins = {
   RecipeSellers = function(_, itemID)
     if itemID ~= 190001 then return {} end
