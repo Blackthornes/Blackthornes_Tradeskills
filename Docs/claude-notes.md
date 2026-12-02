@@ -5494,3 +5494,17 @@ disenchantable. `Disenchant:IsDisenchantable` now says no to:
 
 Every list, worth and Butler job asks `IsDisenchantable`, so all follow. No
 new player words. Tested in `tools/test_refuseddisenchant.lua`.
+
+## Sub-crafts stay with the character who makes them (2026-12-02)
+
+A player on Discord: a potion queued on the alchemist got a Stonescale Oil
+sub-craft, but the herb alt never offered the eels. With "Let alts make
+sub-crafts" off, `Queue:RebuildDependencies` runs on whoever is logged in
+(after a mail, a price change or a scan) and found sub-crafts with
+`Cost:FindRecipeForItem`, this character's recipes only. On the herb alt
+the oil fell off the shared queue, so `QueueMail:GetPlan` never listed the
+eels. Now `KeepTheirs` (Logic/Queue.lua) keeps a sub-craft the last plan
+had another character making for their own craft, sized again to what
+they hold (`HeldBy`). Nothing new is planned for them; that waits for
+their login. The logged-in character's own crafts work as before. No new
+player words. Tested in `tools/test_subcraftmailalt.lua`.
