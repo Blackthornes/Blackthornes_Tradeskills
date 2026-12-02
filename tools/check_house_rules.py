@@ -2,8 +2,9 @@
 
     python tools/check_house_rules.py              lines added since origin/main
     python tools/check_house_rules.py --base REF   lines added since REF
-    python tools/check_house_rules.py --all        every line (a report; older
-                                                   lines may still break a rule)
+    python tools/check_house_rules.py --all        every line, as a report that
+                                                   never fails (older lines may
+                                                   still break a rule)
 
 What it looks at:
 
@@ -13,6 +14,12 @@ What it looks at:
   Docs/claude-notes.md).
 - List colors: the old `row` and `rowAlt` bands, which every list replaced
   with dark glass ("Every list is dark glass").
+- Stray colors: color numbers written outside UI/Theme.lua. A call such as
+  SetColorTexture, SetTextColor, SetVertexColor or SetBackdropColor given
+  three plain numbers, or a "|cffRRGGBB" or "#RRGGBB" color in a string, is
+  flagged; take the color from a Theme key instead. Colors the game itself
+  sets are let through (STOCK_COLORS: white, black, the item quality colors,
+  the gold, silver and copper coin colors and the game's yellow).
 
 A line that must break a rule on purpose (a slash command's "?" help word, a
 quote of the game's own text) ends with the comment `-- house-ok` and is
@@ -50,12 +57,67 @@ ROW_DEFINED = re.compile(r"\s*(?:C\.)?(?:row|rowAlt)\s*=")
 
 OK_MARK = "-- house-ok"
 
+# Stray colors. Theme.lua is where colors are named, so it is never checked.
+COLOR_CALLS = (
+    "SetColorTexture", "SetTextColor", "SetVertexColor", "SetBackdropColor",
+    "SetBackdropBorderColor", "SetStatusBarColor", "SetShadowColor",
+    "CreateColor",
+)
+NUMBER = r"(\d*\.?\d+)"
+COLOR_CALL = re.compile(
+    r"(?<![A-Za-z_])(%s)\s*\(\s*%s\s*,\s*%s\s*,\s*%s"
+    % ("|".join(COLOR_CALLS), NUMBER, NUMBER, NUMBER)
+)
+HEX_COLOR = re.compile(r"\|c[0-9a-fA-F]{2}([0-9a-fA-F]{6})|[\"']#([0-9a-fA-F]{6})[\"']")
 
-def problems_in_line(line):
+# Colors the game sets, not the house: white, black, item quality colors
+# (poor to heirloom), the coin colors and the game's own yellow text.
+STOCK_COLORS = (
+    "ffffff", "000000",
+    "9d9d9d", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff",
+    "ffd700", "c7c7cf", "eda55f",
+    "ffd100",
+)
+
+
+def _hex_to_rgb(hexcode):
+    return tuple(int(hexcode[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+STOCK_RGB = [_hex_to_rgb(h) for h in STOCK_COLORS] + [
+    (0.62, 0.62, 0.62), (0.12, 1, 0), (0, 0.44, 0.87), (0.64, 0.21, 0.93),
+    (1, 0.5, 0), (1, 0.82, 0),
+]
+
+
+def stock_rgb(rgb):
+    return any(all(abs(a - b) <= 0.011 for a, b in zip(rgb, known)) for known in STOCK_RGB)
+
+
+def stray_colors(line):
+    """Color numbers on one line that belong in Theme.lua, as short reasons."""
+    if line.lstrip().startswith("--"):
+        return []
+    found = []
+    for match in COLOR_CALL.finditer(line):
+        rgb = tuple(float(match.group(i)) for i in (2, 3, 4))
+        if not stock_rgb(rgb):
+            found.append("color numbers in %s(%s, %s, %s); use a Theme key"
+                         % (match.group(1), match.group(2), match.group(3), match.group(4)))
+    for match in HEX_COLOR.finditer(line):
+        hexcode = (match.group(1) or match.group(2)).lower()
+        if hexcode not in STOCK_COLORS:
+            found.append("color %s in a string; use a Theme key" % hexcode)
+    return found
+
+
+def problems_in_line(line, path="UI/Main.lua"):
     """The rule slips on one line of Lua, as short reasons."""
     if OK_MARK in line:
         return []
     found = []
+    if not path.replace("\\", "/").endswith("/Theme.lua"):
+        found.extend(stray_colors(line))
     for match in PLAYER_TEXT.finditer(line):
         text = match.group(1)
         low = text.lower()
@@ -119,7 +181,8 @@ def every_line():
 
 
 def main(args):
-    if "--all" in args:
+    report_only = "--all" in args
+    if report_only:
         lines = every_line()
     else:
         base = args[args.index("--base") + 1] if "--base" in args else "origin/main"
@@ -131,9 +194,12 @@ def main(args):
     for path, number, text in lines:
         if not checked_path(path):
             continue
-        for reason in problems_in_line(text):
+        for reason in problems_in_line(text, path):
             flagged += 1
             print("%s:%d: %s" % (path, number, reason))
+    if flagged and report_only:
+        print("House rules: %d found in every line (a report; it does not fail)." % flagged)
+        return 0
     if flagged:
         print("House rules: %d to fix (or mark the line %s if it is on purpose)." % (flagged, OK_MARK))
         return 1
