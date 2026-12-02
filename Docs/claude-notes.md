@@ -5437,3 +5437,30 @@ lost their first sentence, and `/bts sellprice` says "reported in game".
 `tools/test_noforeverlabel.lua` fails on any quoted string in Core, UI or
 Logic that holds "Forever", outside comments and the About note. The same
 rule and test are in every addon.
+
+## Learn Next and Road to 300 without the stall (2026-12-02)
+
+A player's clip showed a long hitch each time the window opened on the
+Level Up tab or its Learn Next or Road to 300 view was picked. Measured in a
+fake game with the real shipped data: Learn Next took about 200 ms and made
+97 MB of junk on every show, Road to 300 about 120 ms the first time.
+
+- `VendorPins:RecipeSellers` and `VendorPins:SeenAt` built `Known()` (a
+  copy of every shipped vendor) on each ask, and the views ask several
+  times a recipe. Now the shipped spots are sorted once by recipe item
+  (`VendorPins:RecipeVendors`) and by name (`VendorPins:NamedLike`), kept
+  while `ns.FOREVER_VENDOR_SPOTS` and `ns.FOREVER_TRAINER_SPOTS` are the
+  same tables. The account's own vendors and trainers (at most
+  `MOST_VENDORS`) are read fresh on every ask and win over the shipped
+  record of the same NPC, as in `Known()`. `Known()` itself is unchanged.
+- `UI/RecipeBookView.lua` keeps the valued list (`ListKept`, `ListKey`)
+  while the prices, bags, settings, Profit: choice, queue, recipes known,
+  profession window, vendors seen, skill levels and the view's own choices
+  stand, and makes it again at least every `RecipeBookView.KEEP_SECONDS`
+  (60). Each show gets its own copy of the list. This covers the Profit
+  tab's Recipes to Learn view too.
+
+After: Learn Next about 30 ms the first time, then about 5 ms; Road to 300
+about 16 ms the first time. Tested in `tools/test_learnviewspeed.lua` (the
+answers, no `Known()` built, and a junk budget over every shipped recipe
+seller) and the "kept" part of `tools/test_recipebookview.lua`.
