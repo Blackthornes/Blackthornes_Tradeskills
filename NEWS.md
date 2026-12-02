@@ -28,6 +28,7 @@ tool prints a note for a shipped line that reads like an advert.
 Fixes and changes:
 - Windows no longer have the pointed name plate on top. The name sits in the top left corner.
 - Butler's Disenchant worth uses your Salvager results once you have learned them at a Salvager. Chat says when.
+- Items Enchanting makes, like Dreambough Wand, are no longer offered for disenchanting.
 - Snipe stops buying once a shopping list is full, counting buys still in the mail.
 - Learn Next and Road to 300 no longer stall the game when they open.
 
