@@ -5372,3 +5372,16 @@ same in all five. No switch.
   (no second "toward NAME"). The arrow check prints "walking paths known".
 - `UI/TravelMap.lua` was left alone: the world map line stays straight.
 - Not yet seen in game: whether `IsIndoors` is true in Forever's tunnels.
+
+## Road to 300 steps keep their order on the queue (2026-12-02)
+
+A player on Discord: Level Up showed 214 to 219 Big Voodoo Robe, then 219
+to 225 Nightscape Pants, but after Queue To 225 Craft Next picked the pants,
+since "Craft what frees bag space first" chose them. A later step may give
+no points yet. `RoadPlan:QueueStep` now tags its craft with
+`Queue:MarkRoadStep(recipeID, line)` (`forRoadStep` on the entry, never
+rename it), and `Crafting:PickNext` lets only the first ready road step be
+picked under My Order. Crafts queued by hand still go by bag space. The
+Queue's negative profit beside Level Up's 0c is not a bug: Level Up counts
+gold spent (materials owned cost nothing), the Queue counts the sale against
+what the materials are worth. Tested in `tools/test_roadqueueorder.lua`.
