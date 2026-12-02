@@ -3,8 +3,8 @@
 -- up (picked from the mockups, 2026-10-04, "Titanforged").
 --
 -- A gold metal rim with corner gems, a round portrait holding the addon's
--- emblem in the top left, the window's name on a plate across the top edge
--- and a red close gem in the top right. A glint slides along the rim now and
+-- emblem in the top left, the window's name in plain gold words inside the top
+-- left corner and a red close gem in the top right. A glint slides along the rim now and
 -- then, and a light runs round the portrait as the window opens.
 --
 -- The straight edges are colour gradients, so they stay sharp at any size;
@@ -36,8 +36,6 @@ local CORNER_OUT = 3
 local PORTRAIT = 68        -- the round portrait, reaching PORTRAIT_OUT past the corner
 local PORTRAIT_OUT = 20
 local EMBLEM = 36
-local PLATE_HEIGHT = 30    -- the title plate, centred on the top edge
-local PLATE_CAP = 15       -- each pointed end of the plate, kept unstretched
 local CLOSE = 26           -- the close gem, centred near the top right corner
 local CLOSE_OUT = 8
 
@@ -155,48 +153,49 @@ local CORNERS = {
 -- The pieces on top
 --------------------------------------------------------------------------------
 
-local function Plate(trim, title)
+-- The window's name, inside the top left corner, in plain gold words as
+-- Farmer's Kills & Loot panel has its own. The owner took the pointed title
+-- plate off every window (2026-12-02): it made windows look bigger for no
+-- gain, and tools/test_titanforged.lua keeps it from coming back.
+local NAME_X = 14
+local NAME_Y = -11
+
+--- How wide the name may run and still clear the close gem, or nil while
+--- the window has no width yet. Read off the window: the trim only hangs
+--- from its corners.
+local function NameRoom(trim)
+    local ok, width = pcall(function() return trim:GetParent():GetWidth() end)
+    if not (ok and type(width) == "number" and width > 0) then return nil end
+    local close = type(trim) == "table" and rawget(trim, "closeButton")
+    return width - NAME_X - (close and (CLOSE - CLOSE_OUT + 8) or NAME_X)
+end
+
+--- The name. Kept as `trim.plate` (with `.label` and `:SetTitle`) so
+--- callers and the folded bar (UI/FoldWindow.lua) read and set it as before.
+--- A window whose own contents fill the top (`opts.unnamed`), or with the
+--- portrait in that corner, keeps its name unseen.
+local function Plate(trim, title, unseen)
     local plate = CreateFrame("Frame", nil, trim)
-    plate:SetHeight(PLATE_HEIGHT)
-    plate:SetPoint("CENTER", trim, "TOP", 0, 0)
+    plate:SetPoint("TOPLEFT", trim, "TOPLEFT", NAME_X, NAME_Y)
+    plate:SetSize(1, 1)
+    if unseen then plate:Hide() end
 
-    local left = Art(plate, "TitlePlate", "ARTWORK")
-    left:SetPoint("TOPLEFT")
-    left:SetPoint("BOTTOMLEFT")
-    left:SetWidth(PLATE_CAP)
-    left:SetTexCoord(0, 40 / 256, 0, 1)
-
-    local right = Art(plate, "TitlePlate", "ARTWORK")
-    right:SetPoint("TOPRIGHT")
-    right:SetPoint("BOTTOMRIGHT")
-    right:SetWidth(PLATE_CAP)
-    right:SetTexCoord(216 / 256, 1, 0, 1)
-
-    local middle = Art(plate, "TitlePlate", "ARTWORK")
-    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
-    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
-    middle:SetTexCoord(40 / 256, 216 / 256, 0, 1)
-
-    -- A soft gold light behind the name; the game cannot make text glow.
-    local glow = Art(plate, "Glow", "ARTWORK", 1)
-    glow:SetPoint("TOPLEFT", 10, -4)
-    glow:SetPoint("BOTTOMRIGHT", -10, 4)
-    glow:SetVertexColor(Theme.Unpack("accent"))
-    glow:SetAlpha(0.35)
-    Additive(glow)
-
-    local label = Theme.CreateLabel(plate, "title", "accent", "CENTER")
-    label:SetPoint("CENTER", 0, 0)
-    label:SetTextColor(LIGHT[1], LIGHT[2], LIGHT[3], 1)
-    pcall(label.SetShadowColor, label, 0, 0, 0, 1)
-    pcall(label.SetShadowOffset, label, 1, -1)
+    local label = Theme.CreateLabel(plate, "normal", "accent", "LEFT")
+    label:SetPoint("TOPLEFT", plate, "TOPLEFT", 0, 0)
+    pcall(label.SetWordWrap, label, false)
     plate.label = label
 
-    --- Name the window, sizing the plate to the name.
+    --- Name the window. A name too long to clear the close gem steps down
+    --- a size rather than being cut short.
     function plate:SetTitle(text)
-        label:SetText(text or "")
-        local width = Theme.TextWidth(label) or (#(text or "") * 8)
-        self:SetWidth(math.max(120, math.ceil(width) + 2 * PLATE_CAP + 28))
+        text = text or ""
+        pcall(label.SetFont, label, Theme.Font(), Theme.sizes.normal, "")
+        label:SetText(text)
+        local room = NameRoom(trim)
+        local ok, width = pcall(label.GetStringWidth, label)
+        if room and ok and type(width) == "number" and width > room then
+            pcall(label.SetFont, label, Theme.Font(), Theme.sizes.small, "")
+        end
     end
 
     plate:SetTitle(title)
@@ -333,7 +332,10 @@ Titanforged.CloseGem = CloseGem
 --- Put the frame on `frame`.
 --
 -- opts:
---   title    the window's name, on the plate across the top (none: no plate)
+--   title    the window's name, in plain gold words in the top left corner
+--            (no plate across the top edge; unseen with the portrait)
+--   unnamed  true when the window's own contents fill the top: the name is
+--            kept unseen, for the folded bar
 --   portrait true for the round portrait with the emblem
 --   close    a function: the red close gem, which calls it
 --   level    how far above `frame` the corners and portrait sit (default 20)
@@ -353,7 +355,7 @@ function Titanforged:Dress(frame, opts)
 
     for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Side(frame, side) end
 
-    -- A soft gold light falling from the top, as from the plate.
+    -- A soft gold light falling from the top.
     local light = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
     light:SetPoint("TOPLEFT", RIM + 2, -(RIM + 2))
     light:SetPoint("TOPRIGHT", -(RIM + 2), -(RIM + 2))
@@ -385,11 +387,12 @@ function Titanforged:Dress(frame, opts)
     glint:SetAlpha(0)
     trim.glint = glint
 
+    if opts.close then trim.closeButton = CloseGem(trim, opts.close) end
     if opts.title then
-        trim.plate = opts.slim and Titanforged.TitleBar(frame, trim, opts.title) or Plate(trim, opts.title)
+        trim.plate = opts.slim and Titanforged.TitleBar(frame, trim, opts.title)
+            or Plate(trim, opts.title, opts.portrait or opts.unnamed)
     end
     if opts.portrait then trim.portrait = Portrait(trim, opts.slim) end
-    if opts.close then trim.closeButton = CloseGem(trim, opts.close) end
     trim.slim = opts.slim and true or nil
 
     frame.titan = trim
@@ -411,7 +414,7 @@ function Titanforged.Reach(trim)
         return reach, CORNER_OUT + (trim.closeButton and CLOSE / 2 or 0), math.max(reach, CLOSE_OUT), CORNER_OUT
     end
     local left = trim and trim.portrait and PORTRAIT_OUT or CORNER_OUT
-    local top = trim and (trim.portrait and PORTRAIT_OUT or trim.plate and PLATE_HEIGHT / 2) or CORNER_OUT
+    local top = trim and (trim.portrait and PORTRAIT_OUT or CORNER_OUT) or CORNER_OUT
     return left, CORNER_OUT + (trim and trim.closeButton and CLOSE / 2 or 0), top, CORNER_OUT
 end
 

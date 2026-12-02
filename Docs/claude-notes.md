@@ -3300,6 +3300,21 @@ house frame's corner gems are not end gems and stay. Tested in
 `tools/test_housekit.lua`. This rule is in every addon's notes; keep them
 the same.
 
+### No title plate across a window's top
+
+The owner (2026-12-02, on the Zone Board): "I don't like the title bar
+... that diamond shaped title. I'm not even sure that is needed. The kills
+and loot panel doesn't have it and looks better. ... it just makes the
+windows look bigger with no real value", and the same for every window
+with that bar. He picked "Take it off everywhere". `Titanforged:Dress`
+(`UI/Titanforged.lua`) no longer draws the pointed plate: `title` is now
+plain gold words in the top left corner, as Kills & Loot names itself,
+kept as `trim.plate` (`.label`, `:SetTitle`) so callers and the folded bar
+read it as before. With the portrait, or `unnamed = true` for a window
+whose own contents fill the top, the name is kept unseen for the folded
+bar only. `tools/test_titanforged.lua` refuses the plate art coming back.
+This rule is in every addon's notes; keep them the same.
+
 ### One key per character
 
 The owner asked (2026-10-11) that a character can never be mistaken for
