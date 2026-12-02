@@ -17,12 +17,12 @@ whole against a strict pattern and never run or pasted into a command.
 import re
 import sys
 
-TITLE = re.compile(r"^Changelog for (\d+\.\d+\.\d+)$")
+TITLE = re.compile(r"Changelog for (\d+\.\d+\.\d+)")
 
 
 def tag_for(title):
     """Return (tag, None) for a release PR's title, else (None, why not)."""
-    match = TITLE.match((title or "").strip(" "))
+    match = TITLE.fullmatch((title or "").strip(" "))
     if not match:
         return None, "title %r is not like 'Changelog for 1.2.3'" % (title,)
     return "v" + match.group(1), None
