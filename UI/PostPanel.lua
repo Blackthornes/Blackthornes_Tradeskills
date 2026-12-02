@@ -1213,7 +1213,7 @@ function PostPanel:Build()
     -- until the next visit to the auction house.
     if ns.Titanforged then
         ns.Titanforged:Dress(frame, {
-            title = L["Tradeskills"],
+            title = L["Tradeskills"], unnamed = true,
             close = function() PostPanel:CloseForVisit() end,
         })
     else
