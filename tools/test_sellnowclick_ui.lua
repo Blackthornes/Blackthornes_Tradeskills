@@ -165,6 +165,18 @@ check("not a plain row", not PostPanel.HoldsBack(Plain()))
 check("not Butler Says Wait", not PostPanel.HoldsBack(Waiting()))
 check("not a row with no price", not PostPanel.HoldsBack({ itemID = 1, held = "x" }))
 
+print("\nShow Waiting hides every waiting row")
+-- A player's report (2026-12-02): unticked, it hid Butler's waits but left
+-- Tradeskills' own "Waiting, vendor pays ..." rows on the list.
+do
+    local ours = { itemID = 13, count = 4, unitPrice = 33, postQuantity = 4, maxQuantity = 4, label = "Wool",
+        held = "Waiting, vendor pays 33c, auction usually 1s 33c", heldBy = "usual", waiting = true }
+    local lines = { Plain(), Waiting(), ours }
+    local left = PostPanel.WithoutWaiting(lines)
+    check("only the plain row is left", #left == 1 and left[1].itemID == 11)
+    check("both kinds are counted as waiting", #PostPanel.WaitingLines(lines) == 2)
+end
+
 print("\nthe tooltip without Shift")
 local row = Row()
 row.data = Kept()

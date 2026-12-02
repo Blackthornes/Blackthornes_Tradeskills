@@ -1356,7 +1356,9 @@ function PostPanel:Build()
 
     -- Butler Says Wait (the owner said build it from a mockup, 2026-11-14):
     -- a strip under the summary, on Sell only while Butler holds something
-    -- back. How many wait, Show Waiting and Sell All Waiting.
+    -- back (or one of Tradeskills' own waits, 2026-12-02, so Show Waiting
+    -- can always be ticked again). How many wait, Show Waiting and Sell All
+    -- Waiting (that one tells Butler only).
     local waitStrip = CreateFrame("Frame", nil, body)
     waitStrip:SetHeight(22)
     waitStrip:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -4)
@@ -1775,20 +1777,26 @@ function PostPanel:ShowWaiting()
     return ns.Config == nil or ns.Config:Get("postShowWaiting") ~= false
 end
 
---- The lines Butler says to wait on.
+--- Whether a line waits: Butler says wait, or one of Tradeskills' own
+--- waits ("Waiting, vendor pays ...", When Cheaper Wait, Keep Listed full).
+function PostPanel.IsWaiting(line)
+    return line ~= nil and (line.butlerWait ~= nil or line.waiting == true)
+end
+
+--- The lines that wait, Butler's and Tradeskills' own.
 function PostPanel.WaitingLines(lines)
     local kept = {}
     for _, line in ipairs(lines or {}) do
-        if line.butlerWait then kept[#kept + 1] = line end
+        if PostPanel.IsWaiting(line) then kept[#kept + 1] = line end
     end
     return kept
 end
 
---- The lines left once Butler's waiting ones are taken out.
+--- The lines left once every waiting one is taken out.
 function PostPanel.WithoutWaiting(lines)
     local kept = {}
     for _, line in ipairs(lines or {}) do
-        if not line.butlerWait then kept[#kept + 1] = line end
+        if not PostPanel.IsWaiting(line) then kept[#kept + 1] = line end
     end
     return kept
 end
@@ -1798,7 +1806,7 @@ end
 function PostPanel:SellAllWaiting()
     if not ns.SisterKeeps then return end
     for _, line in ipairs(self.waitingLines or {}) do
-        if line.itemID then ns.SisterKeeps:SellAnyway(line.itemID) end
+        if line.itemID and line.butlerWait then ns.SisterKeeps:SellAnyway(line.itemID) end
     end
     self:Refresh()
 end
