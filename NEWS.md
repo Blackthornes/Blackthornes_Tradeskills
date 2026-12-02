@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.56.3
+
+Fixes and changes:
+- The Sell list no longer says "Still listing the last one" when nothing is being listed.
+- An item that is in use says "[item] is in use right now. Put it back in your bags and try again."
+
 ## 1.56.2
 
 Fixes and changes:
