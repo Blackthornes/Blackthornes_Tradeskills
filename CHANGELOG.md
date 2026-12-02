@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.57.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Quick scan keeps listening after the game sends an empty answer first.
+- **Fix.** Alts mail the materials for sub-crafts, like Stonescale Oil, to the character who crafts the potion.
+
 ## 1.57.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
