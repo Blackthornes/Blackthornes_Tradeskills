@@ -1108,6 +1108,25 @@ function Scanner:REPLICATE_ITEM_LIST_UPDATE()
         ns.Print(L["the quick full scan answered after all, so reading it instead"])
     end
 
+    -- An empty answer is not the end of it. The game can send the event
+    -- with no rows before the real ones, and taking that for the answer
+    -- stopped listening: the auto scan's quick scan ended a few seconds in,
+    -- saying nothing, the real rows were never read, and the quick scan
+    -- could not be asked for again for fifteen minutes (a player's report,
+    -- 2026-12-02). So it keeps listening. The auto scan's quick scan waits
+    -- out its wait as before; the Scan button's goes page by page at once,
+    -- and real rows that come after still take over.
+    if not answered then
+        if self.quickOnly or self.stoppedWaiting then return end
+        if self.timeoutHandle then
+            self.timeoutHandle:Cancel()
+            self.timeoutHandle = nil
+        end
+        ns.Print(L["the quick full scan came back empty, so scanning page by page instead"])
+        self:StartBrowseScan()
+        return
+    end
+
     if self.timeoutHandle then
         self.timeoutHandle:Cancel()
         self.timeoutHandle = nil
@@ -1123,16 +1142,6 @@ function Scanner:REPLICATE_ITEM_LIST_UPDATE()
     if self.stoppedWaiting then
         self.stoppedWaiting = nil
         if not late then self.quickOnly = true end
-    end
-
-    if not answered and self.quickOnly then
-        self:StopQuickOnly()
-        return
-    end
-    if not answered then
-        ns.Print(L["the quick full scan came back empty, so scanning page by page instead"])
-        self:StartBrowseScan()
-        return
     end
 
     ns.db.lastReplicateAnswered = time()

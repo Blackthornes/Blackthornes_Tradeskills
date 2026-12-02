@@ -231,6 +231,48 @@ replicateCount = 0
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("an empty answer: no sweep", not Scanner.isBrowsing and not Scanner.browseQueued and #printed == 0)
 
+-- An empty answer is not the end: the game can send the event with no rows
+-- before the real ones. Taking it for the answer ended the auto scan a few
+-- seconds in, said nothing, and threw away the rows that came after, with
+-- the quick scan used up for fifteen minutes (a player's report, 2026-12-02).
+check("an empty answer: still listening", Scanner.awaitingReplicate == true)
+check("and still waiting its wait out", Scanner.isScanning == true and #live() == 1)
+replicateCount = #rows
+ns.db.lastReplicateAnswered = nil
+Scanner:REPLICATE_ITEM_LIST_UPDATE()
+check("the real rows after it are read", not Scanner.awaitingReplicate and not Scanner.isScanning
+    and ns.db.lastReplicateAnswered ~= nil)
+check("quietly", #printed == 0)
+check("and the wait is put away", #live() == 0)
+
+-- Empty, and nothing after it: the wait runs out and it stands down quietly,
+-- still listening.
+reset()
+Scanner:ConsiderAutoScan()
+sendNext()
+replicateCount = 0
+Scanner:REPLICATE_ITEM_LIST_UPDATE()
+fire(live()[1])
+check("empty then silence: the scan ends quietly", not Scanner.isScanning and #printed == 0
+    and not Scanner.browseQueued)
+check("still listening for real rows", Scanner.awaitingReplicate == true)
+
+-- The Scan button's quick scan coming back empty goes page by page at once,
+-- and real rows after it still take over.
+reset()
+count, lastScan = 50, time() - 20 * 60
+Scanner:StartFullScan()
+sendNext()
+replicateCount = 0
+Scanner:REPLICATE_ITEM_LIST_UPDATE()
+check("the Scan button's empty answer: page by page", Scanner.browseQueued == true
+    and said("came back empty"))
+check("still listening behind it", Scanner.awaitingReplicate == true)
+replicateCount = #rows
+Scanner:REPLICATE_ITEM_LIST_UPDATE()
+check("real rows take over from the sweep", said("answered after all")
+    and not Scanner.browseQueued and not Scanner.awaitingReplicate)
+
 -- In a fight it waits.
 reset()
 fighting = true
