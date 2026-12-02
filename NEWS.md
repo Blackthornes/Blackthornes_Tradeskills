@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.56.2
+
+Fixes and changes:
+- Undercut By now applies to looted items that no recipe makes, such as greens.
+- Show Waiting, when switched off, now hides every Waiting row on the Sell list, not only the ones from Butler.
+- A random green is priced from its own suffix when nothing is listed.
+- Craft Next makes the Road to 300 steps in the order of the road.
+- Six lines in Settings and the Queue show in your language again.
+
 ## 1.56.1
 
 Fixes and changes:
