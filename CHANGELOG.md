@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.56.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Undercut By now applies to looted items that no recipe makes, such as greens.
+- **Fix.** Show Waiting, when switched off, now hides every Waiting row on the Sell list, not only the ones from Butler.
+- **Fix.** A random green is priced from its own suffix when nothing is listed. With no recent price of its own, it shows no price.
+- **Fix.** Craft Next makes the Road to 300 steps in the order of the road.
+- **Fix.** Six lines in Settings and the Queue show in your language again.
+
 ## 1.56.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
