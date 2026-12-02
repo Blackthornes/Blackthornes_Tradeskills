@@ -284,6 +284,9 @@ do
         .. ", auction usually " .. ns.Util.FormatMoney(133, { noColor = true }))
     check("a short form for a narrow row", line and line.heldShort, "Waiting, it usually sells for more")
     check("told it is the usual-price rule", line and line.heldBy, "usual")
+    -- Show Waiting unticked hides it too, not only Butler's waits
+    -- (a player's report, 2026-12-02).
+    check("marked as waiting, for Show Waiting", line and line.waiting, true)
     check("List all never picks it",
         (Posting:GetNextPostable({ includeAll = true }, lines) or {}).itemID ~= WOOL, true)
     check("a usual price over the vendor pays more", Posting.UsuallyPaysMore(WOOL, 33), true)

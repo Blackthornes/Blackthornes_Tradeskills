@@ -1496,6 +1496,7 @@ function Posting:GetPostable(opts)
                 listRoom, listUp = ns.ListRules:ListedRoom(itemID)
                 if listRoom and listRoom <= 0 then
                     heldAll = L.Format("Waiting, already %d up", listUp)
+                    heldBy = "listed"
                 elseif listRoom and listRoom < count then
                     count = listRoom
                     listCapped = true
@@ -1614,6 +1615,11 @@ function Posting:GetPostable(opts)
             local noted = note ~= nil and sellable and count and count > 0
             if noted then heldAll = note end
 
+            -- Tradeskills' own waits (Keep Listed full, When Cheaper Wait,
+            -- usually sells for more): Show Waiting unticked hides these as
+            -- well as Butler's (a player's report, 2026-12-02).
+            local waiting = heldBy ~= nil and not noted or nil
+
             -- Butler says wait for a better price (Logic/SisterKeeps.lua):
             -- the row stays with a Sell Anyway button, List Next passes it.
             local butlerWait
@@ -1662,6 +1668,7 @@ function Posting:GetPostable(opts)
                     -- (opts.showNoted), not another addon's keep.
                     noted = noted or nil,
                     butlerWait = butlerWait,
+                    waiting = waiting,
                     kept = kept,
                     keptWhy = keptWhy,
                     -- Fewer offered than the bags hold, for the queue or
