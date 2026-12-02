@@ -174,6 +174,41 @@ function AHBuys:GetUnread(itemID)
     return total
 end
 
+--- Units bought that a mail count of `inMail` does not hold yet: all of
+--- them when the mailbox showed none, otherwise those bought since it was
+--- read, or the excess over what it showed. With no count given, the
+--- mailbox's own is used. The craft queue's BoughtBeyondMail is the same
+--- rule; Snipe and the shopping lists add this to what is owned, so a buy
+--- counts as had the moment it goes through, and once at most.
+function AHBuys:BeyondMail(itemID, inMail)
+    local pending = self:GetPending(itemID)
+    if pending <= 0 then return 0 end
+    if inMail == nil then
+        local inv = ns.Inventory
+        if inv and inv.GetMailCount then
+            local ok, count = pcall(inv.GetMailCount, inv, itemID)
+            inMail = ok and tonumber(count) or 0
+        else
+            inMail = 0
+        end
+    end
+    if inMail <= 0 then return pending end
+    return math.max(self:GetUnread(itemID), pending - inMail, 0)
+end
+
+--- Owned (bags, bank and mail) plus what was bought and is not in the
+--- last reading of the mailbox yet.
+function AHBuys.OwnedWithBuys(itemID)
+    local owned = 0
+    local inv = ns.Inventory
+    if inv and inv.GetOwnedCount then
+        local ok, count = pcall(inv.GetOwnedCount, inv, itemID)
+        if ok and type(count) == "number" then owned = count end
+    end
+    local ok, extra = pcall(AHBuys.BeyondMail, AHBuys, itemID)
+    return owned + ((ok and tonumber(extra)) or 0)
+end
+
 local function Changed()
     if ns.UI then
         if ns.UI.OnInventoryUpdated then

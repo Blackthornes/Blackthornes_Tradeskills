@@ -293,6 +293,12 @@ end
 --- mail, as the craft queue counts) and still needed, and what one costs.
 --- `have`, when given, is used as it is (the other account's own count).
 function ShoppingLists:Line(itemID, want, have)
+    if type(have) ~= "number" and ns.AHBuys and ns.AHBuys.OwnedWithBuys then
+        -- A buy still on its way to the mailbox is had too (Snipe counts
+        -- the same, so it stops at what the list wants).
+        local ok, owned = pcall(ns.AHBuys.OwnedWithBuys, itemID)
+        if ok and type(owned) == "number" then have = owned end
+    end
     if type(have) ~= "number" and ns.Inventory and ns.Inventory.GetOwnedCount then
         have = 0
         local ok, owned = pcall(ns.Inventory.GetOwnedCount, ns.Inventory, itemID)
