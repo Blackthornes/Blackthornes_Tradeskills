@@ -665,8 +665,8 @@ Disenchant.SALVAGER_LEARN_AFTER = 5
 
 --- What one disenchant of this item gives at an Arcane Salvager, from your
 --- own Salvager disenchants only (Logic/DisenchantLog.lua, `salvagerLog`).
---- Only the Disenchanting tab reads it: every price elsewhere stays on the
---- plain chances.
+--- The Disenchanting tab reads it, and Butler's disenchant worth while you
+--- are at a Salvager (2026-12-02); every price elsewhere stays plain.
 --
 -- The item's own results once it has SALVAGER_LEARN_AFTER, else its kind
 -- of item's once those reach LEARN_AFTER.

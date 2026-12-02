@@ -198,6 +198,23 @@ check("not gear cannot be broken", Butler:Advise(3).canDisenchant, false)
 check("and has no value", Butler:Advise(3).disenchant, nil)
 check("not loaded yet is unknown", Butler:Advise(99).canDisenchant, nil)
 
+-- A player asked, 2026-12-02: at an Arcane Salvager Butler still showed the
+-- plain worth. There, once your own Salvager results say, it uses theirs.
+local atSalvager = false
+ns.DisenchantLog = { AtSalvager = function() return atSalvager end }
+ns.Disenchant.GetSalvagerValue = function(_, itemID)
+  if itemID == 1 then return 4500 end
+  return nil
+end
+check("away from a Salvager, the plain worth", Butler:Advise(1).disenchant, 3000)
+atSalvager = true
+check("at a Salvager, the Salvager worth", Butler:Advise(1).disenchant, 4500)
+check("too few Salvager results: the plain worth", Butler:Advise(4).disenchant, 7000)
+check("not gear still has no worth there", Butler:Advise(3).disenchant, nil)
+ns.DisenchantLog.AtSalvager = function() error("boom") end
+check("a broken Salvager check never raises", Butler:Advise(1) ~= nil, true)
+ns.DisenchantLog, ns.Disenchant.GetSalvagerValue = nil, nil
+
 typed = "Zed"
 Butler:Forget()
 check("the disenchanter typed in Settings comes first", Butler:Advise(1).enchanter, "Zed")
