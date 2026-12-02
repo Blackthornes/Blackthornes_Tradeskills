@@ -45,7 +45,8 @@ old save.
     python tools/checklist_for_change.py
 
 `check_house_rules.py` looks only at lines this change adds. Fix what it
-flags, or end the line with `-- house-ok` when it is on purpose.
+flags, or end the line with `-- house-ok` when it is on purpose. A color
+written as numbers outside `UI/Theme.lua` is flagged: use a Theme key.
 
 `checklist_for_change.py` prints the items in Docs/change-checklist.md that
 this change touches. Make sure of each one, or say in the PR why it does not

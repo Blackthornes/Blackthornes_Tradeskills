@@ -5,6 +5,8 @@
 The same file lives in all five addons.
 """
 
+import contextlib
+import io
 import os
 import sys
 
@@ -36,6 +38,26 @@ def main():
         ('local row = rows[i]', 0),
         ('local rowAltered = 1', 0),
         ('    rowAlt      = { 0.125, 0.125, 0.133 },', 0),
+        # Stray colors belong in Theme.lua.
+        ('tex:SetColorTexture(0.12, 0.08, 0.03)', 1),
+        ('fs:SetTextColor(.9, .8, .1, 1)', 1),
+        ('icon:SetVertexColor(0.61, 0.45, 0.15)', 1),
+        ('frame:SetBackdropColor(0.1, 0.1, 0.1, 0.9)', 1),
+        ('frame:SetBackdropBorderColor(0.3, 0.2, 0.1)', 1),
+        ('bar:SetStatusBarColor(0.2, 0.6, 0.3)', 1),
+        ('local c = CreateColor(0.2, 0.6, 0.3, 1)', 1),
+        ('fs:SetText("|cff857c68" .. name .. "|r")', 1),
+        ('local hex = "#4FD18B"', 1),
+        ('tex:SetColorTexture(0.12, 0.08, 0.03) -- house-ok', 0),
+        ('-- tex:SetColorTexture(0.12, 0.08, 0.03)', 0),
+        ('tex:SetColorTexture(Theme.Color("glass"))', 0),
+        ('tex:SetColorTexture(r, g, b, 0.5)', 0),
+        ('tex:SetColorTexture(1, 1, 1, 0.4)', 0),
+        ('tex:SetColorTexture(0, 0, 0, 0.6)', 0),
+        ('fs:SetTextColor(1, 0.82, 0)', 0),
+        ('fs:SetTextColor(0.12, 1, 0)', 0),
+        ('fs:SetText("|cffffd700" .. gold .. "|r")', 0),
+        ('fs:SetText("|cFFA335EE" .. name .. "|r")', 0),
     ]
     bad = 0
     for line, want in cases:
@@ -53,10 +75,20 @@ def main():
         if rules.checked_path(path) != want:
             bad += 1
             print("FAIL: checked_path(%r) should be %s" % (path, want))
+    # Theme.lua names the colors, so its numbers are never flagged.
+    if rules.problems_in_line("tex:SetColorTexture(0.12, 0.08, 0.03)", "UI/Theme.lua"):
+        bad += 1
+        print("FAIL: a color in UI/Theme.lua was flagged")
+    # --all is a report of older lines and never fails.
+    with contextlib.redirect_stdout(io.StringIO()):
+        report = rules.main(["--all"])
+    if report != 0:
+        bad += 1
+        print("FAIL: --all should report without failing")
     if bad:
         print("%d house rules checks failed" % bad)
         return 1
-    print("house rules check: all %d cases pass" % (len(cases) + 5))
+    print("house rules check: all %d cases pass" % (len(cases) + 7))
     return 0
 
 

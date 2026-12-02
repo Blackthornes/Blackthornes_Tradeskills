@@ -3719,8 +3719,18 @@ TSM Sold a Day). The same in every addon; keep them the same.
   origin/main: em-dashes, hype words and questions in `L["..."]` and
   `L.Format("...")`, and the old `row`/`rowAlt` list bands. A line kept on
   purpose ends with `-- house-ok`. `--all` reports the whole addon (older
-  lines still use the old bands in a few places). CI runs it on each change
-  as warn only.
+  lines still use the old bands in a few places) and never fails. CI runs it
+  on each change as warn only.
+- **Stray colors** (the owner said yes, 2026-12-02, from the design review):
+  the same check flags color numbers written outside `UI/Theme.lua` in
+  added lines: `SetColorTexture`, `SetTextColor`, `SetVertexColor`,
+  `SetBackdropColor`, `SetBackdropBorderColor`, `SetStatusBarColor`,
+  `SetShadowColor` or `CreateColor` given three plain numbers, and a
+  `|cffRRGGBB` or `"#RRGGBB"` in a string. Take the color from a Theme key,
+  or add a key to Theme.lua. Colors the game sets pass (`STOCK_COLORS`:
+  white, black, item quality colors, gold, silver and copper coin colors,
+  the game's yellow `1, 0.82, 0`). Older lines are left as they are; `--all`
+  lists them.
 - **Always-true tests** (property tests): `tools/test_properties_window.lua`
   (the same in all five: a window's spot comes back at any UI scale, the
   size setting stays in range), `tools/test_properties_serialize.lua`
