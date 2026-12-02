@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.56.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Show the Way no longer sends a character to a trainer of a specialty it does not have, such as Elemental, Dragonscale or Tribal Leatherworking, Armorsmith or Weaponsmith, or Gnomish or Goblin Engineering.
+- **Fix.** Butler's gold goal leaves out recipes for a specialty the character does not have.
+- **Fix.** Recipes that need a specialty are mailed only to alts that have it. An alt shows its specialty after you log in on it once.
+
 ## 1.56.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
