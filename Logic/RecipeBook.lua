@@ -873,7 +873,7 @@ function RecipeBook:LearnFrom(record)
     end
 
     if otherItem and record.forever then
-        lines[#lines + 1] = L["New on Forever. Where to get it isn't known yet."]
+        lines[#lines + 1] = L["Where to get it isn't known yet."]
     elseif otherItem then
         short = short or L["Quest or other"]
         lines[#lines + 1] = L["Recipe item from a quest, reputation or the other faction"]
@@ -882,7 +882,7 @@ function RecipeBook:LearnFrom(record)
     if not short and record.seenInGame and not record.recipeItems then
         lines[#lines + 1] = L["Seen in a profession window, but where it's learned isn't known yet"]
     elseif not short and record.forever and not record.recipeItems then
-        lines[#lines + 1] = L["New on Forever. Where to learn it isn't known yet."]
+        lines[#lines + 1] = L["Where to learn it isn't known yet."]
     end
 
     return short or L["Unknown"], lines
