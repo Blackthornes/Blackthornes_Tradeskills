@@ -856,6 +856,25 @@ its header (`RoadPlan.SpecialtyNote`, `RoadView:PlaceNote`). The probe's
 "specialties" line shows what the game says. Tested in
 `tools/test_roadto300.lua` and `tools/test_trainerrecipes.lua`.
 
+Specialist trainers and Butler (a player's report, the owner asked,
+2026-12-02): Butler's gold goal sent a leatherworker without Elemental to
+Brumn Winterhoof for a pattern. `LearnNext.SPECIALIST_OF` names the
+specialty each specialist trainer teaches (the six leatherworking ones,
+the four engineering ones, and the smiths in `SPECIALISTS[164]`);
+`LearnNext:Place` never picks one whose specialty the character playing
+lacks, so a recipe only they teach has no place. `Butler:LearnCost` (the
+gold goal) leaves out `WrongSpecialty` recipes and recipes with no place,
+and its key carries `specialtyVersion`. `WhereFor` and `ShowTheWayFor`
+refuse a `WrongSpecialty` recipe. Each character's specialties are kept
+on its record as `specialties = { [key] = true }` (GUID records only,
+written when they change; never rename it), so `AltLevelUp:CanLearn`
+(Butler's "Mail Recipes to Who Can Learn Them:" and "Can Learn:") offers
+a recipe that needs one only to an alt seen with it
+(`AltLevelUp.HasSpecialty`; a master smith counts as Weaponsmith), and
+`PlayingCanLearn` keeps it here only with it. An alt not played since
+has none. Butler needed no change. Tested in `tools/test_learnnext.lua`
+and `tools/test_altlevelup.lua`.
+
 Cooldown crafts (a player's report, the owner said leave them off,
 2026-11-25): Tailoring's road asked for about 40 Mooncloth, one every 4
 days. A craft with a cooldown (`Cooldowns:HasCooldown`: Classic's
