@@ -4359,7 +4359,7 @@ in `ns.db.salvagerLog` (never rename it; bands, items, recent, shaped like
   (%d%%)". Buy, profit and the bag lines stay plain; the verdict line is
   blank outside Plain.
 - Chat: "Salvager: Dire Wand gave Greater Magic Essence x2, ..." when
-  Disenchant Results is on; no learning or lucky lines for these.
+  Disenchant Results is on; lucky (11-26) and Learned (12-02) lines too.
 - Tested in `tools/test_delog.lua` (at an Arcane Salvager) and
   `tools/test_disenchantingbags.lua`.
 
@@ -4393,6 +4393,18 @@ Picking moves the detail's switch to the same view. Find a material, the
 deals line after a scan and Buy One read the same rows, so they follow the
 pick too; every other price stays plain. Tested in
 `tools/test_salvagerpriceby.lua`. Not yet seen in game.
+
+Butler and the Learned line (the owner picked it, 2026-12-02, after Butler
+showed the plain worth at a Salvager and chat never said the odds moved).
+`DisenchantLog:AtSalvager()` is true in Salvager mode, or with the buff on
+before the first disenchant there; kept for one frame, so a bag of Advise
+calls reads the buffs once. `Butler:Advise`'s `disenchant` then takes
+`GetSalvagerValue` when it has one, else plain, all inside a pcall.
+`RecordSalvager` says the plain "Learned: ... now uses your own results"
+line (same words, no new strings) when an item reaches
+`SALVAGER_LEARN_AFTER` or its row reaches `LEARN_AFTER` at the Salvager,
+with the big chime. Tested in `tools/test_butler.lua` and
+`tools/test_delog.lua`. Not yet seen in game.
 
 ## Any enchanter breaks any item
 

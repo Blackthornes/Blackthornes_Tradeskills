@@ -31,7 +31,9 @@
 --   fast           true when it sells well (Demand "high"), false when it
 --                  rarely sells ("low"), nil in between or with no data.
 --   disenchant     copper a disenchant of one is likely to give
---                  (Disenchant:GetValue), nil when it cannot be broken or
+--                  (Disenchant:GetValue; at an Arcane Salvager the
+--                  Salvager's value once there are enough, 2026-12-02),
+--                  nil when it cannot be broken or
 --                  its material has no price.
 --   canDisenchant  true when the character playing has the Enchanting skill
 --                  this one needs (or knows Disenchant with no skill on
@@ -756,6 +758,17 @@ local function Breaking(itemID, kept, quality)
     if not able then return nil, false, nil end
 
     local value = disenchant:GetValue(itemID)
+    -- At an Arcane Salvager, what one gives there, once your own Salvager
+    -- results say (a player asked, 2026-12-02: Butler showed the plain
+    -- worth while they disenchanted at a Salvager).
+    local log = ns.DisenchantLog
+    if value and log and log.AtSalvager then
+        local ok, here = pcall(log.AtSalvager, log)
+        if ok and here == true then
+            local okValue, salvager = pcall(disenchant.GetSalvagerValue, disenchant, itemID)
+            if okValue and type(salvager) == "number" then value = salvager end
+        end
+    end
 
     -- On Forever any Enchanting skill breaks any item.
     local function Enough(skill)

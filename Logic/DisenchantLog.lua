@@ -696,6 +696,57 @@ function DisenchantLog:CheckSalvager()
     return (self:SalvagerUp()), auras
 end
 
+--- Are you at a Salvager right now? Salvager mode on, or its buff on you
+--- before the first disenchant there. Kept for the rest of the frame, so
+--- Butler asking about a whole bag reads your buffs only once.
+local here = { at = nil, yes = false }
+function DisenchantLog:AtSalvager()
+    if not self:SalvagerApart() then return false end
+    local now = Now()
+    if here.at == now then return here.yes end
+    local yes = (self:SalvagerUp()) == true
+    if not yes then yes = self:SalvagerBuffOn() == true end
+    here.at, here.yes = now, yes
+    return yes
+end
+
+--- "Butter 60%, Dust 40%", most likely first, from a tally.
+local function Odds(tally)
+    local odds = {}
+    for materialID, got in pairs(tally.got or {}) do
+        odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / tally.casts }
+    end
+    table.sort(odds, function(a, b)
+        if a.chance ~= b.chance then return a.chance > b.chance end
+        return a.name < b.name
+    end)
+    for index, odd in ipairs(odds) do
+        odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
+    end
+    return table.concat(odds, ", ")
+end
+
+--- Say so when a Salvager disenchant was the one that taught its chances
+--- (a player asked, 2026-12-02: the Salvager line never said when the odds
+--- changed). The same words as the plain "Learned:" line.
+function DisenchantLog:AnnounceSalvagerLearned(itemID, key, band, item)
+    local Disenchant = ns.Disenchant
+    local text = "%s %s now uses your own results: %s. From now on, its value follows what you actually get."
+    local learned = false
+    if item and item.casts == Disenchant.SALVAGER_LEARN_AFTER then
+        Say(L.Format(text, Colour("accent", L["Learned:"]), Util.GetItemLabel(itemID), Odds(item)))
+        Flash(L.Format("Learned: %s", Util.GetItemLabel(itemID)))
+        learned = true
+    elseif band and band.casts == Disenchant.LEARN_AFTER
+        and not (item and item.casts >= Disenchant.SALVAGER_LEARN_AFTER) then
+        local kind = Disenchant:DescribeKey(key)
+        Say(L.Format(text, Colour("accent", L["Learned:"]), kind, Odds(band)))
+        Flash(L.Format("Learned: %s", kind))
+        learned = true
+    end
+    return learned
+end
+
 --- Add one Salvager disenchant to its own record.
 function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     -- What one was expected to give here, before this one counts: the
@@ -706,8 +757,8 @@ function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     if buys and buys.Used then pcall(buys.Used, buys, itemID, 1, results, true) end
 
     local log = self:GetSalvagerTable()
-    DisenchantLog.Add(log.bands, facts.key, results)
-    DisenchantLog.Add(log.items, itemID, results)
+    local band = DisenchantLog.Add(log.bands, facts.key, results)
+    local item = DisenchantLog.Add(log.items, itemID, results)
 
     table.insert(log.recent, 1, {
         itemID = itemID, results = results, from = from,
@@ -723,6 +774,7 @@ function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     if ns.MethodProfit then pcall(ns.MethodProfit.NoteDisenchant, ns.MethodProfit, itemID, results) end
 
     self:AnnounceSalvager(itemID, results, usual)
+    if self:AnnounceSalvagerLearned(itemID, facts.key, band, item) then Chime(true) end
     self:AddToSession(results)
 
     self.version = (self.version or 0) + 1

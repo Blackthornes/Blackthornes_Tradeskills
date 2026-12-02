@@ -431,7 +431,26 @@ local outcomes, sFacts = Disenchant:GetSalvagerOutcomes(1004)
 check("with one, there are too few to show chances", outcomes == nil and sFacts.need == 4
     and sFacts.seen.got[GREATER_MAGIC].times == 1)
 
-for _ = 1, 4 do Disenchantment({ click = 4, loot = { { GREATER_MAGIC, 3 } } }) end
+p1 = #printed
+for n = 1, 4 do
+    if n == 4 then
+        -- A player asked, 2026-12-02: the Salvager line never said when its
+        -- chances were learned, so nothing ever looked different.
+        check("before the fifth, no Learned line", Said("Learned:", p1 + 1) == nil)
+        p1 = #printed
+    end
+    Disenchantment({ click = 4, loot = { { GREATER_MAGIC, 3 } } })
+end
+local learnedLine = Said("Learned:", p1 + 1)
+check("the fifth Salvager disenchant says its chances are learned",
+    learnedLine ~= nil and learnedLine:find("Greater Magic", 1, true) ~= nil
+        and learnedLine:find("100%", 1, true) ~= nil)
+check("with a note on screen", flashed[#flashed]:find("Learned:", 1, true) ~= nil)
+local atFive = Copy(ns.db.salvagerLog)
+p1 = #printed
+Disenchantment({ click = 4, loot = { { GREATER_MAGIC, 3 } } })
+check("the sixth says nothing more", Said("Learned:", p1 + 1) == nil)
+ns.db.salvagerLog = atFive -- the checks below count from five
 outcomes, sFacts = Disenchant:GetSalvagerOutcomes(1004)
 check("after five, the item's own Salvager chances show", outcomes ~= nil and sFacts.byItem == true
     and sFacts.casts == 5 and outcomes[1].itemID == GREATER_MAGIC and outcomes[1].chance == 1)
