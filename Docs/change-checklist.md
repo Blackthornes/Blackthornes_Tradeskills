@@ -265,3 +265,14 @@ Check: Here `Theme.TextWidth(label)` takes a label and `Theme.MeasureText(size,
 Why: Settings pick bars copied from the sisters asked `TextWidth("small",
   text)`, got 0 for every choice, and drew all the words on top of each
   other (2026-11-29), with every test green on a stubbed Theme.
+
+## A lookup asked once a recipe or item
+Lines: VendorPins:Known\(|RecipeSellers|SeenAt\(|RecipeBook:List\(
+Check: A helper asked inside a loop over every recipe or item builds
+  nothing whole (no copy of every vendor, recipe or price) on each ask.
+  Build the lookup once and keep it while its source stands. A list made
+  from every recipe is kept while what it reads stands, not made again on
+  each show.
+Why: Learn Next and Road to 300 asked VendorPins for each of 2,350 recipes,
+  and each ask copied every shipped vendor: about 200 ms and 97 MB of junk
+  each time the view showed (2026-12-02), with every test green.

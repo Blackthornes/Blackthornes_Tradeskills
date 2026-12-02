@@ -233,6 +233,50 @@ function VendorPins:Learn(items, recipes)
     return true
 end
 
+-- Road to 300 asks SeenAt for each step's trainer and vendors, and each ask
+-- built Known() whole (half of a 120 ms stall, 2026-12-02). The shipped
+-- spots are sorted by name once (`namesIndex`, kept while the shipped table
+-- is the same table); the account's own are read fresh on every ask.
+local namesIndex = {}
+
+local function ShippedNamed(kind)
+    local trainer = kind == "trainer"
+    local shipped = trainer and ns.FOREVER_TRAINER_SPOTS or ns.FOREVER_VENDOR_SPOTS
+    local key = trainer and "trainer" or "vendor"
+    local kept = namesIndex[key]
+    if kept and kept.from == shipped then return kept.byName end
+    local byName = {}
+    for npcID, row in pairs(type(shipped) == "table" and shipped or {}) do
+        if type(row) == "table" and type(row[1]) == "string" then
+            local name = row[1]:lower()
+            local list = byName[name]
+            if not list then list = {}; byName[name] = list end
+            list[npcID] = { name = row[1], mapID = row[2], x = row[3], y = row[4],
+                side = row[5], items = type(row[6]) == "table" and row[6] or {},
+                recipes = type(row[7]) == "table" and row[7] or nil, at = 0 }
+        end
+    end
+    namesIndex[key] = { from = shipped, byName = byName }
+    return byName
+end
+
+--- The vendors (or, with kind "trainer", the trainers) named `lowerName`:
+--- { [npc ID] = record } in the shape Known() gives, the account's own
+--- record over the shipped one. Read only.
+function VendorPins:NamedLike(lowerName, kind)
+    local found = {}
+    local own = kind == "trainer" and self:TrainerStore() or self:Store()
+    for npcID, record in pairs(ShippedNamed(kind)[lowerName] or {}) do
+        if type(own[npcID]) ~= "table" then found[npcID] = record end
+    end
+    for npcID, record in pairs(own) do
+        if type(record) == "table" and type(record.name) == "string" and record.name:lower() == lowerName then
+            found[npcID] = record
+        end
+    end
+    return found
+end
+
 --- Where the game saw a vendor (or, with kind "trainer", a trainer) stand,
 --- by the name and zone the shipped data gives it: { mapID, x, y } from the
 --- last time its window was opened, or nil. On the zone's own map when that
@@ -242,7 +286,7 @@ function VendorPins:SeenAt(name, zone, kind)
     local want = name:lower()
     local zoneMap = zone and zone ~= "" and self:MapOf(zone) or nil
     local best
-    for _, record in pairs(self:Known(kind)) do
+    for _, record in pairs(self:NamedLike(want, kind)) do
         if type(record) == "table" and type(record.name) == "string" and record.name:lower() == want
             and record.mapID and record.x and record.y
             and (not zoneMap or record.mapID == zoneMap)
@@ -254,6 +298,55 @@ function VendorPins:SeenAt(name, zone, kind)
     return { mapID = best.mapID, x = best.x, y = best.y }
 end
 
+-- The Level Up tab's Learn Next view asks RecipeSellers several times for
+-- each of about 2,350 recipes. Each ask built Known(): a fresh copy of every
+-- shipped vendor. That was about 80% of a 200 ms stall and 97 MB of junk,
+-- each time the view showed (a player's clip, 2026-12-02). The shipped spots
+-- never change in play, so which shipped vendors sell a recipe item is
+-- worked out once (`sellersIndex`, kept while the shipped table is the same
+-- table). The account's own vendors are few (MOST_VENDORS) and are read
+-- fresh on every ask, so a vendor just seen counts at once.
+local sellersIndex, sellersFrom
+
+local function ShippedSellers()
+    local shipped = ns.FOREVER_VENDOR_SPOTS
+    if sellersIndex and sellersFrom == shipped then return sellersIndex end
+    local index = {}
+    for npcID, row in pairs(type(shipped) == "table" and shipped or {}) do
+        local recipes = type(row) == "table" and row[7]
+        if type(recipes) == "table" then
+            local record
+            for recipeItem in pairs(recipes) do
+                record = record or { name = row[1], mapID = row[2], x = row[3], y = row[4],
+                    side = row[5], items = type(row[6]) == "table" and row[6] or {},
+                    recipes = recipes, at = 0 }
+                local list = index[recipeItem]
+                if not list then list = {}; index[recipeItem] = list end
+                list[npcID] = record
+            end
+        end
+    end
+    sellersIndex, sellersFrom = index, shipped
+    return index
+end
+
+--- The vendors that may sell a recipe item: { [npc ID] = record } in the
+--- shape Known() gives, the account's own record over the shipped one.
+--- Read only. The caller still checks `record.recipes[itemID]`.
+function VendorPins:RecipeVendors(itemID)
+    local found = {}
+    local own = self:Store()
+    for npcID, record in pairs(ShippedSellers()[itemID] or {}) do
+        if type(own[npcID]) ~= "table" then found[npcID] = record end
+    end
+    for npcID, record in pairs(own) do
+        if type(record) == "table" and type(record.recipes) == "table" and record.recipes[itemID] then
+            found[npcID] = record
+        end
+    end
+    return found
+end
+
 --- The vendors the game showed selling a recipe item, of the player's side
 --- (or neither): { { npcID, name, mapID, x, y, side, gold, costs, faction,
 --- standing } }, the newest seen first. Read only.
@@ -262,7 +355,7 @@ function VendorPins:RecipeSellers(itemID)
     if not itemID then return sellers end
     local mine = self.Side(Plain(Read(_G.UnitFactionGroup, "player")))
     if mine == "" then mine = nil end
-    for npcID, record in pairs(self:Known()) do
+    for npcID, record in pairs(self:RecipeVendors(itemID)) do
         local offer = type(record) == "table" and type(record.recipes) == "table" and record.recipes[itemID]
         local side = record and record.side
         if type(offer) == "table" and record.mapID and record.x and record.y
