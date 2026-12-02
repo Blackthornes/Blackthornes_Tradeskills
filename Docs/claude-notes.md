@@ -5390,14 +5390,15 @@ what the materials are worth. Tested in `tools/test_roadqueueorder.lua`.
 
 The owner asked for a release to take one go-ahead. A merged release PR is
 now the release: `.github/workflows/tag-release.yml` runs when a pull
-request from a branch named `release/X.Y.Z`, titled "Changelog for X.Y.Z",
-merges into main. It names the tag with `tools/release_tag.py` (branch and
-title matched whole, anything else refused), runs `tools/check_release.py`
-and `tools/check_private_files.py`, tags the merge commit `vX.Y.Z` and
-starts `release.yml` for that tag (`workflow_dispatch`, since a tag pushed
-from a workflow starts nothing by itself). `release.yml` is otherwise
-unchanged and runs only for a `v` tag: the tests and the clear-to-post
-check still come before any upload. A tag that exists is never moved. A
-tag pushed by hand still works. So never name a branch `release/...` or
-merge such a PR before the owner's go-ahead. The same files are in all
-five addons; a fix belongs in all. Tested in `tools/test_release_tag.py`.
+request from this repository titled exactly "Changelog for X.Y.Z" merges
+into main. It names the tag with `tools/release_tag.py` (the title matched
+whole, anything else refused), runs `tools/check_release.py` (CHANGELOG.md
+and `ns.RELEASED_VERSION` must say that version) and
+`tools/check_private_files.py`, tags the merge commit `vX.Y.Z` and starts
+`release.yml` for that tag (`workflow_dispatch`, since a tag pushed from a
+workflow starts nothing by itself). `release.yml` is otherwise unchanged
+and runs only for a `v` tag: the tests and the clear-to-post check still
+come before any upload. A tag that exists is never moved. A tag pushed by
+hand still works. So never title a PR "Changelog for X.Y.Z", or merge
+one, before the owner's go-ahead. The same files are in all five addons; a
+fix belongs in all. Tested in `tools/test_release_tag.py`.

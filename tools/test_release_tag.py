@@ -27,29 +27,29 @@ def read(*parts):
 tag_for = release_tag.tag_for
 
 check("a release PR names its tag",
-      tag_for("release/1.42.1", "Changelog for 1.42.1") == ("v1.42.1", None))
+      tag_for("Changelog for 1.42.1") == ("v1.42.1", None))
 check("spaces around the title are fine",
-      tag_for("release/2.0.0", " Changelog for 2.0.0 ")[0] == "v2.0.0")
+      tag_for(" Changelog for 2.0.0 ")[0] == "v2.0.0")
 
-for branch, title, name in [
-    ("claude/project-thread-abc", "Changelog for 1.2.3", "a work branch"),
-    ("release/1.2", "Changelog for 1.2", "a short version"),
-    ("release/1.2.3-beta1", "Changelog for 1.2.3-beta1", "a beta"),
-    ("release/1.2.3", "Fix the fishing panel", "another title"),
-    ("release/1.2.3", "Changelog for 1.2.4", "branch and title disagree"),
-    ("release/1.2.3", "Changelog for 1.2.3 and more", "words after the version"),
-    ("release/1.2.3; echo hi", "Changelog for 1.2.3", "a command in the branch"),
-    ("release/1.2.3\nrelease/9.9.9", "Changelog for 1.2.3", "two lines in the branch"),
-    ("xrelease/1.2.3", "Changelog for 1.2.3", "words before release/"),
-    ("", "", "nothing at all"),
-    (None, None, "no values"),
+for title, name in [
+    ("Fix the fishing panel", "another title"),
+    ("Changelog for 1.2", "a short version"),
+    ("Changelog for 1.2.3-beta1", "a beta"),
+    ("Changelog for 1.2.3 and more", "words after the version"),
+    ("Draft: Changelog for 1.2.3", "words before"),
+    ("changelog for 1.2.3", "another case"),
+    ("Changelog for 1.2.3; echo hi", "a command in the title"),
+    ("Changelog for 1.2.3\nChangelog for 9.9.9", "two lines"),
+    ("Changelog for 1.2.3\n", "a line break after"),
+    ("", "nothing at all"),
+    (None, "no value"),
 ]:
-    tag, why = tag_for(branch, title)
+    tag, why = tag_for(title)
     check("refuses " + name, tag is None and bool(why))
 
-check("main prints the tag", release_tag.main(["x", "release/1.0.0", "Changelog for 1.0.0"]) == 0)
-check("main refuses with 1", release_tag.main(["x", "main", "Changelog for 1.0.0"]) == 1)
-check("main wants two values", release_tag.main(["x", "release/1.0.0"]) == 2)
+check("main prints the tag", release_tag.main(["x", "Changelog for 1.0.0"]) == 0)
+check("main refuses with 1", release_tag.main(["x", "Fix a bug"]) == 1)
+check("main wants one value", release_tag.main(["x"]) == 2)
 
 # The workflows: the guards that keep a tag, and so an upload, to a merged
 # release PR from this repository, with every check still in front of it.
@@ -58,15 +58,13 @@ release = read(".github", "workflows", "release.yml")
 
 check("tags only when the PR merged",
       "github.event.pull_request.merged == true" in tagging)
-check("tags only from a release/ branch",
-      "startsWith(github.event.pull_request.head.ref, 'release/')" in tagging)
+check("tags only a PR titled as a release",
+      "startsWith(github.event.pull_request.title, 'Changelog for ')" in tagging)
 check("tags only from this repository's own branch",
       "github.event.pull_request.head.repo.full_name == github.repository" in tagging)
 check("tags only merges into main", "branches: [main]" in tagging)
-check("the branch and title reach the script as values, not as script text",
-      "${{ github.event.pull_request.head.ref }}" not in tagging.split("steps:")[1].replace(
-          "HEAD_REF: ${{ github.event.pull_request.head.ref }}", "")
-      and "${{ github.event.pull_request.title }}" not in tagging.split("steps:")[1].replace(
+check("the title reaches the script as a value, not as script text",
+      "${{ github.event.pull_request.title }}" not in tagging.split("steps:")[1].replace(
           "PR_TITLE: ${{ github.event.pull_request.title }}", ""))
 check("the release check runs before the tag",
       0 < tagging.find("tools/check_release.py") < tagging.find("git push origin"))
