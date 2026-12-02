@@ -1,0 +1,76 @@
+name: Tag a release
+
+# A merged release PR is the release. When a pull request from a branch named
+# release/X.Y.Z, titled "Changelog for X.Y.Z", merges into main, this tags the
+# merge as vX.Y.Z and starts the Release workflow for that tag. Release then
+# runs every check it always has (the changelog, the tests, the clear-to-post
+# check on the built package) before anything is uploaded.
+#
+# Any other pull request does nothing here. A tag that already exists is
+# never moved. Tags can still be pushed by hand; Release runs for those too.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    name: Tag the merge and start the release
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'release/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # The branch and title are passed as values, never written into the
+      # script, and matched whole against a strict pattern.
+      - name: Name the tag
+        id: name
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          tag="$(python tools/release_tag.py "$HEAD_REF" "$PR_TITLE")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: The changelog says what this version is
+        env:
+          TAG: ${{ steps.name.outputs.tag }}
+        run: python tools/check_release.py "$TAG"
+
+      - name: No saved variables, WTF folders, keys or .env files
+        run: python tools/check_private_files.py
+
+      - name: Tag the merge
+        env:
+          TAG: ${{ steps.name.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG is already there. Nothing was changed." >&2
+            exit 1
+          fi
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+
+      # A tag pushed from a workflow does not start other workflows by
+      # itself, so Release is started for the tag here.
+      - name: Start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.name.outputs.tag }}
+        run: gh workflow run release.yml --ref "$TAG"

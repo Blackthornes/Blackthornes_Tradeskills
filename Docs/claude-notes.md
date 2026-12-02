@@ -5385,3 +5385,19 @@ picked under My Order. Crafts queued by hand still go by bag space. The
 Queue's negative profit beside Level Up's 0c is not a bug: Level Up counts
 gold spent (materials owned cost nothing), the Queue counts the sale against
 what the materials are worth. Tested in `tools/test_roadqueueorder.lua`.
+
+## Tags from a merged release PR (2026-12-02)
+
+The owner asked for a release to take one go-ahead. A merged release PR is
+now the release: `.github/workflows/tag-release.yml` runs when a pull
+request from a branch named `release/X.Y.Z`, titled "Changelog for X.Y.Z",
+merges into main. It names the tag with `tools/release_tag.py` (branch and
+title matched whole, anything else refused), runs `tools/check_release.py`
+and `tools/check_private_files.py`, tags the merge commit `vX.Y.Z` and
+starts `release.yml` for that tag (`workflow_dispatch`, since a tag pushed
+from a workflow starts nothing by itself). `release.yml` is otherwise
+unchanged and runs only for a `v` tag: the tests and the clear-to-post
+check still come before any upload. A tag that exists is never moved. A
+tag pushed by hand still works. So never name a branch `release/...` or
+merge such a PR before the owner's go-ahead. The same files are in all
+five addons; a fix belongs in all. Tested in `tools/test_release_tag.py`.

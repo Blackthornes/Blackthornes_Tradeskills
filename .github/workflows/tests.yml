@@ -38,6 +38,9 @@ jobs:
       - name: The release check refuses what it should
         run: python tools/test_check_release.py
 
+      - name: Only a merged release PR is tagged
+        run: python tools/test_release_tag.py
+
       - name: The What's New window's notes match NEWS.md
         run: python tools/test_make_whatsnew.py
 
