@@ -5476,3 +5476,21 @@ After: Learn Next about 30 ms the first time, then about 5 ms; Road to 300
 about 16 ms the first time. Tested in `tools/test_learnviewspeed.lua` (the
 answers, no `Known()` built, and a junk budget over every shipped recipe
 seller) and the "kept" part of `tools/test_recipebookview.lua`.
+
+## Items the game won't disenchant (2026-12-02)
+
+The owner: "Dreambough Wands cannot be Disenchanted." Forever added it as an
+Enchanting craft; it looks like any green wand, so the lists took it for
+disenchantable. `Disenchant:IsDisenchantable` now says no to:
+
+- any gear an Enchanting recipe makes (`RecipeBook:IsMadeBy(itemID, 333)`,
+  read once from the book and windows seen, beside `IsCrafted`), on top of
+  the old four Classic wands by ID and name;
+- any item the game itself refused: `DisenchantLog:OnUIError` hears
+  `SPELL_FAILED_CANT_BE_DISENCHANTED` or `ERR_CANT_BE_DISENCHANTED` (the
+  client's own words) within 5 seconds of a bag click while a spell waits
+  for a target, and `Disenchant:NoteRefused` keeps the clicked item in
+  `refusedDisenchant[itemID] = true`, account wide (never rename it).
+
+Every list, worth and Butler job asks `IsDisenchantable`, so all follow. No
+new player words. Tested in `tools/test_refuseddisenchant.lua`.
