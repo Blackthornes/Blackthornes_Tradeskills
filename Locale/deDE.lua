@@ -424,6 +424,7 @@ L["the auction house closed, so %s was not listed."] = "das Auktionshaus wurde g
 L["check whether the game lets this addon post and craft for you"] = "prüft, ob das Spiel dieses Addon für dich einstellen und herstellen lässt"
 L["%s cannot be auctioned"] = "%s kann nicht versteigert werden"
 L["Still listing the last one. Try again in a moment."] = "Dein letztes Angebot geht noch raus. Versuch es gleich noch mal."
+L["%s is in use right now. Put it back in your bags and try again."] = "%s ist gerade in Benutzung. Leg es zurück in deine Taschen und versuch es noch mal."
 L["could not find that item in your bags"] = "dieser Gegenstand wurde in deinen Taschen nicht gefunden"
 L["you have none of that to list"] = "davon hast du nichts zum Einstellen"
 L["no price data for that item. Scan the auction house first"] = "keine Preisdaten für diesen Gegenstand. Scanne zuerst das Auktionshaus"

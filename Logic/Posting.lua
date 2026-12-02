@@ -675,9 +675,11 @@ function Posting:GetSellInfo(itemID, held, steady)
     return sellable, count
 end
 
--- How long an earlier yes from the auction house still makes a "no" for the
--- same item read as the auction house being busy, not as a refusal.
-local RECENT_YES_SECONDS = 10
+-- How long a listing of ours counts as going up. A listing settles once its
+-- read back answers (POST_VERIFY_DELAY, then up to VERIFY_GIVE_UP); one older
+-- than this has stalled, and must not hold every later click back.
+local IN_FLIGHT_SECONDS = POST_VERIFY_DELAY + VERIFY_GIVE_UP + 2
+Posting.IN_FLIGHT_SECONDS = IN_FLIGHT_SECONDS
 
 --- Does the bags hold a copy that is free to sell but locked right now?
 --- A copy goes locked while its listing goes up.
@@ -697,23 +699,29 @@ local function HasLockedCopy(itemID)
     return false
 end
 
+--- Is a listing of ours really going up right now: one sent moments ago
+--- whose read back has not answered yet?
+function Posting:ListingInFlight()
+    local now = Now()
+    for _, pending in ipairs(self:AllPending()) do
+        if now - (pending.startedAt or 0) <= IN_FLIGHT_SECONDS then return true end
+    end
+    return false
+end
+
 --- After GetSellInfo said no: is that only for a moment, while the last
---- listing goes up? Then the item is not passed over (tghome, 2026-11-30:
---- "cannot be auctioned" on a green the game's own Sell tab listed fine).
----   1. No free copy was found, but one is locked: its listing is going up
----      (a batch of greens that don't stack locks every copy at once).
----   2. A free copy was found, but the game says no while the auction house
----      is busy: a listing is still being confirmed, the game asks us to
----      wait, or it said yes for this item a moment ago.
+--- listing goes up? Only when a listing of ours truly is going up.
+---
+--- It used to count a yes for the item in the last ten seconds too. The Sell
+--- list asks the game about every row each time it draws, so that yes was
+--- always fresh: one item the game kept saying no to showed "Still listing
+--- the last one" on every click, the first click of a visit too (tghome,
+--- Discord 2026-12-02, a random suffix green that came back unsold).
 function Posting:StillListing(itemID)
+    if not self:ListingInFlight() then return false end
     local bag = FindInBags(itemID)
     if not bag then return HasLockedCopy(itemID) end
-
-    if self:IsThrottled() then return true end
-    if #self:AllPending() > 0 then return true end
-
-    local seen = sellSeen[itemID]
-    return seen ~= nil and seen.at ~= nil and Now() - seen.at <= RECENT_YES_SECONDS
+    return true
 end
 
 --------------------------------------------------------------------------------
@@ -1955,9 +1963,25 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
             ns.Print(L["Still listing the last one. Try again in a moment."])
             return false
         end
-        ns.Print(L.Format("%s cannot be auctioned", Util.GetItemLabel(itemID)))
-        self:PassOver(itemID)
-        return false
+        local freeBag, _, freeStack = FindInBags(itemID)
+        if freeBag then
+            -- A free copy that is not locked, and nothing of ours going up:
+            -- the game's own Sell tab lists such a copy, so this listing is
+            -- sent too. The game has the last word, and the read back says
+            -- whether it went up. Holding it back here left an item that
+            -- could never be listed from the Sell list.
+            available = math.max(tonumber(available) or 0, freeStack or 1)
+        elseif HasLockedCopy(itemID) then
+            -- Locked with nothing of ours going up: on the cursor, or in the
+            -- game's own Sell tab. Kept on the list.
+            ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.",
+                Util.GetItemLabel(itemID)))
+            return false
+        else
+            ns.Print(L.Format("%s cannot be auctioned", Util.GetItemLabel(itemID)))
+            self:PassOver(itemID)
+            return false
+        end
     end
 
     quantity = math.max(1, math.min(quantity or available, available))
