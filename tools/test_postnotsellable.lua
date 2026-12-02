@@ -7,9 +7,10 @@
 --   2. A free copy is there, but the game says it can't be sold while the
 --      auction house is busy (a listing still being confirmed, or a yes for
 --      the same item a moment ago).
--- Both must say "Still listing the last one" and keep the item. A soulbound
--- copy, or a "no" from an idle auction house, still says "cannot be
--- auctioned".
+-- Both say "Still listing the last one" and keep the item, but only while a
+-- listing of ours truly is going up (2026-12-02, cases 2b and 2c). A free copy
+-- the game says no to with nothing going up is listed anyway, and the read
+-- back says whether it went up. A soulbound copy says "cannot be auctioned".
 
 -- The suites share one Lua state: put back every global this one sets.
 local NAMES = { "sellValid", "maxStacks", "C_Item", "C_Container", "ItemLocation",
@@ -216,6 +217,7 @@ print("")
 print("1. every copy locked while a batch goes up")
 Fresh({ { itemID = GREEN, stackCount = 1, locked = true },
         { itemID = GREEN, stackCount = 1, locked = true } }, true)
+Posting.pending = { itemID = GREEN, startedAt = clock - 1 }
 check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
 check("says still listing", Said("Still listing the last one"), true)
 check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
@@ -230,35 +232,56 @@ check("says still listing", Said("Still listing the last one"), true)
 check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
 check("item kept on the list", Posting:IsPassedOver(GREEN), false)
 
+-- tghome, Discord 2026-12-02: "Still listing the last one" on the first
+-- click of a visit, and on every click for one random suffix green, while
+-- other items listed fine. The Sell list asks the game about each row every
+-- time it draws, so a yes from a moment ago was always there, and any no at
+-- the click read as "still listing" with nothing going up.
 print("")
-print("2b. the game said yes a moment ago, then no")
+print("2b. the Sell list saw a yes a moment ago, the game says no at the click")
 Fresh({ { itemID = GREEN, stackCount = 1 } }, true)
-local ok = Posting:GetSellInfo(GREEN)
-check("first answer is yes", ok, true)
+check("the Sell list's answer is yes", Posting:GetSellInfo(GREEN, { bag = 0, slot = 1 }, true), true)
 sellValid = false
-clock = clock + 2
+local sentBefore = #sent
+for try = 1, 6 do
+    clock = clock + 1
+    Posting:GetSellInfo(GREEN, { bag = 0, slot = 1 }, true)
+end
+sellValid = true
+Posting:GetSellInfo(GREEN, { bag = 0, slot = 1 }, true)
+sellValid = false
+check("nothing going up", Posting.pending == nil, true)
+check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
+check("does not say still listing", Said("Still listing"), false)
+check("the game was asked to list it", #sent, sentBefore + 1)
+
+print("")
+print("2c. a stalled listing does not hold every click back")
+Fresh({ { itemID = GREEN, stackCount = 1 } }, false)
+Posting.pending = { itemID = 3001, startedAt = clock - 30 }
+check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
+check("does not say still listing", Said("Still listing"), false)
+
+print("")
+print("2d. locked with nothing of ours going up")
+Fresh({ { itemID = GREEN, stackCount = 1, locked = true } }, true)
 check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
-check("says still listing", Said("Still listing the last one"), true)
+check("does not say still listing", Said("Still listing"), false)
+check("says it is in use", Said("is in use right now"), true)
 check("item kept on the list", Posting:IsPassedOver(GREEN), false)
 
 print("")
-print("3. a real no still says cannot be auctioned")
+print("3. a no from an idle auction house on a free copy still lists")
 Fresh({ { itemID = GREEN, stackCount = 1 } }, false)
-check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
-check("says cannot be auctioned", Said("cannot be auctioned"), true)
-check("item passed over", Posting:IsPassedOver(GREEN), true)
+check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
+check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
+check("item kept on the list", Posting:IsPassedOver(GREEN), false)
 
 Fresh({ { itemID = GREEN, stackCount = 1, bound = true } }, true)
 check("soulbound copy refused", Posting:Post(GREEN, 1, 5000, true), false)
 check("soulbound says cannot be auctioned", Said("cannot be auctioned"), true)
 check("soulbound does not say still listing", Said("Still listing"), false)
-
-Fresh({ { itemID = GREEN, stackCount = 1 } }, true)
-Posting:GetSellInfo(GREEN)
-sellValid = false
-clock = clock + 30
-check("an old yes does not count", Posting:Post(GREEN, 1, 5000, true), false)
-check("old yes says cannot be auctioned", Said("cannot be auctioned"), true)
+check("soulbound passed over", Posting:IsPassedOver(GREEN), true)
 
 PutBack()
 
