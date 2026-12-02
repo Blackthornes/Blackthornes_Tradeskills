@@ -222,8 +222,13 @@ function Snipe:LimitFor(entry)
     return limit, "worth"
 end
 
---- How many of an item the player owns, counted as the Lists view counts.
+--- How many of an item the player owns, counted as the Lists view counts:
+--- bags, bank and mail, and a buy still on its way to the mailbox.
 function Snipe.Have(itemID)
+    if ns.AHBuys and ns.AHBuys.OwnedWithBuys then
+        local ok, owned = pcall(ns.AHBuys.OwnedWithBuys, itemID)
+        if ok and type(owned) == "number" then return owned end
+    end
     if ns.Inventory and ns.Inventory.GetOwnedCount then
         local ok, owned = pcall(ns.Inventory.GetOwnedCount, ns.Inventory, itemID)
         if ok and type(owned) == "number" then return owned end
