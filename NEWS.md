@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.58.0
+
+- Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.
+- Each Sell list row gets a last line with the price change this week and how many days it takes to sell.
+
+Fixes and changes:
+- Auction Value, Lowest Posting, Sold a Day and Listed Now also fill in from the daily price list when your own scans have none.
+
 ## 1.57.3
 
 Fixes and changes:

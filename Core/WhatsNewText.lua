@@ -5,6 +5,10 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.58.0", lines = {
+        "Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.",
+        "Each Sell list row gets a last line with the price change this week and how many days it takes to sell.",
+    } },
     { version = "1.56.0", lines = {
         "The Road to 300 can use Merchant's Favor. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Pricing page. 4. Under Road to 300, switch on Use Merchant's Favor:.",
         "The Road to 300 can pick recipes that quests give, says where the road stops, leaves off recipes that need a camp station, and adds a step to make an Enchanting rod.",
@@ -19,8 +23,5 @@ ns.WHATS_NEW = {
         "A Sell list row that waits says the prices it is comparing.",
         "The Characters tab shows Rested as Full at each character's own cap, with Well Rested ranks counted.",
         "The Sell list holds back what Butler keeps for leveling and for the restock list.",
-    } },
-    { version = "1.54.0", lines = {
-        "The Disenchanting tab has a Price By: bar. Pick Salvager to price and sort the lists by your Salvager results. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.",
     } },
 }
