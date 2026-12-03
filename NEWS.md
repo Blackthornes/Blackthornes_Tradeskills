@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.57.3
+
+Fixes and changes:
+- Transmute: Iron to Gold and Transmute: Mithril to Truesilver each show their own 1 hour wait, not the 2 day wait of Arcanite.
+- When nobody lists a material for a sub-craft on the auction house, the sub-craft is made from the materials your characters on this realm hold.
+
 ## 1.57.2
 
 Fixes and changes:
