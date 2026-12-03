@@ -5527,3 +5527,33 @@ the line (`Inventory:GetOwnedCount` plus `GetAltTotal`, this realm and
 side), making is priced at what the rest costs, and the queue plans it as
 usual, so the alt offers the material by mail. Too few held, it is bought
 as before. Tested in `tools/test_heldunpriced.lua`.
+
+## The daily price list (2026-12-03)
+
+The owner said build it, from the price trends and sell speed mockup.
+`Logic/DailyPrices.lua` reads the Blackthornes Prices addon inside a pcall,
+no TOC dependency: `_G.BlackthornesPrices:Get(itemID)` (market, cheapest,
+quantity, at) and `:Trends(itemID)` (week, month, soldPerDay, days, at),
+region wide on the player's side. Keep both calls stable; they live in that
+repo's Core.lua.
+
+- `Prices:GetValue` asks it last, after your scans, other account, guild,
+  realm, TSM and Auctionator. "rival" never asks.
+- The tooltip (`UI/ItemTooltip.lua`) fills Auction Value, Lowest Posting,
+  Sold a Day and Listed Now from it only when nothing of yours has them,
+  tagged "(daily prices)" (with its age past 3 days, or "5h ago" on Listed
+  Now). It adds Week Average (your own scans' 7 day average first,
+  `OwnWeekAverage`), Month Average (tagged when the week was yours), Trend
+  (30 Days) (only when your own Trend line has nothing) and Sells In
+  (listed now over sold a day, from whichever filled those lines).
+- Week needs 7 days of list history, Month and Trend 30
+  (`DailyPrices.WEEK_DAYS`, `MONTH_DAYS`). Trend, Sold a Day and Sells In
+  from the list go once it is over 3 days old (`STALE_AFTER`).
+- The Sell list row (`UI/PostPanel.lua`, `PostPanel.OutlookText`,
+  `LayOutlook`) gets a last line under the price: "Price up 11% this
+  week." (profit), "Price down 18% this week." (warn), "Price steady."
+  under 10%, then "Sells in about 5 days." Own scans first
+  (`DailyPrices:Outlook`). Nothing known: no line, and the row keeps its
+  height. The up and down marks are the game's `Interface\Buttons\Arrow-Up-Up`
+  and `Arrow-Down-Up`, tinted.
+- Tested in `tools/test_dailyprices.lua`.

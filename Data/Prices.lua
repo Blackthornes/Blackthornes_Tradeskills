@@ -1279,6 +1279,11 @@ function Prices:GetValue(itemID, which)
         local first, second = self:OrderedOthers()
         scanned = AskOther(first, itemID, which) or AskOther(second, itemID, which)
     end
+    -- Last of all, the daily price list (Logic/DailyPrices.lua, the
+    -- Blackthornes Prices addon), when it is loaded and nothing above had one.
+    if not scanned then
+        scanned = AskOther(ns.DailyPrices, itemID, which)
+    end
 
     local mine, mode = self:GetMine(itemID)
     if not mine then return scanned end
