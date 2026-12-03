@@ -160,6 +160,7 @@ local function ListKey(state, opts, levels)
         tostring(ns.Recipes and ns.Recipes.windowGeneration),
         tostring(ns.Recipes and ns.Recipes.Count and ns.Recipes:Count()),
         tostring(ns.RecipeBook.merged), tostring(pins and pins.version), tostring(ns.db),
+        tostring(ns.LearnNext and ns.LearnNext.specialtyVersion),
         table.concat(skills, ","),
         tostring(math.floor((time() or 0) / RecipeBookView.KEEP_SECONDS)),
     }, "|")
@@ -639,6 +640,12 @@ local function NewView(opts)
         for index = 1, math.min(#where, LEARN_LINES) do shown[index] = where[index] end
         if #where > LEARN_LINES then
             shown[LEARN_LINES] = L.Format("and %d more places", #where - LEARN_LINES + 1)
+        end
+        -- A specialty not picked yet: say which one it needs, first.
+        local needs = entry.needs and ns.LearnNext and ns.LearnNext.SpecialtyName(entry.needs)
+        if needs then
+            table.insert(shown, 1, L.Format("Needs %s.", needs))
+            if #shown > LEARN_LINES + 1 then table.remove(shown) end
         end
         detail.learn:SetText(#shown > 0 and table.concat(shown, "\n") or L["Not known yet."])
         detail.note:SetText("")
