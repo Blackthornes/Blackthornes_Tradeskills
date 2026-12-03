@@ -3224,7 +3224,7 @@ function TSTabs:DrawHeld()
     end
     local waited = Now() - (self.arrivingAt or 0)
     self.holdTries = (self.holdTries or 0) + 1
-    if self.arriving and not self:Arrived() and waited <= TSTabs.ARRIVAL_WAIT
+    if self.arriving and not TSTabs:Arrived() and waited <= TSTabs.ARRIVAL_WAIT
         and self.holdTries <= TSTabs.ARRIVAL_WAIT / 0.05 then
         self.holdTimer = true
         C_Timer.After(0.05, function() TSTabs:DrawHeld() end)
