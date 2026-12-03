@@ -709,7 +709,7 @@ end
 --- listing several at once. The game's own Sell slot locks the copy put in
 --- it too (a right-click in the bags with the auction house open puts it
 --- there), but its Sell tab lists from that very copy, so that lock never
---- stops ours (tghome, Discord 2026-12-03: "in use right now" on greens
+--- stops ours (a player's report, Discord 2026-12-03: "in use right now" on greens
 --- sitting in the bags, every click).
 local function LockedInUse(itemID)
     if type(GetCursorInfo) == "function" then
