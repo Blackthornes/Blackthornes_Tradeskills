@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.58.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Price trends.** Item tooltips show Week Average, Month Average, Trend (30 Days) with an up or down mark, and Sells In. Auction Value, Lowest Posting, Sold a Day and Listed Now also fill in from the daily price list when your own scans have none, tagged (daily prices).
+- **Sell list.** Each row gets a last line, like Price up 11% this week., Price down 18% this week., Price steady. and Sells in about 5 days.
+
 ## 1.57.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
