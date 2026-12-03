@@ -5568,6 +5568,13 @@ Cooking or First Aid entry in `professions`, while Cooking recipes carry
 `Recipes:GetLearnedWithSecondary()` adds them, read by
 `Recipes.SECONDARY_LINES` (2939/185, 2942/129), each entry under its classic
 line. `UI/RecipeBookView.lua` uses it for its profession menu and SKILL
-column. Other callers of `GetLearnedProfessions` (Wishlist, RoadPlan,
-Shuffle, Butler, AltLevelUp) still leave the two out. Tested in
-`tools/test_learnedskills.lua` and `tools/test_recipebookview.lua`.
+column. Tested in `tools/test_learnedskills.lua` and
+`tools/test_recipebookview.lua`.
+
+Later the same day the read moved to the source: `Recipes:GetProfessions`
+adds Cooking and First Aid through `Recipes.ReadSecondary` (only when
+learned, so a login read at 0 adds nothing), so `GetLearnedProfessions`,
+the saved `professions` and every reader (Wishlist, RoadPlan, Shuffle,
+Butler's Holdings, AltLevelUp, Level Up) have them.
+`GetLearnedWithSecondary` now just returns `GetLearnedProfessions`. Butler's
+`GoldGoals.Professions` reads its own list and got the same fix there.
