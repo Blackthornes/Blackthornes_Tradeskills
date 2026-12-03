@@ -5557,3 +5557,17 @@ repo's Core.lua.
   height. The up and down marks are the game's `Interface\Buttons\Arrow-Up-Up`
   and `Arrow-Down-Up`, tinted.
 - Tested in `tools/test_dailyprices.lua`.
+
+## Cooking and First Aid read by their own lines (2026-12-03)
+
+A Discord report: at 225 Cooking, Have Skill on Level Up > Learn Next hid
+every Cooking recipe. Forever's `GetAllProfessionTradeSkillLines` lists only
+the nine main professions (seen in the owner's save: seven characters, no
+Cooking or First Aid entry in `professions`, while Cooking recipes carry
+2939), so `Recipes:GetLearnedProfessions` never has Cooking or First Aid.
+`Recipes:GetLearnedWithSecondary()` adds them, read by
+`Recipes.SECONDARY_LINES` (2939/185, 2942/129), each entry under its classic
+line. `UI/RecipeBookView.lua` uses it for its profession menu and SKILL
+column. Other callers of `GetLearnedProfessions` (Wishlist, RoadPlan,
+Shuffle, Butler, AltLevelUp) still leave the two out. Tested in
+`tools/test_learnedskills.lua` and `tools/test_recipebookview.lua`.
