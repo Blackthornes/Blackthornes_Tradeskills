@@ -803,3 +803,34 @@ _G.BlackthornesButler.KeepHere:OutOfCraftsSaved()  -- the same, Butler's
 
 Tested in `tools/test_keepbanked.lua` (Tradeskills) and Butler's
 `tools/test_keepoutofcrafts.lua`.
+
+## Clear a job at its source (2026-12-03)
+
+A player could not clear a Butler job with a right-click. The owner
+approved a mockup: new top rows in Butler's job menu, armed red "Confirm"
+on the first click. Butler calls, each inside a pcall, each answering true
+and a name for the chat line, or false and why ("unknown", "nothing",
+"error"):
+
+- `Butler:Unqueue(recipeID, crafter)` (Take Off Queue): `Queue:Unqueue`
+  takes off that character's craft queued by hand. A sub-craft would come
+  back on the next rebuild, so the crafts it is made for go instead, and
+  the names returned are theirs.
+- `Butler:ForgetOwed(fromKey, toKey, items)` (Forget This Mail on a mail of
+  finished crafts): `QueueMail:ForgetOwed` drops those items from
+  `queueMail.owed`, every record of either character counted.
+- `Butler:ForgetInFlight(toKey, items)` (Forget This Mail on a mailbox
+  visit): `QueueMail:ForgetInFlight` drops those items from
+  `queueMail.sent`.
+- `Butler:ClearQueueFor(who)` (Clear Their Queue, key or full name):
+  `Queue:ClearFor` takes off every craft queued by hand that the character
+  makes or asked for, and `QueueMail:ForgetOwedBy` forgets what it owes.
+
+Jobs steps carry the keys: craft `crafter`, mail `fromKey` and `toKey`,
+pickup `toKey`. The bug found on the way: what a character owed only went
+down when a mail went out, so a craft made for someone and then sold, used,
+traded or deleted was owed for good. `QueueMail:TrimOwed(changed)` holds
+what the character playing owes to what it still owns (bags, bank and
+mailbox), for the items a bag read moved; `Data/Inventory.lua` calls it
+after each snapshot that read the bags. Tested in
+`tools/test_butlerclearjob.lua`.
