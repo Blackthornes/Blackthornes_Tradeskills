@@ -5578,3 +5578,34 @@ the saved `professions` and every reader (Wishlist, RoadPlan, Shuffle,
 Butler's Holdings, AltLevelUp, Level Up) have them.
 `GetLearnedWithSecondary` now just returns `GetLearnedProfessions`. Butler's
 `GoldGoals.Professions` reads its own list and got the same fix there.
+
+## Opening a profession without a hitch (2026-12-03)
+
+The owner felt a short hitch each time a profession window opened. Measured
+in the fake game with his real save (full TOC loaded, timers queued), the open
+cost 124 ms in one frame, then 50 ms and 49 ms in the frames after:
+
+- The one window opened on the tab used last (`ns.db.lastTab`, here
+  Disenchanting, which prices every deal), and the Crafting tab took over a
+  frame later, once the window docked. Now `TSTabs:Arriving(place)` is set as
+  `AtDock` or `AtAuctionHouse` opens the one window, and `UI:SelectTab` asks
+  `TSTabs:HoldDraw(key)`: a tab other than that place's own (`ArrivalTab`) is
+  drawn only if it is still up once the window docked, or after
+  `TSTabs.ARRIVAL_WAIT` (1 s) (`TSTabs:DrawHeld`). The Mail tab shows only
+  with something to mail, so at the mailbox the tab used last is drawn then.
+- A tab picked while `UI.window` is out of sight is not drawn
+  (`UI.drawHeld`); the window's OnShow draws it a frame later unless picking
+  it again drew it (`TSTabs:DrawOnShow`). Closing the profession window with
+  Escape rebuilt Disenchanting for a window already gone.
+- The craft pane worked out every row at the open, again as it moved into
+  the one window (`IntoOne`) and again from the 0.5 s look at the open
+  (`Attach`). Now `CraftPanel:ApplyRows` keeps the rows with
+  `CraftPanel:RowStamp()` (window, prices, queue, bags, recipe count), and
+  `RefreshKept` shows them again for `KEEP_ROWS_FOR` (2 s) while the stamp and
+  order key stand. Opened again on the same profession (same order key),
+  `RefreshOnOpen` leaves last open's rows up and works out fresh ones over
+  frames (`RefreshInSlices`).
+
+After: 55 ms in the opening frame on a first open (one pass over the rows),
+nothing over 17 ms after it, and no pass over the rows in the frame of a
+second open. Tested in `tools/test_professionopen.lua`.

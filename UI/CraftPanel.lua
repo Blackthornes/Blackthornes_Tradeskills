@@ -1560,7 +1560,7 @@ function CraftPanel:Attach(besideOnly)
     end
     if self.inOne then
         frame:Show()
-        self:Refresh()
+        self:RefreshKept()
         return
     end
     local opening = not frame:IsShown()
@@ -1590,7 +1590,7 @@ function CraftPanel:Attach(besideOnly)
     self.waitingForQueue = false
 
     frame:Show()
-    self:Refresh()
+    if opening then self:RefreshOnOpen() else self:RefreshKept() end
 
     -- Opening a profession puts the pane up after the main window, which
     -- left the pane drawn across it. The window the player had open stays
@@ -2176,8 +2176,18 @@ function CraftPanel:WatchLeave()
     C_Timer.After(self.LEAVE_LOOK, Look)
 end
 
+local function Now()
+    local ok, now = pcall(GetTime)
+    return ok and type(now) == "number" and now or 0
+end
+
 --- Put rows worked out for `opts` on screen, with everything that follows them.
-function CraftPanel:ApplyRows(rows, opts)
+function CraftPanel:ApplyRows(rows, opts, older, stamp)
+    -- Kept to show again (RefreshKept, RefreshOnOpen), with the stamp they
+    -- were worked out under. Rows from an earlier open carry none: fresh
+    -- ones are being worked out.
+    self.kept = { rows = rows, key = self.orderKey, stamp = not older and (stamp or self:RowStamp()) or nil,
+        at = Now() }
     self.heldOrder = {}
     for index, row in ipairs(rows) do
         self.heldOrder[row.recipeID] = index
@@ -2227,6 +2237,68 @@ function CraftPanel:Refresh()
     self:ApplyRows(self:GetRows(opts), opts)
 end
 
+-- How long rows just worked out may be shown again as they are, in seconds.
+CraftPanel.KEEP_ROWS_FOR = 2
+
+--- What the rows rest on that can move between two refreshes: the profession
+--- window, the prices, the queue, the bags and the recipes read. Rows worked
+--- out under the same stamp come out the same.
+function CraftPanel:RowStamp()
+    local recipes = ns.Recipes
+    local okCount, count = pcall(function() return recipes and recipes.Count and recipes:Count() end)
+    return table.concat({
+        tostring(recipes and recipes.windowGeneration),
+        tostring(ns.Prices and ns.Prices.changes),
+        tostring(ns.Queue and ns.Queue.version),
+        tostring(ns.Inventory and ns.Inventory.changes),
+        tostring(okCount and count),
+    }, "|")
+end
+
+--- Refresh, showing again the rows worked out a moment ago when nothing they
+--- rest on has moved (RowStamp) and the order is the same. Opening a
+--- profession window worked out every row three times in half a second: once
+--- beside the window, once more as the pane moved into the one window, and
+--- again when the open was looked at a moment later. Each pass priced every
+--- recipe in one frame, and players felt the open hitch (2026-12-03).
+function CraftPanel:RefreshKept()
+    local kept = self.kept
+    -- Rows from an earlier open on screen, fresh ones worked out over frames
+    -- (RefreshOnOpen): those are shown again, and the fresh ones follow.
+    local older = kept and kept.stamp == nil and self.slicing ~= nil
+    if self.stripMode or not kept or not (older or (not self.slicing and kept.stamp == self:RowStamp()
+        and Now() - kept.at <= CraftPanel.KEEP_ROWS_FOR)) then
+        return self:Refresh()
+    end
+    local opts = self:BeginRefresh()
+    if not opts then return end
+    if self.orderKey ~= kept.key then
+        self:StopSlicedRefresh()
+        self:ApplyRows(self:GetRows(opts), opts)
+        return
+    end
+    self:ApplyRows(kept.rows, opts, older)
+end
+
+--- The pane opening with the profession window. Opened on the same
+--- profession as last time, its list still holds the rows it showed then:
+--- they stay up and fresh ones are worked out over frames
+--- (RefreshInSlices), rather than every recipe priced in the frame the
+--- window opens. Another profession, or none before, is worked out at once.
+function CraftPanel:RefreshOnOpen()
+    local kept = self.kept
+    if self.stripMode or not kept then return self:Refresh() end
+    self:StopSlicedRefresh()
+    local opts = self:BeginRefresh()
+    if not opts then return end
+    if self.orderKey ~= kept.key then
+        self:ApplyRows(self:GetRows(opts), opts)
+        return
+    end
+    self:ApplyRows(kept.rows, opts, true)
+    self:RefreshInSlices()
+end
+
 -- How much of a frame a refresh in the background may take, in milliseconds.
 local SLICE_MS = 3
 
@@ -2256,6 +2328,7 @@ function CraftPanel:RefreshInSlices()
 
     local list, search = RowSources(self, opts)
     local rows, tally = {}, { hiddenAtLimit = 0, ignored = 0 }
+    local stamp = self:RowStamp()
 
     local worker = Util.NewWorker({
         budgetMs = SLICE_MS,
@@ -2269,7 +2342,7 @@ function CraftPanel:RefreshInSlices()
             if CraftPanel:IsShown() and not CraftPanel:IsCollapsed() then
                 CraftPanel.hiddenAtLimit = tally.hiddenAtLimit
                 CraftPanel.hiddenIgnored = tally.ignored
-                CraftPanel:ApplyRows(SortRows(rows, opts), opts)
+                CraftPanel:ApplyRows(SortRows(rows, opts), opts, false, stamp)
             end
 
             if CraftPanel.sliceAgain then
@@ -3067,7 +3140,7 @@ function CraftPanel:IntoOne(container)
     -- Refresh brings the queued crafts back on the tab's right side.
     if ns.Crafting and ns.Crafting.isTradeSkillOpen then
         frame:Show()
-        self:Refresh()
+        self:RefreshKept()
     end
 end
 

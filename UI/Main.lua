@@ -210,6 +210,8 @@ function UI:Build()
     self.window = window
     -- Closed by itself inside the one window: the one window goes too.
     window:HookScript("OnHide", function(frame) TSTabs:Closed(frame) end)
+    -- A tab picked while the window was out of sight is drawn now.
+    window:HookScript("OnShow", function() TSTabs:DrawOnShow() end)
 
     self:BuildHeader()
     self:BuildFooter()
@@ -546,6 +548,16 @@ function UI:SelectTab(key)
     -- at their place, so none is the tab the window opens on next time.
     if ns.db and key ~= "auctionhouse" and not docked then ns.db.lastTab = key end
 
+    -- Opening for the profession window, the mailbox or the auction house,
+    -- the tab that place brings in takes over a frame later: the tab picked
+    -- now is drawn only if it is still up then (TSTabs:HoldDraw).
+    if TSTabs:HoldDraw(key) then return end
+    UI.drawHeld = nil
+    UI:DrawTab(tab)
+end
+
+--- Draw a tab that was just picked.
+function UI:DrawTab(tab)
     if tab.onShow then tab.onShow() end
 
     -- A tab whose onShow is its refresh (Settings) drew itself twice here.
@@ -3117,6 +3129,7 @@ end
 function TSTabs:Leave()
     if not self.area then return end
     self.leaving = true
+    self.arriving, UI.drawHeld = nil, nil
     if TSShown(UI.window) then
         local ok, err = pcall(UI.window.Hide, UI.window)
         if not ok and ns.Debug then ns.Debug("one window leave:", tostring(err)) end
@@ -3126,6 +3139,100 @@ function TSTabs:Leave()
     TSTabs:LayOut()
     if ns.PostPanel and ns.PostPanel.Reflow then pcall(ns.PostPanel.Reflow, ns.PostPanel) end
     self.leaving = false
+end
+
+-- How long a tab picked as the one window opens for a game window waits
+-- for that window's own tab to take over, in seconds (TSTabs:HoldDraw).
+TSTabs.ARRIVAL_WAIT = 1
+
+local function Now()
+    local ok, now = pcall(GetTime)
+    return ok and type(now) == "number" and now or 0
+end
+
+--- The tab a game window's place brings into the one window, or nil.
+function TSTabs.ArrivalTab(place)
+    if place == "auction" then return "auctionhouse" end
+    local dock = UI.DOCK_TABS[place]
+    return dock and dock.key or nil
+end
+
+--- The one window is opening for the game window at `place`.
+function TSTabs:Arriving(place)
+    self.arriving, self.arrivingAt = place, Now()
+end
+
+--- Whether the one window now sits beside the game window it opened for.
+function TSTabs:Arrived()
+    local One = TSTabs.One()
+    if not One then return true end
+    local okDocked, docked = pcall(One.Docked)
+    return okDocked and docked == true
+end
+
+--- True when the tab `key` is picked while the one window opens for a game
+--- window whose own tab takes over a frame later, once the window docks
+--- (TSTabs:Settle). The tab picked now is then drawn only if it is still up
+--- after that. Opening a profession window built the remembered tab in
+--- full (Disenchanting priced every deal), only to hide it under Crafting
+--- the next frame: a hitch at every open (2026-12-03).
+function TSTabs:HoldDraw(key)
+    -- Out of sight (the one window just left, or folded away): drawn when
+    -- the window shows again (TSTabs:DrawOnShow). Closing a profession
+    -- window put the remembered tab back and built it in full for nobody.
+    if not (UI.window and UI.window:IsShown()) then
+        UI.drawHeld = key
+        return true
+    end
+    local place = self.arriving
+    if not place then return false end
+    if key == TSTabs.ArrivalTab(place) or Now() - (self.arrivingAt or 0) > TSTabs.ARRIVAL_WAIT then
+        self.arriving = nil
+        return false
+    end
+    UI.drawHeld = key
+    if not self.holdTimer then
+        self.holdTimer, self.holdTries = true, 0
+        C_Timer.After(0.05, function() TSTabs:DrawHeld() end)
+    end
+    return true
+end
+
+--- The window came back into sight: the tab picked while it was away is
+--- drawn, a moment later, unless picking it again drew it (UI:Show) or a
+--- game window's tab is about to take over (TSTabs:DrawHeld does that one).
+function TSTabs:DrawOnShow()
+    if not UI.drawHeld then return end
+    C_Timer.After(0, function()
+        local key = UI.drawHeld
+        if not key or TSTabs.arriving or TSTabs.holdTimer then return end
+        UI.drawHeld = nil
+        local tab = UI.tabs and UI.tabs[key]
+        if tab and key == UI.activeTab and UI.window and UI.window:IsShown() then UI:DrawTab(tab) end
+    end)
+end
+
+--- Draw the held tab once the game window's tab had its chance: dropped
+--- if another tab took over, drawn if it is still the one up.
+function TSTabs:DrawHeld()
+    self.holdTimer = nil
+    local key = UI.drawHeld
+    if not key then return end
+    if UI.activeTab ~= key then
+        UI.drawHeld = nil
+        return
+    end
+    local waited = Now() - (self.arrivingAt or 0)
+    self.holdTries = (self.holdTries or 0) + 1
+    if self.arriving and not TSTabs:Arrived() and waited <= TSTabs.ARRIVAL_WAIT
+        and self.holdTries <= TSTabs.ARRIVAL_WAIT / 0.05 then
+        self.holdTimer = true
+        C_Timer.After(0.05, function() TSTabs:DrawHeld() end)
+        return
+    end
+    self.arriving, UI.drawHeld = nil, nil
+    local tab = UI.tabs and UI.tabs[key]
+    if tab and UI.window and UI.window:IsShown() then UI:DrawTab(tab) end
 end
 
 --- The auction house opened (UI:AttachToAuctionHouse). With the one window
@@ -3149,6 +3256,7 @@ function TSTabs:AtAuctionHouse()
         if not self.area and not (okOpen and isOpen) then
             UI.openedFor = "auction"
             fold = choice == "button" and UI.ahAsked ~= true
+            TSTabs:Arriving("auction")
         end
         pcall(One.Open, "tradeskills")
     end
@@ -3205,6 +3313,7 @@ function TSTabs:AtDock(place)
         if not self.area and not (okOpen and isOpen) then
             UI.openedFor = place
             fold = choice == "button"
+            TSTabs:Arriving(place)
         end
         pcall(One.Open, "tradeskills")
     end

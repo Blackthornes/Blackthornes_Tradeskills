@@ -276,3 +276,15 @@ Check: A helper asked inside a loop over every recipe or item builds
 Why: Learn Next and Road to 300 asked VendorPins for each of 2,350 recipes,
   and each ask copied every shipped vendor: about 200 ms and 97 MB of junk
   each time the view showed (2026-12-02), with every test green.
+
+## A tab drawn as a window opens
+Lines: SelectTab\(|DrawTab\(|:Refresh\(\)
+Check: Work done as a window opens is for what the player will see. A tab
+  that another takes over a frame later (Crafting at the profession window,
+  Auction House at the auction house), or a window out of sight, draws
+  nothing. Rows worked out a moment ago are shown again while what they rest
+  on stands (`CraftPanel:RowStamp`), not worked out once more.
+Why: Opening a profession window built the tab used last (Disenchanting
+  priced every deal) under the Crafting tab, and the craft pane worked out
+  every row three times in half a second: about 220 ms over three frames
+  with a real save (2026-12-03), with every test green.
