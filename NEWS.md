@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.57.2
+
+Fixes and changes:
+- Road to 300: Queue Step adds up the materials when two steps use a recipe you still have to learn.
+- Listing a green no longer says it is in use right now when it sits in the game's Sell slot.
+
 ## 1.57.1
 
 Fixes and changes:
