@@ -5508,3 +5508,14 @@ had another character making for their own craft, sized again to what
 they hold (`HeldBy`). Nothing new is planned for them; that waits for
 their login. The logged-in character's own crafts work as before. No new
 player words. Tested in `tools/test_subcraftmailalt.lua`.
+
+## Sub-crafts from held materials no one lists (2026-12-03)
+
+A player on Discord: fished Stonescale Eels sat on a herb alt, but no eels
+were listed, so making Stonescale Oil had no price and the alchemist was
+told to buy the oil. `HeldUnpricedPerUnit` in `Logic/Cost.lua`: when every
+unpriced material of a sub-craft is one your characters hold enough of for
+the line (`Inventory:GetOwnedCount` plus `GetAltTotal`, this realm and
+side), making is priced at what the rest costs, and the queue plans it as
+usual, so the alt offers the material by mail. Too few held, it is bought
+as before. Tested in `tools/test_heldunpriced.lua`.
