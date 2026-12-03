@@ -71,10 +71,19 @@ Cooldowns.KNOWN = {
 -- counts as one a day.
 Cooldowns.DAY = 86400
 Cooldowns.WAITS = {
-    [11479] = 2 * 86400, -- Transmute: Iron to Gold
-    [11480] = 2 * 86400, -- Transmute: Mithril to Truesilver
+    [11479] = 3600, -- Transmute: Iron to Gold (an hour on Forever)
+    [11480] = 3600, -- Transmute: Mithril to Truesilver (an hour on Forever)
     [17187] = 2 * 86400, -- Transmute: Arcanite
     [18560] = 4 * 86400, -- Mooncloth
+}
+
+-- Crafts with a wait of their own, shared with no other craft even though
+-- their name says "Transmute". On Forever the lesser transmutes wait an hour
+-- each, apart from Arcanite and the rest (a Discord report, 2026-12-03:
+-- after an Arcanite cast they showed its 2 day wait).
+Cooldowns.OWN_WAIT = {
+    [11479] = true, -- Transmute: Iron to Gold
+    [11480] = true, -- Transmute: Mithril to Truesilver
 }
 
 -- Items with a cooldown of their own (the Salt Shaker makes Refined Deeprock
@@ -133,9 +142,11 @@ local function SelfKey()
     return nil
 end
 
---- The craft's group: what comes before a colon, else its whole name.
-function Cooldowns.Group(name)
+--- The craft's group: what comes before a colon, else its whole name. A
+--- craft in OWN_WAIT is its own group, by its whole name.
+function Cooldowns.Group(name, recipeID)
     if type(name) ~= "string" or name == "" then return nil end
+    if recipeID and Cooldowns.OWN_WAIT[recipeID] then return name end
     local before = name:match("^(.-)%s*[:：]")
     if before and before ~= "" then return before end
     return name
@@ -245,8 +256,8 @@ local function Note(characterKey, id, fields, left, wait)
         if ns.Cost and ns.Cost.InvalidateIndex then ns.Cost:InvalidateIndex() end
     end
     entry.name = fields.name or entry.name
-    entry.group = Cooldowns.Group(entry.name) or entry.group
     entry.recipeID = fields.recipeID or entry.recipeID
+    entry.group = Cooldowns.Group(entry.name, entry.recipeID) or entry.group
     entry.itemID = fields.itemID or entry.itemID
     if type(wait) == "number" and wait >= Cooldowns.MIN_SECONDS and left and left > 0 then
         entry.wait = math.floor(wait + 0.5)
@@ -272,6 +283,13 @@ local function RecipeName(record, recipeID)
         if ok and type(name) == "string" then return name end
     end
     return nil
+end
+
+--- A kept entry's group, worked out again from its name, so an old save
+--- that filed a lesser transmute under "Transmute" reads right.
+function Cooldowns.GroupOf(entry, id)
+    return Cooldowns.Group(entry.name, entry.recipeID) or entry.group or entry.name
+        or (id ~= nil and tostring(id) or nil)
 end
 
 --- Is this kept entry a real cooldown? An item's, Classic's own, or a
@@ -393,7 +411,7 @@ function Cooldowns:Groups(characterKey)
     local now = Now()
     for id, entry in pairs(type(entries) == "table" and entries or {}) do
         if type(entry) == "table" and type(entry.readyAt) == "number" and Cooldowns.Counts(id, entry) then
-            local name = entry.group or entry.name or tostring(id)
+            local name = Cooldowns.GroupOf(entry, id)
             local group = groups[name]
             if not group then
                 group = { group = name, name = entry.name or name, readyAt = entry.readyAt,
@@ -536,11 +554,11 @@ function Cooldowns:ReadyAtFor(characterKey, recipeID, name)
     if type(entries) ~= "table" then return nil end
     local id = "spell:" .. tostring(recipeID)
     local own = entries[id]
-    local group = type(own) == "table" and own.group or Cooldowns.Group(name)
+    local group = type(own) == "table" and Cooldowns.GroupOf(own) or Cooldowns.Group(name, recipeID)
     local readyAt
     for key, entry in pairs(entries) do
         if type(entry) == "table" and type(entry.readyAt) == "number" and Cooldowns.Counts(key, entry)
-            and (key == id or (group and entry.recipeID and entry.group == group)) then
+            and (key == id or (group and entry.recipeID and Cooldowns.GroupOf(entry) == group)) then
             if not readyAt or entry.readyAt > readyAt then readyAt = entry.readyAt end
         end
     end

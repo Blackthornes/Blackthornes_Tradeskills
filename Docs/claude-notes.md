@@ -167,6 +167,14 @@ invalidates Cost's index. `FindAnyRecipeForItem` still names the
 transmute, so the bar itself is priced as before. Tested in
 `tools/test_cooldowncost.lua`.
 
+Lesser transmutes wait on their own (a Discord report, 2026-12-03): on
+Forever, Transmute: Iron to Gold and Transmute: Mithril to Truesilver each
+wait 1 hour, apart from Arcanite and the other transmutes. They are in
+`Cooldowns.OWN_WAIT`, so `Cooldowns.Group(name, recipeID)` gives each its
+whole name as its group, and `WAITS` holds 3600 for both. Old saves filed
+them under "Transmute"; `Cooldowns.GroupOf(entry)` works the group out
+again from the name when it reads, so nothing in the save is changed.
+Tested in `tools/test_lessertransmutes.lua`.
 
 ## Craft requests in Trade
 

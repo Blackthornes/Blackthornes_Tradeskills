@@ -63,7 +63,7 @@ local settings = {}
 ns.db = {
   characters = {
     [ANA] = { name = "Ana", surname = "Blackthorne", realm = "R", faction = "Alliance",
-      recipes = { [17187] = { name = "Transmute: Arcanite" }, [11479] = { name = "Transmute: Iron to Gold" },
+      recipes = { [17187] = { name = "Transmute: Arcanite" }, [17559] = { name = "Transmute: Air to Fire" },
         [90001] = { name = "Forever Thing" }, [2000] = { name = "Linen Bolt" } } },
     [WITHER] = { name = "Blackthornes", surname = "Wither", realm = "R", faction = "Alliance",
       recipes = { [18560] = { name = "Mooncloth" } } },
@@ -97,9 +97,9 @@ local function check(label, got, want)
 end
 
 print("\nreading the character playing")
--- Arcanite was made an hour ago; its cooldown is a day, shared with Iron to Gold.
+-- Arcanite was made an hour ago; its cooldown is a day, shared with Air to Fire.
 cooling[17187] = { clock - 3600, 86400 }
-cooling[11479] = { clock - 3600, 86400 }
+cooling[17559] = { clock - 3600, 86400 }
 RunTimers()                     -- the login read
 local groups = Cooldowns:Groups(ANA)
 check("the transmutes are one group", #groups, 1)
@@ -195,7 +195,7 @@ check("dropped once it is gone", ns.db.professionCooldowns[ANA]["item:15846"], n
 print("\nReadyHere and the group's time")
 check("transmute ready here", Cooldowns:ReadyHere(17187), true)
 check("the Forever craft is not", Cooldowns:ReadyHere(90001), false)
-check("every transmute of a ready group is ready here", Cooldowns:ReadyHere(11479), true)
+check("every transmute of a ready group is ready here", Cooldowns:ReadyHere(17559), true)
 do
   local named = {}
   for _ = 1, 5 do
@@ -220,7 +220,7 @@ check("left text in hours", Cooldowns.LeftText(3 * 3600 + 12 * 60), "3h 12m")
 
 print("\nused again, ready again")
 cooling[17187] = { clock, 86400 }
-cooling[11479] = { clock, 86400 }
+cooling[17559] = { clock, 86400 }
 Cooldowns:Read()
 check("cooling down again", Cooldowns:ReadyHere(17187), false)
 local before = #printed

@@ -10,7 +10,7 @@
 --     beats Classic's lengths, which beat "a day";
 --   * the row's mark says Ready, or the time left, for the character who
 --     would make it, and the soonest of all who know it with All Characters;
---   * transmutes share one wait: one cast puts every transmute on hold;
+--   * an Arcanite cast puts no hold on Iron to Gold, which waits an hour;
 --   * MAKE is 1 when ready, 0 while it waits;
 --   * GOLD/HR has nothing for these crafts;
 --   * the tooltip lines read in the right order.
@@ -156,7 +156,7 @@ ns.Prices.GetUnitsSoldPerDay = function() return 4 end
 
 local gold = Profit:Analyse(IRON_GOLD, nil, "auction")
 check("a transmute is a craft with a wait", type(gold.cooldown), "table")
-check("Iron to Gold waits 2 days, so counts 0.5", gold.perDaySells, 0.5)
+check("Iron to Gold waits an hour, so counts what sells", gold.perDaySells, 4)
 
 print("")
 print("the wait the game says")
@@ -208,15 +208,17 @@ check("without All Characters: still the one who would make it",
     Profit.CooldownReadyAt(moon), NOW + 2 * 86400 + 6 * 3600)
 
 print("")
-print("transmutes share one wait")
+print("Arcanite's wait is not Iron to Gold's")
 
 ns.db.professionCooldowns[ME]["spell:" .. ARCANITE_RECIPE] = { name = "Transmute: Arcanite",
     group = "Transmute", recipeID = ARCANITE_RECIPE, readyAt = NOW + 5 * 3600, seen = true }
 gold = Profit:Analyse(IRON_GOLD, nil, "auction")
-check("Arcanite cast: Iron to Gold waits too", Profit.CooldownReadyAt(gold), NOW + 5 * 3600)
-check("and shows the same time left",
-    Profit.WithCooldownMark("Transmute: Iron to Gold", gold):find("5h 0m", 1, true) ~= nil, true)
-check("each counts its own length: Iron to Gold 0.5 a day", gold.perDaySells, 0.5)
+check("Arcanite cast: Iron to Gold is still ready", Profit.CooldownReadyAt(gold), nil)
+local arcanite = Profit:Analyse(ARCANITE_RECIPE, nil, "auction")
+check("Arcanite waits", Profit.CooldownReadyAt(arcanite), NOW + 5 * 3600)
+check("and shows its time left",
+    Profit.WithCooldownMark("Transmute: Arcanite", arcanite):find("5h 0m", 1, true) ~= nil, true)
+check("each counts its own length: Arcanite 0.5 a day", arcanite.perDaySells, 0.5)
 
 print("")
 print("GOLD/HR")
