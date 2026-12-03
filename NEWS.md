@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.58.1
+
+Fixes and changes:
+- A random green you are the only one selling is no longer told to wait because of a cheaper copy with another suffix.
+
 ## 1.58.0
 
 - Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.
