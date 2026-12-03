@@ -60,6 +60,8 @@ They are the same in every addon's notes; keep them the same.
   player sees or does. No hype, no filler, no em-dashes, no questions to
   the reader. deDE changes with the English, in "du". `About.NOTE` is the
   owner's own wording.
+  A hover says only what the player needs: no second sentence that
+  restates the first or says why (the owner, 2026-12-03).
 - **Plain prose everywhere** (the owner, 2026-11-21): notes, commits, PRs
   and replies as well as player words. Say plainly what you mean, with no
   stock figures of speech. Use a short word where one will do. Cut every
