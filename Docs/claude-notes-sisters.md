@@ -232,6 +232,25 @@ is queued (`Queue:Add`), when the gear is owned or worn, with its row's x
 on the Queue tab, or with Clear all. Keep these four stable; if one
 changes, change Equipment's `Logic/TradeskillsQueue.lua` too.
 
+Equipment's **Who Makes It** steps (a player asked, the owner said build
+it, 2026-12-03) read one more, inside a pcall, through the same file:
+
+```lua
+ns.Queue:TripFor(itemID, recipeID)          -- a table, or nil: the trip a crafted upgrade takes from an alt
+```
+
+It hands off to `Butler:TripFor` in `Logic/Butler.lua`, which says what
+the table holds: `stage` ("before", "queued", "made", "mailed"),
+`crafter` and `crafterName` (full name), `skill`, `mine`, `unread`,
+`ready`, `inMail`, and `mats` (to mail the crafter, with `from`), `sent`
+(on its way, from `QueueMail:InFlightFrom`) and `short` (nobody has
+them). Read only, from what `Jobs`, `Holder` and QueueMail's `owed` and
+`sent` records already work out. Only alts on this account, realm and
+side, never one left out in Butler (`Verdicts:AltsLeftOut`), never gear
+that binds on pickup. Tested in `tools/test_tripfor.lua`. Keep it stable;
+if it changes, change Equipment's `Logic/TradeskillsQueue.lua` and
+`UI/FindUpgrades.lua` too.
+
 ## What Butler calls here
 
 **Blackthornes_Butler** (`Blackthornes/Blackthornes_Butler`, the owner's
