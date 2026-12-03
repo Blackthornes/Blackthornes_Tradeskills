@@ -681,9 +681,11 @@ end
 local IN_FLIGHT_SECONDS = POST_VERIFY_DELAY + VERIFY_GIVE_UP + 2
 Posting.IN_FLIGHT_SECONDS = IN_FLIGHT_SECONDS
 
---- Does the bags hold a copy that is free to sell but locked right now?
---- A copy goes locked while its listing goes up.
-local function HasLockedCopy(itemID)
+--- The first copy in the bags that is free to sell but locked right now.
+--- A copy goes locked while its listing goes up, while it is on the
+--- cursor, and while it sits in the game's own Sell slot.
+-- @return bag, slot, stackCount, or nil
+local function FindLockedInBags(itemID)
     for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
         local slotsOk, slots = pcall(C_Container.GetContainerNumSlots, bag)
         if slotsOk and slots then
@@ -691,13 +693,37 @@ local function HasLockedCopy(itemID)
                 local infoOk, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
                 if infoOk and info and info.itemID == itemID and info.isLocked
                         and info.isBound ~= true then
-                    return true
+                    return bag, slot, info.stackCount or 1
                 end
             end
         end
     end
+end
+
+local function HasLockedCopy(itemID)
+    return FindLockedInBags(itemID) ~= nil
+end
+
+--- Is a locked copy truly in use, so a listing can't be made from it?
+--- Only two locks are: the item on the cursor, and the game's own Sell tab
+--- listing several at once. The game's own Sell slot locks the copy put in
+--- it too (a right-click in the bags with the auction house open puts it
+--- there), but its Sell tab lists from that very copy, so that lock never
+--- stops ours (tghome, Discord 2026-12-03: "in use right now" on greens
+--- sitting in the bags, every click).
+local function LockedInUse(itemID)
+    if type(GetCursorInfo) == "function" then
+        local ok, kind, cursorID = pcall(GetCursorInfo)
+        if ok and kind == "item" and cursorID == itemID then return true end
+    end
+    local multisell = rawget(_G, "AuctionHouseMultisellProgressFrame")
+    if type(multisell) == "table" and type(multisell.IsShown) == "function" then
+        local ok, shown = pcall(multisell.IsShown, multisell)
+        if ok and shown then return true end
+    end
     return false
 end
+Posting.LockedInUse = LockedInUse
 
 --- Is a listing of ours really going up right now: one sent moments ago
 --- whose read back has not answered yet?
@@ -1958,12 +1984,16 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     local previous = self:PendingFor(itemID)
 
     local sellable, available = self:GetSellInfo(itemID)
+    -- Set when the only copy left is locked but free to list (see below).
+    local fromLocked
     if not sellable then
         if self:StillListing(itemID) then
             ns.Print(L["Still listing the last one. Try again in a moment."])
             return false
         end
         local freeBag, _, freeStack = FindInBags(itemID)
+        local lockedBag, lockedSlot, lockedStack
+        if not freeBag then lockedBag, lockedSlot, lockedStack = FindLockedInBags(itemID) end
         if freeBag then
             -- A free copy that is not locked, and nothing of ours going up:
             -- the game's own Sell tab lists such a copy, so this listing is
@@ -1971,12 +2001,19 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
             -- whether it went up. Holding it back here left an item that
             -- could never be listed from the Sell list.
             available = math.max(tonumber(available) or 0, freeStack or 1)
-        elseif HasLockedCopy(itemID) then
-            -- Locked with nothing of ours going up: on the cursor, or in the
-            -- game's own Sell tab. Kept on the list.
+        elseif lockedBag and LockedInUse(itemID) then
+            -- On the cursor, or the game's own Sell tab is listing it.
+            -- Kept on the list.
             ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.",
                 Util.GetItemLabel(itemID)))
             return false
+        elseif lockedBag then
+            -- Locked with nothing of ours going up and nothing truly using
+            -- it: most likely in the game's own Sell slot, which its Sell tab
+            -- lists from. Listed from that copy, one at a time, and the read
+            -- back says whether it went up.
+            fromLocked = { bag = lockedBag, slot = lockedSlot, stack = lockedStack or 1 }
+            available = fromLocked.stack
         else
             ns.Print(L.Format("%s cannot be auctioned", Util.GetItemLabel(itemID)))
             self:PassOver(itemID)
@@ -1990,6 +2027,9 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- for the commodity question below, which the client only answers for a
     -- location, and for the post call itself.
     local bag, slot, slotStack = FindInBags(itemID)
+    if not bag and fromLocked then
+        bag, slot, slotStack = fromLocked.bag, fromLocked.slot, fromLocked.stack
+    end
     local location = bag and MakeLocation(bag, slot)
 
     if not location then
@@ -2005,7 +2045,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     local many = false
     if not isCommodity then
         local okLink, link = pcall(C_Container.GetContainerItemLink, bag, slot)
-        if quantity > 1 and self:CanPostMany(itemID, okLink and link or nil) then
+        if quantity > 1 and not fromLocked and self:CanPostMany(itemID, okLink and link or nil) then
             many = true
         else
             quantity = math.min(quantity, slotStack or 1)

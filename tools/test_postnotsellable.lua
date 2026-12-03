@@ -14,7 +14,8 @@
 
 -- The suites share one Lua state: put back every global this one sets.
 local NAMES = { "sellValid", "maxStacks", "C_Item", "C_Container", "ItemLocation",
-    "CreateFrame", "C_AuctionHouse", "GetTime", "C_Timer", "time" }
+    "CreateFrame", "C_AuctionHouse", "GetTime", "C_Timer", "time",
+    "GetCursorInfo", "AuctionHouseMultisellProgressFrame" }
 local before = {}
 for _, name in ipairs(NAMES) do before[name] = _G[name] end
 local function PutBack()
@@ -262,13 +263,42 @@ Posting.pending = { itemID = 3001, startedAt = clock - 30 }
 check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
 check("does not say still listing", Said("Still listing"), false)
 
+-- tghome, Discord 2026-12-03: "is in use right now. Put it back in your
+-- bags" on greens sitting in the bags, every click. A copy can be locked
+-- with nothing of ours going up and nothing on the cursor: the game's own
+-- Sell slot locks the copy put in it (C_Item.LockItem), and a right-click
+-- in the bags with the auction house open puts it there. The game's own
+-- Sell tab lists from that locked copy, so a lock alone never stops ours.
 print("")
-print("2d. locked with nothing of ours going up")
+print("2d. locked with nothing of ours going up, not on the cursor")
 Fresh({ { itemID = GREEN, stackCount = 1, locked = true } }, true)
-check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
+local sentBefore2d = #sent
+check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
+check("does not say it is in use", Said("is in use right now"), false)
 check("does not say still listing", Said("Still listing"), false)
-check("says it is in use", Said("is in use right now"), true)
+check("listed from the locked copy", #sent == sentBefore2d + 1 and sent[#sent].slot == 1, true)
 check("item kept on the list", Posting:IsPassedOver(GREEN), false)
+
+print("")
+print("2e. on the cursor with nothing of ours going up")
+Fresh({ { itemID = GREEN, stackCount = 1, locked = true } }, true)
+GetCursorInfo = function() return "item", GREEN end
+local sentBefore2e = #sent
+check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
+check("says it is in use", Said("is in use right now"), true)
+check("nothing sent", #sent, sentBefore2e)
+check("item kept on the list", Posting:IsPassedOver(GREEN), false)
+GetCursorInfo = nil
+
+print("")
+print("2f. the game's own Sell tab is listing several")
+Fresh({ { itemID = GREEN, stackCount = 1, locked = true } }, true)
+AuctionHouseMultisellProgressFrame = { IsShown = function() return true end }
+local sentBefore2f = #sent
+check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
+check("says it is in use", Said("is in use right now"), true)
+check("nothing sent", #sent, sentBefore2f)
+AuctionHouseMultisellProgressFrame = nil
 
 print("")
 print("3. a no from an idle auction house on a free copy still lists")
