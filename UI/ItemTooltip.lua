@@ -387,6 +387,65 @@ local function ValueLine(line)
     return line
 end
 
+--------------------------------------------------------------------------------
+-- The daily price list (Logic/DailyPrices.lua, the owner said build it
+-- 2026-12-03): it fills only what your own scans don't have, and every line
+-- it fills that your scans could have says so, the way "(from your scans)"
+-- does. Week Average, Month Average, Trend (30 Days) and Sells In come
+-- only from it (or from both), so they carry no tag of their own.
+--------------------------------------------------------------------------------
+
+--- "6g 40s (daily prices)", or with its age when the list is old.
+function ItemTooltip.DailyTag(text, info)
+    local daily = ns.DailyPrices
+    local age = daily and daily.Age(info)
+    if age and not daily.Fresh(info) then
+        return L.Format("%s (daily prices, %d days old)", text, math.floor(age / 86400))
+    end
+    return L.Format("%s (daily prices)", text)
+end
+
+--- "212 (daily prices, 5h ago)": a count, with when the list saw it.
+function ItemTooltip.DailyTagAgo(text, info)
+    local daily = ns.DailyPrices
+    local age = daily and daily.Age(info)
+    if not age then return ItemTooltip.DailyTag(text, info) end
+    return L.Format("%s (daily prices, %s)", text, Util.FormatAgeAgo(age))
+end
+
+local ARROW_UP = "Interface\\Buttons\\Arrow-Up-Up"
+local ARROW_DOWN = "Interface\\Buttons\\Arrow-Down-Up"
+
+--- The small up or down mark before a trend, tinted with its colour key.
+function ItemTooltip.TrendMark(up, color)
+    local r, g, b = 1, 1, 1
+    local theme = ns.Theme
+    if theme and theme.Unpack then
+        local tr, tg, tb = theme.Unpack(color)
+        if type(tr) == "number" and type(tg) == "number" and type(tb) == "number" then r, g, b = tr, tg, tb end
+    end
+    return ("|T%s:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t"):format(up and ARROW_UP or ARROW_DOWN,
+        math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5))
+end
+
+--- A trend as the tooltip says it: text and colour key. nil for no trend.
+function ItemTooltip.TrendWords(trend)
+    if type(trend) ~= "number" then return nil end
+    local percent = math.floor(math.abs(trend) * 100 + 0.5)
+    if trend >= ItemTooltip.STEADY_TREND then
+        return ItemTooltip.TrendMark(true, "profit") .. L.Format("up %d%%", percent), "profit"
+    elseif trend <= -ItemTooltip.STEADY_TREND then
+        return ItemTooltip.TrendMark(false, "warn") .. L.Format("down %d%%", percent), "warn"
+    end
+    return L["steady"], nil
+end
+
+--- "about 5 days", "about 1 day".
+function ItemTooltip.SellsInWords(days)
+    if days <= 1 then return L["about 1 day"] end
+    return L.Format("about %d days", days)
+end
+
 --- Every line for an item, then the value lines taken out when Value on
 --- Tooltips is Off, or on Shift with Shift up (then `held` is set).
 function ItemTooltip:LinesFor(itemID, count, link)
@@ -512,6 +571,14 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
         rollEntry = ns.Prices.GetSuffixEntry and ns.Prices:GetSuffixEntry(itemID, roll) or {}
     end
 
+    -- Nothing of your own: the daily price list, when it is loaded and has
+    -- the item (Logic/DailyPrices.lua). Its lines say so.
+    local daily = ns.DailyPrices and ns.DailyPrices:Info(itemID)
+    local fromDaily = false
+    if (not value or value <= 0) and daily and daily.market then
+        value, fromDaily = daily.market, true
+    end
+
     -- A stored zero is a scan that saw no listings, not an item the market
     -- values at nothing.
     if not value or value <= 0 then
@@ -542,7 +609,9 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
 
     -- An old price is still the best anyone has, so it is shown -- with its
     -- age, which is the part that decides whether to trust it.
-    if rollEntry then
+    if fromDaily then
+        text = ItemTooltip.DailyTag(text, daily)
+    elseif rollEntry then
         local seen = tonumber(rollEntry.seen)
         local fresh = ns.Config and ns.Config:Get("staleAfterSeconds") or (48 * 3600)
         if seen and time() - seen > fresh then
@@ -564,7 +633,11 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     lines[#lines + 1] = ValueLine({ L["Auction value"], text })
 
     local lowest
-    if rollEntry then
+    if fromDaily then
+        if daily.cheapest then
+            lowest = { L["Lowest posting"], ItemTooltip.DailyTag(Util.FormatMoney(daily.cheapest, { short = true }), daily) }
+        end
+    elseif rollEntry then
         local min = tonumber(rollEntry.min)
         if min and min > 0 then
             lowest = { L["Lowest posting"], Util.FormatMoney(min, { short = true }) }
@@ -579,7 +652,22 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     end
     if lowest then lines[#lines + 1] = ValueLine(lowest) end
 
-    local trend = self:TrendLine(itemID)
+    -- Week and month averages: your own scans' week when they have one,
+    -- else the daily list's; the month always from the list, tagged when
+    -- your scans gave the week above it.
+    local week, ownWeek = self:OwnWeekAverage(itemID), false
+    if week then ownWeek = true else week = ns.DailyPrices and ns.DailyPrices.Week(daily) end
+    if week then
+        lines[#lines + 1] = ValueLine({ L["Week average"], Util.FormatMoney(week, { short = true }) })
+    end
+    local month = ns.DailyPrices and ns.DailyPrices.Month(daily)
+    if month then
+        local text = Util.FormatMoney(month, { short = true })
+        if ownWeek then text = ItemTooltip.DailyTag(text, daily) end
+        lines[#lines + 1] = ValueLine({ L["Month average"], text })
+    end
+
+    local trend = self:TrendLine(itemID) or self:DailyTrendLine(daily)
     if trend then
         if ItemTooltip.Shows("trend") then
             if ItemTooltip.OnShift("trend") then trend.shift = true end
@@ -710,6 +798,32 @@ function ItemTooltip:TrendLine(itemID)
 
     local label = days == 14 and L["Trend (14 days)"] or L["Trend (7 days)"]
     return { label, text, color = color }
+end
+
+--- Trend (30 Days) from the daily list: its week's average against its
+--- month's. nil when the list is old, has under 30 days, or the line is off.
+function ItemTooltip:DailyTrendLine(info)
+    if ns.Config and ns.Config:Get("tooltipTrend") == false then return nil end
+    local daily = ns.DailyPrices
+    if not (daily and info) then return nil end
+    local text, color = ItemTooltip.TrendWords(daily.Trend(info))
+    if not text then return nil end
+    return { L["Trend (30 days)"], text, color = color }
+end
+
+--- Your own scans' average market over the last 7 days, or nil when they
+--- scanned too few of those days (Prices:GetTrend says how far now sits
+--- from it).
+function ItemTooltip:OwnWeekAverage(itemID)
+    local prices = ns.Prices
+    if not (prices and type(prices.GetTrend) == "function" and type(prices.GetScanValue) == "function") then
+        return nil
+    end
+    local ok, trend = pcall(prices.GetTrend, prices, itemID, 7)
+    if not ok or type(trend) ~= "number" or trend <= -1 then return nil end
+    local market = prices:GetScanValue(itemID, "market")
+    if type(market) ~= "number" or market <= 0 then return nil end
+    return math.floor(market / (1 + trend) + 0.5)
 end
 
 --- The price the player set on the Prices tab, in gold so it stands out
@@ -999,14 +1113,29 @@ function ItemTooltip:AddDemandLines(lines, itemID)
 
     -- TSM's count when "TSM Sold a Day:" is ticked and TSM has one; else
     -- the player's own scans, as before.
+    -- The daily price list fills Sold a Day and Listed Now when nothing
+    -- above has them; Sold a Day only while the list is new.
+    local DP = ns.DailyPrices
+    local daily = DP and DP:Info(itemID)
+    local soldPerDay, listed
+
     local fromTSM = ns.TSMPrices and type(ns.TSMPrices.SoldPerDay) == "function"
         and ns.TSMPrices:SoldPerDay(itemID)
     if type(fromTSM) == "number" then
+        soldPerDay = fromTSM
         lines[#lines + 1] = { INDENT .. L["Sold a day"], L.Format("%s (from TSM)", AboutText(fromTSM)) }
     elseif prices and type(prices.GetUnitsSoldPerDay) == "function" then
         local ok, perDay = pcall(prices.GetUnitsSoldPerDay, prices, itemID)
         if ok and type(perDay) == "number" then
+            soldPerDay = perDay
             lines[#lines + 1] = { INDENT .. L["Sold a day"], L.Format("%s (from your scans)", AboutText(perDay)) }
+        end
+    end
+    if soldPerDay == nil and daily then
+        local perDay = DP.SoldPerDay(daily)
+        if type(perDay) == "number" then
+            soldPerDay = perDay
+            lines[#lines + 1] = { INDENT .. L["Sold a day"], ItemTooltip.DailyTag(AboutText(perDay), daily) }
         end
     end
 
@@ -1014,11 +1143,20 @@ function ItemTooltip:AddDemandLines(lines, itemID)
     if type(record) == "table" and type(record.quantity) == "number" and record.seen then
         local age = prices.GetAge and prices:GetAge(itemID)
         local count = tostring(record.quantity)
+        listed = record.quantity
         if age then
             lines[#lines + 1] = { INDENT .. L["Listed now"], L.Format("%s  (scanned %s)", count, Util.FormatAgeAgo(age)) }
         else
             lines[#lines + 1] = { INDENT .. L["Listed now"], count }
         end
+    elseif daily and type(daily.quantity) == "number" then
+        lines[#lines + 1] = { INDENT .. L["Listed now"], ItemTooltip.DailyTagAgo(tostring(daily.quantity), daily) }
+        if DP.Fresh(daily) then listed = daily.quantity end
+    end
+
+    local sellsIn = DP and DP.SellsIn(listed, soldPerDay)
+    if sellsIn then
+        lines[#lines + 1] = { INDENT .. L["Sells in"], ItemTooltip.SellsInWords(sellsIn) }
     end
 
     if prices and type(prices.GetDailySales) == "function" then
@@ -1364,6 +1502,10 @@ ItemTooltip.BLOCK_LABELS = {
     ["Demand"] = "Demand:",
     ["Sold a day"] = "Sold a Day:",
     ["Listed now"] = "Listed Now:",
+    ["Sells in"] = "Sells In:",
+    ["Week average"] = "Week Average:",
+    ["Month average"] = "Month Average:",
+    ["Trend (30 days)"] = "Trend (30 Days):",
     ["Last 7 days"] = "Last 7 Days:",
     ["You sold"] = "You Sold:",
     ["Disenchant value"] = "Disenchant Value:",

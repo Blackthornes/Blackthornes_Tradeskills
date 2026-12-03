@@ -123,6 +123,7 @@ Logic\RealmPrices.lua
 Logic\Contribute.lua
 Logic\TSMPrices.lua
 Logic\AuctionatorPrices.lua
+Logic\DailyPrices.lua
 Logic\Cooldowns.lua
 Logic\CharacterNotes.lua
 Logic\CraftRequests.lua

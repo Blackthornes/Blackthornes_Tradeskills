@@ -374,6 +374,13 @@ local function CreateRow(row)
     row.note = Theme.CreateLabel(row, "tiny", "muted")
     if row.note.SetJustifyH then row.note:SetJustifyH("LEFT") end
     row.note:Hide()
+
+    -- The price trend and how long what's listed takes to sell, on a line
+    -- of its own under the price (PostPanel.OutlookText).
+    row.outlook = Theme.CreateLabel(row, "tiny", "muted")
+    if row.outlook.SetJustifyH then row.outlook:SetJustifyH("LEFT") end
+    pcall(row.outlook.SetWordWrap, row.outlook, false)
+    row.outlook:Hide()
 end
 
 --- What one of this item is worth disenchanted, for an enchanter.
@@ -560,6 +567,69 @@ local function LayState(row, line, state, need)
     return nil
 end
 
+--- The Sell row's last line (the owner said build it 2026-12-03): "Price up
+--- 11% this week." in profit green, "Price down 18% this week." in warn,
+--- "Price steady." under 10%, then "Sells in about 5 days." Your own scans
+--- first, the daily price list for what they lack (DailyPrices:Outlook).
+--- nil when nothing is known, and the row keeps its height.
+function PostPanel.OutlookText(itemID)
+    local daily = ns.DailyPrices
+    if not (daily and daily.Outlook and itemID) then return nil end
+    local trend, sellsIn = daily:Outlook(itemID)
+    local parts = {}
+    if type(trend) == "number" then
+        local steady = daily.STEADY or 0.10
+        local percent = math.floor(math.abs(trend) * 100 + 0.5)
+        local tip = ns.ItemTooltip
+        if trend >= steady then
+            local mark = tip and tip.TrendMark and tip.TrendMark(true, "profit") or ""
+            parts[#parts + 1] = ("|c%s%s%s|r"):format(ns.COLORS.profit, mark, L.Format("Price up %d%% this week.", percent))
+        elseif trend <= -steady then
+            local mark = tip and tip.TrendMark and tip.TrendMark(false, "warn") or ""
+            parts[#parts + 1] = ("|c%s%s%s|r"):format(ns.COLORS.warn, mark, L.Format("Price down %d%% this week.", percent))
+        else
+            parts[#parts + 1] = L["Price steady."]
+        end
+    end
+    if sellsIn then
+        parts[#parts + 1] = sellsIn <= 1 and L["Sells in about 1 day."] or L.Format("Sells in about %d days.", sellsIn)
+    end
+    if #parts == 0 then return nil end
+    return table.concat(parts, "   ")
+end
+
+local OUTLOOK_LINE = 11
+
+--- Put the outlook line under the price line (and under a tall note), and
+--- grow the row to hold it. `need` as for PlaceDetail.
+local function LayOutlook(row, line, need)
+    local label = rawget(row, "outlook")
+    if not label then return end
+    local text = PostPanel.OutlookText(line.itemID)
+    if not text then
+        label:Hide()
+        return
+    end
+    local inset = rawget(row, "textInset") or TEXT_INSET
+    local top = need and (4 + need + 2) or 18
+    local y = top + 13
+    local note = rawget(row, "note")
+    if rawget(row, "noteTall") and note then
+        local ok, height = pcall(note.GetHeight, note)
+        y = top + 15 + ((ok and type(height) == "number") and height or NOTE_LINE) + 1
+    end
+    label:SetText(text)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -y)
+    label:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, -y)
+    label:Show()
+    local okText, shown = pcall(row.name.GetText, row.name)
+    row.name.rowNeed = y + OUTLOOK_LINE
+    row.name.rowNeedText = okText and shown or line.label
+end
+
+PostPanel._LayOutlook = LayOutlook
+
 --- The row's tag: its list's name, or "Own price", and what each means.
 local function ListTag(line)
     if not line.listName then return nil end
@@ -644,6 +714,7 @@ function UpdateRow(row, line)
     -- After the name's own need is set: a tall note adds to it.
     local aside = LayState(row, line, state, need)
     if aside then PlaceDetail(row, need, aside) end
+    LayOutlook(row, line, need)
     Theme.SetItemIcon(row.icon, line.itemID)
 
     local maxQuantity = line.maxQuantity or line.count or 1
