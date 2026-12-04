@@ -6,7 +6,10 @@
 -- queue needs and the addon held it back, so the button looked broken:
 --
 --   1. "AH for Vendor Items:" on and the auction house cheaper: the button
---      was gone. Now it stays, greyed, and its hover says why.
+--      was gone. Now it stays and buys the material here when clicked,
+--      never greyed (the owner, 2026-12-04), and its hover says the
+--      auction house is cheaper. A material this vendor is the place for
+--      is offered first, by itself.
 --   2. A vendor selling nothing the queue needs still hides it with Butler.
 --   3. A vendor's list that had not come in 0.2 s after it opened was read
 --      empty and never again, so the button was gone for the visit. Now it
@@ -92,15 +95,33 @@ do
     game:Leave()
 
     game:Do(function() ns.Config:Set("vendorItemsOnAuction", true) end)
+    local bought = {}
+    game.env.BuyMerchantItem = function(index, count) bought[#bought + 1] = { index, count } end
     game:Visit(1)
-    local lines, _, cheaper = ns.Vendor:GetNeeded()
-    check("with AH for Vendor Items on, nothing is bought here", #lines, 0)
-    check("one material left for the auction house", cheaper, 1)
+    local lines, total, cheaper = ns.Vendor:GetNeeded()
+    check("with AH for Vendor Items on, it is cheaper at the auction house", cheaper, 1)
+    check("and is still offered here", #lines, 1)
+    check("marked as cheaper there", lines[1] and lines[1].cheaperAtAuction, true)
+    check("at the vendor's price for three", total, 1800)
     check("the button stays", game:Shown(), true)
-    check("reading Nothing needed here", game:Words(), "Nothing needed here")
-    check("it cannot be clicked", ns.UI.merchantButton.disabled, true)
-    check("and its hover says why", ns.UI.merchantButton.tooltipText,
-        "1 material is cheaper at the auction house.")
+    check("reading Buy Materials", game:Words(), "Buy Materials")
+    check("it can be clicked", ns.UI.merchantButton.disabled == true, false)
+    local hover = tostring(ns.UI.merchantButton.tooltipText)
+    check("its hover says the auction house is cheaper",
+        hover:find("1 material is cheaper at the auction house.", 1, true) ~= nil, true)
+    game:Do(function() ns.UI.merchantButton:GetScript("OnClick")(ns.UI.merchantButton) end)
+    game:Frames(10, 0.05)
+    check("a click buys it here", bought[1] and bought[1][1], 1)
+    game:Leave()
+
+    -- A second material this vendor is the place for: only that is offered.
+    game.shop = { { THREAD, 600 }, { 1051, 100 } }
+    game:Do(function() ns.Queue:Add(50051, 2) end)
+    game:Visit(1)
+    lines, total, cheaper = ns.Vendor:GetNeeded()
+    check("with a material this vendor is the place for, one is offered", #lines, 1)
+    check("that one", lines[1] and lines[1].itemID, 1051)
+    check("the other still counted as cheaper at the auction house", cheaper, 1)
     game:Leave()
     check("gone once the vendor shuts", game:Shown(), false)
     check("no error on the way", #game.errors, 0)
