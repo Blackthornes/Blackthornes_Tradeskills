@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.59.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** A craft you never scanned shows no profit in the craft list and the queue.
+- **Fix.** The queue drops the last craft when the items land in your bags in two parts.
+
 ## 1.59.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

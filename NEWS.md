@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.59.1
+
+Fixes and changes:
+- A craft you never scanned shows no profit in the craft list and the queue.
+- The queue drops the last craft when the items land in your bags in two parts.
+
 ## 1.59.0
 
 - Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.
