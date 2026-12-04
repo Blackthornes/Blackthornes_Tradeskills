@@ -197,24 +197,47 @@ function BuyQuantity:WantFor(itemID)
     end
 end
 
---- How many of the item the queue is still short of right now.
+--- How many of the item the Buy tab is still short of right now: the
+--- queue's line, plus the crates in the bags when the Buy tab lists them.
 --
 -- Asked again at the moment of filling, because the player may have bought
 -- some since the search: buying 12 of 20 and picking the item again should
 -- say 8. The number the list had at the search stands in if the item has
 -- dropped off the list or the list cannot be read.
+--
+-- Search all counts the crates' share too (PostPanel.SearchableIDs). Asking
+-- the queue alone filled 1 for Wool Cloth and Medium Leather that only a
+-- crate was short of (2026-12-04).
 function BuyQuantity:StillNeeded(itemID, fallback)
     local queue = ns.Queue
-    if queue and type(queue.GetShoppingList) == "function" then
-        local ok, lines = pcall(queue.GetShoppingList, queue)
-        if ok and type(lines) == "table" then
-            for _, line in ipairs(lines) do
-                if type(line) == "table" and line.itemID == itemID then
-                    return math.max(0, math.floor(tonumber(line.shortfall) or 0))
-                end
+    if not (queue and type(queue.GetShoppingList) == "function") then return fallback end
+    local ok, lines = pcall(queue.GetShoppingList, queue)
+    if not ok or type(lines) ~= "table" then return fallback end
+
+    local found, total = false, 0
+    for _, line in ipairs(lines) do
+        if type(line) == "table" and line.itemID == itemID then
+            found = true
+            total = total + math.max(0, math.floor(tonumber(line.shortfall) or 0))
+            break
+        end
+    end
+
+    local panel, favor = ns.PostPanel, ns.MerchantsFavor
+    if panel and type(panel.ShowsCrates) == "function" and panel.ShowsCrates()
+        and favor and type(favor.CrateShoppingLines) == "function" then
+        local got, crateLines = pcall(favor.CrateShoppingLines, favor, lines)
+        for _, line in ipairs(got and type(crateLines) == "table" and crateLines or {}) do
+            -- Only what Search all looked for: not a crate's vendor bundle.
+            if type(line) == "table" and line.itemID == itemID
+                and (not line.fromVendor or line.vendorLimited == true) then
+                found = true
+                total = total + math.max(0, math.floor(tonumber(line.shortfall) or 0))
             end
         end
     end
+
+    if found then return total end
     return fallback
 end
 
