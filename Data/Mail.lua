@@ -763,6 +763,13 @@ local function Describe(mail, kind, itemName, invoice)
             end
         end
 
+        -- Its deposit stays with the auction house. About what it was, from
+        -- the deposit remembered for the item; the Sales tab takes it off.
+        if (kind == "expired" or kind == "removed") and entry.itemID
+            and ns.Profit and ns.Profit.DepositForListing then
+            entry.lostDeposit = ns.Profit.DepositForListing(entry.itemID, math.max(1, entry.quantity or 1))
+        end
+
         -- When it was sent back, which is when the auction ended. The inbox
         -- can be read long after, and Data/Auctions.lua needs to know whether
         -- the stack was still listed when your auctions were last read.
@@ -1515,6 +1522,9 @@ function Mail:GetItems(from, to)
                 -- many sales went into it: `costed` from a real craft cost,
                 -- `guessed` from today's materials, `uncosted` neither.
                 profit = 0, costed = 0, guessed = 0, uncosted = 0,
+                -- Deposits kept by the auction house on listings that came
+                -- back, taken off `profit`.
+                lostDeposits = 0,
             }
 
             byKey[key] = bucket
@@ -1576,6 +1586,13 @@ function Mail:GetItems(from, to)
 
         else
             bucket.expired = bucket.expired + 1
+        end
+
+        if bucket and (entry.kind == "expired" or entry.kind == "removed")
+            and not (not windowed and self:IsRolledUp(entry)) then
+            local lost = ns.Profit and ns.Profit.LostDepositOf and ns.Profit.LostDepositOf(entry) or 0
+            bucket.lostDeposits = bucket.lostDeposits + lost
+            bucket.profit = bucket.profit - lost
         end
 
         if bucket and entry.t and (not bucket.lastAt or entry.t > bucket.lastAt) then

@@ -5677,3 +5677,27 @@ of globals, a made-up save (`Full.Save`), time counted instead of measured
 (`game:Cost`, `game:Frames`, `game:Worst`). `tools/test_smoothplay.lua`
 walks the steps above in it. New frames start shown there, as in the game:
 a list's `IsVisible` follows its parents.
+
+## Lost deposits on the Sales tab (2026-12-04)
+
+A player asked, the owner said build it: an expired or cancelled listing
+keeps its deposit, and the Sales tab showed no loss for it. Now:
+
+- When the mail is read, `Data/Mail.lua` (Describe) saves `lostDeposit`
+  on the expired or cancelled entry, from `Profit.DepositForListing`
+  (the deposit remembered in `ns.db.deposits`, any listing length). Saved
+  once, so a later deposit can't change it. None seen yet: none saved.
+  Never rename `lostDeposit`; it rides the account link too.
+- `Profit.LostDepositOf(entry)` is what every view counts: 0 for a sale,
+  an old entry, or with Ignore Deposit ticked.
+- Recent, all shows it in red in the money column. By item: the row line
+  says "deposits lost X", the card has "Lost deposits", and `profit` takes
+  it off (`bucket.lostDeposits`).
+- Profit by method: `MethodProfit:Summary` puts it under the method a sale
+  of the item then would have (`AddLost`), so an item that never sold shows
+  as a loss; groups and items carry `lost`, and `total.lost` (counted
+  methods only) comes off `total.profit`. Entries leaving the ledger keep
+  it in `methodLog[realm].lost` (never rename).
+- Gold in and out is unchanged: it counts the deposit when you post. The
+  two views are never added together.
+- Tested in `tools/test_lostdeposits.lua` and `tools/test_sales.lua`.

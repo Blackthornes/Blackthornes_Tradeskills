@@ -939,6 +939,31 @@ function Profit.LostDepositEach(itemID)
     return math.max(each, LeastDeposit() / size)
 end
 
+--- About what a listing of `quantity` paid to go up, for one that came back
+--- (expired or cancelled): the deposit remembered for the item, at any
+--- listing length. nil when none was ever seen. Saved on the ledger entry
+--- when its mail is read, so a later deposit can't change it (a player
+--- asked, the owner said build it, 2026-12-04).
+function Profit.DepositForListing(itemID, quantity)
+    local posting = ns.Posting
+    if not (itemID and posting and posting.DepositFromRecord and ns.db and ns.db.deposits) then
+        return nil
+    end
+    local ok, deposit = pcall(posting.DepositFromRecord, ns.db.deposits[itemID], quantity)
+    if ok and type(deposit) == "number" and deposit > 0 then return math.floor(deposit) end
+    return nil
+end
+
+--- The deposit an expired or cancelled ledger entry lost, as the Sales tab
+--- counts it: 0 for a sale, an entry from before this was saved, or with
+--- Ignore Deposit ticked.
+function Profit.LostDepositOf(entry)
+    if type(entry) ~= "table" or (entry.kind ~= "expired" and entry.kind ~= "removed") then return 0 end
+    if ns.Config and ns.Config:Get("ignoreDeposit") == true then return 0 end
+    local lost = tonumber(entry.lostDeposit)
+    return (lost and lost > 0) and lost or 0
+end
+
 --- How many deposits a sale is expected to lose.
 --
 -- The auction house hands the deposit back with the money when an item

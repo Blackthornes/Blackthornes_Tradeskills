@@ -87,7 +87,8 @@ MethodProfit.BUY_LIFE = 60 * DAY
 --------------------------------------------------------------------------------
 
 --- This realm's record: { events = {...}, buys = { [itemID] = {...} },
---- sold = {...} }. `sold` holds auction sales that left the mail ledger.
+--- sold = {...}, lost = {...} }. `sold` holds auction sales that left the
+--- mail ledger, `lost` the deposits of listings that came back (never rename).
 function MethodProfit:GetLog()
     if not ns.db then return { events = {}, buys = {} } end
 
@@ -102,6 +103,7 @@ function MethodProfit:GetLog()
     if type(log.events) ~= "table" then log.events = {} end
     if type(log.buys) ~= "table" then log.buys = {} end
     if type(log.sold) ~= "table" then log.sold = {} end
+    if type(log.lost) ~= "table" then log.lost = {} end
 
     return log
 end
@@ -245,9 +247,22 @@ end
 --- An auction sale leaving the mail ledger, kept small so Profit by method
 --- still counts it in the longer periods. Returns and the like are let go.
 function MethodProfit:KeepOlderSale(entry)
-    if type(entry) ~= "table" or entry.kind ~= "sold" then return end
+    if type(entry) ~= "table" then return end
     local t = tonumber(entry.t)
     if not t then return end
+
+    -- A listing that came back keeps only its lost deposit.
+    if (entry.kind == "expired" or entry.kind == "removed") and (tonumber(entry.lostDeposit) or 0) > 0 then
+        local lost = self:GetLog().lost
+        lost[#lost + 1] = {
+            t = t, k = entry.kind, id = entry.itemID, n = tonumber(entry.quantity),
+            d = math.floor(tonumber(entry.lostDeposit)), w = entry.who,
+        }
+        while #lost > self.MAX_OLDER_SALES do table.remove(lost, 1) end
+        self.version = (self.version or 0) + 1
+        return
+    end
+    if entry.kind ~= "sold" then return end
 
     local sold = self:GetLog().sold
     sold[#sold + 1] = {
@@ -261,6 +276,11 @@ function MethodProfit:KeepOlderSale(entry)
 end
 
 --- A kept sale as the ledger entry it was, for Summary and Sellers.
+local function OlderLost(kept)
+    return { kind = kept.k == "removed" and "removed" or "expired", t = kept.t, itemID = kept.id,
+        quantity = kept.n, lostDeposit = kept.d, who = kept.w }
+end
+
 local function OlderEntry(sale)
     return {
         kind = "sold", t = sale.t, itemID = sale.id, name = sale.nm, quantity = sale.n,
@@ -272,7 +292,7 @@ end
 function MethodProfit:Prune()
     local log = self:GetLog()
     local oldest = Now() - self.KEEP
-    for _, list in ipairs({ log.events, log.sold }) do
+    for _, list in ipairs({ log.events, log.sold, log.lost }) do
         for i = #list, 1, -1 do
             local event = list[i]
             if type(event) ~= "table" or (tonumber(event.t) or 0) < oldest then
@@ -358,7 +378,7 @@ function MethodProfit.Range(period, fromKey, toKey, now)
 end
 
 local function NewGroup()
-    return { n = 0, income = 0, cost = 0, unknown = 0, items = {} }
+    return { n = 0, income = 0, cost = 0, unknown = 0, lost = 0, items = {} }
 end
 
 -- A sale with no item ID (the mail named something the client could not
@@ -373,7 +393,7 @@ local function Add(group, itemID, units, income, cost, name)
     local key = itemID or (type(name) == "string" and name ~= "" and ("name:" .. name)) or 0
     local item = group.items[key]
     if not item then
-        item = { itemID = itemID, n = 0, income = 0, cost = 0, unknown = 0 }
+        item = { itemID = itemID, n = 0, income = 0, cost = 0, unknown = 0, lost = 0 }
         if not itemID and type(name) == "string" and name ~= "" then item.name = name end
         group.items[key] = item
     end
@@ -381,6 +401,19 @@ local function Add(group, itemID, units, income, cost, name)
     item.income = item.income + income
     item.cost = item.cost + (cost or 0)
     if not cost then item.unknown = item.unknown + units end
+    return item
+end
+
+-- A deposit lost on a listing that came back, under the item it was for.
+local function AddLost(group, itemID, lost)
+    group.lost = group.lost + lost
+    local key = itemID or 0
+    local item = group.items[key]
+    if not item then
+        item = { itemID = itemID, n = 0, income = 0, cost = 0, unknown = 0, lost = 0 }
+        group.items[key] = item
+    end
+    item.lost = item.lost + lost
     return item
 end
 
@@ -425,9 +458,10 @@ local function SplitByProfession(group)
         sub.income = sub.income + item.income
         sub.cost = sub.cost + item.cost
         sub.unknown = sub.unknown + item.unknown
+        sub.lost = sub.lost + (item.lost or 0)
         sub.list[#sub.list + 1] = item
     end
-    for _, sub in ipairs(list) do sub.profit = sub.income - sub.cost end
+    for _, sub in ipairs(list) do sub.profit = sub.income - sub.cost - sub.lost end
     table.sort(list, function(a, b)
         local aOther, bOther = a.key == MethodProfit.OTHER_CRAFTS, b.key == MethodProfit.OTHER_CRAFTS
         if aOther ~= bOther then return bOther end
@@ -442,7 +476,7 @@ end
 --   auction sales. Vendor sales and disenchants have no character, so they
 --   are left out while one is picked.
 -- @return { methods = { [key] = group }, total = group }, where a group is
---   { n, income, cost, unknown, profit, uncounted, list = { item, ... } } and
+--   { n, income, cost, unknown, lost, profit, uncounted, list = { item, ... } } and
 --   each item the same for one item, best profit first. A group with
 --   `uncounted` (Other sales) is left out of the total's profit; the total
 --   carries `uncounted` (what those brought in) and `uncountedN`. Crafted
@@ -489,12 +523,36 @@ function MethodProfit:Summary(from, to, opts)
                     and ns.CraftedCost.ProfessionOf then
                     item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
                 end
+            elseif (entry.kind == "expired" or entry.kind == "removed") and t >= from and t < to
+                and SoldBy(entry, who) then
+                -- A listing that came back lost its deposit. It goes under
+                -- the method a sale of it then would have.
+                local lost = ns.Profit and ns.Profit.LostDepositOf and ns.Profit.LostDepositOf(entry) or 0
+                local itemID = entry.itemID or names[entry.name]
+                if lost > 0 and itemID then
+                    local key = "other"
+                    if ns.CraftedCost and ns.CraftedCost.SaleCost then
+                        local cost, source = ns.CraftedCost:SaleCost(entry, itemID, costs)
+                        if cost then key = source == "bought" and "flipped" or "crafted" end
+                    end
+                    if key == "other" and self:Farmed(itemID, farmed) then key = "farmed" end
+                    local item = AddLost(methods[key], itemID, lost)
+                    if key == "crafted" and item.profession == nil and ns.CraftedCost
+                        and ns.CraftedCost.ProfessionOf then
+                        item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
+                    end
+                end
             end
         end
         -- What left the ledger first, then what is still in it.
         for _, sale in ipairs(self:GetLog().sold) do
             if type(sale) == "table" and (tonumber(sale.t) or 0) >= from then
                 CountSale(OlderEntry(sale))
+            end
+        end
+        for _, kept in ipairs(self:GetLog().lost) do
+            if type(kept) == "table" and (tonumber(kept.t) or 0) >= from then
+                CountSale(OlderLost(kept))
             end
         end
         for _, entry in ipairs(entries) do CountSale(entry) end
@@ -517,12 +575,12 @@ function MethodProfit:Summary(from, to, opts)
     total.uncounted, total.uncountedN = 0, 0
     for _, method in ipairs(self.METHODS) do
         local group = methods[method.key]
-        group.profit = group.income - group.cost
+        group.profit = group.income - group.cost - group.lost
         group.uncounted = method.uncounted or nil
 
         group.list = {}
         for _, item in pairs(group.items) do
-            item.profit = item.income - item.cost
+            item.profit = item.income - item.cost - (item.lost or 0)
             if item.profession == false then item.profession = nil end
             group.list[#group.list + 1] = item
         end
@@ -536,10 +594,12 @@ function MethodProfit:Summary(from, to, opts)
             total.uncountedN = total.uncountedN + group.n
         else
             total.unknown = total.unknown + group.unknown
+            total.lost = total.lost + group.lost
         end
     end
-    -- Taken in is everything; Profit leaves out what had no known cost.
-    total.profit = total.income - total.uncounted - total.cost
+    -- Taken in is everything; Profit leaves out what had no known cost,
+    -- and takes off the deposits lost on listings that came back.
+    total.profit = total.income - total.uncounted - total.cost - total.lost
 
     SplitByProfession(methods.crafted)
 

@@ -384,8 +384,15 @@ local function UpdateEventRow(row, entry)
     else
         -- Nothing was earned, so the column stays empty rather than saying
         -- zero: a zero here would read as a sale that paid nothing, which is
-        -- exactly the bug the ledger already had once.
-        row.amount:SetText("")
+        -- exactly the bug the ledger already had once. The deposit it lost
+        -- shows there instead, when known.
+        local lost = ns.Profit and ns.Profit.LostDepositOf and ns.Profit.LostDepositOf(entry) or 0
+        if lost > 0 then
+            row.amount:SetText(SignedMoney(-lost))
+            row.amount:SetTextColor(Theme.Unpack("loss"))
+        else
+            row.amount:SetText("")
+        end
 
         local quantity = entry.quantity or 1
         local what = entry.kind == "removed" and L["you cancelled it"] or L["expired, nobody bought it"]
@@ -419,6 +426,11 @@ local function UpdateItemRow(row, item)
 
     if item.cancelled > 0 then
         parts[#parts + 1] = L.Format("%d cancelled", item.cancelled)
+    end
+
+    if (item.lostDeposits or 0) > 0 then
+        parts[#parts + 1] = L.Format("deposits lost %s",
+            Util.FormatMoney(item.lostDeposits, { short = true, noColor = true }))
     end
 
     if item.costed + item.guessed > 0 then
@@ -560,12 +572,17 @@ end
 
 --- What a group of sales made, for the line under a name.
 local function MethodDetail(group, unit)
-    local parts = {
-        L.Format(unit, group.n),
-        L.Format("in %s", Util.FormatMoney(group.income, { short = true, noColor = true })),
-    }
+    local parts = {}
+    -- Listings that came back and never sold leave only their lost deposit.
+    if group.n > 0 or (group.lost or 0) == 0 then
+        parts[#parts + 1] = L.Format(unit, group.n)
+        parts[#parts + 1] = L.Format("in %s", Util.FormatMoney(group.income, { short = true, noColor = true }))
+    end
     if group.cost > 0 then
         parts[#parts + 1] = L.Format("cost %s", Util.FormatMoney(group.cost, { short = true, noColor = true }))
+    end
+    if (group.lost or 0) > 0 then
+        parts[#parts + 1] = L.Format("deposits lost %s", Util.FormatMoney(group.lost, { short = true, noColor = true }))
     end
     if group.unknown > 0 then
         parts[#parts + 1] = group.unknown == group.n and L["cost not known"]
@@ -875,6 +892,10 @@ local function UpdateDetail(item, totals)
                 item.sellThrough >= 0.5 and "profit" or "loss")
         end
 
+        if (item.lostDeposits or 0) > 0 then
+            Add(L["Lost deposits"], Util.FormatMoney(item.lostDeposits), "loss")
+        end
+
         if item.sold > 0 then
             Add(L["Taken in"], Util.FormatMoney(item.net), "profit")
             Add(L["Average per sale"], Util.FormatMoney(item.net / item.sold))
@@ -923,6 +944,10 @@ local function UpdateDetail(item, totals)
                 totals.sellThrough >= 0.5 and "profit" or "loss")
         end
 
+        if totals.lostDeposits > 0 then
+            Add(L["Lost deposits"], Util.FormatMoney(totals.lostDeposits), "loss")
+        end
+
         if totals.sold > 0 then
             Add(L["Taken in"], Util.FormatMoney(totals.net), "profit")
             Add(L["Average per sale"], Util.FormatMoney(totals.net / totals.sold))
@@ -958,10 +983,11 @@ local function Totals(items)
     local totals = {
         sold = 0, soldUnits = 0, expired = 0, cancelled = 0,
         net = 0, cut = 0, estimated = 0, items = 0, restored = false,
-        profit = 0, costed = 0, guessed = 0, uncosted = 0,
+        profit = 0, costed = 0, guessed = 0, uncosted = 0, lostDeposits = 0,
     }
 
     for _, item in ipairs(items) do
+        totals.lostDeposits = totals.lostDeposits + (item.lostDeposits or 0)
         totals.sold = totals.sold + item.sold
         totals.soldUnits = totals.soldUnits + item.soldUnits
         totals.expired = totals.expired + item.expired
@@ -1232,7 +1258,7 @@ local function RefreshMethods()
     end
     for _, method in ipairs(ns.MethodProfit.METHODS) do
         local group = summary.methods[method.key]
-        if group.n > 0 then
+        if group.n > 0 or (group.lost or 0) > 0 then
             data[#data + 1] = { methodRow = true, method = method, group = group, folded = folded[method.key] }
             if folded[method.key] then
                 -- folded: nothing under it
@@ -1262,7 +1288,7 @@ local function RefreshMethods()
     local lines = {}
     for _, method in ipairs(ns.MethodProfit.METHODS) do
         local group = summary.methods[method.key]
-        if group.n > 0 then
+        if group.n > 0 or (group.lost or 0) > 0 then
             if group.uncounted then
                 lines[#lines + 1] = { method.text, L["Not Counted"], "muted" }
             else
@@ -1274,6 +1300,9 @@ local function RefreshMethods()
     lines[#lines + 1] = { L["Profit"], SignedMoney(total.profit), total.profit < 0 and "loss" or "profit" }
     lines[#lines + 1] = { L["Taken in"], Util.FormatMoney(total.income), "profit" }
     lines[#lines + 1] = { L["Cost"], Util.FormatMoney(total.cost), total.cost > 0 and "loss" or "muted" }
+    if (total.lost or 0) > 0 then
+        lines[#lines + 1] = { L["Lost deposits"], Util.FormatMoney(total.lost), "loss" }
+    end
     if (total.uncounted or 0) > 0 then
         lines[#lines + 1] = { L["Sold, no cost known"], Util.FormatMoney(total.uncounted), "muted" }
     end
