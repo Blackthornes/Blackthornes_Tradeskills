@@ -151,11 +151,14 @@ function PostConfirm:Close()
 end
 
 --- List It. Runs inside the button's click, as posting needs.
+-- List It lists first and closes after, as the price editor's List does:
+-- the listing must reach the game before anything else in the click.
+-- A newer question the listing asked keeps the window open.
 function PostConfirm:Accept()
     local ask = self.ask
     self.ask = nil
-    if self.window then self.window:Hide() end
     if ask and type(ask.accept) == "function" then ask.accept(ask.data) end
+    if self.window and not self.ask then self.window:Hide() end
 end
 
 function PostConfirm:Skip()

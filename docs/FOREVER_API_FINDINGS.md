@@ -212,6 +212,16 @@ that basis. They have since been restored.
 The realm's auction house was independently found to be broken (see below),
 which may account for every posting failure observed. Retest once it recovers.
 
+## List first in the click (2026-12-04)
+
+A player's List in the price editor was refused every time with
+ADDON_ACTION_BLOCKED from `C_AuctionHouse.PostItem`, after the click had
+let go of the typed box (which saved and drew the lists again) and closed
+the window. The Sell row's List button sends the same `PostItem` straight
+from its click. Which of those steps spends the click is not known; the
+editor and List It now send the listing first and tidy up after
+(`tools/test_priceeditorlist.lua`). Not yet seen in game.
+
 ## A listing can need a second call (found 2026-11-29)
 
 `C_AuctionHouse.PostItem` and `PostCommodity` return `needsConfirmation`
