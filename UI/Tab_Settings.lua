@@ -147,7 +147,7 @@ end
 local TOOLTIP_LINES = {
     "tooltipValue", "tooltipSalesShift", "tooltipTrend", "recipeTooltips",
     "enchantTooltips", "disenchantTooltips", "crateTooltips", "boughtTooltips",
-    "usedInTooltips",
+    "usedInTooltips", "worthMoreTooltips",
 }
 
 --- "All Lines:" shows the choice every line shares, or Mixed while they
@@ -1887,6 +1887,12 @@ local function Build(outer)
 
     widgets.usedInTooltips = ShiftDropdown(usedInTipRow, "usedin", "tooltipUsedIn")
 
+    -- A Discord ask (2026-12-04): the Sell list's "Worth more as" line.
+    local worthMoreTipRow = CreateRow(pages.tooltips, 1, L["Worth More As on Tooltips:"],
+        L["On a material, shows a craft you know that is worth more than selling it."])
+
+    widgets.worthMoreTooltips = ShiftDropdown(worthMoreTipRow, "worthmore", "tooltipWorthMore")
+
     CreateSection(pages.tooltips, 2, L["IN THE PROFESSION WINDOW"])
     local professionValueRow = CreateRow(pages.tooltips, 2, L["Value in Profession Window:"],
         L["Shows what each recipe sells for beside its name."])
@@ -3582,6 +3588,7 @@ local function Refresh()
     ShowShiftMode(widgets.crateTooltips)
     ShowShiftMode(widgets.boughtTooltips)
     ShowShiftMode(widgets.usedInTooltips)
+    ShowShiftMode(widgets.worthMoreTooltips)
     ShowAllLinesMode()
     for place, dropdown in pairs(widgets.windowAt) do
         dropdown:SetValue(UI.WindowAt(place))

@@ -5701,3 +5701,17 @@ keeps its deposit, and the Sales tab showed no loss for it. Now:
 - Gold in and out is unchanged: it counts the deposit when you post. The
   two views are never added together.
 - Tested in `tools/test_lostdeposits.lua` and `tools/test_sales.lua`.
+
+## Worth More As on tooltips (2026-12-04)
+
+A Discord ask, built from a mockup the owner approved. The Sell list's
+"Worth more as" line on any item tooltip: `ItemTooltip:AddWorthMoreLine`
+asks `SisterKeeps:BetterCraft(itemID, WORTH_MORE_CARRIED, auctionValue)`,
+the same check `CraftReason` uses (Butler:CraftFor, a recipe the character
+playing knows, beats the listing after the cut). The tooltip does not need
+Craft First; the Sell list still does. Only on priced items, last of
+Tradeskills' lines. Off / Shift / Always on the Tooltips page ("Worth More
+As on Tooltips:"), TooltipShift key `worthmore`; saved as
+`tooltipWorthMore` (default false) and `tooltipWorthMoreShift`, never
+rename. Weighed with a fixed 1000 carried so Butler's kept answer serves
+every stack. Tested in `tools/test_worthmoretooltip.lua`.

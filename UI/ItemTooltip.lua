@@ -115,11 +115,13 @@ ItemTooltip.SHIFT_SETTINGS = {
     crate   = "tooltipCrateShift",
     bought  = "tooltipBoughtShift",
     usedin  = "tooltipUsedInShift",
+    worthmore = "tooltipWorthMoreShift",
 }
 
 local TooltipShift = ns.TooltipShift
 if TooltipShift then
-    TooltipShift.KEYS = { "value", "sales", "trend", "recipe", "enchant", "crate", "disenchant", "bought", "usedin" }
+    TooltipShift.KEYS = { "value", "sales", "trend", "recipe", "enchant", "crate", "disenchant", "bought", "usedin",
+        "worthmore" }
 
     function TooltipShift.Read(key)
         local name = ItemTooltip.SHIFT_SETTINGS[key]
@@ -697,8 +699,35 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     self:AddRecipeLines(lines, itemID)
     self:AddSealedLines(lines, itemID)
     self:AddCrateLines(lines, itemID)
+    self:AddWorthMoreLine(lines, itemID, value)
 
     return lines
+end
+
+-- What a craft is weighed with on the tooltip: enough for any recipe, so
+-- one answer serves every stack size and Butler's kept answer is reused.
+ItemTooltip.WORTH_MORE_CARRIED = 1000
+
+--- "Worth More As:" the craft a recipe you know makes this worth more in,
+--- than selling it at `value` (a Discord ask, 2026-12-04): the Sell list's
+--- "Worth more as" line (SisterKeeps:BetterCraft), on any tooltip. Off
+--- until the player picks Shift or Always. Nothing when no craft is worth
+--- more.
+function ItemTooltip:AddWorthMoreLine(lines, itemID, value)
+    if not (ns.Config and ns.Config:Get("tooltipWorthMore") == true) then return end
+    local keeps = ns.SisterKeeps
+    if not (keeps and keeps.BetterCraft) then return end
+    local ok, name, copper = pcall(keeps.BetterCraft, keeps, itemID, ItemTooltip.WORTH_MORE_CARRIED, value)
+    if not ok or type(name) ~= "string" or type(copper) ~= "number" then return end
+    if not ItemTooltip.Shows("worthmore") then
+        lines.held = true
+        return
+    end
+    lines[#lines + 1] = {
+        L["Worth more as"],
+        L.Format("%s, %s each", name, Util.FormatMoney(copper, { short = true })),
+        shift = ItemTooltip.OnShift("worthmore") or nil,
+    }
 end
 
 --- What a sealed writ has opened into, once the player has opened one
@@ -1517,6 +1546,7 @@ ItemTooltip.BLOCK_LABELS = {
     ["Bought for"] = "Bought For:",
     ["Average paid"] = "Average Paid:",
     ["Used in"] = "Used In:",
+    ["Worth more as"] = "Worth More As:",
     ["For example"] = "For Example:",
     ["On your wishlist"] = "On Your Wishlist:",
     ["Writ inside worth about"] = "Writ Inside Worth:",
