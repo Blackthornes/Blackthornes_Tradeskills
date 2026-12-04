@@ -34,7 +34,7 @@ check("nothing pending: Buy, clickable", text == "Buy" and can)
 View:RowBuy(finds[1])
 check("a click asks for that row right away", log[1] == "buy" and snipe.pending.find == finds[1])
 text, can = View.RowBuyState(finds[1])
-check("while it asks: Checking..., not clickable", text == "Checking..." and not can)
+check("while it asks: Checking..., not clickable", text == "Checking" and not can)
 text, can = View.RowBuyState(finds[2])
 check("another row waits while one is asked for by hand", text == "Buy" and not can)
 log = {}
@@ -75,7 +75,7 @@ check("and a click there does nothing", #log == 0)
 log = {}
 snipe.pending = { find = finds[1], phase = "listing", auto = true }
 text, can = View.RowBuyState(finds[1])
-check("its own quiet ready still checking: Checking...", text == "Checking..." and not can)
+check("its own quiet ready still checking: Checking...", text == "Checking" and not can)
 View:RowBuy(finds[1])
 check("never buys before the price is known", #log == 0)
 

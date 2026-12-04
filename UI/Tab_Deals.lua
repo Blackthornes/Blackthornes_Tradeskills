@@ -360,7 +360,7 @@ local function BuildDetail(parent)
     subtitle:SetWordWrap(true)
     detail.subtitle = subtitle
 
-    local heading = Theme.CreateHeading(detail, L["THE FLIP"])
+    local heading = Theme.CreateHeading(detail, L["The Flip"])
     heading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.heading = heading
 
@@ -398,7 +398,7 @@ local function BuildDetail(parent)
     risk:SetText(L["Flipping is risky: prices can drop before you sell. Only spend what you can afford to lose."])
     detail.risk = risk
 
-    local searchButton = Widgets.CreateButton(detail, L["Search the auction house"], function()
+    local searchButton = Widgets.CreateButton(detail, L["Search the Auction House"], function()
         SearchAuctionHouse(state.selected)
     end, { width = 200, primary = true, height = 24 })
     searchButton:SetPoint("BOTTOMLEFT", 12, 14)
@@ -912,14 +912,14 @@ local function Build(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local dealsOnly = Widgets.CreateCheckbox(toolbar, L["Only deals over my minimums"], function(checked)
+    local dealsOnly = Widgets.CreateSwitch(toolbar, L["Only Deals Over My Minimums:"], function(checked)
         state.dealsOnly = checked
         ShowFromTop()
     end, state.dealsOnly)
     dealsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.dealsOnly = dealsOnly
 
-    local newOnly = Widgets.CreateCheckbox(toolbar, L["New only"], function(checked)
+    local newOnly = Widgets.CreateSwitch(toolbar, L["New Only:"], function(checked)
         state.newOnly = checked
         ShowFromTop()
     end, state.newOnly)

@@ -341,7 +341,7 @@ local function CreateRow(row)
     -- recipes known and those to learn.
     row.heading = Theme.CreateLabel(row, "tiny", "accent")
     row.heading:SetPoint("LEFT", 8, 0)
-    row.heading:SetText(L["LEARN NEXT"])
+    row.heading:SetText(L["Learn Next"])
     row.headingNote = Theme.CreateLabel(row, "tiny", "muted")
     row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
     row.headingNote:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -357,7 +357,7 @@ local function CreateRow(row)
         row.star = ns.WishlistUI.CreateStar(row, function() return row.data and row.data.recipeID end)
         row.star:SetPoint("LEFT", 4, 0)
         row.star:Hide()
-        row.firstBox = Widgets.CreateCheckbox(row, L["Wishlist First"], function(checked)
+        row.firstBox = Widgets.CreateSwitch(row, L["Wishlist First:"], function(checked)
             state.wishlistFirst = checked
             ns.Config:Set("levelUpWishlistFirst", checked)
             Refresh()
@@ -418,7 +418,7 @@ local function MakeHeadingFilters(row)
     label:SetText(L["Learn From:"])
     row.learnFromLabel = label
 
-    local haveSkill = Widgets.CreateCheckbox(row, L["Have Skill"], function(checked)
+    local haveSkill = Widgets.CreateSwitch(row, L["Have Skill:"], function(checked)
         state.haveSkill = checked
         ns.Config:Set("levelUpHaveSkill", checked)
         Refresh(true)
@@ -893,7 +893,7 @@ local function BuildDetail(parent)
     local reagentHeading = Theme.CreateLabel(detail, "tiny", "dim")
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", note, "BOTTOMLEFT", -38, -12)
-    reagentHeading:SetText(L["MATERIALS"])
+    reagentHeading:SetText(L["Materials"])
     Theme.StyleHeading(reagentHeading, detail)
     detail.reagentHeading = reagentHeading
 
@@ -1038,7 +1038,7 @@ local function BuildDetail(parent)
 
     local howHeading = Theme.CreateLabel(learn, "tiny", "dim")
     howHeading:SetPoint("TOPLEFT", 0, 0)
-    howHeading:SetText(L["HOW TO GET IT"])
+    howHeading:SetText(L["How to Get It"])
     Theme.StyleHeading(howHeading, learn)
 
     learn.how = {}
@@ -1050,7 +1050,7 @@ local function BuildDetail(parent)
 
     local makeHeading = Theme.CreateLabel(learn, "tiny", "dim")
     makeHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    makeHeading:SetText(L["TO MAKE ONE"])
+    makeHeading:SetText(L["To Make One"])
     Theme.StyleHeading(makeHeading, learn)
 
     learn.materials = {}
@@ -1066,7 +1066,7 @@ local function BuildDetail(parent)
            tooltip = L["Put a pin on your map where this recipe is learned"] })
     learn.wayButton:SetPoint("BOTTOMLEFT", 0, 2)
 
-    learn.queueButton = Widgets.CreateButton(learn, L["Queue materials"], function()
+    learn.queueButton = Widgets.CreateButton(learn, L["Queue Materials"], function()
         if state.selected and state.selected.learnNext then ns.LearnNext:QueueMaterials(state.selected) end
     end, { width = 130, height = 24,
            tooltip = L["Puts the materials to reach yellow on your list to buy"] })
@@ -1513,7 +1513,7 @@ local function RankInSlices(reuseLearn)
     -- the first build runs, where an empty list's words go.
     if not state.drawn and widgets.emptyLabel then
         if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
-        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:SetText(L["Working it out"])
         widgets.emptyLabel:Show()
     end
 
@@ -1714,13 +1714,13 @@ local function Build(container)
     widgets.search = search
     widgets.toolbar = toolbar
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local trivial = Widgets.CreateCheckbox(toolbar, L["Show grey"], function(checked)
+    local trivial = Widgets.CreateSwitch(toolbar, L["Show Grey:"], function(checked)
         state.includeTrivial = checked
         Refresh()
     end, false)
@@ -1728,7 +1728,7 @@ local function Build(container)
 
     -- Asked 2026-10-07: the crafts that make another's materials, grey
     -- ones too, to choose which to make and which to buy.
-    local subCrafts = Widgets.CreateCheckbox(toolbar, L["Sub-crafts only"], function(checked)
+    local subCrafts = Widgets.CreateSwitch(toolbar, L["Sub-Crafts Only:"], function(checked)
         state.subCraftsOnly = checked
         state.selected = nil
         -- Other characters' professions join the menu, or leave it.
@@ -1755,7 +1755,7 @@ local function Build(container)
     local from = ns.Config:Get("levelUpLearnFrom")
     state.learnFrom = LearnFromKnown(from) and from or ns.LearnNext.LEARN_FROM_DEFAULT
     state.wishlistFirst = ns.Config:Get("levelUpWishlistFirst") ~= false
-    local learnNext = Widgets.CreateCheckbox(toolbar, L["Learn next"], function(checked)
+    local learnNext = Widgets.CreateSwitch(toolbar, L["Learn Next:"], function(checked)
         state.learnNext = checked
         ns.Config:Set("levelUpLearnNext", checked)
         if state.selected and state.selected.learnNext then state.selected = nil end
@@ -1774,7 +1774,7 @@ local function Build(container)
     -- leaves out crafts whose missing materials cost more than the gold
     -- carried. Kept between sessions; Butler's Cheapest Skill-Up follows it.
     state.canAfford = ns.Config:Get("levelUpCanAfford") == true
-    local canAfford = Widgets.CreateCheckbox(toolbar, L["Can afford"], function(checked)
+    local canAfford = Widgets.CreateSwitch(toolbar, L["Can Afford:"], function(checked)
         state.canAfford = checked
         ns.Config:Set("levelUpCanAfford", checked)
         widgets.list:ScrollToTop()

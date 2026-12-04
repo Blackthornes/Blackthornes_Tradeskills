@@ -341,7 +341,7 @@ local function BuildDetail(parent)
     detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
     detail.subtitle:SetWordWrap(true)
 
-    detail.waysHeading = Theme.CreateHeading(detail, L["FOR ONE CRAFT"])
+    detail.waysHeading = Theme.CreateHeading(detail, L["For One Craft"])
     detail.waysHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", 0, -10)
 
     detail.ways = {}
@@ -352,7 +352,7 @@ local function BuildDetail(parent)
         anchor = way
     end
 
-    detail.materialsHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+    detail.materialsHeading = Theme.CreateHeading(detail, L["Materials"])
     detail.materialsHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
 
     detail.materials = {}
@@ -397,7 +397,7 @@ local function BuildDetail(parent)
         detail.average:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
         detail.average.label = Theme.CreateLabel(detail.average, "small", "muted")
         detail.average.label:SetPoint("LEFT", 0, 0)
-        detail.average.label:SetText(L["Average for these days:"])
+        detail.average.label:SetText(L["Average for These Days:"])
         detail.average.value = Theme.CreateLabel(detail.average, "small", "text", "RIGHT")
         detail.average.value:SetPoint("RIGHT", 0, 0)
         detail.average.value:SetPoint("LEFT", detail.average.label, "RIGHT", 6, 0)
@@ -489,7 +489,7 @@ local function ShowEntry(detail, entry)
     detail.materialsHeading:Show()
     local hasGraph = type(rawget(detail, "graph")) == "table" and entry.outputItemID ~= nil
     local showGraph = hasGraph and ns.Config:Get("yourTimeShowsGraph") == true
-    detail.materialsHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+    detail.materialsHeading:SetText(showGraph and L["Price History"] or L["Materials"])
     if showGraph then
         for _, line in ipairs(detail.materials) do line:Hide() end
         detail.graphButton:Show()
@@ -586,7 +586,7 @@ local function Draw(rows)
     widgets.empty:SetShown(#list == 0)
     if #list == 0 then
         if not rows then
-            widgets.empty:SetText(L["Working it out..."])
+            widgets.empty:SetText(L["Working it out"])
         elseif state.search ~= "" then
             widgets.empty:SetText(L.Format("Nothing matching \"%s\".", state.search))
         elseif state.paceOnly then
@@ -643,7 +643,7 @@ function YourTimeView.Build(view)
     search:SetPoint("TOPLEFT", 8, -8)
     search:SetWidth(Widgets.SEARCH_WIDTH)
 
-    local paceOnly = Widgets.CreateCheckbox(view, L["Only with your farming pace"], function(checked)
+    local paceOnly = Widgets.CreateSwitch(view, L["Only With Your Farming Pace:"], function(checked)
         state.paceOnly = checked and true or false
         YourTimeView.Redraw()
     end, false)

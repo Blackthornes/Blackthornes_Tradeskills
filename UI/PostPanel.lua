@@ -1363,7 +1363,7 @@ function PostPanel:Build()
     -- Hide losses (asked 2026-10-11): a small box at the summary line's right
     -- end that leaves out the rows drawn red, the ones the auction house would
     -- sell for less than they cost. Off by default and kept between sessions.
-    local hideLosses = Widgets.CreateCheckbox(body, L["Hide losses"], function(checked)
+    local hideLosses = Widgets.CreateSwitch(body, L["Hide Losses:"], function(checked)
         ns.Config:Set("postHideLosses", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:HidingLosses())
@@ -1378,7 +1378,7 @@ function PostPanel:Build()
 
     -- Overcutting (the owner, 2026-10-15): the same switch as Settings,
     -- beside Hide losses on Sell. Off unless ticked.
-    local overcut = Widgets.CreateCheckbox(body, L["Overcutting"], function(checked)
+    local overcut = Widgets.CreateSwitch(body, L["Overcutting:"], function(checked)
         ns.Config:Set("overcutting", checked and true or false)
         PostPanel:Refresh()
         if ns.UI and ns.UI.RefreshActiveTab then ns.UI:RefreshActiveTab() end
@@ -1395,7 +1395,7 @@ function PostPanel:Build()
     -- Crafted Only (a player asked, the owner said build it, 2026-11-08):
     -- Sell shows only items your characters can make, and List Next and
     -- List All follow it. Off unless ticked, kept between sessions.
-    local craftedOnly = Widgets.CreateCheckbox(body, L["Crafted Only"], function(checked)
+    local craftedOnly = Widgets.CreateSwitch(body, L["Crafted Only:"], function(checked)
         ns.Config:Set("postCraftedOnly", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:CraftedOnly())
@@ -1457,7 +1457,7 @@ function PostPanel:Build()
     sellWaiting:HookScript("OnLeave", function() GameTooltip:Hide() end)
     self.sellWaitingButton = sellWaiting
 
-    local showWaiting = Widgets.CreateCheckbox(waitStrip, L["Show Waiting"], function(checked)
+    local showWaiting = Widgets.CreateSwitch(waitStrip, L["Show Waiting:"], function(checked)
         ns.Config:Set("postShowWaiting", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:ShowWaiting())
@@ -1579,7 +1579,7 @@ function PostPanel:Build()
     -- Search all (asked 2026-10-14): on Buy, the same place holds one
     -- button that looks up everything the auction house can sell you at
     -- once, as the Lists view's Search does. Shown only on Buy.
-    local searchAll = Widgets.CreateButton(body, L["Search all"], function()
+    local searchAll = Widgets.CreateButton(body, L["Search All"], function()
         PostPanel:SearchAll()
     end, { width = 110, height = 22, primary = true })
     searchAll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(EDGE_PAD + 6), EDGE_PAD + 6)
@@ -1931,7 +1931,7 @@ function PostPanel:ListNext()
             and ns.Config:Get("verifyPriceBeforePosting") ~= false then
         local started, count = Posting:CheckAll(lines)
         if started then
-            ns.Print(L.Format("checking the prices of %d items on your Sell list...", count))
+            ns.Print(L.Format("checking the prices of %d items on your Sell list", count))
             return
         end
     end
@@ -2176,7 +2176,7 @@ function PostPanel.QueueTooltip(button, tooltip)
     tooltip:AddLine(L.Format("Uses the %d %s in your bags.", tonumber(line.count) or 0, ItemName(line)),
         0.9, 0.9, 0.9, true)
     if tonumber(craft.perItem) then
-        tooltip:AddDoubleLine(L["Each one sells for:"], Util.FormatMoney(math.floor(craft.perItem + 0.5)),
+        tooltip:AddDoubleLine(L["Each Sells For:"], Util.FormatMoney(math.floor(craft.perItem + 0.5)),
             0.7, 0.7, 0.7, 1, 1, 1)
     end
     if tonumber(line.unitPrice) then
@@ -2942,7 +2942,7 @@ function PostPanel:UpdateSearchAll(lines)
         button:SetEnabledState(true)
     else
         local ids = PostPanel.SearchableIDs(lines or self:BuyLines())
-        label = #ids > 0 and L.Format("Search all %d", #ids) or L["Search all"]
+        label = #ids > 0 and L.Format("Search all %d", #ids) or L["Search All"]
         button:SetEnabledState(#ids > 0)
     end
     button:SetText(label)

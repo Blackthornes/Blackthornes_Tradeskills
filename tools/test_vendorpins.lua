@@ -277,7 +277,7 @@ assert(loadfile(lfs_cwd .. "/UI/VendorPins.lua"))("Blackthornes_TS", ns)
 local lines = ns.VendorPinsUI.TooltipLines({ name = "Lucan Cordell", saving = 240,
   items = { { itemID = VIAL, count = 10, cost = 40 } } }, false)
 check("the vendor's name", lines[1][1], "Lucan Cordell")
-check("then what it has", lines[2][1], "Has what your queue needs:")
+check("then what it has", lines[2][1], "Has What Your Queue Needs:")
 check("each item and how many", lines[3][1], "item 3371 x10")
 check("and what they cost", lines[3][2], "40c")
 check("what it saves", lines[4][1], "Saves you 240c over the auction house.")

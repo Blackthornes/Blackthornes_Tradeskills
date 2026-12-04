@@ -378,7 +378,7 @@ local function Build(container)
     sort:SetPoint("LEFT", 0, 0)
     sort:SetValue("source")
 
-    local hideSatisfied = Widgets.CreateCheckbox(toolbar, L["Hide what I have"], function(checked)
+    local hideSatisfied = Widgets.CreateSwitch(toolbar, L["Hide What I Have:"], function(checked)
         state.hideSatisfied = checked
         Refresh()
     end, true)
@@ -387,7 +387,7 @@ local function Build(container)
     -- With Blackthornes Farmer loaded: every material still needed becomes a
     -- Farmer goal in one click, in the order the list shows them.
     if ns.FarmerGoals:Available() then
-        local setAll = Widgets.CreateButton(toolbar, L["Set all goals"], function()
+        local setAll = Widgets.CreateButton(toolbar, L["Set All Goals"], function()
             local needed = {}
             for _, line in ipairs(BuildList()) do
                 if line.shortfall > 0 then needed[#needed + 1] = line end

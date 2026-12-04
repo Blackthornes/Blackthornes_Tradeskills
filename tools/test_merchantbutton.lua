@@ -1,4 +1,4 @@
--- The Buy materials button on the vendor window, outside WoW.
+-- The Buy Materials button on the vendor window, outside WoW.
 --
 -- What must hold:
 --   1. A vendor closed inside the 0.2s wait after it opened leaves no button
@@ -7,12 +7,12 @@
 --   2. Nothing shows the button once the vendor has closed, whoever asks.
 --   3. A cost too long for the button widens it, to the left, so the label
 --      is never cut to "...". It goes back to its own width for "Nothing
---      needed here" and "Buying...".
+--      needed here" and "Buying".
 --   4. The tooltip's first line carries the total.
 --   5. After buying, the button waits for the bags to hold what was bought,
 --      then reads "Nothing needed here". It used to redraw from the old
 --      counts the moment the run ended and offer the same materials again
---      (2026-10-03: 12 Coarse Thread bought, "Buy materials 1s 8c"
+--      (2026-10-03: 12 Coarse Thread bought, "Buy Materials 1s 8c"
 --      still showing). A bag update at the vendor redraws it too.
 
 -- Tests share one Lua state, so every global replaced here is put back,
@@ -200,7 +200,7 @@ Open()
 local button = UI.merchantButton
 local label = button.label
 check("it reads the whole cost", label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""),
-    "Buy materials  1g 50s 50c")
+    "Buy Materials  1g 50s 50c")
 check("too long for 170 at rest", label:GetStringWidth() + 8 > 170, true)
 check("so the button is wider than 170", button:GetWidth() > 170, true)
 check("with room for the label inside its insets", button:GetWidth() - 8 >= label:GetStringWidth(), true)
@@ -220,7 +220,7 @@ check("needed again: wide again", button:GetWidth() > 170, true)
 Vendor.buying = true
 UI:UpdateMerchantButton()
 check("buying: back to 170", button:GetWidth(), 170)
-check("reading Buying...", label:GetText(), "Buying...")
+check("reading Buying...", label:GetText(), "Buying")
 Vendor.buying = nil
 
 print("")
@@ -241,12 +241,12 @@ GetMoney = function() return 10000000 end
 UI.RefreshActiveTab = noop
 
 UI:UpdateMerchantButton()
-check("12 short: offers to buy", label:GetText():match("^Buy materials") ~= nil, true)
+check("12 short: offers to buy", label:GetText():match("^Buy Materials") ~= nil, true)
 
 button.onClick()
 RunShortTimers()
 check("bought all 12", bought, 12)
-check("bags not caught up: still reads Buying...", label:GetText(), "Buying...")
+check("bags not caught up: still reads Buying...", label:GetText(), "Buying")
 check("and cannot be clicked again", button.disabled, true)
 
 inBags = 12
@@ -260,9 +260,9 @@ inBags, bought = 0, 0
 UI:UpdateMerchantButton()
 button.onClick()
 RunShortTimers()
-check("still waiting", label:GetText(), "Buying...")
+check("still waiting", label:GetText(), "Buying")
 RunTimers()
-check("the wait ends: drawn from the bags as they are", label:GetText():match("^Buy materials") ~= nil, true)
+check("the wait ends: drawn from the bags as they are", label:GetText():match("^Buy Materials") ~= nil, true)
 
 print("")
 print("bags change at the vendor")
@@ -319,7 +319,7 @@ BlackthornesButler = {}
 BlackthornesButlerDB = nil
 Open()
 check("with Butler loaded and a need, it shows", Shown(), true)
-check("offering to buy", UI.merchantButton.label:GetText():match("^Buy materials") ~= nil, true)
+check("offering to buy", UI.merchantButton.label:GetText():match("^Buy Materials") ~= nil, true)
 Close()
 BlackthornesButlerDB = { openAtVendor = true }
 Open()

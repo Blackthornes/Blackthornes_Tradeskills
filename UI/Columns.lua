@@ -277,7 +277,7 @@ local function BuildPopup()
     popup.note:SetWidth(POPUP_WIDTH - 20)
     popup.note:SetWordWrap(true)
 
-    popup.showAll = Widgets.CreateButton(popup, L["Show all"], function()
+    popup.showAll = Widgets.CreateButton(popup, L["Show All"], function()
         if popup.list then Columns:ShowAll(popup.list) end
     end, { width = 80, height = 20, tooltip = L["Tick every column of this list again"] })
 

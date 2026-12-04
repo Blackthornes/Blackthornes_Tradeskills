@@ -260,7 +260,7 @@ function MailReport.Lines(haul)
     end
 
     if shown > 0 then
-        Add({ type = "heading", text = L["WHERE IT CAME FROM"] })
+        Add({ type = "heading", text = L["Where It Came From"] })
         for _, source in ipairs(sources) do
             if source[2] > 0 then
                 Add({ type = "money", label = source[1], amount = source[2],
@@ -273,12 +273,12 @@ function MailReport.Lines(haul)
     if #sales > 0 then
         -- The record tag sits on the heading, so the best sale's name keeps
         -- the whole row.
-        Add({ type = "heading", text = L["BEST SALE"], tag = haul.recordSale and L["BEST EVER"] or nil })
+        Add({ type = "heading", text = L["Best Sale"], tag = haul.recordSale and L["BEST EVER"] or nil })
         Add({ type = "sale", itemID = sales[1].itemID, name = sales[1].name,
             amount = sales[1].amount, best = true, record = haul.recordSale })
 
         if #sales > 1 then
-            Add({ type = "heading", text = L["ALSO SOLD"] })
+            Add({ type = "heading", text = L["Also Sold"] })
             for index = 2, math.min(#sales, MAX_SALE_ROWS + 1) do
                 local sale = sales[index]
                 Add({ type = "sale", itemID = sale.itemID, name = sale.name, amount = sale.amount })
@@ -305,7 +305,7 @@ function MailReport.Lines(haul)
     end
 
     if any then
-        Add({ type = "heading", text = L["ITEMS COLLECTED"] })
+        Add({ type = "heading", text = L["Items Collected"] })
         for _, kind in ipairs(kinds) do
             local list = items[kind[1]]
             if list and #list > 0 then
@@ -389,7 +389,7 @@ function MailReport:Build()
     pcall(title.SetFont, title, Theme.FONT, Theme.sizes.large, "OUTLINE")
     Bright(title)
     title:SetPoint("LEFT", 14, 0)
-    title:SetText(L["MAIL COLLECTED"])
+    title:SetText(L["Mail Collected"])
     frame.title = title
 
     -- Clear of the close gem over the corner.
@@ -484,7 +484,7 @@ function MailReport:Build()
     countAgain:Hide()
     frame.countAgain = countAgain
 
-    local visits = Widgets.CreateButton(frame, L["See all visits"], function()
+    local visits = Widgets.CreateButton(frame, L["See All Visits"], function()
         frame:Hide()
         MailReport:OpenVisits()
     end, { width = 130, height = 24, tooltip = L["Every mailbox visit, on the Sales tab"] })
@@ -709,7 +709,7 @@ function MailReport:Show(haul, opts)
     elseif haul.recordSale then
         ribbonText = opts.replay and L["BEST SALE AT THE TIME!"] or L["YOUR BEST SALE EVER!"]
     elseif haul.first then
-        ribbonText = L["YOUR FIRST HAUL ON RECORD"]
+        ribbonText = L["Your First Haul on Record"]
     end
 
     local y = -(6 + 34 + 4 + 66)
@@ -939,7 +939,7 @@ function MailReport:BuildTally()
 
     local heading = Theme.CreateLabel(tally, "small", "accent")
     heading:SetPoint("TOPLEFT", 12, -6)
-    heading:SetText(L["COLLECTED THIS VISIT"])
+    heading:SetText(L["Collected This Visit"])
 
     -- Asked 2026-09-28: "i see no way to get rid of the message". A close
     -- button, and the tally also goes by itself once the mailbox is gone.

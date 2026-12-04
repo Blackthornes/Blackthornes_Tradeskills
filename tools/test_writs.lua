@@ -544,6 +544,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true }
@@ -647,7 +649,7 @@ check("an order for many says how many", row.name.text == "200 Crafted Solid Sho
 
 list.opts.onClick(Row(list.data, ROD), 1, "LeftButton")
 check("the detail shows the item made", Showing("^Golden Rod %(made%)$") ~= nil)
-buttons["Search item"].onClick()
+buttons["Search Item"].onClick()
 check("the item button searches for the item", sent[#sent] == ROD)
 list.opts.onClick(Row(list.data, ROD), 1, "RightButton")
 check("right-click searches for the writ and what makes the item", many and many.ids[1] == ROD_WRIT
@@ -677,7 +679,7 @@ check("a bought item is searched with its writ, as many as it asks for", many an
 
 list.opts.onClick(Row(list.data, SHOT), 1, "LeftButton")
 printed = {}
-buttons["Search writ"].onClick()
+buttons["Search Writ"].onClick()
 check("a writ never seen says to type its name", #printed == 1 and printed[1]:find("type its name") ~= nil)
 
 goal.onSelect("exalted")

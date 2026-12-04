@@ -1331,7 +1331,7 @@ function CraftPanel:Build()
 
     -- "Upgrades Only:" beside the search, shown only while Equipment can
     -- answer (UpdateUpgradesBox). The words are the profession window's box's.
-    local upgradesBox = Widgets.CreateCheckbox(body, L["Upgrades Only:"], function(checked)
+    local upgradesBox = Widgets.CreateSwitch(body, L["Upgrades Only:"], function(checked)
         ns.Config:Set("craftPaneUpgradesOnly", checked)
         CraftPanel:Refresh()
     end, ns.Config:Get("craftPaneUpgradesOnly") == true)
@@ -1375,7 +1375,7 @@ function CraftPanel:Build()
     -- list ends clearly where the buttons begin.
     ns.Collapse.CreateFooter(body, 78)
 
-    local craft = Widgets.CreateButton(body, L["Craft next"], function()
+    local craft = Widgets.CreateButton(body, L["Craft Next"], function()
         if ns.Crafting:IsBusy() then
             ns.Crafting:Stop()
         else
@@ -1395,7 +1395,7 @@ function CraftPanel:Build()
     -- The Keep in stock limit (Settings) hides crafts you already hold enough
     -- of and caps what + will queue. Ticking this lifts both, for this pane
     -- only, without changing the limit itself. Remembered between sessions.
-    local ignoreLimit = Widgets.CreateCheckbox(body, L["Ignore max on hand"], function(checked)
+    local ignoreLimit = Widgets.CreateSwitch(body, L["Ignore Max on Hand:"], function(checked)
         ns.Config:Set("craftPaneIgnoreLimit", checked)
         CraftPanel:Refresh()
     end, self:IgnoringLimit())
@@ -1469,14 +1469,14 @@ function CraftPanel:Build()
     progress:SetPoint("LEFT", summary, "LEFT", 0, 0)
     self.progress = progress
 
-    local openQueue = Widgets.CreateButton(body, L["Queue tab"], function()
+    local openQueue = Widgets.CreateButton(body, L["Queue Tab"], function()
         ns.UI:Show()
         ns.UI:SelectTab("queue")
     end, { width = QUEUE_TAB_WIDTH, height = 18, tooltip = L["Open the full queue, with its shopping list"] })
     openQueue:SetPoint("BOTTOMRIGHT", -14, 18)
 
     -- A queue can take a while to build, so emptying it takes a second click.
-    local clear = Widgets.CreateButton(body, L["Clear queue"], function()
+    local clear = Widgets.CreateButton(body, L["Clear Queue"], function()
         CraftPanel:OnClearClicked()
     end, { width = CLEAR_WIDTH, height = 18 })
     clear:SetPoint("RIGHT", openQueue, "LEFT", -6, 0)
@@ -1523,7 +1523,7 @@ function CraftPanel:UpdateClearButton()
 
     local armed = self.clearArmedUntil ~= nil and GetTime() < self.clearArmedUntil
 
-    button:SetText(armed and L["Confirm"] or L["Clear queue"])
+    button:SetText(armed and L["Confirm"] or L["Clear Queue"])
     button:SetEnabledState(not empty)
     button:SetConfirming(armed)
 
@@ -2058,7 +2058,7 @@ function CraftPanel:UpdateCraftButton()
     end
 
     if ns.Queue:Count() == 0 then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
         button.tooltipText = L["Nothing is queued"]
         return
@@ -2067,7 +2067,7 @@ function CraftPanel:UpdateCraftButton()
     local entry, readyElsewhere, slots = self:GetNextReadyHere()
 
     if not entry then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
 
         if readyElsewhere > 0 then
@@ -2871,14 +2871,14 @@ function CraftPanel:BuildQueued()
     total:SetPoint("LEFT", frame, "BOTTOMLEFT", 14, 24)
     self.shoppingTotal = total
 
-    local toggle = Widgets.CreateButton(frame, L["Hide list"], function()
+    local toggle = Widgets.CreateButton(frame, L["Hide List"], function()
         CraftPanel:SetShoppingShown(not CraftPanel:IsShoppingShown())
     end, { width = 56, height = 16 })
     toggle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 16)
     total:SetPoint("RIGHT", toggle, "LEFT", -6, 0)
     self.shoppingToggle = toggle
 
-    local heading = Theme.CreateHeading(frame, L["SHOPPING LIST"])
+    local heading = Theme.CreateHeading(frame, L["Shopping List"])
     heading:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -8)
     self.shoppingHeading = heading
 
@@ -3037,7 +3037,7 @@ function CraftPanel:RefreshQueued()
     self.shoppingHeading:SetShown(shown)
     self.shoppingColumns:SetShown(shown)
     self.shoppingList:SetShown(shown)
-    self.shoppingToggle:SetText(shown and L["Hide list"] or L["Shopping"])
+    self.shoppingToggle:SetText(shown and L["Hide List"] or L["Shopping"])
     self.shoppingToggle.tooltipText = not shown
         and L["Show what the queue still needs, minus what you have"] or nil
     self.shoppingTotal:SetText(self:ShoppingTotalText(lines))

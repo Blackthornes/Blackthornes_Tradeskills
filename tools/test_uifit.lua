@@ -1116,7 +1116,7 @@ local function Rows()
 end
 
 local rows = Rows()
-check("the side you're playing comes first", rows[1].name.text, "ALLIANCE")
+check("the side you're playing comes first", rows[1].name.text, "Alliance")
 check("with how many are on it", rows[1].count.text, "1 character")
 check("its character under it", rows[2].name.text, "Brannoc Ironhill")
 check("the character playing is here now", rows[2].cells.seen.text, "Here now")
@@ -1128,7 +1128,7 @@ local restHover = table.concat(GameTooltip.lines, "\n")
 check("the hover says its rested cap", restHover:find("Rested Cap: 150%", 1, true) ~= nil, true)
 check("and its Well Rested ranks", restHover:find("Well Rested: 0 of 5", 1, true) ~= nil, true)
 if rows[2].scripts.OnLeave then rows[2].scripts.OnLeave(rows[2]) end
-check("then the other side", rows[3].name.text, "HORDE")
+check("then the other side", rows[3].name.text, "Horde")
 local aldra = rows[4]
 check("one line a row: race and class moved to the hover", aldra.sub.text, "")
 check("two professions, then how many more",
@@ -1162,7 +1162,7 @@ rows[3].scripts.OnClick(rows[3], "LeftButton")
 local chips = ns.CharactersTab._widgets.chips
 chips[2].scripts.OnClick(chips[2])
 rows = Rows()
-check("Show: Horde leaves only the Horde", rows[1].name.text, "HORDE")
+check("Show: Horde leaves only the Horde", rows[1].name.text, "Horde")
 chips[1].scripts.OnClick(chips[1])
 
 -- Realm: This Realm by default, All Realms, then each realm by name.

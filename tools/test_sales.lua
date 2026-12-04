@@ -510,7 +510,7 @@ ns.RowMenu = { Open = function(_, lines, opts) menuLines, menuOpts = lines, opts
 selectView("visits")
 clickRow(listData[1], 1, "RightButton")
 check("a right-click opens the row menu", menuLines ~= nil, true)
-check("titled for the visit", menuOpts and menuOpts.title, "MAILBOX VISIT")
+check("titled for the visit", menuOpts and menuOpts.title, "Mailbox Visit")
 check("See Report first", menuLines[1].text, "See Report")
 check("then Leave Out of Report", menuLines[2].text, "Leave Out of Report")
 check("a right-click does not open the report", reopened, nil)

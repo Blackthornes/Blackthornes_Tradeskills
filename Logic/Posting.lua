@@ -2633,7 +2633,7 @@ function Posting:CheckPrice(itemID, onDone)
         return false
     end
 
-    ns.Print(L.Format("checking the current price of %s...", Util.GetItemLabel(itemID)))
+    ns.Print(L.Format("checking the current price of %s", Util.GetItemLabel(itemID)))
 
     -- One answer only. A search can settle through the callback, through the
     -- fallback timer, or through both, and reporting twice would redraw the
@@ -3207,7 +3207,7 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
         return true
     end
 
-    ns.Print(L.Format("checking the current price of %s...", Util.GetItemLabel(itemID)))
+    ns.Print(L.Format("checking the current price of %s", Util.GetItemLabel(itemID)))
 
     -- Whether an earlier click on this item is still waiting for its check.
     -- Only then is a "recent" answer already on its way to a dialog; the

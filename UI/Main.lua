@@ -2194,7 +2194,7 @@ function UI:AttachToMerchant()
     end
 
     if not button then
-        button = Widgets.CreateButton(UIParent, L["Buy materials"], function()
+        button = Widgets.CreateButton(UIParent, L["Buy Materials"], function()
             ns.Vendor:BuyNeeded()
             UI:UpdateMerchantButton()
         end, {
@@ -2238,7 +2238,7 @@ function UI:UpdateMerchantButton()
 
     if ns.Vendor:IsBuying() then
         ShowMerchantButton(button, true)
-        MerchantWords(button, L["Buying..."])
+        MerchantWords(button, L["Buying"])
         button:SetEnabledState(false)
         button.tooltipText = L["Purchases in progress"]
         return
@@ -2285,7 +2285,7 @@ function UI:UpdateMerchantButton()
         MerchantWords(button, L["Buy Materials"], L.Format(#lines == 1 and "%d item, %s" or "%d items, %s",
             #lines, Util.FormatMoney(total, { short = true })))
     else
-        MerchantWords(button, L["Buy materials"], Util.FormatMoney(total, { short = true }))
+        MerchantWords(button, L["Buy Materials"], Util.FormatMoney(total, { short = true }))
     end
     button:SetEnabledState(true)
 
@@ -2303,7 +2303,7 @@ function UI:UpdateMerchantButton()
     end
 
     if #lines > 10 then
-        parts[#parts + 1] = "  " .. L.Format("...and %d more", #lines - 10)
+        parts[#parts + 1] = "  " .. L.Format("and %d more", #lines - 10)
     end
 
     if cheaperNote then parts[#parts + 1] = cheaperNote end

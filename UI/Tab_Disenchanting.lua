@@ -250,7 +250,7 @@ local function UpdateQuickBuy()
         quick:Closed()
     end
 
-    local text, enabled, confirming, line = L["Search the auction house"], true, false, nil
+    local text, enabled, confirming, line = L["Search the Auction House"], true, false, nil
     if phase == "ready" or phase == "confirm" then
         local nextOne = quick:Next()
         text = phase == "confirm" and L["Confirm"]
@@ -276,7 +276,7 @@ local function UpdateQuickBuy()
     -- Wide enough for the longest of its words, never past the pane.
     local width = 180
     if Theme.MeasureText then
-        for _, word in ipairs({ L["Search the auction house"], L["No more deals for this item"], text }) do
+        for _, word in ipairs({ L["Search the Auction House"], L["No more deals for this item"], text }) do
             local ok, measured = pcall(Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 24) end
         end
@@ -701,7 +701,7 @@ local function BuildDetail(parent)
     switch:Hide()
     detail.salvagerSwitch = switch
 
-    local heading = Theme.CreateHeading(detail, L["BREAKS INTO"])
+    local heading = Theme.CreateHeading(detail, L["Breaks Into"])
     heading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.heading = heading
 
@@ -742,7 +742,7 @@ local function BuildDetail(parent)
     detail.note = note
 
     -- Search, then Buy One on each click once the search is back.
-    local searchButton = Widgets.CreateButton(detail, L["Search the auction house"], AuctionButtonClicked,
+    local searchButton = Widgets.CreateButton(detail, L["Search the Auction House"], AuctionButtonClicked,
         { width = 180, primary = true, height = 24 })
     searchButton:SetPoint("BOTTOMLEFT", 12, 20)
     searchButton.tooltipText = L["Finds this item on the auction house. You click Buy yourself."]
@@ -773,7 +773,7 @@ local function BuildDetail(parent)
     detail.disenchantButton = disenchantButton
 
     -- Find a material: Queue one for a craft, Show for a mob to farm.
-    local actionButton = Widgets.CreateButton(detail, L["Queue one"], function()
+    local actionButton = Widgets.CreateButton(detail, L["Queue One"], function()
         local entry = state.selected
         if not entry then return end
         if entry.kind == "craft" and entry.recipeID then
@@ -1352,7 +1352,7 @@ local function UpdateMaterialDetail(entry)
         detail.note:SetText(facts.source == "yours"
             and L.Format("Chances come from %s.", ns.Disenchant:YoursPhrase(facts))
             or L["Rough chances for now. They get better as you disenchant."])
-        SetAction(L["Queue one"])
+        SetAction(L["Queue One"])
         return
     end
 
@@ -1574,12 +1574,12 @@ local function BuildMaterialRows()
         end
     end
 
-    Section(L["YOU'VE GOTTEN IT FROM"], Finder:Had(materialID))
+    Section(L["You've Gotten It From"], Finder:Had(materialID))
     local ways = Finder:Ways(materialID)
-    Section(L["BREAK WHAT YOU HAVE"], ways.bag)
-    Section(L["BUY AND BREAK"], ways.auction)
-    Section(L["MAKE AND BREAK"], ways.craft)
-    Section(L["FARM AND BREAK"], ways.farm)
+    Section(L["Break What You Have"], ways.bag)
+    Section(L["Buy and Break"], ways.auction)
+    Section(L["Make and Break"], ways.craft)
+    Section(L["Farm and Break"], ways.farm)
     return rows
 end
 
@@ -1648,7 +1648,7 @@ local function BuildInSlices(key, changes, opts)
     -- frame (2026-12-04). It builds over frames like any other pick, and
     -- says so where an empty list's words go.
     if not built.rows and widgets.emptyLabel then
-        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:SetText(L["Working it out"])
         widgets.emptyLabel:Show()
     end
 
@@ -2120,14 +2120,14 @@ local function Build(container)
     material:Hide()
     widgets.material = material
 
-    local dealsOnly = Widgets.CreateCheckbox(toolbar, L["Only deals over my minimums"], function(checked)
+    local dealsOnly = Widgets.CreateSwitch(toolbar, L["Only Deals Over My Minimums:"], function(checked)
         state.dealsOnly = checked
         Refresh()
     end, state.dealsOnly)
     dealsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.dealsOnly = dealsOnly
 
-    local hideTooHigh = Widgets.CreateCheckbox(toolbar, L["Only ones I can disenchant"], function(checked)
+    local hideTooHigh = Widgets.CreateSwitch(toolbar, L["Only Ones I Can Disenchant:"], function(checked)
         state.hideTooHigh = checked
         Refresh()
     end, state.hideTooHigh)
@@ -2136,7 +2136,7 @@ local function Build(container)
 
     -- In the bags list: off by default, so everything that can be broken is
     -- there to break, best first.
-    local beatsOnly = Widgets.CreateCheckbox(toolbar, L["Only where disenchanting pays more"], function(checked)
+    local beatsOnly = Widgets.CreateSwitch(toolbar, L["Only Where Disenchanting Pays More:"], function(checked)
         state.beatsOnly = checked
         Refresh()
     end, state.beatsOnly)

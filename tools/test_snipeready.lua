@@ -44,7 +44,7 @@ check("nothing ready yet: Buy It", label == "Buy It" and can)
 
 ns.Snipe.pending = { itemID = 2589, find = finds[1], phase = "asking", auto = true, stack = true, count = 20 }
 label, can = View:BuyState()
-check("while it readies: Checking..., not clickable", label == "Checking..." and not can)
+check("while it readies: Checking..., not clickable", label == "Checking" and not can)
 
 ns.Snipe.pending.phase = "quoted"
 ns.Snipe.pending.total = 120

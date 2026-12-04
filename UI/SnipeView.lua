@@ -298,7 +298,7 @@ function SnipeView.RowBuyState(find)
     if pending and pending.find == find then
         if snipe.armed == pending then return L["Confirm"], true end
         -- An aged price is being checked again: wait for it.
-        if snipe.Repricing and snipe:Repricing() then return L["Checking..."], false end
+        if snipe.Repricing and snipe:Repricing() then return L["Checking"], false end
         -- A material's price ran out before the click: one click asks again.
         if pending.phase == "expired" then return L["Check Price Again"], true end
         if pending.phase == "quoted" and not pending.item and pending.fromClick then
@@ -308,7 +308,7 @@ function SnipeView.RowBuyState(find)
             local count = pending.count or (find and find.qty) or 1
             return L.Format("Buy %d for %s", count, Colored(pending.total or pending.expected)), true
         end
-        return L["Checking..."], false
+        return L["Checking"], false
     end
     if not pending then return L["Buy"], true end
     -- A quiet ready for another row gives way to this one.
@@ -406,7 +406,7 @@ local function UpdateRow(row, find)
         elseif pending.phase == "expired" then
             row.badge:SetText(L["Check Price Again"])
         else
-            row.badge:SetText(L["Asking..."])
+            row.badge:SetText(L["Asking"])
         end
         row.badge:SetTextColor(Theme.Unpack("accent"))
         row.edge:Show()
@@ -590,7 +590,7 @@ function SnipeView:BuildStrip(body, topAnchor)
     pick.label = listLabel
     self.listPick = pick
 
-    local sound = Widgets.CreateCheckbox(strip, L["Snipe Sound"], function(on)
+    local sound = Widgets.CreateSwitch(strip, L["Snipe Sound:"], function(on)
         ns.Config:Set("snipeSound", on and true or false)
     end, Config("snipeSound", true) ~= false)
     sound:SetPoint("LEFT", watch, "RIGHT", 16, 0)
@@ -832,7 +832,7 @@ end
 function SnipeView:BuyWidth(text)
     local width = 80
     if Theme.MeasureText then
-        for _, word in ipairs({ L["Buy It"], L["Asking..."], L["Checking..."], L["Confirm"],
+        for _, word in ipairs({ L["Buy It"], L["Asking"], L["Checking"], L["Confirm"],
             L["Check Price Again"], text }) do
             local ok, measured = pcall(Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
@@ -847,14 +847,14 @@ function SnipeView:BuyState()
     local pending = snipe and snipe.pending
     if pending then
         if snipe.armed == pending then return L["Confirm"], true end
-        if snipe.Repricing and snipe:Repricing() then return L["Checking..."], false end
+        if snipe.Repricing and snipe:Repricing() then return L["Checking"], false end
         if pending.phase == "expired" then return L["Check Price Again"], true end
         if pending.phase == "quoted" and not pending.item and pending.fromClick then
             return L.Format("Pay %s", Money(pending.total)), true
         end
         if pending.phase == "quoted" or pending.phase == "planned" then return ReadyText(pending), true end
-        if pending.auto then return L["Checking..."], false end
-        return L["Asking..."], false
+        if pending.auto then return L["Checking"], false end
+        return L["Asking"], false
     end
     return L["Buy It"], #self:SortedFinds() > 0
 end
@@ -919,7 +919,7 @@ function SnipeView:Refresh(force)
     -- The order may have moved (a sort, the list let go): ready its top.
     if snipe.ReadySoon then snipe:ReadySoon() end
 
-    self.head.text:SetText((self:StripOpen() and "- " or "+ ") .. L["SNIPE SETTINGS"])
+    self.head.text:SetText((self:StripOpen() and "- " or "+ ") .. L["Snipe Settings"])
     if ns.ShoppingLists and self.listVersion ~= ns.ShoppingLists.version then
         self:LayStrip()
         self:Place()
@@ -977,7 +977,7 @@ function SnipeView:Refresh(force)
         end
     end
     if #rows == 0 then
-        self.empty:SetText(running and L["Looking for deals..."] or self:EmptyText())
+        self.empty:SetText(running and L["Looking for deals"] or self:EmptyText())
         self.empty:Show()
     else
         self.empty:Hide()

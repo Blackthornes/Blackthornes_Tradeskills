@@ -1148,7 +1148,7 @@ function View:Build(body, frame, topAnchor, opts)
     list:Hide()
     self.list = list
 
-    local newList = Widgets.CreateButton(body, L["New list"], function()
+    local newList = Widgets.CreateButton(body, L["New List"], function()
         View:SetMode("new")
     end, { width = 86, height = 22, primary = true })
     self.newList = newList
@@ -1223,7 +1223,7 @@ function View:Build(body, frame, topAnchor, opts)
     note:SetWordWrap(true)
     self.note = note
 
-    local paste = Widgets.CreateButton(body, L["Paste a list"], function()
+    local paste = Widgets.CreateButton(body, L["Paste a List"], function()
         View:SetMode("paste")
     end, { width = 90, height = 20, tooltip = L["Makes a new list from a line someone copied with Copy."] })
     self.paste = paste

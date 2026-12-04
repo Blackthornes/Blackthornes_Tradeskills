@@ -88,6 +88,8 @@ ns.Widgets = {
     CreateNumberBox = function() return Stub() end,
     CreateButton = function() return Stub() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 --------------------------------------------------------------------------------
 -- What the client knows about each item

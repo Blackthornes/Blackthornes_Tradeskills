@@ -411,7 +411,7 @@ do
     ns.Theme = setmetatable({
         FONT = "font",
         sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
-        Unpack = function(key) return key end,
+        Unpack = function() return 1, 1, 1, 1 end,
         ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
         CreateHeading = function() local h = NewFrame(); h.rule = NewFrame(); return h end,
         FitText = function(label, texts) label:SetText(texts[1]); return texts[1] end,

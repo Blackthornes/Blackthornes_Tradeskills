@@ -1200,7 +1200,7 @@ function GoldGoalUI.SourceLines(lines, sources)
     end
 
     if week[1] then
-        lines[#lines + 1] = { left = L["THIS WEEK"], heading = true }
+        lines[#lines + 1] = { left = L["This Week"], heading = true }
         for _, line in ipairs(week) do lines[#lines + 1] = line end
     end
 
@@ -1211,7 +1211,7 @@ function GoldGoalUI.SourceLines(lines, sources)
     if allTime.questGold then always[#always + 1] = { left = L["Gold from quests"], right = Money(allTime.questGold, 2) } end
     if allTime.looted then always[#always + 1] = { left = L["Gold looted"], right = Money(allTime.looted, 2) } end
     if always[1] then
-        lines[#lines + 1] = { left = L["ALL TIME"], heading = true }
+        lines[#lines + 1] = { left = L["All Time"], heading = true }
         for _, line in ipairs(always) do lines[#lines + 1] = line end
     end
     return lines
@@ -1444,7 +1444,7 @@ function GoldGoalUI:OpenMenu()
     if not ns.RowMenu then return self:ShowAsk("change") end
     return ns.RowMenu:Open({
         { text = L["Change Goal"], run = function() GoldGoalUI:ShowAsk("change") end },
-    }, { title = L["GOBLIN GOLD"] })
+    }, { title = L["Goblin Gold"] })
 end
 
 local function BuildAskWindow()

@@ -171,7 +171,7 @@ local laid = ns.AuctionsView.Lay(MyAuctions:Rows())
 local headings = {}
 for _, entry in ipairs(laid) do if entry.heading then headings[#headings + 1] = entry.heading end end
 check("one heading a group, in order", #headings == 4 and headings[1] == "UNDERCUT"
-    and headings[4] == "ON YOUR OTHER CHARACTERS")
+    and headings[4] == "On Your Other Characters")
 local texts = ns.AuctionsView.DetailTexts({ state = "undercut", quantity = 5, unit = 48, rival = 40, gap = 8, left = 60 })
 check("the detail line has shorter wordings to fall back on", #texts >= 3 and #texts[1] > #texts[#texts])
 

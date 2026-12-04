@@ -318,7 +318,7 @@ function Opener:Arm(anchor, profession, recipeID)
     end
 
     if profession.leaveForm then
-        overlay.label:SetText(L["Leave form"])
+        overlay.label:SetText(L["Leave Form"])
         if overlay:GetAttribute("type") ~= "macro" then
             overlay:SetAttribute("type", "macro")
             overlay:SetAttribute("spell", nil)

@@ -2385,6 +2385,6 @@ function()
     end
 
     if #bound > 15 then
-        ns.PrintRaw(L.Format("    |c%s...and %d more|r", ns.COLORS.muted, #bound - 15))
+        ns.PrintRaw(L.Format("    |c%sand %d more|r", ns.COLORS.muted, #bound - 15))
     end
 end)

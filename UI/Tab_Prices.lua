@@ -438,7 +438,7 @@ local function BuildList(spread)
     -- an empty list's words go.
     if spread and keepKey and type(Util.NewWorker) == "function" then
         if not keptRows.rows and widgets.emptyLabel then
-            widgets.emptyLabel:SetText(L["Working it out..."])
+            widgets.emptyLabel:SetText(L["Working it out"])
             widgets.emptyLabel:Show()
         end
         -- Every priced item, then a step for each merge its runs can need.
@@ -1017,7 +1017,7 @@ BuildMyPrice = function(detail, anchor)
 
     local heading = Theme.CreateLabel(detail, "tiny", "dim")
     heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    heading:SetText(L["MY PRICE"])
+    heading:SetText(L["My Price"])
     Theme.StyleHeading(heading, detail)
     my.heading = heading
 
@@ -1332,18 +1332,18 @@ local function BuildDetail(parent)
     -- and when in the day it is cheapest and dearest. It runs down to the
     -- buttons, so it gets whatever room the rows above leave.
     if ns.PriceGraph then
-        local graph = ns.PriceGraph.Create(detail, { heading = L["PRICE HISTORY"] })
+        local graph = ns.PriceGraph.Create(detail, { heading = L["Price History"] })
         graph:SetPoint("TOPLEFT", detail.myPrice.foot, "BOTTOMLEFT", 0, -12)
         graph:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -12, 14 + 24 + 8)
         detail.graph = graph
     end
 
     -- Actions
-    detail.deepScan = Widgets.CreateButton(detail, L["Deep scan"], function()
+    detail.deepScan = Widgets.CreateButton(detail, L["Deep Scan"], function()
         if not state.selected then return end
 
         local itemID = state.selected.itemID
-        ns.Print(L.Format("scanning %s...", Util.GetItemLabel(itemID)))
+        ns.Print(L.Format("scanning %s", Util.GetItemLabel(itemID)))
 
         ns.Scanner:ScanItem(itemID, function()
             UI:RefreshActiveTab()
@@ -1747,7 +1747,7 @@ local function BuildDetails(container)
     search:SetPoint("LEFT", trendPeriod, "RIGHT", 8, 0)
     search:SetWidth(Widgets.SEARCH_WIDTH)
 
-    local reagentsOnly = Widgets.CreateCheckbox(toolbar, L["Only what I craft with"], function(checked)
+    local reagentsOnly = Widgets.CreateSwitch(toolbar, L["Only What I Craft With:"], function(checked)
         state.reagentsOnly = checked
         ShowFromTop()
     end, false)
@@ -1756,7 +1756,7 @@ local function BuildDetails(container)
     -- Only the starred items (2026-10-06). Remembered, so the tab
     -- opens on the watch list for whoever keeps one.
     state.favouritesOnly = ns.Config:Get("pricesFavouritesOnly") == true
-    local favouritesOnly = Widgets.CreateCheckbox(toolbar, L["Favourites only"], function(checked)
+    local favouritesOnly = Widgets.CreateSwitch(toolbar, L["Favourites Only:"], function(checked)
         state.favouritesOnly = checked
         ns.Config:Set("pricesFavouritesOnly", checked)
         ShowFromTop()
@@ -1764,7 +1764,7 @@ local function BuildDetails(container)
     favouritesOnly:SetPoint("LEFT", reagentsOnly, "RIGHT", 12, 0)
 
     -- Only the items given their own price (2026-10-06).
-    local mineOnly = Widgets.CreateCheckbox(toolbar, L["My prices only"], function(checked)
+    local mineOnly = Widgets.CreateSwitch(toolbar, L["My Prices Only:"], function(checked)
         state.mineOnly = checked
         ShowFromTop()
     end, false)
@@ -1772,7 +1772,7 @@ local function BuildDetails(container)
 
     -- Every enchanting material, scanned or not: the Enchanting tab's
     -- materials list, which moved here (2026-10-07).
-    local enchantingOnly = Widgets.CreateCheckbox(toolbar, L["Enchanting materials"], function(checked)
+    local enchantingOnly = Widgets.CreateSwitch(toolbar, L["Enchanting Materials:"], function(checked)
         state.enchantingOnly = checked
         ShowFromTop()
     end, false)

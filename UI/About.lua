@@ -189,11 +189,11 @@ function About:Info(parent, width)
     y = Words(holder, y, width, L["Click the box, then press Ctrl+C to copy the link."], "tiny", "muted")
 
     y = y + GAP
-    y = Titled(holder, y, width, L["REPORT A BUG"],
+    y = Titled(holder, y, width, L["Report a Bug"],
         L["Post it on my Discord with what you were doing when it happened. I read every comment and report."])
 
     y = y + GAP
-    y = Titled(holder, y, width, L["THANK YOU"],
+    y = Titled(holder, y, width, L["Thank You"],
         L["A lot of what's here started as a player's idea or bug report. Thank you to everyone who sent one in."])
 
     y = y + GAP + 2
@@ -231,7 +231,7 @@ function About:Info(parent, width)
         end
     end
 
-    holder.words = table.concat({ title, "Discord", L["REPORT A BUG"], L["THANK YOU"],
+    holder.words = table.concat({ title, "Discord", L["Report a Bug"], L["Thank You"],
         L["What's New"], L["BLACKTHORNES ADDONS"] }, " ")
     return Finish(holder, y)
 end

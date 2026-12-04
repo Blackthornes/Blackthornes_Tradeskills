@@ -647,14 +647,14 @@ local function BuildDetail(parent)
     detail.goal:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -10)
     detail.goal:SetPoint("RIGHT", body, "RIGHT", inset, 0)
 
-    detail.routeHeading = Theme.CreateHeading(body, L["BUYING WRITS AND ITEMS"])
+    detail.routeHeading = Theme.CreateHeading(body, L["Buying Writs and Items"])
     detail.routeHeading:SetPoint("TOPLEFT", detail.goal, "BOTTOMLEFT", 0, -12)
 
     detail.route = Lines(body, 2)
     detail.route:SetPoint("TOPLEFT", detail.routeHeading, "BOTTOMLEFT", 0, -8)
     detail.route:SetPoint("RIGHT", body, "RIGHT", inset, 0)
 
-    detail.writHeading = Theme.CreateHeading(body, L["PICK A WRIT"])
+    detail.writHeading = Theme.CreateHeading(body, L["Pick a Writ"])
     detail.writHeading:SetPoint("TOPLEFT", detail.route, "BOTTOMLEFT", 0, -12)
 
     detail.writ = Lines(body, 4)
@@ -685,13 +685,13 @@ local function BuildDetail(parent)
     detail.note:SetWordWrap(true)
     detail.note:SetJustifyV("TOP")
 
-    detail.writButton = Widgets.CreateButton(detail, L["Search writ"], function()
+    detail.writButton = Widgets.CreateButton(detail, L["Search Writ"], function()
         SearchWrit(state.selected)
     end, { width = 134, height = 22 })
     detail.writButton:SetPoint("BOTTOMLEFT", 12, 14)
     detail.writButton.tooltipText = L["Finds this writ on the auction house. You click Buy yourself."]
 
-    detail.itemButton = Widgets.CreateButton(detail, L["Search item"], function()
+    detail.itemButton = Widgets.CreateButton(detail, L["Search Item"], function()
         SearchItem(state.selected)
     end, { width = 134, height = 22 })
     detail.itemButton:SetPoint("LEFT", detail.writButton, "RIGHT", 8, 0)
@@ -804,7 +804,7 @@ function UpdateWrit(entry)
     end
 
     if not entry then
-        detail.writHeading:SetText(L["PICK A WRIT"])
+        detail.writHeading:SetText(L["Pick a Writ"])
         SetLine(lines[1], L["Click a row to see how it adds up."], "")
         for index = 2, 4 do SetLine(lines[index], nil) end
     else
@@ -1186,7 +1186,7 @@ function DealsWrits:Build(view, toolbar)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 8 + ICON_GUTTER, 0)
-    nameHeading:SetText(L["WRIT ASKS FOR"])
+    nameHeading:SetText(L["Writ Asks For"])
 
     local labels = { name = nameHeading }
     local values = { name = function(row) return row.name end }

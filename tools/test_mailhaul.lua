@@ -340,7 +340,7 @@ for _, line in ipairs(lines) do
     if line.type == "heading" then headings[#headings + 1] = line.text end
 end
 check("sections in order",                              table.concat(headings, " / "),
-    "WHERE IT CAME FROM / BEST SALE / ALSO SOLD / ITEMS COLLECTED")
+    "Where It Came From / Best Sale / Also Sold / Items Collected")
 check("three sources of gold",                          lines[2].label .. "," .. lines[3].label .. "," .. lines[4].label,
     "Auction sales,Refunded bids,Other mail")
 check("their shares add to the whole",                  lines[2].share + lines[3].share + lines[4].share, 1)

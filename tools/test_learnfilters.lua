@@ -149,6 +149,8 @@ ns.Widgets = setmetatable({
   RowItemID = function(data) return data.outputItemID end,
   FitColumns = function() end,
 }, { __index = function() return function(parent) return Obj(parent) end end })
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 ns.Columns = setmetatable({ version = 1, Place = function() return 0 end, Squeeze = function() return {} end },
   { __index = function() return noop end })
@@ -253,7 +255,7 @@ check("today's list: trainer and vendor, out of reach last", Names(),
 check("built once", built, 1)
 local rows = Draw()
 local head = HeadingRow(rows)
-check("Have Skill is on the LEARN NEXT line", head and head.haveSkill and head.haveSkill.label, "Have Skill")
+check("Have Skill is on the LEARN NEXT line", head and head.haveSkill and head.haveSkill.label, "Have Skill:")
 check("and starts off", head.haveSkill.checked, false)
 check("Learn From: is beside it", head.learnFromLabel and head.learnFromLabel.text, "Learn From:")
 check("starting on Trainer or Vendor", head.learnFrom.selected, "trainerVendor")

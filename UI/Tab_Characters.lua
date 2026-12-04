@@ -55,8 +55,8 @@ local widgets = {}
 -- The tab has two views: the characters themselves, and every character's
 -- bank in one list (UI/BankView.lua).
 local VIEWS = {
-    { key = "characters", text = L["CHARACTERS"] },
-    { key = "bank",       text = L["BANK"] },
+    { key = "characters", text = L["Characters"] },
+    { key = "bank",       text = L["Bank"] },
 }
 
 -- Right to left, as every list lays them out; the name has the rest.
@@ -76,11 +76,11 @@ ns.Columns:Register("characters", L["Characters"], COLUMNS)
 -- The two sides, in the order shown, and anything else (a character saved
 -- before its side was kept) after them.
 local SIDES = {
-    Horde    = { title = L["HORDE"],    color = "horde",
+    Horde    = { title = L["Horde"],    color = "horde",
                  crest = [[Interface\TargetingFrame\UI-PVP-Horde]] },
-    Alliance = { title = L["ALLIANCE"], color = "alliance",
+    Alliance = { title = L["Alliance"], color = "alliance",
                  crest = [[Interface\TargetingFrame\UI-PVP-Alliance]] },
-    Other    = { title = L["OTHER"],    color = "muted" },
+    Other    = { title = L["Other"],    color = "muted" },
 }
 
 local SHOW = {
@@ -265,7 +265,7 @@ end
 
 local function Disarm(button)
     button.armed = false
-    button:SetText(button.baseText or L["Forget character"])
+    button:SetText(button.baseText or L["Forget Character"])
     button:SetConfirming(false)
 end
 
@@ -281,7 +281,7 @@ local function BuildCard(row)
         heading:SetText(title)
 
         local lines = {}
-        local count = title == L["BEST CRAFTS"] and CARD_CRAFTS or CARD_COOLDOWNS
+        local count = title == L["Best Crafts"] and CARD_CRAFTS or CARD_COOLDOWNS
         for index = 1, count do
             local line = {}
             line.name = Theme.CreateLabel(card, "small", "text")
@@ -295,12 +295,12 @@ local function BuildCard(row)
         return lines
     end
 
-    card.crafts = Column(0, 340, L["BEST CRAFTS"])
-    card.cooldowns = Column(370, 250, L["COOLDOWNS"])
+    card.crafts = Column(0, 340, L["Best Crafts"])
+    card.cooldowns = Column(370, 250, L["Cooldowns"])
 
     local heading = Theme.CreateLabel(card, "tiny", "dim")
     heading:SetPoint("TOPLEFT", 650, 0)
-    heading:SetText(L["BAGS AND BANK"])
+    heading:SetText(L["Bags and Bank"])
 
     card.bags = Theme.CreateLabel(card, "small", "muted")
     card.bags:SetPoint("TOPLEFT", 650, -14)
@@ -309,7 +309,7 @@ local function BuildCard(row)
 
     -- Removing a character is destructive, so it arms first, for that
     -- character only.
-    card.forget = Widgets.CreateButton(card, L["Forget character"], function()
+    card.forget = Widgets.CreateButton(card, L["Forget Character"], function()
         local button = card.forget
         local key = card.key
         if not key then return end
@@ -332,7 +332,7 @@ local function BuildCard(row)
     end, { width = 140, height = 20,
            tooltip = L["Delete this character's saved recipes and inventory"] })
     card.forget:SetPoint("BOTTOMRIGHT", 0, 0)
-    card.forget.baseText = L["Forget character"]
+    card.forget.baseText = L["Forget Character"]
 
     -- Clear Items (2026-11-10): forget only what the character carried,
     -- its saved bags, bank, mail and gold, so old counts stop sending

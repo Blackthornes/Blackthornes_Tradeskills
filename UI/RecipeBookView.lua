@@ -469,7 +469,7 @@ local function NewView(opts)
         detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
         detail.subtitle:SetWordWrap(true)
 
-        detail.worthHeading = Theme.CreateHeading(detail, L["ONE CRAFT"])
+        detail.worthHeading = Theme.CreateHeading(detail, L["One Craft"])
         detail.worthHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", 0, -10)
 
         detail.values = {}
@@ -480,7 +480,7 @@ local function NewView(opts)
             anchor = line
         end
 
-        detail.materialsHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+        detail.materialsHeading = Theme.CreateHeading(detail, L["Materials"])
         detail.materialsHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
 
         detail.materials = {}
@@ -492,7 +492,7 @@ local function NewView(opts)
             anchor = line
         end
 
-        detail.learnHeading = Theme.CreateHeading(detail, L["WHERE TO LEARN IT"])
+        detail.learnHeading = Theme.CreateHeading(detail, L["Where to Learn It"])
         detail.learnHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
 
         detail.learn = Theme.CreateLabel(detail, "small", "text")
@@ -526,7 +526,7 @@ local function NewView(opts)
             detail.average:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
             detail.average.label = Theme.CreateLabel(detail.average, "small", "muted")
             detail.average.label:SetPoint("LEFT", 0, 0)
-            detail.average.label:SetText(L["Average for these days:"])
+            detail.average.label:SetText(L["Average for These Days:"])
             detail.average.value = Theme.CreateLabel(detail.average, "small", "text", "RIGHT")
             detail.average.value:SetPoint("RIGHT", 0, 0)
             detail.average.value:SetPoint("LEFT", detail.average.label, "RIGHT", 6, 0)
@@ -646,7 +646,7 @@ local function NewView(opts)
         end
 
         detail.materialsHeading:Show()
-        detail.materialsHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+        detail.materialsHeading:SetText(showGraph and L["Price History"] or L["Materials"])
         if type(rawget(detail, "graph")) == "table" then
             detail.graphButton:SetShown(hasGraph)
             ns.PriceGraph.SetButton(detail.graphButton, showGraph)
@@ -815,7 +815,7 @@ local function NewView(opts)
             -- until then; the first one says it is on its way.
             if not state.drawnOnce then
                 widgets.list:SetData({})
-                widgets.empty:SetText(L["Working it out..."])
+                widgets.empty:SetText(L["Working it out"])
                 widgets.empty:SetShown(true)
                 widgets.summary:SetText("")
                 ShowNothing(widgets.detail)
@@ -964,7 +964,7 @@ local function NewView(opts)
         end
         widgets.learnFromOptions = Options
 
-        local haveSkill = Widgets.CreateCheckbox(view, L["Have Skill"], function(checked)
+        local haveSkill = Widgets.CreateSwitch(view, L["Have Skill:"], function(checked)
             state.haveSkill = checked and true or false
             if ns.Config then ns.Config:Set("levelUpHaveSkill", state.haveSkill) end
             instance.Refresh()
@@ -1071,7 +1071,7 @@ local function NewView(opts)
         -- keeps its room.
         search:SetWidth(widgets.method and METHOD_SEARCH_WIDTH or Widgets.SEARCH_WIDTH)
 
-        local known = Widgets.CreateCheckbox(view, L["Show learned too"], function(checked)
+        local known = Widgets.CreateSwitch(view, L["Show Learned Too:"], function(checked)
             state.includeKnown = checked and true or false
             instance.Refresh()
         end, false)
@@ -1079,7 +1079,7 @@ local function NewView(opts)
         widgets.known = known
 
         if ns.WishlistUI then
-            local firstBox = Widgets.CreateCheckbox(view, L["Wishlist First"], function(checked)
+            local firstBox = Widgets.CreateSwitch(view, L["Wishlist First:"], function(checked)
                 state.wishlistFirst = checked and true or false
                 if ns.Config then ns.Config:Set("recipeBookWishlistFirst", state.wishlistFirst) end
                 instance.Refresh()

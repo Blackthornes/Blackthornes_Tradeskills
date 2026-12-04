@@ -869,25 +869,25 @@ end
 -- In the order they are placed, after the price graph.
 -- Each card's hover says what it shows (a player asked what the cards mean).
 local CARDS = {
-    { key = "heat",     heading = L["CHEAPEST TIMES THIS WEEK"], height = 150,
+    { key = "heat",     heading = L["Cheapest Times This Week"], height = 150,
       hint = L["Green squares are the cheapest times of day and gold ones the dearest. Buy in the green and sell in the gold."] },
-    { key = "cost",     heading = L["WHERE EACH SALE GOES"],     height = 142,
+    { key = "cost",     heading = L["Where Each Sale Goes"],     height = 142,
       hint = L["What one sale pays, split into the materials, the auction house's cut, the deposit and what you keep."] },
-    { key = "weeks",    heading = L["SALES BY WEEK"],            height = 150,
+    { key = "weeks",    heading = L["Sales by Week"],            height = 150,
       hint = L["How much gold this item made you each week."] },
-    { key = "listings", heading = L["YOUR LISTINGS"],            height = 124,
+    { key = "listings", heading = L["Your Listings"],            height = 124,
       hint = L["How many of your auctions sold, came back or were taken down."] },
-    { key = "long",     heading = L["LAST 90 DAYS"],             height = 142,
+    { key = "long",     heading = L["Last 90 Days"],             height = 142,
       hint = L["The price over the last three months, to see if it's going up or down."] },
-    { key = "stock",    heading = L["LISTED AT EACH SCAN"],      height = 124,
+    { key = "stock",    heading = L["Listed at Each Scan"],      height = 124,
       hint = L["How many were up for sale each time you scanned."] },
-    { key = "sellers",  heading = L["WHO ELSE SELLS IT"],        height = 142,
+    { key = "sellers",  heading = L["Who Else Sells It"],        height = 142,
       hint = L["How many others sold it at your last full scan, and how many the biggest seller had next to yours."] },
-    { key = "sources",  heading = L["PRICE BY SOURCE"],          height = 142,
+    { key = "sources",  heading = L["Price by Source"],          height = 142,
       hint = L["The price each place gives, such as your scans, your guild or a vendor."] },
-    { key = "speed",    heading = L["HOW FAST YOURS SELL"],      height = 124,
+    { key = "speed",    heading = L["How Fast Yours Sell"],      height = 124,
       hint = L["How long your auctions take to sell, from when you post them."] },
-    { key = "methods",  heading = L["LAST 30 DAYS BY METHOD"],   height = 124,
+    { key = "methods",  heading = L["Last 30 Days by Method"],   height = 124,
       hint = L["What this item made you in the last 30 days, by how you got it: crafted, farmed, flipped and more."] },
 }
 
@@ -1248,10 +1248,10 @@ local function BuildPanel(container)
     panel.ahButton:SetPoint("TOPRIGHT", -PAD, -12)
 
     widgets.tiles = {
-        CreateTile(panel, L["WORTH NOW"]),
-        CreateTile(panel, L["PROFIT EACH"]),
-        CreateTile(panel, L["SOLD A DAY"], true),
-        CreateTile(panel, L["YOU SOLD THIS WEEK"]),
+        CreateTile(panel, L["Worth Now"]),
+        CreateTile(panel, L["Profit Each"]),
+        CreateTile(panel, L["Sold a Day"], true),
+        CreateTile(panel, L["You Sold This Week"]),
     }
 
     local scroll = Widgets.CreateScrollFrame(panel, { step = 60 })
@@ -1262,7 +1262,7 @@ local function BuildPanel(container)
     local graphCard = Theme.CreatePanel(scroll.content, "glass", "border")
     widgets.graphCard = graphCard
     if ns.PriceGraph then
-        local graph = ns.PriceGraph.Create(graphCard, { heading = L["PRICE, HOUR BY HOUR"], ticks = true })
+        local graph = ns.PriceGraph.Create(graphCard, { heading = L["Price, Hour by Hour"], ticks = true })
         graph:SetPoint("TOPLEFT", PAD, -8)
         graph:SetPoint("BOTTOMRIGHT", -PAD, 8)
         widgets.graph = graph

@@ -610,11 +610,11 @@ function EnchantWindowUI:DrawList()
         if entry.worn then worn[#worn + 1] = entry else bags[#bags + 1] = entry end
     end
     if #worn > 0 then
-        rows[#rows + 1] = { heading = L["WORN"] }
+        rows[#rows + 1] = { heading = L["Worn"] }
         for _, entry in ipairs(worn) do rows[#rows + 1] = { entry = entry } end
     end
     if #bags > 0 then
-        rows[#rows + 1] = { heading = L["IN YOUR BAGS"] }
+        rows[#rows + 1] = { heading = L["In Your Bags"] }
         for _, entry in ipairs(bags) do rows[#rows + 1] = { entry = entry } end
     end
     if #rows == 0 then rows[1] = { empty = true } end

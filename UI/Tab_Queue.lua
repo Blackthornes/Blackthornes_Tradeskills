@@ -412,7 +412,7 @@ local function CreateCraftRow(row)
 
     -- On a sub-craft kept after buying its item turned cheaper, in the
     -- profit column, which such a row has no use for.
-    row.buyInstead = Widgets.CreateButton(row, L["Buy instead"], function()
+    row.buyInstead = Widgets.CreateButton(row, L["Buy Instead"], function()
         if row.data then ns.Queue:BuyInstead(row.data) end
     end, { width = 80, height = 18 })
     row.buyInstead:SetPoint("RIGHT", -114, 0)
@@ -973,13 +973,13 @@ local function SetCraftButton(button, label)
         button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
-        label:SetText(L["crafting..."])
+        label:SetText(L["Crafting"])
         label:SetTextColor(Theme.Unpack("profit"))
         return
     end
 
     if ns.Queue:Count() == 0 then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
         button.tooltipText = L["Nothing is queued"]
         label:SetText("")
@@ -990,7 +990,7 @@ local function SetCraftButton(button, label)
     local entry, slots = ns.Crafting:GetNextReady()
 
     if not entry then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
 
         -- Everything left is paused or needs a tool: say so once in chat.
@@ -1034,7 +1034,7 @@ local function SetCraftButton(button, label)
     -- button, since addon code may not); the next opens or crafts.
     local leave = opener and opener.LeaveFormStep and opener:LeaveFormStep()
     if leave then
-        button:SetText(L["Leave form"])
+        button:SetText(L["Leave Form"])
         button:SetEnabledState(true)
         button.tooltipText = L["Click to leave your form, then click again to craft. Not in combat."]
         label:SetText(L.Format("%d of %d ready. Leave your form first", ready, total))
@@ -1365,7 +1365,7 @@ local function Build(container)
     -- Before any row or heading is laid out: they read these widths.
     if Widgets.FitColumns then Widgets.FitColumns(MATERIAL_COLUMNS) end
 
-    local heading = Theme.CreateLabel(container, "normal", "accent")
+    local heading = Theme.CreateLabel(container, "small", "accent")
     heading:SetPoint("TOPLEFT", 8, -10)
     heading:SetText(L["Queued Crafts"])
 
@@ -1409,7 +1409,7 @@ local function Build(container)
 
     -- The secure Disenchant button lies over this one while it is armed; a
     -- click that reaches this one found it not set, so it is set now.
-    local deNext = Widgets.CreateButton(container, L["Disenchant next"], function()
+    local deNext = Widgets.CreateButton(container, L["Disenchant Next"], function()
         UpdateDisenchantNext()
         ns.Print(L["Disenchant next was not ready. Click it again."])
     end, { width = DE_NEXT_WIDTH, height = 18, primary = true })
@@ -1542,7 +1542,7 @@ local function Build(container)
 
     -- Crafting needs a hardware event, so this is a real click each time:
     -- one click runs one queue entry to completion.
-    widgets.craftButton = Widgets.CreateButton(container, L["Craft next"], function()
+    widgets.craftButton = Widgets.CreateButton(container, L["Craft Next"], function()
         if ns.Crafting:IsBusy() then
             ns.Crafting:Stop()
         else
@@ -1605,7 +1605,7 @@ local function Build(container)
     materials:SetWidth(MATERIALS_WIDTH)
     widgets.materials = materials
 
-    local materialsHeading = Theme.CreateLabel(materials, "normal", "accent")
+    local materialsHeading = Theme.CreateLabel(materials, "small", "accent")
     materialsHeading:SetPoint("TOPLEFT", 10, -10)
     materialsHeading:SetText(L["Materials Needed"])
     -- The house heading: gold, with the rule running off to the right.

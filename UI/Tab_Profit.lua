@@ -1055,12 +1055,12 @@ local function BuildDetail(parent)
     crafters.label:SetPoint("TOPLEFT", 0, 0)
     crafters.label:SetPoint("RIGHT", crafters, "RIGHT", 0, 0)
     crafters.label:SetWordWrap(true)
-    crafters.label:SetText(L["Guildmates who can make it:"])
+    crafters.label:SetText(L["Guildmates Who Can Make It:"])
     crafters.names = {}
     crafters:Hide()
     detail.crafters = crafters
 
-    local reagentHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+    local reagentHeading = Theme.CreateHeading(detail, L["Materials"])
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.reagentHeading = reagentHeading
@@ -1069,7 +1069,7 @@ local function BuildDetail(parent)
     -- does, for the craft and each material, hour by hour. This swaps the
     -- two; which one shows is remembered.
     if ns.PriceGraph then
-        local graphButton = Widgets.CreateButton(detail, L["Price graph"], function()
+        local graphButton = Widgets.CreateButton(detail, L["Price Graph"], function()
             ns.Config:Set("profitShowsGraph", not ns.Config:Get("profitShowsGraph"))
             UpdateDetail(state.selected)
         end, { width = 76, height = 16, fontSize = "tiny" })
@@ -1318,7 +1318,7 @@ local function BuildDetail(parent)
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     detail.quantity = quantity
 
-    local addButton = Widgets.CreateButton(detail, L["Add to queue"], function()
+    local addButton = Widgets.CreateButton(detail, L["Add to Queue"], function()
         if not state.selected then return end
 
         -- Whole crafts, one at least: Queue:Add clamps the same way, and the
@@ -1533,11 +1533,11 @@ local function UpdateGraph(detail, analysis)
     local showGraph = analysis ~= nil and ns.Config:Get("profitShowsGraph") == true
 
     detail.graphButton:SetShown(analysis ~= nil)
-    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price graph"])
+    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price Graph"])
     GrowToFit(detail.graphButton)
     detail.graphButton.tooltipText = not showGraph
         and L["The cheapest price hour by hour, and the best times to buy and sell"] or nil
-    detail.reagentHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+    detail.reagentHeading:SetText(showGraph and L["Price History"] or L["Materials"])
     detail.graph:SetShown(showGraph)
 
     -- With the graph up, only the summary's main rows show, so the graph
@@ -2276,7 +2276,7 @@ local function RankInSlices()
     -- while the first ranking runs, where an empty list's words go.
     if not state.drawn and widgets.emptyLabel then
         if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
-        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:SetText(L["Working it out"])
         widgets.emptyLabel:Show()
     end
 
@@ -2684,19 +2684,19 @@ local function BuildCrafts(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local unpriceable = Widgets.CreateCheckbox(toolbar, L["Show unpriced"], function(checked)
+    local unpriceable = Widgets.CreateSwitch(toolbar, L["Show Unpriced:"], function(checked)
         state.includeUnpriceable = checked
         Refresh()
     end, false)
     unpriceable:SetPoint("LEFT", craftable, "RIGHT", 12, 0)
 
-    local accountWide = Widgets.CreateCheckbox(toolbar, L["All characters"], function(checked)
+    local accountWide = Widgets.CreateSwitch(toolbar, L["All Characters:"], function(checked)
         state.accountWide = checked
         RefreshProfessionOptions()
 
@@ -2708,7 +2708,7 @@ local function BuildCrafts(container)
     end, false)
     accountWide:SetPoint("LEFT", unpriceable, "RIGHT", 12, 0)
 
-    local showMaxed = Widgets.CreateCheckbox(toolbar, L["Show maxed"], function(checked)
+    local showMaxed = Widgets.CreateSwitch(toolbar, L["Show Maxed:"], function(checked)
         state.ignorePostLimit = checked
         Refresh()
     end, false)
@@ -2717,7 +2717,7 @@ local function BuildCrafts(container)
     -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
     -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
     -- craft names keep their room. The craft pane always shows both.
-    local perHour = Widgets.CreateCheckbox(toolbar, L["Per day"], function(checked)
+    local perHour = Widgets.CreateSwitch(toolbar, L["Per Day:"], function(checked)
         ns.Config:Set("profitShowsPerHour", checked == true)
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
