@@ -1290,7 +1290,10 @@ function RecipeBookView.WithSwitch(spec)
         end
     end
 
-    function tab.ShowView(key)
+    --- `built`: the views were just made (tab.Build), with the window
+    --- shut. The list is then left for the tab's first showing, which
+    --- draws it (UI:DrawTab), so logging in works nothing out.
+    function tab.ShowView(key, built)
         if not views then
             tab.view = key
             return
@@ -1304,6 +1307,7 @@ function RecipeBookView.WithSwitch(spec)
 
         if strip then strip:Select(tab.view, true) end
 
+        if built and tab.container and tab.container.IsVisible and tab.container:IsVisible() == false then return end
         RefreshView(true)
     end
 
@@ -1384,8 +1388,9 @@ function RecipeBookView.WithSwitch(spec)
 
         views = made
         strip = BuildSwitch(container)
+        tab.container = container
 
-        tab.ShowView(tab.view)
+        tab.ShowView(tab.view, true)
     end
 
     tab.Refresh = RefreshView

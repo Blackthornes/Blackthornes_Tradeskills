@@ -1639,9 +1639,17 @@ end
 --- at once.
 local function BuildInSlices(key, changes, opts)
     local Disenchant = ns.Disenchant
-    if not (built.rows and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and Disenchant.BeginAuctionRows and Disenchant.AuctionRowStep and Disenchant.FinishAuctionRows) then
         return false
+    end
+
+    -- Never built: the first pick looked at every priced item in one
+    -- frame (2026-12-04). It builds over frames like any other pick, and
+    -- says so where an empty list's words go.
+    if not built.rows and widgets.emptyLabel then
+        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:Show()
     end
 
     local steps = Disenchant:BeginAuctionRows(opts)

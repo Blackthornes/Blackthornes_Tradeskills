@@ -264,9 +264,14 @@ do
 
         ns.UI._PricesForget()
         before = built
+        -- The first pick builds over frames too (2026-12-04): it built a
+        -- row for every priced item in the frame the tab was picked.
         Pick()
-        check("the first pick draws at once, never an empty list", #(list.data or {}), MANY - 1)
-        check("every row built in that frame", built - before, MANY - 1)
+        check("the first pick itself builds no row", built - before, 0)
+        check("a build is under way", ns.UI._PricesBuilding(), true)
+        check("done over many frames", Frames() > 10, true)
+        check("then every priced item is listed", #(list.data or {}), MANY - 1)
+        check("each row built once", built - before, MANY - 1)
         check("with no build left under way", ns.UI._PricesBuilding(), false)
         local firstRows = list.data
 
@@ -520,10 +525,16 @@ do
 
     check("the tab has a redraw for when it is picked", type(tabs.profit.refreshPicked), "function")
 
+    -- The first pick ranks over frames too (2026-12-04): the list used to
+    -- be worked out at login, with the window shut, so it never opened
+    -- empty. Now login works nothing out and the first pick says so.
     tabs.profit.build(NewFrame())
     Pick()
-    check("the first pick draws at once, never an empty list", #(list.data or {}), RECIPES)
-    check("every recipe analysed in that frame", analysed, RECIPES)
+    check("the first pick analyses nothing in its own frame", analysed, 0)
+    check("no row yet", #(list.data or {}), 0)
+    check("done over several frames", Frames(), RECIPES / PER_FRAME)
+    check("then every recipe is listed", #(list.data or {}), RECIPES)
+    check("each analysed once", analysed, RECIPES)
     check("the best craft on top", list.data[1].recipeID, RECIPES)
     local firstRows = list.data
 

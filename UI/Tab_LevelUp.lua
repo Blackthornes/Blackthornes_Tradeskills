@@ -1411,6 +1411,25 @@ local function LearnSkills()
     return skills
 end
 
+--- What Learn next's rows are built from.
+local function LearnOptions()
+    return { skills = LearnSkills(), search = state.search, anyWay = true }
+end
+
+--- Keep the rows LearnNext built, less what Craftable Only hides, for the
+--- filters to pick from (`reuse` below).
+local function KeepLearnBuilt(rows)
+    if state.craftableOnly then
+        local kept = {}
+        for _, row in ipairs(rows) do
+            if (row.craftableNow or 0) > 0 and not row.locked then kept[#kept + 1] = row end
+        end
+        rows = kept
+    end
+    state.learnBuilt = rows
+    return rows
+end
+
 --- Learn next's rows (2026-10-12), under the recipes known.
 -- Built with every way a recipe is got; Have Skill and Learn From
 -- (2026-11-17) then pick from those rows, so ticking one reads nothing
@@ -1423,22 +1442,12 @@ local function LearnRows(reuse)
     end
     local rows = reuse and state.learnBuilt
     if not rows then
-        local ok, built = pcall(ns.LearnNext.GetRows, ns.LearnNext, {
-            skills = LearnSkills(), search = state.search, anyWay = true,
-        })
+        local ok, built = pcall(ns.LearnNext.GetRows, ns.LearnNext, LearnOptions())
         if not ok then
             ns.Debug("Learn next:", tostring(built))
             built = {}
         end
-        rows = built
-        if state.craftableOnly then
-            local kept = {}
-            for _, row in ipairs(rows) do
-                if (row.craftableNow or 0) > 0 and not row.locked then kept[#kept + 1] = row end
-            end
-            rows = kept
-        end
-        state.learnBuilt = rows
+        rows = KeepLearnBuilt(built)
     end
     local kept, counts = ns.LearnNext.Filter(rows, { haveSkill = state.haveSkill, learnFrom = state.learnFrom })
     state.learnCounts = counts
@@ -1474,9 +1483,11 @@ end
 -- that grows with every recipe known). When the tab is picked the list now
 -- keeps the rows it had and builds a few rows a frame (LevelUp:BeginRanked,
 -- RankOne, FinishRanked: the steps GetRanked takes), then draws. Any other
--- refresh (a click, a filter, the bags) still answers at once and drops a
--- build under way. The first draw is at once too, so the list never opens
--- empty. The same way the Profit tab ranks when picked.
+-- refresh (a click, a filter) still answers at once and drops a build
+-- under way. Since 2026-12-04 the bags and coins build across frames too
+-- (UI:RefreshActiveTabOverFrames), Learn next's rows with them, and so
+-- does the first draw, under "Working it out...": it used to be made at
+-- login, with the window shut. The same way the Profit tab ranks.
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
@@ -1493,16 +1504,41 @@ local Draw
 
 --- Build the rows across frames, then draw. False when it must be at once.
 local function RankInSlices(reuseLearn)
-    if not (state.drawn and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and ns.LevelUp.BeginRanked and ns.LevelUp.RankOne and ns.LevelUp.FinishRanked) then
         return false
     end
 
+    -- Never drawn (the list is no longer built at login): say so while
+    -- the first build runs, where an empty list's words go.
+    if not state.drawn and widgets.emptyLabel then
+        if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
+        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:Show()
+    end
+
     local steps = ns.LevelUp:BeginRanked(RankOptions())
+
+    -- Learn next's rows too, after the recipes known: built at the draw,
+    -- they were one long frame at the end (2026-12-04). The worker's list
+    -- is the recipes known, then the ones to learn (LearnNext:BeginRows).
+    local items, learn = steps.items, nil
+    if not reuseLearn and LearnShown() and ns.LearnNext
+        and ns.LearnNext.BeginRows and ns.LearnNext.RowOne and ns.LearnNext.FinishRows then
+        local ok, begun = pcall(ns.LearnNext.BeginRows, ns.LearnNext, LearnOptions())
+        if ok and type(begun) == "table" then
+            learn = begun
+            learn.after = #steps.items
+            items = {}
+            for index, recipeID in ipairs(steps.items) do items[index] = recipeID end
+            for _, record in ipairs(learn.items) do items[#items + 1] = record end
+        end
+    end
+
     local worker
     worker = Util.NewWorker({
         budgetMs = SLICE_MS,
-        onItem = function(recipeID)
+        onItem = function(item, index)
             if ranking ~= worker then return end
             -- Another tab or view was picked, or the window shut: the next
             -- time this one shows it builds afresh.
@@ -1510,17 +1546,33 @@ local function RankInSlices(reuseLearn)
                 StopRanking()
                 return
             end
-            ns.LevelUp:RankOne(steps, recipeID)
+            if learn and index > learn.after then
+                if not learn.failed then
+                    local ok, err = pcall(ns.LearnNext.RowOne, ns.LearnNext, learn, item)
+                    if not ok then
+                        ns.Debug("Learn next:", tostring(err))
+                        learn.failed = true
+                    end
+                end
+                return
+            end
+            ns.LevelUp:RankOne(steps, item)
         end,
         onDone = function()
             if ranking ~= worker then return end
             ranking = nil
             if not StillShowing() then return end
+            if learn then
+                local ok, built = false, nil
+                if not learn.failed then ok, built = pcall(ns.LearnNext.FinishRows, ns.LearnNext, learn) end
+                KeepLearnBuilt(ok and built or {})
+                reuseLearn = true
+            end
             Draw(ns.LevelUp:FinishRanked(steps), reuseLearn)
         end,
     })
     ranking = worker
-    worker:Start(steps.items)
+    worker:Start(items)
     return true
 end
 
@@ -1835,7 +1887,12 @@ local function Build(container)
         goldQueued = true
         C_Timer.After(0.3, function()
             goldQueued = false
-            if list:IsVisible() then Refresh() end
+            -- Over frames, the rows up kept: every coin looted built the
+            -- whole list in one frame (2026-12-04).
+            if list:IsVisible() then
+                spreadNext = true
+                Refresh()
+            end
         end)
     end)
 

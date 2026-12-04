@@ -309,6 +309,17 @@ Why: Recipes to Learn hid every master smith recipe from a Weaponsmith with
   no master pick, since "has a specialty of this line" read as "picked
   another" (2026-12-04). The tests had flat specialties only.
 
+<<<<<<< HEAD
+## A list redrawn for something the game did
+Lines: RefreshActiveTab|OnInventoryUpdated|PLAYER_MONEY|BAG_UPDATE|MAIL_INBOX_UPDATE|refreshPicked
+Check: A redraw nobody clicked for (loot, coins, mail, a first showing)
+  works a long list out over frames, old rows kept, and works nothing out
+  while its window is shut. Count it in `tools/test_smoothplay.lua`, with
+  the whole addon loaded.
+Why: With the Profit or Level Up tab up, every loot and coin ranked the
+  whole list in one frame, and login ranked both with the window shut
+  (2026-12-04). Each tab's own test passed: they drove one tab alone.
+=======
 ## A click that lists, buys or crafts (Tradeskills)
 Lines: Posting:Request|Posting:Post|:AcceptConfirm|PostItem|PostCommodity|PlaceBid|StartCommoditiesPurchase|CraftRecipe
 Check: The click sends the game call first. Closing a window, letting go of
@@ -317,3 +328,4 @@ Check: The click sends the game call first. Closing a window, letting go of
 Why: The price editor's List closed itself, let go of the typed box and
   drew everything again before listing; the game refused every listing with
   ADDON_ACTION_BLOCKED (a player's report, 2026-12-04).
+>>>>>>> origin/main
