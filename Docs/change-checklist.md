@@ -308,3 +308,12 @@ Check: A specialty built on another (Master Swordsmith on Weaponsmith) is
 Why: Recipes to Learn hid every master smith recipe from a Weaponsmith with
   no master pick, since "has a specialty of this line" read as "picked
   another" (2026-12-04). The tests had flat specialties only.
+
+## A click that lists, buys or crafts (Tradeskills)
+Lines: Posting:Request|Posting:Post|:AcceptConfirm|PostItem|PostCommodity|PlaceBid|StartCommoditiesPurchase|CraftRecipe
+Check: The click sends the game call first. Closing a window, letting go of
+  a box's keyboard, saving or drawing lists again all come after it.
+  `tools/test_priceeditorlist.lua` holds the price editor and List It to it.
+Why: The price editor's List closed itself, let go of the typed box and
+  drew everything again before listing; the game refused every listing with
+  ADDON_ACTION_BLOCKED (a player's report, 2026-12-04).
