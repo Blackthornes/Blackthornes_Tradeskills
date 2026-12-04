@@ -36,7 +36,6 @@ local LIST_WIDTH = 236
 local AUTO_OPEN_MOST = 30
 local ROW_HEIGHT = 22
 local HEADER_HEIGHT = 50
-local KPI_HEIGHT = 50
 local GAP = 8
 local PAD = 10
 local HEADING_ROOM = 24
@@ -943,10 +942,36 @@ function StatsUI.MarketLines(stats)
     return lines
 end
 
-local function ShowMarket(tile)
-    local lines = StatsUI.MarketLines(tile.stats)
-    if #lines == 0 then return end
-    GameTooltip:SetOwner(tile, "ANCHOR_BOTTOM")
+-- The header (2026-12-04): Worth Now leads, big beside the name with the
+-- week's change as an arrow and a percent. The other three sit on one line
+-- as Label: Value, and the small grey lines that sat under each moved to
+-- its hover.
+
+--- A hover line starts with a capital letter.
+local function Capital(text)
+    return (tostring(text or ""):gsub("^%l", string.upper))
+end
+
+local function ShowNotes(fact)
+    local notes = fact.notes
+    if not notes or #notes == 0 then return end
+    GameTooltip:SetOwner(fact, "ANCHOR_BOTTOM")
+    for index, note in ipairs(notes) do
+        local r, g, b = Theme.Unpack(note.color or "text")
+        if index == 1 then GameTooltip:SetText(Capital(note.text), r, g, b) else
+            GameTooltip:AddLine(Capital(note.text), r, g, b, true)
+        end
+    end
+    GameTooltip:Show()
+end
+
+local function ShowMarket(fact)
+    local lines = StatsUI.MarketLines(fact.stats)
+    if #lines == 0 then
+        ShowNotes(fact)
+        return
+    end
+    GameTooltip:SetOwner(fact, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(L["What the market wants"], Theme.Unpack("accentHi"))
     for _, line in ipairs(lines) do
         GameTooltip:AddDoubleLine(line[1], line[2], 0.85, 0.85, 0.85, 1, 1, 1)
@@ -955,126 +980,131 @@ local function ShowMarket(tile)
     GameTooltip:Show()
 end
 
-local function AddMarketBar(tile)
-    local bar = tile:CreateTexture(nil, "ARTWORK")
-    bar:SetSize(StatsUI.BAR_WIDTH, 4)
-    bar:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -8, -26)
-    bar:SetColorTexture(1, 1, 1, 0.12)
-    bar.fill = tile:CreateTexture(nil, "OVERLAY")
-    bar.fill:SetHeight(4)
-    bar.fill:SetPoint("LEFT", bar, "LEFT", 0, 0)
-    bar:Hide()
-    bar.fill:Hide()
-    tile.bar = bar
+--- One Label: Value on the line under the name.
+local function CreateFact(parent, label, market)
+    local fact = CreateFrame("Frame", nil, parent)
+    fact:SetHeight(16)
+    fact:EnableMouse(true)
 
-    tile:EnableMouse(true)
-    tile:SetScript("OnEnter", ShowMarket)
-    tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fact.label = Theme.CreateLabel(fact, "normal", "accent")
+    fact.label:SetPoint("LEFT", 0, 0)
+    fact.label:SetText(label)
+    fact.value = Theme.CreateLabel(fact, "normal", "text")
+    fact.value:SetPoint("LEFT", fact.label, "RIGHT", 4, 0)
+    fact.value:SetWordWrap(false)
+
+    if market then
+        local bar = fact:CreateTexture(nil, "ARTWORK")
+        bar:SetSize(StatsUI.BAR_WIDTH, 4)
+        bar:SetPoint("LEFT", fact.value, "RIGHT", 8, 0)
+        bar:SetColorTexture(Theme.Unpack("border", 0.6))
+        bar.fill = fact:CreateTexture(nil, "OVERLAY")
+        bar.fill:SetHeight(4)
+        bar.fill:SetPoint("LEFT", bar, "LEFT", 0, 0)
+        bar:Hide()
+        bar.fill:Hide()
+        fact.bar = bar
+    end
+
+    fact:SetScript("OnEnter", market and ShowMarket or ShowNotes)
+    fact:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return fact
 end
 
-local function CreateTile(parent, title, market)
-    local tile = Theme.CreatePanel(parent, "glass", "border")
-    tile:SetHeight(KPI_HEIGHT)
-    Theme.TopSheen(tile)
-
-    tile.title = Theme.CreateLabel(tile, "tiny", "muted")
-    tile.title:SetPoint("TOPLEFT", 8, -6)
-    tile.title:SetText(title)
-
-    tile.value = Theme.CreateLabel(tile, "large", "text")
-    tile.value:SetPoint("TOPLEFT", 8, -19)
-    tile.value:SetPoint("RIGHT", -8, 0)
-
-    tile.note = Theme.CreateLabel(tile, "tiny", "dim")
-    tile.note:SetPoint("BOTTOMLEFT", 8, 5)
-    tile.note:SetPoint("RIGHT", -8, 0)
-    if market then AddMarketBar(tile) end
-    return tile
+--- Size a fact to its words, and its bar when shown.
+local function FitFact(fact)
+    local width = (fact.label:GetStringWidth() or 0) + 4 + (fact.value:GetStringWidth() or 0)
+    if fact.bar and fact.bar:IsShown() then width = width + 8 + StatsUI.BAR_WIDTH end
+    fact:SetWidth(math.max(1, width))
 end
 
-local function FillTiles(stats)
-    local tiles = widgets.tiles
+local function FillHeader(stats)
+    local panel = widgets.panel
+    local facts = widgets.facts
 
-    tiles[1].value:SetText(Money(stats.worth))
+    -- Worth Now, with the week's change and the scan's age on its hover.
+    panel.worth:SetText(Money(stats.worth))
+    local notes = {}
     if stats.change then
         local up = stats.change >= 0
         local change = Percent(math.abs(stats.change))
-        tiles[1].note:SetText(up and L.Format("up %s from a week ago", change)
-            or L.Format("down %s from a week ago", change))
-        tiles[1].note:SetTextColor(Theme.Unpack(up and "profit" or "loss"))
+        panel.trend:SetWay(up)
+        panel.trend:Show()
+        panel.change:SetText(change)
+        panel.change:SetTextColor(Theme.Unpack(up and "profit" or "loss"))
+        notes[#notes + 1] = { text = up and L.Format("up %s from a week ago", change)
+            or L.Format("down %s from a week ago", change), color = up and "profit" or "loss" }
     else
-        tiles[1].note:SetText(L["no price from a week ago yet"])
-        tiles[1].note:SetTextColor(Theme.Unpack("dim"))
+        panel.trend:Hide()
+        panel.change:SetText("")
+        notes[#notes + 1] = { text = L["no price from a week ago yet"], color = "muted" }
     end
+    local age = ns.Prices and ns.Prices.GetAge and ns.Prices:GetAge(stats.itemID)
+    local suffixSeen = stats.suffixRecord and tonumber(stats.suffixRecord.seen)
+    if suffixSeen then age = math.max(0, time() - suffixSeen) end
+    notes[#notes + 1] = { text = age and L.Format("scanned %s", Util.FormatAgeAgo(age))
+        or L["not scanned yet"], color = "muted" }
+    panel.worthHover.notes = notes
 
     local craft = stats.craft
     if craft and craft.profitEach then
-        tiles[2].value:SetText(Money(craft.profitEach))
-        tiles[2].value:SetTextColor(Theme.ProfitColor(craft.profitEach))
-        tiles[2].note:SetText(L.Format("costs %s to make", Money(craft.costEach)))
+        facts[1].value:SetText(Money(craft.profitEach))
+        facts[1].value:SetTextColor(Theme.ProfitColor(craft.profitEach))
+        facts[1].notes = { { text = L.Format("costs %s to make", Money(craft.costEach)), color = "muted" } }
     else
-        tiles[2].value:SetText(Money(nil))
-        tiles[2].value:SetTextColor(Theme.Unpack("text"))
-        tiles[2].note:SetText(craft and L["no price for it yet"] or L["you don't craft this"])
+        facts[1].value:SetText(Money(nil))
+        facts[1].value:SetTextColor(Theme.Unpack("text"))
+        facts[1].notes = { { text = craft and L["no price for it yet"] or L["you don't craft this"], color = "muted" } }
     end
-    tiles[2].note:SetTextColor(Theme.Unpack("dim"))
 
     if stats.soldPerDay then
-        tiles[3].value:SetText(("%.1f"):format(stats.soldPerDay))
+        facts[2].value:SetText(("%.1f"):format(stats.soldPerDay))
     else
-        tiles[3].value:SetText(Money(nil))
+        facts[2].value:SetText(Money(nil))
     end
     -- What the market does, as a number (a player asked, 2026-10-16), with a
     -- bar for the share; your own sales only when no scan says yet.
     local market, demand = stats.market, stats.demand
-    local bar = tiles[3].bar
+    local bar = facts[2].bar
     if market then
         local color = ns.Demand and ns.Demand:Color({ level = market.level }) or "text"
-        tiles[3].note:SetText(L.Format("%s of stock sells a day", Percent(market.share)))
-        tiles[3].note:SetTextColor(Theme.Unpack(color))
         bar.fill:SetColorTexture(Theme.Unpack(color))
         bar.fill:SetWidth(math.max(1, StatsUI.BAR_WIDTH * math.min(1, market.share)))
         bar:Show()
         bar.fill:Show()
+        facts[2].notes = nil
     elseif demand and ns.Demand and ns.Demand.Describe then
-        tiles[3].note:SetText(ns.Demand:Describe(demand))
-        tiles[3].note:SetTextColor(Theme.Unpack(ns.Demand:Color(demand)))
         bar:Hide()
         bar.fill:Hide()
+        facts[2].notes = { { text = ns.Demand:Describe(demand), color = ns.Demand:Color(demand) } }
     else
-        tiles[3].note:SetText(L["by your scans"])
-        tiles[3].note:SetTextColor(Theme.Unpack("dim"))
         bar:Hide()
         bar.fill:Hide()
+        facts[2].notes = { { text = L["by your scans"], color = "muted" } }
     end
-    tiles[3].stats = stats
+    facts[2].stats = stats
 
     local week = stats.week
-    tiles[4].value:SetText(Count(week and week.sold or 0))
+    facts[3].value:SetText(Count(week and week.sold or 0))
     if week and (week.expired or 0) > 0 then
-        tiles[4].note:SetText(L.Format("%s came back", Count(week.expired)))
+        facts[3].notes = { { text = L.Format("%s came back", Count(week.expired)), color = "muted" } }
     else
-        tiles[4].note:SetText(L["in the last 7 days"])
+        facts[3].notes = { { text = L["in the last 7 days"], color = "muted" } }
     end
-    tiles[4].note:SetTextColor(Theme.Unpack("dim"))
+
+    for _, fact in ipairs(facts) do FitFact(fact) end
 end
 
 --------------------------------------------------------------------------------
 -- Laying out and drawing
 --------------------------------------------------------------------------------
 
---- Place the tiles and the cards for the width the panel has.
+--- Place the cards for the width the panel has.
 local function Layout()
     local panel = widgets.panel
     local width = panel:GetWidth() or 0
     if width <= 0 then return false end
 
-    local tileWidth = (width - PAD * 2 - GAP * 3) / 4
-    for index, tile in ipairs(widgets.tiles) do
-        tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + (index - 1) * (tileWidth + GAP), -(HEADER_HEIGHT + 4))
-        tile:SetWidth(tileWidth)
-    end
 
     local scroll = widgets.scroll
     local inner = (scroll:GetWidth() or width) - 12
@@ -1139,9 +1169,12 @@ local function Draw_(animate)
     panel.empty:SetShown(not shown)
     panel.name:SetShown(shown)
     panel.icon:SetShown(shown)
-    panel.sub:SetShown(shown)
     panel.ahButton:SetShown(shown)
-    for _, tile in ipairs(widgets.tiles) do tile:SetShown(shown) end
+    panel.worth:SetShown(shown)
+    panel.worthHover:SetShown(shown)
+    panel.change:SetShown(shown)
+    if not shown then panel.trend:Hide() end
+    for _, fact in ipairs(widgets.facts) do fact:SetShown(shown) end
     widgets.scroll:SetShown(shown)
     if not shown then return end
 
@@ -1157,22 +1190,13 @@ local function Draw_(animate)
         local color = type(label) == "string" and label:match("^|c%x%x%x%x%x%x%x%x") or ""
         label = color .. suffixName .. (color ~= "" and "|r" or "")
     end
+    -- A star by the name means starred.
+    if ns.Prices and ns.Prices.IsFavourite and ns.Prices:IsFavourite(itemID) then
+        label = tostring(label) .. " |T" .. (Theme.MEDIA or "") .. "SkillUpStar:14:14|t"
+    end
     Theme.SetRowName(panel.name, label)
 
-    local bits = {}
-    if stats.craft then bits[#bits + 1] = L["You craft this"] end
-    if ns.Prices and ns.Prices.IsFavourite and ns.Prices:IsFavourite(itemID) then bits[#bits + 1] = L["starred"] end
-    local age = ns.Prices and ns.Prices.GetAge and ns.Prices:GetAge(itemID)
-    local suffixSeen = stats.suffixRecord and tonumber(stats.suffixRecord.seen)
-    if suffixSeen then age = math.max(0, time() - suffixSeen) end
-    if age then
-        bits[#bits + 1] = L.Format("scanned %s", Util.FormatAgeAgo(age))
-    else
-        bits[#bits + 1] = L["not scanned yet"]
-    end
-    panel.sub:SetText(table.concat(bits, "  ·  "))
-
-    FillTiles(stats)
+    FillHeader(stats)
 
     if widgets.graph then widgets.graph:SetItem(itemID, stats.suffix) end
 
@@ -1234,28 +1258,42 @@ local function BuildPanel(container)
     panel.icon:SetPoint("TOPLEFT", PAD + 2, -10)
     if Widgets.ItemHotspot then Widgets.ItemHotspot(panel.icon) end
 
-    panel.name = Theme.CreateLabel(panel, "title", "accentHi")
-    panel.name:SetPoint("TOPLEFT", PAD + 46, -11)
-    panel.name:SetPoint("RIGHT", panel, "RIGHT", -140, 0)
-
-    panel.sub = Theme.CreateLabel(panel, "tiny", "muted")
-    panel.sub:SetPoint("TOPLEFT", panel.name, "BOTTOMLEFT", 0, -5)
-    panel.sub:SetPoint("RIGHT", panel, "RIGHT", -140, 0)
-
     panel.ahButton = Widgets.CreateButton(panel, L["Search AH"], function()
         if state.selected then UI:SearchAuctionHouse(state.selected) end
     end, { width = 110, height = 22, tooltip = L["Search the auction house for this item"] })
     panel.ahButton:SetPoint("TOPRIGHT", -PAD, -12)
 
-    widgets.tiles = {
-        CreateTile(panel, L["Worth Now"]),
-        CreateTile(panel, L["Profit Each"]),
-        CreateTile(panel, L["Sold a Day"], true),
-        CreateTile(panel, L["You Sold This Week"]),
+    -- Worth Now leads, big, left of Search AH, with the week's change.
+    panel.change = Theme.CreateLabel(panel, "small", "profit", "RIGHT")
+    panel.change:SetPoint("RIGHT", panel.ahButton, "LEFT", -12, 0)
+    panel.trend = Theme.CreateTrendArrow(panel, 10)
+    panel.trend:SetPoint("RIGHT", panel.change, "LEFT", -3, 0)
+    panel.trend:Hide()
+    panel.worth = Theme.CreateLabel(panel, "title", "text", "RIGHT")
+    panel.worth:SetPoint("RIGHT", panel.trend, "LEFT", -6, 0)
+    panel.worth:SetWordWrap(false)
+    panel.worthHover = CreateFrame("Frame", nil, panel)
+    panel.worthHover:SetPoint("TOPLEFT", panel.worth, "TOPLEFT", 0, 2)
+    panel.worthHover:SetPoint("BOTTOMRIGHT", panel.change, "BOTTOMRIGHT", 0, -2)
+    panel.worthHover:EnableMouse(true)
+    panel.worthHover:SetScript("OnEnter", ShowNotes)
+    panel.worthHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    panel.name = Theme.CreateLabel(panel, "title", "accentHi")
+    panel.name:SetPoint("TOPLEFT", PAD + 46, -11)
+    panel.name:SetPoint("RIGHT", panel.worth, "LEFT", -12, 0)
+
+    widgets.facts = {
+        CreateFact(panel, L["Profit Each:"]),
+        CreateFact(panel, L["Sold a Day:"], true),
+        CreateFact(panel, L["You Sold This Week:"]),
     }
+    widgets.facts[1]:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + 46, -32)
+    widgets.facts[2]:SetPoint("LEFT", widgets.facts[1], "RIGHT", 24, 0)
+    widgets.facts[3]:SetPoint("LEFT", widgets.facts[2], "RIGHT", 24, 0)
 
     local scroll = Widgets.CreateScrollFrame(panel, { step = 60 })
-    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -(HEADER_HEIGHT + KPI_HEIGHT + 12))
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -(HEADER_HEIGHT + 6))
     scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PAD - 8, PAD)
     widgets.scroll = scroll
 

@@ -102,17 +102,17 @@ print("the footer follows the search")
 
 local text = footer() or ""
 check("no search: every sale", text:match("^(%d+) sold"), "4")
-check("no search: 50% sell-through", text:match("(%d+)%% sell") , "50")
+check("no search: 50% sell-through", text:match("(%d+)%% sold through") , "50")
 
 onSearch("linen")
 text = footer() or ""
 check("searching linen: its 3 sales", text:match("^(%d+) sold"), "3")
-check("searching linen: 75% sell-through", text:match("(%d+)%% sell"), "75")
+check("searching linen: 75% sell-through", text:match("(%d+)%% sold through"), "75")
 
 onSearch("wool")
 text = footer() or ""
 check("searching wool: its 1 sale", text:match("^(%d+) sold"), "1")
-check("searching wool: 25% sell-through", text:match("(%d+)%% sell"), "25")
+check("searching wool: 25% sell-through", text:match("(%d+)%% sold through"), "25")
 
 onSearch("")
 text = footer() or ""

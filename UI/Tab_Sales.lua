@@ -68,7 +68,11 @@ if ns.Columns then ns.Columns:Register("sales", L["Sales: By Item"], COLUMNS) en
 --- The time chips' pick for the view showing. By item and Recent Sales keep
 --- their own (All Time until one is picked), so Gold in and out and Profit
 --- by method keep theirs.
-local TILE_HEIGHT, TILE_GAP = 46, 8
+-- By item ranks its rows like Farmer's Rankings (2026-12-04): a # column,
+-- medals on the top three, and a small bar by Taken In, which leads.
+local RANK_WIDTH, BAR_WIDTH, BAR_ROOM = 22, 36, 44
+local NAME_LEFT_RANKED = 64
+local MEDALS = { "medalGold", "medalSilver", "medalBronze" }
 
 local function Comma(n)
     if Util.Comma then return Util.Comma(n) end
@@ -225,6 +229,32 @@ local function CreateRow(row)
         cell:Hide()
         row.cells[column.key] = cell
     end
+
+    -- By item's rank, with a medal behind the top three and a faint wash
+    -- of the medal's colour across the row.
+    row.podium = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+    row.podium:SetAllPoints(row)
+    row.podium:Hide()
+    row.medal = row:CreateTexture(nil, "ARTWORK")
+    row.medal:SetSize(16, 14)
+    row.medal:SetPoint("CENTER", row, "LEFT", 6 + RANK_WIDTH / 2, 0)
+    row.medal:Hide()
+    row.rank = Theme.CreateLabel(row, "small", "dim", "CENTER")
+    row.rank:SetPoint("LEFT", 6, 0)
+    row.rank:SetWidth(RANK_WIDTH)
+    row.rank:Hide()
+
+    -- Taken In's share of the best item's, as a small bar.
+    row.bar = row:CreateTexture(nil, "ARTWORK")
+    row.bar:SetSize(BAR_WIDTH, 4)
+    row.bar:SetPoint("LEFT", row.cells.taken, "LEFT", 2, 0)
+    row.bar:SetColorTexture(Theme.Unpack("border", 0.6))
+    row.bar:Hide()
+    row.barFill = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.barFill:SetHeight(4)
+    row.barFill:SetPoint("LEFT", row.bar, "LEFT", 0, 0)
+    row.barFill:SetColorTexture(Theme.Unpack("accent"))
+    row.barFill:Hide()
 end
 
 -- How far in a step under Profit by method sits: a profession under
@@ -260,15 +290,25 @@ local function SetColumnMode(row, on)
     row.amount:SetShown(not on)
     row.detail:SetShown(not on)
     row.when:SetShown(not on)
+    row.rank:SetShown(on)
+    if not on then
+        row.medal:Hide()
+        row.podium:Hide()
+        row.bar:Hide()
+        row.barFill:Hide()
+    end
 
     row.name:ClearAllPoints()
+    row.icon:ClearAllPoints()
     if on then
         local offset = ns.Columns:Place("sales", COLUMNS, row.cells, { gap = 8 })
-        row.name:SetPoint("LEFT", 40, 0)
+        row.icon:SetPoint("LEFT", NAME_LEFT_RANKED - 32, 0)
+        row.name:SetPoint("LEFT", NAME_LEFT_RANKED, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", offset - 8, 0)
         row.columnsVersion = ns.Columns.version
     else
         for _, cell in pairs(row.cells) do cell:Hide() end
+        row.icon:SetPoint("LEFT", 8 + (row.indent or 0) * INDENT, 0)
         row.name:SetPoint("TOPLEFT", 40 + (row.indent or 0) * INDENT, -4)
         row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -130, -4)
     end
@@ -280,17 +320,47 @@ local function EachOf(item)
     return math.floor(item.net / item.soldUnits + 0.5)
 end
 
+--- The rank, medal and bar of one By item row. `place` is the row's spot
+--- in the list as sorted; `top` the most any shown item took in.
+local function UpdateItemRank(row, place, top)
+    row.rank:SetText(place or "")
+    local medal = place and MEDALS[place]
+    if medal then
+        row.rank:SetTextColor(Theme.Unpack("medalText"))
+        row.medal:SetColorTexture(Theme.Unpack(medal, 0.95))
+        row.medal:Show()
+        Theme.LightGradient(row.podium, "HORIZONTAL", medal, 0.14, 0, 1)
+    else
+        row.rank:SetTextColor(Theme.Unpack("dim"))
+        row.medal:Hide()
+        row.podium:Hide()
+    end
+end
+
+local function UpdateItemBar(row, item, top)
+    local shown = row.cells.taken:IsShown() and (top or 0) > 0
+    row.bar:SetShown(shown)
+    row.barFill:SetShown(shown and (item.net or 0) > 0)
+    if shown then
+        local share = math.max(0, math.min(1, (item.net or 0) / top))
+        row.barFill:SetWidth(math.max(1, BAR_WIDTH * share))
+    end
+end
+
 --- One item as a line of By item's columns.
-local function UpdateItemColumns(row, item)
+local function UpdateItemColumns(row, item, place)
     row.name:SetText(ItemLabel(item.itemID, item.name))
     ApplyNameColor(row.name, item.itemID)
+    UpdateItemRank(row, place)
+    UpdateItemBar(row, item, state.topTaken)
 
     local cells = row.cells
     cells.sold:SetText(Comma(item.soldUnits or 0))
-    cells.sold:SetTextColor(Theme.Unpack((item.soldUnits or 0) > 0 and "accent" or "dim"))
+    cells.sold:SetTextColor(Theme.Unpack((item.soldUnits or 0) > 0 and "muted" or "dim"))
     cells.sales:SetText(Comma(item.sold or 0))
     cells.sales:SetTextColor(Theme.Unpack("muted"))
     cells.taken:SetText(item.net ~= 0 and Util.FormatMoney(item.net, { short = true }) or "")
+    cells.taken:SetTextColor(Theme.Unpack("text"))
     local each = EachOf(item)
     cells.each:SetText(each and each > 0 and Util.FormatMoney(each, { short = true }) or "")
     cells.last:SetText(Util.FormatAgeAgo(item.lastAt and (time() - item.lastAt)))
@@ -686,7 +756,7 @@ local function UpdateMethodItemRow(row, data)
     row.when:SetText("")
 end
 
-local function UpdateRow(row, data)
+local function UpdateRow(row, data, index)
     row.fold:SetShown((data.methodRow or data.professionRow) and true or false)
     SetIndent(row, data.indent or 0)
     if data.haul or data.methodRow or data.professionRow or data.methodItem then SetColumnMode(row, false) end
@@ -714,7 +784,7 @@ local function UpdateRow(row, data)
     local columns = state.view == "item" and not data.listing and not data.kind
     SetColumnMode(row, columns and true or false)
     if columns then
-        UpdateItemColumns(row, data)
+        UpdateItemColumns(row, data, index)
         return
     end
 
@@ -1112,7 +1182,7 @@ local function ApplyLayout()
     -- The Bought view draws its own tiles and list over the whole width.
     if bought then
         for _, key in ipairs({ "list", "detail", "chart", "legend", "search", "who",
-            "character", "characterLabel", "tiles", "headings", "emptyLabel", "carried" }) do
+            "character", "characterLabel", "headings", "emptyLabel", "carried" }) do
             if widgets[key] then widgets[key]:Hide() end
         end
         widgets.period:Show()
@@ -1147,10 +1217,9 @@ local function ApplyLayout()
     widgets.character:SetShown(methods)
     widgets.characterLabel:SetShown(methods)
 
-    -- The By item view's three numbers and its column headings sit over
-    -- the list, which starts below them.
+    -- The By item view's column headings sit over the list, which starts
+    -- below them.
     local byItem = state.view == "item"
-    widgets.tiles:SetShown(byItem)
     widgets.headings:SetShown(byItem)
     widgets.list:ClearAllPoints()
     widgets.list:SetPoint("TOPLEFT", byItem and widgets.headings or widgets.divider, "BOTTOMLEFT", 0, -4)
@@ -1320,33 +1389,11 @@ local function RefreshMethods()
         SignedMoney(total.profit), Util.FormatMoney(total.income, { short = true }), PeriodText()))
 end
 
---- The three numbers over the By item list.
-local function UpdateTiles(items)
-    local units, sales, net, best = 0, 0, 0, nil
-    for _, item in ipairs(items) do
-        units = units + (item.soldUnits or 0)
-        sales = sales + (item.sold or 0)
-        net = net + (item.net or 0)
-        if (item.soldUnits or 0) > 0 and (not best or item.soldUnits > best.soldUnits
-            or (item.soldUnits == best.soldUnits and (item.net or 0) > (best.net or 0))) then
-            best = item
-        end
-    end
-
-    local tiles = widgets.tiles.items
-    tiles[1].value:SetText(Comma(units))
-    tiles[1].sub:SetText(L.Format("in %d sales", sales))
-    tiles[2].value:SetText(Util.FormatMoney(net, { short = true }))
-    tiles[2].sub:SetText(L["after the auction cut"])
-    if best then
-        tiles[3].value:SetText(ItemLabel(best.itemID, best.name))
-        ApplyNameColor(tiles[3].value, best.itemID)
-        tiles[3].sub:SetText(L.Format("%d sold", best.soldUnits))
-    else
-        tiles[3].value:SetText("-")
-        tiles[3].value:SetTextColor(Theme.Unpack("dim"))
-        tiles[3].sub:SetText("")
-    end
+--- The most any shown item took in, for the rows' bars.
+local function TopTaken(items)
+    local top = 0
+    for _, item in ipairs(items) do top = math.max(top, item.net or 0) end
+    return top
 end
 
 local function Refresh()
@@ -1473,6 +1520,7 @@ local function Refresh()
             return (a.lastAt or 0) > (b.lastAt or 0)
         end)
         if widgets.sorter then data = widgets.sorter:Sort(data) end
+        state.topTaken = TopTaken(data)
     else
         local entries = ns.Mail:Entries()
         local salesOnly = state.view == "sales"
@@ -1589,7 +1637,6 @@ local function Refresh()
     end
 
     if state.view == "item" then
-        UpdateTiles(items)
         local count = 0
         for _, item in ipairs(items) do
             if (item.soldUnits or 0) > 0 then count = count + 1 end
@@ -1601,21 +1648,22 @@ local function Refresh()
 
     local counted = totals.costed + totals.guessed
 
+    -- Short sentences, not a dotted list (2026-12-04).
     local profitPart = ""
     if counted > 0 then
-        profitPart = counted < totals.sold
-            and L.Format("  ·  profit %s on %d", SignedMoney(totals.profit), counted)
-            or L.Format("  ·  profit %s", SignedMoney(totals.profit))
+        profitPart = " " .. (counted < totals.sold
+            and L.Format("Profit: %s on %d.", SignedMoney(totals.profit), counted)
+            or L.Format("Profit: %s.", SignedMoney(totals.profit)))
     end
-    widgets.summary:SetText(L.Format("%d sold  ·  taken in %s%s%s%s",
+    widgets.summary:SetText(L.Format("%d sold for %s.%s%s%s",
         totals.sold,
         Util.FormatMoney(totals.net, { short = true }),
         profitPart,
         totals.sellThrough
-            and L.Format("  ·  %d%% sell-through",
+            and " " .. L.Format("%d%% sold through.",
                 math.floor(totals.sellThrough * 100 + 0.5))
             or "",
-        #heard > 0 and L.Format("  ·  %d waiting in the mail", #heard) or ""))
+        #heard > 0 and " " .. L.Format("%d waiting in the mail.", #heard) or ""))
 
     -- Only in the event views, and only when there is something the list
     -- genuinely cannot show. In the By item view the carried-over figures are
@@ -1738,60 +1786,27 @@ local function Build(container)
     widgets.divider = divider
     widgets.container = container
 
-    -- By item: three numbers over the list (Items Sold, Taken In, Best
-    -- Seller) for the period picked.
-    local tiles = CreateFrame("Frame", nil, container)
-    tiles:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -6)
-    tiles:SetPoint("TOPRIGHT", divider, "BOTTOMRIGHT", 0, -6)
-    tiles:SetHeight(TILE_HEIGHT)
-    tiles.items = {}
-    for index = 1, 3 do
-        local tile = Theme.CreatePanel(tiles, "glassAlt")
-        tile:SetHeight(TILE_HEIGHT)
-        Theme.AccentStripe(tile, 3)
-        tile.label = Theme.CreateLabel(tile, "tiny", "dim")
-        tile.label:SetPoint("TOPLEFT", 10, -5)
-        tile.label:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
-        tile.value = Theme.CreateLabel(tile, "large", "accent")
-        tile.value:SetPoint("TOPLEFT", tile.label, "BOTTOMLEFT", 0, -2)
-        tile.value:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
-        tile.value:SetWordWrap(false)
-        tile.sub = Theme.CreateLabel(tile, "tiny", "dim")
-        tile.sub:SetPoint("TOPLEFT", tile.value, "BOTTOMLEFT", 0, -1)
-        tile.sub:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
-        tile.sub:SetWordWrap(false)
-        tiles.items[index] = tile
-    end
-    tiles.items[1].label:SetText(L["Items Sold:"])
-    tiles.items[2].label:SetText(L["Taken In:"])
-    tiles.items[3].label:SetText(L["Best Seller:"])
-    local function PlaceTiles()
-        local width = tiles:GetWidth() or 0
-        if width <= 0 then return end
-        local each = (width - 2 * TILE_GAP) / 3
-        for index, tile in ipairs(tiles.items) do
-            tile:ClearAllPoints()
-            tile:SetPoint("TOPLEFT", tiles, "TOPLEFT", (index - 1) * (each + TILE_GAP), 0)
-            tile:SetWidth(each)
-        end
-    end
-    tiles:SetScript("OnSizeChanged", PlaceTiles)
-    PlaceTiles()
-    tiles:Hide()
-    widgets.tiles = tiles
-
     -- Column headings over the By item list, lined up with the row cells.
     if Widgets.FitColumns then Widgets.FitColumns(COLUMNS) end
+    -- Taken In leads: room for its bar to the left of the amount.
+    for _, column in ipairs(COLUMNS) do
+        if column.key == "taken" then column.width = column.width + BAR_ROOM end
+    end
     local headings = CreateFrame("Frame", nil, container)
     headings:SetHeight(14)
-    headings:SetPoint("TOPLEFT", tiles, "BOTTOMLEFT", 0, -6)
-    headings:SetPoint("TOPRIGHT", tiles, "BOTTOMRIGHT", 0, -6)
+    headings:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -6)
+    headings:SetPoint("TOPRIGHT", divider, "BOTTOMRIGHT", 0, -6)
+    local rankHeading = Theme.CreateLabel(headings, "tiny", "dim", "CENTER")
+    rankHeading:SetPoint("LEFT", 6, 0)
+    rankHeading:SetWidth(RANK_WIDTH)
+    rankHeading:SetText("#")
     local itemHeading = Theme.CreateLabel(headings, "tiny", "dim")
-    itemHeading:SetPoint("LEFT", 40, 0)
+    itemHeading:SetPoint("LEFT", NAME_LEFT_RANKED, 0)
     itemHeading:SetText(L["ITEM"])
     headings.cells = {}
     for _, column in ipairs(COLUMNS) do
-        local cell = Theme.CreateLabel(headings, "tiny", "dim", column.justify or "RIGHT")
+        local cell = Theme.CreateLabel(headings, "tiny", column.key == "taken" and "heading" or "dim",
+            column.justify or "RIGHT")
         cell:SetText(column.label)
         headings.cells[column.key] = cell
     end
@@ -1860,7 +1875,7 @@ local function Build(container)
         onLeave = function() GameTooltip:Hide() end,
         -- Headings step left with the rows while the scrollbar shows.
         onScrollbarShown = function(shown)
-            widgets.headings:SetPoint("TOPRIGHT", widgets.tiles, "BOTTOMRIGHT", shown and -10 or 0, -6)
+            widgets.headings:SetPoint("TOPRIGHT", widgets.divider, "BOTTOMRIGHT", shown and -10 or 0, -6)
         end,
         -- The item the detail pane is showing is lit, as on every other tab.
         isSelected = function(data)

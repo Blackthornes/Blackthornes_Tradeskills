@@ -66,6 +66,13 @@ Theme.colors = {
     way_vendor     = { 0.910, 0.800, 0.560 },   -- #E8CC8F
     way_disenchant = { 0.776, 0.580, 0.957 },   -- #C694F4
 
+    -- The top three of a ranked list wear gold, silver and bronze, as
+    -- Farmer's Rankings do (2026-12-04).
+    medalGold   = { 1.00, 0.82, 0.30 },
+    medalSilver = { 0.78, 0.80, 0.84 },
+    medalBronze = { 0.80, 0.52, 0.30 },
+    medalText   = { 0.06, 0.06, 0.07 },
+
     -- Column headings in the game's own yellow.
     heading   = { 1.000, 0.820, 0.000 },   -- #FFD100
     text      = { 1.000, 1.000, 1.000 },   -- #FFFFFF, plain values in white as the game draws them
@@ -990,6 +997,21 @@ end
 -- the texture still resolves if the addon is installed under another name.
 local MEDIA = ([[Interface\AddOns\%s\Media\]]):format(ADDON)
 Theme.MEDIA = MEDIA
+
+--- A small arrow for which way a price went (2026-12-04): green and up,
+--- or red and down. `tex:SetWay(true)` points it up, `false` down.
+function Theme.CreateTrendArrow(parent, size)
+    size = size or 10
+    local tex = parent:CreateTexture(nil, "ARTWORK")
+    tex:SetSize(size, math.floor(size * 0.65 + 0.5))
+    tex:SetTexture(MEDIA .. [[Frame\SortArrow]])
+    function tex:SetWay(up)
+        -- The art points down.
+        if up then self:SetTexCoord(0, 1, 1, 0) else self:SetTexCoord(0, 1, 0, 1) end
+        self:SetVertexColor(Theme.Unpack(up and "profit" or "loss"))
+    end
+    return tex
+end
 
 -- How the mark on a recommended craft is drawn. Three of them because this is
 -- the one part of the addon that cannot be checked outside the game: a texture
