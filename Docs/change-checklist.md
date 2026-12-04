@@ -309,7 +309,6 @@ Why: Recipes to Learn hid every master smith recipe from a Weaponsmith with
   no master pick, since "has a specialty of this line" read as "picked
   another" (2026-12-04). The tests had flat specialties only.
 
-<<<<<<< HEAD
 ## A list redrawn for something the game did
 Lines: RefreshActiveTab|OnInventoryUpdated|PLAYER_MONEY|BAG_UPDATE|MAIL_INBOX_UPDATE|refreshPicked
 Check: A redraw nobody clicked for (loot, coins, mail, a first showing)
@@ -319,7 +318,7 @@ Check: A redraw nobody clicked for (loot, coins, mail, a first showing)
 Why: With the Profit or Level Up tab up, every loot and coin ranked the
   whole list in one frame, and login ranked both with the window shut
   (2026-12-04). Each tab's own test passed: they drove one tab alone.
-=======
+
 ## A click that lists, buys or crafts (Tradeskills)
 Lines: Posting:Request|Posting:Post|:AcceptConfirm|PostItem|PostCommodity|PlaceBid|StartCommoditiesPurchase|CraftRecipe
 Check: The click sends the game call first. Closing a window, letting go of
@@ -328,4 +327,15 @@ Check: The click sends the game call first. Closing a window, letting go of
 Why: The price editor's List closed itself, let go of the typed box and
   drew everything again before listing; the game refused every listing with
   ADDON_ACTION_BLOCKED (a player's report, 2026-12-04).
->>>>>>> origin/main
+
+## Hiding the Buy Materials button at a vendor
+Lines: ShowMerchantButton|ButlerLoaded|AttachToMerchant|ReadOpenVendor|READ_AGAIN
+Check: The button hides only when this vendor sells nothing the queue is
+  short of. When it sells a material that was held back, the button stays,
+  greyed, and its hover says why. The vendor is read again while its list
+  or a link is not there yet, and an error while reading never stops the
+  button being put up. `tools/test_merchantmissing.lua` walks each one.
+Why: With Butler loaded the button hid when the auction house was cheaper,
+  and a vendor list read too early left no button for the visit; players
+  took it for gone (2026-12-04). The button's own test drove it alone,
+  with a list that was always ready.
