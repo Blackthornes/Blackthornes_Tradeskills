@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.59.0", lines = {
+        "Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.",
+    } },
     { version = "1.58.0", lines = {
         "Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.",
         "Each Sell list row gets a last line with the price change this week and how many days it takes to sell.",
@@ -16,12 +19,5 @@ ns.WHATS_NEW = {
         "Boat and zeppelin steps tell you when the next one leaves, after your first ride. Walks over a zone line follow the roads and tunnels you have walked.",
         "When you die, the arrow points to your body, and gold dots on the minimap show the walk ahead.",
         "To change any of these: 1. Open Tradeskills. 2. Click Settings. 3. Open the Windows page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:.",
-    } },
-    { version = "1.55.0", lines = {
-        "The Disenchanting tab has a Bought and Broken page. It shows what you spent on items you bought to disenchant, what they gave, and your profit. It shows up once this realm has a buy marked to disenchant.",
-        "Your queue can skip the items you keep on a character. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Switch on Keep Kept Items Out of Crafts:.",
-        "A Sell list row that waits says the prices it is comparing.",
-        "The Characters tab shows Rested as Full at each character's own cap, with Well Rested ranks counted.",
-        "The Sell list holds back what Butler keeps for leveling and for the restock list.",
     } },
 }
