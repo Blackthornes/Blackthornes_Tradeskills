@@ -298,6 +298,16 @@ contains("and how many came back", row.detail.text, "5x")
 check("coloured as a loss", row.detail.color[1], "loss")
 
 print("")
+print("A listing that expired, with its lost deposit known")
+
+ns.Profit.LostDepositOf = function(entry) return entry.lostDeposit or 0 end
+row = Row({ kind = "expired", t = NOW, itemID = 2589, quantity = 5, lostDeposit = 35 })
+contains("the money column shows the deposit lost", row.amount.text, "-35c")
+check("coloured as a loss", row.amount.color[1], "loss")
+contains("the line still says nobody bought it", row.detail.text, "nobody bought")
+ns.Profit.LostDepositOf = nil
+
+print("")
 print("A listing you cancelled yourself")
 
 row = Row({ kind = "removed", t = NOW, itemID = 2589, quantity = 1 })

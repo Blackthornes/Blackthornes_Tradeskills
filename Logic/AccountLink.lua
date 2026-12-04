@@ -235,7 +235,7 @@ end
 --- told (the newest kept). nil when there are none. Only the fields the
 --- Sales and Stats tabs read; never the buyer.
 local SALE_FIELDS = { "t", "kind", "itemID", "name", "quantity", "net", "gross",
-    "cut", "deposit", "estimated", "cost", "bought" }
+    "cut", "deposit", "estimated", "cost", "bought", "lostDeposit" }
 
 function AccountLink:OwnSales(guid)
     local found = {}
@@ -539,6 +539,7 @@ local function CleanSale(value)
         quantity = quantity and quantity >= 1 and math.floor(quantity) or nil,
         net = Money("net"), gross = Money("gross"), cut = Money("cut"),
         deposit = Money("deposit"), cost = Money("cost"),
+        lostDeposit = Money("lostDeposit"),
         estimated = value.estimated == true or nil,
         bought = value.bought == true or nil,
         linked = true,
