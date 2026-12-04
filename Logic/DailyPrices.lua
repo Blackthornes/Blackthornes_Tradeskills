@@ -154,9 +154,26 @@ function DailyPrices.SellsIn(listed, perDay)
     return math.max(1, math.floor(listed / perDay + 0.5))
 end
 
+--- Sells In from two numbers of the same place: your own count listed
+--- with your own sold a day, else the list's count with the list's sold a
+--- day (while the list is new). Never one of each: your scan counts one
+--- auction house and the list the whole region, and mixed they said about
+--- 2 days for what takes 15 (found 2026-12-04).
+-- @param ownListed how many your scan saw listed, or nil
+-- @param ownPerDay sold a day from your scans (or TSM), or nil
+-- @param info the list's answer (DailyPrices:Info), or nil
+function DailyPrices.SellsInFor(ownListed, ownPerDay, info)
+    if type(ownListed) == "number" and type(ownPerDay) == "number" then
+        return DailyPrices.SellsIn(ownListed, ownPerDay)
+    end
+    if type(info) ~= "table" or not DailyPrices.Fresh(info) then return nil end
+    return DailyPrices.SellsIn(info.quantity, DailyPrices.SoldPerDay(info))
+end
+
 --- What the Sell list's second line says for an item: the price trend (a
 --- fraction) and about how many days to sell, each nil when not known.
---- Your own scans win, the list fills in what they don't have.
+--- Your own scans win, the list fills in what they don't have; Sells In
+--- takes both its numbers from one of them (SellsInFor).
 function DailyPrices:Outlook(itemID)
     local prices = ns.Prices
     local trend, perDay, listed
@@ -175,12 +192,8 @@ function DailyPrices:Outlook(itemID)
     end
 
     local info = self:Info(itemID)
-    if info then
-        if trend == nil then trend = DailyPrices.Trend(info) end
-        if perDay == nil then perDay = DailyPrices.SoldPerDay(info) end
-        if listed == nil and DailyPrices.Fresh(info) then listed = info.quantity end
-    end
-    return trend, DailyPrices.SellsIn(listed, perDay)
+    if info and trend == nil then trend = DailyPrices.Trend(info) end
+    return trend, DailyPrices.SellsInFor(listed, perDay, info)
 end
 
 --- Forget kept answers (a new list was loaded, or for the tests).

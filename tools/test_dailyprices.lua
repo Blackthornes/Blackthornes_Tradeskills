@@ -248,6 +248,58 @@ check("down: in warn", PP and PP.OutlookText(RUNEBAG):find("ffffff00", 1, true) 
 check("down words", PP and Plain(PP.OutlookText(RUNEBAG)), "Price down 18% this week.   Sells in about 5 days.")
 LIST[RUNEBAG][6] = 58710
 
+--------------------------------------------------------------------------------
+print("\nsells in never mixes your auction house with the whole region")
+--------------------------------------------------------------------------------
+-- Listed Now from your own scan is one auction house; the list's Sold a Day
+-- is the whole region. Dividing one by the other said about 2 days for
+-- what takes 15 (found 2026-12-04). Sells In pairs two numbers from the
+-- same place, or says nothing.
+local BOLT, SILK = 2996, 4306
+LIST[BOLT] = { 100, 90, 3000, NOW - 5 * HOUR, 100, 100, 200, 30 }
+priceTable[BOLT] = { market = 100, min = 90, seen = NOW - HOUR, quantity = 300 }
+DP:Forget()
+local _, boltDays = DP:Outlook(BOLT)
+check("Sell row: the list's count with the list's sales", boltDays, 15)
+l = Lines(BOLT)
+check("tooltip: listed now is still your scan's", l["Listed now"] and l["Listed now"][2]:match("^300") ~= nil, true)
+check("tooltip: sells in from the list's own pair", l["Sells in"] and l["Sells in"][2], "about 15 days")
+
+-- Your scans know what sells a day but not how many are up: the list's
+-- count is the whole region's, so it goes with the list's own sales (5000
+-- at 400 a day), never with yours (5000 at 4 a day, 1250 days).
+LIST[SILK] = { 100, 90, 5000, NOW - 5 * HOUR, 100, 100, 400, 30 }
+priceTable[SILK] = { market = 100, min = 90, seen = NOW - HOUR }
+local realSold = Prices.GetUnitsSoldPerDay
+Prices.GetUnitsSoldPerDay = function(self, id)
+  if id == SILK then return 4 end
+  return realSold(self, id)
+end
+DP:Forget()
+local _, silkDays = DP:Outlook(SILK)
+check("Sell row: the region's count with the region's sales", silkDays, 13)
+l = Lines(SILK)
+check("tooltip: your sold a day still shows", l["Sold a day"] and l["Sold a day"][2], "about 4 (from your scans)")
+check("tooltip: sells in from the list's own pair", l["Sells in"] and l["Sells in"][2], "about 13 days")
+-- The list doesn't know what sells a day: nothing to pair its count with.
+LIST[SILK][7] = nil
+DP:Forget()
+_, silkDays = DP:Outlook(SILK)
+check("Sell row: your sales with the region's count says nothing", silkDays, nil)
+l = Lines(SILK)
+check("tooltip: no sells in from mixed numbers", l["Sells in"], nil)
+LIST[SILK][7] = 400
+
+-- Both yours: as before.
+priceTable[SILK].quantity = 40
+DP:Forget()
+_, silkDays = DP:Outlook(SILK)
+check("Sell row: both yours", silkDays, 10)
+l = Lines(SILK)
+check("tooltip: both yours", l["Sells in"] and l["Sells in"][2], "about 10 days")
+Prices.GetUnitsSoldPerDay = realSold
+priceTable[BOLT], priceTable[SILK], LIST[BOLT], LIST[SILK] = nil, nil, nil, nil
+
 time, GetTime = saved.time, saved.GetTime
 _G.BlackthornesPrices, C_Item, IsShiftKeyDown = saved.BlackthornesPrices, saved.C_Item, saved.IsShiftKeyDown
 if failures > 0 then error(("%d check(s) failed"):format(failures)) end
