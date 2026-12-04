@@ -704,6 +704,13 @@ use, carried or not, so Butler can say "With Tin Bar." Kept in the
 lookup. Tested in `tools/test_butlercraft.lua`. Keep both stable; Butler's
 `Logic/Sisters.lua` reads them.
 
+Crafts ignored on the Profit tab (`Profit:IsIgnored`) are left out of
+`CraftFor` (a player's report, 2026-12-04: Butler still said to make an
+ignored craft): the next best craft answers, or nil, so Butler sells the
+item. Asked on every call, never kept in the lookup. `Profit:SetIgnored`
+calls Butler's `Verdicts:Changed()` (in a pcall) so its rows follow at
+once. Tested in `tools/test_butlercraft.lua` and `tools/test_ignorecrafts.lua`.
+
 
 ### Who can make it (Butler's restock list, 2026-11-26)
 
