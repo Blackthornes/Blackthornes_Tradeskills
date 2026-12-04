@@ -331,8 +331,9 @@ Why: The price editor's List closed itself, let go of the typed box and
 ## Hiding the Buy Materials button at a vendor
 Lines: ShowMerchantButton|ButlerLoaded|AttachToMerchant|ReadOpenVendor|READ_AGAIN
 Check: The button hides only when this vendor sells nothing the queue is
-  short of. When it sells a material that was held back, the button stays,
-  greyed, and its hover says why. The vendor is read again while its list
+  short of. A material that is cheaper at the auction house is still
+  offered, live, never greyed, and the hover says it is cheaper there. The
+  vendor is read again while its list
   or a link is not there yet, and an error while reading never stops the
   button being put up. `tools/test_merchantmissing.lua` walks each one.
 Why: With Butler loaded the button hid when the auction house was cheaper,

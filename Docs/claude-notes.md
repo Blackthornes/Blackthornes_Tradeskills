@@ -5789,10 +5789,15 @@ What holds a vendor material back (`Vendor:GetNeeded`):
 
 What changed:
 
-- `UI:UpdateMerchantButton` hides for Butler only when nothing is needed
-  and nothing was left for the auction house. Otherwise the button stays,
-  greyed, reading "Nothing needed here", and its hover gives the count
-  that is cheaper at the auction house (words that were already there).
+- The button is never greyed for a material that is cheaper at the
+  auction house (the owner, 2026-12-04: "It should be available for the
+  player to use if they so chose"). When every material this vendor sells
+  is cheaper there, `Vendor:GetNeeded` returns those as its lines, each
+  marked `cheaperAtAuction`, so the button, Butler's Buy row and
+  `/bts buy` all buy them here. The hover lists them and ends with the
+  count that is cheaper at the auction house (words that were already
+  there). With a material this vendor is the place for, only that is
+  offered; the rest are offered once it is bought.
 - `Vendor:ReadOpenVendor(visit, again)` reads the vendor 0.2 s after it
   opens and again after `Vendor.READ_AGAIN` (0.5, 1, 2 and 4 s) while the
   list is empty or an item's link is not loaded (`lastCount`,
