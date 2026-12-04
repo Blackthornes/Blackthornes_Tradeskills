@@ -73,13 +73,13 @@ recasts = 3
 driverScript()
 check(bar:IsShown(), "bar shows during a craft")
 check(not status:IsShown(), "status line hidden under the bar")
--- The count sits beside this craft's time and the whole run's: this craft
--- has 3s left, then three more of 4s each.
+-- The count sits beside the whole run's time (2026-12-04, no dots and no
+-- time for this one craft): 3s left, then three more of 4s each.
 check(bar.label.text == "Light Leather", "label: " .. bar.label.text)
-check(bar.timer.text == "3 more · 3.0s · 15s left", "timer: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s left", "timer: " .. bar.timer.text)
 
--- Nothing is cut off in a narrower bar: this craft's time goes first, then
--- the words, then the count, then the name, and the run's time stays (a
+-- Nothing is cut off in a narrower bar: the word "left" goes first, then
+-- the count, then the name, and the run's time stays (a
 -- player saw "3 more" alone and the time gone). The name has what the
 -- right-hand text leaves it, 18 pixels of padding aside.
 local function Measure(region) return #region.text * 6 end
@@ -91,12 +91,12 @@ bar.GetWidth = function() return barWidth end
 
 driverScript()
 check(bar.label.text == "Light Leather", "a wide bar shows the name: " .. bar.label.text)
-check(bar.timer.text == "3 more · 3.0s · 15s left", "and everything: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s left", "and everything: " .. bar.timer.text)
 
 barWidth = 220
 driverScript()
 check(bar.label.text == "Light Leather", "a narrower bar keeps the name: " .. bar.label.text)
-check(bar.timer.text == "3 more · 15s left", "and the run's time, without this craft's: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s left", "and still everything: " .. bar.timer.text)
 
 barWidth = 150
 driverScript()
@@ -106,22 +106,22 @@ check(bar.timer.text == "15s left", "and the run's time stays: " .. bar.timer.te
 barWidth = 180
 driverScript()
 check(bar.label.text == "Light Leather", "between the two keeps the name: " .. bar.label.text)
-check(bar.timer.text == "3 more · 15s", "and the count with the run's time: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s", "and the count with the run's time: " .. bar.timer.text)
 
 barWidth = 120
 driverScript()
 check(bar.label.text == "", "a name with no room at all is left off: " .. bar.label.text)
-check(bar.timer.text == "3 more · 15s left", "and the most that fits the bar stays: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s left", "and the most that fits the bar stays: " .. bar.timer.text)
 
 barWidth = 100
 driverScript()
 check(bar.label.text == "", "a tiny bar leaves the name off: " .. bar.label.text)
-check(bar.timer.text == "3 more · 15s", "and keeps the count and the run's time: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s", "and keeps the count and the run's time: " .. bar.timer.text)
 
 barWidth = 260
 driverScript()
 check(bar.label.text == "Light Leather", "with room the name is back: " .. bar.label.text)
-check(bar.timer.text == "3 more · 3.0s · 15s left", "and both times: " .. bar.timer.text)
+check(bar.timer.text == "3 more, 15s left", "and both again: " .. bar.timer.text)
 bar.GetWidth, bar.timer.GetStringWidth, bar.label.GetStringWidth = barGetWidth, nil, nil
 driverScript()
 check(bar.fill.width == 50, "fill a quarter of 200, got " .. tostring(bar.fill.width))
@@ -129,7 +129,7 @@ check(bar.fill.width == 50, "fill a quarter of 200, got " .. tostring(bar.fill.w
 -- A long run reads in minutes.
 recasts = 30
 driverScript()
-check(bar.timer.text == "30 more · 3.0s · 2m 03s left", "long run: " .. bar.timer.text)
+check(bar.timer.text == "30 more, 2m 03s left", "long run: " .. bar.timer.text)
 recasts = 3
 
 -- How a run's time reads.

@@ -930,7 +930,7 @@ local function UpdateRow(row, line)
 
         row.craft:SetText(busy and L["Stop"] or L["Craft"])
         row.craft:SetEnabledState(busy or (ready and here) or false)
-        row.craft.tooltipText = busy and L["Stop crafting"]
+        row.craft.tooltipText = busy and L["Stop Crafting"]
             or not here and L["Open its profession to craft it"]
             or not ready and (reason or L["Nothing to make it with yet"])
             or L.Format("Craft the %d queued, as many as your materials make", line.queued)
@@ -2051,7 +2051,7 @@ function CraftPanel:UpdateCraftButton()
     if not button then return end
 
     if ns.Crafting:IsBusy() then
-        button:SetText(L["Stop crafting"])
+        button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
         return
@@ -2589,7 +2589,7 @@ local function UpdateQueuedRow(row, entry)
     local busy = ns.Crafting:IsBusy()
     row.craft:SetText(busy and L["Stop"] or L["Craft"])
     row.craft:SetEnabledState(busy or craftable)
-    row.craft.tooltipText = busy and L["Stop crafting"]
+    row.craft.tooltipText = busy and L["Stop Crafting"]
         or craftable and L["Craft these now, as many as your materials make"]
         or status
 end

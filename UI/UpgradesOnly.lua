@@ -242,9 +242,10 @@ end
 
 function UpgradesOnly:CreateBox(list)
     local Widgets = ns.Widgets
-    if not (Widgets and Widgets.CreateCheckbox) then return nil end
+    local make = Widgets and (Widgets.CreateSwitch or Widgets.CreateCheckbox)
+    if not make then return nil end
 
-    local box = Widgets.CreateCheckbox(list, L["Upgrades Only:"], function(checked)
+    local box = make(list, L["Upgrades Only:"], function(checked)
         UpgradesOnly:SetOn(checked)
     end, self:IsOn())
 

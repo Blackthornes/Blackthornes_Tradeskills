@@ -139,7 +139,7 @@ function CraftStrip:Build()
         CraftStrip:CraftClicked()
     end, { primary = true, height = 22 })
     local wide = 90
-    for _, word in ipairs({ L["Craft Next"], L["Stop crafting"] }) do
+    for _, word in ipairs({ L["Craft Next"], L["Stop Crafting"] }) do
         craft.label:SetText(word)
         wide = math.max(wide, (Theme.TextWidth(craft.label) or 60) + 24)
     end
@@ -244,7 +244,7 @@ function CraftStrip:Update()
     self.line:SetText(CraftStrip.LineText(state))
     local button = self.button
     if Busy() then
-        button:SetText(L["Stop crafting"])
+        button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
     else

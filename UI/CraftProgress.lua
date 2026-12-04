@@ -75,7 +75,9 @@ end
 
 --- The text on the bar: the craft on the left, and on the right how many
 --- more after this one, the time left on this craft and the time left on
---- the whole run (a player asked for the last, 2026-10-06). The count used
+--- the whole run (a player asked for the last, 2026-10-06). Since 2026-12-04
+--- it reads "8 more, 1m 11s left": the dots and this craft's own seconds
+--- went (the owner's house rules pass). The count used
 --- to follow the name, and in the narrow bar beside the profession window it
 --- was cut off.
 ---
@@ -91,9 +93,8 @@ function Progress.Describe(cast)
     local count = L.Format("%d more", cast.remaining)
     local total = Progress.FormatTotal(cast.secondsLeft + cast.remaining * (cast.castSeconds or 0))
     return cast.name, {
-        L.Format("%s · %s · %s left", count, time, total),
-        L.Format("%s · %s left", count, total),
-        L.Format("%s · %s", count, total),
+        L.Format("%s, %s left", count, total),
+        L.Format("%s, %s", count, total),
         L.Format("%s left", total),
     }
 end
