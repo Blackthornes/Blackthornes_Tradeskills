@@ -5545,7 +5545,9 @@ repo's Core.lua.
   Now). It adds Week Average (your own scans' 7 day average first,
   `OwnWeekAverage`), Month Average (tagged when the week was yours), Trend
   (30 Days) (only when your own Trend line has nothing) and Sells In
-  (listed now over sold a day, from whichever filled those lines).
+  (listed now over sold a day, both yours or both the list's, never one
+  of each: yours count one auction house and the list's the whole region,
+  `DailyPrices.SellsInFor`, 2026-12-04).
 - Week needs 7 days of list history, Month and Trend 30
   (`DailyPrices.WEEK_DAYS`, `MONTH_DAYS`). Trend, Sold a Day and Sells In
   from the list go once it is over 3 days old (`STALE_AFTER`).
