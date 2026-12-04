@@ -5933,3 +5933,26 @@ Panels), `WriteShared`, `OneSettingsParts` and the Join (no `open`).
 - Tests: the old Settings section of `tools/test_uifit.lua` went with
   the old pages; the typed-number check moved to
   `tools/test_onesettings.lua`, which also checks the step 5 ways in.
+
+## House rules pass (2026-12-04)
+
+After the one Settings window, the owner approved a list of house rule fixes
+for Tradeskills (mockup over his screenshot). Part 1:
+
+- Queue: "Queued Crafts" and "Materials Needed" in Title Case at the normal
+  size (a picked craft's name is no longer upper-cased); "Clear All",
+  "Stop Crafting"; Show Equipment Upgrades is a switch, as is Upgrades Only
+  on the game's profession window. The footer is one Label: Value line
+  (Crafts:, Time:, Materials:, Profit:); crafts with no price, paused ones
+  and ones needing a tool are on its hover. "To Buy:" keeps the unpriced
+  count on its hover.
+- Main window footer: the counts, scan age and version are gone. The scan
+  age is on the Scan Auctions hover, the version on the About page. The
+  footer shows only a scan's progress, or why a click could not start one.
+- Progress bar: "8 more, 1m 11s left" (no dots, no time for the one craft).
+- Chat: made items are said once a batch ends (Crafting:NoteMade and
+  FlushMade in Logic/Crafting.lua), sub-crafts as "made 4 of X for your
+  other crafts." The "crafting 5x X..." start line is gone. Tested in
+  tools/test_craftsplit.lua.
+- The red X by Filter and the Track Recipe box are the game's own
+  profession window; we leave them alone.

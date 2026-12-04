@@ -21,6 +21,22 @@ local clock = 100
 local savedGetTime = GetTime
 GetTime = function() return clock end
 
+-- Lines wait for the batch to end (2026-12-04): timers run by settle().
+local timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
+    NewTicker = function() return { Cancel = function() end } end }
+ns.Util.HasFunction = function() return false end
+UnitCastingInfo = function() return nil end
+local function settle()
+    for _ = 1, 20 do
+        if #timers == 0 then return end
+        clock = clock + 5
+        local run = timers
+        timers = {}
+        for _, fn in ipairs(run) do fn() end
+    end
+end
+
 ns.Config = { Get = function() return nil end }
 
 local recipes = {
@@ -79,11 +95,13 @@ craft(3449, 3824, 2)
 check("two whole crafts count two", quantity(3449) == 3)
 craft(3449, 3824, 1, 1)
 check("a craft split over two bag updates counts once", quantity(3449) == 2)
-check("chat says how many are left", printed[#printed] == "made 1 of recipe3449, 2 left")
+settle()
+check("chat says how many are left, once for the batch", printed[#printed] == "made 3 of recipe3449, 2 left")
 craft(3449, 3824, 2)
 craft(3449, 3824, 2)
 check("five crafts leave nothing on the queue", quantity(3449) == nil)
-check("the last one says all done", printed[#printed] == "made 1 of recipe3449, all done")
+settle()
+check("the last one says all done", printed[#printed] == "made 2 of recipe3449, all done")
 
 print("\nthe held back item does not count without a cast")
 
@@ -106,6 +124,27 @@ check("a craft of 3 counts one", quantity(500) == 2)
 bags[5000] = bags[5000] + 1
 Crafting:OnBagUpdate()
 check("the extra with one more item is not a craft", quantity(500) == 2)
+
+print("\nsub-crafts say one line for the batch")
+
+-- The owner's chat, 2026-12-04: "BTS made 1 of [Bolt of Mageweave], as
+-- materials for another craft" after every "You create", four times over.
+settle()
+-- The sub-craft's parent is left out here, so it is not worked out again.
+local rebuild = Queue.RebuildDependencies
+Queue.RebuildDependencies = function() end
+ns.db.queue = { { recipeID = 3449, quantity = 4, isDependency = true } }
+bags[3824] = 0
+Crafting:RememberOutputs()
+local beforeSub = #printed
+for _ = 1, 4 do craft(3449, 3824, 2) end
+check("nothing said while the batch runs", #printed == beforeSub)
+settle()
+check("one line once it ends", #printed == beforeSub + 1)
+check("it counts the whole batch", printed[#printed] == "made 4 of recipe3449 for your other crafts.")
+settle()
+check("and is said only once", #printed == beforeSub + 1)
+Queue.RebuildDependencies = rebuild
 
 GetTime = savedGetTime
 

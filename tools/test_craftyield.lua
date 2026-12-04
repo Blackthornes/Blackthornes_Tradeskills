@@ -20,6 +20,22 @@ local clock = 100
 local savedGetTime = GetTime
 GetTime = function() return clock end
 
+-- Lines wait for the batch to end (2026-12-04): timers run by settle().
+local timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
+    NewTicker = function() return { Cancel = function() end } end }
+ns.Util.HasFunction = function() return false end
+UnitCastingInfo = function() return nil end
+local function settle()
+    for _ = 1, 20 do
+        if #timers == 0 then return end
+        clock = clock + 5
+        local run = timers
+        timers = {}
+        for _, fn in ipairs(run) do fn() end
+    end
+end
+
 local settings = {}
 ns.Config = { Get = function(_, key) return settings[key] end }
 
@@ -70,6 +86,7 @@ Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 100)
 bags[1000] = 2
 Crafting:OnBagUpdate()
 check("one craft with a lucky extra counts down by one", quantity(100) == 4)
+settle()
 check("chat says how many are left", printed[#printed] == "made 1 of recipe100, 4 left")
 
 -- Two casts in one bag update, three items.
@@ -83,7 +100,8 @@ check("two crafts count down by two", quantity(100) == 2)
 bags[1000] = 7
 Crafting:OnBagUpdate()
 check("with no cast seen, the item count is used", quantity(100) == nil)
-check("the last one says all done", printed[#printed] == "made 2 of recipe100, all done")
+settle()
+check("the batch says all done once", printed[#printed] == "made 4 of recipe100, all done")
 
 print("\nthe made item arriving in a later bag update")
 
@@ -109,10 +127,14 @@ check("a stale cast no longer caps the count", quantity(100) == 2)
 print("\nenchants say how many are left too")
 
 ns.db.queue = { { recipeID = 400, quantity = 2 } }
+settle()
+local beforeEnchants = #printed
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 400)
-check("an enchant line has the count", printed[#printed] == "made 1 of recipe400, 1 left")
+check("no line while the batch runs", #printed == beforeEnchants)
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 400)
-check("the last enchant says all done", printed[#printed] == "made 1 of recipe400, all done")
+settle()
+check("one line for both enchants", #printed == beforeEnchants + 1
+    and printed[#printed] == "made 2 of recipe400, all done")
 
 print("\nCraft Messages off keeps the craft lines out of chat")
 
@@ -122,6 +144,7 @@ ns.db.queue = { { recipeID = 400, quantity = 2 } }
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 400)
 check("the queue still counts down while quiet", quantity(400) == 1)
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 400)
+settle()
 check("no craft line is said while it is off", #printed == before)
 settings.craftChat = nil
 

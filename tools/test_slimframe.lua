@@ -158,26 +158,31 @@ for _, style in ipairs({ "titanforged", "blizzard" }) do
     UI:PlaceScanButton(false)
 
     print("3. " .. style .. ": the footer")
-    check("the version is in the footer", UI.versionLabel.parent, UI.footer)
-    check("and reads", UI.versionLabel:GetText(), "v0.42.0")
+    -- Only a scan's progress, or why a click could not start one, shows
+    -- here (the owner's house rules pass, 2026-12-04): no counts, no scan
+    -- age, no version.
+    check("no version in the footer", UI.versionLabel, nil)
+    check("no status line", UI.statusLabel, nil)
     check("the footer sits on the bottom", UI.footer.points.BOTTOMLEFT ~= nil, true)
     local bottom = UI.content.points.BOTTOMRIGHT
     check("the list stops above it", bottom[4] >= UI.footer:GetHeight(), true)
     check("and starts under the bar", UI.content.points.TOPLEFT[1], UI.header)
     UI:UpdateHeader()
-    local status = UI.statusLabel
-    check("the whole line is on the hover", status.tip:find("1,234", 1, true) ~= nil
-        and status.tip:find("56", 1, true) ~= nil, true)
-    check("and shows when it fits", status:GetText(), status.tip)
-    status.text:SetWidth(150)
-    UI:UpdateHeader()
-    check("narrow: a shorter line, never cut", #status:GetText() < #status.tip, true)
-    check("and still says how old the scan is", status:GetText():find("scanned", 1, true) ~= nil, true)
 
     print("4. " .. style .. ": why a scan can't run")
-    check("in the footer", UI.scanHint.parent, UI.footer)
-    check("says why", UI.scanHint:GetText(), "Open the auction house first.")
-    check("and on the button's hover", UI.scanButton.tooltipText, "Open the auction house first.")
+    check("the footer stays quiet before a click", UI.scanHint:GetText() or "", "")
+    local tip = UI.scanButton.tooltipText
+    check("the button's hover says why", tip:find("Open the auction house first.", 1, true) == 1, true)
+    check("and how old the scan is", tip:find("Scanned", 1, true) ~= nil, true)
+    UI:TriggerScan()
+    check("a click says why in the footer", UI.scanHint.parent, UI.footer)
+    check("in words", UI.scanHint:GetText(), "Open the auction house first.")
+    local refuse = ns.Scanner.CanFullScan
+    ns.Scanner.CanFullScan = function() return true end
+    UI:UpdateHeader()
+    check("gone once a scan can run", UI.scanHint:GetText() or "", "")
+    check("the hover is only the scan age", UI.scanButton.tooltipText:find("^Scanned") ~= nil, true)
+    ns.Scanner.CanFullScan = refuse
 end
 
 print("")

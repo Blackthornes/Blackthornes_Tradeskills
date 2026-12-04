@@ -295,9 +295,11 @@ function UI:PlaceScanButton(bare)
     button:SetPoint("RIGHT", self.window, "TOPRIGHT", -room, -(TITLE_TOP + TITLE_BAR / 2))
 end
 
---- The footer along the bottom: what the addon knows and how old the scan
---- is on the left, why a scan can't run (or how far one is) beside the
---- version on the right.
+--- The footer along the bottom: empty unless a scan runs (its progress) or
+--- a click on Scan Auctions could not start one (why). The counts, the scan
+--- age and the version used to live here; the owner cut them on 2026-12-04
+--- (house rules pass). The scan age is on the Scan Auctions hover and the
+--- version on the About page.
 function UI:BuildFooter()
     local window = self.window
 
@@ -307,41 +309,8 @@ function UI:BuildFooter()
     footer:SetHeight(FOOTER_HEIGHT)
     self.footer = footer
 
-    -- The installed version, small and faint on the right, so a player can
-    -- see which one they run. The footer is on every tab, Settings included.
-    local version = Theme.CreateLabel(footer, "tiny", "dim", "RIGHT")
-    version:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
-    version:SetText(ns.VersionLabel())
-    self.versionLabel = version
-
-    -- What the scan knows. The whole line is on its hover when it is cut
-    -- to fit.
-    local status = CreateFrame("Frame", nil, footer)
-    status:SetPoint("LEFT", footer, "LEFT", 0, 0)
-    status:SetHeight(FOOTER_HEIGHT)
-    status:SetWidth(560)
-    local text = Theme.CreateLabel(status, "small", "muted", "LEFT")
-    text:SetPoint("LEFT", status, "LEFT", 0, 0)
-    text:SetWidth(560)
-    pcall(text.SetWordWrap, text, false)
-    status.text = text
-    function status:SetText(words) text:SetText(words or "") end
-    function status:GetText() return text:GetText() end
-    status:EnableMouse(true)
-    status:SetScript("OnEnter", function(self)
-        local tip = rawget(self, "tip")
-        if not tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(tip, 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    status:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    self.statusLabel = status
-
-    -- Inline explanation, so the reason appears in the window rather than only
-    -- in the chat frame, and the scan's progress while one runs.
     local hint = Theme.CreateLabel(footer, "small", "warn", "RIGHT")
-    hint:SetPoint("RIGHT", version, "LEFT", -12, 0)
+    hint:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
     hint:SetWidth(380)
     pcall(hint.SetWordWrap, hint, false)
     self.scanHint = hint
@@ -583,35 +552,18 @@ function UI:DrawTab(tab)
 end
 
 function UI:UpdateHeader()
-    if not self.statusLabel then return end
-
-    local priceCount = ns.Prices:Count()
-    local recipeCount = ns.Recipes:Count()
+    if not self.scanButton then return end
 
     -- A sweep stopped at the page limit counts as a scan here. On a big
     -- auction house every sweep stops there, and "never scanned" was wrong.
     local lastScan, capped = ns.Prices:GetLastScan()
-    local scanText = L["never scanned"]
+    local scanText = L["Never scanned."]
     if lastScan then
         local ago = Util.FormatAgeAgo(time() - lastScan)
-        scanText = capped and L.Format("scanned %s (stopped at the page limit)", ago)
-            or L.Format("scanned %s", ago)
+        scanText = capped and L.Format("Scanned %s. It stopped at the page limit.", ago)
+            or L.Format("Scanned %s.", ago)
     end
 
-    -- The fullest line that fits, the whole of it on the hover.
-    local full = L.Format("%s items priced  ·  %s recipes known  ·  %s",
-        Util.Comma(priceCount), Util.Comma(recipeCount), scanText)
-    local label = self.statusLabel
-    local texts = { full, L.Format("%s items priced%s", Util.Comma(priceCount), "  ·  " .. scanText), scanText }
-    if label.text and Theme.FitText then
-        Theme.FitText(label.text, texts)
-    else
-        label:SetText(full)
-    end
-    label.tip = full
-
-    -- The scan button stays live and explains itself rather than greying out
-    -- into something that looks broken.
     local scanner = ns.Scanner
     if scanner.isScanning or scanner.scanQueued or scanner.browseQueued then
         -- A scan waiting its turn is cancelled by this button too, so it
@@ -619,13 +571,13 @@ function UI:UpdateHeader()
         self.scanButton:SetText(L["Cancel Scan"])
         FitScanButton(self.scanButton)
         self.scanButton.tooltipText = L["Stop the running scan"]
-        -- The progress ("scanning... 42%") lives here while a scan runs, and
+        -- The progress ("Scanning 42%") lives here while a scan runs, and
         -- clearing it on this five-second tick made it blink out.
         if not scanner.isScanning then
-            self.scanHint:SetText("|c" .. ns.COLORS.warn .. L["waiting to start..."] .. "|r")
+            self.scanHint:SetText("|c" .. ns.COLORS.warn .. L["Waiting to start"] .. "|r")
         else
-            -- The progress line starts with the same words ("scanning... 42%").
-            local scanning = L["scanning..."]
+            -- The progress line starts with the same word ("Scanning 42%").
+            local scanning = L["Scanning"]
             if (self.scanHint:GetText() or ""):sub(1, #scanning) ~= scanning then
                 self.scanHint:SetText(scanning)
             end
@@ -634,12 +586,14 @@ function UI:UpdateHeader()
         self.scanButton:SetText(L["Scan Auctions"])
         FitScanButton(self.scanButton)
 
+        -- The button stays live and its hover says why it can't scan, and
+        -- how old the last scan is. The reason shows in the footer only
+        -- after a click (TriggerScan), and goes once a scan can run.
         local allowed, reason = ns.Scanner:CanFullScan()
-        self.scanButton.tooltipText = allowed
-            and L["Scan the whole auction house in one go"]
-            or reason
+        self.scanButton.tooltipText = allowed and scanText
+            or ((reason or L["cannot scan right now"]) .. "\n" .. scanText)
 
-        self.scanHint:SetText(allowed and "" or (reason or ""))
+        if allowed then self.scanHint:SetText("") end
     end
 end
 
@@ -654,7 +608,7 @@ function UI:SetScanProgress(fraction)
     self:RefreshAuctionStatus()
 
     if self.scanHint then
-        self.scanHint:SetText(L.Format("scanning... %d%%", math.floor((fraction or 0) * 100)))
+        self.scanHint:SetText(L.Format("Scanning %d%%", math.floor((fraction or 0) * 100)))
     end
 end
 

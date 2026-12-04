@@ -108,6 +108,8 @@ Crafting:OnBagUpdate()
 check("the bag now wants 1 more bolt made", Derived(BOLT) and Derived(BOLT).quantity == 1)
 check("the bolts you asked for are all still to make", Manual(BOLT) and Manual(BOLT).quantity == 5)
 check("the bag is still queued", Manual(BAG) and Manual(BAG).quantity == 1)
+-- The line waits for the batch to end (2026-12-04); say it now.
+Crafting:FlushMade()
 check("the crafts were reported once", #printed == 1)
 
 -- Two more: one finishes the bag's share, the other is the first of yours.
