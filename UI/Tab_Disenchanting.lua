@@ -2120,14 +2120,14 @@ local function Build(container)
     material:Hide()
     widgets.material = material
 
-    local dealsOnly = Widgets.CreateCheckbox(toolbar, L["Only deals over my minimums"], function(checked)
+    local dealsOnly = Widgets.CreateSwitch(toolbar, L["Only Deals Over My Minimums:"], function(checked)
         state.dealsOnly = checked
         Refresh()
     end, state.dealsOnly)
     dealsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.dealsOnly = dealsOnly
 
-    local hideTooHigh = Widgets.CreateCheckbox(toolbar, L["Only ones I can disenchant"], function(checked)
+    local hideTooHigh = Widgets.CreateSwitch(toolbar, L["Only Ones I Can Disenchant:"], function(checked)
         state.hideTooHigh = checked
         Refresh()
     end, state.hideTooHigh)
@@ -2136,7 +2136,7 @@ local function Build(container)
 
     -- In the bags list: off by default, so everything that can be broken is
     -- there to break, best first.
-    local beatsOnly = Widgets.CreateCheckbox(toolbar, L["Only where disenchanting pays more"], function(checked)
+    local beatsOnly = Widgets.CreateSwitch(toolbar, L["Only Where Disenchanting Pays More:"], function(checked)
         state.beatsOnly = checked
         Refresh()
     end, state.beatsOnly)

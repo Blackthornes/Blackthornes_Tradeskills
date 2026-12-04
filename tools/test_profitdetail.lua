@@ -172,6 +172,8 @@ ns.Widgets = {
     CreateNumberBox = function() return Stub({ editBox = Stub() }) end,
     CreateButton = function() return Stub() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 ns.Util = {
     GetItemQualityColor = function() end,
@@ -274,7 +276,7 @@ check("and there is no more line", not moreFrame.shown)
 
 print("\nthe WHO column")
 
-checkboxes["All characters"](true)
+checkboxes["All Characters:"](true)
 local row = Stub()
 list.opts.createRow(row)
 list.opts.updateRow(row, analyses[1])

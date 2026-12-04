@@ -643,7 +643,7 @@ function YourTimeView.Build(view)
     search:SetPoint("TOPLEFT", 8, -8)
     search:SetWidth(Widgets.SEARCH_WIDTH)
 
-    local paceOnly = Widgets.CreateCheckbox(view, L["Only with your farming pace"], function(checked)
+    local paceOnly = Widgets.CreateSwitch(view, L["Only With Your Farming Pace:"], function(checked)
         state.paceOnly = checked and true or false
         YourTimeView.Redraw()
     end, false)

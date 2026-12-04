@@ -330,7 +330,7 @@ function PriceEditor:Build()
     notes:SetJustifyV("TOP")
     self.notes = notes
 
-    self.keep = Widgets.CreateCheckbox(frame, L["Keep as my price"], nil, false)
+    self.keep = Widgets.CreateSwitch(frame, L["Keep as My Price:"], nil, false)
     self.keep:SetPoint("TOPLEFT", notes, "BOTTOMLEFT", 0, -10)
     self.keep:HookScript("OnEnter", function(box)
         GameTooltip:SetOwner(box, "ANCHOR_TOP")

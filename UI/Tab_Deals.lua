@@ -912,14 +912,14 @@ local function Build(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local dealsOnly = Widgets.CreateCheckbox(toolbar, L["Only deals over my minimums"], function(checked)
+    local dealsOnly = Widgets.CreateSwitch(toolbar, L["Only Deals Over My Minimums:"], function(checked)
         state.dealsOnly = checked
         ShowFromTop()
     end, state.dealsOnly)
     dealsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.dealsOnly = dealsOnly
 
-    local newOnly = Widgets.CreateCheckbox(toolbar, L["New only"], function(checked)
+    local newOnly = Widgets.CreateSwitch(toolbar, L["New Only:"], function(checked)
         state.newOnly = checked
         ShowFromTop()
     end, state.newOnly)

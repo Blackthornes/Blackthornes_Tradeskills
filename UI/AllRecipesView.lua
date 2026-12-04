@@ -458,19 +458,19 @@ function AllRecipesView.Build(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local hideIgnored = Widgets.CreateCheckbox(toolbar, L["Hide Ignored:"], function(checked)
+    local hideIgnored = Widgets.CreateSwitch(toolbar, L["Hide Ignored:"], function(checked)
         state.hideIgnored = checked
         AllRecipesView.Refresh()
     end, false)
     hideIgnored:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local hideGrey = Widgets.CreateCheckbox(toolbar, L["Hide Grey:"], function(checked)
+    local hideGrey = Widgets.CreateSwitch(toolbar, L["Hide Grey:"], function(checked)
         state.hideGrey = checked
         AllRecipesView.Refresh()
     end, false)
     hideGrey:SetPoint("LEFT", hideIgnored, "RIGHT", 12, 0)
 
-    local accountWide = Widgets.CreateCheckbox(toolbar, L["All characters"], function(checked)
+    local accountWide = Widgets.CreateSwitch(toolbar, L["All Characters:"], function(checked)
         state.accountWide = checked
         AllRecipesView.Refresh()
     end, false)

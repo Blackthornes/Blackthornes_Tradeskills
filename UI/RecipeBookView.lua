@@ -964,7 +964,7 @@ local function NewView(opts)
         end
         widgets.learnFromOptions = Options
 
-        local haveSkill = Widgets.CreateCheckbox(view, L["Have Skill"], function(checked)
+        local haveSkill = Widgets.CreateSwitch(view, L["Have Skill:"], function(checked)
             state.haveSkill = checked and true or false
             if ns.Config then ns.Config:Set("levelUpHaveSkill", state.haveSkill) end
             instance.Refresh()
@@ -1071,7 +1071,7 @@ local function NewView(opts)
         -- keeps its room.
         search:SetWidth(widgets.method and METHOD_SEARCH_WIDTH or Widgets.SEARCH_WIDTH)
 
-        local known = Widgets.CreateCheckbox(view, L["Show learned too"], function(checked)
+        local known = Widgets.CreateSwitch(view, L["Show Learned Too:"], function(checked)
             state.includeKnown = checked and true or false
             instance.Refresh()
         end, false)
@@ -1079,7 +1079,7 @@ local function NewView(opts)
         widgets.known = known
 
         if ns.WishlistUI then
-            local firstBox = Widgets.CreateCheckbox(view, L["Wishlist First"], function(checked)
+            local firstBox = Widgets.CreateSwitch(view, L["Wishlist First:"], function(checked)
                 state.wishlistFirst = checked and true or false
                 if ns.Config then ns.Config:Set("recipeBookWishlistFirst", state.wishlistFirst) end
                 instance.Refresh()

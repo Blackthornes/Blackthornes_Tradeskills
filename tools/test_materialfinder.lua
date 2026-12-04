@@ -115,6 +115,8 @@ ns.Widgets = {
     end,
     ShowItemTooltip = function() return true end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local lists = {}
 ns.Widgets.CreateScrollList = function(_, opts)
@@ -295,8 +297,8 @@ for _, row in ipairs(data) do
 end
 check("each way under its heading", table.concat(headings, ",")
     == "YOU'VE GOTTEN IT FROM,BREAK WHAT YOU HAVE,BUY AND BREAK,MAKE AND BREAK,FARM AND BREAK")
-check("the auction tick boxes step aside", not checkboxes["Only deals over my minimums"].shown
-    and not checkboxes["Only where disenchanting pays more"].shown)
+check("the auction tick boxes step aside", not checkboxes["Only Deals Over My Minimums:"].shown
+    and not checkboxes["Only Where Disenchanting Pays More:"].shown)
 check("the count line says what you have", Showing("^You have 3  ·  Sells for 4800$") ~= nil)
 
 local function RowOf(kind)

@@ -112,6 +112,8 @@ ns.Widgets = {
     end,
     ShowItemTooltip = function() return true end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local lists = {}
 ns.Widgets.CreateScrollList = function(_, opts)
@@ -222,9 +224,9 @@ local search = buttons["Search the auction house"]
 
 print("\nthe auction house view is still the first thing shown")
 check("the tab opens on the auction house deals", list.data == auctionRows)
-check("its tick boxes show", checkboxes["Only deals over my minimums"].shown
-    and checkboxes["Only ones I can disenchant"].shown)
-check("the bags tick box does not", not checkboxes["Only where disenchanting pays more"].shown)
+check("its tick boxes show", checkboxes["Only Deals Over My Minimums:"].shown
+    and checkboxes["Only Ones I Can Disenchant:"].shown)
+check("the bags tick box does not", not checkboxes["Only Where Disenchanting Pays More:"].shown)
 check("no Disenchant button on an auction house item", not disenchant.shown and #armed == 0)
 
 list.opts.onClick(auctionRows[1], 1, "LeftButton")
@@ -236,8 +238,8 @@ check("there is a page for it", pages ~= nil and pages.tabs[2].key == "bag"
 
 pages.onSelect("bag")
 check("it lists what is in the bags", list.data == bagRows)
-check("with its own tick box", checkboxes["Only where disenchanting pays more"].shown
-    and not checkboxes["Only deals over my minimums"].shown)
+check("with its own tick box", checkboxes["Only Where Disenchanting Pays More:"].shown
+    and not checkboxes["Only Deals Over My Minimums:"].shown)
 check("everything that can be broken is listed by default", #list.data == 2)
 
 check("the top row is picked by itself", armed[#armed] == 21)

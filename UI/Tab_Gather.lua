@@ -378,7 +378,7 @@ local function Build(container)
     sort:SetPoint("LEFT", 0, 0)
     sort:SetValue("source")
 
-    local hideSatisfied = Widgets.CreateCheckbox(toolbar, L["Hide what I have"], function(checked)
+    local hideSatisfied = Widgets.CreateSwitch(toolbar, L["Hide What I Have:"], function(checked)
         state.hideSatisfied = checked
         Refresh()
     end, true)

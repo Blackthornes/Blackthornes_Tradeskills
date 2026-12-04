@@ -406,6 +406,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
@@ -491,17 +493,17 @@ ns.Prices.GetAge = function() return 600 end
 local tops = rawget(list, "toTop") or 0
 searched("item")
 check("a new search starts the list at the top", rawget(list, "toTop") == tops + 1)
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("so does a filter", rawget(list, "toTop") == tops + 2)
-checkboxes["Only deals over my minimums"].onToggle(true)
+checkboxes["Only Deals Over My Minimums:"].onToggle(true)
 searched("")
 
 config.minProfit = 50
 tab.refresh()
 check("Settings minimums hold the grey back", Find(list.data, 3006) == nil)
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("unticking shows it", Find(list.data, 3006) ~= nil)
-checkboxes["Only deals over my minimums"].onToggle(true)
+checkboxes["Only Deals Over My Minimums:"].onToggle(true)
 config.minProfit = 0
 
 -- Redraws for bag changes and auction events reuse the list; walking every

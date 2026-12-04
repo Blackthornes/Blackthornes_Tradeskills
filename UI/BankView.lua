@@ -478,7 +478,7 @@ function BankView.Build(view)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local bags = Widgets.CreateCheckbox(view, L["Bags too"], function(checked)
+    local bags = Widgets.CreateSwitch(view, L["Bags Too:"], function(checked)
         state.bags = checked and true or false
         BankView.Refresh()
     end, state.bags)

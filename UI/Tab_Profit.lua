@@ -2684,19 +2684,19 @@ local function BuildCrafts(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local unpriceable = Widgets.CreateCheckbox(toolbar, L["Show unpriced"], function(checked)
+    local unpriceable = Widgets.CreateSwitch(toolbar, L["Show Unpriced:"], function(checked)
         state.includeUnpriceable = checked
         Refresh()
     end, false)
     unpriceable:SetPoint("LEFT", craftable, "RIGHT", 12, 0)
 
-    local accountWide = Widgets.CreateCheckbox(toolbar, L["All characters"], function(checked)
+    local accountWide = Widgets.CreateSwitch(toolbar, L["All Characters:"], function(checked)
         state.accountWide = checked
         RefreshProfessionOptions()
 
@@ -2708,7 +2708,7 @@ local function BuildCrafts(container)
     end, false)
     accountWide:SetPoint("LEFT", unpriceable, "RIGHT", 12, 0)
 
-    local showMaxed = Widgets.CreateCheckbox(toolbar, L["Show maxed"], function(checked)
+    local showMaxed = Widgets.CreateSwitch(toolbar, L["Show Maxed:"], function(checked)
         state.ignorePostLimit = checked
         Refresh()
     end, false)
@@ -2717,7 +2717,7 @@ local function BuildCrafts(container)
     -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
     -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
     -- craft names keep their room. The craft pane always shows both.
-    local perHour = Widgets.CreateCheckbox(toolbar, L["Per day"], function(checked)
+    local perHour = Widgets.CreateSwitch(toolbar, L["Per Day:"], function(checked)
         ns.Config:Set("profitShowsPerHour", checked == true)
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()

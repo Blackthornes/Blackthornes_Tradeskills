@@ -74,6 +74,8 @@ ns.Widgets = {
   end,
   ShowItemOnly = function() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 ns.Util = {
   FormatMoney = function(c) return tostring(c) .. "c" end,
@@ -369,13 +371,14 @@ local savedWishlist, savedWishlistUI = ns.Wishlist, ns.WishlistUI
 ns.Wishlist = { IsOn = function() return wishOn end, Prune = function() return 0 end,
   Has = function(_, id) return starredSet[id] == true end }
 local boxes = {}
-local savedCheckbox = ns.Widgets.CreateCheckbox
+local savedCheckbox, savedSwitch = ns.Widgets.CreateCheckbox, ns.Widgets.CreateSwitch
 ns.Widgets.CreateCheckbox = function(_, text)
   local box = Stub({ text = text, SetShown = function(self, v) self.shownNow = v end,
     SetChecked = function(self, v) self.checkedNow = v end })
   boxes[text] = box
   return box
 end
+ns.Widgets.CreateSwitch = ns.Widgets.CreateCheckbox
 local savedNewModule = ns.NewModule
 ns.NewModule = ns.NewModule or function(name) local m = {} ns[name] = m return m end
 assert(loadfile(lfs_cwd .. "/UI/Wishlist.lua"))("Blackthornes_TS", ns)
@@ -383,7 +386,7 @@ ns.NewModule = savedNewModule
 local wish = View.New()
 wish.Build(Frame())
 wish.Refresh()
-check("Wishlist First shows while it is on", boxes["Wishlist First"].shownNow, true)
+check("Wishlist First shows while it is on", boxes["Wishlist First:"].shownNow, true)
 check("starred recipes go first", list.data[1].recipeID, 2)
 check("the rest keep their order", list.data[2].recipeID .. "," .. list.data[3].recipeID, "1,3")
 local starRow = Frame()
@@ -395,13 +398,13 @@ check("each row wears a star", starRow.star.shownNow, true)
 check("a right-click offers to take it off", list.opts.menu(list.data[1])[1].text, "Take Off Wishlist")
 wishOn = false
 wish.Refresh()
-check("off, the box hides", boxes["Wishlist First"].shownNow, false)
+check("off, the box hides", boxes["Wishlist First:"].shownNow, false)
 check("off, the order is as before", list.data[1].recipeID, 1)
 starRow.data = list.data[1]
 list.opts.updateRow(starRow, list.data[1])
 check("off, no star", starRow.star.shownNow, false)
 check("off, no menu line", list.opts.menu(list.data[1]), nil)
-ns.Widgets.CreateCheckbox = savedCheckbox
+ns.Widgets.CreateCheckbox, ns.Widgets.CreateSwitch = savedCheckbox, savedSwitch
 ns.Wishlist, ns.WishlistUI = savedWishlist, savedWishlistUI
 ns.Profit = savedProfitForWish
 
@@ -476,11 +479,12 @@ ns.Widgets.CreateCheckbox = function(_, text)
   made[text] = box
   return box
 end
+ns.Widgets.CreateSwitch = ns.Widgets.CreateCheckbox
 local filtered = View.New({ order = "skill", showSkill = true, filters = true })
 filtered.Build(Frame())
 filtered._state.profession = "all"
 filtered.Refresh()
-check("Have Skill shows", made["Have Skill"] ~= nil, true)
+check("Have Skill shows", made["Have Skill:"] ~= nil, true)
 check("Learn From shows", filtered._widgets.learnFrom ~= nil, true)
 check("it starts on the shared choice", filterAsked.learnFrom, "trainerVendor")
 check("trainer or vendor keeps the trainer's recipe", #list.data, 1)

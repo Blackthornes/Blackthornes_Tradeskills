@@ -590,7 +590,7 @@ function SnipeView:BuildStrip(body, topAnchor)
     pick.label = listLabel
     self.listPick = pick
 
-    local sound = Widgets.CreateCheckbox(strip, L["Snipe Sound"], function(on)
+    local sound = Widgets.CreateSwitch(strip, L["Snipe Sound:"], function(on)
         ns.Config:Set("snipeSound", on and true or false)
     end, Config("snipeSound", true) ~= false)
     sound:SetPoint("LEFT", watch, "RIGHT", 16, 0)

@@ -79,6 +79,8 @@ ns.Widgets = {
   CreateViewTabs = function() return Stub({ tabs = {} }) end,
   ShowItemOnly = function() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 -- A worker stepped by hand, a few recipes per "frame".
 local workers = {}

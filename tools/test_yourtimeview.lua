@@ -72,6 +72,8 @@ ns.Widgets = {
   end,
   ShowItemOnly = function() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 ns.Util = {
   FormatMoney = function(c) return tostring(c) .. "c" end,
   GetItemLabel = function(id) return "item" .. id end,

@@ -1331,7 +1331,7 @@ function CraftPanel:Build()
 
     -- "Upgrades Only:" beside the search, shown only while Equipment can
     -- answer (UpdateUpgradesBox). The words are the profession window's box's.
-    local upgradesBox = Widgets.CreateCheckbox(body, L["Upgrades Only:"], function(checked)
+    local upgradesBox = Widgets.CreateSwitch(body, L["Upgrades Only:"], function(checked)
         ns.Config:Set("craftPaneUpgradesOnly", checked)
         CraftPanel:Refresh()
     end, ns.Config:Get("craftPaneUpgradesOnly") == true)
@@ -1395,7 +1395,7 @@ function CraftPanel:Build()
     -- The Keep in stock limit (Settings) hides crafts you already hold enough
     -- of and caps what + will queue. Ticking this lifts both, for this pane
     -- only, without changing the limit itself. Remembered between sessions.
-    local ignoreLimit = Widgets.CreateCheckbox(body, L["Ignore max on hand"], function(checked)
+    local ignoreLimit = Widgets.CreateSwitch(body, L["Ignore Max on Hand:"], function(checked)
         ns.Config:Set("craftPaneIgnoreLimit", checked)
         CraftPanel:Refresh()
     end, self:IgnoringLimit())

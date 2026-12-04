@@ -129,6 +129,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 -- Auction prices: the grey fang has one the addon must never use.
 local AUCTION = { [1] = 100, [2] = 50, [3] = 999, [4] = 2000, [5] = 99999, [6] = 300 }

@@ -97,7 +97,7 @@ ns.Theme = setmetatable({
         if background == "window" then detail = panel end
         return panel
     end,
-    Unpack = function(key) return key end,
+    Unpack = function() return 1, 1, 1, 1 end,
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
     CreateHeading = function() local h = NewFrame(); h.rule = NewFrame(); return h end,
     -- Dropdown faces set their words through FitText; nothing is measured.

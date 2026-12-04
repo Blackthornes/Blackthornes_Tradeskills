@@ -357,7 +357,7 @@ local function CreateRow(row)
         row.star = ns.WishlistUI.CreateStar(row, function() return row.data and row.data.recipeID end)
         row.star:SetPoint("LEFT", 4, 0)
         row.star:Hide()
-        row.firstBox = Widgets.CreateCheckbox(row, L["Wishlist First"], function(checked)
+        row.firstBox = Widgets.CreateSwitch(row, L["Wishlist First:"], function(checked)
             state.wishlistFirst = checked
             ns.Config:Set("levelUpWishlistFirst", checked)
             Refresh()
@@ -418,7 +418,7 @@ local function MakeHeadingFilters(row)
     label:SetText(L["Learn From:"])
     row.learnFromLabel = label
 
-    local haveSkill = Widgets.CreateCheckbox(row, L["Have Skill"], function(checked)
+    local haveSkill = Widgets.CreateSwitch(row, L["Have Skill:"], function(checked)
         state.haveSkill = checked
         ns.Config:Set("levelUpHaveSkill", checked)
         Refresh(true)
@@ -1714,13 +1714,13 @@ local function Build(container)
     widgets.search = search
     widgets.toolbar = toolbar
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local trivial = Widgets.CreateCheckbox(toolbar, L["Show grey"], function(checked)
+    local trivial = Widgets.CreateSwitch(toolbar, L["Show Grey:"], function(checked)
         state.includeTrivial = checked
         Refresh()
     end, false)
@@ -1728,7 +1728,7 @@ local function Build(container)
 
     -- Asked 2026-10-07: the crafts that make another's materials, grey
     -- ones too, to choose which to make and which to buy.
-    local subCrafts = Widgets.CreateCheckbox(toolbar, L["Sub-crafts only"], function(checked)
+    local subCrafts = Widgets.CreateSwitch(toolbar, L["Sub-Crafts Only:"], function(checked)
         state.subCraftsOnly = checked
         state.selected = nil
         -- Other characters' professions join the menu, or leave it.
@@ -1755,7 +1755,7 @@ local function Build(container)
     local from = ns.Config:Get("levelUpLearnFrom")
     state.learnFrom = LearnFromKnown(from) and from or ns.LearnNext.LEARN_FROM_DEFAULT
     state.wishlistFirst = ns.Config:Get("levelUpWishlistFirst") ~= false
-    local learnNext = Widgets.CreateCheckbox(toolbar, L["Learn next"], function(checked)
+    local learnNext = Widgets.CreateSwitch(toolbar, L["Learn Next:"], function(checked)
         state.learnNext = checked
         ns.Config:Set("levelUpLearnNext", checked)
         if state.selected and state.selected.learnNext then state.selected = nil end
@@ -1774,7 +1774,7 @@ local function Build(container)
     -- leaves out crafts whose missing materials cost more than the gold
     -- carried. Kept between sessions; Butler's Cheapest Skill-Up follows it.
     state.canAfford = ns.Config:Get("levelUpCanAfford") == true
-    local canAfford = Widgets.CreateCheckbox(toolbar, L["Can afford"], function(checked)
+    local canAfford = Widgets.CreateSwitch(toolbar, L["Can Afford:"], function(checked)
         state.canAfford = checked
         ns.Config:Set("levelUpCanAfford", checked)
         widgets.list:ScrollToTop()

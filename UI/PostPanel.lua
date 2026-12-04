@@ -1363,7 +1363,7 @@ function PostPanel:Build()
     -- Hide losses (asked 2026-10-11): a small box at the summary line's right
     -- end that leaves out the rows drawn red, the ones the auction house would
     -- sell for less than they cost. Off by default and kept between sessions.
-    local hideLosses = Widgets.CreateCheckbox(body, L["Hide losses"], function(checked)
+    local hideLosses = Widgets.CreateSwitch(body, L["Hide Losses:"], function(checked)
         ns.Config:Set("postHideLosses", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:HidingLosses())
@@ -1378,7 +1378,7 @@ function PostPanel:Build()
 
     -- Overcutting (the owner, 2026-10-15): the same switch as Settings,
     -- beside Hide losses on Sell. Off unless ticked.
-    local overcut = Widgets.CreateCheckbox(body, L["Overcutting"], function(checked)
+    local overcut = Widgets.CreateSwitch(body, L["Overcutting:"], function(checked)
         ns.Config:Set("overcutting", checked and true or false)
         PostPanel:Refresh()
         if ns.UI and ns.UI.RefreshActiveTab then ns.UI:RefreshActiveTab() end
@@ -1395,7 +1395,7 @@ function PostPanel:Build()
     -- Crafted Only (a player asked, the owner said build it, 2026-11-08):
     -- Sell shows only items your characters can make, and List Next and
     -- List All follow it. Off unless ticked, kept between sessions.
-    local craftedOnly = Widgets.CreateCheckbox(body, L["Crafted Only"], function(checked)
+    local craftedOnly = Widgets.CreateSwitch(body, L["Crafted Only:"], function(checked)
         ns.Config:Set("postCraftedOnly", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:CraftedOnly())
@@ -1457,7 +1457,7 @@ function PostPanel:Build()
     sellWaiting:HookScript("OnLeave", function() GameTooltip:Hide() end)
     self.sellWaitingButton = sellWaiting
 
-    local showWaiting = Widgets.CreateCheckbox(waitStrip, L["Show Waiting"], function(checked)
+    local showWaiting = Widgets.CreateSwitch(waitStrip, L["Show Waiting:"], function(checked)
         ns.Config:Set("postShowWaiting", checked and true or false)
         PostPanel:Refresh()
     end, PostPanel:ShowWaiting())

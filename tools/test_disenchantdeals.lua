@@ -524,6 +524,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
@@ -574,15 +576,15 @@ check("and the client was not asked for it", asked == 0)
 C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID = cachedInfo, cachedLoad
 ITEM_QUALITY_COLORS = nil
 
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("unticking shows the loss too", Find(list.data, 2006) ~= nil)
 
 Enchanter(4)
 tab.refresh()
-checkboxes["Only ones I can disenchant"].onToggle(true)
+checkboxes["Only Ones I Can Disenchant:"].onToggle(true)
 check("Enchanting 4 keeps the level 22 chest when asked for only ones it can break",
     Find(list.data, 2001) ~= nil and Find(list.data, 2007) ~= nil)
-checkboxes["Only ones I can disenchant"].onToggle(false)
+checkboxes["Only Ones I Can Disenchant:"].onToggle(false)
 
 list.opts.menu(Find(list.data, 2003))[1].run()
 check("right-click's menu searches the auction house for it first", sent[#sent] == "item2003")

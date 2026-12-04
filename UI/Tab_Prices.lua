@@ -1747,7 +1747,7 @@ local function BuildDetails(container)
     search:SetPoint("LEFT", trendPeriod, "RIGHT", 8, 0)
     search:SetWidth(Widgets.SEARCH_WIDTH)
 
-    local reagentsOnly = Widgets.CreateCheckbox(toolbar, L["Only what I craft with"], function(checked)
+    local reagentsOnly = Widgets.CreateSwitch(toolbar, L["Only What I Craft With:"], function(checked)
         state.reagentsOnly = checked
         ShowFromTop()
     end, false)
@@ -1756,7 +1756,7 @@ local function BuildDetails(container)
     -- Only the starred items (2026-10-06). Remembered, so the tab
     -- opens on the watch list for whoever keeps one.
     state.favouritesOnly = ns.Config:Get("pricesFavouritesOnly") == true
-    local favouritesOnly = Widgets.CreateCheckbox(toolbar, L["Favourites only"], function(checked)
+    local favouritesOnly = Widgets.CreateSwitch(toolbar, L["Favourites Only:"], function(checked)
         state.favouritesOnly = checked
         ns.Config:Set("pricesFavouritesOnly", checked)
         ShowFromTop()
@@ -1764,7 +1764,7 @@ local function BuildDetails(container)
     favouritesOnly:SetPoint("LEFT", reagentsOnly, "RIGHT", 12, 0)
 
     -- Only the items given their own price (2026-10-06).
-    local mineOnly = Widgets.CreateCheckbox(toolbar, L["My prices only"], function(checked)
+    local mineOnly = Widgets.CreateSwitch(toolbar, L["My Prices Only:"], function(checked)
         state.mineOnly = checked
         ShowFromTop()
     end, false)
@@ -1772,7 +1772,7 @@ local function BuildDetails(container)
 
     -- Every enchanting material, scanned or not: the Enchanting tab's
     -- materials list, which moved here (2026-10-07).
-    local enchantingOnly = Widgets.CreateCheckbox(toolbar, L["Enchanting materials"], function(checked)
+    local enchantingOnly = Widgets.CreateSwitch(toolbar, L["Enchanting Materials:"], function(checked)
         state.enchantingOnly = checked
         ShowFromTop()
     end, false)

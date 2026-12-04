@@ -448,7 +448,7 @@ function ShuffleView.Build(view)
     count:SetValue(1, true)
     widgets.count = count
 
-    local mine = Widgets.CreateCheckbox(view, L["Only My Recipes"], function(checked)
+    local mine = Widgets.CreateSwitch(view, L["Only My Recipes:"], function(checked)
         state.mine = checked and true or false
         FillStarts()
         ShuffleView.Refresh()

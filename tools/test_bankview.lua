@@ -96,6 +96,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 ns.Util = {
     HasFunction = function(path) return path == "C_Item.GetItemInfo" end,
