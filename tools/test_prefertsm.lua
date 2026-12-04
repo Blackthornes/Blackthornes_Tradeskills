@@ -2,8 +2,9 @@
 --
 -- What must hold:
 --   1. Off by default: an own scan of any age keeps its price.
---   2. Ticked, TSM's price takes over once your own scan is more than four
---      hours old, and not before. The stale setting plays no part.
+--   2. Ticked, TSM's price takes over from your own scan at any age, even
+--      one from a minute ago (the owner, 2026-12-04; it used to wait an
+--      hour). The stale setting plays no part.
 --   3. Ticked, TSM's price stands ahead of the other account, guild and
 --      realm prices.
 --   4. A price set by hand still wins ("use"), or lifts TSM's ("floor").
@@ -75,17 +76,21 @@ check("off, PrefersTSM says no", not Prices:PrefersTSM())
 
 settings.preferTsmPrices = true
 check("ticked, PrefersTSM says yes", Prices:PrefersTSM())
-check("ticked, TSM takes over a scan more than 1 hour old", Prices:GetValue(1) == 900)
+check("ticked, TSM takes over an old scan", Prices:GetValue(1) == 900)
 check("min reads TSM's min buyout", Prices:GetValue(1, "min") == 800)
 check("rival never comes from TSM", Prices:GetValue(1, "rival") == 499)
 check("the scans alone are untouched", Prices:GetScanValue(1) == 500)
 
 Scan(2, 500, 0.5)
-check("a scan under 1 hour old keeps its price", Prices:GetValue(2) == 500)
+check("TSM takes over a scan under 1 hour old too", Prices:GetValue(2) == 900)
 
 settings.staleAfterSeconds = 600
 Scan(3, 500, 0.5)
-check("the stale setting does not move the hour", Prices:GetValue(3) == 500)
+check("the stale setting plays no part", Prices:GetValue(3) == 900)
+Scan(5, 500, 1 / 60)
+check("TSM takes over a scan from a minute ago", Prices:GetValue(5) == 900)
+check("min too, a minute after a scan", Prices:GetValue(5, "min") == 800)
+check("rival still comes from that scan", Prices:GetValue(5, "rival") == 499)
 settings.staleAfterSeconds = 48 * 3600
 
 Scan(4, 500, 2)
@@ -98,7 +103,7 @@ ns.AccountLink = { PriceFor = function() return 111, time() end }
 ns.GuildPrices = { IsOn = function() return true end, GetValue = function() return 222, time() end }
 ns.RealmPrices = { IsOn = function() return true end, GetValue = function() return 333, time() end }
 check("ahead of the other account, guild and realm", Prices:GetValue(1) == 900)
-check("a fresh scan never gives way to TSM, the usual rules apply", Prices:GetValue(2) == 111)
+check("a fresh scan gives way to TSM too, ahead of the others", Prices:GetValue(2) == 900)
 
 mine[1] = { 700, "use" }
 check("a price set by hand still wins", Prices:GetValue(1) == 700)
@@ -114,6 +119,7 @@ TSM:Forget()
 check("no TSM price, the other account's newer price as before", Prices:GetValue(1) == 111)
 ns.AccountLink, ns.GuildPrices, ns.RealmPrices = nil, nil, nil
 check("no TSM price and nobody else, your own scan stays", Prices:GetValue(1) == 500)
+check("no TSM price, a fresh scan stays", Prices:GetValue(2) == 500)
 
 -- TSM Prices unticked: Prefer does nothing.
 TSM_API.GetCustomPriceValue = function() return 900 end

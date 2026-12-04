@@ -2022,11 +2022,11 @@ Prefer TSM Prices (a player asked, the owner said build it from a mockup,
 2026-11-12): "Prefer TSM Prices:" under OTHER PRICE ADDONS on the Sharing
 page (`preferTsmPrices`, account wide, off unless ticked, never rename it;
 greyed while `tsmPrices` is off). Ticked, `Prices:PreferredTSM` gives TSM's
-price in `GetValue` once your own scan is missing or more than
-`Prices.PREFER_TSM_AFTER` (4 hours, fixed, not `staleAfterSeconds`) old, and
+price in `GetValue` whenever TSM has one, at any scan age (the owner,
+2026-12-04; it waited 4 hours at first, then 1 hour), and
 the other account, guild, realm and Auctionator are not asked. A price set
 by hand still applies; "rival" never comes from TSM; no TSM price, the usual
-way. Hover: "Uses TSM's price once your own scan is more than 4 hours old.
+way. Hover: "Uses TSM's price whenever TSM has one.
 Posting prices still come from your scans." No status line. Never word it as
 one source going first. Tested in `tools/test_prefertsm.lua`.
 Butler's answer (2026-12-04, a player's report): while TSM's price stands in

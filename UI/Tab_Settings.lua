@@ -2708,11 +2708,11 @@ local function Build(outer)
     widgets.tsmStatus:SetWidth(COLUMN_WIDTH)
     widgets.tsmStatus:SetWordWrap(true)
 
-    -- TSM's price over your own once your scan is an hour old (the owner,
-    -- 2026-11-12). Off unless ticked, greyed while TSM Prices is off.
+    -- TSM's price over your own scan whenever TSM has one (the owner,
+    -- 2026-11-12, at any scan age since 2026-12-04). Off unless ticked, greyed while TSM Prices is off.
     -- `preferTsmPrices`, account wide; never rename it. See Prices:PreferredTSM.
     local preferRow = CreateRow(pages.pricing, 2, L["Prefer TSM Prices:"],
-        L["Uses TSM's price once your own scan is more than 1 hour old. Posting prices still come from your scans."])
+        L["Uses TSM's price whenever TSM has one. Posting prices still come from your scans."])
     widgets.preferTsmPrices = Widgets.CreateSwitch(preferRow, nil, function(checked)
         ns.Prices:SetPrefersTSM(checked)
         UI:RefreshActiveTab()
