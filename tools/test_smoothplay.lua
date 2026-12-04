@@ -181,10 +181,10 @@ print("6. Settings sizes the save only on its Data page")
 game.env.MailFrame:Hide()
 game:Fire("MAIL_CLOSED")
 check("not at login, nor on any tab so far (was at every draw)", measures, 0)
-ns.Config:Set("settingsPage", "general")
-After(function() UI:Show(); UI:SelectTab("settings") end)
+-- Settings is the one Settings window (UI/OneSettings.lua, 2026-12-04).
+After(function() UI:Show(); UI:OpenSettings("pricing") end)
 check("not with Settings up on another page", measures, 0)
-After(function() ns.Config:Set("settingsPage", "data"); UI:SelectTab("profit"); UI:SelectTab("settings") end)
+After(function() UI:OpenSettings("data") end)
 check("with the Data page up, once", measures, 1)
 check("and the size is worked out", type(ns.TidyUp.bytes), "number")
 

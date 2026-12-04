@@ -526,6 +526,14 @@ function UI:SelectTab(key)
     key = UI.MOVED_TABS[key] or key
     local tab = self.tabs[key]
     if not tab then return end
+    -- A tab that opens a window of its own (Settings, the one Settings
+    -- window): the tab showing stays up and lit.
+    if tab.opensWindow then
+        tab.opensWindow()
+        local strip = self.ActiveStrip and self:ActiveStrip()
+        if strip and self.activeTab then strip:Select(self.activeTab) end
+        return
+    end
 
     for _, other in ipairs(self.tabOrder) do
         if other.container then
@@ -958,8 +966,8 @@ function UI:SetWindowScale(value)
     if ns.Config then ns.Config:Set("windowScale", scale) end
     self:ApplyScale(scale)
 
-    -- The Settings tab shows the size; keep it in step when it is open.
-    if self.activeTab == "settings" then self:RefreshActiveTab() end
+    -- The Settings window shows the size; keep it in step when it is open.
+    if self.RefreshSettings then self:RefreshSettings() end
 
     return math.min(scale, UI.FitScale())
 end
@@ -1033,7 +1041,7 @@ function UI:BuildSizeGrip()
         if ns.Config then ns.Config:Set("windowScale", UI.ClampScale(window:GetScale())) end
         UI:SavePosition()
         if ns.PostPanel then ns.PostPanel:Reflow() end
-        if UI.activeTab == "settings" then UI:RefreshActiveTab() end
+        if UI.RefreshSettings then UI:RefreshSettings() end
     end
 
     grip:SetScript("OnMouseDown", function(self, button)
@@ -1146,7 +1154,7 @@ function UI:Show()
 
     local last = ns.db and ns.db.lastTab
     last = last and (UI.MOVED_TABS[last] or last)
-    if last and not self.tabs[last] then last = nil end
+    if last and not (self.tabs[last] and not self.tabs[last].opensWindow) then last = nil end
     self:SelectTab(self.activeTab or last or self.tabOrder[1].key)
     self:UpdateHeader()
 
@@ -2490,16 +2498,39 @@ function UI:BuildMinimapButton()
     self:JoinSharedMinimap()
 end
 
---- The window on its Settings tab; a second right-click puts it away.
-function UI:OpenSettings()
-    self:Build()
-    if TSTabs:Route("settings") then return end
-    if self.window:IsShown() and self.activeTab == "settings" then
-        self:Hide()
+-- Old page names, and the page each one opens now. A page of its own
+-- (pricing, queue, mail, auction, data) opens by its own key.
+UI.OLD_SETTINGS_PAGES = {
+    windows = "panels", general = "panels",
+    tooltips = "all", sounds = "all", sharing = "all", all = "all", about = "all", look = "all",
+}
+
+--- Open the one Settings window on Tradeskills, on `pageKey` when given.
+--- With no page, a second call while it is open on Tradeskills puts it away
+--- (the minimap button's right-click).
+function UI:OpenSettings(pageKey)
+    local One = ns.OneSettings
+    if not One then return end
+    local key = pageKey and (UI.OLD_SETTINGS_PAGES[pageKey] or pageKey) or nil
+    if not key and One:IsShown() and One.Window and One.Window.addon == "tradeskills" then
+        One:Hide()
         return
     end
-    self:Show()
-    self:SelectTab("settings")
+    if key == "all" then
+        One:Open("all")
+    else
+        One:Open("tradeskills", key)
+    end
+end
+
+--- True while the one Settings window is open.
+function UI:SettingsShown()
+    return ns.OneSettings ~= nil and ns.OneSettings:IsShown()
+end
+
+--- Read the rows showing again, after something changed a setting.
+function UI:RefreshSettings()
+    if ns.OneSettings and ns.OneSettings.Refresh then ns.OneSettings:Refresh() end
 end
 
 --- Sign up for the shared Blackthornes button (UI/SharedMinimap.lua). While
@@ -2820,7 +2851,7 @@ function UI:RegisterGameOptions()
         -- The game's panel is left as it is: hiding a stock frame runs the
         -- game's own code as this addon and taints it. The window comes up
         -- over the panel. Already on Settings, the press leaves it open.
-        if UI.window and UI.window:IsShown() and UI.activeTab == "settings" then return end
+        if UI:SettingsShown() then return end
         UI:OpenSettings()
     end, { width = 210, height = 24 })
     open:SetPoint("TOPLEFT", blurb, "BOTTOMLEFT", 0, -14)
@@ -3452,7 +3483,7 @@ function TSTabs:SettleDock()
         self.beforeDock = nil
         if not (key and UI.tabs and UI.tabs[key]) then key = (ns.db and ns.db.lastTab) or "profit" end
         key = UI.MOVED_TABS[key] or key
-        if not (UI.tabs and UI.tabs[key]) then key = "profit" end
+        if not (UI.tabs and UI.tabs[key]) or UI.tabs[key].opensWindow then key = "profit" end
         if not self.atAuction then UI:SelectTab(key) end
         -- The game's window may still be open (another addon picked on the
         -- rail): the panel goes back beside it, as before.
@@ -3499,18 +3530,15 @@ function TSTabs:Closed(frame)
     if One and One.Close then pcall(One.Close) end
 end
 
---- "One Window:" on the Windows page: written to every loaded addon's save.
---- Settings stays open, in the one window or on its own.
+--- "All Addons in One Window:": written to every loaded addon's save.
 function TSTabs:SetOneWindow(on)
     local SharedWindow = ns.SharedWindow
     if not SharedWindow then return end
-    local onSettings = UI.window and UI.window:IsShown() and UI.activeTab == "settings"
     SharedWindow.SetOn(on and true or false)
     if not on and self.area then
         local One = TSTabs.One()
         if One and One.Close then pcall(One.Close) end
     end
-    if onSettings then UI:OpenSettings() end
 end
 
 --- True for the tabs that are only there while docked beside a game

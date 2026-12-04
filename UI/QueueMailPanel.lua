@@ -192,8 +192,7 @@ function QueueMailPanel:Build()
     -- The Send button's tooltip says what it does; this goes to Settings.
     local settings = Widgets.CreateButton(panel, L["Settings"], function()
         if not ns.UI then return end
-        ns.UI:Show()
-        ns.UI:SelectTab("settings")
+        ns.UI:OpenSettings("mail")
     end, { width = 70,
         tooltip = L["Pick your disenchanter and the best quality mailed to them"] })
     local labelWidth = Theme.TextWidth and Theme.TextWidth(settings.label)
