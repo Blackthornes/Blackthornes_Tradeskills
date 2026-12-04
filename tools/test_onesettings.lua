@@ -337,6 +337,7 @@ end
 
 local One = ns.OneSettings
 check("Tradeskills joined", One and One.hub.entries.tradeskills ~= nil)
+check("the shared file is version 3", One and One.FILE_VERSION == 3)
 local Window = One.Window
 One:Open()
 check("it opens on All Addons", Window.addon == "all")
@@ -381,40 +382,6 @@ for _, label in ipairs({ "Your Other Account:", "Share Recipes:", "Share Bags, B
 end
 local panels = Labels("panels")
 check("Panels has Tradeskills Settings", Has(panels, "Tradeskills Settings:"), table.concat(panels, ","))
-
--- Nothing lost: the old pages' rows, by their words, each have a place.
-local page = assert(io.open(lfs_cwd .. "/UI/Tab_Settings.lua")):read("*a")
-local moved = {
-    ["Value on Tooltips:"] = "Value:", ["Price Trend on Tooltips:"] = "Price Trend:",
-    ["Recipe Value on Tooltips:"] = "Recipe Value:", ["Enchant Costs on Tooltips:"] = "Enchant Costs:",
-    ["Disenchant Results on Tooltips:"] = "Disenchant Results:", ["Bought For on Tooltips:"] = "Bought For:",
-    ["Worth More As on Tooltips:"] = "Worth More As:", ["Value in Profession Window:"] = "Value:",
-    ["Chat Notice:"] = "New Prices in Chat:", ["Guild Status:"] = true,
-}
-local everyNew = {}
-for _, list in ipairs({ tips, sounds, sharing }) do for _, label in ipairs(list) do everyNew[label] = true end end
-local first = page:find("CreateSection%(pages.tooltips, 1")
-local stop = page:find("CreateSection%(pages.tooltips, 2, L%[\"SHOWN IN THE GAME\"%]")
-local function Walk(from, to, what, only)
-    local chunk = page:sub(from, to)
-    for name, label in chunk:gmatch("CreateRow%(pages%.(%a+), %d, L%[\"(.-)\"%]") do
-      if not only or name == only then
-        local goes = moved[label]
-        local ok = goes == true or (type(goes) == "string" and everyNew[goes]) or everyNew[label]
-        check("the old " .. what .. " row " .. label .. " has a place", ok)
-      end
-    end
-end
-Walk(first, stop, "tooltips")
-local soundFrom = page:find("CreateSection%(pages.sounds, 1")
-Walk(soundFrom, page:find("CreateSection%(pages.sharing, 1"), "sounds", "sounds")
-for label in page:sub(soundFrom):gmatch("SoundRow%(\"%a+\", L%[\"(.-)\"%]") do
-    check("the old sound row " .. label .. " has a place", everyNew[label])
-end
-Walk(page:find("CreateSection%(pages.sharing, 1"), page:find("CreateSection%(pages.pricing, 2"), "sharing", "sharing")
-for label in page:gmatch("ShareRow%(\"%a+\", L%[\"(.-)\"%]") do
-    check("the old share row " .. label .. " has a place", everyNew[label])
-end
 
 -- Rows write the keys they always have.
 Window:ShowPage("all", "sounds")
@@ -480,59 +447,25 @@ for _, key in ipairs(TS_PAGES) do
     for _, label in ipairs(rows) do onPage[key .. ":" .. label] = true end
 end
 
--- Nothing lost: every row of the old pages, by its words, has a place.
-local oldPage = { pricing = "pricing", queue = "queue", mail = "mail", auction = "auction",
-    data = "data", windows = "panels" }
-local tsMoved = {
-    ["Overcutting:"] = "pricing:Post Under the Big Stack:", ["Ignore Deposit:"] = "pricing:Leave Out Deposit:",
-    ["Use That Markup:"] = "pricing:Markup With No Rivals:", ["Charge for Own Materials:"] = "pricing:Count Materials You Have:",
-    ["Use Merchant's Favor:"] = "mail:Use Merchant's Favor:", ["Sell at a Loss:"] = "pricing:Below What It Cost:",
-    ["Never Below What I Paid:"] = "pricing:Below What It Cost:", ["Craft First:"] = "pricing:Craft Instead of Selling:",
-    ["Gold an Hour:"] = "pricing:Buy or Make:", ["TSM Prices:"] = "pricing:Other Price Addons:",
-    ["Auctionator Prices:"] = "pricing:Other Price Addons:", ["Price Order:"] = "pricing:Other Price Addons:",
-    ["Keep Kept Items Out of Crafts:"] = "queue:Don't Craft With Kept Items:", ["Queue Mail:"] = "mail:Mail for Alts:",
-    ["Pick One for Me:"] = "mail:Disenchanter:", ["Bag Slots Kept Free:"] = "mail:Free Slots to Keep:",
-    ["Sell Marked Items:"] = "mail:Sell Button at Vendors:", ["Sample Mail Report:"] = "mail:See a Sample:",
-    ["Disenchant Next Button:"] = "queue:Disenchant Next Button:",
-    ["AH for Vendor Items:"] = "auction:Vendor Items at Auction:", ["Vendor Price For:"] = "auction:Sell to a Vendor:",
-    ["Warn When Price Is Higher:"] = "auction:Price Warning At:", ["Fast Listing:"] = "auction:Before Each Listing:",
-    ["Ask Before Listing:"] = "auction:Before Each Listing:", ["Bypass Disallowed Postings:"] = "auction:List Held Items Anyway:",
-    ["Mouse Wheel:"] = "auction:Mouse Wheel on Sell:", ["Wheel Buys:"] = "auction:Mouse Wheel on Snipe:",
-    ["Mail Report:"] = "mail:Mail Report:", ["Hide Sale Messages:"] = "mail:Hide Sale Messages:",
-    ["Minimum Profit:"] = "pricing:Minimum Profit:", ["Minimum Margin:"] = "pricing:Minimum Margin:",
-    ["Prices Go Stale After:"] = "pricing:Prices Go Stale After:", ["Show:"] = "queue:Show:",
-    ["Remove Old Prices:"] = "data:Remove Old Prices:", ["Saved Data:"] = "data:Saved Data:",
-    ["Keep Price History For:"] = "data:Keep Price History For:",
-    ["Scan Speed:"] = "auction:Scan Speed:", ["Auto Scan:"] = "auction:Auto Scan:",
-    ["Potential Sale Total:"] = "auction:Potential Sale Total:", ["Learn From Searches:"] = "auction:Learn From Searches:",
-    ["Window Size:"] = "all", ["Transparent:"] = "panels:See-Through:",
-    ["Use TomTom:"] = "all", ["Guide Me:"] = "all", ["Use Teleports:"] = "all", ["Walk Around Danger:"] = "all",
-    ["Trail on Minimap:"] = "all", ["Lead Me to My Body:"] = "all", ["Arrow Size:"] = "all",
-    ["Upgrade Arrows:"] = "panels:Upgrade Arrows:", ["Profession Cooldowns:"] = "chat:Cooldowns in Chat:",
-    ["Trade Requests:"] = "chat:Trade Requests in Chat:", ["Disenchant Results:"] = "chat:Disenchants in Chat:",
-    ["Keep Salvager Results Apart:"] = "data:Salvager Results Apart:",
-    ["Plain Disenchant Results:"] = "data:Old Disenchants:", ["Craft Messages:"] = "chat:Crafts in Chat:",
-}
-local function Placed(page, label)
-    local goes = tsMoved[label]
-    if goes == "all" then return true end
-    if goes then return onPage[goes] == true end
-    return onPage[page .. ":" .. label] == true
-end
-local oldCount = 0
-for name, label in page:gmatch("CreateRow%(pages%.(%a+), %d, L%[\"(.-)\"%]") do
-    if oldPage[name] then
-        oldCount = oldCount + 1
-        check("the old " .. name .. " row " .. label .. " has a place", Placed(oldPage[name], label))
-    end
-end
-check("the old pages had their rows", oldCount > 60, oldCount)
-local shown = page:sub(page:find("CreateSection%(pages.tooltips, 2, L%[\"SHOWN IN THE GAME\"%]"),
-    page:find("CreateSection%(pages.all, 1"))
-for label in shown:gmatch("CreateRow%(pages%.tooltips, 2, L%[\"(.-)\"%]") do
-    check("the old Shown in the Game row " .. label .. " has a place", Placed("panels", label))
-end
-for place, label in pairs({ ["At The Auction House:"] = 1, ["At A Profession:"] = 1, ["At The Mailbox:"] = 1 }) do
+-- Step 5: the old Settings tab's pages are gone. The old ways in open the
+-- one window on the right page.
+local tabFile = assert(io.open(lfs_cwd .. "/UI/Tab_Settings.lua")):read("*a")
+check("the old page builder is gone", not tabFile:find("CreateRow", 1, true) and not tabFile:find("local function Build", 1, true))
+One:Hide()
+ns.UI:OpenSettings()
+check("Settings opens Tradeskills' pages", One:IsShown() and Window.addon == "tradeskills", tostring(Window.addon))
+ns.UI:OpenSettings()
+check("a second right-click puts it away", not One:IsShown())
+ns.UI:OpenSettings("mail")
+check("the mail panel's Settings opens Mail & Vendors", Window.addon == "tradeskills" and Window.page == "mail", tostring(Window.page))
+ns.UI:OpenSettings("windows")
+check("the old Windows page opens Panels", Window.addon == "tradeskills" and Window.page == "panels", tostring(Window.page))
+ns.UI:OpenSettings("tooltips")
+check("the old Tooltips page opens All Addons", Window.addon == "all", tostring(Window.addon))
+check("the Settings tab opens the window", ns.UI.tabs.settings and ns.UI.tabs.settings.opensWindow ~= nil)
+One:Hide()
+
+for place in pairs({ ["At The Auction House:"] = 1, ["At A Profession:"] = 1, ["At The Mailbox:"] = 1 }) do
     check("Panels has " .. place, onPage["panels:" .. place])
 end
 for _, label in ipairs({ "Export", "Import", "Export Prices", "Import Prices" }) do
@@ -591,6 +524,28 @@ if markupBox then
     markupBox:SetValue(30)
     check("a markup turns it back on with the number", settings.priceUnscannedCrafts == true
         and settings.unscannedMarkupPercent == 30)
+end
+
+-- A number being typed is left alone by a redraw, and saved on Enter
+-- (moved here from the old Settings tab's checks, 2026-12-04).
+local undercutHolder = TSControl("pricing", "Undercut By:")
+local undercutBox
+for _, child in ipairs(undercutHolder and undercutHolder.children or {}) do
+    if child.editBox then undercutBox = child end
+end
+check("Undercut By has its number box", undercutBox ~= nil)
+if undercutBox then
+    settings.undercutCopper = 3
+    Window:ShowPage("tradeskills", "pricing")
+    One:Refresh()
+    check("the box shows the saved value", undercutBox.editBox:GetText() == "3", undercutBox.editBox:GetText())
+    undercutBox.editBox:SetFocus()
+    undercutBox.editBox:SetText("25")
+    One:Refresh()
+    check("a redraw leaves a number being typed alone", undercutBox.editBox:GetText() == "25")
+    local enter = undercutBox.editBox:GetScript("OnEnterPressed")
+    if enter then enter(undercutBox.editBox) end
+    check("Enter saves it", settings.undercutCopper == 25, tostring(settings.undercutCopper))
 end
 
 -- Rows write the keys they always have.

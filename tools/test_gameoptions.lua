@@ -64,12 +64,13 @@ for _, name in ipairs({ "Build", "BuildMinimapButton", "HookAltClickSearch", "Up
     "RestorePosition", "RefreshActiveTab", "RepositionMinimapButton", "UpdatePostButton" }) do
     UI[name] = noop
 end
-local opened = 0
-UI.OpenSettings = function(self)
+-- Settings is the one Settings window (UI/OneSettings.lua, 2026-12-04).
+local opened, settingsUp = 0, false
+UI.OpenSettings = function()
     opened = opened + 1
-    self.window = { IsShown = function() return true end }
-    self.activeTab = "settings"
+    settingsUp = true
 end
+UI.SettingsShown = function() return settingsUp end
 
 local passed, failed = 0, 0
 local function check(label, got, want)
@@ -108,10 +109,10 @@ check("asked again, nothing is added twice", #added, 1)
 print("")
 print("the button")
 buttons[1].onClick()
-check("it opens the Settings tab", opened, 1)
+check("it opens the Settings window", opened, 1)
 buttons[1].onClick()
 check("Settings already up: it stays open", opened, 1)
-UI.window = { IsShown = function() return false end }
+settingsUp = false
 buttons[1].onClick()
 check("window shut: it opens again", opened, 2)
 

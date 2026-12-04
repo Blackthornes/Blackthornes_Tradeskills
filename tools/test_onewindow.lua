@@ -134,7 +134,7 @@ for index, key in ipairs({ "profit", "queue", "gather", "disenchanting", "levelu
         "prices", "sales", "characters" }) do
     UI:RegisterTab({ key = key, text = key, order = index, build = noop })
 end
-UI:RegisterTab({ key = "settings", text = "Settings", order = 99, build = noop })
+UI:RegisterTab({ key = "settings", text = "Settings", order = 99, opensWindow = noop })
 
 ns.SharedMinimap = { Join = noop }
 UI.minimapButton = {}
@@ -169,8 +169,10 @@ check("the window is in it", Tabs:Hosted() and UI.window:GetParent() == area and
 check("without its own size grip", UI.sizeGrip == nil or not UI.sizeGrip:IsShown())
 
 print("3. tabs")
-UI:OpenSettings()
-check("Settings in the same area", UI.activeTab == "settings" and UI.window:GetParent() == area)
+local before = UI.activeTab
+UI:SelectTab("settings")
+check("the Settings tab opens its own window; the tab showing stays", UI.activeTab == before
+    and UI.activeTab ~= "settings" and UI.window:GetParent() == area)
 UI:SelectTab("profit")
 check("back on Profit, still in the one window", UI.activeTab == "profit" and hub.frame:IsShown()
     and Tabs:Hosted())

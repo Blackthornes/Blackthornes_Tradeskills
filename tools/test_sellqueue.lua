@@ -232,10 +232,12 @@ PostPanel.Refresh = realRefresh
 print("\nsaved setting and Settings row")
 local config = assert(io.open(lfs_cwd .. "/Core/Config.lua")):read("*a")
 check("the setting is off to start", config:find("sellQueueFromList = false", 1, true) ~= nil)
-local page = assert(io.open(lfs_cwd .. "/UI/Tab_Settings.lua")):read("*a")
-local craftAt = page:find('L["Craft First:"]', 1, true)
+-- On the one Settings window's Auction House page (UI/SettingsOnePages.lua).
+local page = assert(io.open(lfs_cwd .. "/UI/SettingsOnePages.lua")):read("*a")
+local craftAt = page:find('L["Craft Instead of Selling:"]', 1, true)
 local queueAt = page:find('L["Queue From Sell List:"]', 1, true)
-check("the row sits right under Craft First", craftAt and queueAt and queueAt > craftAt)
-check("it greys while Craft First is off", page:find("GreyQueueFromSell(widgets, checked)", 1, true) ~= nil)
+check("the row sits right under Craft Instead of Selling", craftAt and queueAt and queueAt > craftAt)
+check("it greys while Craft Instead of Selling is off",
+    page:find('Grey(queueRow, queueSwitch, Get("sellHoldsCraftFirst") ~= true)', 1, true) ~= nil)
 
 print(("\n%d check(s) passed\n"):format(checks))

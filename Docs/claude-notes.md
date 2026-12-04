@@ -5907,3 +5907,29 @@ Tradeskills word table's; the old Settings tab stays until step 5.
 - Tested in `tools/test_onesettings.lua`: each page builds to its last
   row, every old row has a place, the folded choices read and write as
   above, and typing in a box saves on Enter.
+
+### The old pages out (step 5, 2026-12-04)
+
+The Settings tab's old pages are gone from `UI/Tab_Settings.lua` (about
+4260 lines down to about 520). What stays there: the Settings tab entry,
+the typed commands (`mute`, `goldhour`, `clearprices`, `reset`),
+`ResetSettings` (the "Tradeskills Settings:" Set Default on All Addons,
+Panels), `WriteShared`, `OneSettingsParts` and the Join (no `open`).
+
+- `UI:OpenSettings(pageKey)` is in `UI/Main.lua`, so every window reaches
+  it. It opens the one window on Tradeskills (old page names map through
+  `UI.OLD_SETTINGS_PAGES`: `windows` is Panels, the shared pages open All
+  Addons). With no page, a second call while it is open puts it away (the
+  minimap button's right-click). `UI:SettingsShown()` and
+  `UI:RefreshSettings()` ask the one window.
+- The Settings tab stays last on every tab strip. It is registered with
+  `opensWindow`: `UI:SelectTab` runs that and leaves the tab showing up
+  and lit. A saved `lastTab` of "settings" is skipped when the window
+  opens. The mail panel's Settings button opens Mail & Vendors.
+- `settingsPage` and `settingsDescriptions` stay in the save, unused.
+- `UI/OneSettings.lua` is FILE_VERSION 3 in all five (2: Sister Addons on
+  All Addons, What's New, and `OneSettings:Refresh()`; 3: the window
+  shows before it picks a page).
+- Tests: the old Settings section of `tools/test_uifit.lua` went with
+  the old pages; the typed-number check moved to
+  `tools/test_onesettings.lua`, which also checks the step 5 ways in.

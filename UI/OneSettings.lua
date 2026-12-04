@@ -52,7 +52,7 @@ local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 1
+local FILE_VERSION = 3
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -726,6 +726,13 @@ local function BuildWhatsNew(kit)
         pcall(whatsNew.SetOn, whatsNew, value ~= "off")
         if value ~= "off" then pcall(whatsNew.SetMotionOn, whatsNew, value == "motion") end
     end)
+    -- One chat line, once, naming the Blackthornes addons the player does
+    -- not have (Core/SisterNote.lua); off here is off in all of them.
+    local Sisters = rawget(ns, "SisterNote")
+    if Sisters and Sisters.IsOn and Sisters.SetOn then
+        kit:Switch(L["Sister Addons:"], L["Says once in chat which Blackthornes addons you don't have."],
+            function() return Sisters:IsOn() end, function(on) Sisters:SetOn(on) end)
+    end
 end
 
 local function BuildAbout(kit)
@@ -1184,10 +1191,12 @@ function Window:Open(addonKey, pageKey)
         self.lastPage = self.lastPage or {}
         self.lastPage[self.addon] = pageKey
     end
-    self:PickAddon(self.addon)
-    if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
+    -- Shown before the page is drawn: a list that skips a hidden window
+    -- (Butler's) was left empty on the first open (FILE_VERSION 3).
     self.frame:Show()
     if self.frame.Raise then self.frame:Raise() end
+    self:PickAddon(self.addon)
+    if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
     return list
 end
 
@@ -1310,6 +1319,16 @@ function OneSettings:Toggle(addonKey, pageKey)
     end
     Window:Open(addonKey, pageKey)
     return true
+end
+
+--- Read every row on the page showing again, after a setting changed
+--- somewhere else (a slash command, a window's own button).
+function OneSettings:Refresh()
+    local drawer = OneSettings.Drawer()
+    local api = drawer and drawer.api or OneSettings
+    if api ~= OneSettings and api.Refresh then return api:Refresh() end
+    local shown = Window.shown
+    if Window.frame and Window.frame:IsShown() and shown and shown.kit then shown.kit:Sync() end
 end
 
 --- The window, when the copy that draws it is this one and it is built.
