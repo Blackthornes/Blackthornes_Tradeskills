@@ -2213,6 +2213,11 @@ local fixes = {
     [26443] = { 202, { 9060, 3, 9061, 3, 18631, 1, 10561, 1 } }, -- Firework Cluster Launcher
 }
 
+-- Classic starters a trainer teaches on Forever
+local trained = {
+    [2329] = true, -- Elixir of Lion's Strength
+}
+
 for id in pairs(gone) do
     RECIPES[id] = nil
 end
@@ -2222,6 +2227,10 @@ end
 for id, fix in pairs(fixes) do
     local row = RECIPES[id]
     if type(row) == "table" then row[1] = fix[1]; row[6] = fix[2] end
+end
+for id in pairs(trained) do
+    local row = RECIPES[id]
+    if type(row) == "table" then row.s = nil end
 end
 for id, row in pairs(recipes) do
     if RECIPES[id] == nil then RECIPES[id] = row end

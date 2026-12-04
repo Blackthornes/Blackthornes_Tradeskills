@@ -418,5 +418,45 @@ sword = Find(Book:List({ profession = "Leatherworking" }), 2158)
 check("a Master Swordsmith keeps it, with no note", sword ~= nil and sword.needs == nil, true)
 ns.LearnNext = nil
 
+print("\nstarters a trainer teaches on Forever (a player's report, 2026-12-04)")
+-- Elixir of Minor Strength in game: Classic gave it with Alchemy, Forever's
+-- trainer teaches it at 15 for 50 copper. Road to 300 told a 13 alchemist
+-- to make 37, and Learn Next called it a starter at 1.
+ns.RECIPE_BOOK.PROFESSIONS[171] = "Alchemy"
+ns.RECIPE_BOOK.RECIPES[2329] = { 171, 1, 2454, 1, 1, { 2449, 1, 765, 1, 3371, 1 },
+  "Elixir of Lion's Strength", s = 1 }
+Book:Invalidate()
+local lion = Book:GetAll()[2329]
+check("it no longer comes with the profession", lion.starter, false)
+check("it asks for 15", Book:GetSkill(2329), 15)
+check("for 50 copper", lion.trainerCost, 50)
+check("learned from a trainer", (Book:LearnFrom(lion)), "Trainer")
+
+-- The shipped data takes the mark off too, from the client's own tables.
+local bookNs = {}
+assert(loadfile(lfs_cwd .. "/Data/RecipeBook.lua"))("Blackthornes_TS", bookNs)
+local real = bookNs.RECIPE_BOOK
+check("the Classic book still marks it", real.RECIPES[2329].s, 1)
+assert(loadfile(lfs_cwd .. "/Data/ForeverRecipes.lua"))("Blackthornes_TS", bookNs)
+check("the shipped Forever data takes the mark off", real.RECIPES[2329].s, nil)
+check("Light Leather still comes with the profession", real.RECIPES[2881].s, 1)
+
+-- A trainer's window that sells a recipe: it never came with the profession.
+ns.RECIPE_BOOK.RECIPES[2881] = { 165, 1, 2318, 1, 1, { 2934, 3 }, "Light Leather", s = 1 }
+ns.TrainerRecipes = {
+  All = function() return { [2881] = true } end,
+  Get = function() return { cost = 10, skill = 5 } end,
+}
+Book:Invalidate()
+local leather = Book:GetAll()[2881]
+check("a trainer selling it takes the mark off", leather.starter, false)
+check("and its skill is the trainer's", Book:GetSkill(2881), 5)
+ns.TrainerRecipes.Get = function() return { cost = 0 } end
+Book:Invalidate()
+check("a free row leaves the mark", Book:GetAll()[2881].starter, true)
+ns.TrainerRecipes = nil
+ns.RECIPE_BOOK.RECIPES[2881] = nil
+Book:Invalidate()
+
 if failures > 0 then error(("%d recipe book check(s) failed"):format(failures)) end
 print("\n  recipe book: all checks passed")

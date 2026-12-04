@@ -33,6 +33,13 @@ items that teach it, back out of the book. Forever moved the healing
 potions from Alchemy to First Aid this way, so Alchemy's old rows must not
 be offered to an alchemist.
 
+A Classic recipe the book marks as coming with the profession (s = 1)
+that the client says a trainer teaches (AcquireMethod 0 on every one of
+its rows) is no starter on Forever: the file takes the mark off (trained
+below). A player's report, 2026-12-04: Forever's trainer teaches Elixir of
+Lion's Strength (Elixir of Minor Strength in game) at Alchemy 15, and
+Road to 300 told a new alchemist to make 37 of them.
+
 A Classic recipe the client still has takes its profession (from
 SkillLineAbility) and its materials (from SpellReagents) from the client
 whenever they differ from the book's: Forever changed some amounts and
@@ -133,6 +140,33 @@ def book_recipes(path, rows_out=None):
             rows_out[int(m.group(1))] = (int(m.group(2)), mats)
     items = {int(a): int(b) for a, b in re.findall(r"^\s+\[(\d+)\] = \{ (\d+),", text[split:], re.M)}
     return recipes, items
+
+
+def book_starters(path):
+    """The recipes Data/RecipeBook.lua marks as coming with the profession
+    ({ ID: name })."""
+    text = open(path, encoding="utf-8").read()
+    split = text.index("Book.ITEMS")
+    starters = {}
+    for line in text[:split].splitlines():
+        m = re.match(r"\s+\[(\d+)\] = \{ \d+,.*?\"((?:[^\"\\]|\\.)*)\"(.*)$", line)
+        if m and re.search(r"\bs = 1\b", m.group(3)):
+            starters[int(m.group(1))] = m.group(2)
+    return starters
+
+
+def trained_starters(folder, starters, gone=None):
+    """Book starters the client says a trainer teaches: every profession
+    row of the spell has AcquireMethod 0. A spell with no row, or one row
+    that comes with the profession (1) or another way, keeps the mark."""
+    gone = gone or {}
+    methods = collections.defaultdict(set)
+    for r in rows(folder, "SkillLineAbility"):
+        spell = number(r["Spell"])
+        if spell in starters and number(r["SkillLine"]) in PROFESSIONS:
+            methods[spell].add(number(r["AcquireMethod"]))
+    return {spell: starters[spell] for spell, seen in methods.items()
+            if spell not in gone and seen == {0}}
 
 
 def collect(folder, book, book_items, book_rows=None):
@@ -357,8 +391,9 @@ def pairs_of(mats):
     return sorted(zip(mats[0::2], mats[1::2]))
 
 
-def render(recipes, items, build, gone=None, gone_items=None, fixes=None, station_lines=None):
-    gone, gone_items, fixes = gone or {}, gone_items or {}, fixes or {}
+def render(recipes, items, build, gone=None, gone_items=None, fixes=None, station_lines=None,
+           trained=None):
+    gone, gone_items, fixes, trained = gone or {}, gone_items or {}, fixes or {}, trained or {}
     out = [
         "-- Blackthornes Tradeskills -- Data/ForeverRecipes.lua",
         "-- The recipes WoW: Forever added, which the Classic book",
@@ -406,6 +441,9 @@ def render(recipes, items, build, gone=None, gone_items=None, fixes=None, statio
         line, mats, _, name = fixes[spell]
         body = f"    [{spell}] = {{ {line}, {{ {', '.join(str(v) for v in mats)} }} }},"
         out.append(f"{body} -- {name}" if name else body)
+    out += ["}", "", "-- Classic starters a trainer teaches on Forever", "local trained = {"]
+    for spell in sorted(trained):
+        out.append(f"    [{spell}] = true, -- {trained[spell]}" if trained[spell] else f"    [{spell}] = true,")
     out += [
         "}",
         "",
@@ -418,6 +456,10 @@ def render(recipes, items, build, gone=None, gone_items=None, fixes=None, statio
         "for id, fix in pairs(fixes) do",
         "    local row = RECIPES[id]",
         "    if type(row) == \"table\" then row[1] = fix[1]; row[6] = fix[2] end",
+        "end",
+        "for id in pairs(trained) do",
+        "    local row = RECIPES[id]",
+        "    if type(row) == \"table\" then row.s = nil end",
         "end",
         "for id, row in pairs(recipes) do",
         "    if RECIPES[id] == nil then RECIPES[id] = row end",
@@ -448,6 +490,7 @@ def main(argv):
     book_rows = {}
     book, book_items = book_recipes(BOOK, book_rows)
     recipes, items, gone, gone_items, fixes = collect(args[0], book, book_items, book_rows)
+    trained = trained_starters(args[0], book_starters(BOOK), gone)
     if has_tables(args[0], STATION_TABLES):
         station_parts = stations_and_rods(args[0])
         station_lines = render_stations(*station_parts)
@@ -456,7 +499,7 @@ def main(argv):
         station_lines = old_stations(OUTPUT)
         print("No station or rod tables in the folder; keeping the file's station and rod lists",
               file=sys.stderr)
-    text = render(recipes, items, build, gone, gone_items, fixes, station_lines)
+    text = render(recipes, items, build, gone, gone_items, fixes, station_lines, trained)
     if stdout:
         sys.stdout.write(text)
         return
@@ -467,6 +510,8 @@ def main(argv):
     by_line = collections.Counter(old for _, _, old, _ in fixes.values())
     print(f"Put right {len(fixes)} Classic recipes: " +
           ", ".join(f"{line}: {n}" for line, n in sorted(by_line.items())))
+    print(f"Took the starter mark off {len(trained)} recipes a trainer teaches: " +
+          (", ".join(trained[s] or str(s) for s in sorted(trained)) or "none"))
     if station_parts:
         stations, makers, rods, rod_makers = station_parts
         print(f"{len(stations)} recipes need one of {len(makers)} camp stations"
