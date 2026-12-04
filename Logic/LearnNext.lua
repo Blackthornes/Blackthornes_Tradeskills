@@ -840,35 +840,61 @@ end
 -- @param opts.anyWay  drop and quest recipes too (LearnNext.Filter picks)
 -- @return rows (BuildRow's)
 function LearnNext:GetRows(opts)
+    local steps = self:BeginRows(opts)
+    for _, record in ipairs(steps.items) do
+        self:RowOne(steps, record)
+    end
+    return self:FinishRows(steps)
+end
+
+-- GetRows in three steps, so a list that need not answer at once can build
+-- a few rows a frame (the smooth play rule; the Level Up tab does when the
+-- bags move or it is picked). BeginRows lists the recipes in the order
+-- GetRows walks them, RowOne looks at one, FinishRows sorts what was kept.
+-- GetRows is these three, so the answer is the same either way.
+
+--- @return steps  `steps.items` are the recipes RowOne takes, in order
+function LearnNext:BeginRows(opts)
     opts = opts or {}
     local skills = opts.skills or {}
-    if not next(skills) or not ns.RecipeBook then return {} end
-    local needle = opts.search and opts.search ~= "" and opts.search:lower() or nil
-    local classic = ns.RecipeBook.ClassicLine or function(id) return id end
-
-    local open, locked = {}, {}
+    local steps = { items = {}, open = {}, locked = {}, skills = skills, anyWay = opts.anyWay,
+        needle = opts.search and opts.search ~= "" and opts.search:lower() or nil }
+    if not next(skills) or not ns.RecipeBook then return steps end
+    steps.classic = ns.RecipeBook.ClassicLine or function(id) return id end
     for _, record in pairs((ns.RecipeBook:GetAll())) do
-        local skill = skills[classic(record.skillLineID)]
-        local needs = record.skill
-        if skill and needs and not record.starter
-            and (record.trainerCost or record.recipeItems)
-            and needs <= skill + LearnNext.REACH
-            and (not needle or (record.name or ""):lower():find(needle, 1, true))
-            and not ns.RecipeBook:KnowsIt(record)
-            and not LearnNext.WrongSpecialty(record) then
-            local tier = LearnNext.Tier(record, math.max(skill, needs))
-            -- With no yellow and grey known, a recipe this far below the
-            -- skill is grey all the same: Classic's go grey within this.
-            if tier == "unknown" and skill >= needs + LearnNext.UNKNOWN_GREY then tier = "trivial" end
-            if tier ~= "trivial" then
-                local row = self:BuildRow(record, skill, opts.anyWay)
-                if row then
-                    if row.locked then locked[#locked + 1] = row else open[#open + 1] = row end
-                end
+        steps.items[#steps.items + 1] = record
+    end
+    return steps
+end
+
+--- One recipe: its row is kept when it is one to learn next.
+function LearnNext:RowOne(steps, record)
+    local skill = steps.skills[steps.classic(record.skillLineID)]
+    local needs = record.skill
+    local needle = steps.needle
+    if skill and needs and not record.starter
+        and (record.trainerCost or record.recipeItems)
+        and needs <= skill + LearnNext.REACH
+        and (not needle or (record.name or ""):lower():find(needle, 1, true))
+        and not ns.RecipeBook:KnowsIt(record)
+        and not LearnNext.WrongSpecialty(record) then
+        local tier = LearnNext.Tier(record, math.max(skill, needs))
+        -- With no yellow and grey known, a recipe this far below the
+        -- skill is grey all the same: Classic's go grey within this.
+        if tier == "unknown" and skill >= needs + LearnNext.UNKNOWN_GREY then tier = "trivial" end
+        if tier ~= "trivial" then
+            local row = self:BuildRow(record, skill, steps.anyWay)
+            if row then
+                local list = row.locked and steps.locked or steps.open
+                list[#list + 1] = row
             end
         end
     end
+end
 
+--- @return rows (BuildRow's), cheapest way up first, out of reach last
+function LearnNext:FinishRows(steps)
+    local open, locked = steps.open, steps.locked
     local compare = ns.LevelUp and ns.LevelUp.Compare
     if compare then table.sort(open, compare) end
     table.sort(locked, function(a, b)

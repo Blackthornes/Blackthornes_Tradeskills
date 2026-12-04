@@ -334,6 +334,19 @@ check("which redraws the list, not the tab's view", refreshed, 1)
 tab.ShowView("nonsense")
 check("an unknown view falls back to the tab's own", tab.view, "recipes")
 
+-- Built with the window shut (login): nothing is drawn until the tab shows.
+local drawnShut = 0
+local shut = View.WithSwitch({ mainKey = "recipes", mainText = "MY RECIPES", mainTip = "tip",
+  buildMain = function() end, refreshMain = function() drawnShut = drawnShut + 1 end,
+  learn = second })
+local shutFrame = Frame()
+shutFrame.IsVisible = function() return false end
+shut.Build(shutFrame)
+check("built with the window shut, the list is left alone", drawnShut, 0)
+shutFrame.IsVisible = function() return true end
+shut.Refresh()
+check("and drawn when the tab shows", drawnShut, 1)
+
 print("\nrecipes to learn: at the average price")
 local savedProfit = ns.Profit
 ns.Profit = { NetFromListing = function(_, _, price) return price * 0.95 end }

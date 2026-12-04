@@ -715,11 +715,12 @@ end
 
 function UI:OnInventoryUpdated()
     -- One build of the queue's costs and shopping list for the whole
-    -- redraw (Queue:Keeping).
+    -- redraw (Queue:Keeping). The bags or coins moved by themselves, so
+    -- the tab may build over frames (RefreshActiveTabOverFrames).
     if ns.Queue and ns.Queue.Keeping then
-        ns.Queue:Keeping(self.RefreshActiveTab, self)
+        ns.Queue:Keeping(self.RefreshActiveTabOverFrames, self)
     else
-        self:RefreshActiveTab()
+        self:RefreshActiveTabOverFrames()
     end
 
     -- Crafting something new changes what there is to list.
@@ -736,6 +737,21 @@ function UI:RefreshActiveTab()
 
     local tab = self.tabs[self.activeTab]
     if tab and tab.refresh then tab.refresh() end
+end
+
+--- Redraw the tab up for something the game did by itself: loot, coins, a
+--- craft landing in the bags. Every loot with the Profit or Level Up tab
+--- up worked the whole list out again in one frame (a hitch each time,
+--- found 2026-12-04). A tab with a lighter redraw (refreshPicked) keeps
+--- the rows it shows, works the list out a few rows a frame and then
+--- draws, as it does when it is picked. A click or a setting still calls
+--- RefreshActiveTab and answers at once.
+function UI:RefreshActiveTabOverFrames()
+    if not self.window or not self.window:IsShown() then return end
+
+    local tab = self.tabs[self.activeTab]
+    local redraw = tab and (tab.refreshPicked or tab.refresh)
+    if redraw then redraw() end
 end
 
 --------------------------------------------------------------------------------

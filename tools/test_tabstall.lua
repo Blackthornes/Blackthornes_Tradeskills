@@ -520,10 +520,16 @@ do
 
     check("the tab has a redraw for when it is picked", type(tabs.profit.refreshPicked), "function")
 
+    -- The first pick ranks over frames too (2026-12-04): the list used to
+    -- be worked out at login, with the window shut, so it never opened
+    -- empty. Now login works nothing out and the first pick says so.
     tabs.profit.build(NewFrame())
     Pick()
-    check("the first pick draws at once, never an empty list", #(list.data or {}), RECIPES)
-    check("every recipe analysed in that frame", analysed, RECIPES)
+    check("the first pick analyses nothing in its own frame", analysed, 0)
+    check("no row yet", #(list.data or {}), 0)
+    check("done over several frames", Frames(), RECIPES / PER_FRAME)
+    check("then every recipe is listed", #(list.data or {}), RECIPES)
+    check("each analysed once", analysed, RECIPES)
     check("the best craft on top", list.data[1].recipeID, RECIPES)
     local firstRows = list.data
 

@@ -2247,9 +2247,10 @@ end
 -- picked the list now keeps the rows it had and the ranking runs a few
 -- recipes a frame (Profit:BeginRanked, RankOne, FinishRanked: the same
 -- steps GetRanked takes), then the list is drawn from it. Any other
--- refresh (a click, a price, the bags) still answers at once and drops a
--- ranking under way. The first draw is at once too, so the list never
--- opens empty.
+-- refresh (a click, a price) still answers at once and drops a ranking
+-- under way. Since 2026-12-04 the bags and coins rank across frames too
+-- (UI:RefreshActiveTabOverFrames), and so does the first draw, under
+-- "Working it out...": it used to be made at login, with the window shut.
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
@@ -2266,9 +2267,17 @@ local Draw
 
 --- Rank across frames, then draw. False when it must be done at once.
 local function RankInSlices()
-    if not (state.drawn and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and ns.Profit.BeginRanked and ns.Profit.RankOne and ns.Profit.FinishRanked) then
         return false
+    end
+
+    -- Never drawn (the list is no longer worked out at login): say so
+    -- while the first ranking runs, where an empty list's words go.
+    if not state.drawn and widgets.emptyLabel then
+        if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
+        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:Show()
     end
 
     local steps = ns.Profit:BeginRanked(RankOptions())
