@@ -234,4 +234,40 @@ done, name = Butler:ClearQueueFor("Main")
 check("by full name too, and nothing left", done == false and name == "nothing")
 check("someone unknown", select(2, Butler:ClearQueueFor("Nobody")) == "unknown")
 
+print("\nrows with nothing to clear say so")
+
+-- A mailbox visit for oil already in the mailbox: no note of mail on its
+-- way, so Forget This Mail had nothing to drop and did nothing
+-- (2026-12-04). The step says whether there is a note.
+loginAs(MAIN, { [HERB] = 1, [VIAL] = 1 })
+ns.Inventory.GetMailCount = function(_, id) return id == OIL and 1 or 0 end
+Queue:Add(30, 1)
+local visit = stepOf(jobOf(MAIN), "pickup")
+check("oil in the mailbox is a visit", visit ~= nil and visit.items[1].itemID == OIL)
+check("with nothing on its way to forget", visit.inFlight ~= true)
+check("and forgetting it finds nothing", select(2, Butler:ForgetInFlight(visit.toKey, visit.items)) == "nothing")
+ns.Inventory.GetMailCount = function() return 0 end
+Queue:Remove(30)
+
+loginAs(MAIN, { [HERB] = 5 })
+QueueMail:NoteSent(ALT, { { itemID = HERB, count = 5 } })
+visit = stepOf(jobOf(ALT), "pickup")
+check("herbs on their way are a visit", visit ~= nil)
+check("that Forget This Mail can drop", visit.inFlight == true)
+-- The alt's line holds only that visit: Clear Their Queue has nothing.
+check("a line with only a visit has nothing to clear", jobOf(ALT).canClear == false)
+check("and clearing it finds nothing", select(2, Butler:ClearQueueFor(ALT)) == "nothing")
+Butler:ForgetInFlight(ALT, { { itemID = HERB } })
+
+loginAs(MAIN, { [POTION] = 1 })
+QueueMail:NoteMadeFor(ALT, POTION, 1)
+loginAs(ALT, {})
+check("a line that owes a craft can be cleared", jobOf(MAIN).canClear == true)
+Butler:ClearQueueFor(MAIN)
+loginAs(MAIN, {})
+Queue:Add(30, 1)
+loginAs(ALT, {})
+check("a line with a craft can be cleared", jobOf(MAIN).canClear == true)
+Butler:ClearQueueFor(MAIN)
+
 print(("\n%d passed, 0 failed"):format(checks))

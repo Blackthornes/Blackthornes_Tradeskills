@@ -827,7 +827,10 @@ and a name for the chat line, or false and why ("unknown", "nothing",
   makes or asked for, and `QueueMail:ForgetOwedBy` forgets what it owes.
 
 Jobs steps carry the keys: craft `crafter`, mail `fromKey` and `toKey`,
-pickup `toKey`. The bug found on the way: what a character owed only went
+pickup `toKey`. A pickup step is `inFlight` when some of it is noted as on
+its way (mail already in the mailbox has no note for ForgetInFlight to
+drop), and each job is `canClear` when ClearQueueFor would find a craft or
+an owed mail (2026-12-04: Butler offers those two rows only then). The bug found on the way: what a character owed only went
 down when a mail went out, so a craft made for someone and then sold, used,
 traded or deleted was owed for good. `QueueMail:TrimOwed(changed)` holds
 what the character playing owes to what it still owns (bags, bank and
