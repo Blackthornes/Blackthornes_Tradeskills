@@ -5878,3 +5878,32 @@ right end, with the hand-drawn scroll bar.
 - Tested in `tools/test_onesettings.lua`, which also checks that every row
   of the old Tooltips, Sounds and Sharing pages has a place on the new
   ones.
+
+### Tradeskills' own pages (step 3, 2026-12-04)
+
+`UI/SettingsOnePages.lua` builds Tradeskills' seven pages in the one
+window: Pricing, Queue, Mail & Vendors, Auction House, Chat, Data and
+Panels (`UI.ONE_PAGES`, `UI.OnePage[key](kit)`). It loads before
+`UI/Tab_Settings.lua`, whose Join passes `pages` and `page`. Words are the
+Tradeskills word table's; the old Settings tab stays until step 5.
+
+- Every row writes the Config key the old tab writes. Rows that became
+  one choice write only the key that changes, so every old pair reads back
+  the same: Below What It Cost (`allowPostingAtALoss`,
+  `neverBelowCraftedCost`; Skip leaves the second alone), Before Each
+  Listing (`askBeforeListing`, `fastListing`), Other Price Addons
+  (`tsmPrices`, `auctionatorPrices`, `priceOrder`; picking one turns it on,
+  both come back on only from Off), Markup With No Rivals (empty is
+  `priceUnscannedCrafts` off), Disenchanter (empty turns
+  `disenchanterGuess` on), Stock From Sales (as before).
+- Minimums by Profession (Pricing) and Your Lists (Queue) grow with what
+  they hold, so each is the last thing on its page: `Block` sets `kit.y`
+  and the page height each time the page shows.
+- Export and Import moved to Data ("Queue and Settings:", "Prices:").
+- Widgets.CreateSearchBox takes `onAccept` and `opts.plain` as the sister
+  addons' does. Before, the window's typing rows (`kit:Box`, such as Your
+  Other Account) never saved in Tradeskills: the kit passes the save as
+  `onAccept`, which this addon's box did not take.
+- Tested in `tools/test_onesettings.lua`: each page builds to its last
+  row, every old row has a place, the folded choices read and write as
+  above, and typing in a box saves on Enter.

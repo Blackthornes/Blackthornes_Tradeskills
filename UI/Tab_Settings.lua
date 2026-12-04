@@ -4251,5 +4251,11 @@ if ns.OneSettings then
         restoreHover = L["Puts Tradeskills' settings back to how they started. Your prices, queue, sales and recipes stay."],
         open = function() UI:OpenSettings() end,
         parts = UI.OneSettingsParts,
+        -- Tradeskills' own pages, in UI/SettingsOnePages.lua.
+        pages = UI.ONE_PAGES,
+        page = function(pageKey, kit)
+            local build = UI.OnePage and UI.OnePage[pageKey]
+            if build then build(kit) end
+        end,
     })
 end

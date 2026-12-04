@@ -326,6 +326,7 @@ Load("/UI/Tab_Prices.lua")
 Load("/UI/Tab_Characters.lua")
 Load("/UI/SharedWindow.lua")
 Load("/UI/OneSettings.lua")
+Load("/UI/SettingsOnePages.lua")
 Load("/UI/Tab_Settings.lua")
 
 local passed, failed = 0, 0
@@ -443,6 +444,211 @@ check("New Prices in Chat writes sharedChatNotice", ns.Config:Get("sharedChatNot
 Window:Hide()
 ns.UI:OpenAllAddons()
 check("the gear opens the one Settings window", One:IsShown() and Window.addon == "all")
+
+
+-- Step 3: Tradeskills' own pages. A page is built inside a pcall, so a
+-- page that stops part way would only show as missing rows.
+local TS_PAGES = { "pricing", "queue", "mail", "auction", "chat", "data", "panels" }
+local function TSRows(pageKey)
+    local list = {}
+    for _, row in ipairs(Window:Content("tradeskills", pageKey).kit.rows) do list[#list + 1] = row.label end
+    return list
+end
+local function TSControl(pageKey, label, nth)
+    local seen = 0
+    for _, row in ipairs(Window:Content("tradeskills", pageKey).kit.rows) do
+        if row.label == label then
+            seen = seen + 1
+            if seen == (nth or 1) then return row.frame.control, row.frame end
+        end
+    end
+end
+local entryPages = One.hub.entries.tradeskills.pages or {}
+check("Tradeskills lists its seven pages", #entryPages == 7, #entryPages)
+for index, key in ipairs(TS_PAGES) do
+    check("page " .. index .. " is " .. key, entryPages[index] and entryPages[index].key == key)
+end
+local last = {
+    pricing = "TSM Sold a Day:", queue = "Show:", mail = "Use Merchant's Favor:",
+    auction = "Learn From Searches:", chat = "Crafts in Chat:", data = "Prices:", panels = "Hidden Columns:",
+}
+local onPage = {}
+for _, key in ipairs(TS_PAGES) do
+    Window:ShowPage("tradeskills", key)
+    local rows = TSRows(key)
+    check("the " .. key .. " page builds to its last row", rows[#rows] == last[key], tostring(rows[#rows]))
+    for _, label in ipairs(rows) do onPage[key .. ":" .. label] = true end
+end
+
+-- Nothing lost: every row of the old pages, by its words, has a place.
+local oldPage = { pricing = "pricing", queue = "queue", mail = "mail", auction = "auction",
+    data = "data", windows = "panels" }
+local tsMoved = {
+    ["Overcutting:"] = "pricing:Post Under the Big Stack:", ["Ignore Deposit:"] = "pricing:Leave Out Deposit:",
+    ["Use That Markup:"] = "pricing:Markup With No Rivals:", ["Charge for Own Materials:"] = "pricing:Count Materials You Have:",
+    ["Use Merchant's Favor:"] = "mail:Use Merchant's Favor:", ["Sell at a Loss:"] = "pricing:Below What It Cost:",
+    ["Never Below What I Paid:"] = "pricing:Below What It Cost:", ["Craft First:"] = "pricing:Craft Instead of Selling:",
+    ["Gold an Hour:"] = "pricing:Buy or Make:", ["TSM Prices:"] = "pricing:Other Price Addons:",
+    ["Auctionator Prices:"] = "pricing:Other Price Addons:", ["Price Order:"] = "pricing:Other Price Addons:",
+    ["Keep Kept Items Out of Crafts:"] = "queue:Don't Craft With Kept Items:", ["Queue Mail:"] = "mail:Mail for Alts:",
+    ["Pick One for Me:"] = "mail:Disenchanter:", ["Bag Slots Kept Free:"] = "mail:Free Slots to Keep:",
+    ["Sell Marked Items:"] = "mail:Sell Button at Vendors:", ["Sample Mail Report:"] = "mail:See a Sample:",
+    ["Disenchant Next Button:"] = "queue:Disenchant Next Button:",
+    ["AH for Vendor Items:"] = "auction:Vendor Items at Auction:", ["Vendor Price For:"] = "auction:Sell to a Vendor:",
+    ["Warn When Price Is Higher:"] = "auction:Price Warning At:", ["Fast Listing:"] = "auction:Before Each Listing:",
+    ["Ask Before Listing:"] = "auction:Before Each Listing:", ["Bypass Disallowed Postings:"] = "auction:List Held Items Anyway:",
+    ["Mouse Wheel:"] = "auction:Mouse Wheel on Sell:", ["Wheel Buys:"] = "auction:Mouse Wheel on Snipe:",
+    ["Mail Report:"] = "mail:Mail Report:", ["Hide Sale Messages:"] = "mail:Hide Sale Messages:",
+    ["Minimum Profit:"] = "pricing:Minimum Profit:", ["Minimum Margin:"] = "pricing:Minimum Margin:",
+    ["Prices Go Stale After:"] = "pricing:Prices Go Stale After:", ["Show:"] = "queue:Show:",
+    ["Remove Old Prices:"] = "data:Remove Old Prices:", ["Saved Data:"] = "data:Saved Data:",
+    ["Keep Price History For:"] = "data:Keep Price History For:",
+    ["Scan Speed:"] = "auction:Scan Speed:", ["Auto Scan:"] = "auction:Auto Scan:",
+    ["Potential Sale Total:"] = "auction:Potential Sale Total:", ["Learn From Searches:"] = "auction:Learn From Searches:",
+    ["Window Size:"] = "all", ["Transparent:"] = "panels:See-Through:",
+    ["Use TomTom:"] = "all", ["Guide Me:"] = "all", ["Use Teleports:"] = "all", ["Walk Around Danger:"] = "all",
+    ["Trail on Minimap:"] = "all", ["Lead Me to My Body:"] = "all", ["Arrow Size:"] = "all",
+    ["Upgrade Arrows:"] = "panels:Upgrade Arrows:", ["Profession Cooldowns:"] = "chat:Cooldowns in Chat:",
+    ["Trade Requests:"] = "chat:Trade Requests in Chat:", ["Disenchant Results:"] = "chat:Disenchants in Chat:",
+    ["Keep Salvager Results Apart:"] = "data:Salvager Results Apart:",
+    ["Plain Disenchant Results:"] = "data:Old Disenchants:", ["Craft Messages:"] = "chat:Crafts in Chat:",
+}
+local function Placed(page, label)
+    local goes = tsMoved[label]
+    if goes == "all" then return true end
+    if goes then return onPage[goes] == true end
+    return onPage[page .. ":" .. label] == true
+end
+local oldCount = 0
+for name, label in page:gmatch("CreateRow%(pages%.(%a+), %d, L%[\"(.-)\"%]") do
+    if oldPage[name] then
+        oldCount = oldCount + 1
+        check("the old " .. name .. " row " .. label .. " has a place", Placed(oldPage[name], label))
+    end
+end
+check("the old pages had their rows", oldCount > 60, oldCount)
+local shown = page:sub(page:find("CreateSection%(pages.tooltips, 2, L%[\"SHOWN IN THE GAME\"%]"),
+    page:find("CreateSection%(pages.all, 1"))
+for label in shown:gmatch("CreateRow%(pages%.tooltips, 2, L%[\"(.-)\"%]") do
+    check("the old Shown in the Game row " .. label .. " has a place", Placed("panels", label))
+end
+for place, label in pairs({ ["At The Auction House:"] = 1, ["At A Profession:"] = 1, ["At The Mailbox:"] = 1 }) do
+    check("Panels has " .. place, onPage["panels:" .. place])
+end
+for _, label in ipairs({ "Export", "Import", "Export Prices", "Import Prices" }) do
+    check("the old " .. label .. " button has a place", onPage["data:Queue and Settings:"] and onPage["data:Prices:"])
+end
+
+-- Two old switches became one choice: each old pair reads back as one
+-- choice, and a choice writes only the key that changes.
+local function Pair(a, b) settings.allowPostingAtALoss, settings.neverBelowCraftedCost = a, b end
+local belowGet
+for _, row in ipairs(Window:Content("tradeskills", "pricing").kit.rows) do
+    if row.label == "Below What It Cost:" then belowGet = row.frame.control end
+end
+local below = TSControl("pricing", "Below What It Cost:")
+for _, case in ipairs({ { nil, nil, "skip" }, { false, true, "skip" }, { true, true, "cost" }, { true, nil, "anyway" } }) do
+    Pair(case[1], case[2])
+    Window:ShowPage("tradeskills", "pricing")
+    check("Sell at a Loss " .. tostring(case[1]) .. " with Never Below " .. tostring(case[2]) .. " reads " .. case[3],
+        below:GetValue() == case[3], below:GetValue())
+end
+Pair(false, true)
+below.choose("skip")
+check("Skip leaves Never Below What I Paid as it was", settings.neverBelowCraftedCost == true and settings.allowPostingAtALoss == false)
+below.choose("cost")
+check("List at Cost turns Sell at a Loss on and keeps the floor", settings.allowPostingAtALoss == true and settings.neverBelowCraftedCost == true)
+below.choose("anyway")
+check("List Anyway drops the floor", settings.allowPostingAtALoss == true and settings.neverBelowCraftedCost == false)
+
+local ask = TSControl("auction", "Before Each Listing:")
+settings.fastListing, settings.askBeforeListing = false, nil
+Window:ShowPage("tradeskills", "auction")
+check("Fast Listing off reads Ask", ask:GetValue() == "ask", ask:GetValue())
+ask.choose("go")
+check("Don't Ask turns Fast Listing on and asking off", settings.fastListing == true and settings.askBeforeListing ~= true)
+ask.choose("ask")
+check("Ask turns Ask Before Listing on", settings.askBeforeListing == true and settings.fastListing == true)
+
+local others = TSControl("pricing", "Other Price Addons:")
+settings.tsmPrices, settings.auctionatorPrices, settings.priceOrder = nil, false, nil
+Window:ShowPage("tradeskills", "pricing")
+check("TSM on, Auctionator off reads TSM First", others:GetValue() == "tsm", others:GetValue())
+others.choose("off")
+check("Off turns both off", settings.tsmPrices == false and settings.auctionatorPrices == false)
+others.choose("auctionator")
+check("Auctionator First from Off turns both back on", settings.tsmPrices == true and settings.auctionatorPrices == true
+    and settings.priceOrder == "auctionator")
+
+-- Markup With No Rivals: empty is the old Use That Markup switch off.
+local markup = TSControl("pricing", "Markup With No Rivals:")
+local markupBox
+for _, child in ipairs(markup.children or {}) do if child.GetValue then markupBox = child end end
+check("the markup row has its number box", markupBox ~= nil)
+if markupBox then
+    markupBox:SetValue(nil)
+    check("an empty markup turns Use That Markup off", settings.priceUnscannedCrafts == false)
+    markupBox:SetValue(30)
+    check("a markup turns it back on with the number", settings.priceUnscannedCrafts == true
+        and settings.unscannedMarkupPercent == 30)
+end
+
+-- Rows write the keys they always have.
+local chatRow = TSControl("chat", "Trade Requests in Chat:")
+chatRow:GetScript("OnClick")(chatRow)
+check("Trade Requests in Chat writes tradeRequests", settings.tradeRequests == true)
+local maxed = TSControl("queue", "Hide Maxed Crafts:")
+maxed:GetScript("OnClick")(maxed)
+check("Hide Maxed Crafts writes hideAtPostLimit", settings.hideAtPostLimit == false)
+local stock = TSControl("queue", "Stock From Sales:")
+settings.learnStockFromSales, settings.raiseStockOnSellOut = nil, nil
+stock.choose("sellout")
+check("Raise When Sold Out writes both keys", settings.learnStockFromSales == false and settings.raiseStockOnSellOut == true)
+
+-- Your Lists: the list picked draws under the box, and its button works.
+local restored
+ns.Profit.GetIgnored = function() return restored and {} or { { recipeID = 77, name = "Runed Copper Rod" } } end
+ns.Profit.SetIgnored = function(_, recipeID, on) if recipeID == 77 and on == false then restored = true end end
+settings.settingsQueueList = "ignored"
+Window:ShowPage("tradeskills", "queue")
+local queueKit = Window:Content("tradeskills", "queue").kit
+local listRow
+local function FindListRow(frame)
+    for _, child in ipairs(frame.children or {}) do
+        if child.entry and child.entry.key == 77 and child.button then listRow = child end
+        FindListRow(child)
+    end
+end
+FindListRow(queueKit.content)
+check("Ignored Crafts shows its craft under the box", listRow ~= nil and listRow.shown)
+local before = queueKit.y
+if listRow then listRow.button:GetScript("OnClick")(listRow.button) end
+check("Restore puts the craft back", restored == true)
+check("the row goes once the list is empty", listRow and not listRow.shown)
+check("the page is sized to the empty list's words", queueKit.y == before + 4, tostring(before) .. " " .. tostring(queueKit.y))
+ns.Profit.GetIgnored, ns.Profit.SetIgnored = nil, nil
+
+-- A box saves what was typed on Enter. The Tradeskills search box took no
+-- Enter callback, so the window's typing rows never saved (found in step 3).
+local function Type(control, text)
+    local edit = control.editBox
+    edit:SetText(text)
+    edit:GetScript("OnEnterPressed")(edit)
+end
+local disenchanter = TSControl("mail", "Disenchanter:")
+settings.disenchanterGuess = false
+Type(disenchanter, "  Mira  ")
+check("Disenchanter saves the name typed", settings.disenchanterName == "Mira", settings.disenchanterName)
+Type(disenchanter, "")
+check("an empty Disenchanter picks your best enchanter", settings.disenchanterName == ""
+    and settings.disenchanterGuess == true)
+local linked
+ns.AccountLink = { SetNames = function(_, text) linked = text end, Check = noop,
+    Describe = function() return "" end, LastSyncedText = function() return "" end }
+Window:ShowPage("all", "sharing")
+Type(Control("sharing", "Your Other Account:"), "Mira, Tobin")
+check("Your Other Account saves the names typed", linked == "Mira, Tobin", linked)
+ns.AccountLink = nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesOneSettings = nil
