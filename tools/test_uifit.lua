@@ -1495,6 +1495,9 @@ local sorter = made.SortableHeadings[1]
 pricesList.height = 220
 
 UI:SelectTab("prices")
+-- The first pick builds its rows over frames (2026-12-04) and no frame
+-- runs here: the at-once draw stands in for them.
+UI.tabs.prices.refresh()
 local top = pricesList.rows[1]
 check("ten rows on screen", #pricesList.rows, 10)
 check("an age under a minute reads \"now\"", top.cells.age.text, "now")

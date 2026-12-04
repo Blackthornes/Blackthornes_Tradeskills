@@ -1887,7 +1887,12 @@ local function Build(container)
         goldQueued = true
         C_Timer.After(0.3, function()
             goldQueued = false
-            if list:IsVisible() then Refresh() end
+            -- Over frames, the rows up kept: every coin looted built the
+            -- whole list in one frame (2026-12-04).
+            if list:IsVisible() then
+                spreadNext = true
+                Refresh()
+            end
         end)
     end)
 

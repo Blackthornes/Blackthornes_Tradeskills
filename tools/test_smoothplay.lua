@@ -17,6 +17,10 @@
 --      reading, the names were folded again after, and each sale not yet
 --      named walked every recipe. Now only while a sale's gold is held,
 --      and the crafted names are read once a frame.
+--   6. Every draw of the Settings tab sized the whole save, a few ms of
+--      every frame for seconds. Now only with the Data page up.
+--   7. The first pick of Prices built a row for every priced item in one
+--      frame. Now over frames (tools/test_tabstall.lua counts the rows).
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
@@ -57,6 +61,16 @@ end
 local game = Full.New({ db = db, items = items, slots = slots, inbox = inbox })
 local ns = game.ns
 check("every file loads", #game.loadFailed, 0)
+
+-- How often the whole save is sized.
+local measures = 0
+do
+    local Measure = ns.TidyUp.Measure
+    ns.TidyUp.Measure = function(...)
+        measures = measures + 1
+        return Measure(...)
+    end
+end
 
 game:Cost(ns.Profit, "RankOne", 1)
 game:Cost(ns.LevelUp, "RankOne", 1)
@@ -162,6 +176,17 @@ check("with the ones before", ns.Mail:NameIndex()["Thing 7"] ~= nil, true)
 table.remove(ledger.entries, 1)
 check("a ledger trimmed at the front starts it afresh", ns.Mail:NameIndex() ~= kept, true)
 check("still naming the new sale", ns.Mail:NameIndex()["Brand New"], 1234)
+
+print("6. Settings sizes the save only on its Data page")
+game.env.MailFrame:Hide()
+game:Fire("MAIL_CLOSED")
+check("not at login, nor on any tab so far (was at every draw)", measures, 0)
+ns.Config:Set("settingsPage", "general")
+After(function() UI:Show(); UI:SelectTab("settings") end)
+check("not with Settings up on another page", measures, 0)
+After(function() ns.Config:Set("settingsPage", "data"); UI:SelectTab("profit"); UI:SelectTab("settings") end)
+check("with the Data page up, once", measures, 1)
+check("and the size is worked out", type(ns.TidyUp.bytes), "number")
 
 check("no error on the way", #game.errors, 0)
 if game.errors[1] then print("  " .. tostring(game.errors[1])) end

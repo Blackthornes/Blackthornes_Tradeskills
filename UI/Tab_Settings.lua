@@ -511,6 +511,25 @@ local function LayoutSwitch()
     end
 end
 
+--- "Saved Data:" on the Data page: how big the save is. Measuring walks
+--- the whole save, a few ms of every frame for seconds with a big one,
+--- and every draw of the Settings tab started it, the one made when the
+--- window opens on Settings too (2026-12-04). Now only while the Data
+--- page is the one up; the last size stays up while it is measured again.
+local function ShowSaveSize()
+    if not (widgets.saveSize and ns.TidyUp) then return end
+    local function ShowSize(bytes)
+        widgets.saveSize:SetText(L.Format("%s on this account", ns.TidyUp.FormatSize(bytes)))
+    end
+    if ns.TidyUp.bytes then ShowSize(ns.TidyUp.bytes) else widgets.saveSize:SetText("...") end
+    if ns.TidyUp.bytes and time() - (ns.TidyUp.measuredAt or 0) < 600 then return end
+    if widgets.shownPage ~= "data" then return end
+    -- Nor with the window shut (the tab is drawn once at login).
+    local holder = pages.data and pages.data.holder
+    if holder and holder.IsVisible and holder:IsVisible() == false then return end
+    ns.TidyUp:Measure(ShowSize)
+end
+
 --- Show one page and remember it.
 local function ShowPage(key)
     if not pages[key] then key = DEFAULT_PAGE end
@@ -523,6 +542,7 @@ local function ShowPage(key)
     widgets.shownPage = key
     PaintSwitch()
     FitScroll(key)
+    if key == "data" then ShowSaveSize() end
 end
 
 --- Scroll a page so `frame` is in view, near the top.
@@ -3702,16 +3722,7 @@ local function Refresh()
         widgets.keepHistory:SetValue(days)
         widgets.tidyUp:SetEnabledState(days > 0)
         widgets.tidyUp.tooltipText = days == 0 and L["Pick how long to keep price history first."] or nil
-        local function ShowSize(bytes)
-            widgets.saveSize:SetText(L.Format("%s on this account", ns.TidyUp.FormatSize(bytes)))
-        end
-        if ns.TidyUp.bytes and time() - (ns.TidyUp.measuredAt or 0) < 600 then
-            ShowSize(ns.TidyUp.bytes)
-        else
-            -- The last size stays up while it is measured again.
-            if ns.TidyUp.bytes then ShowSize(ns.TidyUp.bytes) else widgets.saveSize:SetText("...") end
-            ns.TidyUp:Measure(ShowSize)
-        end
+        ShowSaveSize()
     end
 
     local lastScan, capped = ns.Prices:GetLastScan()

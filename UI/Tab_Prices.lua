@@ -433,7 +433,14 @@ local function BuildList(spread)
         end
     end
 
-    if spread and keepKey and keptRows.rows and type(Util.NewWorker) == "function" then
+    -- The first build too (2026-12-04): it was at once, a row for every
+    -- priced item in the frame the tab was first picked. It says so where
+    -- an empty list's words go.
+    if spread and keepKey and type(Util.NewWorker) == "function" then
+        if not keptRows.rows and widgets.emptyLabel then
+            widgets.emptyLabel:SetText(L["Working it out..."])
+            widgets.emptyLabel:Show()
+        end
         -- Every priced item, then a step for each merge its runs can need.
         local ids = {}
         for itemID in pairs(prices) do ids[#ids + 1] = itemID end

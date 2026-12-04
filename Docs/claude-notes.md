@@ -5633,3 +5633,47 @@ counts as known on the road.
   client's tables, though one save at Enchanting 3 lacks it. Ask for a
   trainer screenshot if a player reports it.
 - Tested in `tools/test_recipebook.lua` and `tools/test_forever_recipes.py`.
+
+## Smooth play: lists worked out over frames (2026-12-04)
+
+The owner asked for a pass over every hitch. Timed with the whole TOC loaded
+in a fake game and his real save (the rig in the project's
+`Docs/handoff/ts-profession-open/`, with item facts, bags and a mailbox
+added). What was found and what each does now:
+
+- **Login** drew the Profit and Level Up lists with the window shut (215
+  of 256 ms). `RecipeBookView`'s `tab.ShowView(key, built)` leaves the list
+  alone when the tab is built out of sight; the first showing draws it.
+- **First pick** of Profit, Level Up, Disenchanting and Prices works the
+  list out over frames (`RankInSlices`, `BuildInSlices`, the Prices
+  worker) under "Working it out...", where it used to be at once. A click,
+  a filter or a search still answers at once.
+- **Loot and coins** with a list up (`UI:OnInventoryUpdated`) go through
+  `UI:RefreshActiveTabOverFrames`, which takes a tab's `refreshPicked`: the
+  rows up stay and the list is worked out a few rows a frame (53 and 68 ms
+  became 4 to 6 ms slices). Level Up's own PLAYER_MONEY redraw does the
+  same. `UI:RefreshActiveTab` is still the at-once redraw for clicks.
+- **Learn next on Level Up**: `LearnNext:BeginRows`, `RowOne`, `FinishRows`
+  (GetRows is these three). The tab's worker takes the recipes known, then
+  the ones to learn, and keeps them with `KeepLearnBuilt`.
+- **Mailbox** (46 ms on open, 12 ms a mail taken): `Mail.AnyHeldSale` lets
+  a reading skip `SettleHeldSale` unless a sale's gold is held, and only a
+  sale settled counts as written (so `FoldNamedSales` runs when something
+  was). `Mail:NameIndex` is kept and reads only entries added since
+  (`Mail:NamesMoved` starts it afresh). `Mail:OutputNames` reads the
+  crafted items' names once a frame for `ResolveItemName`.
+- **Settings** sized the whole save (`TidyUp:Measure`, 3 ms of every frame
+  for about 6 s) at every draw of the tab. `ShowSaveSize` starts it only
+  with the Data page up and the window showing.
+
+Looked at and left: item hovers (0.3 ms, 4 ms at worst for a recipe),
+looting with the window shut, level up, zone changes, vendors, the bank
+(under 2 ms each); a full scan's last frame (about 25 ms); the Prices tab
+picked again (about 11 ms to read 7,600 rows' ages); the Settings tab's
+first build.
+
+`tools/fullgame.lua` is the rig for tests: every TOC file in its own table
+of globals, a made-up save (`Full.Save`), time counted instead of measured
+(`game:Cost`, `game:Frames`, `game:Worst`). `tools/test_smoothplay.lua`
+walks the steps above in it. New frames start shown there, as in the game:
+a list's `IsVisible` follows its parents.

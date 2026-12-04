@@ -264,9 +264,14 @@ do
 
         ns.UI._PricesForget()
         before = built
+        -- The first pick builds over frames too (2026-12-04): it built a
+        -- row for every priced item in the frame the tab was picked.
         Pick()
-        check("the first pick draws at once, never an empty list", #(list.data or {}), MANY - 1)
-        check("every row built in that frame", built - before, MANY - 1)
+        check("the first pick itself builds no row", built - before, 0)
+        check("a build is under way", ns.UI._PricesBuilding(), true)
+        check("done over many frames", Frames() > 10, true)
+        check("then every priced item is listed", #(list.data or {}), MANY - 1)
+        check("each row built once", built - before, MANY - 1)
         check("with no build left under way", ns.UI._PricesBuilding(), false)
         local firstRows = list.data
 

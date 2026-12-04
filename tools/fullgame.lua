@@ -250,7 +250,8 @@ function M.New(opts)
     ----------------------------------------------------------------------------
 
     env.CreateFrame = function(kind, name, parent)
-        local f = Stub({ _parent = parent, _name = name, _type = kind })
+        -- A new frame is shown, as the game's are, until the addon hides it.
+        local f = Stub({ _parent = parent, _name = name, _type = kind, _shown = true })
         if name then env[name] = f end
         frames[#frames + 1] = f
         return f
