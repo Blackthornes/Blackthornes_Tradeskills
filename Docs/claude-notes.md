@@ -5769,3 +5769,40 @@ every addon.
 - The old solid gold face with dark "ink" words, the bevel and the halo are
   gone from buttons. Switches and picked segments still use gold and ink:
   they are not buttons.
+
+## The Buy Materials button going missing (2026-12-04)
+
+Players reported the button above the vendor window gone. Its code was not
+broken: every recipe in a large save, queued in turn in the whole addon,
+got its button. With Blackthornes Butler loaded the button hides when
+nothing here is to be bought (2026-11-21), and it hid the same way when
+the vendor did sell a needed material that was held back, with no word why.
+
+What holds a vendor material back (`Vendor:GetNeeded`):
+
+- "AH for Vendor Items:" (`vendorItemsOnAuction`) is on, or the material is
+  set to Buy on the Level Up tab, and the auction house is cheaper
+  (`CheaperAtAuction`). Counted as `cheaperElsewhere`.
+- "Alts Make Sub-Crafts:" (`queueAltCrafting`) is on and an alt makes the
+  craft (`MyShortfall`, 2026-11-27). Not counted yet.
+- It is already owned, in the bags, the bank or the mailbox.
+
+What changed:
+
+- `UI:UpdateMerchantButton` hides for Butler only when nothing is needed
+  and nothing was left for the auction house. Otherwise the button stays,
+  greyed, reading "Nothing needed here", and its hover gives the count
+  that is cheaper at the auction house (words that were already there).
+- `Vendor:ReadOpenVendor(visit, again)` reads the vendor 0.2 s after it
+  opens and again after `Vendor.READ_AGAIN` (0.5, 1, 2 and 4 s) while the
+  list is empty or an item's link is not loaded (`lastCount`,
+  `lastUnresolved`). `Vendor.visit` counts vendors opened, so a reading
+  left from the last vendor stops. The scan runs in a pcall: an error
+  while the new prices were drawn used to end the reading before the
+  button was put up.
+
+Still open: the alt case hides the button with Butler loaded and gives no
+reason without it. It needs new player words, so it waits on the owner.
+
+Tested in `tools/test_merchantmissing.lua`.
+

@@ -2296,9 +2296,12 @@ function UI:UpdateMerchantButton()
             cheaperElsewhere)
     end
 
-    if #lines == 0 and UI.ButlerLoaded() then
+    if #lines == 0 and cheaperElsewhere == 0 and UI.ButlerLoaded() then
         -- Butler's bar sits at the vendor with its own buttons, so an inert
-        -- one here is only in the way.
+        -- one here is only in the way. Not when this vendor sells a material
+        -- the queue needs and it was left for the auction house: hidden then,
+        -- the button looked broken (players' reports, 2026-12-04). It stays,
+        -- and its hover says why.
         ShowMerchantButton(button, false)
         return
     end
