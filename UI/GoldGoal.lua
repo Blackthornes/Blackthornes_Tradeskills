@@ -554,6 +554,16 @@ local function MouseOn(frame)
     return ok and over == true
 end
 
+--- Brighter, outlined words while the world shows through (2026-12-04);
+--- their own look once the glass comes back. Only when that changes.
+function GoldGoalUI:LightWords(lit)
+    lit = lit and true or false
+    if self.wordsLit == lit or not self.frame then return end
+    if not (ns.Theme and ns.Theme.WordsOverWorld) then return end
+    self.wordsLit = lit
+    ns.Theme.WordsOverWorld(self.frame, lit)
+end
+
 --- Put the bar in step with its setting: the glass, the shadows and the
 --- watcher that brings the glass back under the mouse. The watcher runs
 --- only while the bar shows and Transparent is on.
@@ -566,12 +576,14 @@ function GoldGoalUI:ApplySeeThrough()
 
     if not on then
         if self.seeWatch then self.seeWatch:SetScript("OnUpdate", nil) end
+        self:LightWords(false)
         self:SetGlass(1)
         return
     end
 
     local clear = GoldGoalUI.SEE_THROUGH[level]
     self:SetGlass(MouseOn(frame) and 1 or clear)
+    self:LightWords(not MouseOn(frame))
     if not self.seeWatch then self.seeWatch = CreateFrame("Frame", nil, frame) end
     local wait = 0
     self.seeWatch:SetScript("OnUpdate", function(_, elapsed)
@@ -580,6 +592,7 @@ function GoldGoalUI:ApplySeeThrough()
         if wait <= 0 then
             wait = GoldGoalUI.SEE_THROUGH_LOOK
             self.glassTarget = MouseOn(frame) and 1 or clear
+            self:LightWords(self.glassTarget < 1)
         end
         local target = self.glassTarget or clear
         local shown = self.glassShown or 1

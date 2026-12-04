@@ -67,7 +67,17 @@ ns.NewModule = function(name) local m = {} ns[name] = m return m end
 ns.Theme = {
     Fill = function() return Piece() end,
     Border = function() return {} end,
-    CreateLabel = function() return Piece() end,
+    colors = { muted = { 0.608, 0.573, 0.486 }, dim = { 0.478, 0.443, 0.369 },
+        accentHi = { 0.945, 0.831, 0.533 }, text = { 1, 1, 1 } },
+    -- A label keeps its color, as the game's does.
+    CreateLabel = function(_, _, key)
+        local label = Piece()
+        local c = ns.Theme.colors[key or "text"]
+        label.color = { c[1], c[2], c[3], 1 }
+        function label:GetTextColor() return self.color[1], self.color[2], self.color[3], self.color[4] end
+        function label:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+        return label
+    end,
     Unpack = function() return 1, 1, 1, 1 end,
     sizes = { normal = 13, small = 11 },
 }
@@ -104,6 +114,16 @@ local frame = TravelCard.frame
 check("it shows on a trip", frame and frame:IsShown())
 check("the step you are on", TravelCard.title:GetText() == "Take the zeppelin to Grom'gol", TravelCard.title:GetText())
 check("how far, from the arrow", TravelCard.sub:GetText() == "120 yd", TravelCard.sub:GetText())
+-- Grey words read on the thin glass: light parchment (2026-12-04).
+local function Parchment(label)
+    local c = label and label.color
+    return c and math.abs(c[1] - 0.937) < 0.001 and math.abs(c[2] - 0.902) < 0.001
+        and math.abs(c[3] - 0.812) < 0.001
+end
+check("the grey line is light parchment", Parchment(TravelCard.around))
+check("the step count is light parchment", Parchment(TravelCard.count))
+check("the gold title stays gold", TravelCard.title and math.abs(TravelCard.title.color[1] - 0.945) < 0.001)
+
 local count = TravelCard.count:GetText()
 check("which step and about how long", count:find("Step 2 of 4", 1, true) and count:find("10", 1, true), count)
 check("free, with the close gem", TravelCard.where == "free" and TravelCard.close:IsShown(), TravelCard.where)
