@@ -23,6 +23,23 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.59.0
+
+- Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.
+
+Fixes and changes:
+- Recipes to Learn leaves out recipes for a specialty you cannot have.
+- A Weaponsmith with no master picked keeps the master smith recipes in Recipes to Learn.
+- Learn Next with Have Skill ticked keeps your Cooking and First Aid recipes.
+- Cooking and First Aid skill is read for the Wishlist, Road to 300, Shuffle, alt level up and Butler.
+- Crafts you owe an alt clear once you sell, use, trade or delete the items.
+- Opening a profession window no longer hitches.
+- Sells In takes both its numbers from the same place.
+- Picking an item in Search all fills in the crates' share as well as the queue's.
+- Elixir of Minor Strength shows as a trainer recipe at skill 15, not a starter.
+- Butler's Craft rows skip crafts you ignored on the Profit tab.
+- Butler's job menu offers its clear rows only when there is something to clear.
+
 ## 1.58.1
 
 Fixes and changes:

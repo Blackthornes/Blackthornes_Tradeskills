@@ -4,6 +4,23 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.59.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Butler jobs.** Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.
+- **Fix.** Recipes to Learn leaves out recipes for a specialty you cannot have. A specialty you have not picked yet shows "Needs Gnomish Engineer." in the where to learn lines.
+- **Fix.** A Weaponsmith with no master picked keeps the master smith recipes in Recipes to Learn.
+- **Fix.** Learn Next with Have Skill ticked keeps your Cooking and First Aid recipes.
+- **Fix.** Cooking and First Aid skill is read for the Wishlist, Road to 300, Shuffle, alt level up and Butler.
+- **Fix.** Crafts you owe an alt clear once you sell, use, trade or delete the items.
+- **Fix.** Opening a profession window no longer hitches.
+- **Fix.** Sells In takes both its numbers from the same place.
+- **Fix.** Picking an item in Search all fills in the crates' share as well as the queue's.
+- **Fix.** Elixir of Minor Strength shows as a trainer recipe at skill 15, not a starter.
+- **Fix.** Butler's Craft rows skip crafts you ignored on the Profit tab.
+- **Fix.** Butler's job menu offers its clear rows only when there is something to clear.
+
 ## 1.58.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
