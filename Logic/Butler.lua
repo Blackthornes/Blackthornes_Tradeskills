@@ -18,7 +18,8 @@
 --                  not the player's own, after the cut and the deposit, from
 --                  the player's own scan while it is fresh (Prices:IsStale).
 --                  nil when there is no auction value, nobody else is
---                  listing it, or the scan is old. Butler compares it with
+--                  listing it, the scan is old, or "Prefer TSM Prices:" has
+--                  TSM's price standing in for it. Butler compares it with
 --                  `auction` to hold back items selling below their usual
 --                  price (2026-10-13).
 --   belowCost      copper one costs to make, when the price the Sell list
@@ -719,6 +720,9 @@ local function AuctionNow(itemID, auction, link)
     if isSuffix then
         rival = suffixRival
     else
+        -- "Prefer TSM Prices:" has TSM's price standing in for this scan,
+        -- so the scan's cheapest listing says nothing about today either.
+        if prices.GivesWayToTSM and prices:GivesWayToTSM(itemID) then return nil end
         rival = PriceOf(itemID, link, "rival")
     end
     if not rival or rival <= 0 then return nil end

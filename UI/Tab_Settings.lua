@@ -2696,6 +2696,8 @@ local function Build(outer)
     widgets.tsmPrices = Widgets.CreateSwitch(tsmRow, nil, function(checked)
         Config:Set("tsmPrices", checked)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
+        -- A price change, so Butler and the lists ask again.
+        if ns.Prices and ns.Prices.Touch then ns.Prices:Touch() end
         GreyPreferTSM(widgets, checked)
         UI:RefreshActiveTab()
     end, false)
@@ -2712,8 +2714,7 @@ local function Build(outer)
     local preferRow = CreateRow(pages.pricing, 2, L["Prefer TSM Prices:"],
         L["Uses TSM's price once your own scan is more than 1 hour old. Posting prices still come from your scans."])
     widgets.preferTsmPrices = Widgets.CreateSwitch(preferRow, nil, function(checked)
-        Config:Set("preferTsmPrices", checked)
-        if ns.TSMPrices then ns.TSMPrices:Forget() end
+        ns.Prices:SetPrefersTSM(checked)
         UI:RefreshActiveTab()
     end, false)
     widgets.preferTsmPrices:SetPoint("TOPLEFT", CONTROL_X, -2)
