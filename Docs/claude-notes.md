@@ -2029,6 +2029,13 @@ by hand still applies; "rival" never comes from TSM; no TSM price, the usual
 way. Hover: "Uses TSM's price once your own scan is more than 4 hours old.
 Posting prices still come from your scans." No status line. Never word it as
 one source going first. Tested in `tools/test_prefertsm.lua`.
+Butler's answer (2026-12-04, a player's report): while TSM's price stands in
+for a scan (`Prices:GivesWayToTSM`), `auctionNow` is nil. It used to come
+from that scan until it was stale, and Butler takes the higher of the two
+and waits on a lower one, so the old scan still set its price. The switch
+saves through `Prices:SetPrefersTSM`, which counts a price change
+(`Prices:Touch`), as the TSM Prices switch does now, so Butler judges again.
+Tested in `tools/test_prefertsmbutler.lua`.
 
 TSM Price Source (a player asked, the owner said build it, 2026-11-13):
 "TSM Price Source:" under Prefer TSM Prices on the Sharing page, a text
@@ -5736,6 +5743,32 @@ as if it were the only craft (the owner picked this over sharing it out
 down the queue). Never kept; `GetShoppingList` is unchanged, and the
 alt-craft chat line still reads the whole list. Tested in
 `tools/test_queuepick.lua` and the Queue part of `tools/test_uifit.lua`.
+
+## Bronze Plate buttons (2026-12-04)
+
+The owner picked style 4 of the button mockups for every button in all five
+addons. `Widgets.CreateButton` draws it; the colors and painting live in
+`UI/Theme.lua` (`bronzeTop`, `bronzeBottom`, `bronzeLitTop`,
+`bronzeLitBottom`, `plateTop`, `plateBottom`, `plateShadow`;
+`Theme.PaintPlate`, `Theme.PlateLabel`, `Theme.PlateSheen`), the same in
+every addon.
+
+- Main button (`opts.primary`): face fades from `bronzeTop` to
+  `bronzeBottom`, 1 px `metal` edge with an `accent` top edge, a faint
+  `accentHi` line inside the top, words `accentHi` with a black shadow.
+  Under the mouse the face goes to `bronzeLit*`, the edge to `accent` and
+  the top edge to `accentHi`. No glow, at rest or under the mouse.
+- Other buttons: face `plateTop` to `plateBottom`, `border` edge, `accent`
+  words; under the mouse the edge goes `accent` and the words `accentHi`.
+- Held: the face drops a step darker (`Theme.PLATE_PRESSED`) and the words
+  move down 1 px. Disabled words stay in their dim key.
+- Danger buttons keep `loss` words and edge on the plain plate.
+- A button with `opts.baseColor` (over the game world) keeps its flat face.
+- The Blizzard window style still dresses buttons in the game's red with a
+  gold label; nothing there changed.
+- The old solid gold face with dark "ink" words, the bevel and the halo are
+  gone from buttons. Switches and picked segments still use gold and ink:
+  they are not buttons.
 
 ## Brighter words on see-through panels (2026-12-04)
 

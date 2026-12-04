@@ -286,45 +286,60 @@ function Widgets.CreateButton(parent, text, onClick, opts)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(opts.width or 90, opts.height or 22)
 
-    -- Titanforged (2026-10-04): every button is raised metal, a dark face
-    -- in a gold edge with a gold label, lit and glowing under the mouse. The
-    -- primary action is solid gold with dark lettering, so the one button
-    -- that does the main thing on a screen stands out at a glance.
-    local baseKey = opts.primary and "accent" or "row"
-    local hotFill = opts.primary and "accentHi" or opts.danger and "rowHover" or "rowActive"
-
-    button.background = Theme.Fill(button, baseKey)
-
-    -- A danger button (opts.danger: takes something away, like Ignore)
-    -- wears red, label and edge, so it never reads as plain text.
-    local borderKey = opts.primary and "accentHi" or opts.danger and "loss" or "metal"
-    local borderAlpha = opts.danger and 0.7 or nil
-    -- Dark lettering only on a gold face: a primary button given its own
-    -- dark resting colour (opts.baseColor) keeps the gold label, or its text
-    -- would be dark on dark.
-    -- The Blizzard window style has no gold face: every button wears the
-    -- game's red with a gold label (UI/BlizzardLook.lua). A client missing
-    -- that art keeps the house face, so the label is picked to suit it.
+    -- Bronze Plate (2026-12-04): every button is a dark metal face, lighter
+    -- at the top, in a 1 px edge with gold words. The main button
+    -- (opts.primary) wears bronze in a metal edge with a bright top edge
+    -- and bright gold words; the rest a plain plate in the border color.
+    -- Under the mouse the edge and words brighten; no glow. A danger
+    -- button (opts.danger: takes something away, like Ignore) keeps red
+    -- words and edge on the dark face.
+    -- The Blizzard window style dresses every button in the game's red with
+    -- a gold label (UI/BlizzardLook.lua), as before.
     local Look = ns.BlizzardLook
     local blizzard = Look and Look.DressesButtons()
-    local goldFace = opts.primary and not opts.baseColor and not blizzard
-    local labelKey = goldFace and "ink" or opts.danger and "loss" or "gilt"
-    local labelHot = goldFace and "ink" or opts.danger and "loss" or { 1, 0.953, 0.784 }
+    local primary = opts.primary and not opts.baseColor and true or false
+
+    button.background = Theme.Fill(button, "plateBottom")
+
+    local borderKey = opts.danger and "loss" or primary and "metal" or "border"
+    local borderAlpha = opts.danger and 0.7 or nil
+    local topKey = opts.danger and "loss" or primary and "accent" or borderKey
+    local hotTop = opts.danger and "loss" or primary and "accentHi" or "accent"
+    local labelKey = opts.danger and "loss" or primary and "accentHi" or "accent"
+    local labelHot = opts.danger and "loss" or "accentHi"
+    if blizzard then
+        labelKey = opts.danger and "loss" or "gilt"
+        labelHot = opts.danger and "loss" or { 1, 0.953, 0.784 }
+    end
     Theme.Border(button, borderKey, borderAlpha)
-    button.sheen = Theme.TopSheen(button, 0.10)
-    if Theme.Bevel then button.bevel = { Theme.Bevel(button) } end
+    button.sheen = Theme.TopSheen(button)
+    if Theme.PlateSheen then Theme.PlateSheen(button.sheen, primary) end
 
     -- An explicit resting colour, for buttons that sit over the game world and
     -- need to stay fully opaque rather than picking up the panel palette.
     button.baseColor = opts.baseColor
 
-    local function ApplyBaseColor(self)
-        if self.disabled then
-            self.background:SetColorTexture(Theme.Unpack("panel"))
-        elseif self.baseColor then
-            self.background:SetColorTexture(unpack(self.baseColor))
+    --- The face: a color of its own, or the plate.
+    local function OwnFace(self)
+        local base = rawget(self, "baseColor")
+        return type(base) == "table" and base or nil
+    end
+
+    local function PaintFace(self, p)
+        if Theme.PaintPlate then
+            Theme.PaintPlate(self.background, primary and not self.disabled, p,
+                rawget(self, "held") and not self.disabled)
         else
-            self.background:SetColorTexture(Theme.Unpack(baseKey))
+            self.background:SetColorTexture(Theme.Unpack("plateTop"))
+        end
+    end
+
+    local function ApplyBaseColor(self)
+        local base = OwnFace(self)
+        if base then
+            self.background:SetColorTexture(unpack(base))
+        else
+            PaintFace(self, 0)
         end
     end
 
@@ -332,6 +347,7 @@ function Widgets.CreateButton(parent, text, onClick, opts)
 
     button.label = Theme.CreateLabel(button, opts.fontSize or "small",
         labelKey, "CENTER")
+    if Theme.PlateLabel then Theme.PlateLabel(button.label) end
     -- Held inside the button, so a label longer than the button ends in
     -- "..." instead of spilling over whatever sits beside it. The little
     -- symbol buttons (+, -, x) stay centred: their insets would leave no
@@ -361,57 +377,45 @@ function Widgets.CreateButton(parent, text, onClick, opts)
             Theme.SetBorderColor(self, "loss")
         else
             Theme.SetBorderColor(self, borderKey, borderAlpha)
+            local edges = rawget(self, "borderTextures")
+            if type(edges) == "table" and edges[1] then
+                edges[1]:SetColorTexture(Theme.Unpack(topKey, borderAlpha))
+            end
         end
     end
 
     local function ApplyLabelColor(self, p)
         if self.disabled or self.confirming then
-            self.label:SetTextColor(Theme.Unpack(self.disabled and "dim" or "loss"))
+            self.label:SetTextColor(Theme.Unpack(self.disabled and "muted" or "loss"))
         else
             self.label:SetTextColor(Motion.Mix(labelKey, labelHot, p or 0))
         end
     end
 
-    -- Every button glows round its edge under the mouse, as Farmer's do;
-    -- the primary one glows a little even at rest. A button sitting over
-    -- the game world (opts.baseColor) keeps to its own look.
-    local haloRest = opts.primary and 0.12 or 0
-    if Theme.Halo and not opts.baseColor then
-        Theme.Halo(button, 5, haloRest, opts.danger and "loss" or "accent")
-    end
-
     --- How lit the button is: 0 at rest, 1 under the mouse. Everything the
     --- mouse changes is drawn from this one number, so easing it eases the
     --- lot, and a state change mid-hover redraws from where the hover is.
-    local hotEdge = opts.danger and "loss" or "accentHi"
+    local hotEdge = opts.danger and "loss" or "accent"
 
     local function Light(self, p)
         if self.disabled then p = 0 end
 
-        local r, g, b, a
-        if self.disabled then
-            r, g, b, a = Theme.Unpack("panel")
-        elseif self.baseColor then
-            r, g, b, a = self.baseColor[1], self.baseColor[2], self.baseColor[3], self.baseColor[4] or 1
-        else
-            r, g, b, a = Theme.Unpack(baseKey)
-        end
-        if not self.baseColor and not self.disabled then
-            local hr, hg, hb = Theme.Unpack(hotFill)
-            r, g, b = r + (hr - r) * p, g + (hg - g) * p, b + (hb - b) * p
-        else
+        local base = OwnFace(self)
+        if base then
+            local r, g, b, a = base[1], base[2], base[3], base[4] or 1
             local hr, hg, hb = Theme.Unpack("rowHover")
             r, g, b = r + (hr - r) * p, g + (hg - g) * p, b + (hb - b) * p
+            -- Held down, the fill sinks a shade toward the window behind it.
+            if rawget(self, "held") and not self.disabled then
+                local wr, wg, wb = Theme.Unpack("window")
+                r, g, b = r + (wr - r) * 0.35, g + (wg - g) * 0.35, b + (wb - b) * 0.35
+            end
+            self.background:SetColorTexture(r, g, b, a)
+        else
+            -- Held down, the face drops a step darker, so the press shows in
+            -- the button as well as in its label.
+            PaintFace(self, p)
         end
-
-        -- Held down, the fill sinks a shade toward the window behind it, so
-        -- the press shows in the button as well as in its label.
-        if rawget(self, "held") and not self.disabled then
-            local wr, wg, wb = Theme.Unpack("window")
-            r, g, b = r + (wr - r) * 0.35, g + (wg - g) * 0.35, b + (wb - b) * 0.35
-        end
-
-        self.background:SetColorTexture(r, g, b, a)
 
         -- An outlined button keeps its own edge colour; drawing over it here
         -- would undo the outline on the first mouseover.
@@ -424,12 +428,10 @@ function Widgets.CreateButton(parent, text, onClick, opts)
                 for _, edge in ipairs(edges) do
                     edge:SetColorTexture(er, eg, eb, ea)
                 end
+                if edges[1] then edges[1]:SetColorTexture(Motion.Mix(topKey, hotTop, p, borderAlpha or 1, 1)) end
             end
         end
 
-        if rawget(self, "haloTextures") then
-            Theme.SetHalo(self, self.disabled and 0 or haloRest + (0.4 - haloRest) * p)
-        end
         ApplyLabelColor(self, p)
     end
 
@@ -534,6 +536,9 @@ function Widgets.CreateButton(parent, text, onClick, opts)
         if onClick then onClick(self, mouseButton) end
     end)
 
+    -- The face and edge at rest (the label took its color when made).
+    if not OwnFace(button) then PaintFace(button, 0) end
+    ApplyBorder(button)
     if blizzard then Look.Button(button) end
 
     return button

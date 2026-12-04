@@ -334,20 +334,28 @@ check("and closes when the box scrolls away", dropdown.menu.shown, false)
 print("")
 print("buttons")
 
+-- A Bronze Plate face is a gradient; the lighter top is what is checked.
+local function Face(b)
+    return rawget(b.background, "plateTop") or b.background.color
+end
+
 local button = Widgets.CreateButton(Region(), "Scan auctions", function() end, { primary = true })
 button.scripts.OnEnter(button)
 Motion:Step(0.06)
-local mid = button.background.color
+local mid = Face(button)
 check("a button eases toward its hover colour",
-    not Same(mid, "accent") and not Same(mid, "accentHi"), true)
+    not Same(mid, "bronzeTop") and not Same(mid, "bronzeLitTop"), true)
 Motion:Step(1)
-check("and gets there", Same(button.background.color, "accentHi"), true)
-check("a primary button glows under the mouse", button.haloTextures[1].shown, true)
+check("and gets there", Same(Face(button), "bronzeLitTop"), true)
+check("with a gold edge and a bright top edge", Same(button.borderTextures[2].color, "accent")
+    and Same(button.borderTextures[1].color, "accentHi"), true)
+check("and no glow", rawget(button, "haloTextures"), nil)
 button.scripts.OnLeave(button)
 Motion:Step(1)
-check("and goes back to rest", Same(button.background.color, "accent"), true)
-check("its glow settles to a faint light", button.haloTextures[1].shown, true)
-check("a primary button's label is dark on its gold", Same(button.label.textColor, "ink"), true)
+check("and goes back to rest", Same(Face(button), "bronzeTop"), true)
+check("in its metal edge", Same(button.borderTextures[2].color, "metal")
+    and Same(button.borderTextures[1].color, "accent"), true)
+check("a primary button's words are bright gold", Same(button.label.textColor, "accentHi"), true)
 
 -- Every kind of button keeps its label readable on its own face, at rest and
 -- under the mouse: the auction house's Scan and Post Crafted once drew dark
@@ -374,11 +382,11 @@ for _, kind in ipairs(kinds) do
     b:ApplyBaseColor()
     b:SetEnabledState(true)
     check(kind[1] .. " is readable at rest",
-        Contrast(b.label.textColor, b.background.color) >= kind[3], true)
+        Contrast(b.label.textColor, Face(b)) >= kind[3], true)
     b.scripts.OnEnter(b)
     Motion:Step(1)
     check(kind[1] .. " is readable under the mouse",
-        Contrast(b.label.textColor, b.background.color) >= kind[3], true)
+        Contrast(b.label.textColor, Face(b)) >= kind[3], true)
     b.scripts.OnLeave(b)
     Motion:Step(1)
 end
@@ -389,10 +397,15 @@ plain.scripts.OnEnter(plain)
 Motion:Step(1)
 check("an armed button stays red under the mouse", Same(plain.borderTextures[1].color, "loss"), true)
 plain:SetConfirming(false)
-check("and its edge is lit once disarmed", Same(plain.borderTextures[1].color, "accentHi"), true)
+check("and its edge is lit once disarmed", Same(plain.borderTextures[1].color, "accent"), true)
 plain.scripts.OnLeave(plain)
 Motion:Step(1)
-check("then rests", Same(plain.borderTextures[1].color, "metal"), true)
+check("then rests", Same(plain.borderTextures[1].color, "border"), true)
+local restTop = Face(plain)[1]
+plain.scripts.OnMouseDown(plain)
+check("held, the face drops a step darker", Face(plain)[1] < restTop, true)
+plain.scripts.OnMouseUp(plain)
+check("and comes back on release", Face(plain)[1], restTop)
 
 local _, _, _, _, labelY = plain.label:GetPoint(1)
 plain.scripts.OnMouseDown(plain)
@@ -409,7 +422,8 @@ local off = Widgets.CreateButton(Region(), "Buy", function() end)
 off:SetEnabledState(false)
 off.scripts.OnEnter(off)
 Motion:Step(1)
-check("a disabled button never lights", Same(off.background.color, "panel"), true)
+check("a disabled button never lights", Same(Face(off), "plateTop"), true)
+check("and its words are grey", Same(off.label.textColor, "muted"), true)
 
 print("")
 print("the tab line")
