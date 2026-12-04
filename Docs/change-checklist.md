@@ -340,3 +340,14 @@ Why: With Butler loaded the button hid when the auction house was cheaper,
   and a vendor list read too early left no button for the visit; players
   took it for gone (2026-12-04). The button's own test drove it alone,
   with a list that was always ready.
+
+## A shared file calling this addon's widgets
+Lines: OneSettings|NewKit|Kit:
+Check: Every widget a shared file calls takes the same arguments in this
+  addon as in the addon the shared file was written in. Act the control
+  out in this addon's own test (type and press Enter, click), not only the
+  sister's.
+Why: The one Settings window's typing rows never saved in Tradeskills:
+  the kit passed its save as the fourth argument of CreateSearchBox, which
+  Tradeskills' box did not take (2026-12-04). Each addon's tests built
+  the rows but never typed in one.

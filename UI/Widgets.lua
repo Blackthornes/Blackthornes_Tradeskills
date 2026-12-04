@@ -1203,7 +1203,11 @@ end
 -- same place whichever tab is open.
 Widgets.SEARCH_WIDTH = 170
 
-function Widgets.CreateSearchBox(parent, placeholder, onChange)
+--- onAccept(text) runs on Enter, as the sister addons' box does; with it
+--- Escape only lets go of the box. opts.plain drops the magnifier.
+function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
+    opts = opts or {}
+    local inset = opts.plain and 6 or 22
     local container = Theme.CreatePanel(parent, "row")
     container:SetHeight(22)
 
@@ -1219,17 +1223,18 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
     icon:SetPoint("LEFT", 6, 0)
     icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
     icon:SetVertexColor(Theme.Unpack("muted"))
+    icon:SetShown(not opts.plain)
     container.icon = icon
 
     local editBox = CreateFrame("EditBox", nil, container)
-    editBox:SetPoint("TOPLEFT", 22, 0)
+    editBox:SetPoint("TOPLEFT", inset, 0)
     editBox:SetPoint("BOTTOMRIGHT", -20, 0)
     editBox:SetAutoFocus(false)
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
 
     local hint = Theme.CreateLabel(container, "small", "dim")
-    hint:SetPoint("LEFT", 22, 0)
+    hint:SetPoint("LEFT", inset, 0)
     hint:SetText(placeholder or L["Search"])
     container.hint = hint
 
@@ -1259,7 +1264,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
     local function Update()
         local text = editBox:GetText()
         hint:SetShown(text == "")
-        clear:SetShown(text ~= "")
+        clear:SetShown(text ~= "" and not opts.plain)
         if onChange then onChange(text) end
     end
 
@@ -1293,10 +1298,13 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
 
     editBox:SetScript("OnTextChanged", Update)
     editBox:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
+        if not onAccept then self:SetText("") end
         self:ClearFocus()
     end)
-    editBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    editBox:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        if onAccept then onAccept(self:GetText()) end
+    end)
 
     clear:SetScript("OnClick", function()
         editBox:SetText("")
