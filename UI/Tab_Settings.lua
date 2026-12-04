@@ -3939,35 +3939,40 @@ UI:RegisterTab({
 -- made in a sister is written here the way this addon writes it itself.
 --------------------------------------------------------------------------------
 
+--- A choice made in a sister (or on the one Settings window), written here
+--- the way this addon writes it itself, without telling the others again.
+local function WriteShared(choice, value)
+    if not ns.db then return end
+    if choice == "textSize" then
+        if ns.Theme.TEXT_STEPS and ns.Theme.TEXT_STEPS[value] then ns.Config:Set("textSize", value) end
+    elseif choice == "windowStyle" then
+        if value == "titanforged" or value == "blizzard" then ns.Config:Set("windowStyle", value) end
+    elseif choice == "effects" then
+        if value == "full" or value == "subtle" or value == "off" then ns.Config:Set("windowEffects", value) end
+    elseif choice == "useTomTom" then
+        if ns.TomTom then ns.TomTom:SetOn(value and true or false) end
+    elseif choice == "arrowRoute" then
+        if ns.Travel then ns.Travel:SetOn(value and true or false) end
+    elseif choice == "arrowTeleports" then
+        if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
+    elseif choice == "arrowDanger" then
+        if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
+    elseif choice == "arrowTrail" then
+        if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
+    elseif choice == "arrowCorpse" then
+        if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
+    elseif choice == "arrowSize" then
+        if ns.WayArrowUI then ns.WayArrowUI:SetSize(value) end
+    elseif choice == "muteSounds" then
+        ns.Config:Set("muteSounds", value == true)
+        ns.Config:Set("muteSoundsAt", ns.SharedChoices.board.mute and ns.SharedChoices.board.mute.at)
+    end
+    if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
+end
+UI.WriteShared = WriteShared
+
 if ns.SharedChoices then
-    ns.SharedChoices:Join("Tradeskills", function(choice, value)
-        if not ns.db then return end
-        if choice == "textSize" then
-            if ns.Theme.TEXT_STEPS and ns.Theme.TEXT_STEPS[value] then ns.Config:Set("textSize", value) end
-        elseif choice == "windowStyle" then
-            if value == "titanforged" or value == "blizzard" then ns.Config:Set("windowStyle", value) end
-        elseif choice == "effects" then
-            if value == "full" or value == "subtle" or value == "off" then ns.Config:Set("windowEffects", value) end
-        elseif choice == "useTomTom" then
-            if ns.TomTom then ns.TomTom:SetOn(value and true or false) end
-        elseif choice == "arrowRoute" then
-            if ns.Travel then ns.Travel:SetOn(value and true or false) end
-        elseif choice == "arrowTeleports" then
-            if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
-        elseif choice == "arrowDanger" then
-            if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
-        elseif choice == "arrowTrail" then
-            if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
-        elseif choice == "arrowCorpse" then
-            if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
-        elseif choice == "arrowSize" then
-            if ns.WayArrowUI then ns.WayArrowUI:SetSize(value) end
-        elseif choice == "muteSounds" then
-            ns.Config:Set("muteSounds", value == true)
-            ns.Config:Set("muteSoundsAt", ns.SharedChoices.board.mute and ns.SharedChoices.board.mute.at)
-        end
-        if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
-    end, function()
+    ns.SharedChoices:Join("Tradeskills", WriteShared, function()
         if not ns.db or not ns.db.settings then return nil end
         return ns.db.settings.muteSounds == true, ns.db.settings.muteSoundsAt
     end)
@@ -3976,6 +3981,11 @@ end
 --- Settings on the All Addons page (the one window's gear): the page is
 --- saved as the one to show, then the Settings tab opens on it.
 function UI:OpenAllAddons()
+    -- The one Settings window holds the All Addons pages (2026-12-04).
+    if ns.OneSettings then
+        ns.OneSettings:Open("all")
+        return
+    end
     ns.Config:Set("settingsPage", "all")
     if self.window and self.window:IsShown() and self.activeTab == "settings" then
         if pages.all then ShowPage("all") end
@@ -3983,4 +3993,263 @@ function UI:OpenAllAddons()
     end
     self:OpenSettings()
     if pages.all and widgets.bar then ShowPage("all") end
+end
+
+--------------------------------------------------------------------------------
+-- The one Settings window (UI/OneSettings.lua, the owner said build it,
+-- 2026-12-04): Tradeskills joins with how it writes the choices every addon
+-- shares, its Set Default, and its rows on the All Addons pages Tooltips,
+-- Sounds and Sharing. Every row writes the same saved key it always has.
+--------------------------------------------------------------------------------
+
+-- The tooltip lines, in order: the Shift key, the line's own setting (nil
+-- for the sales lines, which have no Off), and what else a change does.
+local ONE_TOOLTIP_LINES = {
+    { "value", "showValueOnItemTooltips", L["Value:"] },
+    { "sales", nil, L["Sales Details:"], L["The sales lines under Demand."] },
+    { "trend", "tooltipTrend", L["Price Trend:"], L["How much the price moved from its 7 or 14 day average."] },
+    { "recipe", "showRecipeValueOnTooltips", L["Recipe Value:"],
+        L["On a recipe, shows its cost, what it sells for, and how many crafts pay it back."] },
+    { "enchant", "tooltipEnchantCosts", L["Enchant Costs:"], L["On an enchant, shows what each material costs and who knows it."],
+        function() if ns.EnchantTooltip and ns.EnchantTooltip.Forget then ns.EnchantTooltip:Forget() end end },
+    { "disenchant", "tooltipDisenchantResults", L["Disenchant Results:"],
+        L["On gear you can disenchant, shows what it can break into and the chance of each."] },
+    { "crate", "tooltipCrateCosts", L["Crate Costs:"] },
+    { "bought", "tooltipBoughtFor", L["Bought For:"], L["What you last paid for an item on the auction house."] },
+    { "usedin", "tooltipUsedIn", L["Used In Recipes:"],
+        L["Shows which professions use a material and how many of your recipes need it."] },
+    { "worthmore", "tooltipWorthMore", L["Worth More As:"],
+        L["On a material, shows a craft you know that is worth more than selling it."] },
+}
+
+local function LineOn(spec)
+    return spec[2] == nil or ns.Config:Get(spec[2]) ~= false
+end
+
+local function ApplyLine(spec, mode)
+    local setting, after = spec[2], spec[5]
+    ns.TooltipShift:Apply(mode, spec[1], LineOn(spec), setting and function(on)
+        ns.Config:Set(setting, on)
+        if after then after() end
+    end or nil)
+end
+
+--- A Test button left of a row's control.
+local function TestButton(row, play)
+    local button = Widgets.CreateButton(row, L["Test"], play, { width = 60, height = 20 })
+    button:SetPoint("RIGHT", row.control, "LEFT", -8, 0)
+    if FitButton then FitButton(button) end
+    return button
+end
+
+UI.OneSettingsParts = {
+    tooltips = function(kit)
+        local Shift = ns.TooltipShift
+        local names = Shift.NAMES
+        kit:Pick(L["All Lines:"], L["Sets every line below at once."], {
+            { text = names[Shift.OFF], value = Shift.OFF },
+            { text = names[Shift.SHIFT], value = Shift.SHIFT },
+            { text = names[Shift.ALWAYS], value = Shift.ALWAYS },
+        }, function()
+            local common
+            for _, spec in ipairs(ONE_TOOLTIP_LINES) do
+                if spec[2] then
+                    local mode = Shift:Mode(LineOn(spec), spec[1])
+                    if common == nil then common = mode elseif common ~= mode then return nil end
+                end
+            end
+            return common
+        end, function(mode)
+            for _, spec in ipairs(ONE_TOOLTIP_LINES) do
+                if not (mode == Shift.OFF and not spec[2]) then ApplyLine(spec, mode) end
+            end
+            kit:Sync()
+        end)
+        for _, spec in ipairs(ONE_TOOLTIP_LINES) do
+            local choices = {}
+            if spec[2] then choices[#choices + 1] = { text = names[Shift.OFF], value = Shift.OFF } end
+            choices[#choices + 1] = { text = names[Shift.SHIFT], value = Shift.SHIFT }
+            choices[#choices + 1] = { text = names[Shift.ALWAYS], value = Shift.ALWAYS }
+            kit:Pick(spec[3], spec[4], choices,
+                function() return Shift:Mode(LineOn(spec), spec[1]) end,
+                function(mode)
+                    ApplyLine(spec, mode)
+                    kit:Sync()
+                end)
+        end
+
+        kit:Section(L["Profession Window"])
+        kit:Switch(L["Value:"], L["Beside each recipe's name."],
+            function() return ns.Config:Get("showValueInProfessionWindow") ~= false end,
+            function(on)
+                ns.Config:Set("showValueInProfessionWindow", on)
+                if ns.RecipeValue then ns.RecipeValue:Refresh() end
+            end)
+        kit:Switch(L["Craft Cost and Profit:"], L["Profit beside each recipe, and material cost when you pick one."],
+            function() return ns.Config:Get("craftProfitInProfessionWindow") ~= false end,
+            function(on)
+                ns.Config:Set("craftProfitInProfessionWindow", on)
+                if ns.RecipeValue then ns.RecipeValue:Refresh() end
+                if ns.CraftProfitCard then ns.CraftProfitCard:Refresh() end
+            end)
+        kit:Switch(L["Enchant Window:"], nil,
+            function() return ns.Config:Get("enchantWindow") == true end,
+            function(on)
+                if ns.EnchantWindow then ns.EnchantWindow:SetOn(on) else ns.Config:Set("enchantWindow", on) end
+            end)
+    end,
+
+    sounds = function(kit)
+        local function SaleSound()
+            if ns.Config:Get("saleAlarm") == false then return "off" end
+            return ns.SaleAlarm and ns.SaleAlarm:Sound() or "register"
+        end
+        local saleRow = kit:Pick(L["An Auction Sells:"], L["Plays a sound when one of your auctions sells."], {
+            { text = L["Cash register"], value = "register" },
+            { text = L["Coins"], value = "coins" },
+            { text = L["Raid warning"], value = "raid" },
+            { text = L["Off"], value = "off" },
+        }, SaleSound, function(value)
+            if value == "off" then
+                ns.Config:Set("saleAlarm", false)
+                return
+            end
+            ns.Config:Set("saleAlarm", true)
+            ns.Config:Set("saleSound", value)
+            if ns.SaleAlarm then ns.SaleAlarm:Play(value) end
+        end)
+        TestButton(saleRow, function()
+            local value = SaleSound()
+            if ns.SaleAlarm then ns.SaleAlarm:Play(value ~= "off" and value or nil) end
+        end)
+
+        local function SoundRow(key, label, hover, test)
+            local row = kit:Switch(label, hover, function()
+                if key == "queueDoneSound" then return ns.Config:Get(key) == true end
+                return ns.Config:Get(key) ~= false
+            end, function(on) ns.Config:Set(key, on) end)
+            if test then TestButton(row, test) end
+        end
+        SoundRow("scanSounds", L["A Scan Finishes:"],
+            L["A chime when a scan finishes, and another when it finds disenchant or vendor deals."])
+        SoundRow("mailReportSound", L["Mail Report:"],
+            L["The coins as the mail report counts up, and the fanfare on a new record."])
+        SoundRow("craftDoneSound", L["Crafting Finishes:"], L["A chime when a run of two or more crafts is done."])
+        SoundRow("queueDoneSound", L["Queue Done Sound:"],
+            L["Plays a short sound when the last craft in the queue is made."],
+            function()
+                if ns.Crafting then pcall(ns.PlaySoundFile, ns.Crafting.QUEUE_DONE_SOUND, "Master") end
+            end)
+        SoundRow("bagsFullSound", L["Bags Are Full:"], L["A warning the moment your last free bag slot fills."])
+        SoundRow("disenchantSound", L["Disenchant Finds:"], L["A chime when a disenchant turns up something new or lucky."])
+        SoundRow("altCraftSound", L["Cheaper on an Alt:"],
+            L["A coin when another of your characters can make a material for less."])
+        SoundRow("goalSound", L["Farmer Goal Set:"], L["A cheer when Set goal on the Gather tab makes a Farmer goal."])
+        SoundRow("goldTrackerSound", L["Goblin Gold:"],
+            L["Coins at each tenth of your gold goal, and a cheer when you reach it."],
+            function() if ns.GoldGoalUI then ns.GoldGoalUI.Play("step") end end)
+        SoundRow("statsCheer", L["Best Week of Sales:"],
+            L["A cheer on the Stats tab when an item has its best week of sales yet, once a week."],
+            function()
+                local kit_ = type(SOUNDKIT) == "table" and SOUNDKIT.IG_QUEST_LIST_COMPLETE or 878
+                pcall(ns.PlaySound or PlaySound, kit_, "Master")
+            end)
+    end,
+
+    sharing = function(kit)
+        kit:Box(L["Your Other Account:"],
+            L["Type your other account's characters, first and last name, with commas. Type this character's name over there too."],
+            L["Character names"],
+            function() return ns.Config:Get("linkNames") or "" end,
+            function(text)
+                if ns.AccountLink then
+                    ns.AccountLink:SetNames(text)
+                    ns.AccountLink:Check()
+                end
+                kit:Sync()
+            end)
+        local function ShareRow(key, label, hover, offByDefault)
+            kit:Switch(label, hover, function()
+                if offByDefault then return ns.Config:Get(key) == true end
+                return ns.Config:Get(key) ~= false
+            end, function(on)
+                ns.Config:Set(key, on)
+                if key == "linkShareSales" and on and ns.AccountLink then ns.AccountLink:AskAgain() end
+                if key == "linkShareLists" and ns.AccountLink then ns.AccountLink:ListsTicked(on) end
+            end)
+        end
+        ShareRow("linkShareRecipes", L["Share Recipes:"], L["Your characters' professions and recipes."])
+        ShareRow("linkShareBags", L["Share Bags, Bank and Mail:"], L["What your characters carry, bank and have in the mail."])
+        ShareRow("linkShareGold", L["Share Gold:"], L["How much gold each of your characters has."])
+        ShareRow("linkShareAuctions", L["Share Auctions:"], L["What your characters have listed, so Keep in stock counts it."])
+        ShareRow("linkShareQueue", L["Share Craft Queue:"],
+            L["What your queued crafts still need, so your other account knows what to mail."], true)
+        ShareRow("linkShareSales", L["Share Sales:"], L["What your other account sold, so your Sales tab shows both."], true)
+        ShareRow("linkShareLists", L["Share Shopping Lists:"], L["Your shopping lists, so your other account can buy for you."], true)
+        kit:Button(L["Sync Now:"], L["Contact your other account now and swap anything that changed"], L["Sync"], function()
+            if ns.AccountLink then ns.AccountLink:Check() end
+            ns.Print(L["asked your other account for anything new"])
+        end)
+        kit:Note(function() return ns.AccountLink and ns.AccountLink:LastSyncedText() or "" end)
+        kit:Note(function() return ns.AccountLink and ns.AccountLink:Describe() or "" end)
+
+        kit:Switch(L["Guild Prices:"],
+            L["Swaps scans with guildmates who use Tradeskills. The newest scan is used, yours or theirs."],
+            function() return ns.Config:Get("guildPrices") == true end,
+            function(on) ns.Config:Set("guildPrices", on) end)
+        kit:Note(function() return ns.GuildPrices and ns.GuildPrices:Status() or "" end)
+        kit:Switch(L["Guild Crafters:"],
+            L["Shows guildmates online who can make a craft. Your guild sees which recipes you know."],
+            function() return ns.Config:Get("guildCrafters") == true end,
+            function(on)
+                if ns.GuildCrafters then ns.GuildCrafters:SetOn(on) else ns.Config:Set("guildCrafters", on) end
+            end)
+        kit:Switch(L["Realm Prices:"], L["Swaps auction prices with Tradeskills players on your realm. Your own scans win."],
+            function() return ns.Config:Get("realmPrices") ~= false end,
+            function(on)
+                if ns.RealmPrices then ns.RealmPrices:SetOn(on) else ns.Config:Set("realmPrices", on) end
+            end)
+        kit:Note(function() return ns.RealmPrices and ns.RealmPrices:Describe() or "" end)
+        kit:Switch(L["New Prices in Chat:"], nil,
+            function() return ns.Config:Get("sharedChatNotice") == true end,
+            function(on) ns.Config:Set("sharedChatNotice", on) end)
+    end,
+}
+
+-- The shared choices as Tradeskills keeps them, under its own names.
+local ONE_KEYS = { textSize = "textSize", windowStyle = "windowStyle", effects = "windowEffects" }
+
+if ns.OneSettings then
+    ns.OneSettings:Join("tradeskills", {
+        name = "Tradeskills",
+        order = 2,
+        icon = [[Interface\Icons\Trade_BlackSmithing]],
+        db = function() return ns.db end,
+        get = function(choice)
+            if not (ns.db and ns.Config) then return nil end
+            if ONE_KEYS[choice] then return ns.Config:Get(ONE_KEYS[choice]) end
+            if choice == "windowScale" then
+                local scale = UI.GetWindowScale and UI:GetWindowScale() or 1
+                return math.floor(scale * 100 + 0.5)
+            end
+            if choice == "arrowSize" then return ns.WayArrowUI and ns.WayArrowUI.Size() or nil end
+            return ns.db[choice]
+        end,
+        write = WriteShared,
+        set = function(choice, value)
+            if not ns.db then return end
+            if choice == "windowScale" then
+                if UI.SetWindowScale then UI:SetWindowScale(value / 100) end
+            elseif choice == "oneWindow" then
+                if ns.TSTabs then ns.TSTabs:SetOneWindow(value == true) end
+            elseif choice == "resetWindows" then
+                UI:ResetAllWindows()
+            end
+        end,
+        restore = function() UI:ResetSettings() end,
+        restoreLabel = L["Tradeskills Settings:"],
+        restoreHover = L["Puts Tradeskills' settings back to how they started. Your prices, queue, sales and recipes stay."],
+        open = function() UI:OpenSettings() end,
+        parts = UI.OneSettingsParts,
+    })
 end
