@@ -2835,7 +2835,7 @@ L["Swaps scans with guildmates who use Tradeskills. The newest scan is used, you
 L["TSM Prices:"] = "Precios de TSM:"
 L["Uses TradeSkillMaster prices for items you haven't priced."] = "Usa los precios de TradeSkillMaster para objetos a los que no has puesto precio."
 L["Prefer TSM Prices:"] = "Preferir precios de TSM:"
-L["Uses TSM's price once your own scan is more than 1 hour old. Posting prices still come from your scans."] = "Usa el precio de TSM cuando tu propio escaneo tiene más de 1 hora. Los precios para publicar siguen saliendo de tus escaneos."
+L["Uses TSM's price whenever TSM has one. Posting prices still come from your scans."] = "Usa el precio de TSM siempre que TSM tenga uno. Los precios para publicar siguen saliendo de tus escaneos."
 L["TSM Price Source:"] = "Fuente de precios de TSM:"
 L["The TSM price to use, like DBRecent or DBMarket. You can also type one of your own TSM custom prices."] = "El precio de TSM que quieres usar, como DBRecent o DBMarket. También puedes escribir uno de tus propios precios de TSM."
 L["TSM doesn't know that price. Using DBRecent."] = "TSM no conoce ese precio. Se usa DBRecent."

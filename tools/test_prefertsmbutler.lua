@@ -6,9 +6,9 @@
 -- scan until it was stale (two days), so a scan TSM had already taken over
 -- from still set the price. What must hold, with the real Prices,
 -- TSMPrices and Butler modules:
---   1. Ticked, a scan more than an hour old gives no price for today: the
---      answer is TSM's price alone.
---   2. Ticked, a scan under an hour old still gives today's price.
+--   1. Ticked, a scan gives no price for today: the answer is TSM's price
+--      alone.
+--   2. That holds for a scan of any age (the owner, 2026-12-04).
 --   3. Off, an old scan that isn't stale gives today's price as before.
 --   4. Ticked with no TSM price, the scan stands and so does today's price.
 --   5. Flipping the switch counts as a price change, so Butler asks again.
@@ -117,8 +117,8 @@ check("so Butler has no old price to wait on", ButlerPrice(a), 900)
 
 Scan(3, 2000, 2400, 0.5)
 a = Butler:Advise(3)
-check("ticked, a scan under an hour old keeps its price", a.auction, 2000)
-check("and still gives today's price", a.auctionNow, 2400)
+check("ticked, a scan under an hour old gives way to TSM too", a.auction, 900)
+check("and gives no price for today", a.auctionNow, nil)
 
 tsm = nil
 TSM:Forget()

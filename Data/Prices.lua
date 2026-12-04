@@ -1158,9 +1158,9 @@ end
 -- own also gives way to Auctionator's when Auctionator saw the item later.
 -- GetScanValue answers from the scans alone.
 -- "Prefer TSM Prices:" (`preferTsmPrices`, the owner 2026-11-12): TSM's
--- price takes over from your own scan once that is this old. Fixed, apart
--- from the stale setting (staleAfterSeconds).
-Prices.PREFER_TSM_AFTER = 3600
+-- price takes over from your own scan whenever TSM has one, at any scan
+-- age (the owner, 2026-12-04; it used to wait until the scan was an hour
+-- old). The stale setting (staleAfterSeconds) plays no part.
 
 --- True when "Prefer TSM Prices:" is ticked and TSM Prices is on.
 function Prices:PrefersTSM()
@@ -1170,12 +1170,10 @@ function Prices:PrefersTSM()
 end
 
 --- TSM's price when "Prefer TSM Prices:" says to use it for this item:
---- ticked, and your own scan is missing or more than PREFER_TSM_AFTER old.
---- nil otherwise, or when TSM has no price.
+--- ticked, whatever the age of your own scan. nil otherwise, or when TSM
+--- has no price.
 function Prices:PreferredTSM(itemID, which)
     if which == "rival" or not self:PrefersTSM() then return nil end
-    local age = self:GetAge(itemID)
-    if age and age <= self.PREFER_TSM_AFTER then return nil end
     return AskOther(ns.TSMPrices, itemID, which)
 end
 
@@ -1186,8 +1184,6 @@ end
 --- Not counted as a price used.
 function Prices:GivesWayToTSM(itemID)
     if not self:PrefersTSM() then return false end
-    local age = self:GetAge(itemID)
-    if age and age <= self.PREFER_TSM_AFTER then return false end
     local tsm = ns.TSMPrices
     return (tsm and tsm.GetValue and tsm:GetValue(itemID, "market")) ~= nil
 end
@@ -1225,8 +1221,8 @@ function Prices:GetValue(itemID, which)
     local scanned = self:GetScanValue(itemID, which)
     if which == "rival" then return scanned end
 
-    -- With "Prefer TSM Prices:" ticked, TSM's price stands in for a scan
-    -- more than an hour old, ahead of the other account, guild and realm.
+    -- With "Prefer TSM Prices:" ticked, TSM's price stands in for your
+    -- scan, ahead of the other account, guild and realm.
     -- A price set by hand still applies below. No TSM price, the usual way.
     local preferred = self:PreferredTSM(itemID, which)
     if preferred then

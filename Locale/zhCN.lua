@@ -2832,7 +2832,7 @@ L["Swaps scans with guildmates who use Tradeskills. The newest scan is used, you
 L["TSM Prices:"] = "TSM 价格："
 L["Uses TradeSkillMaster prices for items you haven't priced."] = "对你没有价格的物品，使用 TradeSkillMaster 的价格。"
 L["Prefer TSM Prices:"] = "优先使用 TSM 价格："
-L["Uses TSM's price once your own scan is more than 1 hour old. Posting prices still come from your scans."] = "当你自己的扫描超过 1 小时后，使用 TSM 的价格。上架价格仍然来自你的扫描。"
+L["Uses TSM's price whenever TSM has one. Posting prices still come from your scans."] = "只要 TSM 有价格，就使用 TSM 的价格。上架价格仍然来自你的扫描。"
 L["TSM Price Source:"] = "TSM 价格来源："
 L["The TSM price to use, like DBRecent or DBMarket. You can also type one of your own TSM custom prices."] = "要使用的 TSM 价格，比如 DBRecent 或 DBMarket。你也可以输入你自己设置的 TSM 自定义价格。"
 L["TSM doesn't know that price. Using DBRecent."] = "TSM 不认识这个价格。改用 DBRecent。"
