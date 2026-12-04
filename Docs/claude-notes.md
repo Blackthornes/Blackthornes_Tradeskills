@@ -5736,3 +5736,19 @@ as if it were the only craft (the owner picked this over sharing it out
 down the queue). Never kept; `GetShoppingList` is unchanged, and the
 alt-craft chat line still reads the whole list. Tested in
 `tools/test_queuepick.lua` and the Queue part of `tools/test_uifit.lua`.
+
+## Brighter words on see-through panels (2026-12-04)
+
+The owner picked "Brighter Words, Thin Outline". While the Goblin Gold bar
+(`goldTrackerSeeThrough`) or My Auctions (`auctionTrackerSeeThrough`) is
+see-through and the mouse is off it, every word gets the font's OUTLINE flag
+and the greys (`muted`, `dim`) turn `mutedSeeThrough` (#EFE6CF). Each
+panel's `LightWords(lit)` calls `Theme.WordsOverWorld(frame, on)` in
+`UI/Theme.lua` (the same as in Farmer and Equipment) only when that changes.
+It keeps each word's own flags and color and wraps that word's
+`SetTextColor` and `SetFont` once, so a redraw while see-through keeps the
+look and still updates what comes back. Words that already have OUTLINE or
+THICKOUTLINE are left alone. The shadow keeps its old rule. The step box
+(`UI/TravelCard.lua`, the same in all five) colors its grey lines parchment
+as it makes them. Tested in `tools/test_seethroughwords.lua`,
+`test_goldgoalclear.lua`, `test_auctiontrackerui.lua` and `test_stepbox.lua`.

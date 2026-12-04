@@ -15,6 +15,7 @@ for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
 
 local noop = function() end
 local mouseOver = false
+local wordsLit
 local withAnimations = true
 
 local function Group(region)
@@ -111,6 +112,8 @@ ns.Theme = {
     TopSheen = noop, Halo = noop, SetHalo = noop, SetBorderColor = noop,
     SetGradientAlpha = function() return true end,
     TextWidth = function() return 40 end,
+    -- Brighter, outlined words (UI/Theme.lua, test_seethroughwords.lua).
+    WordsOverWorld = function(_, on) wordsLit = on end,
 }
 ns.Widgets = {}
 local runs = {}
@@ -171,13 +174,16 @@ for index, clear in ipairs({ 0.5, 0.3, 0.15 }) do
 end
 check("the gold is left alone", UI.fill.alpha == 1)
 check("the words get a shadow", title.shadowA == 1)
+check("the words turn bright with an outline", wordsLit == true)
 
 mouseOver = true
 Tick(0.2)
 check("the glass comes back under the mouse", frame.background.alpha == 1)
+check("and the words get their own look back", wordsLit == false)
 mouseOver = false
 Tick(0.2)
 check("and goes again when the mouse leaves", math.abs(frame.background.alpha - 0.15) < 1e-9)
+check("and the words turn bright again", wordsLit == true)
 
 level = "full"
 mouseOver = true
@@ -191,6 +197,7 @@ Tick(0.6)
 
 check("off puts the glass back", UI:SetSeeThrough(0) and frame.background.alpha == 1)
 check("off puts the shadow back", title.shadowA == 0)
+check("off puts the words' own look back", wordsLit == false)
 check("off stops the watcher", UI.seeWatch.scripts.OnUpdate == nil)
 check("a level it lacks is refused", UI:SetSeeThrough(7) == false and settings.goldTrackerSeeThrough == 0)
 

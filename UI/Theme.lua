@@ -63,6 +63,9 @@ Theme.colors = {
     -- the dense tables (ages, column headings, hints) is readable.
     muted     = { 0.608, 0.573, 0.486 },   -- #9B927C
     dim       = { 0.478, 0.443, 0.369 },   -- #7A715E
+    -- Grey words while a panel is see-through (2026-12-04): light
+    -- parchment, so they read over grass, snow or fire.
+    mutedSeeThrough = { 0.937, 0.902, 0.812 },   -- #EFE6CF
 
     -- Untinted, for Blizzard border textures that already carry their own
     -- gold colouring and only look muddy when tinted again.
@@ -218,6 +221,105 @@ function Theme.CreateLabel(parent, size, colorKey, justify)
     label:SetJustifyH(justify or "LEFT")
     label:SetWordWrap(false)
     return label
+end
+
+--------------------------------------------------------------------------------
+-- Words over the world (see-through panels, 2026-12-04)
+--------------------------------------------------------------------------------
+
+-- While a panel is see-through every word gets a thin black outline and the
+-- grey ones (muted, dim) turn light parchment. What each word had is kept,
+-- so the glass coming back puts it all back. A row's redraw sets its color
+-- again: the word's own SetTextColor and SetFont are wrapped once, so a
+-- redraw while see-through keeps the look and still updates what goes back.
+local overWorld = setmetatable({}, { __mode = "k" })
+local wrapped = setmetatable({}, { __mode = "k" })
+
+local function Outlined(flags)
+    return type(flags) == "string" and flags:find("OUTLINE") ~= nil
+end
+
+local function WithOutline(flags)
+    if type(flags) ~= "string" or flags == "" then return "OUTLINE" end
+    return flags .. ",OUTLINE"
+end
+
+local function Near(a, b) return math.abs(a - b) < 0.01 end
+
+--- True for the house greys: the words that turn parchment.
+function Theme.IsGreyWord(r, g, b)
+    r, g, b = tonumber(r), tonumber(g), tonumber(b)
+    if not (r and g and b) then return false end
+    for _, key in ipairs({ "muted", "dim" }) do
+        local c = Theme.colors[key]
+        if c and Near(r, c[1]) and Near(g, c[2]) and Near(b, c[3]) then return true end
+    end
+    return false
+end
+
+local function Wrap(label)
+    if wrapped[label] then return end
+    wrapped[label] = true
+    local ownColor, ownFont = label.SetTextColor, label.SetFont
+    label.SetTextColor = function(self, r, g, b, a)
+        local was = overWorld[self]
+        if was then
+            was.r, was.g, was.b, was.a = r, g, b, a
+            if Theme.IsGreyWord(r, g, b) then
+                local c = Theme.colors.mutedSeeThrough
+                return ownColor(self, c[1], c[2], c[3], a)
+            end
+        end
+        return ownColor(self, r, g, b, a)
+    end
+    label.SetFont = function(self, font, size, flags, ...)
+        local was = overWorld[self]
+        if was then
+            was.flags = flags
+            if not Outlined(flags) then flags = WithOutline(flags) end
+        end
+        return ownFont(self, font, size, flags, ...)
+    end
+end
+
+--- Turn one word's see-through look on or off.
+function Theme.WordOverWorld(label, on)
+    if type(label) ~= "table" or type(label.GetObjectType) ~= "function" then return end
+    local ok, kind = pcall(label.GetObjectType, label)
+    if not ok or kind ~= "FontString" then return end
+    if on then
+        if overWorld[label] then return end
+        local okFont, font, size, flags = pcall(label.GetFont, label)
+        if not okFont or not font or not size then return end
+        -- Banners and floats with their own outline are left alone.
+        if Outlined(flags) then return end
+        local okColor, r, g, b, a = pcall(label.GetTextColor, label)
+        if not okColor then r, g, b, a = nil, nil, nil, nil end
+        Wrap(label)
+        overWorld[label] = { flags = flags or "", r = r, g = g, b = b, a = a }
+        pcall(label.SetFont, label, font, size, flags or "")
+        if r and g and b then pcall(label.SetTextColor, label, r, g, b, a) end
+    else
+        local was = overWorld[label]
+        if not was then return end
+        overWorld[label] = nil
+        local okFont, font, size = pcall(label.GetFont, label)
+        if okFont and font and size then pcall(label.SetFont, label, font, size, was.flags or "") end
+        if was.r and was.g and was.b then pcall(label.SetTextColor, label, was.r, was.g, was.b, was.a) end
+    end
+end
+
+--- The see-through look on every word in `frame` and the frames inside it.
+function Theme.WordsOverWorld(frame, on)
+    if type(frame) ~= "table" then return end
+    if type(frame.GetRegions) == "function" then
+        local regions = { pcall(frame.GetRegions, frame) }
+        for i = 2, #regions do Theme.WordOverWorld(regions[i], on) end
+    end
+    if type(frame.GetChildren) == "function" then
+        local children = { pcall(frame.GetChildren, frame) }
+        for i = 2, #children do Theme.WordsOverWorld(children[i], on) end
+    end
 end
 
 -- One unanchored label per size, for measuring text no label holds yet.

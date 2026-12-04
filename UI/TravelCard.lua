@@ -83,11 +83,33 @@ function TravelCard.FrameFor(turn)
     return math.floor(turn / (2 * math.pi) * TURNS + 0.5) % TURNS
 end
 
+-- Grey words turn light parchment on thin glass (2026-12-04), as on a
+-- see-through panel.
+local PARCHMENT = { 0.937, 0.902, 0.812 }   -- #EFE6CF
+
+local function Grey(r, g, b)
+    for _, key in ipairs({ "muted", "dim" }) do
+        local c = Theme.colors and Theme.colors[key]
+        if c and math.abs(r - c[1]) < 0.01 and math.abs(g - c[2]) < 0.01
+            and math.abs(b - c[3]) < 0.01 then
+            return true
+        end
+    end
+    return false
+end
+
 --- An outline and a black shadow, so a word reads on thin glass.
 local function Readable(label)
     pcall(function()
         local font, size = label:GetFont()
         if font and size then label:SetFont(font, size, "OUTLINE") end
+    end)
+    pcall(function()
+        local r, g, b, a = label:GetTextColor()
+        if type(r) == "number" and type(g) == "number" and type(b) == "number" and Grey(r, g, b) then
+            local c = (Theme.colors and Theme.colors.mutedSeeThrough) or PARCHMENT
+            label:SetTextColor(c[1], c[2], c[3], a)
+        end
     end)
     pcall(label.SetShadowColor, label, 0, 0, 0, 1)
     pcall(label.SetShadowOffset, label, 1, -1)
