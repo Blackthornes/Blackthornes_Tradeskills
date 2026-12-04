@@ -5611,3 +5611,25 @@ cost 124 ms in one frame, then 50 ms and 49 ms in the frames after:
 After: 55 ms in the opening frame on a first open (one pass over the rows),
 nothing over 17 ms after it, and no pass over the rows in the frame of a
 second open. Tested in `tools/test_professionopen.lua`.
+
+## Starters a trainer teaches (2026-12-04)
+
+A player's report: Road to 300 told a 13 alchemist to make 37 Elixir of
+Minor Strength, and Learn Next called it a Starter at 1. On Forever the
+trainer teaches it (Classic's Elixir of Lion's Strength, 2329) at Alchemy
+15 for 50 copper. Classic's book marks it `s = 1`, and `record.starter`
+counts as known on the road.
+
+- `tools/make_forever_recipes.py` reads AcquireMethod for every book
+  starter: a spell whose profession rows are all 0 (trainer) goes in the
+  data file's `trained` list, which takes `s` off. At build 71139 only
+  2329 is there; every other starter still comes with the profession
+  (Minor Healing Potion is gone, Basic Campfire is 3 and kept).
+- `Logic/RecipeBook.lua`: `FOREVER_SKILLS` gives it 15 and
+  `FOREVER_TRAINER_COSTS` 50 copper by English name, until a trainer's
+  window is read. A trainer row with a price above 0 sets
+  `starter = false` for any recipe.
+- Not changed: Enchant Bracer - Minor Deflect (7428) is a starter in the
+  client's tables, though one save at Enchanting 3 lacks it. Ask for a
+  trainer screenshot if a player reports it.
+- Tested in `tools/test_recipebook.lua` and `tools/test_forever_recipes.py`.

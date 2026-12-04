@@ -108,6 +108,16 @@ local FOREVER_SKILLS = {
     -- A player saw its trainer ask for 225 (2026-11-21), where the
     -- estimate said 205.
     ["rugged armor kit"] = 225,
+    -- Elixir of Minor Strength in game: Forever's trainer teaches it at
+    -- 15 for 50 copper (a player's report, 2026-12-04), where Classic gave
+    -- it with the profession.
+    ["elixir of lion's strength"] = 15,
+}
+
+-- What Forever's trainer asks for a recipe the book has no price for, by
+-- English name, until a trainer's own window is read.
+local FOREVER_TRAINER_COSTS = {
+    ["elixir of lion's strength"] = 50,
 }
 
 -- Recipes Classic's trainers taught but Forever teaches only from a recipe
@@ -356,6 +366,11 @@ function RecipeBook:GetAll()
         if name and FOREVER_ITEM_ONLY[name:lower()] then
             record.trainerCost = nil
         end
+        local cost = name and FOREVER_TRAINER_COSTS[name:lower()]
+        if cost and not record.trainerCost then
+            record.trainerCost = cost
+            record.starter = false
+        end
     end
     -- What a trainer's own window showed (Logic/TrainerRecipes.lua, then
     -- the shipped Data/ForeverTrainerRecipes.lua): its price, and the skill
@@ -368,6 +383,8 @@ function RecipeBook:GetAll()
             local row = record and trainers:Get(recipeID)
             if row then
                 if type(row.cost) == "number" then record.trainerCost = row.cost end
+                -- A trainer sells it, so it never came with the profession.
+                if type(row.cost) == "number" and row.cost > 0 then record.starter = false end
                 if type(row.skill) == "number" and row.skill > 0 then record.skill = row.skill end
                 record.trainerSeen = true
             end

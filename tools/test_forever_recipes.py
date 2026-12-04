@@ -146,6 +146,25 @@ with tempfile.TemporaryDirectory() as folder:
     os.unlink(old)
     check("no tables, no lists", tool.has_tables(folder, ("Nope",)), False)
 
+
+# Classic starters a trainer teaches on Forever (a player's report,
+# 2026-12-04: Elixir of Minor Strength at Alchemy 15, called a starter).
+with tempfile.TemporaryDirectory() as folder:
+    write(folder, "SkillLineAbility", SLA,
+          [[171, 2329, 1, 55, 95, 0], [165, 2881, 1, 20, 40, 1],
+           [171, 7183, 1, 55, 95, 0], [171, 7183, 1, 55, 95, 1], [171, 2330, 1, 55, 95, 0]])
+    starters = {2329: "Elixir of Lion's Strength", 2881: "Light Leather",
+                7183: "Elixir of Minor Defense", 2330: "Minor Healing Potion", 9999: "No Row"}
+    trained = tool.trained_starters(folder, starters, {2330: "Minor Healing Potion"})
+    print("\nstarters a trainer teaches")
+    check("a trainer recipe loses the starter mark", trained, {2329: "Elixir of Lion's Strength"})
+    text = tool.render({}, {}, "1.0", trained=trained)
+    check("the file lists it", "[2329] = true, -- Elixir of Lion's Strength" in text, True)
+    check("and takes the mark off", "if type(row) == \"table\" then row.s = nil end" in text, True)
+    book_starters = tool.book_starters(tool.BOOK)
+    check("the book's starters are read", book_starters.get(2329), "Elixir of Lion's Strength")
+    check("a trainer recipe in the book is no starter there", 2158 in book_starters, False)
+
 if failures:
     sys.exit(f"{failures} check(s) failed")
 print("\n  Forever recipe fixes: all checks passed")
