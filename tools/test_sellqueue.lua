@@ -216,7 +216,7 @@ UpdateRow(row, hoodLine)
 check("the hover draws", PostPanel.QueueTooltip(row.queue, tip) == true)
 check("what it queues", tip.lines[1] == "Queues 4 Azure Silk Hood.")
 check("what it uses", tip.lines[2] == "Uses the 8 Bolt of Silk Cloth in your bags.")
-check("what each is worth crafted", tip.lines[3] == "Each one sells for: 6840c")
+check("what each is worth crafted", tip.lines[3] == "Each Sells For: 6840c")
 check("what one sells for as it is", tip.lines[4] == "A Bolt of Silk Cloth sells for: 3000c")
 check("and where the rest goes", tip.lines[5] == "Anything else it needs goes on your shopping list.")
 

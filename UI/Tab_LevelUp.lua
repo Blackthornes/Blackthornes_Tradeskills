@@ -1513,7 +1513,7 @@ local function RankInSlices(reuseLearn)
     -- the first build runs, where an empty list's words go.
     if not state.drawn and widgets.emptyLabel then
         if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
-        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:SetText(L["Working it out"])
         widgets.emptyLabel:Show()
     end
 

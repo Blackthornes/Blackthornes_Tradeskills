@@ -5956,3 +5956,20 @@ for Tradeskills (mockup over his screenshot). Part 1:
   tools/test_craftsplit.lua.
 - The red X by Filter and the Track Recipe box are the game's own
   profession window; we leave them alone.
+
+Part 2 (same day):
+
+- Toolbar and panel check boxes are switches (`Widgets.CreateSwitch` takes
+  CreateCheckbox's calls) with Title Case labels ending in ":". Tick boxes
+  inside list rows stay (All Recipes' Ignore column, the column picker,
+  Welcome's picks). UI/WhatsNew.lua is shared by all five, so its two boxes
+  wait for a pass in every addon.
+- Buttons, section headings and card titles are Title Case. Column headings
+  in tables stay in caps, like Farmer's Rankings. `Theme.CreateHeading`
+  now draws at "small", one size up from "tiny".
+- No "..." in player words: "Working it out", "Checking", "Buying" and the
+  like. Core/OldMacros.lua's one-time lines keep "BTSd..." as a macro name.
+- "Open Tradeskills settings" keeps its case: the other four addons use the
+  same words on the game's options page.
+- The `row` color left in the house rules report is on input boxes, wells and
+  dialogs, not on lists, so it stays.

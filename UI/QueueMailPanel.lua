@@ -556,7 +556,7 @@ function QueueMailPanel:FillFor(row)
         return
     end
 
-    Theme.FitText(panel.status, { L.Format("Filling a mail for %s...", short), L["Filling..."] }, WIDTH - 2 * PAD)
+    Theme.FitText(panel.status, { L.Format("Filling a mail for %s", short), L["Filling"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end
 
@@ -581,7 +581,7 @@ function QueueMailPanel:TakeFor(row)
         return
     end
 
-    Theme.FitText(panel.status, { L["Taking the next batch..."], L["Taking..."] }, WIDTH - 2 * PAD)
+    Theme.FitText(panel.status, { L["Taking the next batch"], L["Taking"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end
 

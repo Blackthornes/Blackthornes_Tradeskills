@@ -1931,7 +1931,7 @@ function PostPanel:ListNext()
             and ns.Config:Get("verifyPriceBeforePosting") ~= false then
         local started, count = Posting:CheckAll(lines)
         if started then
-            ns.Print(L.Format("checking the prices of %d items on your Sell list...", count))
+            ns.Print(L.Format("checking the prices of %d items on your Sell list", count))
             return
         end
     end
@@ -2176,7 +2176,7 @@ function PostPanel.QueueTooltip(button, tooltip)
     tooltip:AddLine(L.Format("Uses the %d %s in your bags.", tonumber(line.count) or 0, ItemName(line)),
         0.9, 0.9, 0.9, true)
     if tonumber(craft.perItem) then
-        tooltip:AddDoubleLine(L["Each one sells for:"], Util.FormatMoney(math.floor(craft.perItem + 0.5)),
+        tooltip:AddDoubleLine(L["Each Sells For:"], Util.FormatMoney(math.floor(craft.perItem + 0.5)),
             0.7, 0.7, 0.7, 1, 1, 1)
     end
     if tonumber(line.unitPrice) then

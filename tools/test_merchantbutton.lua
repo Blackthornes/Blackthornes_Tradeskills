@@ -7,7 +7,7 @@
 --   2. Nothing shows the button once the vendor has closed, whoever asks.
 --   3. A cost too long for the button widens it, to the left, so the label
 --      is never cut to "...". It goes back to its own width for "Nothing
---      needed here" and "Buying...".
+--      needed here" and "Buying".
 --   4. The tooltip's first line carries the total.
 --   5. After buying, the button waits for the bags to hold what was bought,
 --      then reads "Nothing needed here". It used to redraw from the old
@@ -220,7 +220,7 @@ check("needed again: wide again", button:GetWidth() > 170, true)
 Vendor.buying = true
 UI:UpdateMerchantButton()
 check("buying: back to 170", button:GetWidth(), 170)
-check("reading Buying...", label:GetText(), "Buying...")
+check("reading Buying...", label:GetText(), "Buying")
 Vendor.buying = nil
 
 print("")
@@ -246,7 +246,7 @@ check("12 short: offers to buy", label:GetText():match("^Buy Materials") ~= nil,
 button.onClick()
 RunShortTimers()
 check("bought all 12", bought, 12)
-check("bags not caught up: still reads Buying...", label:GetText(), "Buying...")
+check("bags not caught up: still reads Buying...", label:GetText(), "Buying")
 check("and cannot be clicked again", button.disabled, true)
 
 inBags = 12
@@ -260,7 +260,7 @@ inBags, bought = 0, 0
 UI:UpdateMerchantButton()
 button.onClick()
 RunShortTimers()
-check("still waiting", label:GetText(), "Buying...")
+check("still waiting", label:GetText(), "Buying")
 RunTimers()
 check("the wait ends: drawn from the bags as they are", label:GetText():match("^Buy Materials") ~= nil, true)
 

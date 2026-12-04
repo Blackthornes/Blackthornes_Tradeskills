@@ -245,7 +245,7 @@ function SellMarked:Update()
 
     local text
     if self.selling then
-        text = L["Selling..."]
+        text = L["Selling"]
     elseif room <= 0 then
         text = L["Sold 12 this visit"]
     elseif not itemID then
@@ -344,7 +344,7 @@ function SellMarked:Test()
     end
 
     local moneyBefore = GetMoney and GetMoney() or 0
-    ns.Print(L.Format("trying to sell %s (%s) from addon code...", Util.GetItemLabel(grey.itemID),
+    ns.Print(L.Format("trying to sell %s (%s) from addon code", Util.GetItemLabel(grey.itemID),
         Util.FormatMoney(grey.worth)))
 
     local called, err = pcall(C_Container.UseContainerItem, grey.bag, grey.slot)

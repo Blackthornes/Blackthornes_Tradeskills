@@ -973,7 +973,7 @@ local function SetCraftButton(button, label)
         button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
-        label:SetText(L["crafting..."])
+        label:SetText(L["Crafting"])
         label:SetTextColor(Theme.Unpack("profit"))
         return
     end

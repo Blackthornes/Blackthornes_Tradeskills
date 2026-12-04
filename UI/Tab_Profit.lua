@@ -1055,7 +1055,7 @@ local function BuildDetail(parent)
     crafters.label:SetPoint("TOPLEFT", 0, 0)
     crafters.label:SetPoint("RIGHT", crafters, "RIGHT", 0, 0)
     crafters.label:SetWordWrap(true)
-    crafters.label:SetText(L["Guildmates who can make it:"])
+    crafters.label:SetText(L["Guildmates Who Can Make It:"])
     crafters.names = {}
     crafters:Hide()
     detail.crafters = crafters
@@ -2276,7 +2276,7 @@ local function RankInSlices()
     -- while the first ranking runs, where an empty list's words go.
     if not state.drawn and widgets.emptyLabel then
         if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
-        widgets.emptyLabel:SetText(L["Working it out..."])
+        widgets.emptyLabel:SetText(L["Working it out"])
         widgets.emptyLabel:Show()
     end
 

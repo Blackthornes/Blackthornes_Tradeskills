@@ -342,7 +342,7 @@ local function Draw(ways)
 
     widgets.empty:SetShown(#list == 0)
     if #list == 0 then
-        widgets.empty:SetText(state.itemID and not ways and L["Working it out..."]
+        widgets.empty:SetText(state.itemID and not ways and L["Working it out"]
             or L["Pick something to start with. You'll see every way to turn it into gold."])
     end
     widgets.scan:SetText(ScanText())

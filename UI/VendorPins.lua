@@ -186,7 +186,7 @@ end
 --- line also carrying its itemID and count for the card's icon and colour.
 function VendorPinsUI.TooltipLines(vendor, hasTomTom)
     local lines = { { vendor.name or "?", nil, "white" } }
-    lines[#lines + 1] = { L["Has what your queue needs:"], nil, "gold" }
+    lines[#lines + 1] = { L["Has What Your Queue Needs:"], nil, "gold" }
     for _, item in ipairs(vendor.items or {}) do
         lines[#lines + 1] = { Util.GetItemLabel(item.itemID) .. " x" .. item.count,
             Util.FormatMoney(item.cost), "white", itemID = item.itemID, count = item.count }

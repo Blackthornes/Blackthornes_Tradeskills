@@ -471,7 +471,7 @@ function AuctionsView:Refresh(force)
     self.empty:SetShown(#rows == 0)
     if #rows == 0 then
         self.empty:SetText(summary.read and L["You have no auctions up."]
-            or L["Reading your auctions..."])
+            or L["Reading your auctions"])
     end
 
     local next_ = 0

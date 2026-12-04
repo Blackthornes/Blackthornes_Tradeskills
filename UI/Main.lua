@@ -2238,7 +2238,7 @@ function UI:UpdateMerchantButton()
 
     if ns.Vendor:IsBuying() then
         ShowMerchantButton(button, true)
-        MerchantWords(button, L["Buying..."])
+        MerchantWords(button, L["Buying"])
         button:SetEnabledState(false)
         button.tooltipText = L["Purchases in progress"]
         return
@@ -2303,7 +2303,7 @@ function UI:UpdateMerchantButton()
     end
 
     if #lines > 10 then
-        parts[#parts + 1] = "  " .. L.Format("...and %d more", #lines - 10)
+        parts[#parts + 1] = "  " .. L.Format("and %d more", #lines - 10)
     end
 
     if cheaperNote then parts[#parts + 1] = cheaperNote end

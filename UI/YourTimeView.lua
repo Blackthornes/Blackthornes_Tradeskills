@@ -397,7 +397,7 @@ local function BuildDetail(parent)
         detail.average:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
         detail.average.label = Theme.CreateLabel(detail.average, "small", "muted")
         detail.average.label:SetPoint("LEFT", 0, 0)
-        detail.average.label:SetText(L["Average for these days:"])
+        detail.average.label:SetText(L["Average for These Days:"])
         detail.average.value = Theme.CreateLabel(detail.average, "small", "text", "RIGHT")
         detail.average.value:SetPoint("RIGHT", 0, 0)
         detail.average.value:SetPoint("LEFT", detail.average.label, "RIGHT", 6, 0)
@@ -586,7 +586,7 @@ local function Draw(rows)
     widgets.empty:SetShown(#list == 0)
     if #list == 0 then
         if not rows then
-            widgets.empty:SetText(L["Working it out..."])
+            widgets.empty:SetText(L["Working it out"])
         elseif state.search ~= "" then
             widgets.empty:SetText(L.Format("Nothing matching \"%s\".", state.search))
         elseif state.paceOnly then

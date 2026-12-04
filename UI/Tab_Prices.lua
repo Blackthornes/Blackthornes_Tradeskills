@@ -438,7 +438,7 @@ local function BuildList(spread)
     -- an empty list's words go.
     if spread and keepKey and type(Util.NewWorker) == "function" then
         if not keptRows.rows and widgets.emptyLabel then
-            widgets.emptyLabel:SetText(L["Working it out..."])
+            widgets.emptyLabel:SetText(L["Working it out"])
             widgets.emptyLabel:Show()
         end
         -- Every priced item, then a step for each merge its runs can need.
@@ -1343,7 +1343,7 @@ local function BuildDetail(parent)
         if not state.selected then return end
 
         local itemID = state.selected.itemID
-        ns.Print(L.Format("scanning %s...", Util.GetItemLabel(itemID)))
+        ns.Print(L.Format("scanning %s", Util.GetItemLabel(itemID)))
 
         ns.Scanner:ScanItem(itemID, function()
             UI:RefreshActiveTab()
