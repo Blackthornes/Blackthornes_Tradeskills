@@ -5736,3 +5736,29 @@ as if it were the only craft (the owner picked this over sharing it out
 down the queue). Never kept; `GetShoppingList` is unchanged, and the
 alt-craft chat line still reads the whole list. Tested in
 `tools/test_queuepick.lua` and the Queue part of `tools/test_uifit.lua`.
+
+## Bronze Plate buttons (2026-12-04)
+
+The owner picked style 4 of the button mockups for every button in all five
+addons. `Widgets.CreateButton` draws it; the colors and painting live in
+`UI/Theme.lua` (`bronzeTop`, `bronzeBottom`, `bronzeLitTop`,
+`bronzeLitBottom`, `plateTop`, `plateBottom`, `plateShadow`;
+`Theme.PaintPlate`, `Theme.PlateLabel`, `Theme.PlateSheen`), the same in
+every addon.
+
+- Main button (`opts.primary`): face fades from `bronzeTop` to
+  `bronzeBottom`, 1 px `metal` edge with an `accent` top edge, a faint
+  `accentHi` line inside the top, words `accentHi` with a black shadow.
+  Under the mouse the face goes to `bronzeLit*`, the edge to `accent` and
+  the top edge to `accentHi`. No glow, at rest or under the mouse.
+- Other buttons: face `plateTop` to `plateBottom`, `border` edge, `accent`
+  words; under the mouse the edge goes `accent` and the words `accentHi`.
+- Held: the face drops a step darker (`Theme.PLATE_PRESSED`) and the words
+  move down 1 px. Disabled words stay in their dim key.
+- Danger buttons keep `loss` words and edge on the plain plate.
+- A button with `opts.baseColor` (over the game world) keeps its flat face.
+- The Blizzard window style still dresses buttons in the game's red with a
+  gold label; nothing there changed.
+- The old solid gold face with dark "ink" words, the bevel and the halo are
+  gone from buttons. Switches and picked segments still use gold and ink:
+  they are not buttons.

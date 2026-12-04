@@ -724,21 +724,25 @@ foldRow.mouseOver = false
 print("")
 print("buttons")
 
+-- A Bronze Plate face is a gradient; its top color is what is checked.
+local function PlateTop(button)
+    return rawget(button.background, "plateTop") or button.background.color
+end
 local held = Widgets.CreateButton(Region(), "Queue all", noop)
 held.scripts.OnMouseDown(held)
-local down = held.background.color
-local r, g, b = Theme.Unpack("row")
-check("a held button's fill sinks a shade", down[1] < r and down[2] < g and down[3] < b, true)
+local down = PlateTop(held)
+local r, g, b = Theme.Unpack("plateTop")
+check("a held button's face drops a step darker", down[1] < r and down[2] < g and down[3] < b, true)
 held.scripts.OnMouseUp(held)
-check("and comes back on release", Same(held.background.color, "row"), true)
+check("and comes back on release", Same(PlateTop(held), "plateTop"), true)
 held.scripts.OnMouseDown(held)
 held:Hide()
-check("or when the button hides mid-press", Same(held.background.color, "row"), true)
+check("or when the button hides mid-press", Same(PlateTop(held), "plateTop"), true)
 
 local dead = Widgets.CreateButton(Region(), "Buy", noop)
 dead:SetEnabledState(false)
 dead.scripts.OnMouseDown(dead)
-check("a disabled button does not press", Same(dead.background.color, "panel"), true)
+check("a disabled button does not press", Same(PlateTop(dead), "plateTop"), true)
 
 local panel, header = Region(), Region()
 local body = Region(panel)
