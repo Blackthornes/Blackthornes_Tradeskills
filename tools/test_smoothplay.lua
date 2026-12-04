@@ -13,6 +13,10 @@
 --      the whole list again in one frame. Now over frames, old rows kept.
 --   4. Level Up built Learn next's rows in one frame at the end of each
 --      redraw. Now with the rest, a few a frame.
+--   5. At the mailbox every paid sale walked the whole ledger on every
+--      reading, the names were folded again after, and each sale not yet
+--      named walked every recipe. Now only while a sale's gold is held,
+--      and the crafted names are read once a frame.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
@@ -35,7 +39,22 @@ local RECIPES, ITEMS = 120, 600
 local FRAME = 5
 
 local db, items, slots = Full.Save({ recipes = RECIPES, items = ITEMS })
-local game = Full.New({ db = db, items = items, slots = slots })
+
+-- A ledger of old sales, and twenty paid sales in the box that no item
+-- the client holds is named for.
+local MAILS = 20
+local entries, inbox = {}, {}
+for index = 1, 400 do
+    entries[index] = { t = 1796300000 - index * 60, kind = "sold", who = "Player-1-00000001",
+        name = "Thing " .. (index % 50 + 1), itemID = 1001 + index % 50, net = 100 + index, gross = 110 + index }
+end
+db.mailLedger = { ["Test Realm-Horde"] = { entries = entries, seen = {} } }
+for index = 1, MAILS do
+    inbox[index] = { sender = "Horde Auction House", subject = "Auction successful: Mystery " .. index,
+        money = 900 + index, invoice = { name = "Mystery " .. index, bid = 1000 + index, cut = 100 } }
+end
+
+local game = Full.New({ db = db, items = items, slots = slots, inbox = inbox })
 local ns = game.ns
 check("every file loads", #game.loadFailed, 0)
 
@@ -112,6 +131,37 @@ local steps = ns.LearnNext:BeginRows(opts)
 for _, record in ipairs(steps.items) do ns.LearnNext:RowOne(steps, record) end
 check("in steps or at once, the same rows",
     Names(ns.LearnNext:FinishRows(steps)) == Names(ns.LearnNext:GetRows(opts)), true)
+
+print("5. the mailbox")
+game:Cost(ns.Mail, "SettleHeldSale", 1)
+game:Cost(ns.Mail, "FoldNamedSales", 1)
+game:Cost(ns.Recipes, "GetAccountWideOutputs", 1)
+UI:Hide()
+worst, total = After(function()
+    game.env.MailFrame:Show()
+    game:Fire("MAIL_SHOW")
+    game:Fire("MAIL_INBOX_UPDATE")
+end)
+check("every sale in the box is written down", #ns.Mail:GetLedger().entries, 400 + MAILS)
+atMost("the recipes walked once for their names, and one fold (was 82)", total, 2)
+worst, total = After(function() game:Fire("MAIL_INBOX_UPDATE") end)
+check("the box read again, nothing new: no ledger walk, no fold (was 41)", total, 0)
+check("nothing written twice", #ns.Mail:GetLedger().entries, 400 + MAILS)
+local ledger = ns.Mail:GetLedger()
+check("no sale is held", ns.Mail.AnyHeldSale(ledger, {}), false)
+ledger.entries[#ledger.entries].estimated = true
+check("one held is seen, so it can be settled", ns.Mail.AnyHeldSale(ledger, {}), true)
+ledger.entries[#ledger.entries].estimated = nil
+-- The kept name index reads only what was added, and gives what a fresh
+-- one gives.
+local kept = ns.Mail:NameIndex()
+check("the name index is kept", ns.Mail:NameIndex() == kept, true)
+ledger.entries[#ledger.entries + 1] = { t = 1796300000, kind = "sold", name = "Brand New", itemID = 1234, net = 1 }
+check("a sale added at the end is in it", ns.Mail:NameIndex()["Brand New"], 1234)
+check("with the ones before", ns.Mail:NameIndex()["Thing 7"] ~= nil, true)
+table.remove(ledger.entries, 1)
+check("a ledger trimmed at the front starts it afresh", ns.Mail:NameIndex() ~= kept, true)
+check("still naming the new sale", ns.Mail:NameIndex()["Brand New"], 1234)
 
 check("no error on the way", #game.errors, 0)
 if game.errors[1] then print("  " .. tostring(game.errors[1])) end

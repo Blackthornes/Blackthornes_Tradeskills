@@ -537,6 +537,52 @@ end
 -- is all there is to go on. Resolved against what the addon already knows
 -- about, which is every recipe output it has cached. An unresolved name is
 -- still recorded, by name, rather than dropped.
+--- { [name] = itemID } for every crafted item the client already holds,
+--- kept for the frame it was built in (GetTime does not move in a frame).
+function Mail:OutputNames()
+    local ok, now = pcall(function() return GetTime() end)
+    now = ok and now or nil
+    local kept = self.outputNames
+    if kept and now and kept.at == now then return kept.names end
+
+    -- Only each recipe's output is read, so the list that copies nothing
+    -- is asked first: GetAccountWide copies every recipe of every
+    -- character, and this ran once for each name not yet matched (a slow
+    -- frame five seconds after login, 2026-11-26).
+    local Recipes = ns.Recipes
+    local source = Recipes and Recipes.GetAccountWideOutputs and Recipes:GetAccountWideOutputs()
+        or Recipes and Recipes.GetAccountWide and Recipes:GetAccountWide()
+        or (Recipes and Recipes:GetAll()) or {}
+
+    -- Only items the client already holds are looked at. Asking about one it
+    -- does not would fetch it into the small item cache, and a walk over
+    -- hundreds of outputs for every new sale pushed bag items out of it.
+    local canAsk = Util.HasFunction("C_Item.IsItemDataCachedByID")
+
+    -- Each output once.
+    local names, seen = {}, {}
+    for _, recipe in pairs(source) do
+        local itemID = type(recipe) == "table" and recipe.outputItemID
+        if itemID and not seen[itemID] then
+            seen[itemID] = true
+            local cached = true
+            if canAsk then
+                local asked, answer = pcall(C_Item.IsItemDataCachedByID, itemID)
+                cached = asked and answer == true
+            end
+            if cached then
+                local got, itemName = pcall(C_Item.GetItemInfo, itemID)
+                if got and type(itemName) == "string" and names[itemName] == nil then
+                    names[itemName] = itemID
+                end
+            end
+        end
+    end
+
+    self.outputNames = { at = now, names = names }
+    return names
+end
+
 function Mail:ResolveItemName(name)
     if not name or name == "" then return nil end
 
@@ -550,44 +596,10 @@ function Mail:ResolveItemName(name)
     local wanted = Mail.PlainName(name) or name
     local found
 
-    -- Only each recipe's output is read, so the list that copies nothing
-    -- is asked first: GetAccountWide copies every recipe of every
-    -- character, and this ran once for each name not yet matched (a slow
-    -- frame five seconds after login, 2026-11-26).
-    local Recipes = ns.Recipes
-    local source = Recipes and Recipes.GetAccountWideOutputs and Recipes:GetAccountWideOutputs()
-        or Recipes and Recipes.GetAccountWide and Recipes:GetAccountWide()
-        or (Recipes and Recipes:GetAll()) or {}
-
-    -- Each output once.
-    local outputs, seen = {}, {}
-    for _, recipe in pairs(source) do
-        local itemID = type(recipe) == "table" and recipe.outputItemID
-        if itemID and not seen[itemID] then
-            seen[itemID] = true
-            outputs[#outputs + 1] = itemID
-        end
-    end
-
-    -- Only items the client already holds are looked at. Asking about one it
-    -- does not would fetch it into the small item cache, and a walk over
-    -- hundreds of outputs for every new sale pushed bag items out of it.
-    local canAsk = Util.HasFunction("C_Item.IsItemDataCachedByID")
-
-    for _, itemID in ipairs(outputs) do
-        if found then break end
-
-        local cached = true
-        if canAsk then
-            local ok, answer = pcall(C_Item.IsItemDataCachedByID, itemID)
-            cached = ok and answer == true
-        end
-
-        if cached then
-            local ok, itemName = pcall(C_Item.GetItemInfo, itemID)
-            if ok and itemName == wanted then found = itemID end
-        end
-    end
+    -- The crafted items the client holds, by name. Built once a frame:
+    -- a mailbox read asks for every sale it cannot name yet, and each
+    -- asking walked every recipe's output again (2026-12-04).
+    found = self:OutputNames()[wanted]
 
     -- Not something you craft (cloth, shards, bars): the game knows an item
     -- by name once it is in its item cache, as anything you posted is. A
@@ -681,6 +693,7 @@ function Mail:FillItemID(itemID)
     end
 
     self.unresolved[name] = nil
+    if filled > 0 and self.NamesMoved then self:NamesMoved() end
     self.nameCache = self.nameCache or {}
     self.nameCache[name] = itemID
     ns.Debug(("mail: %d sale(s) of %s now know their item"):format(filled, name))
@@ -793,9 +806,27 @@ function Mail:SettleHeldSale(mail)
             and entry.net == estimate then
             entry.net = mail.money
             entry.estimated = nil
-            return
+            return true
         end
     end
+end
+
+--- Is any sale in the ledger still written down with its gold held?
+--- `memo` is one reading's: the ledger is walked again only after it grew.
+function Mail.AnyHeldSale(ledger, memo)
+    local entries = ledger and ledger.entries or {}
+    local count = #entries
+    if memo.count ~= count then
+        memo.count, memo.held = count, false
+        for index = count, 1, -1 do
+            local entry = entries[index]
+            if type(entry) == "table" and entry.kind == "sold" and entry.estimated then
+                memo.held = true
+                break
+            end
+        end
+    end
+    return memo.held
 end
 
 --- Fold a reading of the inbox into the ledger.
@@ -974,6 +1005,7 @@ function Mail:Reconcile(mails, complete)
     -- Counted fresh each reading, not accumulated: it answers "is anything
     -- waiting right now", which is what the diagnostic reports.
     self.awaitingAmount = 0
+    local heldMemo = {}
 
     local present = {}
 
@@ -1098,8 +1130,14 @@ function Mail:Reconcile(mails, complete)
                 -- A sale already written down from its invoice while its gold
                 -- was held. The gold has now been released, so the entry takes
                 -- the real amount and stops saying "gold still held".
-                self:SettleHeldSale(mail)
-                wrote = true
+                -- Every paid sale in the box came through here on every
+                -- reading, each walking the whole ledger, and the names
+                -- were folded again after (a slow frame for each mail
+                -- taken, 2026-12-04). Only while a sale is still held,
+                -- and only a sale settled counts as written.
+                if Mail.AnyHeldSale(ledger, heldMemo) and self:SettleHeldSale(mail) then
+                    wrote = true
+                end
             end
         end
     end
@@ -1262,16 +1300,39 @@ local NAME_INDEX_META = {
     end,
 }
 
+-- Kept between calls (2026-12-04): a mailbox read asked for it for every
+-- sale it could not name, and each asking walked the whole ledger. The
+-- ledger only grows at its end, so the kept index reads just the entries
+-- added since. It starts afresh when the list is another one, got shorter
+-- or was shifted (TrimLedger), or an older entry learned its item
+-- (Mail:NamesMoved). Nobody writes to the index handed back.
 function Mail:NameIndex()
-    local index = {}
-    for _, entry in ipairs(self:Entries()) do
+    local entries = self:Entries()
+    local count = #entries
+    local kept = self.nameIndexKept
+    if not (kept and kept.entries == entries and kept.count <= count
+        and (kept.count == 0 or entries[kept.count] == kept.last)) then
+        kept = { entries = entries, count = 0, index = setmetatable({}, NAME_INDEX_META) }
+        self.nameIndexKept = kept
+    end
+
+    local index = kept.index
+    for position = kept.count + 1, count do
+        local entry = entries[position]
         if entry.itemID and type(entry.name) == "string" then
             if rawget(index, entry.name) == nil then index[entry.name] = entry.itemID end
             local plain = Mail.PlainName(entry.name)
             if plain and rawget(index, plain) == nil then index[plain] = entry.itemID end
         end
     end
-    return setmetatable(index, NAME_INDEX_META)
+    kept.count, kept.last = count, entries[count]
+    return index
+end
+
+--- An entry already in the ledger learned its item: the kept name index
+--- is built afresh the next time it is asked for.
+function Mail:NamesMoved()
+    self.nameIndexKept = nil
 end
 
 --- Give every entry filed by name only its item, where it can be told.
@@ -1305,6 +1366,7 @@ function Mail:FoldNamedSales()
     if filled > 0 then
         self.mergedEntries = nil
         self.unresolvedKey = nil
+        self:NamesMoved()
         ns.Debug(("mail: %d sale(s) filed by name now know their item"):format(filled))
     end
     return filled

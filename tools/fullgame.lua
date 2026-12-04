@@ -386,8 +386,11 @@ function M.New(opts)
         IsItemDataCachedByID = function() return true end,
     }
 
-    -- The mailbox: game.inbox = { { sender, subject, money, items = { { id, count } } } }.
+    -- The mailbox: game.inbox = { { sender, subject, money, items = { { id,
+    -- count } }, invoice = { name, buyer, bid, deposit, cut } } }.
     game.inbox = opts.inbox or {}
+    env.AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
+    env.AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
     env.GetInboxNumItems = function() return #game.inbox, #game.inbox end
     env.GetInboxHeaderInfo = function(index)
         local mail = game.inbox[index]
@@ -404,7 +407,12 @@ function M.New(opts)
         local held = game.inbox[index] and game.inbox[index].items and game.inbox[index].items[slot]
         return held and Link(held.id)
     end
-    env.GetInboxInvoiceInfo = function() return nil end
+    env.GetInboxInvoiceInfo = function(index)
+        local invoice = game.inbox[index] and game.inbox[index].invoice
+        if not invoice then return nil end
+        return "seller", invoice.name, invoice.buyer or "Buyer", invoice.bid, invoice.bid,
+            invoice.deposit or 0, invoice.cut or 0, 0, 0, 0, 1
+    end
     env.GetInboxText = function() return "" end
     env.ATTACHMENTS_MAX_RECEIVE = 16
 
