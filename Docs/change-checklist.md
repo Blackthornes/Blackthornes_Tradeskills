@@ -288,3 +288,23 @@ Why: Opening a profession window built the tab used last (Disenchanting
   priced every deal) under the Crafting tab, and the craft pane worked out
   every row three times in half a second: about 220 ms over three frames
   with a real save (2026-12-03), with every test green.
+
+## Two numbers divided or compared
+Lines: SellsIn|SoldPerDay|soldPerDay|DailyPrices
+Check: Both numbers count the same thing over the same place. Your own
+  scan counts one auction house; the daily price list counts the whole
+  region. Pair yours with yours and the list's with the list's
+  (`DailyPrices.SellsInFor`), and test the case where each comes from a
+  different place.
+Why: Sells In divided your auction house's Listed Now by the region's Sold
+  a Day: about 2 days for what takes 15 (2026-12-04). Every test gave both
+  numbers from one place.
+
+## A specialty test
+Lines: HasAnySpecialty|HasSpecialty|NeedsSpecialty|SPECIALTIES
+Check: A specialty built on another (Master Swordsmith on Weaponsmith) is
+  tried too: with only the first one, with a different master, and with
+  none.
+Why: Recipes to Learn hid every master smith recipe from a Weaponsmith with
+  no master pick, since "has a specialty of this line" read as "picked
+  another" (2026-12-04). The tests had flat specialties only.

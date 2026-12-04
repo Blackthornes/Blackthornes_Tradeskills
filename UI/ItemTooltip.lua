@@ -1117,6 +1117,7 @@ function ItemTooltip:AddDemandLines(lines, itemID)
     -- above has them; Sold a Day only while the list is new.
     local DP = ns.DailyPrices
     local daily = DP and DP:Info(itemID)
+    -- Yours (or TSM's), kept apart from the list's for Sells In.
     local soldPerDay, listed
 
     local fromTSM = ns.TSMPrices and type(ns.TSMPrices.SoldPerDay) == "function"
@@ -1134,7 +1135,6 @@ function ItemTooltip:AddDemandLines(lines, itemID)
     if soldPerDay == nil and daily then
         local perDay = DP.SoldPerDay(daily)
         if type(perDay) == "number" then
-            soldPerDay = perDay
             lines[#lines + 1] = { INDENT .. L["Sold a day"], ItemTooltip.DailyTag(AboutText(perDay), daily) }
         end
     end
@@ -1151,10 +1151,11 @@ function ItemTooltip:AddDemandLines(lines, itemID)
         end
     elseif daily and type(daily.quantity) == "number" then
         lines[#lines + 1] = { INDENT .. L["Listed now"], ItemTooltip.DailyTagAgo(tostring(daily.quantity), daily) }
-        if DP.Fresh(daily) then listed = daily.quantity end
     end
 
-    local sellsIn = DP and DP.SellsIn(listed, soldPerDay)
+    -- Both numbers yours, or both the list's, never one of each: yours
+    -- count one auction house and the list's the whole region.
+    local sellsIn = DP and DP.SellsInFor(listed, soldPerDay, daily)
     if sellsIn then
         lines[#lines + 1] = { INDENT .. L["Sells in"], ItemTooltip.SellsInWords(sellsIn) }
     end
