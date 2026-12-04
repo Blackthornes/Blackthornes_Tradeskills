@@ -1179,6 +1179,30 @@ function Prices:PreferredTSM(itemID, which)
     return AskOther(ns.TSMPrices, itemID, which)
 end
 
+--- True when "Prefer TSM Prices:" has TSM's price standing in for your own
+--- scan of this item. What the scan saw (today's cheapest listing) is then
+--- old news too: Butler's answer leaves it out (a player's report,
+--- 2026-12-04: Butler still worked from a scan TSM had taken over from).
+--- Not counted as a price used.
+function Prices:GivesWayToTSM(itemID)
+    if not self:PrefersTSM() then return false end
+    local age = self:GetAge(itemID)
+    if age and age <= self.PREFER_TSM_AFTER then return false end
+    local tsm = ns.TSMPrices
+    return (tsm and tsm.GetValue and tsm:GetValue(itemID, "market")) ~= nil
+end
+
+--- Save "Prefer TSM Prices:" (Settings). Counted as a price change, so
+--- Butler and the lists ask again instead of keeping what they worked out
+--- under the old choice.
+function Prices:SetPrefersTSM(on)
+    local config = ns.Config
+    if not (config and config.Set) then return end
+    config:Set("preferTsmPrices", on and true or false)
+    if ns.TSMPrices and ns.TSMPrices.Forget then ns.TSMPrices:Forget() end
+    self:Touch()
+end
+
 --- Your other account's price for an item and when it saw it, when that
 --- is newer than this account's own scan (or this account never priced
 --- it), else nil. Prices:GetValue uses it, and the tooltip shows it as the

@@ -2029,6 +2029,13 @@ by hand still applies; "rival" never comes from TSM; no TSM price, the usual
 way. Hover: "Uses TSM's price once your own scan is more than 4 hours old.
 Posting prices still come from your scans." No status line. Never word it as
 one source going first. Tested in `tools/test_prefertsm.lua`.
+Butler's answer (2026-12-04, a player's report): while TSM's price stands in
+for a scan (`Prices:GivesWayToTSM`), `auctionNow` is nil. It used to come
+from that scan until it was stale, and Butler takes the higher of the two
+and waits on a lower one, so the old scan still set its price. The switch
+saves through `Prices:SetPrefersTSM`, which counts a price change
+(`Prices:Touch`), as the TSM Prices switch does now, so Butler judges again.
+Tested in `tools/test_prefertsmbutler.lua`.
 
 TSM Price Source (a player asked, the owner said build it, 2026-11-13):
 "TSM Price Source:" under Prefer TSM Prices on the Sharing page, a text
