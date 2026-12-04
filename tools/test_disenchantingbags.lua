@@ -220,7 +220,7 @@ tab.refresh()
 
 local list = lists[#lists]
 local disenchant = buttons["Disenchant"]
-local search = buttons["Search the auction house"]
+local search = buttons["Search the Auction House"]
 
 print("\nthe auction house view is still the first thing shown")
 check("the tab opens on the auction house deals", list.data == auctionRows)

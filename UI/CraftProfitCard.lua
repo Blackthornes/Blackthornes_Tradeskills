@@ -118,7 +118,7 @@ function CraftProfitCard:Build()
     Theme.Border(frame, "accentHi", 0.7)
 
     local heading = Theme.CreateLabel(frame, "tiny", "accent")
-    heading:SetText(L["CRAFT COST AND PROFIT"])
+    heading:SetText(L["Craft Cost and Profit"])
     heading:SetPoint("TOPLEFT", frame, "TOPLEFT", CraftProfitCard.PAD, -CraftProfitCard.PAD)
     self.heading = heading
 

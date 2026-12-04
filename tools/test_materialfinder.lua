@@ -296,7 +296,7 @@ for _, row in ipairs(data) do
     if row.kind == "section" then headings[#headings + 1] = row.name end
 end
 check("each way under its heading", table.concat(headings, ",")
-    == "YOU'VE GOTTEN IT FROM,BREAK WHAT YOU HAVE,BUY AND BREAK,MAKE AND BREAK,FARM AND BREAK")
+    == "You've Gotten It From,Break What You Have,Buy and Break,Make and Break,Farm and Break")
 check("the auction tick boxes step aside", not checkboxes["Only Deals Over My Minimums:"].shown
     and not checkboxes["Only Where Disenchanting Pays More:"].shown)
 check("the count line says what you have", Showing("^You have 3  ·  Sells for 4800$") ~= nil)
@@ -309,7 +309,7 @@ end
 local row = Stub()
 list.opts.createRow(row)
 list.opts.updateRow(row, data[1])
-check("a heading's row", row.name.text == "YOU'VE GOTTEN IT FROM" and row.cells[1].text == "")
+check("a heading's row", row.name.text == "You've Gotten It From" and row.cells[1].text == "")
 
 list.opts.updateRow(row, RowOf("had"))
 check("how many of yours gave it", row.cells[2].text == "4 of 4")
@@ -325,7 +325,7 @@ check("a mob's hour, odds and zone", row.cells[1].text == "about 11 an hour" and
 
 print("\npicking rows")
 local disenchant = buttons["Disenchant"]
-local action = buttons["Queue one"]
+local action = buttons["Queue One"]
 
 list.opts.onClick(data[1], 1, "LeftButton")
 check("a heading can't be picked", not action.shown and not disenchant.shown)

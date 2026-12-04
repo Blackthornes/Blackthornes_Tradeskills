@@ -183,7 +183,7 @@ tabs.profit.onShow()
 tabs.profit.refresh()
 
 local box = detail.quantity
-local function Add() buttons["Add to queue"]() end
+local function Add() buttons["Add to Queue"]() end
 
 print("")
 print("the queue box")

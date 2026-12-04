@@ -632,7 +632,7 @@ check("with no over-a-stack note", Showing("more than one stack") == nil)
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "LeftButton")
 check("a learned reward says how often it was seen", Showing("seen on 2 turn%-ins") ~= nil)
 
-buttons["Search bundle"].onClick()
+buttons["Search Bundle"].onClick()
 check("the bundle button searches for its material", sent[#sent] == SILVERLEAF)
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "RightButton")
 check("right-click searches for the crate and its cheapest bundle", many and many.ids[1] == HERBS
@@ -677,7 +677,7 @@ searched("")
 
 list.opts.onClick(Row(list.data, "artisan-ore"), 1, "LeftButton")
 printed = {}
-buttons["Search crate"].onClick()
+buttons["Search Crate"].onClick()
 check("a crate never seen says to type its name", #printed == 1 and printed[1]:find("type its name") ~= nil)
 
 check("the over-a-stack box is gone", checkboxes["Skip bundles over a stack"] == nil)

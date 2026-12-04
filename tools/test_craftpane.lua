@@ -861,7 +861,7 @@ do
 
   CraftPanel:OnClearClicked()
   check("a second click soon after empties the queue", cleared, 1)
-  check("and the button reads Clear queue again", button.text, "Clear queue")
+  check("and the button reads Clear queue again", button.text, "Clear Queue")
   check("and its border is back to normal", button.confirming, false)
 
   count = 3

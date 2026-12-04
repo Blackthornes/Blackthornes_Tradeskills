@@ -764,7 +764,7 @@ end
 --
 -- Returns the label; the rule hangs off it as label.rule.
 function Theme.CreateHeading(parent, text, size)
-    local label = Theme.CreateLabel(parent, size or "tiny", "accent")
+    local label = Theme.CreateLabel(parent, size or "small", "accent")
     label:SetText(text)
     return Theme.StyleHeading(label, parent)
 end

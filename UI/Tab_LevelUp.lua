@@ -341,7 +341,7 @@ local function CreateRow(row)
     -- recipes known and those to learn.
     row.heading = Theme.CreateLabel(row, "tiny", "accent")
     row.heading:SetPoint("LEFT", 8, 0)
-    row.heading:SetText(L["LEARN NEXT"])
+    row.heading:SetText(L["Learn Next"])
     row.headingNote = Theme.CreateLabel(row, "tiny", "muted")
     row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
     row.headingNote:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -893,7 +893,7 @@ local function BuildDetail(parent)
     local reagentHeading = Theme.CreateLabel(detail, "tiny", "dim")
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", note, "BOTTOMLEFT", -38, -12)
-    reagentHeading:SetText(L["MATERIALS"])
+    reagentHeading:SetText(L["Materials"])
     Theme.StyleHeading(reagentHeading, detail)
     detail.reagentHeading = reagentHeading
 
@@ -1038,7 +1038,7 @@ local function BuildDetail(parent)
 
     local howHeading = Theme.CreateLabel(learn, "tiny", "dim")
     howHeading:SetPoint("TOPLEFT", 0, 0)
-    howHeading:SetText(L["HOW TO GET IT"])
+    howHeading:SetText(L["How to Get It"])
     Theme.StyleHeading(howHeading, learn)
 
     learn.how = {}
@@ -1050,7 +1050,7 @@ local function BuildDetail(parent)
 
     local makeHeading = Theme.CreateLabel(learn, "tiny", "dim")
     makeHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    makeHeading:SetText(L["TO MAKE ONE"])
+    makeHeading:SetText(L["To Make One"])
     Theme.StyleHeading(makeHeading, learn)
 
     learn.materials = {}
@@ -1066,7 +1066,7 @@ local function BuildDetail(parent)
            tooltip = L["Put a pin on your map where this recipe is learned"] })
     learn.wayButton:SetPoint("BOTTOMLEFT", 0, 2)
 
-    learn.queueButton = Widgets.CreateButton(learn, L["Queue materials"], function()
+    learn.queueButton = Widgets.CreateButton(learn, L["Queue Materials"], function()
         if state.selected and state.selected.learnNext then ns.LearnNext:QueueMaterials(state.selected) end
     end, { width = 130, height = 24,
            tooltip = L["Puts the materials to reach yellow on your list to buy"] })

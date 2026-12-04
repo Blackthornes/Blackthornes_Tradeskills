@@ -1060,7 +1060,7 @@ local function BuildDetail(parent)
     crafters:Hide()
     detail.crafters = crafters
 
-    local reagentHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+    local reagentHeading = Theme.CreateHeading(detail, L["Materials"])
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.reagentHeading = reagentHeading
@@ -1069,7 +1069,7 @@ local function BuildDetail(parent)
     -- does, for the craft and each material, hour by hour. This swaps the
     -- two; which one shows is remembered.
     if ns.PriceGraph then
-        local graphButton = Widgets.CreateButton(detail, L["Price graph"], function()
+        local graphButton = Widgets.CreateButton(detail, L["Price Graph"], function()
             ns.Config:Set("profitShowsGraph", not ns.Config:Get("profitShowsGraph"))
             UpdateDetail(state.selected)
         end, { width = 76, height = 16, fontSize = "tiny" })
@@ -1318,7 +1318,7 @@ local function BuildDetail(parent)
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     detail.quantity = quantity
 
-    local addButton = Widgets.CreateButton(detail, L["Add to queue"], function()
+    local addButton = Widgets.CreateButton(detail, L["Add to Queue"], function()
         if not state.selected then return end
 
         -- Whole crafts, one at least: Queue:Add clamps the same way, and the
@@ -1533,11 +1533,11 @@ local function UpdateGraph(detail, analysis)
     local showGraph = analysis ~= nil and ns.Config:Get("profitShowsGraph") == true
 
     detail.graphButton:SetShown(analysis ~= nil)
-    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price graph"])
+    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price Graph"])
     GrowToFit(detail.graphButton)
     detail.graphButton.tooltipText = not showGraph
         and L["The cheapest price hour by hour, and the best times to buy and sell"] or nil
-    detail.reagentHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+    detail.reagentHeading:SetText(showGraph and L["Price History"] or L["Materials"])
     detail.graph:SetShown(showGraph)
 
     -- With the graph up, only the summary's main rows show, so the graph

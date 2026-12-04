@@ -859,7 +859,7 @@ end
 --- for panes that swap their materials for the graph. The heading's rule
 --- stops short of it.
 function PriceGraph.AddButton(pane, heading, onClick)
-    local button = Widgets.CreateButton(pane, L["Price graph"], onClick,
+    local button = Widgets.CreateButton(pane, L["Price Graph"], onClick,
         { width = 76, height = 16, fontSize = "tiny" })
     button:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -12, 0)
     button:SetPoint("TOP", heading, "TOP", 0, 4)
@@ -874,7 +874,7 @@ end
 
 --- Word the button for what a click shows, growing it to fit.
 function PriceGraph.SetButton(button, showsGraph)
-    button:SetText(showsGraph and L["Materials"] or L["Price graph"])
+    button:SetText(showsGraph and L["Materials"] or L["Price Graph"])
     button.tooltipText = not showsGraph
         and L["The cheapest price hour by hour, and the best times to buy and sell"] or nil
     local label = rawget(button, "label")

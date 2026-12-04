@@ -567,7 +567,7 @@ local function OpenVisitMenu(data)
         { text = leftOut and L["Count It Again"] or L["Leave Out of Report"], run = function()
             ns.MailHaul:SetLeftOut(record, not leftOut)
         end },
-    }, { title = L["MAILBOX VISIT"] })
+    }, { title = L["Mailbox Visit"] })
 end
 
 --- What a group of sales made, for the line under a name.

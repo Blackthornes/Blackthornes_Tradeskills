@@ -290,7 +290,7 @@ function PriceEditor:Build()
     -- Shown only once a price of your own is typed: while the suggested
     -- price is the one in use there is nothing to go back to, and a greyed
     -- out button read as broken (a player's report, 2026-11-05).
-    self.reset = Widgets.CreateButton(frame, L["Use suggested"], function()
+    self.reset = Widgets.CreateButton(frame, L["Use Suggested"], function()
         PriceEditor:SetPrice(nil)
     end, { width = 100, height = 20 })
     self.reset:SetPoint("RIGHT", frame, "RIGHT", -INSET, 0)

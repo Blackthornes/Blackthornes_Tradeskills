@@ -2194,7 +2194,7 @@ function UI:AttachToMerchant()
     end
 
     if not button then
-        button = Widgets.CreateButton(UIParent, L["Buy materials"], function()
+        button = Widgets.CreateButton(UIParent, L["Buy Materials"], function()
             ns.Vendor:BuyNeeded()
             UI:UpdateMerchantButton()
         end, {
@@ -2285,7 +2285,7 @@ function UI:UpdateMerchantButton()
         MerchantWords(button, L["Buy Materials"], L.Format(#lines == 1 and "%d item, %s" or "%d items, %s",
             #lines, Util.FormatMoney(total, { short = true })))
     else
-        MerchantWords(button, L["Buy materials"], Util.FormatMoney(total, { short = true }))
+        MerchantWords(button, L["Buy Materials"], Util.FormatMoney(total, { short = true }))
     end
     button:SetEnabledState(true)
 

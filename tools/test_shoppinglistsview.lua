@@ -127,7 +127,7 @@ local function Type(text)
 end
 
 -- 2. New list, add, rename, copy, paste
-buttons["New list"].click()
+buttons["New List"].click()
 check("New list opens the box to name it", View.mode == "new" and View.box.shown and View.box.edit.focused)
 Type("Potion herbs")
 check("Enter makes the list and opens it to add", Lists:Get(1).name == "Potion herbs" and View.open == 1 and View.mode == "add")
@@ -291,7 +291,7 @@ do
     check("and opens in front of the window that opened it", (win.raised or 0) >= 1)
 
     local before = #Lists:All()
-    buttons["New list"].click()
+    buttons["New List"].click()
     Type("Made away")
     check("a list made away from the auction house is kept", #Lists:All() == before + 1
         and Lists:Get(before + 1).name == "Made away")

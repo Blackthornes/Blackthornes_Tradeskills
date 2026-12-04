@@ -483,7 +483,7 @@ function LevelUp:CraftAction(recipeID, wanted)
     if leave then
         return {
             kind = "open",
-            text = L["Leave form"],
+            text = L["Leave Form"],
             status = L["Click to leave your form, then click again to craft. Not in combat."],
             count = count,
             profession = leave,

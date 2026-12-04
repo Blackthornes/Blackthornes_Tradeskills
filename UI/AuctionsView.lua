@@ -358,14 +358,14 @@ function AuctionsView.Lay(rows)
     local heads = {
         undercut = { L["UNDERCUT"], nil },
         cheapest = { L["CHEAPEST"], L["nobody under you"] },
-        unknown = { L["NOT SCANNED LATELY"], L["scan to check"] },
+        unknown = { L["Not Scanned Lately"], L["scan to check"] },
     }
     local last
     for _, row in ipairs(rows) do
         local group = row.alt and "alt" or row.state
         if group ~= last then
             if group == "alt" then
-                out[#out + 1] = { heading = L["ON YOUR OTHER CHARACTERS"], note = L["as last seen"] }
+                out[#out + 1] = { heading = L["On Your Other Characters"], note = L["as last seen"] }
             else
                 local head = heads[group] or heads.unknown
                 out[#out + 1] = { heading = head[1], note = head[2] }
@@ -400,7 +400,7 @@ function AuctionsView:Build(body, frame, topAnchor, opts)
         local ok, width = pcall(Theme.MeasureText, "small", L.Format("Cancel next (%d)", 88))
         if ok and type(width) == "number" then nextWidth = math.max(nextWidth, width + 20) end
     end
-    local cancelNext = Widgets.CreateButton(body, L["Cancel next"], function()
+    local cancelNext = Widgets.CreateButton(body, L["Cancel Next"], function()
         ns.MyAuctions:CancelNext()
         AuctionsView:Refresh(true)
     end, { width = nextWidth, height = 22, primary = true,
@@ -478,7 +478,7 @@ function AuctionsView:Refresh(force)
     for _, row in ipairs(rows) do
         if row.mine and row.state == "undercut" and not row.cancelling then next_ = next_ + 1 end
     end
-    self.cancelNext:SetText(next_ > 0 and L.Format("Cancel next (%d)", next_) or L["Cancel next"])
+    self.cancelNext:SetText(next_ > 0 and L.Format("Cancel next (%d)", next_) or L["Cancel Next"])
     self.cancelNext:SetEnabledState(next_ > 0)
 end
 

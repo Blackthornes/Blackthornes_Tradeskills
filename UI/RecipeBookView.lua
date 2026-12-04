@@ -469,7 +469,7 @@ local function NewView(opts)
         detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
         detail.subtitle:SetWordWrap(true)
 
-        detail.worthHeading = Theme.CreateHeading(detail, L["ONE CRAFT"])
+        detail.worthHeading = Theme.CreateHeading(detail, L["One Craft"])
         detail.worthHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", 0, -10)
 
         detail.values = {}
@@ -480,7 +480,7 @@ local function NewView(opts)
             anchor = line
         end
 
-        detail.materialsHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+        detail.materialsHeading = Theme.CreateHeading(detail, L["Materials"])
         detail.materialsHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
 
         detail.materials = {}
@@ -492,7 +492,7 @@ local function NewView(opts)
             anchor = line
         end
 
-        detail.learnHeading = Theme.CreateHeading(detail, L["WHERE TO LEARN IT"])
+        detail.learnHeading = Theme.CreateHeading(detail, L["Where to Learn It"])
         detail.learnHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
 
         detail.learn = Theme.CreateLabel(detail, "small", "text")
@@ -646,7 +646,7 @@ local function NewView(opts)
         end
 
         detail.materialsHeading:Show()
-        detail.materialsHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+        detail.materialsHeading:SetText(showGraph and L["Price History"] or L["Materials"])
         if type(rawget(detail, "graph")) == "table" then
             detail.graphButton:SetShown(hasGraph)
             ns.PriceGraph.SetButton(detail.graphButton, showGraph)

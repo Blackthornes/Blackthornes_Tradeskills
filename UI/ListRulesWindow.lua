@@ -256,7 +256,7 @@ function ListRulesUI:Build()
     if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "BlackthornesTSListRules") end
 
     local y = -32
-    Heading(frame, y, L["WHEN YOU SELL"])
+    Heading(frame, y, L["When You Sell"])
     y = y - HEADING_HEIGHT
 
     local floor = Row(frame, y, 1, L["Lowest Price:"])
@@ -306,7 +306,7 @@ function ListRulesUI:Build()
     self.bags = bags.box
     y = y - ROW_HEIGHT - 8
 
-    Heading(frame, y, L["WHEN YOU BUY"])
+    Heading(frame, y, L["When You Buy"])
     y = y - HEADING_HEIGHT
 
     local pay = Row(frame, y, 1, L["Most I'll Pay:"])

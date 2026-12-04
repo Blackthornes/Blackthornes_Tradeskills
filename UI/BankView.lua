@@ -294,7 +294,7 @@ local function ShowOverview(detail, overview)
 
     SetTitle(detail.title, L["Every bank"], TITLE_ROOM)
     detail.subtitle:SetText(L.Format("%d of %d banks read  ·  %s", read, #overview, Money(total)))
-    detail.heading:SetText(L["BY CHARACTER"])
+    detail.heading:SetText(L["By Character"])
 
     for index, row in ipairs(overview) do
         local line = detail.lines[index]
@@ -338,7 +338,7 @@ local function ShowItem(detail, entry)
     SetTitle(detail.title, Util.GetItemLabel(entry.itemID), ITEM_TITLE_ROOM)
 
     SetItemSubtitle(detail.subtitle, entry, ITEM_TITLE_ROOM)
-    detail.heading:SetText(L["WHO HAS IT"])
+    detail.heading:SetText(L["Who Has It"])
 
     for index, holder in ipairs(entry.holders) do
         local line = detail.lines[index]

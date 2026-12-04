@@ -919,7 +919,7 @@ function SnipeView:Refresh(force)
     -- The order may have moved (a sort, the list let go): ready its top.
     if snipe.ReadySoon then snipe:ReadySoon() end
 
-    self.head.text:SetText((self:StripOpen() and "- " or "+ ") .. L["SNIPE SETTINGS"])
+    self.head.text:SetText((self:StripOpen() and "- " or "+ ") .. L["Snipe Settings"])
     if ns.ShoppingLists and self.listVersion ~= ns.ShoppingLists.version then
         self:LayStrip()
         self:Place()

@@ -837,7 +837,7 @@ for _, panel in ipairs(panels) do if rawget(panel, "quickLine") then detail = pa
 local button = detail.searchButton
 local chest = Find(list.data, 2001)
 list.opts.onClick(chest, nil, "LeftButton")
-check("before a search the button searches", button.text == "Search the auction house")
+check("before a search the button searches", button.text == "Search the Auction House")
 
 local most = Quick.MostToPay(chest.net, Disenchant:AuctionContext().minProfit, config.minMarginPercent or 0)
 listings = {
@@ -866,7 +866,7 @@ check("and the line says what was bought", detail.quickLine.text:find("Bought 2 
 button.onClick()
 check("a click when done buys nothing", #bids == 2)
 list.opts.onClick(Find(list.data, 2003), nil, "LeftButton")
-check("another deal picked goes back to Search", button.text == "Search the auction house" and Quick.current == nil)
+check("another deal picked goes back to Search", button.text == "Search the Auction House" and Quick.current == nil)
 C_AuctionHouse, ns.AHQueue, ns.DisenchantBuys, GetMoney = nil, nil, nil, savedMoney
 
 ns.Scanner.isAuctionHouseOpen = false

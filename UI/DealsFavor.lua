@@ -461,7 +461,7 @@ local function BuildDetail(parent)
     detail.subtitle:SetPoint("RIGHT", body, "RIGHT", inset, 0)
     detail.subtitle:SetWordWrap(true)
 
-    detail.bundleHeading = Theme.CreateHeading(body, L["FILL IT WITH ONE OF"])
+    detail.bundleHeading = Theme.CreateHeading(body, L["Fill It with One Of"])
     detail.bundleHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", -38, -12)
 
     detail.bundles = Lines(body, BUNDLE_LINES)
@@ -486,7 +486,7 @@ local function BuildDetail(parent)
     end, { width = 96, height = 20 })
     detail.queueButton:SetPoint("TOPRIGHT", 0, 0)
 
-    detail.costHeading = Theme.CreateHeading(body, L["ONE FAVOR"])
+    detail.costHeading = Theme.CreateHeading(body, L["One Favor"])
     detail.costHeading:SetPoint("TOPLEFT", detail.bundles, "BOTTOMLEFT", 0, -12)
 
     detail.sums = Lines(body, 4)
@@ -499,13 +499,13 @@ local function BuildDetail(parent)
     detail.note:SetWordWrap(true)
     detail.note:SetJustifyV("TOP")
 
-    detail.crateButton = Widgets.CreateButton(detail, L["Search crate"], function()
+    detail.crateButton = Widgets.CreateButton(detail, L["Search Crate"], function()
         SearchCrate(state.selected)
     end, { width = 134, height = 22 })
     detail.crateButton:SetPoint("BOTTOMLEFT", 12, 14)
     detail.crateButton.tooltipText = L["Finds this crate on the auction house. You click Buy yourself."]
 
-    detail.bundleButton = Widgets.CreateButton(detail, L["Search bundle"], function()
+    detail.bundleButton = Widgets.CreateButton(detail, L["Search Bundle"], function()
         SearchBundle(state.selected)
     end, { width = 134, height = 22 })
     detail.bundleButton:SetPoint("LEFT", detail.crateButton, "RIGHT", 8, 0)
@@ -696,7 +696,7 @@ local function BuildGoal(view)
     goal:SetHeight(GOAL_HEIGHT)
     widgets.goal = goal
 
-    local heading = Theme.CreateHeading(goal, L["YOUR FAVOR GOAL"])
+    local heading = Theme.CreateHeading(goal, L["Your Favor Goal"])
     heading:SetPoint("TOPLEFT", 8, -4)
 
     goal.addList = Widgets.CreateButton(goal, L["Add to List"], function()
@@ -994,7 +994,7 @@ function DealsFavor:Build(view, toolbar)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 8 + ICON_GUTTER, 0)
-    nameHeading:SetText(L["WAYLAID CRATE"])
+    nameHeading:SetText(L["Waylaid Crate"])
 
     local labels = { name = nameHeading }
     local values = { name = function(row) return row.name end }

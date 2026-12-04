@@ -1017,7 +1017,7 @@ BuildMyPrice = function(detail, anchor)
 
     local heading = Theme.CreateLabel(detail, "tiny", "dim")
     heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    heading:SetText(L["MY PRICE"])
+    heading:SetText(L["My Price"])
     Theme.StyleHeading(heading, detail)
     my.heading = heading
 
@@ -1332,14 +1332,14 @@ local function BuildDetail(parent)
     -- and when in the day it is cheapest and dearest. It runs down to the
     -- buttons, so it gets whatever room the rows above leave.
     if ns.PriceGraph then
-        local graph = ns.PriceGraph.Create(detail, { heading = L["PRICE HISTORY"] })
+        local graph = ns.PriceGraph.Create(detail, { heading = L["Price History"] })
         graph:SetPoint("TOPLEFT", detail.myPrice.foot, "BOTTOMLEFT", 0, -12)
         graph:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -12, 14 + 24 + 8)
         detail.graph = graph
     end
 
     -- Actions
-    detail.deepScan = Widgets.CreateButton(detail, L["Deep scan"], function()
+    detail.deepScan = Widgets.CreateButton(detail, L["Deep Scan"], function()
         if not state.selected then return end
 
         local itemID = state.selected.itemID

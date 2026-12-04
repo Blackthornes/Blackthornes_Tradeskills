@@ -1579,7 +1579,7 @@ function PostPanel:Build()
     -- Search all (asked 2026-10-14): on Buy, the same place holds one
     -- button that looks up everything the auction house can sell you at
     -- once, as the Lists view's Search does. Shown only on Buy.
-    local searchAll = Widgets.CreateButton(body, L["Search all"], function()
+    local searchAll = Widgets.CreateButton(body, L["Search All"], function()
         PostPanel:SearchAll()
     end, { width = 110, height = 22, primary = true })
     searchAll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(EDGE_PAD + 6), EDGE_PAD + 6)
@@ -2942,7 +2942,7 @@ function PostPanel:UpdateSearchAll(lines)
         button:SetEnabledState(true)
     else
         local ids = PostPanel.SearchableIDs(lines or self:BuyLines())
-        label = #ids > 0 and L.Format("Search all %d", #ids) or L["Search all"]
+        label = #ids > 0 and L.Format("Search all %d", #ids) or L["Search All"]
         button:SetEnabledState(#ids > 0)
     end
     button:SetText(label)

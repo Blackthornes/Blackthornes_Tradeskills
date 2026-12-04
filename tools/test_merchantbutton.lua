@@ -1,4 +1,4 @@
--- The Buy materials button on the vendor window, outside WoW.
+-- The Buy Materials button on the vendor window, outside WoW.
 --
 -- What must hold:
 --   1. A vendor closed inside the 0.2s wait after it opened leaves no button
@@ -12,7 +12,7 @@
 --   5. After buying, the button waits for the bags to hold what was bought,
 --      then reads "Nothing needed here". It used to redraw from the old
 --      counts the moment the run ended and offer the same materials again
---      (2026-10-03: 12 Coarse Thread bought, "Buy materials 1s 8c"
+--      (2026-10-03: 12 Coarse Thread bought, "Buy Materials 1s 8c"
 --      still showing). A bag update at the vendor redraws it too.
 
 -- Tests share one Lua state, so every global replaced here is put back,
@@ -200,7 +200,7 @@ Open()
 local button = UI.merchantButton
 local label = button.label
 check("it reads the whole cost", label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""),
-    "Buy materials  1g 50s 50c")
+    "Buy Materials  1g 50s 50c")
 check("too long for 170 at rest", label:GetStringWidth() + 8 > 170, true)
 check("so the button is wider than 170", button:GetWidth() > 170, true)
 check("with room for the label inside its insets", button:GetWidth() - 8 >= label:GetStringWidth(), true)
@@ -241,7 +241,7 @@ GetMoney = function() return 10000000 end
 UI.RefreshActiveTab = noop
 
 UI:UpdateMerchantButton()
-check("12 short: offers to buy", label:GetText():match("^Buy materials") ~= nil, true)
+check("12 short: offers to buy", label:GetText():match("^Buy Materials") ~= nil, true)
 
 button.onClick()
 RunShortTimers()
@@ -262,7 +262,7 @@ button.onClick()
 RunShortTimers()
 check("still waiting", label:GetText(), "Buying...")
 RunTimers()
-check("the wait ends: drawn from the bags as they are", label:GetText():match("^Buy materials") ~= nil, true)
+check("the wait ends: drawn from the bags as they are", label:GetText():match("^Buy Materials") ~= nil, true)
 
 print("")
 print("bags change at the vendor")
@@ -319,7 +319,7 @@ BlackthornesButler = {}
 BlackthornesButlerDB = nil
 Open()
 check("with Butler loaded and a need, it shows", Shown(), true)
-check("offering to buy", UI.merchantButton.label:GetText():match("^Buy materials") ~= nil, true)
+check("offering to buy", UI.merchantButton.label:GetText():match("^Buy Materials") ~= nil, true)
 Close()
 BlackthornesButlerDB = { openAtVendor = true }
 Open()

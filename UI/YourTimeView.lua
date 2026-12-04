@@ -341,7 +341,7 @@ local function BuildDetail(parent)
     detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
     detail.subtitle:SetWordWrap(true)
 
-    detail.waysHeading = Theme.CreateHeading(detail, L["FOR ONE CRAFT"])
+    detail.waysHeading = Theme.CreateHeading(detail, L["For One Craft"])
     detail.waysHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", 0, -10)
 
     detail.ways = {}
@@ -352,7 +352,7 @@ local function BuildDetail(parent)
         anchor = way
     end
 
-    detail.materialsHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+    detail.materialsHeading = Theme.CreateHeading(detail, L["Materials"])
     detail.materialsHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
 
     detail.materials = {}
@@ -489,7 +489,7 @@ local function ShowEntry(detail, entry)
     detail.materialsHeading:Show()
     local hasGraph = type(rawget(detail, "graph")) == "table" and entry.outputItemID ~= nil
     local showGraph = hasGraph and ns.Config:Get("yourTimeShowsGraph") == true
-    detail.materialsHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+    detail.materialsHeading:SetText(showGraph and L["Price History"] or L["Materials"])
     if showGraph then
         for _, line in ipairs(detail.materials) do line:Hide() end
         detail.graphButton:Show()
