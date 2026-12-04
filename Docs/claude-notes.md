@@ -5715,3 +5715,24 @@ As on Tooltips:"), TooltipShift key `worthmore`; saved as
 `tooltipWorthMore` (default false) and `tooltipWorthMoreShift`, never
 rename. Weighed with a fixed 1000 carried so Butler's kept answer serves
 every stack. Tested in `tools/test_worthmoretooltip.lua`.
+
+## Pick a craft on the Queue tab (2026-12-04)
+
+A player asked to see one queued craft's materials. A left-click on a
+craft row picks it (`ns.QueuePick` in `UI/Tab_Queue.lua`): the row is lit
+in place of the craft being made, MATERIALS NEEDED becomes the craft's name
+(wrapping, the headings moving down under it), and a Show All button
+(the existing `L["Show All"]`) sits at the panel's top right. A second
+click, Show All, or the craft leaving the rows shown puts the whole list
+back. The pick is kept by recipe, sub-craft or not, and crafter, so a
+redraw that builds the sub-craft rows anew keeps it. Nothing is saved.
+
+`Queue:ShoppingListFor(entry)` builds the list from `Queue:ScopeFor`: the
+craft plus each sub-craft on the queue that makes one of its materials
+(`forRecipes`), cut to this craft's share of it, all the way down. It runs
+the same `BuildShoppingList`, which now takes an optional scope (only those
+crafts, only the buys asked for that recipe). Have counts everything owned,
+as if it were the only craft (the owner picked this over sharing it out
+down the queue). Never kept; `GetShoppingList` is unchanged, and the
+alt-craft chat line still reads the whole list. Tested in
+`tools/test_queuepick.lua` and the Queue part of `tools/test_uifit.lua`.
