@@ -18,8 +18,9 @@ CLAUDE.md is kept short on purpose (a 144 KB one ran every session out of room).
 
 Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
 with a test that fails the way the game failed; act the steps out in the
-fake game; run `python tools/check_house_rules.py` (player words, dark glass
-and color numbers outside Theme.lua, lines this change adds) and `python tools/checklist_for_change.py`
+fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
+dark glass, colors, Settings switches, muted sounds and German lines, on
+lines this change adds) and `python tools/checklist_for_change.py`
 (the items in `Docs/change-checklist.md` this change touches). Every PR
 body ends with `Checked:` and `Not checked:` lines. After three failed
 rounds, stop and ask the owner. A miss a diff could have shown gets a
@@ -38,7 +39,7 @@ All read only, inside a pcall, no TOC dependency unless noted. If one changes, c
 - **Tradeskills reads the daily price list** (the Blackthornes Prices addon, since 2026-12-03, `Logic/DailyPrices.lua`): `_G.BlackthornesPrices:Get(itemID)` and `:Trends(itemID)` (week, month, soldPerDay, days, at), asked last in `Prices:GetValue` and filling the tooltip and the Sell row's last line. See "The daily price list" in Docs/claude-notes.md.
 - **Public price API for other authors:** `_G.BlackthornesTS_API` (`version`, `GetPrice`, `GetPriceAge`); never rename or change.
 - **Sharing:** `Core/Comm.lua` and `Core/Serialize.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix belongs in both. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
-- **Shared files** the same in all five Forever addons (a fix belongs in all): `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, a new one too; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`.
+- **Shared files** the same in all five Forever addons (a fix belongs in all): `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`.
 - **Shelves and dock places** (`UI/SharedWindow.lua` FILE_VERSION 19, stays on screen, with the round button (`foldedWindows`, never rename) and the swap gem; nothing places the one window while it is dragged): floating pieces with no saved spot start on `SharedWindow.ShelfPlace`, and the craft pane and mail list become the one window's Crafting and Mail tabs. See "Shelves, dock places and the All Addons page" in Docs/claude-notes.md.
 
 ## Standing rules (short form; full wording in Docs/claude-notes.md, "Standing rules in full")

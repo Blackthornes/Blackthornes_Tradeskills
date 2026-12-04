@@ -8,7 +8,10 @@ The same file lives in all five addons.
 import contextlib
 import io
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -17,6 +20,90 @@ import check_house_rules as rules  # noqa: E402
 
 def flags(line):
     return rules.problems_in_line(line)
+
+
+def _git(folder, *args):
+    subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
+
+
+def german_lines():
+    """A new key needs a deDE line; an old key missing one does not."""
+    if not shutil.which("git"):
+        print("skip: no git for the German line check")
+        return 0
+    bad = 0
+    here = os.path.dirname(os.path.abspath(__file__))
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, "tools"))
+        os.makedirs(os.path.join(root, "UI"))
+        os.makedirs(os.path.join(root, "Locale"))
+        for name in ("check_house_rules.py", "check_locale.py"):
+            shutil.copy(os.path.join(here, name), os.path.join(root, "tools", name))
+
+        def write(path, text):
+            with open(os.path.join(root, path), "w", encoding="utf-8") as handle:
+                handle.write(text)
+
+        write("UI/Main.lua", 'a:SetText(L["Old Words"])\n')
+        write("Locale/deDE.lua", 'L["Other"] = "Andere"\n')
+        _git(root, "init", "-q", "-b", "main")
+        _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
+        _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+        _git(root, "branch", "base")
+        sys.path.insert(0, os.path.join(root, "tools"))
+        try:
+            import importlib
+            import check_locale as fresh
+            fresh = importlib.reload(fresh)
+
+            def missing():
+                return [key for key, _ in fresh.new_keys_missing(root, "base")]
+
+            # An old key, missing before, written again on a new line: fine.
+            write("UI/Main.lua", 'a:SetText(L["Old Words"])\nb:SetText(L["Old Words"])\n')
+            if missing():
+                bad += 1
+                print("FAIL: an old key with no German line was flagged")
+            # A new key with no German line: flagged, by both tools.
+            write("UI/Main.lua", 'a:SetText(L["Old Words"])\nb:SetText(L.Format("New %s", x))\n')
+            if missing() != ["New %s"]:
+                bad += 1
+                print("FAIL: a new key with no German line was not flagged: %r" % missing())
+            with contextlib.redirect_stdout(io.StringIO()):
+                if fresh.main(["--new", "--base", "base"]) != 1:
+                    bad += 1
+                    print("FAIL: check_locale.py --new should fail on a new key")
+            # Marked on purpose: let through.
+            write("UI/Main.lua", 'b:SetText(L["New %s"]) -- house-ok\n')
+            if missing():
+                bad += 1
+                print("FAIL: a house-ok line was flagged")
+            # With its German line: fine.
+            write("UI/Main.lua", 'b:SetText(L.Format("New %s", x))\n')
+            write("Locale/deDE.lua", 'L["New %s"] = "Neu %s"\n')
+            if missing():
+                bad += 1
+                print("FAIL: a new key with a German line was flagged")
+            with contextlib.redirect_stdout(io.StringIO()):
+                if fresh.main(["--new", "--base", "base"]) != 0:
+                    bad += 1
+                    print("FAIL: check_locale.py --new should pass")
+            # Keys in comments and in tools/ are not player words.
+            write("tools/x.lua", 'print(L["Tool Words"])\n')
+            write("UI/Main.lua", 'b:SetText(L.Format("New %s", x)) -- L["Note"]\n')
+            if missing():
+                bad += 1
+                print("FAIL: a key in a comment or tools/ was flagged")
+            # No base to compare with: nothing checked, passes.
+            with contextlib.redirect_stdout(io.StringIO()):
+                if fresh.main(["--new", "--base", "nowhere"]) != 0:
+                    bad += 1
+                    print("FAIL: no base should pass")
+        finally:
+            sys.path.remove(os.path.join(root, "tools"))
+            sys.modules.pop("check_locale", None)
+            import check_locale  # noqa: F401  the real one again
+    return bad
 
 
 def main():
@@ -58,6 +145,56 @@ def main():
         ('fs:SetTextColor(0.12, 1, 0)', 0),
         ('fs:SetText("|cffffd700" .. gold .. "|r")', 0),
         ('fs:SetText("|cFFA335EE" .. name .. "|r")', 0),
+        # Dots: text is written whole, never cut with "...".
+        ('btn:SetText(L["Buying..."])', 1),
+        ('chat(L.Format("checking %s…", name))', 1),
+        ('fs:SetText(name:sub(1, 12) .. "...")', 1),
+        ("fs:SetText('…')", 1),
+        ('btn:SetText(L["Buying"])', 0),
+        ('local function f(...) return select("#", ...) end', 0),
+        ('fs:SetText(L["Buy"]) -- never "..."', 0),
+        ('-- a long name wraps, never "..."', 0),
+        # Labels: short words ending in ":" are Title Case.
+        ('label:SetText(L["Sell Price:"])', 0),
+        ('label:SetText(L["Keep on This Character:"])', 0),
+        ('label:SetText(L["Sell price:"])', 1),
+        ('label:SetText(L["gold edge:"])', 1),
+        ('label:SetText(L["Use TomTom:"])', 0),
+        ('label:SetText(L["Show On:"])', 0),
+        ('label:SetText(L["Show on:"])', 1),
+        ('label:SetText(L["Sell these items before you leave town today:"])', 0),
+        ('tip:AddLine(L.Format("Buy %d materials for %s:", n, cost))', 0),
+        ('ns.Print(L["your goals:"])', 0),
+        ('label:SetText(L["Sell price"])', 0),
+        ('label:SetText(L["Sell price:"]) -- house-ok', 0),
+    ]
+    page_cases = [
+        # Settings use switches, never check boxes.
+        ("UI/Settings.lua", 'local box = Widgets.CreateCheckbox(page, L["Show It:"])', 1),
+        ("UI/SettingsPages.lua", 'local b = CreateFrame("CheckButton", nil, page)', 1),
+        ("UI/Tab_Settings.lua", 'local box = Widgets.CreateCheckbox(page, L["Show It:"])', 1),
+        ("UI/WeightsPage.lua", 'local box = Widgets.CreateCheckbox(page, L["Show It:"])', 1),
+        ("UI/Settings.lua", 'local sw = Widgets.CreateSwitch(page, L["Show It:"])', 0),
+        ("UI/Rankings.lua", 'local box = Widgets.CreateCheckbox(bar, L["My Data Only:"])', 0),
+        ("UI/Settings.lua", '-- no Widgets.CreateCheckbox here', 0),
+    ]
+    sound_cases = [
+        # A sound asks ns.Muted() first, or goes through ns.PlaySound.
+        ([], 'pcall(PlaySound, 888, "Master")', [], 1),
+        ([], 'PlaySoundFile(path, "Master")', [], 1),
+        ([], '_G.PlaySound(888)', [], 0),
+        ([], 'local play = rawget(_G, "PlaySound")', [], 1),
+        ([], 'local play = rawget(_G, "PlaySound")',
+         ['if type(play) == "function" and not (ns.Muted and ns.Muted()) then pcall(play, 1) end'], 0),
+        ([], 'if not ns.Muted() then pcall(PlaySound, 888) end', [], 0),
+        (['function X:Ping()', '    if ns.Muted and ns.Muted() then return end', '    local kit = 888'],
+         '    pcall(PlaySound, kit, "Master")', [], 0),
+        (['function X:Mute()', '    if ns.Muted() then return end', 'end', 'function X:Ping()'],
+         '    pcall(PlaySound, 888, "Master")', [], 1),
+        ([], 'ns.PlaySound(888, "Master")', [], 0),
+        ([], 'pcall(ns.PlaySound or PlaySound, 888, "Master")', [], 0),
+        ([], 'if type(PlaySound) ~= "function" then return end', [], 0),
+        ([], 'pcall(PlaySound, 888) -- house-ok', [], 0),
     ]
     bad = 0
     for line, want in cases:
@@ -65,6 +202,17 @@ def main():
         if got != want:
             bad += 1
             print("FAIL: %r flagged %d, wanted %d" % (line, got, want))
+    for path, line, want in page_cases:
+        got = len(rules.problems_in_line(line, path))
+        if got != want:
+            bad += 1
+            print("FAIL: %s %r flagged %d, wanted %d" % (path, line, got, want))
+    for before, line, after, want in sound_cases:
+        got = len(rules.problems_in_line(line, "Logic/X.lua", before, after))
+        if got != want:
+            bad += 1
+            print("FAIL: sound %r flagged %d, wanted %d" % (line, got, want))
+    bad += german_lines()
     for path, want in [
         ("UI/Main.lua", True),
         ("Locale/deDE.lua", False),
@@ -88,7 +236,8 @@ def main():
     if bad:
         print("%d house rules checks failed" % bad)
         return 1
-    print("house rules check: all %d cases pass" % (len(cases) + 7))
+    print("house rules check: all %d cases pass"
+          % (len(cases) + len(page_cases) + len(sound_cases) + 12))
     return 0
 
 

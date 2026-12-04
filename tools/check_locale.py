@@ -12,6 +12,14 @@ Every string a player reads is wrapped in L["..."] or L.Format("...", ...)
   * every line in a translation file whose key the code no longer uses.
 
 It only warns: it always exits 0, so a missing line never stops a build.
+
+    python tools/check_locale.py --new [--base REF]
+
+fails instead, but only for new words: a key written on a line this change
+adds (since origin/main, or REF) that the code did not use before and that
+Locale/deDE.lua has no line for. Older missing lines stay warnings. A line
+ending in `-- house-ok` is let through. With no git base to compare with,
+it says so and passes. tools/check_house_rules.py runs the same check.
 A key built at run time (L[variable]) cannot be seen here; keep keys as
 literals where they are written.
 
@@ -22,6 +30,7 @@ own folders, and a fix to it belongs in all of them once they have it.
 import glob
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -94,7 +103,81 @@ def translated_keys(path):
     return LINE.findall(text)
 
 
+def _git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", check=False)
+
+
+def _own_lua(path):
+    parts = path.replace("\\", "/").split("/")
+    return path.endswith(".lua") and not any(p in SKIP for p in parts[:-1])
+
+
+def _keys_on(line):
+    for match in USE.finditer(strip_comments(line)):
+        yield match.group(1) if match.group(1) is not None else match.group(2)
+
+
+def new_keys_missing(root, base="origin/main"):
+    """[(key, "path:line")] for keys new since base with no deDE line.
+
+    A key is new when a line this change adds writes it and the code at the
+    merge base never did. Empty when there is no base or no deDE.lua.
+    """
+    german = os.path.join(root, "Locale", "deDE.lua")
+    if not os.path.exists(german):
+        return []
+    merge_base = _git(root, "merge-base", base, "HEAD")
+    if merge_base.returncode != 0:
+        return []
+    mb = merge_base.stdout.strip()
+    diff = _git(root, "diff", "--unified=0", "--no-color", mb, "--", "*.lua")
+    if diff.returncode != 0:
+        return []
+    added, path, number = [], None, 0
+    for raw in diff.stdout.splitlines():
+        if raw.startswith("+++ "):
+            path = raw[6:] if raw.startswith("+++ b/") else None
+        elif raw.startswith("@@"):
+            hunk = re.search(r"\+(\d+)", raw)
+            number = int(hunk.group(1)) if hunk else 0
+        elif raw.startswith("+") and path:
+            if _own_lua(path) and "-- house-ok" not in raw:
+                for key in _keys_on(raw[1:]):
+                    added.append((key, "%s:%d" % (path, number)))
+            number += 1
+    if not added:
+        return []
+    old = set()
+    grep = _git(root, "grep", "-I", "-E", r"L(\[|\.Format)", mb, "--", "*.lua")
+    for raw in grep.stdout.splitlines():
+        parts = raw.split(":", 2)
+        if len(parts) == 3 and _own_lua(parts[1]):
+            old.update(_keys_on(parts[2]))
+    have = set(translated_keys(german))
+    out, seen = [], set()
+    for key, where in added:
+        if key in old or key in have or key in seen:
+            continue
+        seen.add(key)
+        out.append((key, where))
+    return out
+
+
 def main(argv):
+    if "--new" in argv:
+        base = argv[argv.index("--base") + 1] if "--base" in argv else "origin/main"
+        if _git(ROOT, "merge-base", base, "HEAD").returncode != 0:
+            print("German lines: no %s to compare with, nothing checked." % base)
+            return 0
+        missing = new_keys_missing(ROOT, base)
+        for key, where in missing:
+            print('%s: new words with no line in Locale/deDE.lua: L["%s"]' % (where, key))
+        if missing:
+            print("German lines: %d new key(s) need a line in Locale/deDE.lua." % len(missing))
+            return 1
+        print("German lines: every new key has one.")
+        return 0
     root = argv[0] if argv else ROOT
     keys = used_keys(root)
     files = translation_files(root)
