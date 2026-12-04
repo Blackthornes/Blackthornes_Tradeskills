@@ -39,6 +39,16 @@ Theme.colors = {
     ink       = { 0.110, 0.078, 0.024 },   -- #1C1406
     well      = { 0.059, 0.047, 0.031 },   -- #0F0C08
     metal     = { 0.541, 0.427, 0.180 },   -- #8A6D2E
+    -- Bronze Plate buttons (2026-12-04): the main button's face fades from
+    -- bronzeTop to bronzeBottom (bronzeLit* under the mouse) in a metal
+    -- edge; every other button's face fades from plateTop to plateBottom.
+    bronzeTop       = { 0.227, 0.184, 0.110 },   -- #3A2F1C
+    bronzeBottom    = { 0.110, 0.086, 0.051 },   -- #1C160D
+    bronzeLitTop    = { 0.290, 0.235, 0.133 },   -- #4A3C22
+    bronzeLitBottom = { 0.141, 0.110, 0.063 },   -- #241C10
+    plateTop        = { 0.149, 0.125, 0.086 },   -- #262016
+    plateBottom     = { 0.078, 0.063, 0.039 },   -- #14100A
+    plateShadow     = { 0, 0, 0 },               -- the words' drop shadow
     profit    = { 0.310, 0.820, 0.545 },   -- #4FD18B
     loss      = { 0.898, 0.376, 0.310 },   -- #E5604F
     warn      = { 0.910, 0.757, 0.353 },
@@ -969,4 +979,71 @@ function Theme.SetMark(mark, tier)
     mark:SetSize(size, size)
     mark:SetAlpha(shape.alpha)
     mark:Show()
+end
+
+--------------------------------------------------------------------------------
+-- Bronze Plate buttons (2026-12-04)
+--
+-- The same in all five addons. A button's face is lighter at the top like
+-- worn metal: bronze for the main button, a plain dark plate for the rest.
+-- The colors live here, so Widgets.CreateButton never names one.
+--------------------------------------------------------------------------------
+
+--- How much darker a held button's face goes: one step toward black.
+Theme.PLATE_PRESSED = 0.3
+
+--- Paint a Bronze Plate face on `texture`. `primary` picks the bronze face;
+--- `p` (0 to 1) lights the bronze face toward its hover colors (a plain
+--- plate keeps its face under the mouse); `pressed` drops it one step
+--- darker. Where the client cannot draw a gradient the face is one flat
+--- color between the two.
+function Theme.PaintPlate(texture, primary, p, pressed)
+    if not texture then return end
+    p = math.max(0, math.min(1, tonumber(p) or 0))
+
+    local top = { Theme.Unpack(primary and "bronzeTop" or "plateTop") }
+    local bottom = { Theme.Unpack(primary and "bronzeBottom" or "plateBottom") }
+    if primary and p > 0 then
+        local litTop = { Theme.Unpack("bronzeLitTop") }
+        local litBottom = { Theme.Unpack("bronzeLitBottom") }
+        for i = 1, 3 do
+            top[i] = top[i] + (litTop[i] - top[i]) * p
+            bottom[i] = bottom[i] + (litBottom[i] - bottom[i]) * p
+        end
+    end
+    if pressed then
+        local keep = 1 - Theme.PLATE_PRESSED
+        for i = 1, 3 do
+            top[i] = top[i] * keep
+            bottom[i] = bottom[i] * keep
+        end
+    end
+
+    texture:SetColorTexture(1, 1, 1, 1)
+    local ok = false
+    if type(CreateColor) == "function" and type(texture.SetGradient) == "function" then
+        ok = pcall(texture.SetGradient, texture, "VERTICAL",
+            CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    end
+    if not ok then
+        texture:SetColorTexture((top[1] + bottom[1]) / 2, (top[2] + bottom[2]) / 2,
+            (top[3] + bottom[3]) / 2, 1)
+    end
+    texture.plateTop, texture.plateBottom = top, bottom
+    return ok
+end
+
+--- A Bronze Plate button's words: a black drop shadow, one pixel down and
+--- right, so gold words stay sharp on the dark face.
+function Theme.PlateLabel(label)
+    if not label then return end
+    pcall(label.SetShadowColor, label, Theme.Unpack("plateShadow"))
+    pcall(label.SetShadowOffset, label, 1, -1)
+end
+
+--- The faint light line inside a main button's top edge.
+function Theme.PlateSheen(sheen, primary)
+    if not sheen then return end
+    sheen:SetColorTexture(Theme.Unpack("accentHi", 0.18))
+    sheen:SetShown(primary and true or false)
 end

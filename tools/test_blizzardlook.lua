@@ -314,8 +314,8 @@ local plain = ns.Widgets.CreateButton(Region(), "Max", nil, {})
 check("the button keeps the house look", plain.blizzardFace, nil)
 check("its face showing", plain.background.alpha, 1)
 local main = ns.Widgets.CreateButton(Region(), "Scan", nil, { primary = true })
-local ink = ns.Theme.colors.ink
-check("the main action's label stays readable on its face", main.label.textColor[1] == ink[1] and main.label.textColor[3] == ink[3], true)
+local hi = { ns.Theme.Unpack("accentHi") }
+check("the main action's label stays readable on its face", main.label.textColor[1] == hi[1] and main.label.textColor[3] == hi[3], true)
 local lines = ns.BlizzardLook.ProbeLines()
 check("the probe names what is missing", lines[2]:find("button", 1, true) ~= nil, true)
 missing[ART.button] = nil
