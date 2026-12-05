@@ -602,6 +602,41 @@ check("the row goes once the list is empty", listRow and not listRow.shown)
 check("the page is sized to the empty list's words", queueKit.y == before + 4, tostring(before) .. " " .. tostring(queueKit.y))
 ns.Profit.GetIgnored, ns.Profit.SetIgnored = nil, nil
 
+-- Keep in Stock by Profession lists Cooking when its recipes came from
+-- Forever's Cooking window (skill line 2939). A player found no Cooking
+-- there (Discord, 2026-12-05). The real Recipes and Auctions decide.
+do
+    local real = { RegisterCommand = noop, RegisterEvent = noop, Print = noop, PrintRaw = noop, Debug = noop, Warn = noop,
+        Util = { Count = function(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end },
+        Config = { Get = function() return 0 end, Set = noop, GetRealmKey = function() return "R" end },
+        L = ns.L }
+    real.NewModule = function(name) local m = {}; real[name] = m; return m end
+    real.db = { postLimits = {}, characters = { cook = { recipesCachedAt = 1, recipes = {
+        [5] = { recipeID = 5, outputItemID = 500, skillLineID = 2939 } } } } }
+    assert(loadfile(lfs_cwd .. "/Data/Recipes.lua"))("Blackthornes_TS", real)
+    assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", real)
+    local saved = ns.Auctions
+    ns.Auctions = setmetatable({}, { __index = function(_, key)
+        local fn = real.Auctions[key]
+        if type(fn) == "function" then return function(_, ...) return fn(real.Auctions, ...) end end
+        return saved[key]
+    end })
+    settings.settingsQueueList = "stock"
+    Window:ShowPage("tradeskills", "queue")
+    local kit = Window:Content("tradeskills", "queue").kit
+    kit:Sync()
+    local cooking
+    local function FindCooking(frame)
+        for _, child in ipairs(frame.children or {}) do
+            if child.entry and child.entry.profession == "Cooking" and child.shown then cooking = child end
+            FindCooking(child)
+        end
+    end
+    FindCooking(kit.content)
+    check("Cooking shows under Keep in Stock by Profession", cooking ~= nil)
+    ns.Auctions = saved
+end
+
 -- A box saves what was typed on Enter. The Tradeskills search box took no
 -- Enter callback, so the window's typing rows never saved (found in step 3).
 local function Type(control, text)

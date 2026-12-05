@@ -292,6 +292,13 @@ the Profit tab greys an inherited number and says where it comes from. The
 export code carries them as `P<name>:<n>` in its limits section. Tested in
 `tools/test_professionstock.lua`.
 
+Cooking was missing from the list (a player's report, 2026-12-05): recipes
+read in Forever's Cooking and First Aid windows carry skill lines 2939 and
+2942, which `Recipes.SKILL_LINE_PROFESSIONS` did not name, so the index
+skipped them. Both lines are in the table now, which also joins them for
+the queue's profession groups, Profit and Used In. Tested in
+`tools/test_professionstock.lua` and `tools/test_onesettings.lua`.
+
 ## Raise Keep in stock when a craft sells out
 
 The owner asked (2026-10-13): when every copy of a craft listed sells
