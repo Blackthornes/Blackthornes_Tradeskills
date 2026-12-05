@@ -24,7 +24,8 @@ end
 print("no dotted strings")
 for _, file in ipairs({ "UI/Tab_Queue.lua", "UI/CraftPanel.lua", "UI/Tab_Stats.lua",
     "UI/Tab_Profit.lua", "UI/Tab_LevelUp.lua", "UI/Tab_Prices.lua",
-    "UI/RecipeBookView.lua", "UI/YourTimeView.lua" }) do
+    "UI/RecipeBookView.lua", "UI/YourTimeView.lua",
+    "UI/Tab_Deals.lua", "UI/DealsWrits.lua", "UI/Tab_Characters.lua", "UI/BankView.lua" }) do
     check(file, Code(file):find("·", 1, true) == nil, true)
 end
 
@@ -39,6 +40,10 @@ check("Recipe Book has no long Sells for label",
     Code("UI/RecipeBookView.lua"):find("Sells for, after the cut", 1, true) == nil, true)
 check("Disenchanting leads with Disenchant:",
     Code("UI/Tab_Disenchanting.lua"):find('L["Disenchant:"]', 1, true) ~= nil, true)
+
+check("Shopping Lists has no click-a-list helper",
+    Code("UI/ShoppingListsView.lua"):find("Click a list to open it.", 1, true) == nil, true)
+check("Deals has no verdict on show", Code("UI/Tab_Deals.lua"):find("block.verdict:Hide()", 1, true) ~= nil, true)
 
 print("short sentences")
 local ns = {}

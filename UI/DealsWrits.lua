@@ -320,19 +320,19 @@ end
 
 local function HeaderCounts(entry)
     if entry.notSeen then
-        return entry.count == 1 and L["· 1 writ"] or L.Format("· %d writs", entry.count)
+        return entry.count == 1 and L["1 writ."] or L.Format("%d writs.", entry.count)
     end
     if entry.skipped then
-        return entry.count == 1 and L["· Skipped · 1 writ"] or L.Format("· Skipped · %d writs", entry.count)
+        return entry.count == 1 and L["Skipped. 1 writ."] or L.Format("Skipped. %d writs.", entry.count)
     end
-    if entry.count == 1 then return L.Format("· 1 writ · %d rep", entry.rep) end
-    return L.Format("· %d writs · %d rep", entry.count, entry.rep)
+    if entry.count == 1 then return L.Format("1 writ, %d rep.", entry.rep) end
+    return L.Format("%d writs, %d rep.", entry.count, entry.rep)
 end
 
 local function HeaderInfo(entry)
     local text = HeaderCounts(entry)
     if (entry.done or 0) > 0 then
-        text = text .. " " .. Colored("profit", L.Format("· %d done today", entry.done))
+        text = text .. " " .. Colored("profit", L.Format("%d done today.", entry.done))
     end
     return text
 end

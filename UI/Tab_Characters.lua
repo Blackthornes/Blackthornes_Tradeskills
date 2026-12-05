@@ -276,7 +276,7 @@ local function BuildCard(row)
     card:Hide()
 
     local function Column(left, width, title)
-        local heading = Theme.CreateLabel(card, "tiny", "dim")
+        local heading = Theme.CreateLabel(card, "small", "accent")
         heading:SetPoint("TOPLEFT", left, 0)
         heading:SetText(title)
 
@@ -298,7 +298,7 @@ local function BuildCard(row)
     card.crafts = Column(0, 340, L["Best Crafts"])
     card.cooldowns = Column(370, 250, L["Cooldowns"])
 
-    local heading = Theme.CreateLabel(card, "tiny", "dim")
+    local heading = Theme.CreateLabel(card, "small", "accent")
     heading:SetPoint("TOPLEFT", 650, 0)
     heading:SetText(L["Bags and Bank"])
 
@@ -543,7 +543,7 @@ local function UpdateHeading(row, entry)
     pcall(row.fold.SetTexture, row.fold, state.folded[entry.side]
         and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
 
-    pcall(row.name.SetFont, row.name, Theme.FONT, Theme.sizes.normal, "")
+    pcall(row.name.SetFont, row.name, Theme.FONT, Theme.sizes.large or Theme.sizes.normal, "")
     pcall(row.name.SetWordWrap, row.name, false)
     pcall(row.name.SetHeight, row.name, 0)
     row.name.rowNeed, row.name.rowNeedText = nil, nil
@@ -555,7 +555,7 @@ local function UpdateHeading(row, entry)
 
     row.count:ClearAllPoints()
     row.count:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-    row.count:SetText(entry.count == 1 and L["1 character"] or L.Format("%d characters", entry.count))
+    row.count:SetText(tostring(entry.count))
 
     row.fold:ClearAllPoints()
     row.fold:SetPoint("LEFT", row.count, "RIGHT", 8, 0)
@@ -811,10 +811,16 @@ local function RefreshCharacters()
         if state.search ~= "" and Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, L["Clear Search"], function() widgets.search:SetText("") end) end
     end
 
-    local count = totals.count == 1 and L["1 character"] or L.Format("%d characters", totals.count)
-    local parts = { count, L.Format("All: %s", Money(totals.gold)) }
-    if totals.played > 0 then parts[#parts + 1] = PlayedText(totals.played) end
-    widgets.summary:SetText(table.concat(parts, "  ·  "))
+    -- One Label: Value line, labels in gold.
+    local function Pair(label, value)
+        local r, g, b = Theme.Unpack("accent")
+        local hex = type(r) == "number" and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+            or "ffffffff"
+        return ("|c%s%s|r %s"):format(hex, label, value)
+    end
+    local parts = { Pair(L["Characters:"], tostring(totals.count)), Pair(L["Gold:"], Money(totals.gold)) }
+    if totals.played > 0 then parts[#parts + 1] = Pair(L["Played:"], PlayedText(totals.played)) end
+    widgets.summary:SetText(table.concat(parts, "   "))
 end
 
 --------------------------------------------------------------------------------

@@ -348,10 +348,28 @@ local function CreateRow(row)
     row.sub:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
     row.sub:SetWordWrap(false)
 
+    -- An item's have and need, in color on its name line; the price is on
+    -- the name's hover.
+    row.count = Theme.CreateLabel(row, "small", "loss", "RIGHT")
+    row.count:SetPoint("TOPRIGHT", row.want, "TOPLEFT", -10, -1)
+    row.count:SetWordWrap(false)
+    row.count:Hide()
+    row.nameHover = CreateFrame("Frame", nil, row)
+    row.nameHover:SetAllPoints(row.name)
+    row.nameHover:EnableMouse(true)
+    row.nameHover:SetScript("OnEnter", function(self)
+        local note = rawget(row, "nameNote")
+        if not note then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(note, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.nameHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- Most I'll Pay: the price Snipe's My Lists stops at for this item, and
     -- the buy box fills with only what costs this or less (BuyQuantity).
     row.payHolder = CreateFrame("Frame", nil, row)
-    row.payHolder:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -28)
+    row.payHolder:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -22)
     row.payHolder:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
     row.payHolder:SetHeight(16)
     row.payLabel = Theme.CreateLabel(row.payHolder, "tiny", "muted")
@@ -376,6 +394,17 @@ local function CreateRow(row)
         row.payRule:SetPoint("LEFT", row.maxPay.boxes[3], "RIGHT", 14, 0)
         row.payRule:SetPoint("RIGHT", row.payHolder, "RIGHT", 0, 0)
         row.payRule:SetWordWrap(false)
+        -- The list's rule is on the boxes' hover, not beside them.
+        row.payRule:Hide()
+        row.payHolder:EnableMouse(true)
+        row.payHolder:SetScript("OnEnter", function(self)
+            local note = row.payRule:GetText()
+            if not note or note == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(note, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        row.payHolder:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     row.payHolder:Hide()
 
@@ -428,12 +457,13 @@ end
 
 local function HideAll(row)
     for _, part in ipairs({ row.chevron, row.icon, row.listSearch, row.total, row.remove,
-        row.itemSearch, row.want, row.name, row.sub, row.payHolder, row.spendHolder,
+        row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
         row.setBuy, row.setCost, row.setAct, row.setActGold, row.setTag, row.headBuy, row.headCost }) do
         part:Hide()
     end
     row.icon:SetAlpha(1)
     row.name:SetAlpha(1)
+    row.nameNote = nil
     TallRow(row, false)
     for _, tool in ipairs(row.tools) do tool:Hide() end
     local chip = rawget(row, "chip")
@@ -500,7 +530,7 @@ local function UpdateRow(row, entry)
     row.icon:Show()
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", 40, -3)
-    row.name:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
+    row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
     -- The plain name in its rarity colour; plain until the client has the
     -- item, and coloured by the redraw when it comes (View:OnItemInfo).
     row.name:SetText(Util.GetItemName(line.itemID))
@@ -522,6 +552,7 @@ local function UpdateRow(row, entry)
         have = line.need > 0 and L.Format("You have %d, need %d", line.have, line.need)
             or L.Format("You have %d", line.have)
     end
+    local haveWords = have
     local price
     if line.fromVendor and line.unit then
         price = L.Format("|c%svendor|r %s each", ns.COLORS.profit, Money(line.unit))
@@ -536,14 +567,21 @@ local function UpdateRow(row, entry)
     end
     row.icon:SetAlpha(line.need <= 0 and 0.5 or 1)
     row.name:SetAlpha(line.need <= 0 and 0.5 or 1)
-    -- The price goes before anything is cut.
-    if Theme.FitText then
-        Theme.FitText(row.sub, { have .. "  ·  " .. price, have })
+    -- Have and need as a count in color on the name line; the words and
+    -- the price each sit on the name's hover.
+    row.sub:SetText(have .. "  " .. price)
+    row.sub:Hide()
+    local done = line.need <= 0 and line.want and line.want > 0
+    if done then
+        row.count:SetText(have)
+    elseif line.want and line.want > 0 then
+        row.count:SetText(("%d/%d"):format(line.have or 0, line.want))
     else
-        row.sub:SetText(have .. "  ·  " .. price)
+        row.count:SetText(tostring(line.have or 0))
     end
-    row.sub:SetTextColor(Theme.Unpack(line.need > 0 and "muted" or "profit"))
-    row.sub:Show()
+    row.count:SetTextColor(Theme.Unpack(done and "profit" or (line.need > 0 and "loss" or "text")))
+    row.count:Show()
+    row.nameNote = Util.Sentences and Util.Sentences(haveWords, price) or (haveWords .. " " .. price)
 
     if entry.auto then
         -- The queue's own list: how many it needs, nothing to change here.
@@ -857,7 +895,7 @@ function View:UpdateFoot()
     self.note:SetShown(mode == nil)
     self.note:SetText(#Lists():Readable() == 0
         and L["Make a list, then add items to it."]
-        or L["Click a list to open it."])
+        or "")
 end
 
 --- The name part and how many of what was typed: "Peacebloom 40" and
