@@ -25,7 +25,7 @@ if not (ok and locale == "ruRU") then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "Сохранено для Claude, /reload запишет это."
+L["Saved. /reload to write it."] = "Сохранено, /reload запишет это."
 L["module %s:%s failed"] = "модуль %s:%s не сработал"
 L["open or close the window"] = "открывает или закрывает окно"
 L["  |c%s/bts help all|r shows more, including checks and developer tools."] = "  |c%s/bts help all|r показывает больше, включая проверки и инструменты разработчика."

@@ -50,7 +50,7 @@ check("one line each", #kept.lines == 3, #kept.lines)
 check("colours are taken out", kept.lines[1] == "BTS heading", kept.lines[1])
 check("and the text kept", kept.lines[2] == "  has  a, b", kept.lines[2])
 check("links keep their name", kept.lines[3]:find("[Linen Cloth] missing", 1, true), kept.lines[3])
-check("chat says it was kept", ChatText():find("Saved for Claude, /reload to write it.", 1, true), ChatText())
+check("chat says it was kept", ChatText():find("Saved. /reload to write it.", 1, true), ChatText())
 
 ns.Print("after the check")
 check("lines after the check are not kept", #ns.db.global.lastProbe.lines == 3)
