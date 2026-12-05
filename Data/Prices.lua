@@ -1727,7 +1727,10 @@ function Prices:GetLinkValue(link, which)
     elseif suffix then
         -- The suffix's own price the player set, else the item's.
         local mine, mode, ownMine = self:GetMine(itemID, suffix)
-        local own = self:GetSuffixValue(itemID, suffix, which)
+        -- "Prefer TSM Prices:" takes over from this suffix's scan too (a
+        -- player's report, 2026-12-05: a random green still showed the old
+        -- scan with it on).
+        local own = self:PreferredTSM(itemID, which) or self:GetSuffixValue(itemID, suffix, which)
         if own then
             if mine and (mode == "use" or own < mine) then return mine, false end
             return own, true
@@ -1779,7 +1782,7 @@ function Prices:GetSuffixOwnValue(link, which)
     local suffix = itemID and Prices.SuffixOf(link) or nil
     if not suffix then return nil end
     local mine, mode, ownMine = self:GetMine(itemID, suffix)
-    local own = self:GetSuffixValue(itemID, suffix, which)
+    local own = self:PreferredTSM(itemID, which) or self:GetSuffixValue(itemID, suffix, which)
     if own then
         if mine and (mode == "use" or own < mine) then return mine end
         return own
