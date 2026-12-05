@@ -278,7 +278,8 @@ tab.refresh()
 check("the next item takes over the button", armed[#armed] == 21)
 check("the count line shows this session's tally",
     Showing("1 disenchanted this session, worth 250") ~= nil)
-check("and so does the detail panel", Showing("^1, worth 250$") ~= nil)
+check("and so does the detail panel", Showing("^Disenchanted This Session:$") ~= nil
+    and Showing("^1$") ~= nil)
 
 print("\nwhen it cannot be done")
 knows = false

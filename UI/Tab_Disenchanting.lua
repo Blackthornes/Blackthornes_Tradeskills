@@ -705,6 +705,19 @@ local function BuildDetail(parent)
     heading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.heading = heading
 
+    -- Where the chances come from, on the heading's hover (2026-12-04).
+    local headingHover = CreateFrame("Frame", nil, detail)
+    headingHover:SetAllPoints(heading)
+    headingHover:EnableMouse(true)
+    headingHover:SetScript("OnEnter", function(self)
+        if not detail.chanceNote or detail.chanceNote == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.chanceNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    headingHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    detail.headingHover = headingHover
+
     detail.sideLines = {}
 
     detail.outcomeLines = {}
@@ -726,6 +739,19 @@ local function BuildDetail(parent)
     end
 
     detail.lines = { SummaryRow(1), SummaryRow(2), SummaryRow(3), SummaryRow(4) }
+
+    -- The session's worth, on its line's hover (2026-12-04).
+    local sessionHover = CreateFrame("Frame", nil, summary)
+    sessionHover:SetPoint("TOPLEFT", detail.lines[4].label, "TOPLEFT", 0, 2)
+    sessionHover:SetPoint("BOTTOMRIGHT", detail.lines[4].value, "BOTTOMRIGHT", 0, -2)
+    sessionHover:EnableMouse(true)
+    sessionHover:SetScript("OnEnter", function(self)
+        if not detail.sessionNote then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.sessionNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sessionHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local verdict = Theme.CreateLabel(detail, "small", "profit")
     verdict:SetPoint("BOTTOMLEFT", summary, "TOPLEFT", 0, 6)
@@ -1205,69 +1231,68 @@ local function PlainEntry(entry)
     return copy
 end
 
---- The detail panel for an item in the bags.
+--- The detail panel for an item in the bags (2026-12-04): no line under the
+--- name, Disenchant leads, the better price is green with how much more
+--- beside it, and where the chances come from is on Breaks Into's hover.
 local function UpdateBagDetail(entry)
     local detail = widgets.detail
     local breakdown = entry.breakdown or {}
     local facts = breakdown.facts or {}
 
-    detail.subtitle:SetText(L.Format(facts.isWeapon and L["Item level %d %s weapon."]
-            or L["Item level %d %s armor."],
-        facts.itemLevel or 0, QualityWord(facts.qualityName)))
-    detail.subtitle:SetTextColor(Theme.Unpack("muted"))
+    detail.subtitle:SetText("")
 
     local salvagerView = DrawView(detail, entry, breakdown)
 
     local lines = detail.lines
+    local gap = entry.value and entry.sells and (entry.value - entry.sells) or nil
+    local function More(amount)
+        local r, g, b = Theme.Unpack("profit")
+        local hex = type(r) == "number"
+            and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+            or "ffffffff"
+        return ("  |c%s+%s|r"):format(hex,
+            Util.FormatMoney(amount, { noColor = true, short = true }))
+    end
     if entry.value then
-        SetLine(lines[1], L["Disenchant value"],
-            entry.partial and L.Format("%s  or more", Util.FormatMoney(entry.value)) or Util.FormatMoney(entry.value),
-            entry.beatsSale and "profit" or "text")
+        local text = entry.partial and L.Format("%s  or more", Util.FormatMoney(entry.value))
+            or Util.FormatMoney(entry.value)
+        if gap and gap > 0 then text = text .. More(gap) end
+        SetLine(lines[1], L["Disenchant:"], text, entry.beatsSale and "profit" or "text")
     else
-        SetLine(lines[1], L["Disenchant value"], L["materials not scanned"], "dim")
+        SetLine(lines[1], L["Disenchant:"], L["materials not scanned"], "dim")
     end
 
     if entry.sells then
-        SetLine(lines[2], entry.sellsAt == "vendor" and L["Vendor pays"] or L["Sells for"],
-            Util.FormatMoney(entry.sells), "muted")
+        local text = Util.FormatMoney(entry.sells)
+        if gap and gap < 0 then text = text .. More(-gap) end
+        SetLine(lines[2], entry.sellsAt == "vendor" and L["Vendor Pays:"] or L["Sells For:"],
+            text, gap and gap < 0 and "profit" or "muted")
     else
-        SetLine(lines[2], L["Sells for"], entry.soulbound and L["soulbound, no vendor price"] or L["no price"], "dim")
+        SetLine(lines[2], L["Sells For:"], entry.soulbound and L["soulbound, no vendor price"] or L["no price"], "dim")
     end
 
     if entry.bought then
-        SetLine(lines[3], L["In your bags"], L.Format("%d, %d bought to disenchant", entry.count or 0, entry.bought), "muted")
+        SetLine(lines[3], L["In Your Bags:"], L.Format("%d, %d bought to disenchant", entry.count or 0, entry.bought), "muted")
     else
-        SetLine(lines[3], L["In your bags"], tostring(entry.count or 0), "muted")
+        SetLine(lines[3], L["In Your Bags:"], tostring(entry.count or 0), "muted")
     end
 
-    -- A running total that grows with every click.
+    -- A running total that grows with every click; its worth on the hover.
     local count, worth = Session()
+    detail.sessionNote = nil
     if count > 0 then
-        SetLine(lines[4], L["Disenchanted this session"], L.Format("%d, worth %s", count,
-            Util.FormatMoney(worth, { noColor = true, short = true })), "profit")
+        SetLine(lines[4], L["Disenchanted This Session:"], tostring(count), "text")
+        detail.sessionNote = L.Format("Worth %s.", Util.FormatMoney(worth, { noColor = true, short = true }))
     else
         SetLine(lines[4], nil)
     end
 
+    -- Only the bought-to-disenchant note stays as a sentence.
     if entry.bought then
         detail.verdict:SetText(L["You bought it to disenchant. Right-click its row to unmark it."])
-        detail.verdict:SetTextColor(0.73, 0.55, 1)
-    elseif entry.value and entry.sells then
-        if entry.beatsSale then
-            detail.verdict:SetText(L.Format("Disenchanting pays %s more than selling.",
-                Util.FormatMoney(entry.value - entry.sells, { noColor = true })))
-            detail.verdict:SetTextColor(Theme.Unpack("profit"))
-        else
-            detail.verdict:SetText(L.Format("Selling pays %s more than disenchanting.",
-                Util.FormatMoney(entry.sells - entry.value, { noColor = true })))
-            detail.verdict:SetTextColor(Theme.Unpack("muted"))
-        end
-    elseif entry.value then
-        detail.verdict:SetText(L["Nothing to compare it with, since it has no sale price."])
-        detail.verdict:SetTextColor(Theme.Unpack("muted"))
+        detail.verdict:SetTextColor(0.73, 0.55, 1) -- house-ok (the bought-to-disenchant purple it always had)
     else
-        detail.verdict:SetText(L["Scan the auction house to price its materials."])
-        detail.verdict:SetTextColor(Theme.Unpack("warn"))
+        detail.verdict:SetText("")
     end
 
     local note
@@ -1284,7 +1309,7 @@ local function UpdateBagDetail(entry)
     if salvagerView then
         if salvagerView.view == "salvager" then
             if salvagerView.value then
-                SetLine(lines[1], L["Disenchant value"], salvagerView.partial
+                SetLine(lines[1], L["Disenchant:"], salvagerView.partial
                     and L.Format("%s  or more", Util.FormatMoney(salvagerView.value))
                     or Util.FormatMoney(salvagerView.value), "text")
             else
@@ -1294,7 +1319,15 @@ local function UpdateBagDetail(entry)
         detail.verdict:SetText("")
         note = salvagerView.note
     end
-    detail.note:SetText(note)
+    -- The chance note sits on the heading's hover; the Salvager's own
+    -- note stays in sight, since it says what to do next.
+    if salvagerView and note then
+        detail.chanceNote = nil
+        detail.note:SetText(note)
+    else
+        detail.chanceNote = note
+        detail.note:SetText("")
+    end
 
     UpdateDisenchantButton(entry)
 end

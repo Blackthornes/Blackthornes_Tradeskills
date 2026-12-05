@@ -199,10 +199,15 @@ print("\nthe pane")
 list.opts.onClick(rows[1])
 check("picking a row selects it", View._state.selected, 1)
 check("the pane names it", View._widgets.detail.title.text, "Fine Leather Boots")
-check("with who knows it", View._widgets.detail.subtitle.text,
-  "Leatherworking 90  ·  nobody on this account knows it")
-check("cost first", View._widgets.detail.values[1].label.text, "Cost to make")
-check("payback last", View._widgets.detail.values[6].value.text, "8 crafts")
+check("profit leads by the name", View._widgets.detail.subtitle.text:find("Profit", 1, true) ~= nil, true)
+check("skill first", View._widgets.detail.values[1].value.text, "Leatherworking 90")
+check("then who knows it", View._widgets.detail.values[2].value.text, "nobody on this account knows it")
+check("then cost", View._widgets.detail.values[3].label.text, "Cost to Make:")
+local payback
+for _, line in ipairs(View._widgets.detail.values) do
+  if line.label.text == "Pays for Itself After:" then payback = line.value.text end
+end
+check("payback", payback, "8 crafts")
 check("materials", View._widgets.detail.materials[1].label.text, "7x item2318")
 check("where to learn", View._widgets.detail.learn.text, "World drop (569 kinds of creature)")
 list.opts.onClick(rows[1])
@@ -314,11 +319,11 @@ check("money columns are measured with two gold digits", samples.sells, "99g 99s
 ns.Widgets.FitColumns, ns.Profit.WAY_LABELS = nil, oldLabels
 third.SetProfession("ench")
 third.Refresh()
-check("the picked profession's skill", third._widgets.skill.text, "ENCHANTING  206 / 225")
+check("the picked profession's skill", third._widgets.skill.text, "Enchanting: |cffffffff206 / 225|r")
 third._state.profession = "all"
 third.Refresh()
 check("every one of yours under All professions", third._widgets.skill.text,
-  "ENCHANTING  206 / 225   ·   TAILORING  150 / 150")
+  "Enchanting: |cffffffff206 / 225|r    Tailoring: |cffffffff150 / 150|r")
 
 print("\nthe switch at the top of a tab")
 local built, refreshed = nil, 0

@@ -429,7 +429,24 @@ local function NewView(opts)
     -- Detail pane
     --------------------------------------------------------------------------------
 
-    local VALUE_LINES = 7
+    local VALUE_LINES = 9
+
+    --- The line under the name: big when it holds the profit, small for
+    --- the hint shown before a recipe is picked.
+    local function LeadSize(detail, size)
+        if detail.leadSize == size then return end
+        detail.leadSize = size
+        pcall(function()
+            detail.subtitle:SetFont(Theme.Font(), Theme.sizes[size] or 12, "")
+        end)
+    end
+
+    --- A color code from a Theme key, for words in two colors on one label.
+    local function Hex(key)
+        local r, g, b = Theme.Unpack(key)
+        if type(r) ~= "number" then return "ffffffff" end
+        return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+    end
     -- Room for every material a recipe takes (7 at most in the book),
     -- costliest first, so none is hidden (a player asked, 2026-11-25).
     local MATERIAL_LINES = 7
@@ -451,6 +468,16 @@ local function NewView(opts)
         line.value:SetWidth(116)
         line.value:SetWordWrap(false)
 
+        line:EnableMouse(true)
+        line:SetScript("OnEnter", function(self)
+            local hover = rawget(self, "hover")
+            if not hover then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(hover, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
         return line
     end
 
@@ -464,7 +491,7 @@ local function NewView(opts)
         detail.title:SetPoint("TOPRIGHT", -12, -12)
         detail.title:SetWordWrap(true)
 
-        detail.subtitle = Theme.CreateLabel(detail, "tiny", "muted")
+        detail.subtitle = Theme.CreateLabel(detail, "title", "text")
         detail.subtitle:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -4)
         detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
         detail.subtitle:SetWordWrap(true)
@@ -543,7 +570,8 @@ local function NewView(opts)
         return detail
     end
 
-    local function SetLine(line, label, value, colorKey)
+    local function SetLine(line, label, value, colorKey, hover)
+        line.hover = hover
         if not label then
             line:Hide()
             return
@@ -565,6 +593,8 @@ local function NewView(opts)
     local function ShowNothing(detail)
         detail.title:SetText(L["Recipes to learn"])
         detail.title:SetTextColor(Theme.Unpack("accent"))
+        LeadSize(detail, "tiny")
+        detail.subtitle:SetTextColor(Theme.Unpack("muted"))
         detail.subtitle:SetText(L["Pick a recipe to see what goes into it and where to learn it."])
         for _, line in ipairs(detail.values) do line:Hide() end
         for _, line in ipairs(detail.materials) do line:Hide() end
@@ -593,42 +623,47 @@ local function NewView(opts)
             state.waiting = true
         end
 
-        local parts = {}
-        if record.profession then
-            parts[#parts + 1] = record.skill and record.skill > 0
-                and ("%s %d"):format(record.profession, record.skill) or record.profession
+        -- Profit leads, big by the name, as on the Profit tab.
+        LeadSize(detail, "title")
+        detail.subtitle:SetTextColor(Theme.Unpack("text"))
+        if record.outputItemID and value.profit then
+            local word = value.backWay and value.backWay ~= "auction"
+                and BACK_WAY[value.backWay] or L["Profit"]
+            detail.subtitle:SetText(("%s%s  |c%s%s|r"):format(value.profit >= 0 and "+" or "",
+                Money(value.profit), Hex("muted"), word))
+        else
+            detail.subtitle:SetText("")
         end
-        local knownBy = ns.RecipeBook:KnownByText(record)
-        parts[#parts + 1] = knownBy and L.Format("known by %s", knownBy) or L["nobody on this account knows it"]
-        detail.subtitle:SetText(table.concat(parts, "  ·  "))
 
         detail.worthHeading:Show()
         local rows = {}
-        rows[#rows + 1] = { L["Cost to make"], value.cost and Money(value.cost)
+        if record.profession then
+            rows[#rows + 1] = { L["Skill:"], record.skill and record.skill > 0
+                and ("%s %d"):format(record.profession, record.skill) or record.profession }
+        end
+        local knownBy = ns.RecipeBook:KnownByText(record)
+        rows[#rows + 1] = { L["Known By:"], knownBy or L["nobody on this account knows it"], knownBy and "text" or "dim" }
+        rows[#rows + 1] = { L["Cost to Make:"], value.cost and Money(value.cost)
             or (value.costDetail and value.costDetail.onlyBound and ns.RecipeBook:CostText(value)) or L["not scanned"],
             value.cost and "text" or "dim", main = true }
         if record.outputItemID then
-            rows[#rows + 1] = { L["Sells for, after the cut"],
+            rows[#rows + 1] = { L["Sells For:"],
                 returns.auction and Money(returns.auction) or L["not scanned"], returns.auction and "text" or "dim",
-                main = true }
-            if returns.disenchant then rows[#rows + 1] = { L["Disenchants for"], Money(returns.disenchant) } end
-            if returns.vendor then rows[#rows + 1] = { L["Vendors for"], Money(returns.vendor) } end
-            if value.profit then
-                rows[#rows + 1] = { value.backWay and value.backWay ~= "auction"
-                        and (BACK_WAY[value.backWay] or L["Profit"]) or L["Profit"],
-                    Money(value.profit), value.profit >= 0 and "profit" or "loss", main = true }
-            end
+                main = true, hover = L["After the auction house cut"] }
+            if returns.disenchant then rows[#rows + 1] = { L["Disenchants For:"], Money(returns.disenchant) } end
+            if returns.vendor then rows[#rows + 1] = { L["Vendors For:"], Money(returns.vendor) } end
         else
-            rows[#rows + 1] = { L["Makes"], L["no item to sell"], "dim" }
+            rows[#rows + 1] = { L["Makes:"], L["no item to sell"], "dim" }
         end
         if value.price then
-            rows[#rows + 1] = { PRICE_HOW[value.priceHow] or L["Recipe"], Money(value.price), main = true }
+            rows[#rows + 1] = { L["Recipe:"], Money(value.price), main = true,
+                hover = PRICE_HOW[value.priceHow] }
         end
         if value.payback then
-            rows[#rows + 1] = { L["Pays for itself after"], value.payback == 1 and L["1 craft"]
+            rows[#rows + 1] = { L["Pays for Itself After:"], value.payback == 1 and L["1 craft"]
                 or L.Format("%d crafts", value.payback), "profit" }
         elseif value.profit and value.profit <= 0 then
-            rows[#rows + 1] = { L["Pays for itself"], L["not at today's prices"], "warn" }
+            rows[#rows + 1] = { L["Pays for Itself:"], L["not at today's prices"], "warn" }
         end
         local hasGraph = type(rawget(detail, "graph")) == "table" and entry.outputItemID ~= nil
         local showGraph = hasGraph and ns.Config:Get("recipeShowsGraph") == true
@@ -642,7 +677,7 @@ local function NewView(opts)
         end
         for index, line in ipairs(detail.values) do
             local row = rows[index]
-            SetLine(line, row and row[1], row and row[2], row and row[3])
+            SetLine(line, row and row[1], row and row[2], row and row[3], row and row.hover)
         end
 
         detail.materialsHeading:Show()
@@ -802,11 +837,12 @@ local function NewView(opts)
                 local profession = level.profession
                 if (profession.maxSkillLevel or 0) > 0
                     and (state.profession == ALL or state.profession == level.book) then
-                    parts[#parts + 1] = ("%s  %d / %d"):format(tostring(profession.name):upper(),
+                    parts[#parts + 1] = ("%s |c%s%d / %d|r"):format(
+                        L.Format("%s:", tostring(profession.name)), Hex("text"),
                         profession.skillLevel or 0, profession.maxSkillLevel)
                 end
             end
-            widgets.skill:SetText(table.concat(parts, "   ·   "))
+            widgets.skill:SetText(table.concat(parts, "    "))
         end
 
         local rows = ListKept(state, opts, levels, spread, instance.Refresh)
@@ -879,8 +915,8 @@ local function NewView(opts)
             if entry.profit and entry.profit > 0 then paying = paying + 1 end
         end
         widgets.summary:SetText(#rows == 1
-            and L.Format("%d recipe  ·  %d make a profit at today's prices", #rows, paying)
-            or L.Format("%d recipes  ·  %d make a profit at today's prices", #rows, paying))
+            and L.Format("%d recipe. %d make a profit.", #rows, paying)
+            or L.Format("%d recipes. %d make a profit.", #rows, paying))
 
         local selected
         if state.selected then
@@ -1202,6 +1238,15 @@ local function NewView(opts)
         local summary = Theme.CreateLabel(view, "tiny", "dim")
         summary:SetPoint("BOTTOMLEFT", 8, 8)
         widgets.summary = summary
+        local summaryHover = CreateFrame("Frame", nil, view)
+        summaryHover:SetAllPoints(summary)
+        summaryHover:EnableMouse(true)
+        summaryHover:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(L["At today's prices."], 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        summaryHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         local detail = BuildDetail(view)
         detail:SetPoint("TOPRIGHT", view, "TOPRIGHT", -8, -8)

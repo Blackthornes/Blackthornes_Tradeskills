@@ -483,18 +483,8 @@ local function ShowHeadingRow(row, heading, empty)
             row.learnFrom:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         end
     end
-    -- On a narrow list the note would wrap past the line: it steps aside
-    -- and the filters keep their room.
-    local noteFits = true
-    if heading then
-        pcall(function()
-            local room = row:GetWidth() - row.heading:GetStringWidth() - row.haveSkill:GetWidth()
-                - row.learnFromLabel:GetStringWidth() - row.learnFrom:GetWidth() - 60
-                - (boxShown and row.firstBox:GetWidth() + 12 or 0)
-            noteFits = room >= 220
-        end)
-    end
-    row.headingNote:SetShown(heading and noteFits)
+    -- The note sits on the heading's hover (2026-12-04).
+    row.headingNote:Hide()
     for _, part in ipairs({ row.haveSkill, row.learnFrom, row.learnFromLabel }) do
         if part then part:SetShown(heading) end
     end
@@ -902,11 +892,11 @@ local function BuildDetail(parent)
     local summary = CreateFrame("Frame", nil, detail)
     summary:SetPoint("BOTTOMLEFT", 12, 72)
     summary:SetPoint("BOTTOMRIGHT", -12, 72)
-    summary:SetHeight(6 * 16)
+    summary:SetHeight(7 * 16)
     detail.summary = summary
 
     local function SummaryRow(index, labelText)
-        local label = Theme.CreateLabel(summary, "small", "muted")
+        local label = Theme.CreateLabel(summary, "small", "accent")
         label:SetPoint("TOPLEFT", 0, -(index - 1) * 16)
         label:SetText(labelText)
 
@@ -926,14 +916,58 @@ local function BuildDetail(parent)
         return value, label
     end
 
-    detail.costValue = SummaryRow(1, L["Materials for one"])
+    -- Real Cost leads, big under the title (2026-12-04); the tier and the
+    -- For You line are rows, and a warning is a row's value in amber with
+    -- its sentence on the hover.
+    detail.skillValue, detail.skillLabel = SummaryRow(1, L["Skill Up:"])
+    detail.forYouValue, detail.forYouLabel = SummaryRow(2, L["For You:"])
+    detail.costValue = SummaryRow(3, L["Materials for One:"])
+    local disenchantValue, disenchantLabel = SummaryRow(6, L["Disenchant:"])
     detail.wayValues = {
-        vendor = SummaryRow(2, L["Vendor pays"]),
-        auction = SummaryRow(3, L["Auction, after cut"]),
-        disenchant = SummaryRow(4, L["Disenchant, likely"]),
+        vendor = SummaryRow(4, L["Vendor Pays:"]),
+        auction = SummaryRow(5, L["Auction After Cut:"]),
+        disenchant = disenchantValue,
     }
-    detail.realValue, detail.realLabel = SummaryRow(5, L["Real cost"])
-    detail.makeValue = SummaryRow(6, L["You can make now"])
+    detail.makeValue, detail.makeLabel = SummaryRow(7, L["Can Make:"])
+    -- Kept for the hover on the lead line; no row of its own.
+    detail.realValue = Theme.CreateLabel(summary, "small", "text")
+    detail.realValue:Hide()
+    detail.realLabel = Theme.CreateLabel(summary, "small", "muted")
+    detail.realLabel:Hide()
+
+    -- Hovers: the tier's warning, Can Make's warning, "likely" on
+    -- Disenchant, and what it pays back on the lead line.
+    local function Hover(label, value, text)
+        local frame = CreateFrame("Frame", nil, summary)
+        frame:SetPoint("TOPLEFT", label, "TOPLEFT", 0, 2)
+        frame:SetPoint("BOTTOMRIGHT", value, "BOTTOMRIGHT", 0, -2)
+        frame:EnableMouse(true)
+        frame:SetScript("OnEnter", function(self)
+            local tip = text()
+            if not tip or tip == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return frame
+    end
+    Hover(detail.skillLabel, detail.skillValue, function() return detail.skillNote end)
+    Hover(detail.makeLabel, detail.makeValue, function() return detail.makeNote end)
+    Hover(disenchantLabel, detail.wayValues.disenchant, function()
+        return (L["likely"]:gsub("^%l", string.upper))
+    end)
+    local leadHover = CreateFrame("Frame", nil, detail)
+    leadHover:SetPoint("TOPLEFT", detail.subtitle, "TOPLEFT", 0, 2)
+    leadHover:SetPoint("BOTTOMRIGHT", detail.subtitle, "BOTTOMRIGHT", 0, -2)
+    leadHover:EnableMouse(true)
+    leadHover:SetScript("OnEnter", function(self)
+        if not detail.leadNote then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.leadNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    leadHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- What the Craft button will do, or why it cannot. A craft's progress bar
     -- takes this line's place while it casts. Wrapped, growing upwards into
@@ -1097,6 +1131,22 @@ local function BuildDetail(parent)
     return detail
 end
 
+--- Words in the muted grey, inline.
+local function Muted(text)
+    local r, g, b = Theme.Unpack("muted")
+    if type(r) ~= "number" then return text end
+    return ("|cff%02x%02x%02x%s|r"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5, text)
+end
+
+--- The line under the title: big for the lead (Real Cost), small for a
+--- recipe to learn.
+local function SetLead(detail, big)
+    if detail.leadBig == big then return end
+    detail.leadBig = big
+    local size = big and "title" or "small"
+    pcall(detail.subtitle.SetFont, detail.subtitle, Theme.Font(), Theme.sizes[size] or 12, "")
+end
+
 --- The detail pane for a recipe to learn.
 local function UpdateLearnDetail(detail, entry)
     detail.title:SetText(entry.name or L.Format("recipe %s", entry.recipeID))
@@ -1107,12 +1157,15 @@ local function UpdateLearnDetail(detail, entry)
         Theme.SetSpellIcon(detail.icon, entry.recipeID, ns.Upgrades and ns.Upgrades:EnchantFor(entry.recipeID) ~= nil)
     end
 
+    -- "Learn At: 250", or "Skill Up: Orange at 245" (2026-12-04).
+    SetLead(detail, false)
+    detail.leadNote = nil
     if entry.locked then
-        detail.subtitle:SetText(L.Format("You can learn this at %d", entry.needs or 0))
+        detail.subtitle:SetText(L.Format("Learn At: %d", entry.needs or 0))
         detail.subtitle:SetTextColor(Theme.Unpack("warn"))
     else
         local tier = entry.tier ~= "unknown" and ns.SkillUp:GetTierLabel(entry.tier) or L["skill up not known"]
-        detail.subtitle:SetText(L.Format("You can learn this · %s at %d", tier, entry.skill or 0))
+        detail.subtitle:SetText(L.Format("Skill Up: %s at %d", tier, entry.skill or 0))
         detail.subtitle:SetTextColor(TierColor(entry.tier))
     end
     detail.note:SetText("")
@@ -1208,20 +1261,33 @@ local function UpdateDetail(entry)
         Theme.SetSpellIcon(detail.icon, entry.recipeID, ns.Upgrades and ns.Upgrades:EnchantFor(entry.recipeID) ~= nil)
     end
 
+    -- Skill Up: the tier, amber with its sentence on the hover when it is
+    -- old or not read yet.
     local r, g, b = TierColor(entry.tier)
+    local stale = StaleNote(entry.skillUp)
     if entry.tier == "unknown" then
-        detail.subtitle:SetText(L["Skill up chance not read yet. Open the profession window to read it."])
+        detail.skillValue:SetText(L["skill up not known"])
+        detail.skillValue:SetTextColor(Theme.Unpack("warn"))
+        detail.skillNote = L["Skill up chance not read yet. Open the profession window to read it."]
     else
         local text = ns.SkillUp:GetTierLabel(entry.tier)
-        detail.subtitle:SetText(text:sub(1, 1):upper() .. text:sub(2))
+        detail.skillValue:SetText(text:sub(1, 1):upper() .. text:sub(2))
+        if stale then
+            detail.skillValue:SetTextColor(Theme.Unpack("warn"))
+        else
+            detail.skillValue:SetTextColor(r, g, b)
+        end
+        detail.skillNote = stale
     end
-    detail.subtitle:SetTextColor(r, g, b)
 
-    local stale = StaleNote(entry.skillUp)
     local short = ns.LevelUp:ShortNote(entry)
-    local forYou = not (stale or short) and ns.Upgrades and ns.Upgrades:EnchantText(entry.recipeID)
-    detail.note:SetText(stale and short and (stale .. "\n" .. short) or stale or short or forYou or "")
-    detail.note:SetTextColor(Theme.Unpack(forYou and "profit" or (short and not stale) and "loss" or "warn"))
+    detail.makeNote = short
+    local forYou = ns.Upgrades and ns.Upgrades:EnchantText(entry.recipeID)
+    detail.forYouLabel:SetShown(forYou and true or false)
+    detail.forYouValue:SetShown(forYou and true or false)
+    detail.forYouValue:SetText(forYou or "")
+    detail.forYouValue:SetTextColor(Theme.Unpack("profit"))
+    detail.note:SetText("")
 
     local anchor = detail.reagentHeading
     local reagents = (entry.costDetail and entry.costDetail.reagents) or {}
@@ -1316,9 +1382,19 @@ local function UpdateDetail(entry)
         detail.realValue:SetTextColor(Theme.Unpack(real and "text" or "dim"))
     end
 
+    -- The lead: Real Cost big, or what it pays back in green.
+    SetLead(detail, true)
+    local pays = entry.realCost and entry.realCost < 0
+    local real = pays and -entry.realCost or entry.realCost or entry.cost
+    detail.subtitle:SetText((real and Util.FormatMoney(real, { short = true }) or "--")
+        .. "  " .. Muted(pays and L["Pays You Back"] or L["Real Cost"]))
+    detail.subtitle:SetTextColor(Theme.Unpack(pays and "profit" or real and "text" or "dim"))
+    local back = entry.backWay and returns[entry.backWay]
+    detail.leadNote = back and L.Format("Pays you back %s.", Util.FormatMoney(back)) or nil
+
     local craftable = entry.craftableNow or 0
     detail.makeValue:SetText(tostring(craftable))
-    detail.makeValue:SetTextColor(Theme.Unpack(craftable > 0 and "profit" or "loss"))
+    detail.makeValue:SetTextColor(Theme.Unpack(short and "warn" or craftable > 0 and "profit" or "loss"))
 
     -- Only when a different recipe is picked. The list refreshes on every
     -- bag change, and a number the player typed must survive that.
@@ -1846,7 +1922,16 @@ local function Build(container)
         createRow = CreateRow,
         updateRow = UpdateRow,
 
-        onEnter = function(row, entry) ShowRowTooltip(row, entry) end,
+        onEnter = function(row, entry)
+            if entry.heading then
+                GameTooltip:SetOwner(row, "ANCHOR_TOP")
+                GameTooltip:SetText((L["recipes you don't know yet that raise your skill now, cheapest way up first"]
+                    :gsub("^%l", string.upper)), 1, 1, 1, 1, true)
+                GameTooltip:Show()
+                return
+            end
+            ShowRowTooltip(row, entry)
+        end,
         onLeave = function() GameTooltip:Hide() end,
         clickHint = function(entry)
             return not (entry.heading or entry.learnEmpty) and L["Right-click for more."] or nil
