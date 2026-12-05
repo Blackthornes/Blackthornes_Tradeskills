@@ -14,6 +14,8 @@
 --      first, then the higher skill; short when the skill is low.
 --   8. RecipeFor: nobody on the account knows it, the one playing can't
 --      learn it now, the alt doesn't already hold it.
+--   9. LearnerFor: the one playing with the profession, at any skill, then
+--      an alt that can learn it.
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
@@ -218,6 +220,29 @@ do
   records[ME].professions = { prof("Mining", 186, 120) }
   ns.LearnNext = nil
 end
+
+-- 9. LearnerFor (2026-12-05: a 225 tailor was told to sell a 250 Tailoring
+-- recipe). The one playing with the profession comes first, whatever its
+-- skill; else the alt that can learn it; known by all: nil.
+records[ME].professions = { prof("Tailoring", 197, 100) }
+local who = Butler:LearnerFor(BAG)
+check("the one playing at 100 keeps a 115 recipe", who and who.me, true)
+check("not yet", who and who.now, false)
+check("names the skill it needs", who and who.skill, 115)
+check("and its profession", who and who.profession, "Tailoring")
+records[ME].professions = { prof("Tailoring", 197, 120) }
+check("at 120 it can learn it now", (Butler:LearnerFor(BAG) or {}).now, true)
+knownBy[200] = { ME }
+local alt = Butler:LearnerFor(BAG)
+check("the one playing knows it: an alt that can", alt and alt.to, "Torvek Stonebrew")
+check("not me", alt and alt.me, nil)
+knownBy[200] = nil
+records[ME].professions = { prof("Mining", 186, 120) }
+records[TORV].recipes[200], records[MIRA].recipes[200] = {}, {}
+check("everyone with the profession knows it: nil", Butler:LearnerFor(BAG), nil)
+records[TORV].recipes[200], records[MIRA].recipes[200] = nil, nil
+check("not a recipe: nil", Butler:LearnerFor(LINEN), nil)
+check("no item: nil", Butler:LearnerFor(nil), nil)
 
 -- Smooth play: with timers, the first answer is nil and comes a few
 -- recipes a frame; Butler is told once a new one is in.

@@ -747,6 +747,12 @@ read two calls here (`Logic/Butler.lua`, worked out in
   account knows, that the one playing can't learn now, and that the alt
   doesn't already hold; the alt is `AltLevelUp:CanLearn`'s first (can
   learn now first, then higher skill).
+- `Butler:LearnerFor(itemID, leaveOut)` for Butler's "Recipes You Can
+  Learn:" (always on, 2026-12-05: a 225 tailor was told to sell a 250
+  Tailoring recipe): `{ me = true, ... }` when the one playing has the
+  profession and doesn't know it (`AltLevelUp:PlayingCouldLearn`, any
+  skill, right specialty), else `{ to, ... }` for `CanLearn`'s first alt
+  that holds no copy; both with profession, skill, has, now. Butler keeps it.
 - The recipe tooltip's "Can Learn:" line (`RecipeBook:CanLearnText`):
   "%s (%s %d)" or "%s at %s %d (has %d)", with the recipe lines.
 - The Sell list holds the alt's count (`SisterKeeps.AltHold`) while

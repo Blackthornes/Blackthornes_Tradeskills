@@ -299,6 +299,16 @@
 -- that no alt already holds; the alt is AltLevelUp:CanLearn's first.
 -- Both only for characters the one playing can mail, never itself.
 --
+-- Butler's "Recipes You Can Learn:" (always on; a 225 tailor was told to
+-- sell a 250 Tailoring recipe, the owner said fix it, 2026-12-05) asks:
+--
+--   _G.BlackthornesTS.Butler:LearnerFor(itemID, leaveOut) -- a table, or nil; reads only
+--
+-- { me = true } when the one playing has the profession and doesn't know
+-- it, else { to (full name) } for the first alt AltLevelUp:CanLearn names
+-- that holds no copy; each with profession, skill (what it needs), has and
+-- now (true when the skill is already high enough). Butler keeps it.
+--
 -- Butler's "Craft When It Pays More" (2026-10-19, a player asked, the
 -- owner said build it, off unless ticked in Butler) asks, only while that
 -- is on, whether a bag item is worth more made into something:
@@ -2711,6 +2721,39 @@ function Butler:AltLevelUp(leaveOut)
         end
     end
     return copy
+end
+
+--- Who of the player's characters can learn a recipe item, now or once
+--- their skill is high enough, so Butler keeps it (2026-12-05): { me =
+--- true } for the one playing, else { to } for the first alt from
+--- AltLevelUp:CanLearn that doesn't already hold a copy; with profession
+--- (the client's name), skill (what the recipe needs), has (their skill)
+--- and now. nil for anything else. Never raises, writes nothing.
+function Butler:LearnerFor(itemID, leaveOut)
+    itemID = tonumber(itemID)
+    leaveOut = type(leaveOut) == "table" and leaveOut or nil
+    if not itemID then return nil end
+    local ok, answer = pcall(function()
+        local book, alts = ns.RecipeBook, ns.AltLevelUp
+        if not (book and alts) then return nil end
+        local record = book:ForItem(itemID)
+        if not record then return nil end
+        local need = tonumber(record.skill) or 0
+        local mine = alts.PlayingCouldLearn and alts:PlayingCouldLearn(record)
+        if mine then
+            return { me = true, profession = mine.profession, skill = need, has = mine.skill, now = mine.now }
+        end
+        for _, alt in ipairs(alts:CanLearn(record, leaveOut)) do
+            local holder = { key = alt.key, record = ns.db.characters[alt.key] }
+            if holder.record and alts.Has(holder, itemID) == 0 then
+                return { to = alt.name, profession = alt.profession, skill = need,
+                    has = alt.skill, now = not alt.short }
+            end
+        end
+        return nil
+    end)
+    if ok and type(answer) == "table" then return answer end
+    return nil
 end
 
 --- The alt to mail a recipe item to: { to, profession, skill, has, now },
