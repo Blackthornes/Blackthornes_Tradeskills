@@ -803,9 +803,15 @@ local function CreateRow(row)
     row.icon = Theme.CreateItemIcon(row, 13)
     row.icon:SetPoint("TOPLEFT", 8 + MARK_GUTTER, -3)
 
+    -- What one makes leads, right of the name (2026-12-04). Where it sells
+    -- is on the hover.
+    row.profit = Theme.CreateLabel(row, "small", "text", "RIGHT")
+    row.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+    row.profit:SetWordWrap(false)
+
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("TOPLEFT", 8 + MARK_GUTTER + 17, -4)
-    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+    row.name:SetPoint("TOPRIGHT", row.profit, "TOPLEFT", -4, 0)
 
     -- Full width: nothing stands to the right of this line any more, and it
     -- is the one that carries the numbers.
@@ -919,7 +925,7 @@ local function UpdateRow(row, line)
     -- is something of this queued.
     local canCraftRow = line.queued > 0
     row.craft:SetShown(canCraftRow)
-    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT",
+    row.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT",
         -(TEXT_INSET + (canCraftRow and CRAFT_INSET or 0)), -4)
 
     if canCraftRow then
@@ -960,30 +966,23 @@ local function UpdateRow(row, line)
     -- more than anything else on the row does.
     local stockText, saysQueued = StockText(line)
 
-    -- What it is worth, and whether you can make one right now: the two things
-    -- that decide whether this recipe is the one you want.
-    local function Detail(coins, withQueued)
+    -- What it is worth leads on the name line; the line under it reads as a
+    -- short sentence (2026-12-04): "Can make 4, have 2, 3 listed, queued 2".
+    local function Profit(coins)
+        if not line.priceable then return "" end
+        local amount = Util.FormatMoney(line.profit, { noColor = true, short = true, parts = coins })
+        local color = line.profit > 0 and "profit" or line.profit < 0 and "loss" or "muted"
+        return "|c" .. (ns.COLORS and ns.COLORS[color] or "ffffffff") .. amount .. "|r"
+    end
+    row.profit:SetText(Profit(nil))
+    if TooWide(row.name) and line.priceable then row.profit:SetText(Profit(2)) end
+
+    local function Detail(withQueued)
         local parts = {}
 
-        if line.priceable then
-            local amount = Util.FormatMoney(line.profit, { noColor = true, short = true, parts = coins })
-            -- A craft that makes money shows its amount in green, so it
-            -- reads at once. The rest of the line keeps its colour.
-            if line.profit > 0 and ns.COLORS and ns.COLORS.profit then
-                amount = "|c" .. ns.COLORS.profit .. amount .. "|r"
-            end
-            -- Which way it is for, in the VIA column's words.
-            local via = line.via and ns.Profit.WAY_LABELS and ns.Profit.WAY_LABELS[line.via]
-            if via then
-                parts[#parts + 1] = L.Format("%s each (%s)", amount, via)
-            else
-                parts[#parts + 1] = L.Format("%s each", amount)
-            end
-        elseif line.soulbound then
+        if not line.priceable then
             -- The whole reason is in the tooltip; the row has room for one word.
-            parts[#parts + 1] = L["soulbound"]
-        else
-            parts[#parts + 1] = line.reason or L["no price data"]
+            parts[#parts + 1] = line.soulbound and L["soulbound"] or (line.reason or L["no price data"])
         end
 
         parts[#parts + 1] = line.craftable > 0
@@ -998,12 +997,12 @@ local function UpdateRow(row, line)
             parts[#parts + 1] = L.Format("queued %d", line.queued)
         end
 
-        return table.concat(parts, " · ")
+        return (table.concat(parts, ", "):gsub("^%l", string.upper))
     end
 
     -- When the whole line runs past the row, the queued count goes first
-    -- (the box beside the name shows it), then coins off the amount.
-    SetFirstThatFits(row.detail, { Detail(nil, true), Detail(nil, false), Detail(2, false), Detail(1, false) })
+    -- (the box beside the name shows it).
+    SetFirstThatFits(row.detail, { Detail(true), Detail(false) })
 
     local limitApplies = line.atPostLimit and not CraftPanel:IgnoringLimit()
 
@@ -2429,14 +2428,14 @@ function CraftPanel:UpdateSummary()
     if craftTime and craftTime.seconds then
         local about = ns.CraftTime.Format(craftTime.seconds)
         for _, coins in ipairs({ 3, 2, 1 }) do
-            texts[#texts + 1] = L.Format("%d queued · about %s · profit |c%s%s|r%s", totals.crafts,
+            texts[#texts + 1] = L.Format("%d queued, about %s. Profit: |c%s%s|r%s", totals.crafts,
                 about, colour,
                 Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
                 marker)
         end
     end
     for _, coins in ipairs({ 3, 2, 1 }) do
-        texts[#texts + 1] = L.Format("%d queued · profit |c%s%s|r%s", totals.crafts, colour,
+        texts[#texts + 1] = L.Format("%d queued. Profit: |c%s%s|r%s", totals.crafts, colour,
             Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
             marker)
     end
@@ -2552,15 +2551,15 @@ local function UpdateQueuedRow(row, entry)
     local texts = {}
     if entry.isDependency then
         local parents = ns.Queue:GetDependencyParents(entry)
-        status = L.Format("for %s · %s",
-            #parents > 0 and table.concat(parents, ", ") or L["another craft"], status)
+        status = Util.Sentences(L.Format("for %s",
+            #parents > 0 and table.concat(parents, ", ") or L["another craft"]), status)
     end
 
     -- Kept after buying turned cheaper (Queue:RebuildDependencies): said
     -- first, in amber, with a Buy button to take it off.
     local kept = entry.isDependency and entry.buyCheaper == true
     if kept then
-        status = L.Format("buying is cheaper now · %s", status)
+        status = Util.Sentences(L["buying is cheaper now"], status)
         colour = "warn"
         local name = (recipe and recipe.name) or L["this"]
         local buy, make = ns.Queue:GetBuyOrMake(entry)
@@ -2577,8 +2576,9 @@ local function UpdateQueuedRow(row, entry)
     -- Who it is for, when another of your characters is waiting on it, or
     -- who makes it, when it is not this one: the longest that fits.
     local who = ns.Queue.DescribeWho and ns.Queue:DescribeWho(entry) or {}
-    for _, text in ipairs(who) do texts[#texts + 1] = text .. " · " .. status end
-    texts[#texts + 1] = status
+    -- Short sentences (2026-12-04): "You make this for Ann. Ready to craft."
+    for _, text in ipairs(who) do texts[#texts + 1] = Util.Sentences(text, status) end
+    texts[#texts + 1] = Util.Sentences(status)
     Theme.FitText(row.detail, texts)
     row.detail:SetTextColor(Theme.Unpack(colour))
 
@@ -2882,8 +2882,9 @@ function CraftPanel:BuildQueued()
     heading:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -8)
     self.shoppingHeading = heading
 
-    local columns = Theme.CreateLabel(frame, "tiny", "muted", "RIGHT")
-    columns:SetText(L["have / need"])
+    -- A column heading, caps in the game's yellow like Rankings (2026-12-04).
+    local columns = Theme.CreateLabel(frame, "tiny", "heading", "RIGHT")
+    columns:SetText(L["HAVE / NEED"])
     columns:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -8)
     heading.rule:SetPoint("RIGHT", columns, "LEFT", -6, 0)
     self.shoppingColumns = columns
