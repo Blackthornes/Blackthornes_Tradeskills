@@ -361,3 +361,12 @@ Check: Every skill line a recipe can carry has a name in
 Why: Recipes read in Forever's Cooking window carry 2939, which the table
   left out, so Cooking never showed under Keep in Stock by Profession
   (a player's report, 2026-12-05). Every test used 185.
+
+## Running a game window's own click handler
+Lines: MailFrameTab_OnClick|_OnClick\(|:Click\(\)|\.Click,
+Check: Our code never runs a game window's tab or button handler when that
+  window already shows what we want, and never in controller mode: those
+  handlers hand the controller's focus over, and from our code that focus
+  carries our name. `tools/test_mailgamepad.lua` holds the Send Mail tab to it.
+Why: Filling a mail clicked the Send Mail tab for the player; with a
+  controller, jump and interact stopped once the mailbox closed (2026-12-05).
