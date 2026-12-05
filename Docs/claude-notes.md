@@ -5147,6 +5147,15 @@ Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
 when the newer one went. One that never showed yet (another arrow already
 up at login) still waits, hidden.
 
+Put away on arrival (the owner, 2026-12-05: "Arrows in our addon should
+stay for a moment and put themselves away once the location is reached by
+default"). `ArrowUI:PutAwayOnArrival` (UI/WayArrow.lua) times how long the
+pill has said "You're there" at the same place (`ArrowUI.ARRIVED_HOLD`, 3
+seconds; a gap of over a second between draws starts the count again),
+then calls `WayArrow:Arrived()`, which is `Clear()`, as the close gem does,
+map marker too. It works with TomTom's arrow too. No setting and no chat
+line. Tested in `tools/test_wayarrow_away.lua`.
+
 ## Bought and Broken (2026-11-30)
 
 The owner asked to see what he spent buying to disenchant against what it
