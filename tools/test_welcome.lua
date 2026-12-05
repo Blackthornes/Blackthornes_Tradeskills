@@ -112,7 +112,7 @@ print("\nthe first open shows it, every profession ticked")
 check("shown", WelcomeUI:MaybeShow(), true)
 check("the frame is up", WelcomeUI.frame:IsShown(), true)
 check("one box a profession", #boxes, 2)
-check("each with its skill", boxes[1].label, "Blacksmithing  62")
+check("each with its skill", boxes[1].label, "Blacksmithing: 62")
 check("all ticked the first time", boxes[1]:GetChecked() and boxes[2]:GetChecked(), true)
 local found = false
 for _, label in ipairs(labels) do
