@@ -71,6 +71,7 @@ Logic\UsedIn.lua
 Logic\Waypoints.lua
 Logic\Travel.lua
 Logic\TomTom.lua
+Logic\Polestar.lua
 Logic\WayArrow.lua
 Logic\VendorPins.lua
 Logic\LearnNext.lua

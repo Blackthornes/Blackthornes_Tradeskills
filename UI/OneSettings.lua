@@ -47,12 +47,16 @@
 -- UI/SharedChoices.lua as before; the rest are each addon's own write, in
 -- turn. No saved key changes name, and nothing changes until the player
 -- picks something.
+--
+-- FILE_VERSION 4 (2026-12-05): "Use TomTom:" became "Arrow:", a pick of
+-- Blackthornes and whichever of TomTom and Polestar are installed (hidden
+-- when neither is), saved as `arrowBy` (Logic/Polestar.lua).
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 3
+local FILE_VERSION = 4
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -636,7 +640,6 @@ local function BuildPanels(kit)
 end
 
 local ARROW_ROWS = {
-    { "useTomTom", L["Use TomTom:"], L["Uses TomTom's arrow instead."] },
     { "arrowRoute", L["Lead Me There:"], L["Step by step, across zones and the sea."] },
     { "arrowTeleports", L["Use Teleports:"] },
     { "arrowDanger", L["Walk Around Danger:"] },
@@ -644,9 +647,48 @@ local ARROW_ROWS = {
     { "arrowCorpse", L["Lead Me to My Body:"] },
 }
 
+local function TomTomThere()
+    local tomtom = rawget(_G, "TomTom")
+    return type(tomtom) == "table" and type(tomtom.AddWaypoint) == "function"
+end
+
+local function PolestarThere()
+    local link = rawget(ns, "Polestar")
+    if not (type(link) == "table" and type(link.Installed) == "function") then return false end
+    local ok, there = pcall(link.Installed)
+    return ok and there == true
+end
+
+--- Blackthornes and whichever other arrows are installed, or nil when
+--- there is nothing to pick.
+local function ArrowChoices()
+    local tomtom, polestar = TomTomThere(), PolestarThere()
+    if not (tomtom or polestar) then return nil end
+    local choices = { { text = L["Blackthornes"], value = "ours" } }
+    if tomtom then choices[#choices + 1] = { text = "TomTom", value = "tomtom" } end
+    if polestar then choices[#choices + 1] = { text = "Polestar", value = "polestar" } end
+    return choices
+end
+
+--- The arrow in use: the pick when it is installed, else the old rule
+--- (TomTom unless "Use TomTom" was unticked).
+local function ArrowBy()
+    local by = OneSettings.Read("arrowBy")
+    if by == "ours" then return "ours" end
+    if by == "polestar" and PolestarThere() then return "polestar" end
+    if by == "tomtom" then return TomTomThere() and "tomtom" or "ours" end
+    if OneSettings.Read("useTomTom", true) ~= false and TomTomThere() then return "tomtom" end
+    return "ours"
+end
+
 --- The rows every arrow follows.
 local function BuildArrows(kit)
     kit:Section(L["Every Arrow"])
+    local choices = ArrowChoices()
+    if choices then
+        kit:Pick(L["Arrow:"], nil, choices, ArrowBy,
+            function(value) OneSettings.WriteAll("arrowBy", value) end)
+    end
     for _, spec in ipairs(ARROW_ROWS) do
         local choice = spec[1]
         kit:Switch(spec[2], spec[3],

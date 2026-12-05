@@ -325,7 +325,7 @@ function WayArrow:State(clock)
 
     -- A place in another zone or on the other continent: the way there,
     -- step by step, the arrow on the next stop (Logic/Travel.lua).
-    local trip = ns.Travel and ns.Travel:Use(target, here, clock)
+    local trip = ns.Travel and not (ns.Polestar and ns.Polestar.Wants(target)) and ns.Travel:Use(target, here, clock)
     if trip then return self:TripState(state, trip, here) end
 
     local north, west = WayArrow.Offset(here, target.map, target.mx, target.my, target)
@@ -413,6 +413,7 @@ function WayArrow:Check()
     ns.PrintRaw(("  world position: %s"):format(YesNo(here and here.continent)))
     ns.PrintRaw(("  in an instance: %s"):format(WayArrow.Inside() and "yes, so the arrow hides" or "no"))
     if ns.TomTom then ns.PrintRaw(ns.TomTom.CheckLine()) end
+    if ns.Polestar then ns.PrintRaw(ns.Polestar.CheckLine()) end
     if ns.Travel and ns.Travel.CorpseCheck then ns.PrintRaw(ns.Travel.CorpseCheck(self:Here())) end
     if ns.Travel and ns.Travel.RideCheck then ns.PrintRaw(ns.Travel:RideCheck()) end
     if ns.Travel then
