@@ -241,7 +241,7 @@ local function CreateRow(row)
     -- The list whose rules it follows (Logic/ListRules.lua), or "Own price"
     -- when its own price on the Prices tab wins, at the end of the name line.
     if ns.ListRulesUI then
-        row.chip = ns.ListRulesUI.CreateChip(row)
+        row.chip = ns.ListRulesUI.CreateChip(row, { plain = true })
         row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
     end
 
@@ -600,12 +600,30 @@ end
 
 local OUTLOOK_LINE = 11
 
+--- The trend as a small arrow and its percent ("▲ 12%"), for the end of
+--- the price line; nil when steady or not known. The words are on the hover.
+function PostPanel.TrendShort(itemID)
+    local daily = ns.DailyPrices
+    if not (daily and daily.Outlook and itemID) then return nil end
+    local trend = daily:Outlook(itemID)
+    if type(trend) ~= "number" then return nil end
+    local steady = daily.STEADY or 0.10
+    if math.abs(trend) < steady then return nil end
+    local up = trend > 0
+    local key = up and "profit" or "warn"
+    local tip = ns.ItemTooltip
+    local mark = tip and tip.TrendMark and tip.TrendMark(up, key) or ""
+    return ("|c%s%s%d%%|r"):format(ns.COLORS[key], mark, math.floor(math.abs(trend) * 100 + 0.5))
+end
+
 --- Put the outlook line under the price line (and under a tall note), and
 --- grow the row to hold it. `need` as for PlaceDetail.
 local function LayOutlook(row, line, need)
     local label = rawget(row, "outlook")
     if not label then return end
-    local text = PostPanel.OutlookText(line.itemID)
+    -- The words now sit on the row's hover; the arrow and percent end the
+    -- price line (PostPanel.TrendShort).
+    local text = nil
     if not text then
         label:Hide()
         return
@@ -759,30 +777,24 @@ function UpdateRow(row, line)
 
     -- Beside the price, so selling and disenchanting read against each
     -- other: green when disenchanting one is worth more than listing it.
+    -- When disenchanting wins, a green "Disenchant: 92s" takes the total's
+    -- place; otherwise the disenchant value and the deposit are on the hover.
     local disenchant, beats = DisenchantFor(line)
     local de = ""
-    if disenchant then
-        de = "   " .. L.Format("DE %s", Util.FormatMoney(disenchant, { noColor = true, short = true }))
-        if beats then de = ("|c%s%s|r"):format(ns.COLORS.profit, de) end
+    if disenchant and beats then
+        de = "   " .. ("|c%s%s|r"):format(ns.COLORS.profit,
+            L.Format("Disenchant: %s", Util.FormatMoney(disenchant, { noColor = true, short = true })))
     end
-
-    -- The deposit the listing pays (Amenitra's ask, 2026-11-07): the game's
-    -- own number at the auction house, else the last one it gave. Orange
-    -- when it is more than the listing sells for, since that is gold lost.
-    local dep = DepositText(line)
+    local trend = PostPanel.TrendShort(line.itemID)
+    trend = trend and ("   " .. trend) or ""
 
     -- Measured, and shortened rather than cut off: with gold-sized prices
-    -- the end of the line ran under the LIST box. The deposit goes first,
-    -- then the total when disenchanting wins (that green is the point), the
-    -- disenchant value first otherwise; the tooltip has them all.
-    row.detail:SetText(each .. total .. dep .. de)
-
+    -- the end of the line ran under the LIST box. The trend goes first.
+    local main = beats and (each .. de) or (each .. total)
+    row.detail:SetText(main .. trend)
     if DetailTooWide(row) then
-        row.detail:SetText(beats and (each .. dep .. de) or (each .. total .. dep))
-        if DetailTooWide(row) then
-            row.detail:SetText(beats and (each .. de) or (each .. total))
-            if DetailTooWide(row) then row.detail:SetText(each) end
-        end
+        row.detail:SetText(main)
+        if DetailTooWide(row) then row.detail:SetText(each) end
     end
 
     -- Far under its usual price (Posting:FarUnderUsual): List Next passes
@@ -1195,6 +1207,10 @@ local function ShowRowTooltip(row, line)
             Util.FormatMoney(line.vendorPrice, { noColor = true }), 0.7, 0.7, 0.7, 1, 1, 1)
     end
 
+    -- The price trend and how long it takes to sell, as words.
+    local outlook = PostPanel.OutlookText(line.itemID)
+    if outlook then GameTooltip:AddLine(outlook, 1, 1, 1, true) end
+
     if type(line.deposit) == "number" then
         GameTooltip:AddDoubleLine(L["Deposit"],
             Util.FormatMoney(line.deposit, { noColor = true }), 0.7, 0.7, 0.7, 1, 1, 1)
@@ -1307,7 +1323,7 @@ function PostPanel:Build()
         title = header.title
     end
     if not (header and title) then
-        header, title = ns.Collapse.CreateHeader(frame, L["Ready to sell"])
+        header, title = ns.Collapse.CreateHeader(frame, L["Ready to Sell"])
     end
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE_PAD, -HEADER_TOP)
@@ -3579,7 +3595,9 @@ function PostPanel:Refresh()
     self.shoppingList:Hide()
     self.list:Show()
     if self.listAll then self.listAll:Show() end
-    if self.footNote then self.footNote:SetText(L["Lists at your price or the market's."]) end
+    -- What List Next does sits on its hover, not in the foot.
+    if self.footNote then self.footNote:SetText("") end
+    if self.listAll then self.listAll.tooltipText = L["Lists at your price or the market's."] end
 
     if TypingInList(self.list) then return end
 
@@ -3614,7 +3632,7 @@ function PostPanel:Refresh()
                 or L.Format("Everything here would sell at a loss (%d items).\n\nUntick Hide losses to see them.", hidden))
             or L["Nothing in your bags with a known price.\n\nScan the auction house to find out what things sell for."])
         self:SetSummary("")
-        self:SetTitle(L["Ready to sell"])
+        self:SetTitle(L["Ready to Sell"])
         if banding then ns.SaleTotal:Update(lines, 0) end
         return
     end
@@ -3637,34 +3655,32 @@ function PostPanel:Refresh()
 
     -- What it would all fetch, in gold beside the title, so it is still
     -- there to see with the drawer folded away; folded, the count too.
-    local worth = ("|c%s%s|r"):format(ns.COLORS.accent,
-        Util.FormatMoney(total, { noColor = true, short = true }))
-    -- With the Sale Total counter on, the header has the numbers, so the
-    -- title and the summary leave the worth out, folded or not.
+    -- "Ready to Sell: 12" with the worth beside it, the one number that
+    -- leads. With the Sale Total counter on, the header has the worth.
+    local worth = ("|c%s%s|r"):format(ns.COLORS.text or "ffffffff",
+        Util.FormatMoney(total, { short = true }))
+    local count = L.Format("Ready to Sell: %d", selling)
     if banding then
-        self:SetTitle(self:IsCollapsed() and L.Format("Ready to sell (%d)", selling) or L["Ready to sell"])
-    elseif self:IsCollapsed() then
-        self:SetTitle(L.Format("Ready to sell (%d) · %s", selling, worth),
-            L.Format("Ready to sell (%d)", selling))
+        self:SetTitle(count)
     else
-        self:SetTitle(L.Format("Ready to sell · %s", worth), L["Ready to sell"])
+        self:SetTitle(count .. "   " .. worth, count)
     end
     if banding then ns.SaleTotal:Update(lines, keptBack) end
 
-    local about = ("|c%s%s|r"):format(ns.COLORS.accent,
-        Util.FormatMoney(total, { noColor = true, short = true }))
-    local count
-    if banding then
-        count = selling == 1 and L.Format("%d item", selling) or L.Format("%d items", selling)
-    else
-        count = selling == 1 and L.Format("%d item, about %s", selling, about)
-            or L.Format("%d items, about %s", selling, about)
+    -- Label: Value pairs, each only when above 0.
+    local accent = ns.COLORS.muted or ns.COLORS.accent
+    local function Pair(label, value, key)
+        return ("|c%s%s|r |c%s%d|r"):format(accent, label, ns.COLORS[key or "text"] or "ffffffff", value)
     end
-    self:SetSummary(count
-        .. (hidden > 0 and ("  ·  " .. L.Format("%d hidden", hidden))
-            or losses > 0 and ("  ·  |c%s%s|r"):format(ns.COLORS.loss, L.Format("%d at a loss", losses)) or "")
-        .. (keptBack > 0 and ("  ·  " .. L.Format("%d kept for your other addons", keptBack)) or "")
-        .. (notNow > 0 and ("  ·  " .. L.Format("%d not for now", notNow)) or ""))
+    local bits = {}
+    if hidden > 0 then
+        bits[#bits + 1] = Pair(L["Hidden:"], hidden)
+    elseif losses > 0 then
+        bits[#bits + 1] = Pair(L["At a Loss:"], losses, "loss")
+    end
+    if keptBack > 0 then bits[#bits + 1] = Pair(L["Kept for Other Addons:"], keptBack) end
+    if notNow > 0 then bits[#bits + 1] = Pair(L["Not for Now:"], notNow) end
+    self:SetSummary(table.concat(bits, "   "))
 end
 
 --- The Favors switch shows only while a favor goal is set.
