@@ -1,4 +1,4 @@
--- Asking "List It / Skip" never borrows the game's own pop-up (Trent,
+-- Asking "List It / Skip" never borrows the game's own pop-up (the owner,
 -- 2026-11-19). A Spellstone from the bags was blocked with "Blackthornes_TS
 -- has been blocked from an action only available to the Blizzard UI": the
 -- listing question had been shown in the game's pop-up box, which left the

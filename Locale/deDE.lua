@@ -23,7 +23,7 @@ if not (ok and locale == "deDE") then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "Für Claude gespeichert, /reload schreibt es."
+L["Saved. /reload to write it."] = "Gespeichert, /reload schreibt es."
 L["module %s:%s failed"] = "Modul %s:%s fehlgeschlagen"
 L["open or close the window"] = "öffnet oder schließt das Fenster"
 L["  |c%s/bts help all|r shows more, including checks and developer tools."] = "  |c%s/bts help all|r zeigt mehr, auch Prüfungen und Entwicklerwerkzeuge."

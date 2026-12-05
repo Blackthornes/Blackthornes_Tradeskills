@@ -164,7 +164,7 @@ function ns.KeepCheck(name, fn, ...)
             version = ns.VERSION,
             lines = lines,
         }
-        ns.Print(L["Saved for Claude, /reload to write it."])
+        ns.Print(L["Saved. /reload to write it."])
     end
     if not ok then error(err, 0) end
 end

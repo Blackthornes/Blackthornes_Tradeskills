@@ -665,7 +665,7 @@ function Comm:ChannelLeave(name)
             ChannelLine(("  join and leave lines kept out of chat: %d (%s)"):format(test.hidden,
                 #test.notices > 0 and table.concat(test.notices, ", ") or "none seen"))
         end
-        ChannelLine("  done. Type /reload so Claude can read these lines.")
+        ChannelLine("  done. Type /reload to save these lines.")
         Comm.channelTest = nil
     end)
 end

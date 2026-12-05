@@ -24,7 +24,7 @@ if not (ok and (locale == "esES" or locale == "esMX")) then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "Guardado para Claude, /reload lo escribe."
+L["Saved. /reload to write it."] = "Guardado, /reload lo escribe."
 L["module %s:%s failed"] = "el módulo %s:%s falló"
 L["open or close the window"] = "abre o cierra la ventana"
 L["  |c%s/bts help all|r shows more, including checks and developer tools."] = "  |c%s/bts help all|r muestra más, también revisiones y herramientas de desarrollo."

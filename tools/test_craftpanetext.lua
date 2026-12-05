@@ -126,7 +126,7 @@ do
     check("with room, the whole line", Plain(row.detail.text), full)
     check("no dots between the parts", row.detail.text:find("·", 1, true), nil)
     check("the profit leads beside the name", Plain(row.profit.text), "12g 34s 56c")
-    -- Ezmode asked (2026-10-18): a craft that makes money shows its amount
+    -- Asked 2026-10-18: a craft that makes money shows its amount
     -- in green, and only the amount.
     check("the profit is drawn in green", row.profit.text:find("|c" .. ns.COLORS.profit .. "12g 34s 56c|r", 1, true) ~= nil, true)
 

@@ -154,7 +154,7 @@ check("waiting for it to run low: no restock", Queue:RestockSold(BOOTS) == nil)
 config.restockWhenLow = false
 check("not waiting: one more of the 3", Queue:RestockSold(BOOTS) == 1 and queued(1) == 1)
 
--- A sale tops stock all the way back up, not by one (Trent, 2026-11-19):
+-- A sale tops stock all the way back up, not by one (the owner, 2026-11-19):
 -- with 1 of 5 left, a sale queues the 4 that are missing.
 ns.db.queue = {}
 ns.db.postLimits[BOOTS] = 5
