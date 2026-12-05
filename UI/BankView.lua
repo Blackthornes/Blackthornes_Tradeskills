@@ -56,12 +56,25 @@ local function Money(copper)
     return Util.FormatMoney(copper, { short = true })
 end
 
---- "bank 40  ·  bags 4", leaving out a side that holds none.
+--- A color code from a Theme key.
+local function Hex(key)
+    local r, g, b = Theme.Unpack(key)
+    if type(r) ~= "number" then return "ffffffff" end
+    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+end
+
+--- Pieces as sentences; plain words where Util has no Sentences.
+local function Sentence(...)
+    if Util.Sentences then return Util.Sentences(...) end
+    return table.concat({ ... }, " ")
+end
+
+--- "Bank 40, bags 4.", leaving out a side that holds none.
 local function WhereText(bank, bags)
     local parts = {}
     if bank > 0 then parts[#parts + 1] = L.Format("bank %s", Util.Comma(bank)) end
     if bags > 0 then parts[#parts + 1] = L.Format("bags %s", Util.Comma(bags)) end
-    return table.concat(parts, "  ·  ")
+    return Sentence(table.concat(parts, ", "))
 end
 
 local function NameColor(key)
@@ -168,6 +181,11 @@ end
 -- Detail pane
 --------------------------------------------------------------------------------
 
+--- A label in gold, then its value in white, on one line.
+local function Pair(label, value)
+    return ("|c%s%s|r |c%s%s|r"):format(Hex("accent"), label, Hex("text"), value)
+end
+
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
     Theme.AccentStripe(detail, 2, 0.6)
@@ -182,19 +200,34 @@ local function BuildDetail(parent)
     detail.title:SetPoint("TOPRIGHT", -12, -12)
     detail.title:SetWordWrap(false)
 
+    -- Every Bank's worth leads, big at the title's right.
+    detail.worth = Theme.CreateLabel(detail, "title", "text", "RIGHT")
+    detail.worth:SetPoint("TOPRIGHT", -12, -10)
+
     detail.subtitle = Theme.CreateLabel(detail, "small", "muted")
     detail.subtitle:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -4)
     detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
 
     detail.heading = Theme.CreateHeading(detail, "")
     detail.heading:SetPoint("TOPLEFT", 12, -64)
+    detail.headingHover = CreateFrame("Frame", nil, detail)
+    detail.headingHover:SetAllPoints(detail.heading)
+    detail.headingHover:EnableMouse(true)
+    detail.headingHover:SetScript("OnEnter", function(self)
+        local note = rawget(detail, "headingNote")
+        if not note then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(note, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    detail.headingHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     detail.lines = {}
     for index = 1, DETAIL_LINES do
         local line = CreateFrame("Frame", nil, detail)
-        line:SetHeight(34)
-        line:SetPoint("TOPLEFT", 12, -78 - (index - 1) * 36)
-        line:SetPoint("TOPRIGHT", -12, -78 - (index - 1) * 36)
+        line:SetHeight(20)
+        line:SetPoint("TOPLEFT", 12, -82 - (index - 1) * 22)
+        line:SetPoint("TOPRIGHT", -12, -82 - (index - 1) * 22)
 
         line.name = Theme.CreateLabel(line, "normal", "text")
         line.name:SetPoint("TOPLEFT", 0, -2)
@@ -209,16 +242,28 @@ local function BuildDetail(parent)
         line.sub:SetPoint("TOPLEFT", 0, -18)
         line.sub:SetPoint("TOPRIGHT", 0, -18)
         line.sub:SetWordWrap(false)
+        line.sub:Hide()
 
         line.bar = Theme.CreateBar(line, DETAIL_WIDTH - 24, 2)
         line.bar:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 0, 0)
+
+        -- The line under each name is kept for its words, shown on hover.
+        line:EnableMouse(true)
+        line:SetScript("OnEnter", function(self)
+            local note = self.sub:GetText()
+            if not note or note == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(note, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        line:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         line:Hide()
         detail.lines[index] = line
     end
 
     detail.more = Theme.CreateLabel(detail, "tiny", "dim")
-    detail.more:SetPoint("TOPLEFT", 12, -78 - DETAIL_LINES * 36)
+    detail.more:SetPoint("TOPLEFT", 12, -82 - DETAIL_LINES * 22)
 
     detail.note = Theme.CreateLabel(detail, "tiny", "dim")
     detail.note:SetPoint("BOTTOMLEFT", 12, 12)
@@ -259,7 +304,7 @@ local function SetTitle(label, text, room)
     label:SetWordWrap(true)
 end
 
---- "40 held  ·  12g 34s 56c  ·  30s each", with the amounts in fewer coins,
+--- "Held: 40  Worth: 12g 34s 56c", with the amounts in fewer coins,
 --- rounded, until the line fits. Measured, so it never ends in "...".
 local function SetItemSubtitle(label, entry, room)
     for _, parts in ipairs({ false, 2, 1 }) do
@@ -268,9 +313,7 @@ local function SetItemSubtitle(label, entry, room)
             return Util.FormatMoney(copper, { short = true, parts = parts or nil })
         end
 
-        label:SetText(L.Format("%s held  ·  %s%s",
-            Util.Comma(entry.total), Amount(entry.worth),
-            entry.unit and L.Format("  ·  %s each", Amount(entry.unit)) or ""))
+        label:SetText(Pair(L["Held:"], Util.Comma(entry.total)) .. "   " .. Pair(L["Worth:"], Amount(entry.worth)))
         if Fits(label, room) then return end
     end
 end
@@ -292,9 +335,12 @@ local function ShowOverview(detail, overview)
         if row.worth > best then best = row.worth end
     end
 
-    SetTitle(detail.title, L["Every bank"], TITLE_ROOM)
-    detail.subtitle:SetText(L.Format("%d of %d banks read  ·  %s", read, #overview, Money(total)))
+    SetTitle(detail.title, L["Every Bank"], TITLE_ROOM)
+    detail.worth:SetText(Money(total))
+    detail.worth:Show()
+    detail.subtitle:SetText(Pair(L["Banks Read:"], L.Format("%d of %d", read, #overview)))
     detail.heading:SetText(L["By Character"])
+    detail.headingNote = nil
 
     for index, row in ipairs(overview) do
         local line = detail.lines[index]
@@ -311,20 +357,19 @@ local function ShowOverview(detail, overview)
 
             local age = row.isCurrent and ns.Inventory and ns.Inventory.bankOpen
                 and L["open now"] or L.Format("read %s", Util.FormatAgeAgo(time() - row.bankAt))
-            line.sub:SetText(L.Format("%s items  ·  %s", Util.Comma(row.count), age))
-            line.sub:SetTextColor(Theme.Unpack("dim"))
-            line.bar:Set(best > 0 and row.worth / best or 0, row.isCurrent and "accent" or "profit")
+            line.sub:SetText(Sentence(L.Format("%s items", Util.Comma(row.count)), age))
+            line.value:SetTextColor(Theme.Unpack("text"))
         else
-            line.value:SetText("")
-            line.sub:SetText(L["Bank not opened yet"])
-            line.sub:SetTextColor(Theme.Unpack("warn"))
-            line.bar:Set(nil)
+            line.value:SetText(L["Not opened yet"])
+            line.value:SetTextColor(Theme.Unpack("muted"))
+            line.sub:SetText("")
         end
+        line.bar:Set(nil)
 
         line:Show()
     end
 
-    detail.note:SetText(L["Open the bank once on each character to add it here. Click an item to see who has it."])
+    detail.note:SetText("")
 end
 
 --- An item picked: who holds it and how many.
@@ -337,8 +382,10 @@ local function ShowItem(detail, entry)
     detail.title:SetPoint("TOPRIGHT", -12, -12)
     SetTitle(detail.title, Util.GetItemLabel(entry.itemID), ITEM_TITLE_ROOM)
 
+    detail.worth:Hide()
     SetItemSubtitle(detail.subtitle, entry, ITEM_TITLE_ROOM)
     detail.heading:SetText(L["Who Has It"])
+    detail.headingNote = L["Counts are from each character's last bank visit. Bags are from their last time online."]
 
     for index, holder in ipairs(entry.holders) do
         local line = detail.lines[index]
@@ -352,14 +399,13 @@ local function ShowItem(detail, entry)
         line.name:SetText(names[holder.key] or "?")
         line.name:SetTextColor(Theme.Unpack(NameColor(holder.key)))
         line.value:SetText(Util.Comma(held))
+        line.value:SetTextColor(Theme.Unpack("text"))
         line.sub:SetText(WhereText(holder.bank, holder.bags))
-        line.sub:SetTextColor(Theme.Unpack("dim"))
-        line.bar:Set(entry.total > 0 and held / entry.total or 0,
-            holder.key == current.key and "accent" or "profit")
+        line.bar:Set(nil)
         line:Show()
     end
 
-    detail.note:SetText(L["Counts are from each character's last bank visit. Bags are from their last time online."])
+    detail.note:SetText("")
 end
 
 --------------------------------------------------------------------------------
@@ -428,8 +474,8 @@ function BankView.Refresh()
         end
     end
 
-    widgets.summary:SetText(L.Format("%s different items  ·  %s in all  ·  ",
-        Util.Comma(#list), Util.Comma(count)))
+    widgets.summary:SetText(Pair(L["Items:"], Util.Comma(#list)) .. "   "
+        .. Pair(L["In All:"], Util.Comma(count)) .. "   " .. ("|c%s%s|r "):format(Hex("accent"), L["Worth:"]))
     CountTo(widgets.total, "", total)
 
     -- Keep the pane on the same item across refreshes.
