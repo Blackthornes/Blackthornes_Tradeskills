@@ -26,6 +26,7 @@
 --   _G.BlackthornesButler.Verdicts:AltLevelUpOn()        -- "Send Level Up Materials to Alts:"
 --   _G.BlackthornesButler.Verdicts:AltRecipesOn()        -- "Mail Recipes to Who Can Learn Them:"
 --   _G.BlackthornesButler.Verdicts:AltsLeftOut()         -- { [key] = true }, alts unticked there
+--   _G.BlackthornesButler.Verdicts:RuleOn("learnRecipes") -- "Recipes You Can Learn:"
 --
 -- Butler's Wait for a Better Price (2026-11-14): a waiting item stays on
 -- the drawer with a Butler Says Wait tag and a Sell Anyway button, and
@@ -404,7 +405,8 @@ function SisterKeeps:CraftReason(itemID, count, price)
 end
 
 --- What an alt needs mailed (2026-11-27), while Butler's "Send Level Up
---- Materials to Alts:" or "Mail Recipes to Who Can Learn Them:" is ticked:
+--- Materials to Alts:" or "Mail Recipes to Who Can Learn Them:" is ticked,
+--- or a recipe Butler's "Recipes You Can Learn:" keeps (2026-12-05):
 --- how many to hold back, and why; or nil. The rest still sells.
 function SisterKeeps.AltHold(itemID, count)
     local butler = ns.Butler
@@ -417,6 +419,23 @@ function SisterKeeps.AltHold(itemID, count)
         if ok and type(recipe) == "table" and type(recipe.to) == "string" then
             return 1, recipe.now and L.Format("%s can learn this", recipe.to)
                 or L.Format("%s can learn this at %s %d", recipe.to, tostring(recipe.profession), recipe.skill or 0)
+        end
+    end
+    -- Butler's "Recipes You Can Learn:" (2026-12-05: a 225 tailor was told
+    -- to sell a 250 Tailoring recipe): one copy of a recipe the one playing
+    -- or an alt can learn, now or later, stays. A mark on the item (Always
+    -- sell, mail) comes first, as in Butler.
+    if butler.LearnerFor and Ask("BlackthornesButler", "Verdicts", "Choice", itemID) == nil
+        and Ask("BlackthornesButler", "Verdicts", "RuleOn", "learnRecipes") == true then
+        local ok, who = pcall(butler.LearnerFor, butler, itemID, leaveOut)
+        if ok and type(who) == "table" then
+            if who.me then
+                return 1, who.now and L["You can learn this now."]
+                    or L.Format("You can learn this at %d", who.skill or 0)
+            elseif type(who.to) == "string" then
+                return 1, who.now and L.Format("%s can learn this", who.to)
+                    or L.Format("%s can learn this at %s %d", who.to, tostring(who.profession), who.skill or 0)
+            end
         end
     end
     if Ask("BlackthornesButler", "Verdicts", "AltLevelUpOn") == true and butler.AltLevelUp then
