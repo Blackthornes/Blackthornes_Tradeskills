@@ -125,6 +125,13 @@ local function Addon(folder, db, news, opts)
             function box:SetChecked(v) self.checked = v end
             return box
         end,
+        CreateSwitch = function(parent, text, onToggle, initial)
+            local switch = CreateFrame("Button", nil, parent)
+            switch.label, switch.onToggle, switch.checked, switch.isSwitch = text, onToggle, initial, true
+            switch:SetWidth(30 + (text and #text * 6 or 0))
+            function switch:SetChecked(v) self.checked = v end
+            return switch
+        end,
         CreateButton = function(parent, text, onClick, o)
             local button = CreateFrame("Button", nil, parent)
             button.label, button.onClick, button.opts = text, onClick, o
@@ -193,6 +200,17 @@ Fire()
 local list = Shown(farmer)
 check("one window", built == 1, built)
 check("both in it", list and #list == 2, list and #list)
+do
+    local owner = farmer.WhatsNew.Owner()
+    check("no header lines: the window name says What's New",
+        not owner.kicker:IsShown() and not owner.lede:IsShown())
+    check("switches, not check boxes", owner.popupBox.isSwitch and owner.motionBox.isSwitch)
+    check("named Show After Updates: and Motion:", owner.popupLabel:GetText() == "Show After Updates:"
+        and owner.motionLabel:GetText() == "Motion:")
+    local card = owner.cards and owner.cards[1]
+    check("the version is plain words, no v and no glow", card and card.pill.text:GetText() == "0.30.0"
+        and not card.halo:IsShown(), card and card.pill.text:GetText())
+end
 check("in house order", list[1].addon.folder == "Blackthornes_Farmer" and list[2].addon.folder == "Blackthornes_TS")
 check("never seen: the newest only", #list[1].sections == 1 and list[1].sections[1].version == "0.30.0")
 check("Farmer's save keeps it as seen", farmerDB.whatsNewSeen == "0.30.0", farmerDB.whatsNewSeen)
