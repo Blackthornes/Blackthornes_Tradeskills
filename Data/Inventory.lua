@@ -544,6 +544,10 @@ function Inventory:OnBagUpdate(event)
         if ns.Queue and ns.Queue.HoldingsChanged then
             pcall(ns.Queue.HoldingsChanged, ns.Queue, changed)
         end
+        -- Keep on Hand looks a moment later at what it keeps (2026-12-05).
+        if ns.KeepOnHand and ns.KeepOnHand.HoldingsChanged then
+            pcall(ns.KeepOnHand.HoldingsChanged, ns.KeepOnHand, changed)
+        end
 
         if ns.UI and ns.UI.OnInventoryUpdated then
             ns.UI:OnInventoryUpdated()

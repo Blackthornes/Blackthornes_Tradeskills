@@ -602,6 +602,65 @@ check("the row goes once the list is empty", listRow and not listRow.shown)
 check("the page is sized to the empty list's words", queueKit.y == before + 4, tostring(before) .. " " .. tostring(queueKit.y))
 ns.Profit.GetIgnored, ns.Profit.SetIgnored = nil, nil
 
+-- Keep on Hand (2026-12-05): its list sits after Restocking. Item, Keep
+-- and Have, Have in amber when short; the box saves; the rows under it
+-- move when the list grows, and the page grows with it.
+do
+    local kept, typed = {}, {}
+    ns.KeepOnHand = { MOST = 999,
+        List = function() return kept end,
+        Set = function(_, itemID, value) typed[itemID] = value or "off" end }
+    Window:ShowPage("tradeskills", "queue")
+    local kit = Window:Content("tradeskills", "queue").kit
+    kit:Sync()
+    local function RowY(label)
+        for _, row in ipairs(kit.rows) do
+            if row.label == label then return select(5, row.frame:GetPoint(1)), row end
+        end
+    end
+    local function Find(itemID)
+        local found
+        local function Walk(frame)
+            for _, child in ipairs(frame.children or {}) do
+                if child.entry and child.entry.itemID == itemID and child.shown and child.box then found = child end
+                Walk(child)
+            end
+        end
+        Walk(kit.content)
+        return found
+    end
+    local emptyY, emptyRow = RowY("Queue Sub-Crafts:")
+    local emptyHeight, emptyTop = kit.y, emptyRow.top
+    local restockY = RowY("Extra for Fast Sellers:")
+    check("Keep on Hand comes after Restocking", emptyY < restockY, tostring(emptyY))
+    kept = { { itemID = 1000, keep = 3, have = 1, name = "Spinning Wheel" },
+        { itemID = 2000, keep = 2, have = 2, name = "Red Mageweave Bag" } }
+    kit:Sync()
+    local grownY, subRow = RowY("Queue Sub-Crafts:")
+    check("rows under the list move down as it grows", grownY == emptyY - 22, tostring(grownY) .. " " .. tostring(emptyY))
+    check("the page grows with it", kit.y == emptyHeight + 22, tostring(kit.y) .. " " .. tostring(emptyHeight))
+    check("a search finds the moved row where it is", subRow.top == emptyTop + 22)
+    local short, full = Find(1000), Find(2000)
+    check("each kept item has its row", short ~= nil and full ~= nil)
+    if short and full then
+        local amber, white = { ns.Theme.Unpack("warn") }, { ns.Theme.Unpack("text") }
+        check("Have is amber when short", short.have.textColor and short.have.textColor[1] == amber[1]
+            and short.have.textColor[2] == amber[2])
+        check("Have is white when met", full.have.textColor and full.have.textColor[2] == white[2])
+        local edit = short.box.editBox
+        edit:SetText("5")
+        edit:GetScript("OnEnterPressed")(edit)
+        check("the Keep box saves the number", typed[1000] == 5, tostring(typed[1000]))
+        edit:SetText("")
+        edit:GetScript("OnEnterPressed")(edit)
+        check("an empty box takes the item off", typed[1000] == "off", tostring(typed[1000]))
+    end
+    kept = {}
+    kit:Sync()
+    check("emptied, the rows move back", RowY("Queue Sub-Crafts:") == emptyY and kit.y == emptyHeight)
+    ns.KeepOnHand = nil
+end
+
 -- Keep in Stock by Profession lists Cooking when its recipes came from
 -- Forever's Cooking window (skill line 2939). A player found no Cooking
 -- there (Discord, 2026-12-05). The real Recipes and Auctions decide.

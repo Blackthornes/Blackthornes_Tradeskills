@@ -445,14 +445,18 @@ local function UpdateActionButton(row, entry)
     row.action:SetText(actions.SHORT[action])
 
     local ways = analysis and analysis.ways or {}
-    local lines = { chosen and L.Format("%s, picked by you.", actions.LONG[action])
+    local lines = { action == "keep" and actions.LONG.keep
+        or chosen and L.Format("%s, picked by you.", actions.LONG[action])
         or L.Format("%s, because it pays most.", actions.LONG[action]) }
 
     for _, way in ipairs(choices) do
-        local option = ways[way]
-        local pays = option and Util.FormatMoney(option.profit * entry.quantity, { noColor = true, short = true })
-            or L["no price yet"]
-        lines[#lines + 1] = ("%s %s: %s"):format(way == action and ">" or "  ", actions.LONG[way], pays)
+        -- Keep on Hand sells nothing, so it has no line of its own.
+        if way ~= "keep" then
+            local option = ways[way]
+            local pays = option and Util.FormatMoney(option.profit * entry.quantity, { noColor = true, short = true })
+                or L["no price yet"]
+            lines[#lines + 1] = ("%s %s: %s"):format(way == action and ">" or "  ", actions.LONG[way], pays)
+        end
     end
 
     if action == "disenchant" then

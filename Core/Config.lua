@@ -921,6 +921,11 @@ local DEFAULTS = {
     -- See Logic/QueueActions.lua.
     queueMarks = {},
 
+    -- Keep on Hand (2026-12-05): itemID -> how many to keep across this
+    -- realm and side; short, the rest is queued. Never rename it. See
+    -- Logic/KeepOnHand.lua.
+    keepOnHand = {},
+
     -- The recipe wishlist (2026-11-17): GUID -> recipeID -> true, the
     -- recipes each character starred. Never rename it. See Logic/Wishlist.lua.
     recipeWishlist = {},

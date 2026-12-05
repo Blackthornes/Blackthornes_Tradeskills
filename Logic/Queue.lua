@@ -1223,7 +1223,8 @@ end
 -- later say "this was worth 4g when you queued it, it is worth 40s now" rather
 -- than quietly re-pricing and pretending nothing changed.
 --
--- @param options { depth, forRecipeID } -- internal, for dependency queueing
+--- @param options { depth, forRecipeID } -- internal, for dependency queueing;
+---   keepOnHand -- queued by Keep on Hand (Logic/KeepOnHand.lua)
 function Queue:Add(recipeID, quantity, options)
     quantity = tonumber(quantity) or 1
     -- "1e999" typed into a box is a number, an endless one; saved, every
@@ -1250,6 +1251,8 @@ function Queue:Add(recipeID, quantity, options)
     local _, existing = self:Find(recipeID, true)
     if existing then
         existing.quantity = existing.quantity + quantity
+        -- Keep on Hand added to it: its button may show Keep too.
+        if options.keepOnHand then existing.keepOnHand = true end
     else
         local queue = self:GetAll()
         queue[#queue + 1] = {
@@ -1261,6 +1264,10 @@ function Queue:Add(recipeID, quantity, options)
             owner = SelfKey(),
             snapshotCost = analysis and analysis.totalCost or nil,
             snapshotProfit = analysis and analysis.profit or nil,
+            -- Queued by Keep on Hand (Logic/KeepOnHand.lua): made to keep,
+            -- never to list.
+            keepOnHand = options.keepOnHand and true or nil,
+            action = options.keepOnHand and "keep" or nil,
         }
     end
 
