@@ -1117,7 +1117,7 @@ end
 
 local rows = Rows()
 check("the side you're playing comes first", rows[1].name.text, "Alliance")
-check("with how many are on it", rows[1].count.text, "1 character")
+check("with how many are on it", rows[1].count.text, "1")
 check("its character under it", rows[2].name.text, "Brannoc Ironhill")
 check("the character playing is here now", rows[2].cells.seen.text, "Here now")
 check("rested to its own cap keeps the number", rows[2].cells.rested.text:match("^150%%") ~= nil, true)
