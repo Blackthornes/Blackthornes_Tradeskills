@@ -397,6 +397,65 @@ printed, chimed = {}, nil
 check("no deals, no message", Disenchant:AnnounceDeals() == 0 and #printed == 0 and chimed == nil)
 records = backup
 
+-- After a scan the message is worked out a few items a frame (2026-12-01):
+-- it walked every priced item in one frame, 12.5 ms for 7,500 of them.
+-- The same message and chime, once every item has been looked at.
+do
+    printed, chimed = {}, nil
+    local atOnce = Disenchant:AnnounceDeals()
+    local wanted = printed[1]
+
+    -- A worker stepped by hand, two items a frame.
+    local job
+    local realWorker = ns.Util.NewWorker
+    ns.Util.NewWorker = function(opts)
+        local worker = { opts = opts, at = 0 }
+        function worker:Start(list) self.items, self.at, self.running = list, 0, true; job = self end
+        function worker:Cancel() self.running = false end
+        function worker:Frame()
+            for _ = 1, 2 do
+                if not self.running or self.at >= #self.items then break end
+                self.at = self.at + 1
+                self.opts.onItem(self.items[self.at], self.at, self)
+            end
+            if self.running and self.at >= #self.items then
+                self.running = false
+                if self.opts.onDone then self.opts.onDone(self) end
+            end
+        end
+        return worker
+    end
+
+    printed, chimed = {}, nil
+    check("the after-scan message starts a job", Disenchant:AnnounceDealsSoon() == true and job ~= nil)
+    check("which is given every priced item", job and #job.items == 7)
+    check("nothing is said in the frame it starts", #printed == 0 and chimed == nil)
+    job:Frame()
+    check("nor a frame in, with items still to look at", #printed == 0 and job.at == 2)
+    local frames = 1
+    while job.running and frames < 20 do job:Frame(); frames = frames + 1 end
+    check("it takes several frames", frames >= 4)
+    check("then the same message, once", #printed == 1 and printed[1] == wanted)
+    check("with the chime", chimed == 1)
+    check("for as many deals", atOnce >= 2)
+
+    -- A second scan before the first message: the older job is dropped.
+    printed, chimed = {}, nil
+    Disenchant:AnnounceDealsSoon()
+    local older = job
+    older:Frame()
+    Disenchant:AnnounceDealsSoon()
+    check("a newer scan's job replaces the older", job ~= older and older.running == false)
+    while job.running do job:Frame() end
+    check("and the message is said once", #printed == 1)
+
+    -- With no worker to be had, at once, as before.
+    ns.Util.NewWorker = nil
+    printed = {}
+    check("with no worker it is said at once", Disenchant:AnnounceDealsSoon() == true and #printed == 1)
+    ns.Util.NewWorker = realWorker
+end
+
 --------------------------------------------------------------------------------
 -- The tab
 --------------------------------------------------------------------------------
@@ -465,6 +524,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
@@ -515,15 +576,15 @@ check("and the client was not asked for it", asked == 0)
 C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID = cachedInfo, cachedLoad
 ITEM_QUALITY_COLORS = nil
 
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("unticking shows the loss too", Find(list.data, 2006) ~= nil)
 
 Enchanter(4)
 tab.refresh()
-checkboxes["Only ones I can disenchant"].onToggle(true)
+checkboxes["Only Ones I Can Disenchant:"].onToggle(true)
 check("Enchanting 4 keeps the level 22 chest when asked for only ones it can break",
     Find(list.data, 2001) ~= nil and Find(list.data, 2007) ~= nil)
-checkboxes["Only ones I can disenchant"].onToggle(false)
+checkboxes["Only Ones I Can Disenchant:"].onToggle(false)
 
 list.opts.menu(Find(list.data, 2003))[1].run()
 check("right-click's menu searches the auction house for it first", sent[#sent] == "item2003")
@@ -776,7 +837,7 @@ for _, panel in ipairs(panels) do if rawget(panel, "quickLine") then detail = pa
 local button = detail.searchButton
 local chest = Find(list.data, 2001)
 list.opts.onClick(chest, nil, "LeftButton")
-check("before a search the button searches", button.text == "Search the auction house")
+check("before a search the button searches", button.text == "Search the Auction House")
 
 local most = Quick.MostToPay(chest.net, Disenchant:AuctionContext().minProfit, config.minMarginPercent or 0)
 listings = {
@@ -805,7 +866,7 @@ check("and the line says what was bought", detail.quickLine.text:find("Bought 2 
 button.onClick()
 check("a click when done buys nothing", #bids == 2)
 list.opts.onClick(Find(list.data, 2003), nil, "LeftButton")
-check("another deal picked goes back to Search", button.text == "Search the auction house" and Quick.current == nil)
+check("another deal picked goes back to Search", button.text == "Search the Auction House" and Quick.current == nil)
 C_AuctionHouse, ns.AHQueue, ns.DisenchantBuys, GetMoney = nil, nil, nil, savedMoney
 
 ns.Scanner.isAuctionHouseOpen = false

@@ -324,6 +324,13 @@ local function PlaceLines(block)
     block:SetHeight(math.max(1, y))
 end
 
+--- The muted color as a code, for the word beside the lead number.
+local function MutedHex()
+    local r, g, b = Theme.Unpack("muted")
+    if type(r) ~= "number" then return "ffffffff" end
+    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+end
+
 local function Lines(parent, count)
     local block = CreateFrame("Frame", nil, parent)
     block.lines = {}
@@ -334,15 +341,31 @@ local function Lines(parent, count)
 
         local value = Theme.CreateLabel(block, "small", "text", "RIGHT")
 
-        block.lines[index] = { label = label, value = value, block = block,
+        local line = { label = label, value = value, block = block,
             valueWidth = VALUE_WIDTH, shown = true }
+        -- A one-sentence hover where a line needs one (`line.note`).
+        local hover = CreateFrame("Frame", nil, block)
+        hover:SetPoint("TOPLEFT", label, "TOPLEFT", 0, 2)
+        hover:SetPoint("BOTTOMRIGHT", value, "BOTTOMRIGHT", 0, -2)
+        hover:EnableMouse(true)
+        hover:SetScript("OnEnter", function(self)
+            local note = rawget(line, "note")
+            if not note then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(note, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        line.hover = hover
+        block.lines[index] = line
     end
 
     PlaceLines(block)
     return block
 end
 
-local function SetLine(line, label, value, labelColor, valueColor)
+local function SetLine(line, label, value, labelColor, valueColor, note)
+    line.note = label and note or nil
     line.label:SetShown(label ~= nil)
     line.value:SetShown(label ~= nil)
     line.shown = label ~= nil
@@ -456,12 +479,24 @@ local function BuildDetail(parent)
     detail.title:SetPoint("TOPRIGHT", inset, -10)
     detail.title:SetWordWrap(true)
 
-    detail.subtitle = Theme.CreateLabel(body, "small", "muted")
+    -- Each Favor leads, big by the crate; the prices note is on its hover.
+    detail.subtitle = Theme.CreateLabel(body, "title", "text")
     detail.subtitle:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -4)
     detail.subtitle:SetPoint("RIGHT", body, "RIGHT", inset, 0)
     detail.subtitle:SetWordWrap(true)
+    detail.leadHover = CreateFrame("Frame", nil, body)
+    detail.leadHover:SetAllPoints(detail.subtitle)
+    detail.leadHover:EnableMouse(true)
+    detail.leadHover:SetScript("OnEnter", function(self)
+        local note = rawget(detail, "leadNote")
+        if not note then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(note, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    detail.leadHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    detail.bundleHeading = Theme.CreateHeading(body, L["FILL IT WITH ONE OF"])
+    detail.bundleHeading = Theme.CreateHeading(body, L["Fill It with One Of"])
     detail.bundleHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", -38, -12)
 
     detail.bundles = Lines(body, BUNDLE_LINES)
@@ -484,12 +519,12 @@ local function BuildDetail(parent)
     detail.queueButton = Widgets.CreateButton(detail.makeRow, L["Queue Craft"], function()
         QueueBundle(state.selected)
     end, { width = 96, height = 20 })
-    detail.queueButton:SetPoint("TOPRIGHT", 0, 0)
+    detail.queueButton:SetPoint("TOPLEFT", 0, 0)
 
-    detail.costHeading = Theme.CreateHeading(body, L["ONE FAVOR"])
+    detail.costHeading = Theme.CreateHeading(body, L["One Favor"])
     detail.costHeading:SetPoint("TOPLEFT", detail.bundles, "BOTTOMLEFT", 0, -12)
 
-    detail.sums = Lines(body, 4)
+    detail.sums = Lines(body, 5)
     detail.sums:SetPoint("TOPLEFT", detail.costHeading, "BOTTOMLEFT", 0, -8)
     detail.sums:SetPoint("RIGHT", body, "RIGHT", inset, 0)
 
@@ -499,13 +534,13 @@ local function BuildDetail(parent)
     detail.note:SetWordWrap(true)
     detail.note:SetJustifyV("TOP")
 
-    detail.crateButton = Widgets.CreateButton(detail, L["Search crate"], function()
+    detail.crateButton = Widgets.CreateButton(detail, L["Search Crate"], function()
         SearchCrate(state.selected)
     end, { width = 134, height = 22 })
     detail.crateButton:SetPoint("BOTTOMLEFT", 12, 14)
     detail.crateButton.tooltipText = L["Finds this crate on the auction house. You click Buy yourself."]
 
-    detail.bundleButton = Widgets.CreateButton(detail, L["Search bundle"], function()
+    detail.bundleButton = Widgets.CreateButton(detail, L["Search Bundle"], function()
         SearchBundle(state.selected)
     end, { width = 134, height = 22 })
     detail.bundleButton:SetPoint("LEFT", detail.crateButton, "RIGHT", 8, 0)
@@ -543,7 +578,7 @@ function UpdateDetail(entry)
     detail.makeLine:SetShown(made and true or false)
     detail.queueButton:SetShown(made and true or false)
     for _, part in ipairs({ detail.icon, detail.title, detail.subtitle, detail.bundleHeading, detail.bundles,
-            detail.costHeading, detail.sums, detail.note, detail.crateButton, detail.bundleButton,
+            detail.costHeading, detail.sums, detail.crateButton, detail.bundleButton,
             detail.bothButton, detail.buyBox }) do
         part:SetShown(shown)
     end
@@ -558,9 +593,9 @@ function UpdateDetail(entry)
     detail.title:SetText(entry.name)
     Theme.SetItemNameColor(detail.title, entry.itemID, "accent")
     Theme.SetItemIcon(detail.icon, entry.itemID or (entry.best and entry.best.itemID))
-    detail.subtitle:SetText(RewardText(entry))
-    detail.subtitle:SetTextColor(Theme.Unpack(entry.source == "learned" and "text"
-        or entry.source == "reported" and "muted" or "warn"))
+    detail.subtitle:SetText(("%s  |c%s%s|r"):format(
+        entry.perFavor and Plain(Round(entry.perFavor)) or L["not known"], MutedHex(), L["Each Favor"]))
+    detail.subtitle:SetTextColor(Theme.Unpack("text"))
 
     for index = 1, BUNDLE_LINES do
         local bundle = entry.bundles[index]
@@ -576,7 +611,10 @@ function UpdateDetail(entry)
             elseif bundle.vendor then
                 label = L.Format("%s (vendor)", label)
             end
-            SetLine(line, label, bundle.cost and Plain(bundle.cost) or L["not priced"], labelColor, valueColor)
+            local note = bundle.best and made and entry.best
+                and L.Format("Cheaper to make: %s made, %s bought.", Plain(entry.best.make), Plain(entry.best.buy))
+                or nil
+            SetLine(line, label, bundle.cost and Plain(bundle.cost) or L["not priced"], labelColor, valueColor, note)
         else
             SetLine(line, nil)
         end
@@ -586,7 +624,8 @@ function UpdateDetail(entry)
     detail.costHeading:ClearAllPoints()
     if made then
         local best = entry.best
-        detail.makeLine:SetText(L.Format("Cheaper to make: %s made, %s bought.", Plain(best.make), Plain(best.buy)))
+        -- The bundle row says "(make)"; both prices sit on its hover.
+        detail.makeLine:SetText("")
         detail.queueButton.tooltipText = L.Format("Adds %d bundles of %s to your craft queue.", state.buy,
             ItemName(best.itemID))
         local ok, height = pcall(detail.makeLine.GetStringHeight, detail.makeLine)
@@ -601,23 +640,37 @@ function UpdateDetail(entry)
     detail.bothButton.tooltipText = BothTooltip(entry)
 
     local sums = detail.sums.lines
-    SetLine(sums[1], L["Crate on the AH"], entry.cratePrice and Plain(entry.cratePrice)
-        or (entry.noneListed and L["none listed"] or L["not priced"]))
-    SetLine(sums[2], L["Cheapest bundle"], entry.bundleCost and Plain(entry.bundleCost) or L["not priced"])
-    SetLine(sums[3], L["Silver back"], entry.money and Plain(entry.money) or L["not known"])
-    SetLine(sums[4], entry.favor and L.Format("Each of %d favor", entry.favor) or L["Each favor"],
-        entry.perFavor and Plain(Round(entry.perFavor)) or L["not known"], "text", "accent")
+    SetLine(sums[1], L["Favor:"], entry.favor and tostring(entry.favor) or L["not known"], "accent",
+        entry.source == "learned" and "text" or entry.source == "reported" and "muted" or "warn", RewardText(entry))
+    SetLine(sums[2], L["Crate on the AH:"], entry.cratePrice and Plain(entry.cratePrice)
+        or (entry.noneListed and L["none listed"] or L["not priced"]), "accent")
+    SetLine(sums[3], L["Cheapest Bundle:"], entry.bundleCost and Plain(entry.bundleCost) or L["not priced"], "accent")
+    SetLine(sums[4], L["Silver Back:"], entry.money and Plain(entry.money) or L["not known"], "accent")
+    SetLine(sums[5], L["You Have:"], tostring(entry.have or 0), "accent")
 
     local parts = {}
-    if entry.have > 0 then
-        parts[#parts + 1] = L.Format("You have %d of these crates.", entry.have)
-    end
     if not entry.itemID then
         parts[#parts + 1] = L["No auction house price yet."]
     end
     parts[#parts + 1] = L["Prices are the cheapest listings from your last scan, or a vendor's where one sells it."]
-    detail.note:SetText(table.concat(parts, " "))
+    detail.leadNote = table.concat(parts, " ")
+    detail.note:SetText(detail.leadNote)
+    detail.note:Hide()
     FitDetail()
+end
+
+--- The hovers the detail holds now, one string each, for the tests.
+function DealsFavor.DetailNotes()
+    local detail = widgets.detail
+    local notes = {}
+    if not detail then return notes end
+    if rawget(detail, "leadNote") then notes[#notes + 1] = detail.leadNote end
+    for _, block in ipairs({ detail.bundles, detail.sums }) do
+        for _, line in ipairs(block.lines) do
+            if rawget(line, "note") then notes[#notes + 1] = line.note end
+        end
+    end
+    return notes
 end
 
 --------------------------------------------------------------------------------
@@ -696,7 +749,7 @@ local function BuildGoal(view)
     goal:SetHeight(GOAL_HEIGHT)
     widgets.goal = goal
 
-    local heading = Theme.CreateHeading(goal, L["YOUR FAVOR GOAL"])
+    local heading = Theme.CreateHeading(goal, L["Your Favor Goal"])
     heading:SetPoint("TOPLEFT", 8, -4)
 
     goal.addList = Widgets.CreateButton(goal, L["Add to List"], function()
@@ -994,7 +1047,7 @@ function DealsFavor:Build(view, toolbar)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 8 + ICON_GUTTER, 0)
-    nameHeading:SetText(L["WAYLAID CRATE"])
+    nameHeading:SetText(L["Waylaid Crate"])
 
     local labels = { name = nameHeading }
     local values = { name = function(row) return row.name end }

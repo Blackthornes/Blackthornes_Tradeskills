@@ -359,8 +359,8 @@ check("the items row says how many more",              itemsText:match("(%d+ mor
 check("and fits its room",                             items and items.value:GetStringWidth() <= items.value.width, true)
 check("on one line",                                   items and items.value.wrap, false)
 
-local heading = Row(function(row) return Plain(row.label.text) == "BEST SALE" end)
-check("BEST EVER sits on the heading",                 heading and heading.tag.shown and Plain(heading.tag.text), "BEST EVER")
+local heading = Row(function(row) return Plain(row.label.text) == "Best Sale" end)
+check("Best ever sits on the heading",                 heading and heading.tag.shown and Plain(heading.tag.text), "Best ever")
 
 local best = Row(function(row) return Plain(row.label.text):find("Formula", 1, true) end)
 check("not on the best sale's row",                    best and best.tag.shown, false)
@@ -377,7 +377,7 @@ MailReport:Show(haul)
 items = Row(function(row) return Plain(row.label.text):find("Items from letters", 1, true) end)
 check("a name too long for one line wraps",            items and items.value.wrap, true)
 check("and its row grows",                             items and items.height > 20, true)
-heading = Row(function(row) return Plain(row.label.text) == "BEST SALE" end)
+heading = Row(function(row) return Plain(row.label.text) == "Best Sale" end)
 check("no tag without a record",                       heading and heading.tag.shown, false)
 
 MailReport.frame:Hide()

@@ -97,7 +97,7 @@ ns.Theme = setmetatable({
         if background == "window" then detail = panel end
         return panel
     end,
-    Unpack = function(key) return key end,
+    Unpack = function() return 1, 1, 1, 1 end,
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
     CreateHeading = function() local h = NewFrame(); h.rule = NewFrame(); return h end,
     -- Dropdown faces set their words through FitText; nothing is measured.
@@ -183,7 +183,7 @@ tabs.profit.onShow()
 tabs.profit.refresh()
 
 local box = detail.quantity
-local function Add() buttons["Add to queue"]() end
+local function Add() buttons["Add to Queue"]() end
 
 print("")
 print("the queue box")
@@ -226,29 +226,32 @@ end
 
 extra = { priceBasis = "vendor", unitRevenue = 80, cut = 0, deposit = 0 }
 list.opts.onClick(Analysis(4), 1, "LeftButton")
-check("the price row says Vendor pays", Row("Vendor pays") ~= nil, true)
-check("with the vendor's price", Row("Vendor pays") and Row("Vendor pays").value.text, "80")
-check("no auction cut", Row("Auction cut").value.text, "none")
-check("no deposit", Row("Deposit").value.text, "none")
+check("the price row says Vendor Pays", Row("Vendor Pays:") ~= nil, true)
+check("with the vendor's price", Row("Vendor Pays:") and Row("Vendor Pays:").value.text, "80")
+check("no auction cut", Row("Auction Cut:").value.text, "none")
+check("no deposit", Row("Deposit:").value.text, "none")
 
 extra = {}
 list.opts.onClick(Analysis(5), 1, "LeftButton")
-check("a listing says You post at again", Row("You post at") ~= nil, true)
-check("with the cut taken", Row("Auction cut").value.text, "-35")
-check("and the deposit", Row("Deposit").value.text, "-6")
+check("a listing says You Post At again", Row("You Post At:") ~= nil, true)
+check("with the cut taken", Row("Auction Cut:").value.text, "-35")
+check("and the deposit", Row("Deposit:").value.text, "-6")
 
 print("")
 print("the summary rows")
 
--- Rows by place: materials, rival, your listing, price, cut, deposit,
--- profit, then what it makes at the AH, at a vendor and disenchanted.
-local RIVAL, OWN, PRICE, PROFIT = 2, 3, 4, 7
+-- Rows by index: materials, rival, your listing, price, cut, deposit,
+-- profit (hidden: it leads up top since 2026-12-04), then what it makes at
+-- the AH, at a vendor and disenchanted; Can Make is 15, drawn first.
+local MATERIALS, RIVAL, OWN, PRICE, DEPOSIT, CANMAKE = 1, 2, 3, 4, 6, 15
 local function Top(index) return detail.summaryRows[index].label.points.TOPLEFT[2] end
 
 -- Nothing of yours listed and only one way to sell: four rows hidden.
 check("Your listing is hidden", detail.summaryRows[OWN].label.shown, false)
 check("the rows shown sit together: rival, then price", Top(RIVAL) - Top(PRICE), 17)
-check("and they sit at the bottom, where the hidden ones were", Top(PROFIT), -153)
+check("Can Make comes first", Top(CANMAKE) > Top(RIVAL), true)
+check("Materials comes after the deposit", Top(DEPOSIT) - Top(MATERIALS), 17)
+check("the profit row is hidden", detail.summaryRows[7].label.shown, false)
 
 extra = { ownListing = 650, disenchantable = true, disenchantValue = 900, via = "disenchant",
     ways = { auction = { profit = 575 }, vendor = { profit = -40 },
@@ -256,15 +259,15 @@ extra = { ownListing = 650, disenchantable = true, disenchantValue = 900, via = 
 list.opts.onClick(Analysis(6), 1, "LeftButton")
 check("with a listing of yours, its row shows", detail.summaryRows[OWN].label.shown, true)
 check("between the rival and the price", Top(OWN) - Top(PRICE), 17)
-check("and every row is in its place", Top(1), 0)
-check("each way has its row", Row("If vendored") ~= nil and Row("If vendored").label.shown, true)
-check("with what it makes that way", Row("If disenchanted").value.text, "765")
-check("a loss that way too", Row("If vendored").value.text, "-40")
+check("and Can Make sits just over the rival", Top(CANMAKE) - Top(RIVAL), 17)
+check("each way has its row", Row("If Vendored:") ~= nil and Row("If Vendored:").label.shown, true)
+check("with what it makes that way", Row("If Disenchanted:").value.text, "765")
+check("a loss that way too", Row("If Vendored:").value.text, "-40")
 
 extra = { disenchantable = true, ways = { auction = { profit = 575 }, vendor = { profit = 10 },
     disenchant = { profit = 900 } } }
 list.opts.onClick(Analysis(7), 1, "LeftButton")
-check("with no enchanter, the disenchant row says so", Row("If disenchanted").value.text, "900  no enchanter")
+check("with no enchanter, the disenchant row says so", Row("If Disenchanted:").value.text, "900  no enchanter")
 
 print("")
 print("an unpriced row")

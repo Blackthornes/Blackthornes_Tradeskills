@@ -1,4 +1,4 @@
--- The Profit tab's profession list with "All characters" ticked.
+-- The Profit tab's profession list with "All Characters:" ticked.
 --
 -- The list was always built from this character's recipes, so with "All
 -- characters" ticked an alt's profession could not be picked even though its
@@ -71,6 +71,8 @@ ns.Widgets = {
     CreateButton = function() return Stub() end,
     ShowItemTooltip = function() return true end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local TAILORING, ALCHEMY = 197, 171
 local NAMES = { [TAILORING] = "Tailoring" }   -- the client names only this character's
@@ -155,7 +157,7 @@ profit.onShow()
 check("this character's profession is offered", Offered()[TAILORING] == "Tailoring")
 check("an alt's is not, while All characters is unticked", Offered()[ALCHEMY] == nil)
 
-checkboxes["All characters"].onChange(true)
+checkboxes["All Characters:"].onChange(true)
 check("ticked, the alt's profession is offered", Offered()[ALCHEMY] ~= nil)
 check("named from what was saved for that character", Offered()[ALCHEMY] == "Alchemy")
 
@@ -165,7 +167,7 @@ asked = {}
 professionPicked(ALCHEMY)
 check("picking it filters the list to it", AskedOnly(ALCHEMY))
 
-checkboxes["All characters"].onChange(false)
+checkboxes["All Characters:"].onChange(false)
 check("unticked, the alt's profession is gone again", Offered()[ALCHEMY] == nil)
 check("and the list is no longer filtered to it", AskedOnly("all"))
 

@@ -12,6 +12,28 @@ local function CountedProfit(recipeID)
     return Profit:Analyse(recipeID)
 end
 
+--- One queued craft's profit for one craft. A row whose AH, DE or Vendor
+--- button was picked by hand counts that way; any other row counts as the
+--- Profit tab does. On Discord (2026-11-30): Clam Chowder flipped from AH
+--- to Vendor kept the same profit, since only the marks followed the pick.
+local function EntryProfit(entry)
+    local actions = ns.QueueActions
+    if entry and entry.action and actions and actions.Get then
+        local action, chosen = actions:Get(entry)
+        if action and chosen then return ns.Profit:Analyse(entry.recipeID, nil, action) end
+    end
+    return CountedProfit(entry.recipeID)
+end
+
+--- Whether a craft's profit counts toward the queue. An item never
+--- scanned is priced at its materials plus the markup (priceDerived), a
+--- guess nobody has paid, so its profit is left out like a craft with no
+--- price (on Discord, 2026-12-04: 8g 75s each shown while the tooltip
+--- said a 19g loss at the vendor).
+local function ProfitCounts(analysis)
+    return analysis ~= nil and analysis.priceable == true and not analysis.priceDerived
+end
+
 --- One key for a realm name, the same on every account of one player.
 --- Forever's GetRealmName names the server behind the realm, and each of a
 --- player's accounts can sit on a different one ("CAMWOW US2 Realm 7 PvE"
@@ -26,6 +48,7 @@ local function RealmKey(name)
 end
 
 local Queue = ns.NewModule("Queue")
+Queue.ProfitCounts = ProfitCounts
 
 --------------------------------------------------------------------------------
 -- Entries
@@ -54,12 +77,35 @@ function Queue:IsMine(entry)
     return crafter == selfKey
 end
 
---- The crafts the Queue tab and the craft pane list: the whole queue, or
---- with "Only My Crafts:" ticked, only the crafts this character makes.
---- The stored queue is never changed; other characters see their crafts
---- when they log in.
-function Queue:Shown()
+--- Is this queued craft made by a character the one playing can mail: the
+--- same realm and side? The queue is shared by every character on the
+--- account, and a Horde character was shown an Alliance one's crafts, with
+--- their materials to buy (a player's report, 2026-11-28). Items never
+--- cross sides. Not sure who is playing, true: this only ever hides.
+function Queue:InReach(entry)
+    local characters = ns.Characters
+    if not (characters and characters.InReach) then return true end
+    local ok, reach = pcall(characters.InReach, characters, self:GetCrafter(entry))
+    return not ok or reach ~= false
+end
+
+--- The crafts on the queue made on this realm and side (Queue:InReach),
+--- the stored list itself when that is all of them.
+function Queue:Reachable()
     local all = self:GetAll()
+    local list, hidden = {}, false
+    for _, entry in ipairs(all) do
+        if self:InReach(entry) then list[#list + 1] = entry else hidden = true end
+    end
+    return hidden and list or all
+end
+
+--- The crafts the Queue tab and the craft pane list: the queue on this
+--- realm and side, or with "Only My Crafts:" ticked, only the crafts this
+--- character makes. The stored queue is never changed; other characters
+--- see their crafts when they log in.
+function Queue:Shown()
+    local all = self:Reachable()
     if not (ns.Config and ns.Config:Get("queueOnlyMine") == true) then return all end
     local shown = {}
     for _, entry in ipairs(all) do
@@ -73,7 +119,10 @@ function Queue:Find(recipeID, manualOnly)
     local fallbackIndex, fallback
 
     for index, entry in ipairs(self:GetAll()) do
-        if entry.recipeID == recipeID then
+        -- Only a craft on this realm and side: the other side's row of
+        -- the same craft is hidden, and adding to it, changing it or
+        -- taking it off would touch a row the player can't see.
+        if entry.recipeID == recipeID and self:InReach(entry) then
             -- A recipe can be both asked for and required by something
             -- else. The manual entry is the one the player controls.
             if not entry.isDependency then
@@ -109,6 +158,26 @@ local function SelfKey()
     return ns.Config.GetCharacterKey and ns.Config:GetCharacterKey() or nil
 end
 
+--- What the character playing owns of an item (bags, bank and mail), kept
+--- or not: Keep on This Character only stops an item leaving the
+--- character, never its own crafts (the owner, 2026-11-29). With "Keep
+--- Kept Items Out of Crafts:" on, the keep is held back here as it is on
+--- the materials list (KeepHere:ForCrafts), so the two agree: the list
+--- said to buy a kept part while the queue counted it and made none.
+local function SpareOwned(itemID)
+    local inventory, keep = ns.Inventory, ns.KeepHere
+    if keep and keep.OutOfCrafts and keep.ForCrafts and inventory.GetBagCount
+        and inventory.GetBankCount and inventory.GetMailCount then
+        local ok, on = pcall(keep.OutOfCrafts, keep)
+        if ok and on then
+            local bags, bank, mail = keep:ForCrafts(itemID, inventory:GetBagCount(itemID),
+                inventory:GetBankCount(itemID), inventory:GetMailCount(itemID))
+            return (bags or 0) + (bank or 0) + (mail or 0)
+        end
+    end
+    return inventory:GetOwnedCount(itemID)
+end
+
 local function CharacterRecord(characterKey)
     local characters = ns.db and ns.db.characters
     local record = characterKey and characters and characters[characterKey]
@@ -134,6 +203,8 @@ function Queue:CanMail(fromKey, toKey)
 
     local fromRealm, toRealm = RealmKey(from.realm), RealmKey(to.realm)
     if fromRealm and toRealm and fromRealm ~= toRealm then return false end
+    local chars = ns.Characters
+    if chars and chars.ApartByServer and chars.ApartByServer(fromKey, from, toKey, to) then return false end
     if from.faction and to.faction and from.faction ~= to.faction then return false end
     return true
 end
@@ -166,7 +237,9 @@ end
 -- A sub-craft says. A craft you queued is made by whoever queued it when
 -- they know it, else by another character who does and can mail it back.
 -- A craft queued before owners were kept is made here when this character
--- knows it.
+-- knows it, else by one who can mail it here. Never a character of another
+-- realm or side: with nobody who can mail it back knowing it, it stays the
+-- one who queued it (a player's report, 2026-11-28).
 function Queue:GetCrafter(entry)
     if entry.crafter then return entry.crafter end
 
@@ -176,15 +249,22 @@ function Queue:GetCrafter(entry)
     local selfKey = SelfKey()
     if not owner and self:Knows(selfKey, entry.recipeID) then return selfKey end
 
+    -- Who it goes back to. With no record of them (before any was saved),
+    -- anyone, as before: this only ever narrows the pick.
+    local forKey = owner or selfKey
+    local function Reaches(characterKey)
+        if owner then return self:CanMail(characterKey, owner) end
+        return not CharacterRecord(forKey) or self:CanMail(characterKey, forKey)
+    end
     for _, characterKey in ipairs(SortedCharacterKeys()) do
-        if self:Knows(characterKey, entry.recipeID)
-            and (not owner or self:CanMail(characterKey, owner)) then
+        if self:Knows(characterKey, entry.recipeID) and Reaches(characterKey) then
             return characterKey
         end
     end
 
     local _, knownBy = ns.Recipes:GetAny(entry.recipeID)
-    return knownBy or owner or selfKey
+    if knownBy and (not CharacterRecord(forKey) or self:CanMail(knownBy, forKey)) then return knownBy end
+    return forKey or knownBy
 end
 
 --- Who a queued craft is for, other than the character making it.
@@ -219,7 +299,7 @@ function Queue:HeldBy(characterKey, itemID)
         -- for any other character. Logged in before opening the mailbox, the
         -- crafter saw none of the Medium Leather sent to it and the queue
         -- made it again, with its Light Leather to mail (2026-10-11).
-        local held = ns.Inventory:GetOwnedCount(itemID)
+        local held = SpareOwned(itemID)
         if ns.QueueMail and ns.QueueMail.InFlight then
             held = held + ns.QueueMail:InFlight(characterKey or SelfKey(), itemID)
         end
@@ -742,6 +822,45 @@ local function OrderSubCrafts(derived, manual)
     return ordered
 end
 
+--- With alts not given sub-crafts, the queue is worked out on whoever is
+--- logged in, from that character's own recipes. A craft queued on another
+--- character lost its sub-craft there: a herb alt knows no alchemy, so the
+--- Stonescale Oil for the alchemist's potion fell off the shared queue, and
+--- the alt never offered the eels (a player on Discord, 2026-12-02). What
+--- the last plan had another character making for their own craft is kept
+--- for them, from the recipe they know, sized again to what they hold.
+--- Nothing new is planned for them here: that waits for their own login,
+--- where making is weighed against buying with their recipes.
+--- @return the materials kept, { [itemID] = true }
+local function KeepTheirs(queue, entry, planned, theirs, order)
+    local kept = {}
+    local recipe = ns.Recipes:GetAny(entry.recipeID)
+    local crafter = queue:GetCrafter(entry)
+    local characters = ns.Characters
+    for _, reagent in ipairs((recipe and recipe.reagents) or {}) do
+        local keep = planned[reagent.itemID]
+        local same = keep and keep.crafter == crafter
+        if keep and not same and characters and characters.Same then
+            local ok, answer = pcall(characters.Same, characters, keep.crafter, crafter)
+            same = ok and answer == true
+        end
+        if same then
+            local slot = tostring(crafter) .. "#" .. tostring(reagent.itemID)
+            local need = theirs[slot]
+            if not need then
+                need = { crafter = crafter, itemID = reagent.itemID, keep = keep,
+                    units = 0, parents = {} }
+                theirs[slot] = need
+                order[#order + 1] = slot
+            end
+            need.units = need.units + reagent.quantity * entry.quantity
+            need.parents[entry.recipeID] = true
+            kept[reagent.itemID] = true
+        end
+    end
+    return kept
+end
+
 function Queue:RebuildDependencies()
     local queue = self:GetAll()
 
@@ -789,14 +908,19 @@ function Queue:RebuildDependencies()
             -- Sum requirements across everything at this level first, so a
             -- reagent needed by two crafts is counted once, not twice.
             local needs = {}
+            -- Another character's crafts, by crafter and material (KeepTheirs).
+            local theirs, theirOrder = {}, {}
 
             for _, entry in ipairs(entries) do
+                local kept = not self:IsMine(entry)
+                    and KeepTheirs(self, entry, planned, theirs, theirOrder) or {}
                 local cost = ns.Cost:GetCraftCost(entry.recipeID)
 
                 for _, reagent in ipairs((cost and cost.reagents) or {}) do
                     -- `crafted` means the cost engine found making it
                     -- cheaper. One already being made stays (see above).
-                    if reagent.crafted or planned[reagent.itemID] then
+                    if (reagent.crafted or planned[reagent.itemID])
+                        and not kept[reagent.itemID] then
                         local need = needs[reagent.itemID]
                             or { units = 0, parents = {} }
 
@@ -811,13 +935,39 @@ function Queue:RebuildDependencies()
 
             local nextLevel = {}
 
+            -- A sub-craft another character was planned to make stays theirs,
+            -- sized to what they hold.
+            table.sort(theirOrder)
+            for _, slot in ipairs(theirOrder) do
+                local need = theirs[slot]
+                local recipe = ns.Recipes:GetAny(need.keep.recipeID)
+                if recipe then
+                    local short = HeldPool(pool, slot,
+                        self:HeldBy(need.crafter, need.itemID), need.units)
+                    if short > 0 then
+                        local entry = {
+                            recipeID = need.keep.recipeID,
+                            quantity = math.ceil(short / math.max(1, recipe.quantityMin or 1)),
+                            isDependency = true,
+                            forRecipes = need.parents,
+                            crafter = need.crafter,
+                            buyCheaper = need.keep.buyCheaper,
+                            depth = depth,
+                            addedAt = time(),
+                        }
+                        derived[#derived + 1] = entry
+                        nextLevel[#nextLevel + 1] = entry
+                    end
+                end
+            end
+
             for itemID, need in pairs(needs) do
                 local subRecipeID = ns.Cost:FindRecipeForItem(itemID)
                 local subRecipe = subRecipeID and ns.Recipes:GetAny(subRecipeID)
 
                 if subRecipe then
                     local short = HeldPool(pool, itemID,
-                        ns.Inventory:GetOwnedCount(itemID) + BoughtBeyondMail(itemID), need.units)
+                        SpareOwned(itemID) + BoughtBeyondMail(itemID), need.units)
 
                     if short > 0 then
                         -- Missing units become crafts, since one craft can
@@ -1073,7 +1223,8 @@ end
 -- later say "this was worth 4g when you queued it, it is worth 40s now" rather
 -- than quietly re-pricing and pretending nothing changed.
 --
--- @param options { depth, forRecipeID } -- internal, for dependency queueing
+--- @param options { depth, forRecipeID } -- internal, for dependency queueing;
+---   keepOnHand -- queued by Keep on Hand (Logic/KeepOnHand.lua)
 function Queue:Add(recipeID, quantity, options)
     quantity = tonumber(quantity) or 1
     -- "1e999" typed into a box is a number, an endless one; saved, every
@@ -1100,6 +1251,8 @@ function Queue:Add(recipeID, quantity, options)
     local _, existing = self:Find(recipeID, true)
     if existing then
         existing.quantity = existing.quantity + quantity
+        -- Keep on Hand added to it: its button may show Keep too.
+        if options.keepOnHand then existing.keepOnHand = true end
     else
         local queue = self:GetAll()
         queue[#queue + 1] = {
@@ -1111,6 +1264,10 @@ function Queue:Add(recipeID, quantity, options)
             owner = SelfKey(),
             snapshotCost = analysis and analysis.totalCost or nil,
             snapshotProfit = analysis and analysis.profit or nil,
+            -- Queued by Keep on Hand (Logic/KeepOnHand.lua): made to keep,
+            -- never to list.
+            keepOnHand = options.keepOnHand and true or nil,
+            action = options.keepOnHand and "keep" or nil,
         }
     end
 
@@ -1251,12 +1408,117 @@ function Queue:Remove(recipeID)
     return true
 end
 
-function Queue:Clear()
-    local queue = self:GetAll()
+-- Are two saved keys the same character? Characters:Same, the one test.
+local function SameCharacter(a, b)
+    if a == nil or b == nil then return false end
+    if a == b then return true end
+    local characters = ns.Characters
+    if not (characters and characters.Same) then return false end
+    local ok, same = pcall(characters.Same, characters, a, b)
+    return ok and same == true
+end
+
+-- Takes the given rows off, then lets the sub-crafts follow.
+local function TakeOff(queue, gone)
+    if next(gone) == nil then return end
+    local keys = {}
     for i = #queue, 1, -1 do
-        queue[i] = nil
+        if gone[queue[i]] then
+            keys[Queue.EntryKey(queue[i])] = true
+            table.remove(queue, i)
+        end
     end
-    if ns.db then ns.db.queueOrder = nil end
+    local order = ns.db and ns.db.queueOrder
+    if type(order) == "table" then
+        for i = #order, 1, -1 do
+            if keys[order[i]] then table.remove(order, i) end
+        end
+    end
+    Queue:RebuildDependencies()
+    Queue:Notify()
+end
+
+--- Take one character's craft off the queue (Butler's Take Off Queue,
+--- 2026-12-03). A craft queued by hand goes. A sub-craft would only come
+--- back on the next rebuild, so the crafts it is made for go instead.
+-- @return the names of the crafts taken off (empty when none)
+function Queue:Unqueue(recipeID, crafter)
+    local queue, gone, names = self:GetAll(), {}, {}
+    local function Drop(entry)
+        if gone[entry] then return end
+        gone[entry] = true
+        local recipe = ns.Recipes and ns.Recipes:GetAny(entry.recipeID)
+        names[#names + 1] = (recipe and recipe.name) or tostring(entry.recipeID)
+    end
+    local parts = {}
+    for _, entry in ipairs(queue) do
+        if entry.recipeID == recipeID and self:InReach(entry)
+            and (crafter == nil or SameCharacter(self:GetCrafter(entry), crafter)) then
+            if entry.isDependency then parts[#parts + 1] = entry else Drop(entry) end
+        end
+    end
+    if next(gone) == nil then
+        -- Up from each sub-craft to the crafts queued by hand.
+        local seen = {}
+        while #parts > 0 do
+            local part = table.remove(parts)
+            for parentID in pairs(type(part.forRecipes) == "table" and part.forRecipes or {}) do
+                if not seen[parentID] then
+                    seen[parentID] = true
+                    for _, entry in ipairs(queue) do
+                        if entry.recipeID == parentID and self:InReach(entry) then
+                            if entry.isDependency then parts[#parts + 1] = entry else Drop(entry) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    TakeOff(queue, gone)
+    return names
+end
+
+--- Take every craft a character makes or asked for off the queue (Butler's
+--- Clear Their Queue, 2026-12-03). Sub-crafts follow the crafts they serve.
+-- @return how many crafts went
+function Queue:ClearFor(characterKey)
+    if characterKey == nil then return 0 end
+    local queue, gone, count = self:GetAll(), {}, 0
+    for _, entry in ipairs(queue) do
+        if not entry.isDependency and self:InReach(entry)
+            and (SameCharacter(self:GetCrafter(entry), characterKey) or SameCharacter(entry.owner, characterKey)) then
+            gone[entry] = true
+            count = count + 1
+        end
+    end
+    TakeOff(queue, gone)
+    return count
+end
+
+function Queue:Clear()
+    -- Only the crafts on this realm and side: the other side's are hidden
+    -- here, and Clear All emptied them too. Not sure who is playing,
+    -- nothing is hidden and all of it goes.
+    local queue = self:GetAll()
+    local kept, gone = false, {}
+    for i = #queue, 1, -1 do
+        if self:InReach(queue[i]) then
+            gone[Queue.EntryKey(queue[i])] = true
+            table.remove(queue, i)
+        else
+            kept = true
+        end
+    end
+    -- The saved order names rows by craft and crafter; the other side's
+    -- rows keep their places.
+    local order = ns.db and ns.db.queueOrder
+    if not kept or type(order) ~= "table" then
+        if ns.db then ns.db.queueOrder = nil end
+    else
+        for i = #order, 1, -1 do
+            if gone[order[i]] then table.remove(order, i) end
+        end
+    end
     -- Clear all empties the shopping list too, so nothing is left to buy
     -- for a list the player just threw away.
     self:ClearBuys()
@@ -1477,9 +1739,9 @@ function Queue:EntryEarns(entry, costs)
     local priced = (costs or self:GetEntryCosts())[entry]
     local profit = priced and priced.profit
     if profit == nil and ns.Profit and (ns.Profit.Counted or ns.Profit.Analyse) then
-        -- The same profit sum as the row shows (CountedProfit).
-        local analysis = CountedProfit(entry.recipeID)
-        if analysis and analysis.priceable and analysis.profit then
+        -- The same profit sum as the row shows (EntryProfit).
+        local analysis = EntryProfit(entry)
+        if ProfitCounts(analysis) and analysis.profit then
             profit = analysis.profit * count
         end
     end
@@ -1893,6 +2155,18 @@ function Queue:Ensure(recipeID, quantity)
     return true
 end
 
+--- Mark a queued craft as a step of a skill road (Level Up's Road to 300).
+--- Craft Next makes road steps in the road's order, never one before an
+--- earlier step for more bag space: a later step may give no points yet
+--- (a player on Discord, 2026-12-02). `forRoadStep` holds the skill line;
+--- never rename it.
+function Queue:MarkRoadStep(recipeID, line)
+    local _, entry = self:Find(tonumber(recipeID), true)
+    if not entry then return false end
+    entry.forRoadStep = line or true
+    return true
+end
+
 --- A craft is queued now: lines put on the list to buy for that recipe
 --- (Equipment's Queue It lists a pattern's materials before it is learned)
 --- come off, since the queue's own shopping list counts them. Lines for
@@ -1933,6 +2207,16 @@ function Queue:ForUpgrade(itemID, recipeID)
         if recipeID and line.forRecipe == recipeID then return "buy" end
     end
     return nil
+end
+
+--- The trip a crafted piece of gear takes from the alt who makes it to
+--- the character playing, for Equipment's Who Makes It steps (2026-12-03).
+--- Worked out in Logic/Butler.lua (Butler:TripFor), which says what it
+--- holds. Read only; nil when there is nothing to show.
+function Queue:TripFor(itemID, recipeID)
+    local butler = ns.Butler
+    if not (butler and butler.TripFor) then return nil end
+    return butler:TripFor(itemID, recipeID)
 end
 
 --- Open the window on the Queue tab, where the shopping list is.
@@ -1987,6 +2271,13 @@ function Queue:Keeping(fn, ...)
     return Done(pcall(fn, ...))
 end
 
+--- One queued craft's profit for one craft, the way its row counts it:
+--- the way picked on its AH, DE or Vendor button, else as the Profit tab.
+function Queue:EntryProfit(entry)
+    if not entry or entry.isDependency then return nil end
+    return EntryProfit(entry)
+end
+
 --- The cost and profit of each queued craft, by entry.
 function Queue:GetEntryCosts()
     return Kept("costs", function() return self:BuildEntryCosts() end)
@@ -2015,7 +2306,7 @@ function Queue:GetTotals(list)
     local totals = { crafts = 0, cost = 0, profit = 0, priceable = true }
     local entries = self:GetEntryCosts()
 
-    for _, entry in ipairs(list or self:GetAll()) do
+    for _, entry in ipairs(list or self:Reachable()) do
         local priced = entries[entry]
 
         totals.crafts = totals.crafts + entry.quantity
@@ -2049,7 +2340,7 @@ function Queue:GetCraftTime(list)
     local result = { seconds = 0, timed = 0, untimed = 0, byCrafter = {}, untimedBy = {} }
     local craftTime = ns.CraftTime
 
-    for _, entry in ipairs(list or self:GetAll()) do
+    for _, entry in ipairs(list or self:Reachable()) do
         local count = entry.quantity or 0
         if count > 0 then
             local crafter = self:GetCrafter(entry) or "?"
@@ -2093,7 +2384,7 @@ function Queue:BuildEntryCosts()
     -- A material is costed as made only when a sub-craft on the queue makes
     -- it, and as bought otherwise, so the rows match To buy.
     local made = {}
-    for _, entry in ipairs(self:GetAll()) do
+    for _, entry in ipairs(self:Reachable()) do
         local recipe = entry.isDependency and ns.Recipes:GetAny(entry.recipeID)
         if recipe and recipe.outputItemID then made[recipe.outputItemID] = true end
     end
@@ -2106,7 +2397,7 @@ function Queue:BuildEntryCosts()
     -- it is priced the usual way, the cheaper of making and buying, as the
     -- tooltip prices it.
     local needs = {}
-    for _, entry in ipairs(self:GetAll()) do
+    for _, entry in ipairs(self:Reachable()) do
         local recipe = ns.Recipes:GetAny(entry.recipeID)
         for _, reagent in ipairs(recipe and recipe.reagents or {}) do
             needs[reagent.itemID] = (needs[reagent.itemID] or 0) + reagent.quantity * entry.quantity
@@ -2135,8 +2426,8 @@ function Queue:BuildEntryCosts()
         return now - was
     end
 
-    for _, entry in ipairs(self:GetAll()) do
-        local analysis = not entry.isDependency and CountedProfit(entry.recipeID)
+    for _, entry in ipairs(self:Reachable()) do
+        local analysis = not entry.isDependency and EntryProfit(entry)
         local count = entry.quantity
         local cost
 
@@ -2189,7 +2480,7 @@ function Queue:BuildEntryCosts()
             -- no profit: only the materials are known.
             result[entry] = {
                 cost = cost,
-                profit = analysis.priceable
+                profit = ProfitCounts(analysis)
                     and (analysis.profit * count + analysis.totalCost * count - cost) or nil,
             }
         end
@@ -2215,7 +2506,7 @@ end
 function Queue:GetReservedItems()
     local required, queuedToMake = {}, {}
 
-    for _, entry in ipairs(self:GetAll()) do
+    for _, entry in ipairs(self:Reachable()) do
         local recipe = ns.Recipes:GetAny(entry.recipeID)
         if recipe then
             for _, reagent in ipairs(recipe.reagents or {}) do
@@ -2237,7 +2528,76 @@ function Queue:GetReservedItems()
     return reserved
 end
 
-function Queue:BuildShoppingList()
+--- One queued craft and the sub-crafts on the queue that make its
+--- materials, each sub-craft cut to this craft's share of it (a player
+--- asked, 2026-12-04: click a craft on the Queue tab to see only what it
+--- needs). Its own materials count as if it were the only craft.
+-- @return a list in the queue's shape, for BuildShoppingList; nil when the
+--   craft is not on the queue
+function Queue:ScopeFor(picked)
+    if type(picked) ~= "table" or not picked.recipeID then return nil end
+    local all = self:Reachable()
+    local onQueue = false
+    for _, entry in ipairs(all) do
+        if entry == picked then onQueue = true break end
+    end
+    if not onQueue then return nil end
+
+    local function ReagentUnits(entry, itemID, quantity)
+        local recipe = ns.Recipes:GetAny(entry.recipeID)
+        for _, reagent in ipairs(recipe and recipe.reagents or {}) do
+            if reagent.itemID == itemID then return reagent.quantity * (quantity or entry.quantity or 0) end
+        end
+        return 0
+    end
+
+    local scope = { { recipeID = picked.recipeID, quantity = picked.quantity,
+        isDependency = picked.isDependency, crafter = picked.crafter } }
+    local seen = { [picked] = true }
+    local index = 1
+    while index <= #scope and index <= 64 do
+        local item = scope[index]
+        local recipe = ns.Recipes:GetAny(item.recipeID)
+        for _, reagent in ipairs(recipe and recipe.reagents or {}) do
+            for _, sub in ipairs(all) do
+                local made = sub.isDependency and not seen[sub] and ns.Recipes:GetAny(sub.recipeID)
+                if made and made.outputItemID == reagent.itemID
+                    and type(sub.forRecipes) == "table" and sub.forRecipes[item.recipeID] then
+                    -- What every craft it serves takes of it, so this
+                    -- craft gets only its share of a shared sub-craft.
+                    local total = 0
+                    for _, other in ipairs(all) do
+                        if sub.forRecipes[other.recipeID] then
+                            total = total + ReagentUnits(other, reagent.itemID)
+                        end
+                    end
+                    local mine = reagent.quantity * (item.quantity or 0)
+                    local share = total > 0 and math.min(1, mine / total) or 1
+                    local quantity = math.ceil((sub.quantity or 0) * share - 1e-9)
+                    if quantity > 0 then
+                        seen[sub] = true
+                        scope[#scope + 1] = { recipeID = sub.recipeID, quantity = quantity,
+                            isDependency = true, crafter = sub.crafter }
+                    end
+                end
+            end
+        end
+        index = index + 1
+    end
+    return scope
+end
+
+--- What one queued craft still needs (Queue:ScopeFor), in GetShoppingList's
+--- shape. Built fresh each call, never kept.
+function Queue:ShoppingListFor(picked)
+    local scope = self:ScopeFor(picked)
+    if not scope then return nil end
+    return self:BuildShoppingList({ entries = scope, recipeID = picked.recipeID })
+end
+
+-- @param scope nil for the whole queue, or { entries, recipeID } from
+--   ShoppingListFor: only those crafts, and only the buys asked for that recipe
+function Queue:BuildShoppingList(scope)
     local required = {}
     local queuedToMake = {}
 
@@ -2248,7 +2608,7 @@ function Queue:BuildShoppingList()
     local selfKey = SelfKey()
     local forOthers = {}
 
-    for _, entry in ipairs(self:GetAll()) do
+    for _, entry in ipairs(scope and scope.entries or self:Reachable()) do
         -- GetAny, as everywhere else the queue is read: an alt's craft queued
         -- from the account-wide view still needs its materials gathered.
         local recipe = ns.Recipes:GetAny(entry.recipeID)
@@ -2278,12 +2638,15 @@ function Queue:BuildShoppingList()
     -- What this character asked to buy rather than make (EnsureBuy).
     local wanted = {}
     for _, line in ipairs(self:GetBuys()) do
-        required[line.itemID] = (required[line.itemID] or 0) + line.count
-        local forItems = wanted[line.itemID] or {}
-        forItems[#forItems + 1] = { forItem = line.forItem, count = line.count,
-            forRecipe = line.forRecipe, forRecipeName = line.forRecipeName,
-            forRoad = line.forRoad, forRoadName = line.forRoadName }
-        wanted[line.itemID] = forItems
+        -- One craft's list keeps only the buys asked for that craft.
+        if not scope or line.forRecipe == scope.recipeID then
+            required[line.itemID] = (required[line.itemID] or 0) + line.count
+            local forItems = wanted[line.itemID] or {}
+            forItems[#forItems + 1] = { forItem = line.forItem, count = line.count,
+                forRecipe = line.forRecipe, forRecipeName = line.forRecipeName,
+                forRoad = line.forRoad, forRoadName = line.forRoadName }
+            wanted[line.itemID] = forItems
+        end
     end
 
     local list = {}
@@ -2309,7 +2672,6 @@ function Queue:BuildShoppingList()
             -- already own it, it just needs collecting.
             local inBags = ns.Inventory:GetBagCount(itemID)
             local inBank = ns.Inventory:GetBankCount(itemID)
-            local have = inBags + inBank
 
             -- A sub-craft was sized against everything owned, mail included, so
             -- whatever of this it leaves over is already owned. Counting it the
@@ -2323,8 +2685,15 @@ function Queue:BuildShoppingList()
             -- not to be bought again. A mail count already taken holds the
             -- ones the mailbox showed; only the rest are added.
             local bought = ns.AHBuys and ns.AHBuys:GetPending(itemID) or 0
-            inMail = inMail + BoughtBeyondMail(itemID, inMail)
-            have = have + inMail
+            local boughtMore = BoughtBeyondMail(itemID, inMail)
+
+            -- What it keeps is still there for its own crafts, in the bags
+            -- or the bank (Logic/KeepHere.lua, 2026-11-29).
+            if ns.KeepHere and ns.KeepHere.ForCrafts then
+                inBags, inBank, inMail = ns.KeepHere:ForCrafts(itemID, inBags, inBank, inMail)
+            end
+            inMail = inMail + boughtMore
+            local have = inBags + inBank + inMail
 
             local shortfall = math.max(0, needed - have)
 

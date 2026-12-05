@@ -65,7 +65,7 @@ if type(Format) ~= "function" then Format = string.format end
 
 -- Raised when this file changes in a way an older copy cannot draw: the
 -- newest copy loaded builds the window.
-WhatsNew.FILE_VERSION = 7
+WhatsNew.FILE_VERSION = 8
 
 -- Seconds after login, so the window comes up once the game has settled.
 WhatsNew.DELAY = 5
@@ -574,7 +574,7 @@ end
 --------------------------------------------------------------------------------
 
 local PAD = 18         -- inside the rim, 6 pixels and more from the edge
-local HEAD = 74        -- the kicker, the line under it and the divider
+local HEAD = 34        -- room under the window name
 local FOOT = 54        -- the tick boxes and the Got it button
 local CARD_GAP = 8
 local ICON = 34
@@ -630,16 +630,20 @@ function WhatsNew:Build()
         table.insert(_G.UISpecialFrames, "BlackthornesWhatsNewFrame")
     end
 
-    -- Header: a kicker, a line under it, and a divider that draws outward.
+    -- No header lines (FILE_VERSION 8): the window name says What's New.
+    -- The kicker, the line under it and the divider stay built but hidden,
+    -- so an older copy's calls still land.
     local kicker = Text(frame, "small", "accent")
     kicker:SetPoint("TOP", frame, "TOP", 0, -26)
     pcall(kicker.SetJustifyH, kicker, "CENTER")
-    kicker:SetText(L["BLACKTHORNES ADDONS"])
+    kicker:SetText("")
+    kicker:Hide()
     self.kicker = kicker
 
     local lede = Text(frame, "normal", "muted")
     lede:SetPoint("TOP", kicker, "BOTTOM", 0, -6)
     pcall(lede.SetJustifyH, lede, "CENTER")
+    lede:Hide()
     self.lede = lede
 
     local divider = CreateFrame("Frame", nil, frame)
@@ -665,6 +669,7 @@ function WhatsNew:Build()
     shine:SetPoint("CENTER")
     shine:SetVertexColor(Color("accentHi"))
     Additive(shine)
+    divider:Hide()
     self.divider = { gem = gem, left = leftLine, right = rightLine, shine = shine }
 
     -- The list, in a well, scrolling when it is taller than the screen allows.
@@ -740,17 +745,27 @@ function WhatsNew:Build()
 
     -- Footer: the two switches and the main button.
     local Widgets = ns.Widgets
-    self.popupBox = Widgets.CreateCheckbox(frame, L["Show after updates"], function(checked)
+    -- Switches, as in Settings: the label, then its switch.
+    local MakeSwitch = Widgets.CreateSwitch or Widgets.CreateCheckbox
+    local popupLabel = Text(frame, "small", "text")
+    popupLabel:SetText(L["Show After Updates:"])
+    popupLabel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 23)
+    self.popupLabel = popupLabel
+    self.popupBox = MakeSwitch(frame, nil, function(checked)
         WhatsNew:SetOn(checked)
         if ns.SettingsUI and ns.SettingsUI.Refresh then pcall(ns.SettingsUI.Refresh, ns.SettingsUI) end
     end, self:IsOn())
-    self.popupBox:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 19)
+    self.popupBox:SetPoint("LEFT", popupLabel, "RIGHT", 6, 0)
 
-    self.motionBox = Widgets.CreateCheckbox(frame, L["Motion"], function(checked)
+    local motionLabel = Text(frame, "small", "text")
+    motionLabel:SetText(L["Motion:"])
+    motionLabel:SetPoint("LEFT", self.popupBox, "RIGHT", 18, 0)
+    self.motionLabel = motionLabel
+    self.motionBox = MakeSwitch(frame, nil, function(checked)
         WhatsNew:SetMotionOn(checked)
         if ns.SettingsUI and ns.SettingsUI.Refresh then pcall(ns.SettingsUI.Refresh, ns.SettingsUI) end
     end, self:IsMotionOn())
-    self.motionBox:SetPoint("LEFT", self.popupBox, "RIGHT", 14, 0)
+    self.motionBox:SetPoint("LEFT", motionLabel, "RIGHT", 6, 0)
 
     local measure = Text(frame, "normal", "text")
     measure:SetText(L["Got It"])
@@ -772,7 +787,8 @@ function WhatsNew:Build()
     self.doneGlowAnim = Pulse(glow)
 
     -- Wide enough for the footer in any language.
-    local footer = PAD + WidthOf(self.popupBox, 0) + 14 + WidthOf(self.motionBox, 0)
+    local footer = PAD + math.ceil(Wide(popupLabel)) + 6 + WidthOf(self.popupBox, 0) + 18
+        + math.ceil(Wide(motionLabel)) + 6 + WidthOf(self.motionBox, 0)
         + 20 + buttonWidth + PAD
     if footer > self.WIDTH then frame:SetWidth(footer) end
 
@@ -880,26 +896,10 @@ function WhatsNew:Card(index)
 
     card.title = Text(card, "title", "accentHi")
 
+    -- The version: plain grey words after the name.
     card.pill = CreateFrame("Frame", nil, card)
-    -- The version on a dark tag in a fine gold edge.
-    card.pill.fill = card.pill:CreateTexture(nil, "BACKGROUND")
-    card.pill.fill:SetAllPoints(card.pill)
-    Paint(card.pill.fill, "ink", 0.95)
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local edge = card.pill:CreateTexture(nil, "BORDER")
-        Paint(edge, "accent", 0.8)
-        if side == "TOP" or side == "BOTTOM" then
-            edge:SetHeight(1)
-            edge:SetPoint(side .. "LEFT")
-            edge:SetPoint(side .. "RIGHT")
-        else
-            edge:SetWidth(1)
-            edge:SetPoint("TOP" .. side)
-            edge:SetPoint("BOTTOM" .. side)
-        end
-    end
-    card.pill.text = Text(card.pill, "small", "gilt")
-    card.pill.text:SetPoint("CENTER", card.pill, "CENTER", 0, 0)
+    card.pill.text = Text(card.pill, "normal", "muted")
+    card.pill.text:SetPoint("LEFT", card.pill, "LEFT", 0, 0)
 
     -- A light that crosses the card once as it arrives.
     card.sweep = card:CreateTexture(nil, "OVERLAY")
@@ -943,7 +943,9 @@ local function Fill(card, entry, width, index)
     card.ring:SetSize(ICON, ICON)
     card.halo:ClearAllPoints()
     card.halo:SetPoint("CENTER", card.icon, "CENTER")
-    card.halo:SetAlpha(0.35)
+    -- No glow behind the icon (FILE_VERSION 8).
+    card.halo:SetAlpha(0)
+    card.halo:Hide()
 
     local column = left + ICON + 14
     local room = width - column - 14
@@ -953,9 +955,9 @@ local function Fill(card, entry, width, index)
         card.pill:Hide()
     else
         card.pill:Show()
-        card.pill.text:SetText("v" .. tostring(entry.sections[1].version))
-        pillWidth = math.ceil(Wide(card.pill.text)) + 14
-        card.pill:SetSize(pillWidth, Size("small") + 7)
+        card.pill.text:SetText(tostring(entry.sections[1].version))
+        pillWidth = math.ceil(Wide(card.pill.text)) + 2
+        card.pill:SetSize(pillWidth, Size("normal") + 4)
     end
 
     -- The name, wrapping before it would run into the version.
@@ -965,7 +967,7 @@ local function Fill(card, entry, width, index)
     card.title:ClearAllPoints()
     card.title:SetPoint("TOPLEFT", card, "TOPLEFT", column, -15)
     card.pill:ClearAllPoints()
-    card.pill:SetPoint("TOPLEFT", card.title, "TOPRIGHT", 10, 1)
+    card.pill:SetPoint("BOTTOMLEFT", card.title, "BOTTOMRIGHT", 8, 0)
 
     local y = -(15 + Tall(card.title, titleWidth) + 10)
     local used = 0
@@ -1186,7 +1188,6 @@ function WhatsNew:Arrive()
             local size = (ICON - 2) * (0.2 + 0.8 * p)
             card.icon:SetSize(size, size)
             card.ring:SetSize(size + 2, size + 2)
-            card.halo:SetAlpha(0.35 + 0.65 * math.sin(math.pi * math.min(1, p)))
         end, { delay = delay + 0.25, ease = back })
         for n = 1, card.used or 0 do
             local line = card.lines[n]

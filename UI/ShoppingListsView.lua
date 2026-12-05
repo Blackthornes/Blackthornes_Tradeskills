@@ -348,9 +348,28 @@ local function CreateRow(row)
     row.sub:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
     row.sub:SetWordWrap(false)
 
-    -- Most I'll Pay: the price Snipe's My Lists stops at for this item.
+    -- An item's have and need, in color on its name line; the price is on
+    -- the name's hover.
+    row.count = Theme.CreateLabel(row, "small", "loss", "RIGHT")
+    row.count:SetPoint("TOPRIGHT", row.want, "TOPLEFT", -10, -1)
+    row.count:SetWordWrap(false)
+    row.count:Hide()
+    row.nameHover = CreateFrame("Frame", nil, row)
+    row.nameHover:SetAllPoints(row.name)
+    row.nameHover:EnableMouse(true)
+    row.nameHover:SetScript("OnEnter", function(self)
+        local note = rawget(row, "nameNote")
+        if not note then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(note, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.nameHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Most I'll Pay: the price Snipe's My Lists stops at for this item, and
+    -- the buy box fills with only what costs this or less (BuyQuantity).
     row.payHolder = CreateFrame("Frame", nil, row)
-    row.payHolder:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -28)
+    row.payHolder:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -22)
     row.payHolder:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
     row.payHolder:SetHeight(16)
     row.payLabel = Theme.CreateLabel(row.payHolder, "tiny", "muted")
@@ -375,6 +394,17 @@ local function CreateRow(row)
         row.payRule:SetPoint("LEFT", row.maxPay.boxes[3], "RIGHT", 14, 0)
         row.payRule:SetPoint("RIGHT", row.payHolder, "RIGHT", 0, 0)
         row.payRule:SetWordWrap(false)
+        -- The list's rule is on the boxes' hover, not beside them.
+        row.payRule:Hide()
+        row.payHolder:EnableMouse(true)
+        row.payHolder:SetScript("OnEnter", function(self)
+            local note = row.payRule:GetText()
+            if not note or note == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(note, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        row.payHolder:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     row.payHolder:Hide()
 
@@ -427,12 +457,13 @@ end
 
 local function HideAll(row)
     for _, part in ipairs({ row.chevron, row.icon, row.listSearch, row.total, row.remove,
-        row.itemSearch, row.want, row.name, row.sub, row.payHolder, row.spendHolder,
+        row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
         row.setBuy, row.setCost, row.setAct, row.setActGold, row.setTag, row.headBuy, row.headCost }) do
         part:Hide()
     end
     row.icon:SetAlpha(1)
     row.name:SetAlpha(1)
+    row.nameNote = nil
     TallRow(row, false)
     for _, tool in ipairs(row.tools) do tool:Hide() end
     local chip = rawget(row, "chip")
@@ -499,7 +530,7 @@ local function UpdateRow(row, entry)
     row.icon:Show()
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", 40, -3)
-    row.name:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
+    row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
     -- The plain name in its rarity colour; plain until the client has the
     -- item, and coloured by the redraw when it comes (View:OnItemInfo).
     row.name:SetText(Util.GetItemName(line.itemID))
@@ -521,6 +552,7 @@ local function UpdateRow(row, entry)
         have = line.need > 0 and L.Format("You have %d, need %d", line.have, line.need)
             or L.Format("You have %d", line.have)
     end
+    local haveWords = have
     local price
     if line.fromVendor and line.unit then
         price = L.Format("|c%svendor|r %s each", ns.COLORS.profit, Money(line.unit))
@@ -535,14 +567,21 @@ local function UpdateRow(row, entry)
     end
     row.icon:SetAlpha(line.need <= 0 and 0.5 or 1)
     row.name:SetAlpha(line.need <= 0 and 0.5 or 1)
-    -- The price goes before anything is cut.
-    if Theme.FitText then
-        Theme.FitText(row.sub, { have .. "  ·  " .. price, have })
+    -- Have and need as a count in color on the name line; the words and
+    -- the price each sit on the name's hover.
+    row.sub:SetText(have .. "  " .. price)
+    row.sub:Hide()
+    local done = line.need <= 0 and line.want and line.want > 0
+    if done then
+        row.count:SetText(have)
+    elseif line.want and line.want > 0 then
+        row.count:SetText(("%d/%d"):format(line.have or 0, line.want))
     else
-        row.sub:SetText(have .. "  ·  " .. price)
+        row.count:SetText(tostring(line.have or 0))
     end
-    row.sub:SetTextColor(Theme.Unpack(line.need > 0 and "muted" or "profit"))
-    row.sub:Show()
+    row.count:SetTextColor(Theme.Unpack(done and "profit" or (line.need > 0 and "loss" or "text")))
+    row.count:Show()
+    row.nameNote = Util.Sentences and Util.Sentences(haveWords, price) or (haveWords .. " " .. price)
 
     if entry.auto then
         -- The queue's own list: how many it needs, nothing to change here.
@@ -856,7 +895,7 @@ function View:UpdateFoot()
     self.note:SetShown(mode == nil)
     self.note:SetText(#Lists():Readable() == 0
         and L["Make a list, then add items to it."]
-        or L["Click a list to open it."])
+        or "")
 end
 
 --- The name part and how many of what was typed: "Peacebloom 40" and
@@ -1126,7 +1165,7 @@ end
 --- Make the view inside the drawer. topAnchor is the frame the list hangs
 --- under; the foot sits in the drawer's foot.
 function View:Build(body, frame, topAnchor, opts)
-    if self.list then return end
+    if self.list then return self:Place(body, frame, topAnchor, opts) end
     opts = opts or {}
 
     local list = Widgets.CreateScrollList(body, {
@@ -1144,19 +1183,12 @@ function View:Build(body, frame, topAnchor, opts)
             View:Refresh(true)
         end,
     })
-    list:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 0, -4)
-    list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, opts.bottom or 49)
     list:Hide()
     self.list = list
-    self.frame = frame
 
-    local pad = opts.edge or 11
-    local footMiddle = pad + (opts.footHeight or 34) / 2
-
-    local newList = Widgets.CreateButton(body, L["New list"], function()
+    local newList = Widgets.CreateButton(body, L["New List"], function()
         View:SetMode("new")
     end, { width = 86, height = 22, primary = true })
-    newList:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -(pad + 6), footMiddle)
     self.newList = newList
 
     -- Wide enough for either word it shows (German runs longer).
@@ -1173,8 +1205,6 @@ function View:Build(body, frame, topAnchor, opts)
 
     local box = Theme.CreatePanel(body, "row")
     box:SetHeight(22)
-    box:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
-    box:SetPoint("RIGHT", save, "LEFT", -6, 0)
     if Theme.Recess then Theme.Recess(box) end
     local edit = CreateFrame("EditBox", nil, box)
     edit:SetPoint("TOPLEFT", 6, 0)
@@ -1228,19 +1258,63 @@ function View:Build(body, frame, topAnchor, opts)
     self.suggest = BuildSuggest(body, box)
 
     local note = Theme.CreateLabel(body, "tiny", "muted")
-    note:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
-    note:SetPoint("RIGHT", save, "LEFT", -6, 0)
     note:SetWordWrap(true)
     self.note = note
 
-    local paste = Widgets.CreateButton(body, L["Paste a list"], function()
+    local paste = Widgets.CreateButton(body, L["Paste a List"], function()
         View:SetMode("paste")
     end, { width = 90, height = 20, tooltip = L["Makes a new list from a line someone copied with Copy."] })
     self.paste = paste
 
     self.parts = { list, newList, save, box, note, paste, self.suggest }
     self:HookShiftClick()
+    self:Place(body, frame, topAnchor, opts)
     self:SetShown(false)
+end
+
+--- Put the Lists pieces into `frame`: the drawer at the auction house, or
+--- the Lists window anywhere else. One set of pieces, moved, never two. The
+--- one that held them before is told (`opts.onLeave`) so it can close.
+-- @param opts { bottom, edge, footHeight, placePaste(paste), onLeave() }
+function View:Place(body, frame, topAnchor, opts)
+    if not self.list then return end
+    opts = opts or {}
+    local before = self.holder
+    if before and before.frame ~= frame and before.onLeave then pcall(before.onLeave) end
+    self.holder = { frame = frame, onLeave = opts.onLeave }
+    self.frame = frame
+    for _, part in ipairs(self.parts or {}) do
+        if part.SetParent then part:SetParent(body) end
+    end
+    if self.suggest and self.suggest.SetFrameLevel and body.GetFrameLevel then
+        self.suggest:SetFrameLevel((body:GetFrameLevel() or 0) + 30)
+    end
+
+    local pad = opts.edge or 11
+    local footMiddle = pad + (opts.footHeight or 34) / 2
+    local list = self.list
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 0, -4)
+    list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, opts.bottom or 49)
+    self.newList:ClearAllPoints()
+    self.newList:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -(pad + 6), footMiddle)
+    self.box:ClearAllPoints()
+    self.box:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
+    self.box:SetPoint("RIGHT", self.save, "LEFT", -6, 0)
+    self.note:ClearAllPoints()
+    self.note:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
+    self.note:SetPoint("RIGHT", self.save, "LEFT", -6, 0)
+    self.paste:ClearAllPoints()
+    if opts.placePaste then
+        opts.placePaste(self.paste)
+    else
+        self.paste:SetPoint("BOTTOMRIGHT", topAnchor, "TOPRIGHT", 0, 3)
+    end
+end
+
+--- True when `frame` holds the Lists pieces now.
+function View:HeldBy(frame)
+    return self.holder ~= nil and self.holder.frame == frame
 end
 
 function View:SetShown(on)
@@ -1316,4 +1390,106 @@ function View:Summary()
     local count = #Lists():Readable()
     if count == 0 then return L["Your own lists of things to buy."] end
     return count == 1 and L["1 list of your own"] or L.Format("%d lists of your own", count)
+end
+
+-- The Lists window: the same lists, away from the auction house (a player's
+-- report, 2026-11-28: they could only be changed with it open). It borrows
+-- the drawer's pieces (View:Place) and gives them back when the drawer's
+-- Lists tab is picked, closing as it does. Searching still needs the
+-- auction house, and says so.
+local WINDOW_WIDTH, WINDOW_HEIGHT = 400, 520
+local WINDOW_TOP = 62
+local WINDOW_NAME = "BlackthornesTSLists"
+
+function View:BuildWindow()
+    if self.window then return self.window end
+    local frame = CreateFrame("Frame", WINDOW_NAME, UIParent)
+    frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
+    frame:SetFrameStrata("HIGH")
+    -- The Tradeskills window is HIGH too and comes to the front when
+    -- clicked, so a click on its Lists button left this window behind it
+    -- (the owner, 2026-11-28). Come to the front when clicked as well, and
+    -- when opened (View:OpenWindow).
+    if frame.SetToplevel then frame:SetToplevel(true) end
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetPoint("CENTER")
+    frame:Hide()
+
+    if Theme.Fill then Theme.Fill(frame, "window") end
+    if ns.Titanforged and ns.Titanforged.Dress then
+        ns.Titanforged:Dress(frame, { title = L["Shopping lists"], close = function() View:CloseWindow() end })
+    elseif Theme.AddGameOutline then
+        Theme.AddGameOutline(frame, { style = "dialog", color = "natural" })
+    end
+    if Theme.Halo then Theme.Halo(frame, 10, 0.10) end
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, WINDOW_NAME) end
+
+    local summary = Theme.CreateLabel(frame, "small", "muted")
+    summary:SetPoint("TOPLEFT", 14, -(WINDOW_TOP - 18))
+    summary:SetPoint("RIGHT", frame, "RIGHT", -110, 0)
+    frame.summary = summary
+
+    local top = CreateFrame("Frame", nil, frame)
+    top:SetPoint("TOPLEFT", 14, -WINDOW_TOP)
+    top:SetPoint("TOPRIGHT", -14, -WINDOW_TOP)
+    top:SetHeight(1)
+    frame.top = top
+
+    -- The drawer redraws its view every second; this window does the same
+    -- for its own, only while shown. View:Refresh skips what didn't move.
+    local since = 0
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        since = since + (elapsed or 0)
+        if since < 1 then return end
+        since = 0
+        if View:HeldBy(frame) then
+            summary:SetText(View:Summary())
+            View:Refresh()
+        end
+    end)
+    frame:SetScript("OnHide", function()
+        if View:HeldBy(frame) then View:SetShown(false) end
+        if ns.ListRulesUI and ns.ListRulesUI.Hide then pcall(ns.ListRulesUI.Hide, ns.ListRulesUI) end
+    end)
+
+    if ns.SharedWindow and ns.SharedWindow.KeepSpot then ns.SharedWindow.KeepSpot(frame, "ts.lists") end
+    self.window = frame
+    return frame
+end
+
+--- Open the lists anywhere. At the auction house, the drawer's Lists tab.
+function View:OpenWindow()
+    local panel = ns.PostPanel
+    if ns.Scanner and ns.Scanner.isAuctionHouseOpen and panel and panel.IsShown
+            and panel:IsShown() and panel.SetView then
+        panel:SetView("lists")
+        return
+    end
+    local frame = self:BuildWindow()
+    self:Build(frame, frame, frame.top, { bottom = 49, edge = 11, footHeight = 34,
+        onLeave = function() View:CloseWindow() end })
+    frame:Show()
+    if frame.Raise then pcall(frame.Raise, frame) end
+    if ns.Titanforged and ns.Titanforged.Opened then pcall(ns.Titanforged.Opened, ns.Titanforged, frame) end
+    self:SetShown(true)
+    frame.summary:SetText(self:Summary())
+    self:Refresh(true)
+end
+
+function View:CloseWindow()
+    if self.window then self.window:Hide() end
+end
+
+function View:ToggleWindow()
+    if self.window and self.window:IsShown() then return self:CloseWindow() end
+    self:OpenWindow()
+end
+
+if ns.RegisterCommand then
+    ns.RegisterCommand("lists", L["open your shopping lists"], function() View:ToggleWindow() end)
 end

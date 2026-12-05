@@ -176,7 +176,7 @@ function QueueMailPanel:Build()
 
     local heading = Theme.CreateLabel(panel, "small", "accent")
     heading:SetPoint("TOPLEFT", PAD, -12)
-    heading:SetText(L["SEND FOR THE CRAFT QUEUE"])
+    heading:SetText(L["Send for the Craft Queue"])
     panel.heading = heading
 
     local close
@@ -192,8 +192,7 @@ function QueueMailPanel:Build()
     -- The Send button's tooltip says what it does; this goes to Settings.
     local settings = Widgets.CreateButton(panel, L["Settings"], function()
         if not ns.UI then return end
-        ns.UI:Show()
-        ns.UI:SelectTab("settings")
+        ns.UI:OpenSettings("mail")
     end, { width = 70,
         tooltip = L["Pick your disenchanter and the best quality mailed to them"] })
     local labelWidth = Theme.TextWidth and Theme.TextWidth(settings.label)
@@ -371,12 +370,12 @@ function QueueMailPanel:Draw()
         if not delivery.crafts then onlyCrafts = false end
     end
     local headingRoom = WIDTH - PAD - 24 - (panel.settings:GetWidth() or 70) - 8
-    Theme.FitText(panel.heading, onlyTake and { L["TAKE FOR THE CRAFT QUEUE"], L["TAKE"] }
-        or deliveries[1].take and not hasGear and { L["FOR THE CRAFT QUEUE"], L["QUEUE"] }
-        or onlyGear and { L["SEND TO YOUR DISENCHANTER"], L["DISENCHANTER"] }
-        or hasGear and { L["SEND FROM YOUR BAGS"], L["SEND"] }
-        or onlyCrafts and { L["SEND YOUR FINISHED CRAFTS"], L["FINISHED CRAFTS"], L["CRAFTS"] }
-        or { L["SEND FOR THE CRAFT QUEUE"], L["FOR THE QUEUE"] }, headingRoom)
+    Theme.FitText(panel.heading, onlyTake and { L["Take for the Craft Queue"], L["Take"] }
+        or deliveries[1].take and not hasGear and { L["For the Craft Queue"], L["Queue"] }
+        or onlyGear and { L["Send to Your Disenchanter"], L["Disenchanter"] }
+        or hasGear and { L["Send from Your Bags"], L["Send"] }
+        or onlyCrafts and { L["Send Your Finished Crafts"], L["Finished Crafts"], L["Crafts"] }
+        or { L["Send for the Craft Queue"], L["For the Queue"] }, headingRoom)
     local room = WIDTH - 2 * PAD
     local top = -34
 
@@ -557,7 +556,7 @@ function QueueMailPanel:FillFor(row)
         return
     end
 
-    Theme.FitText(panel.status, { L.Format("Filling a mail for %s...", short), L["Filling..."] }, WIDTH - 2 * PAD)
+    Theme.FitText(panel.status, { L.Format("Filling a mail for %s", short), L["Filling"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end
 
@@ -582,7 +581,7 @@ function QueueMailPanel:TakeFor(row)
         return
     end
 
-    Theme.FitText(panel.status, { L["Taking the next batch..."], L["Taking..."] }, WIDTH - 2 * PAD)
+    Theme.FitText(panel.status, { L["Taking the next batch"], L["Taking"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end
 

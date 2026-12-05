@@ -173,13 +173,14 @@ function Upgrades:SetShowsAlts(on)
     if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
 end
 
---- The Show Equipment Upgrades box for a tab's filter row. Shown only while
+--- The Show Equipment Upgrades switch for a tab's filter row. Shown only while
 --- Blackthornes Equipment is loaded, since nothing else says what an alt
 --- would wear.
 function Upgrades:CreateAltCheckbox(parent)
     local Widgets = ns.Widgets
-    if not (Widgets and Widgets.CreateCheckbox) then return nil end
-    local box = Widgets.CreateCheckbox(parent, L["Show Equipment Upgrades"], function(checked)
+    local make = Widgets and (Widgets.CreateSwitch or Widgets.CreateCheckbox)
+    if not make then return nil end
+    local box = make(parent, L["Show Equipment Upgrades:"], function(checked)
         Upgrades:SetShowsAlts(checked)
     end, self:ShowsAlts())
     if box.HookScript then

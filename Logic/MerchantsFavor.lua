@@ -128,6 +128,36 @@ function MerchantsFavor.IsFavorName(name)
     return type(name) == "string" and name:lower() == FAVOR_NAME
 end
 
+-- Merchant's Favor's currency, as the trade camp vendors showed it
+-- (Data/ForeverVendorSpots.lua), for before a turn-in taught it.
+MerchantsFavor.FAVOR_CURRENCY = 3402
+
+--- Is one of a vendor's costs ({ name, amount, currency, item }) Merchant's
+--- Favor? By its currency, else by its English name.
+function MerchantsFavor.IsFavorCost(cost)
+    if type(cost) ~= "table" then return false end
+    if cost.currency then
+        local store = Store()
+        return cost.currency == MerchantsFavor.FAVOR_CURRENCY
+            or (store ~= nil and cost.currency == store.favorCurrency)
+    end
+    return not cost.item and MerchantsFavor.IsFavorName(cost.name)
+end
+
+--- What one Merchant's Favor costs to earn, in copper, by the cheapest
+--- crate (GetRows), or nil while no crate is priced. Kept a few seconds:
+--- Road to 300 asks for every recipe it weighs.
+local perFavorAt, perFavorValue
+function MerchantsFavor:PerFavor()
+    local now = Now()
+    if perFavorAt and now - perFavorAt < 10 then return perFavorValue end
+    local ok, rows = pcall(self.GetRows, self)
+    local first = ok and type(rows) == "table" and rows[1]
+    perFavorValue = first and first.perFavor or nil
+    perFavorAt = now
+    return perFavorValue
+end
+
 -- itemID -> { kind = "crate" | "sealed" | "favor", crate } or false, once
 -- its name is known.
 local kinds = {}
@@ -695,9 +725,13 @@ end
 --- game has not said yet.
 function MerchantsFavor:FavorHave()
     local store = Store()
-    if store and store.favorCurrency and Util.HasFunction("C_CurrencyInfo.GetCurrencyInfo") then
-        local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, store.favorCurrency)
-        if ok and type(info) == "table" and type(info.quantity) == "number" then return info.quantity end
+    local currency = (store and store.favorCurrency) or MerchantsFavor.FAVOR_CURRENCY
+    if currency and Util.HasFunction("C_CurrencyInfo.GetCurrencyInfo") then
+        local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, currency)
+        if ok and type(info) == "table" and type(info.quantity) == "number"
+            and (store and store.favorCurrency or MerchantsFavor.IsFavorName(info.name)) then
+            return info.quantity
+        end
     end
     if store and store.favorItem then return MerchantsFavor.Owned(store.favorItem) end
     return CurrencyByName()

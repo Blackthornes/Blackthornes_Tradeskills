@@ -1,0 +1,26 @@
+name: PR text
+
+# A pull request names no person: tools/check_pr_text.py fails when the
+# title or body holds the owner's name or a "Requested by" line. It runs
+# again when the title or body is edited.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    name: No names in the PR title or body
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: No names in the PR title or body
+        run: python tools/check_pr_text.py

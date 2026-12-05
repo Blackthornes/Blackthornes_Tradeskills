@@ -225,6 +225,7 @@ GameTooltip.SetOwner = function(self, owner) self.owner, self.lines = owner, {} 
 GameTooltip.IsOwned = function(self, frame) return self.owner == frame end
 GameTooltip.SetText = function(self, text) self.text, self.lines = text, { text } end
 GameTooltip.AddLine = function(self, text) self.lines[#self.lines + 1] = text end
+GameTooltip.AddDoubleLine = function(self, left, right) self.lines[#self.lines + 1] = left .. " " .. right end
 GameTooltip.NumLines = function(self) return #self.lines end
 GameTooltip.Show = function(self) self.shown = true end
 GameTooltip.Hide = function(self) self.shown, self.owner = false, nil end
@@ -360,6 +361,21 @@ for _, name in ipairs({ "CreateScrollList", "CreateSearchBox", "CreateCheckbox",
     Widgets[name] = function(...)
         local widget = real(...)
         table.insert(made[name], widget)
+        return widget
+    end
+end
+-- Switches and chips stand in for tick boxes, and a pick bar for a short
+-- drop-down (Settings, 2026-11-29): kept with them, so the checks below
+-- find each by its row as before. A pick bar's fallback drop-down is
+-- already kept by CreateDropdown.
+for name, list in pairs({ CreateSwitch = "CreateCheckbox", CreateToggleChip = "CreateCheckbox",
+                          CreatePickDropdown = "CreateDropdown" }) do
+    local real = Widgets[name]
+    Widgets[name] = function(...)
+        local widget = real(...)
+        if name ~= "CreatePickDropdown" or rawget(widget, "isPickBar") then
+            table.insert(made[list], widget)
+        end
         return widget
     end
 end
@@ -708,21 +724,25 @@ foldRow.mouseOver = false
 print("")
 print("buttons")
 
+-- A Bronze Plate face is a gradient; its top color is what is checked.
+local function PlateTop(button)
+    return rawget(button.background, "plateTop") or button.background.color
+end
 local held = Widgets.CreateButton(Region(), "Queue all", noop)
 held.scripts.OnMouseDown(held)
-local down = held.background.color
-local r, g, b = Theme.Unpack("row")
-check("a held button's fill sinks a shade", down[1] < r and down[2] < g and down[3] < b, true)
+local down = PlateTop(held)
+local r, g, b = Theme.Unpack("plateTop")
+check("a held button's face drops a step darker", down[1] < r and down[2] < g and down[3] < b, true)
 held.scripts.OnMouseUp(held)
-check("and comes back on release", Same(held.background.color, "row"), true)
+check("and comes back on release", Same(PlateTop(held), "plateTop"), true)
 held.scripts.OnMouseDown(held)
 held:Hide()
-check("or when the button hides mid-press", Same(held.background.color, "row"), true)
+check("or when the button hides mid-press", Same(PlateTop(held), "plateTop"), true)
 
 local dead = Widgets.CreateButton(Region(), "Buy", noop)
 dead:SetEnabledState(false)
 dead.scripts.OnMouseDown(dead)
-check("a disabled button does not press", Same(dead.background.color, "panel"), true)
+check("a disabled button does not press", Same(PlateTop(dead), "plateTop"), true)
 
 local panel, header = Region(), Region()
 local body = Region(panel)
@@ -861,502 +881,8 @@ UI:BuildTabs()
 
 check("the window's own tabs are sized to their names", UI.tabStrip.tabs[2].span > UI.tabStrip.tabs[1].span, true)
 
-print("")
-print("Settings")
-
---- The number box on the row whose label says `text`.
-local function NumberBox(text)
-    for _, box in ipairs(made.CreateNumberBox) do
-        local label = box:GetParent().strings[1]
-        if label and label.text == text then return box end
-    end
-end
-
-UI:SelectTab("settings")
-local undercut = NumberBox("Undercut By:")
-settings.undercutCopper = 3
-UI.tabs.settings.refresh()
-check("a box shows the stored value", undercut.editBox.text, "3")
-undercut.editBox:SetFocus()
-undercut.editBox:SetText("25")
-UI.tabs.settings.refresh()
-check("a redraw leaves a number being typed alone", undercut.editBox.text, "25")
-undercut.editBox.scripts.OnEnterPressed(undercut.editBox)
-check("Enter saves it", settings.undercutCopper, 25)
-check("and lets go of the keyboard", undercut.editBox:HasFocus(), false)
-UI.tabs.settings.refresh()
-check("the next redraw shows it", undercut.editBox.text, "25")
-
--- Minimums by Profession (2026-11-17): a profit and a margin box per
--- profession under Minimum Margin, empty for the usual, typed in silver.
-local ownMinimums = {}
-ns.Profit.GetProfessionMinimums = function(_, name)
-    local own = ownMinimums[name]
-    if own then return own.profit, own.margin end
-end
-ns.Profit.SetProfessionMinimum = function(_, name, field, value)
-    ownMinimums[name] = ownMinimums[name] or {}
-    ownMinimums[name][field] = value
-end
-ns.Profit.ClearProfessionMinimums = function(_, name) ownMinimums[name] = nil end
-ns.Profit.MinimumsFor = function() return 500, 10 end
-ns.Profit.DISENCHANTING = "Disenchanting"
-ns.Profit.DisenchantMinimums = function()
-    local own = ownMinimums.Disenchanting or {}
-    return own.profit or 500, own.margin or 10, (own.profit or own.margin) ~= nil
-end
-ns.Auctions.StockProfessions = function() return { "Alchemy", "Cooking" } end
-ns.Auctions.ProfessionLabel = function(_, name) return name end
-ns.Auctions.GetProfessionLimit = function() return nil end
-ns.Auctions.SetProfessionLimit = noop
-settings.minProfit, settings.minMarginPercent = 500, 10
-UI.tabs.settings.refresh()
-
-local alchemyBoxes = {}
-for _, box in ipairs(made.CreateNumberBox) do
-    local label = box:GetParent().strings[1]
-    if label and label.text == "Alchemy" then alchemyBoxes[#alchemyBoxes + 1] = box end
-end
--- The Queue page's Keep in Stock by Profession row is named Alchemy too.
-check("Alchemy gets a profit box and a margin box (and its stock box)", #alchemyBoxes, 3)
-local alchemyProfit, alchemyMargin = alchemyBoxes[2], alchemyBoxes[3]
-if alchemyProfit then
-    check("an empty profit box shows the usual 5 silver", alchemyProfit.editBox.text, "")
-    alchemyProfit.editBox:SetFocus()
-    alchemyProfit.editBox:SetText("1")
-    alchemyProfit.editBox.scripts.OnEnterPressed(alchemyProfit.editBox)
-    check("typing 1 saves 1 silver for Alchemy", ownMinimums.Alchemy and ownMinimums.Alchemy.profit, 100)
-    alchemyMargin.editBox:SetFocus()
-    alchemyMargin.editBox:SetText("0")
-    alchemyMargin.editBox.scripts.OnEnterPressed(alchemyMargin.editBox)
-    check("a margin of 0 is kept, not cleared", ownMinimums.Alchemy.margin, 0)
-    UI.tabs.settings.refresh()
-    check("the redraw shows Alchemy's 1", alchemyProfit.editBox.text, "1")
-    local clear
-    for _, button in ipairs(allButtons) do
-        if button:GetParent() == alchemyProfit:GetParent() then clear = button end
-    end
-    check("an x shows on a row with its own numbers", clear ~= nil, true)
-end
-
--- The Disenchanting row (2026-11-22): always listed, saved under its name,
--- and its tip talks about buying to disenchant, not crafts.
-local deBoxes = {}
-for _, box in ipairs(made.CreateNumberBox) do
-    local label = box:GetParent().strings[1]
-    if label and label.text == "Disenchanting" then deBoxes[#deBoxes + 1] = box end
-end
-check("Disenchanting gets a profit box and a margin box", #deBoxes, 2)
-if deBoxes[1] then
-    deBoxes[1].editBox:SetFocus()
-    deBoxes[1].editBox:SetText("3")
-    deBoxes[1].editBox.scripts.OnEnterPressed(deBoxes[1].editBox)
-    check("typing 3 saves 3 silver for Disenchanting", ownMinimums.Disenchanting
-        and ownMinimums.Disenchanting.profit, 300)
-    local deRow = deBoxes[1]:GetParent()
-    deRow.scripts.OnEnter(deRow)
-    check("its tip names the row", GameTooltip.lines[1], "Disenchanting")
-    check("and says what it hides", (GameTooltip.lines[2] or ""):find("buy and disenchant", 1, true) ~= nil
-        and (GameTooltip.lines[2] or ""):find("3s", 1, true) ~= nil, true)
-    deRow.scripts.OnLeave(deRow)
-    ownMinimums.Disenchanting = nil
-    UI.tabs.settings.refresh()
-end
-
--- Pages (2026-10-08): the settings sit on category pages picked along the
--- top, with what each does in a tooltip until Show descriptions is ticked.
-
---- The page holder a control's row sits on: row, page, scroll, holder.
-local function Holder(control)
-    return control:GetParent():GetParent():GetParent():GetParent()
-end
-
---- The tick box beside `text`, wherever it is.
-local function Tick(text)
-    for _, box in ipairs(made.CreateCheckbox) do
-        if box.strings[1] and box.strings[1].text == text then return box end
-    end
-end
-
-local describe = Tick("Show Descriptions")
-local undercutRow = undercut:GetParent()
-local disenchanterBox
-for _, box in ipairs(made.CreateSearchBox) do
-    local label = box:GetParent().strings[1]
-    if label and label.text == "Disenchanter:" then disenchanterBox = box end
-end
-
-check("Settings opens on Pricing", Holder(undercut).shown, true)
-check("the mailbox page waits", Holder(disenchanterBox).shown, false)
-check("descriptions start as tooltips", rawget(undercutRow, "hint").shown, false)
-check("so a row is one line high", undercutRow.height, 24)
-
-undercutRow.mouseOver = true
-undercutRow.scripts.OnEnter(undercutRow)
-check("hovering a row lights it", undercutRow.hover.shown, true)
-check("and its tooltip names it", GameTooltip.lines[1], "Undercut By:")
-check("then says what it does", (GameTooltip.lines[2] or ""):find("cheapest listing", 1, true) ~= nil, true)
-undercutRow.mouseOver = false
-undercutRow.scripts.OnUpdate(undercutRow)
-check("leaving it lets go", undercutRow.hover.shown, false)
-check("and hides the tooltip", GameTooltip.shown, false)
-
-describe.scripts.OnClick(describe)
-check("Show descriptions is saved", settings.settingsDescriptions, true)
-check("and puts the line under each row", rawget(undercutRow, "hint").shown, true)
-check("which grows to fit it", undercutRow.height >= 40, true)
-describe.scripts.OnClick(describe)
-check("unticked, back to one line", undercutRow.height, 24)
-
-local bar = describe:GetParent()
-local find
-for _, box in ipairs(made.CreateSearchBox) do
-    if box:GetParent() == bar then find = box end
-end
-find.editBox:SetText("disenchanter")
-find.editBox.scripts.OnTextChanged(find.editBox)
-check("a search shows the page with what it found", Holder(disenchanterBox).shown, true)
-check("and remembers it", settings.settingsPage, "mail")
-check("the page it left is hidden", Holder(undercut).shown, false)
-find.editBox:SetText("")
-find.editBox.scripts.OnTextChanged(find.editBox)
-check("clearing the search stays put", settings.settingsPage, "mail")
-
-local pricingButton
-for _, child in ipairs(bar.children) do
-    if child.strings[1] and child.strings[1].text == "PRICING" then pricingButton = child end
-end
-pricingButton.scripts.OnClick(pricingButton)
-check("a click on the switch shows its page", Holder(undercut).shown, true)
-check("and saves it", settings.settingsPage, "pricing")
-
--- One layout for all five addons (the owner said build it, 2026-11-17):
--- its own pages first, then the shared ones in the same order.
-local order = {}
-for _, child in ipairs(bar.children) do
-    local text = child.strings[1] and child.strings[1].text
-    if text and text == text:upper() and text ~= "" then order[#order + 1] = text end
-end
-check("the pages run own first, then the shared ones",
-    table.concat(order, ", "):match("PRICING.*ABOUT") or table.concat(order, ", "),
-    "PRICING, QUEUE, MAIL & VENDORS, AUCTION HOUSE, DATA, TOOLTIPS, SOUNDS, WINDOWS, SHARING, ALL ADDONS, ABOUT")
-
--- Seen in game 2026-11-17: with eleven pages ABOUT was drawn on top of the
--- search box. A name that would reach the search box starts a new line.
---- Each switch name's line and right edge, worked out from its anchors.
-local function SwitchPlaces()
-    local places, right, line = {}, 0, 0
-    for _, child in ipairs(bar.children) do
-        local text = child.strings[1] and child.strings[1].text
-        if child.shown and text and text == text:upper() and text ~= "" and child.frameType == "Button" then
-            local _, relativeTo, _, x = child:GetPoint(1)
-            if relativeTo == bar then
-                line, right = line + 1, x
-            else
-                right = right + x
-            end
-            right = right + child:GetWidth()
-            places[#places + 1] = { text = text, line = line, right = right }
-        end
-    end
-    return places
-end
-local holderTop = select(5, Holder(undercut):GetPoint(1))
-bar:SetWidth(700)
-bar.scripts.OnSizeChanged(bar)
-local room = bar:GetWidth() - 16 - describe:GetWidth() - 16 - find:GetWidth() - 16
-local clear, lines = true, 0
-for _, place in ipairs(SwitchPlaces()) do
-    if place.line == 1 and place.right > room then clear = false end
-    lines = math.max(lines, place.line)
-end
-check("a narrow bar keeps the switch clear of the search box", clear, true)
-check("by putting the rest on a second line", lines >= 2, true)
-check("the bar grows to hold it", bar:GetHeight() > 34, true)
-check("and the pages start under it", select(5, Holder(undercut):GetPoint(1)) < holderTop, true)
-check("the search box stays on the first line", select(5, describe:GetPoint(1)), -17)
-bar:SetWidth(4000)
-bar.scripts.OnSizeChanged(bar)
-lines = 0
-for _, place in ipairs(SwitchPlaces()) do lines = math.max(lines, place.line) end
-check("a wide bar puts every name on one line", lines, 1)
-check("and the pages move back up", select(5, Holder(undercut):GetPoint(1)), holderTop)
-
-local muteBoxes = {}
-for _, box in ipairs(made.CreateCheckbox) do
-    local label = box:GetParent().strings[1]
-    if label and label.text == "Mute All Sounds:" then muteBoxes[#muteBoxes + 1] = box end
-end
-check("Mute All Sounds shows on two pages", #muteBoxes, 2)
-check("one of them on Sounds", Holder(muteBoxes[1]) ~= Holder(muteBoxes[2]), true)
-local scanTick
-for _, box in ipairs(made.CreateCheckbox) do
-    local label = box:GetParent().strings[1]
-    if label and label.text == "A Scan Finishes:" then scanTick = box end
-end
-check("the sounds left Windows for their own page", Holder(scanTick) == Holder(muteBoxes[1])
-    or Holder(scanTick) == Holder(muteBoxes[2]), true)
-ns.UI:SetMuteSounds(true)
-check("ticking Mute ticks both boxes", muteBoxes[1]:GetChecked() and muteBoxes[2]:GetChecked(), true)
-ns.UI:SetMuteSounds(false)
-check("and unticking clears both", not muteBoxes[1]:GetChecked() and not muteBoxes[2]:GetChecked(), true)
-
---- The control on the row whose label says `text`, if Settings offers one.
-local function Offered(text)
-    for _, kind in ipairs({ "CreateCheckbox", "CreateNumberBox" }) do
-        for _, control in ipairs(made[kind]) do
-            local label = control:GetParent().strings[1]
-            if label and label.text == text then return control end
-        end
-    end
-end
-
--- A button placed on a settings row stays inside its column (a player's
--- report, 2026-10-09: Recipes to learn sat 340 pixels in, past the edge,
--- and covered the next column).
-local spills = {}
-for text, button in pairs(buttons) do
-    local row = button:GetParent()
-    local point, relativeTo, _, x = button:GetPoint(1)
-    if row and row.width == 400 and point == "TOPLEFT" and relativeTo == row
-        and x + button.width > row.width then
-        spills[#spills + 1] = text
-    end
-end
-table.sort(spills)
-check("no settings button runs past its column", table.concat(spills, ", "), "")
--- The Tooltips and Windows pages (the owner said build it, 2026-11-16).
--- The buttons that only opened a tab went; every row moved, none renamed.
-local function RowButton(text)
-    for _, button in ipairs(allButtons) do
-        local label = button:GetParent() and button:GetParent().strings and button:GetParent().strings[1]
-        if label and label.text == text then return button end
-    end
-end
-check("no Recipes to Learn button (the tab is one click away)", RowButton("Recipes to Learn:"), nil)
-check("no Stats button", RowButton("Stats:"), nil)
-check("no Tracker Place button: Window Spots does it", RowButton("Tracker Place:"), nil)
-check("no Gold Tracker Place button", RowButton("Gold Tracker Place:"), nil)
-check("Window Spots is still offered", RowButton("Window Locations:") ~= nil, true)
-check("Road to 300 is still offered", RowButton("Road to 300:") ~= nil, true)
-check("What's New sits on All Addons, with Window Spots", Holder(RowButton("What's New:")) == Holder(RowButton("Window Locations:")), true)
-check("Road to 300 stays on About", Holder(RowButton("Road to 300:")) ~= Holder(RowButton("What's New:")), true)
-
--- Tradeskills Settings: Set Default (the owner said build it, 2026-11-23).
-do
-    local restore = RowButton("Tradeskills Settings:")
-    check("Set Default for every setting is offered", restore ~= nil, true)
-    check("on All Addons, under Window Locations", Holder(restore) == Holder(RowButton("Window Locations:")), true)
-    local resets, real = 0, UI.ResetSettings
-    UI.ResetSettings = function() resets = resets + 1 end
-    restore:GetScript("OnClick")(restore, "LeftButton")
-    check("the first click says Confirm", restore.label.text, "Confirm")
-    check("and resets nothing yet", resets, 0)
-    restore:GetScript("OnClick")(restore, "LeftButton")
-    check("the second click resets the settings", resets, 1)
-    check("and the button says Set Default again", restore.label.text, "Set Default")
-    UI.ResetSettings = real
-end
-
--- Plain Disenchant Results (the owner said build it, 2026-11-25): Move to
--- Salvager and Clear, each through the Confirm window first.
-do
-    local buttonsOn = {}
-    for _, button in ipairs(allButtons) do
-        local label = button:GetParent() and button:GetParent().strings and button:GetParent().strings[1]
-        if label and label.text == "Plain Disenchant Results:" then buttonsOn[#buttonsOn + 1] = button end
-    end
-    check("Plain Disenchant Results has two buttons", #buttonsOn, 2)
-    local move, clear = buttonsOn[1], buttonsOn[2]
-    check("Move to Salvager first", move and move.label.text, "Move to Salvager")
-    check("then Clear", clear and clear.label.text, "Clear")
-    check("sat beside Keep Salvager Results Apart", Holder(move) == Holder(Offered("Keep Salvager Results Apart:")), true)
-    local _, _, _, x = move:GetPoint(1)
-    check("both fit in the column", x + move.width + 4 + clear.width <= 400, true)
-
-    local count, moved, cleared, asked = 5, 0, 0, nil
-    local realLog, realAsk = ns.DisenchantLog, ns.PostConfirm
-    ns.DisenchantLog = {
-        PlainCount = function() return count end,
-        MovePlainToSalvager = function() moved = moved + 1; local n = count; count = 0; return n end,
-        ClearPlain = function() cleared = cleared + 1; local n = count; count = 0; return n end,
-    }
-    ns.PostConfirm = { Show = function(_, ask) asked = ask; return true end }
-    UI:RefreshSettingsPlain() -- as Settings does each time it opens
-    move:GetScript("OnClick")(move, "LeftButton")
-    check("Move asks first", asked and asked.title, "Move to Salvager")
-    check("with the count in the words", asked and asked.text:find("Move all 5 plain") ~= nil, true)
-    check("and Confirm and Cancel", asked and (asked.yes .. "/" .. asked.no), "Confirm/Cancel")
-    check("and moves nothing before Confirm", moved, 0)
-    asked.accept()
-    check("Confirm moves them", moved, 1)
-    check("then both buttons grey out", move.disabled and clear.disabled, true)
-    asked = nil
-    clear:GetScript("OnClick")(clear, "LeftButton")
-    check("with nothing left, Clear asks nothing", asked, nil)
-    count = 3
-    UI:RefreshSettingsPlain()
-    check("with results again, they light up", not move.disabled and not clear.disabled, true)
-    clear:GetScript("OnClick")(clear, "LeftButton")
-    check("Clear asks first too", asked and asked.title, "Clear Plain Results")
-    asked.accept()
-    check("Confirm clears them", cleared, 1)
-    ns.DisenchantLog, ns.PostConfirm = realLog, realAsk
-    UI:RefreshSettingsPlain()
-end
-
---- The box on the row whose label says `text`.
-local function RowDropdown(text)
-    for _, box in ipairs(made.CreateDropdown) do
-        local label = box:GetParent().strings and box:GetParent().strings[1]
-        if label and label.text == text then return box end
-    end
-end
-local function Pick(box, index)
-    box.scripts.OnMouseDown(box)
-    local entry = box.menu.children[index]
-    entry.scripts.OnClick(entry)
-end
-
-local allLines = RowDropdown("All Lines:")
-check("Tooltips has All Lines", allLines ~= nil, true)
-check("on the same page as the lines", Holder(allLines) == Holder(RowDropdown("Value on Tooltips:")), true)
-settings.showValueOnItemTooltips, settings.tooltipTrend = true, false
-ns.db.tooltipShift = {}
-UI.tabs.settings.refresh()
-check("lines that differ show Mixed", allLines.strings[1].text, "Mixed")
-Pick(allLines, 3)
-check("Always turns each line on", settings.tooltipTrend, true)
-check("and keeps none on Shift", next(ns.db.tooltipShift), nil)
-check("each line's box shows it", RowDropdown("Price Trend on Tooltips:").strings[1].text, "Always")
-check("All Lines says Always", allLines.strings[1].text, "Always")
-Pick(allLines, 1)
-check("Off turns each line off", settings.showValueOnItemTooltips, false)
-check("but the sales lines have no Off", RowDropdown("Sales Details:").strings[1].text, "Always")
-check("All Lines says Off", allLines.strings[1].text, "Off")
-Pick(RowDropdown("Price Trend on Tooltips:"), 2)
-check("one line changed by hand", ns.db.tooltipShift.trend, true)
-check("makes All Lines say Mixed", allLines.strings[1].text, "Mixed")
-
--- How Tradeskills opens in each place (ts-improve-2, 2026-11-26): a row
--- for the auction house, a profession window and the mailbox. Until one is
--- picked, each shows what the older settings give, and those are never
--- written. Vendors keeps its tick under Open By Itself At.
-local atAH = RowDropdown("At The Auction House:")
-local atProfession = RowDropdown("At A Profession:")
-local atMail = RowDropdown("At The Mailbox:")
-check("a row for each place", atAH ~= nil and atProfession ~= nil and atMail ~= nil, true)
-check("on Windows, with Window Size", Holder(atAH) == Holder(RowDropdown("Window Size:")), true)
-check("Open By Itself At is only Vendors now", RowDropdown("Open By Itself At:"), nil)
-check("no Small Craft Queue box: At A Profession does it", Tick("Small Craft Queue:"), nil)
-settings.openAtAuction, settings.openWithShops, settings.openAtProfessions = nil, nil, nil
-settings.windowAtAuction, settings.windowAtProfession, settings.windowAtMail = nil, nil, nil
-settings.craftPaneBeside = true
-UI.tabs.settings.refresh()
-check("a new player's mailbox: the slim list", atMail:GetValue(), "slim")
-check("Small Craft Queue ticked shows Slim Panel", atProfession:GetValue(), "slim")
-settings.openAtAuction = false
-UI.tabs.settings.refresh()
-check("Auction House unticked shows Stay Closed", atAH:GetValue(), "closed")
-Pick(atAH, 3)
-check("picking saves the place's choice", settings.windowAtAuction, "button")
-check("and leaves the older settings as they were", settings.openAtAuction == false
-    and settings.craftPaneBeside == true, true)
-settings.openAtAuction, settings.craftPaneBeside, settings.windowAtAuction = nil, nil, nil
-local vendors = Tick("Vendors")
-check("a Vendors tick", vendors ~= nil, true)
-vendors.scripts.OnClick(vendors)
-check("ticking Vendors saves Open With AH and Vendors", settings.openWithShops, true)
-settings.openWithShops = nil
-atAH.scripts.OnMouseDown(atAH)
-
--- Stock From Sales and Raise When Sold Out in one box: each keeps its key.
-local fromSales = RowDropdown("Stock From Sales:")
-check("one Stock From Sales box", fromSales ~= nil, true)
-settings.learnStockFromSales, settings.raiseStockOnSellOut = false, true
-UI.tabs.settings.refresh()
-check("an old pair shows as its choice", fromSales:GetValue(), "sellout")
-settings.learnStockFromSales, settings.raiseStockOnSellOut = nil, nil
-UI.tabs.settings.refresh()
-check("a new player follows sales", fromSales:GetValue(), "sales")
-Pick(fromSales, 4)
-check("Both turns on raising", settings.raiseStockOnSellOut, true)
-check("and leaves following sales unwritten", settings.learnStockFromSales, nil)
-Pick(fromSales, 1)
-check("Off turns both off", settings.learnStockFromSales == false and settings.raiseStockOnSellOut == false, true)
-check("no Raise When Sold Out row of its own", RowDropdown("Raise When Sold Out:") == nil and Offered("Raise When Sold Out:") == nil, true)
-
--- Six lists in one box.
-local listBox = RowDropdown("Show:")
-check("the Queue page's lists are one box", listBox ~= nil, true)
-check("with six lists in it", #listBox.options, 6)
-check("each named with its count", listBox.options[4].text, "Ignored Crafts (0)")
-Pick(listBox, 4)
-check("picking one keeps it", settings.settingsQueueList, "ignored")
-check("and the box shows it", listBox:GetValue(), "ignored")
-find.editBox:SetText("sell list right-click")
-find.editBox.scripts.OnTextChanged(find.editBox)
-check("a search shows the list it found", listBox:GetValue(), "keep")
-check("without changing the pick", settings.settingsQueueList, "ignored")
-find.editBox:SetText("")
-find.editBox.scripts.OnTextChanged(find.editBox)
-check("clearing it goes back to the pick", listBox:GetValue(), "ignored")
-
--- The confirmation's Yes is the click that lists, so there is no switch
--- to turn it off: one was offered and never did anything.
-check("no switch that does nothing: every listing is confirmed", Offered("Confirm before each listing"), nil)
-check("the price check is still offered", Offered("Check Price First:") ~= nil, true)
-
--- The owner (2026-10-15): no Undercutting button, and nothing in Settings
--- deletes data; those are typed commands now.
-check("no Undercutting button", Offered("Undercutting") == nil and buttons["Turn undercut off"] == nil, true)
-check("no Clear price data button", buttons["Clear price data"], nil)
-check("no Reset to defaults button", buttons["Reset to defaults"], nil)
-check("no Forget their characters button", buttons["Forget their characters"], nil)
-settings.undercutCopper = 0
-UI.tabs.settings.refresh()
-check("Undercut By 0 shows 0", undercut.editBox.text, "0")
-undercut.editBox:SetFocus()
-undercut.editBox:SetText("4")
-undercut.editBox.scripts.OnEnterPressed(undercut.editBox)
-check("and takes a new amount", settings.undercutCopper, 4)
-
-ns.db.prices = { Forever = { [1] = {} }, Elsewhere = { [2] = {} } }
-ns.db.lastCappedScanByRealm = { Forever = 900, Elsewhere = 800 }
-UI:ClearPriceData()
-check("Clear price data clears this realm's page-limit stamp", ns.db.lastCappedScanByRealm.Forever, nil)
-check("and keeps another realm's", ns.db.lastCappedScanByRealm.Elsewhere, 800)
-
--- A sell list folded down to its header.
-local sellFrame, sellHeader = Region(UIParent), Region()
-local sellBody = Region(sellFrame)
-local sellTitle = Theme.CreateLabel(sellHeader, "normal", "accent")
-settings.postPanelCollapsed = true
-local sellButton = ns.Collapse.Attach(sellFrame,
-    { key = "postPanelCollapsed", header = sellHeader, title = sellTitle, body = sellBody })
-ns.PostPanel = {
-    frame = sellFrame,
-    ApplyHeight = function() Count("height") end,
-    Refresh = function() Count("panel") end,
-}
-check("the sell list starts folded", sellBody.shown, false)
-
-settings.textSize, settings.windowEffects = "large", "off"
-settings.goldTrackerX, settings.disenchanterName = 55, "Someone Else"
-settings.tsmPriceSource, settings.undercutCopper = "dbmarket", 987654
-UI:ResetSettings()
-check("Reset to defaults opens the folded sell list", sellBody.shown, true)
-check("Reset puts a setting back", settings.undercutCopper, 1)
-check("and one with no default", settings.tsmPriceSource, nil)
-check("Reset keeps the choices every addon shares", settings.textSize == "large" and settings.windowEffects == "off", true)
-check("Reset keeps a small window's spot", settings.goldTrackerX, 55)
-check("Reset keeps the disenchanter picked", settings.disenchanterName, "Someone Else")
-check("whose button turns back to a minus", sellButton.glyph.stem.shown, false)
-check("measures it again", calls.height, 1)
-check("and redraws it", calls.panel, 1)
-check("queued sub-crafts are worked out again", calls.rebuild == 1 and calls.notify == 1, true)
-check("and the profession window's values", calls.recipeValue, 1)
-ns.PostPanel = nil
+-- The Settings tab's old pages moved to the one Settings window
+-- (2026-12-04); tools/test_onesettings.lua checks its rows.
 
 --------------------------------------------------------------------------------
 print("")
@@ -1374,6 +900,9 @@ local sorter = made.SortableHeadings[1]
 pricesList.height = 220
 
 UI:SelectTab("prices")
+-- The first pick builds its rows over frames (2026-12-04) and no frame
+-- runs here: the at-once draw stands in for them.
+UI.tabs.prices.refresh()
 local top = pricesList.rows[1]
 check("ten rows on screen", #pricesList.rows, 10)
 check("an age under a minute reads \"now\"", top.cells.age.text, "now")
@@ -1442,7 +971,7 @@ do
     GameTooltip.AddDoubleLine = function(self, left) self.lines[#self.lines + 1] = left end
     detail.marketHover.scripts.OnEnter(detail.marketHover)
     local listed = table.concat(GameTooltip.lines, "|")
-    check("and its hover lists the folded row", listed:find("In your bags", 1, true) ~= nil, true)
+    check("and its hover lists the folded row", listed:find("In Your Bags", 1, true) ~= nil, true)
     GameTooltip:Hide()
 
     ns.Prices.GetMine = function() return nil end
@@ -1490,7 +1019,7 @@ end
 -- Prices tab with its item picked and its row scrolled into sight.
 do
     local widgets, state = UI._PricesWidgets()
-    UI:SelectTab("settings")
+    UI:SelectTab("characters")
     ns.PricesUI:ShowItem(1018)
     check("Price History opens the Prices tab", UI.activeTab, "prices")
     check("on Details", ns.PricesUI.view, "details")
@@ -1526,7 +1055,7 @@ do
     end
     ns.Prices.SuffixName = function(_, suffix) return "Item of suffix " .. tostring(suffix) end
     ns.Util.LinkSuffix = function(l) return BONUS[tostring(l):match(":1:(%d+):")] end
-    UI:SelectTab("settings")
+    UI:SelectTab("characters")
     ns.PricesUI:ShowItem(1018, link)
     check("a suffix copy opens its suffix row", state.selected and state.selected.kid, true)
     check("the one the player picked", state.selected and tonumber(state.selected.suffix), MONKEY)
@@ -1570,7 +1099,7 @@ characters = {
         Profession("Tailoring", 300), Profession("Enchanting", 300), Profession("Alchemy", 300),
         Profession("Cooking", 300), Profession("First Aid", 300), Profession("Fishing", 300) } },
     { key = "B", name = "Brannoc Ironhill", realm = "Forever", gold = 500, recipeCount = 3, isCurrent = true,
-      faction = "Alliance", level = 30, rested = 150,
+      faction = "Alliance", level = 30, rested = 150, restCap = 150, wellRested = 0,
       professions = { Profession("Mining", 75), Profession("Herbalism", 80) } },
 }
 
@@ -1587,12 +1116,19 @@ local function Rows()
 end
 
 local rows = Rows()
-check("the side you're playing comes first", rows[1].name.text, "ALLIANCE")
-check("with how many are on it", rows[1].count.text, "1 character")
+check("the side you're playing comes first", rows[1].name.text, "Alliance")
+check("with how many are on it", rows[1].count.text, "1")
 check("its character under it", rows[2].name.text, "Brannoc Ironhill")
 check("the character playing is here now", rows[2].cells.seen.text, "Here now")
-check("rested to the top says Full", rows[2].cells.rested.text, "Full")
-check("then the other side", rows[3].name.text, "HORDE")
+check("rested to its own cap keeps the number", rows[2].cells.rested.text:match("^150%%") ~= nil, true)
+check("and adds Full", rows[2].cells.rested.text:find("Full", 1, true) ~= nil, true)
+GameTooltip.AddDoubleLine = function(self, left, right) self.lines[#self.lines + 1] = left .. " " .. (right or "") end
+rows[2].scripts.OnEnter(rows[2])
+local restHover = table.concat(GameTooltip.lines, "\n")
+check("the hover says its rested cap", restHover:find("Rested Cap: 150%", 1, true) ~= nil, true)
+check("and its Well Rested ranks", restHover:find("Well Rested: 0 of 5", 1, true) ~= nil, true)
+if rows[2].scripts.OnLeave then rows[2].scripts.OnLeave(rows[2]) end
+check("then the other side", rows[3].name.text, "Horde")
 local aldra = rows[4]
 check("one line a row: race and class moved to the hover", aldra.sub.text, "")
 check("two professions, then how many more",
@@ -1626,7 +1162,7 @@ rows[3].scripts.OnClick(rows[3], "LeftButton")
 local chips = ns.CharactersTab._widgets.chips
 chips[2].scripts.OnClick(chips[2])
 rows = Rows()
-check("Show: Horde leaves only the Horde", rows[1].name.text, "HORDE")
+check("Show: Horde leaves only the Horde", rows[1].name.text, "Horde")
 chips[1].scripts.OnClick(chips[1])
 
 -- Realm: This Realm by default, All Realms, then each realm by name.
@@ -1806,6 +1342,74 @@ sortChips[4].scripts.OnClick(sortChips[4])
 check("a chip picks its Sort By", picked, "bags")
 ns.Queue.SORTS, ns.Queue.SortBy, ns.Queue.SetSortBy, ns.Queue.EntryEarns =
     savedSorts, savedSortBy, savedSet, savedEarns
+
+-- Click a queued craft to see only its materials (a player asked,
+-- 2026-12-04): the heading says the craft, Show All brings the whole list
+-- back, and so does a second click on the row.
+do
+local pickQueue = { { recipeID = 701, quantity = 2 }, { recipeID = 704, quantity = 3 } }
+local wholeList = { { itemID = 1, needed = 4, have = 0, shortfall = 4 }, { itemID = 2, needed = 1, have = 0, shortfall = 1 } }
+local oneList = { { itemID = 1, needed = 2, have = 0, shortfall = 2 } }
+local askedFor
+local pickSaved = {}
+local pickStubs = {
+    Shown = function() return pickQueue end,
+    GetAll = function() return pickQueue end,
+    Ordered = function(_, list) return list end,
+    GetEntryCosts = function() return {} end,
+    GetShoppingList = function() return wholeList end,
+    ShoppingListFor = function(_, entry) askedFor = entry; return oneList end,
+    GetTotals = function() return { crafts = 5, cost = 0, profit = 0, priceable = true } end,
+    GetShoppingTotal = function() return 0, 0 end,
+    GetCraftTime = function() return nil end,
+    Count = function() return #pickQueue end,
+    Held = function() return false end,
+}
+for key, fn in pairs(pickStubs) do pickSaved[key] = ns.Queue[key]; ns.Queue[key] = fn end
+local savedCrafting = ns.Crafting
+ns.Crafting = setmetatable({ IsBusy = function() return false end, GetNextReady = function() return nil end,
+    ToolMissing = function() return false end, GetReadiness = function() return true end },
+    { __index = function(_, key) if key ~= "active" then return function() end end end })
+local savedInventory = ns.Inventory
+ns.Inventory = setmetatable({ HasReadBankThisSession = function() return true end }, { __index = savedInventory })
+local showAllButton, realButton = nil, Widgets.CreateButton
+Widgets.CreateButton = function(parent, label, ...)
+    local button = realButton(parent, label, ...)
+    if label == "Show All" then showAllButton = button end
+    return button
+end
+listsBefore = #made.CreateScrollList
+UI.tabs.queue.build(Region(UI.window))
+Widgets.CreateButton = realButton
+craftList = made.CreateScrollList[listsBefore + 1]
+local materialList = made.CreateScrollList[listsBefore + 2]
+craftList.height, materialList.height = 200, 200
+local okPick, pickErr = pcall(UI.tabs.queue.refresh)
+check("the Queue tab draws with nothing picked" .. (okPick and "" or (": " .. tostring(pickErr))), okPick, true)
+check("Show All is hidden with nothing picked", showAllButton ~= nil and showAllButton:IsShown(), false)
+check("the whole list shows", materialList.data and #materialList.data, 2)
+local pickRow = craftList.rows[1]
+pickRow.scripts.OnClick(pickRow, "LeftButton")
+check("a left-click asks for that craft's list", askedFor, pickQueue[1])
+check("only its materials show", materialList.data and #materialList.data, 1)
+check("Show All shows", showAllButton:IsShown(), true)
+check("the picked row is lit", pickRow.selected, true)
+check("the other row is not", craftList.rows[2].selected, false)
+pickRow.scripts.OnClick(pickRow, "LeftButton")
+check("a second click puts the whole list back", materialList.data and #materialList.data, 2)
+check("and hides Show All", showAllButton:IsShown(), false)
+pickRow.scripts.OnClick(pickRow, "LeftButton")
+showAllButton.scripts.OnClick(showAllButton, "LeftButton")
+check("Show All puts the whole list back", materialList.data and #materialList.data, 2)
+pickRow.scripts.OnClick(pickRow, "LeftButton")
+table.remove(pickQueue, 1)
+UI.tabs.queue.refresh()
+check("a picked craft taken off: the whole list again", materialList.data and #materialList.data, 2)
+check("with Show All hidden", showAllButton:IsShown(), false)
+for key in pairs(pickStubs) do ns.Queue[key] = pickSaved[key] end
+ns.Crafting = savedCrafting
+ns.Inventory = savedInventory
+end
 
 --------------------------------------------------------------------------------
 

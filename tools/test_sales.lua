@@ -298,6 +298,16 @@ contains("and how many came back", row.detail.text, "5x")
 check("coloured as a loss", row.detail.color[1], "loss")
 
 print("")
+print("A listing that expired, with its lost deposit known")
+
+ns.Profit.LostDepositOf = function(entry) return entry.lostDeposit or 0 end
+row = Row({ kind = "expired", t = NOW, itemID = 2589, quantity = 5, lostDeposit = 35 })
+contains("the money column shows the deposit lost", row.amount.text, "-35c")
+check("coloured as a loss", row.amount.color[1], "loss")
+contains("the line still says nobody bought it", row.detail.text, "nobody bought")
+ns.Profit.LostDepositOf = nil
+
+print("")
 print("A listing you cancelled yourself")
 
 row = Row({ kind = "removed", t = NOW, itemID = 2589, quantity = 1 })
@@ -383,12 +393,11 @@ check("worth the most first", listData[1].itemID, 2589)
 
 local footer = LabelStartingWith("2 items sold in ")
 check("the footer counts the items sold", footer ~= nil, true)
-check("the tiles say how many sales made it",
-    LabelStartingWith("in 3 sales") ~= nil, true)
-check("and that the gold is after the cut",
-    LabelStartingWith("after the auction cut") ~= nil, true)
-check("the tiles are labelled",
-    LabelStartingWith("Items Sold:") ~= nil and LabelStartingWith("Best Seller:") ~= nil, true)
+-- No row of number tiles over the list (2026-12-04): it is ranked like
+-- Farmer's Rankings, with a # column.
+check("no tiles over the list",
+    LabelStartingWith("Items Sold:") == nil and LabelStartingWith("Best Seller:") == nil, true)
+check("a # column heads the ranks", LabelStartingWith("#") ~= nil, true)
 
 selectView("sales")
 
@@ -441,7 +450,7 @@ check("the note stays out of the way", carried.shown, false)
 local summary = LabelStartingWith("1 sold")
 check("the footer totals what is there",
     summary and summary.text or "(no footer)",
-    "1 sold  ·  taken in 1000c  ·  100% sell-through")
+    "1 sold for 1000c. 100% sold through.")
 
 print("")
 print("An empty ledger")
@@ -500,7 +509,7 @@ ns.RowMenu = { Open = function(_, lines, opts) menuLines, menuOpts = lines, opts
 selectView("visits")
 clickRow(listData[1], 1, "RightButton")
 check("a right-click opens the row menu", menuLines ~= nil, true)
-check("titled for the visit", menuOpts and menuOpts.title, "MAILBOX VISIT")
+check("titled for the visit", menuOpts and menuOpts.title, "Mailbox Visit")
 check("See Report first", menuLines[1].text, "See Report")
 check("then Leave Out of Report", menuLines[2].text, "Leave Out of Report")
 check("a right-click does not open the report", reopened, nil)
@@ -707,7 +716,7 @@ end
 check("the item adds its sales' profit", linen.profit, 1400)
 check("both from a real craft cost", linen.costed, 2)
 
-contains("the footer gives the total", LabelStartingWith("3 sold").text, "profit +1400c on 2")
+contains("the footer gives the total", LabelStartingWith("3 sold").text, "Profit: +1400c on 2.")
 
 row = Row(linen)
 contains("the item row says it too", row.detail.text, "profit +1400c")

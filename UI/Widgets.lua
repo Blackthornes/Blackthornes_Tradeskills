@@ -286,45 +286,60 @@ function Widgets.CreateButton(parent, text, onClick, opts)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(opts.width or 90, opts.height or 22)
 
-    -- Titanforged (2026-10-04): every button is raised metal, a dark face
-    -- in a gold edge with a gold label, lit and glowing under the mouse. The
-    -- primary action is solid gold with dark lettering, so the one button
-    -- that does the main thing on a screen stands out at a glance.
-    local baseKey = opts.primary and "accent" or "row"
-    local hotFill = opts.primary and "accentHi" or opts.danger and "rowHover" or "rowActive"
-
-    button.background = Theme.Fill(button, baseKey)
-
-    -- A danger button (opts.danger: takes something away, like Ignore)
-    -- wears red, label and edge, so it never reads as plain text.
-    local borderKey = opts.primary and "accentHi" or opts.danger and "loss" or "metal"
-    local borderAlpha = opts.danger and 0.7 or nil
-    -- Dark lettering only on a gold face: a primary button given its own
-    -- dark resting colour (opts.baseColor) keeps the gold label, or its text
-    -- would be dark on dark.
-    -- The Blizzard window style has no gold face: every button wears the
-    -- game's red with a gold label (UI/BlizzardLook.lua). A client missing
-    -- that art keeps the house face, so the label is picked to suit it.
+    -- Bronze Plate (2026-12-04): every button is a dark metal face, lighter
+    -- at the top, in a 1 px edge with gold words. The main button
+    -- (opts.primary) wears bronze in a metal edge with a bright top edge
+    -- and bright gold words; the rest a plain plate in the border color.
+    -- Under the mouse the edge and words brighten; no glow. A danger
+    -- button (opts.danger: takes something away, like Ignore) keeps red
+    -- words and edge on the dark face.
+    -- The Blizzard window style dresses every button in the game's red with
+    -- a gold label (UI/BlizzardLook.lua), as before.
     local Look = ns.BlizzardLook
     local blizzard = Look and Look.DressesButtons()
-    local goldFace = opts.primary and not opts.baseColor and not blizzard
-    local labelKey = goldFace and "ink" or opts.danger and "loss" or "gilt"
-    local labelHot = goldFace and "ink" or opts.danger and "loss" or { 1, 0.953, 0.784 }
+    local primary = opts.primary and not opts.baseColor and true or false
+
+    button.background = Theme.Fill(button, "plateBottom")
+
+    local borderKey = opts.danger and "loss" or primary and "metal" or "border"
+    local borderAlpha = opts.danger and 0.7 or nil
+    local topKey = opts.danger and "loss" or primary and "accent" or borderKey
+    local hotTop = opts.danger and "loss" or primary and "accentHi" or "accent"
+    local labelKey = opts.danger and "loss" or primary and "accentHi" or "accent"
+    local labelHot = opts.danger and "loss" or "accentHi"
+    if blizzard then
+        labelKey = opts.danger and "loss" or "gilt"
+        labelHot = opts.danger and "loss" or { 1, 0.953, 0.784 }
+    end
     Theme.Border(button, borderKey, borderAlpha)
-    button.sheen = Theme.TopSheen(button, 0.10)
-    if Theme.Bevel then button.bevel = { Theme.Bevel(button) } end
+    button.sheen = Theme.TopSheen(button)
+    if Theme.PlateSheen then Theme.PlateSheen(button.sheen, primary) end
 
     -- An explicit resting colour, for buttons that sit over the game world and
     -- need to stay fully opaque rather than picking up the panel palette.
     button.baseColor = opts.baseColor
 
-    local function ApplyBaseColor(self)
-        if self.disabled then
-            self.background:SetColorTexture(Theme.Unpack("panel"))
-        elseif self.baseColor then
-            self.background:SetColorTexture(unpack(self.baseColor))
+    --- The face: a color of its own, or the plate.
+    local function OwnFace(self)
+        local base = rawget(self, "baseColor")
+        return type(base) == "table" and base or nil
+    end
+
+    local function PaintFace(self, p)
+        if Theme.PaintPlate then
+            Theme.PaintPlate(self.background, primary and not self.disabled, p,
+                rawget(self, "held") and not self.disabled)
         else
-            self.background:SetColorTexture(Theme.Unpack(baseKey))
+            self.background:SetColorTexture(Theme.Unpack("plateTop"))
+        end
+    end
+
+    local function ApplyBaseColor(self)
+        local base = OwnFace(self)
+        if base then
+            self.background:SetColorTexture(unpack(base))
+        else
+            PaintFace(self, 0)
         end
     end
 
@@ -332,6 +347,7 @@ function Widgets.CreateButton(parent, text, onClick, opts)
 
     button.label = Theme.CreateLabel(button, opts.fontSize or "small",
         labelKey, "CENTER")
+    if Theme.PlateLabel then Theme.PlateLabel(button.label) end
     -- Held inside the button, so a label longer than the button ends in
     -- "..." instead of spilling over whatever sits beside it. The little
     -- symbol buttons (+, -, x) stay centred: their insets would leave no
@@ -361,57 +377,45 @@ function Widgets.CreateButton(parent, text, onClick, opts)
             Theme.SetBorderColor(self, "loss")
         else
             Theme.SetBorderColor(self, borderKey, borderAlpha)
+            local edges = rawget(self, "borderTextures")
+            if type(edges) == "table" and edges[1] then
+                edges[1]:SetColorTexture(Theme.Unpack(topKey, borderAlpha))
+            end
         end
     end
 
     local function ApplyLabelColor(self, p)
         if self.disabled or self.confirming then
-            self.label:SetTextColor(Theme.Unpack(self.disabled and "dim" or "loss"))
+            self.label:SetTextColor(Theme.Unpack(self.disabled and "muted" or "loss"))
         else
             self.label:SetTextColor(Motion.Mix(labelKey, labelHot, p or 0))
         end
     end
 
-    -- Every button glows round its edge under the mouse, as Farmer's do;
-    -- the primary one glows a little even at rest. A button sitting over
-    -- the game world (opts.baseColor) keeps to its own look.
-    local haloRest = opts.primary and 0.12 or 0
-    if Theme.Halo and not opts.baseColor then
-        Theme.Halo(button, 5, haloRest, opts.danger and "loss" or "accent")
-    end
-
     --- How lit the button is: 0 at rest, 1 under the mouse. Everything the
     --- mouse changes is drawn from this one number, so easing it eases the
     --- lot, and a state change mid-hover redraws from where the hover is.
-    local hotEdge = opts.danger and "loss" or "accentHi"
+    local hotEdge = opts.danger and "loss" or "accent"
 
     local function Light(self, p)
         if self.disabled then p = 0 end
 
-        local r, g, b, a
-        if self.disabled then
-            r, g, b, a = Theme.Unpack("panel")
-        elseif self.baseColor then
-            r, g, b, a = self.baseColor[1], self.baseColor[2], self.baseColor[3], self.baseColor[4] or 1
-        else
-            r, g, b, a = Theme.Unpack(baseKey)
-        end
-        if not self.baseColor and not self.disabled then
-            local hr, hg, hb = Theme.Unpack(hotFill)
-            r, g, b = r + (hr - r) * p, g + (hg - g) * p, b + (hb - b) * p
-        else
+        local base = OwnFace(self)
+        if base then
+            local r, g, b, a = base[1], base[2], base[3], base[4] or 1
             local hr, hg, hb = Theme.Unpack("rowHover")
             r, g, b = r + (hr - r) * p, g + (hg - g) * p, b + (hb - b) * p
+            -- Held down, the fill sinks a shade toward the window behind it.
+            if rawget(self, "held") and not self.disabled then
+                local wr, wg, wb = Theme.Unpack("window")
+                r, g, b = r + (wr - r) * 0.35, g + (wg - g) * 0.35, b + (wb - b) * 0.35
+            end
+            self.background:SetColorTexture(r, g, b, a)
+        else
+            -- Held down, the face drops a step darker, so the press shows in
+            -- the button as well as in its label.
+            PaintFace(self, p)
         end
-
-        -- Held down, the fill sinks a shade toward the window behind it, so
-        -- the press shows in the button as well as in its label.
-        if rawget(self, "held") and not self.disabled then
-            local wr, wg, wb = Theme.Unpack("window")
-            r, g, b = r + (wr - r) * 0.35, g + (wg - g) * 0.35, b + (wb - b) * 0.35
-        end
-
-        self.background:SetColorTexture(r, g, b, a)
 
         -- An outlined button keeps its own edge colour; drawing over it here
         -- would undo the outline on the first mouseover.
@@ -424,12 +428,10 @@ function Widgets.CreateButton(parent, text, onClick, opts)
                 for _, edge in ipairs(edges) do
                     edge:SetColorTexture(er, eg, eb, ea)
                 end
+                if edges[1] then edges[1]:SetColorTexture(Motion.Mix(topKey, hotTop, p, borderAlpha or 1, 1)) end
             end
         end
 
-        if rawget(self, "haloTextures") then
-            Theme.SetHalo(self, self.disabled and 0 or haloRest + (0.4 - haloRest) * p)
-        end
         ApplyLabelColor(self, p)
     end
 
@@ -534,6 +536,9 @@ function Widgets.CreateButton(parent, text, onClick, opts)
         if onClick then onClick(self, mouseButton) end
     end)
 
+    -- The face and edge at rest (the label took its color when made).
+    if not OwnFace(button) then PaintFace(button, 0) end
+    ApplyBorder(button)
     if blizzard then Look.Button(button) end
 
     return button
@@ -706,6 +711,491 @@ function Widgets.CreateCheckbox(parent, text, onToggle, initial)
 end
 
 --------------------------------------------------------------------------------
+-- Switch, pick bar and toggle chips (Settings, the owner said yes 2026-11-29)
+--------------------------------------------------------------------------------
+
+-- The same in all five addons' Widgets.lua; a fix to one belongs in all.
+-- The art is the goal arrow's pill and the game's round mask, both already
+-- shipped, so no file is added.
+local SWITCH_ART = ([[Interface\AddOns\%s\Media\Arrow\]]):format(tostring((...) or ""))
+local SWITCH_ROUND = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+local SWITCH_WIDTH, SWITCH_HEIGHT, KNOB = 36, 18, 12
+
+Widgets.SWITCH_WIDTH = SWITCH_WIDTH
+
+--- A pill drawn in three slices, so it stretches to any width and keeps
+--- round ends `height` tall.
+local function PillSlices(frame, file, layer, sublevel, height)
+    local parts = {}
+    for index, coords in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
+        local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+        texture:SetTexture(file)
+        pcall(texture.SetTexCoord, texture, coords[1], coords[2], 0, 1)
+        parts[index] = texture
+    end
+    local left, middle, right = parts[1], parts[2], parts[3]
+    local cap = math.floor(height / 2)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(cap)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(cap)
+    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    return parts
+end
+
+local function TintSlices(parts, r, g, b, a)
+    for _, texture in ipairs(parts) do texture:SetVertexColor(r, g, b, a or 1) end
+end
+
+--- A settings row (SettingsPages' Page:Row, Tradeskills' CreateRow) flips
+--- the first switch on it when clicked anywhere, so the switch is easy to
+--- hit. Only rows that ask for it (`flipsSwitch`) take one.
+local function JoinRow(parent, control)
+    if type(parent) == "table" and rawget(parent, "flipsSwitch") and not rawget(parent, "rowSwitch") then
+        parent.rowSwitch = control
+    end
+end
+
+--- An on and off switch: a small pill with a round knob, gold and to the
+--- right when on. It takes CreateCheckbox's calls (SetChecked, GetChecked,
+--- SetDisabled, .checked, onToggle(checked)), so a row swaps one for the
+--- other and nothing else changes. `text` is optional: the setting's own
+--- name says what it does, so Settings passes none.
+function Widgets.CreateSwitch(parent, text, onToggle, initial)
+    local switch = CreateFrame("Button", nil, parent)
+    switch:SetHeight(SWITCH_HEIGHT)
+
+    local track = CreateFrame("Frame", nil, switch)
+    track:SetSize(SWITCH_WIDTH, SWITCH_HEIGHT)
+    track:SetPoint("LEFT")
+    local fill = PillSlices(track, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(track, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local knob = track:CreateTexture(nil, "ARTWORK")
+    knob:SetTexture(SWITCH_ROUND)
+    knob:SetSize(KNOB, KNOB)
+
+    local label
+    -- "" still makes the label, for a list that names its rows later.
+    if text ~= nil then
+        label = Theme.CreateLabel(switch, "small", "text")
+        label:SetPoint("LEFT", track, "RIGHT", 6, 0)
+        label:SetText(text)
+        local ok, width = pcall(Theme.MeasureText, "small", text)
+        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
+    else
+        switch:SetWidth(SWITCH_WIDTH)
+    end
+
+    switch.label = label
+    switch.box = track
+    switch.knob = knob
+    switch.isSwitch = true
+    switch.checked = initial and true or false
+    switch.disabled = false
+
+    local travel = SWITCH_WIDTH - KNOB - 6
+    local function PlaceKnob(p)
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", track, "LEFT", 3 + travel * p, 0)
+    end
+
+    --- Off: a dark well with a metal edge and a grey knob. On: gold with a
+    --- bright edge and a pale gold knob. The mouse lifts the edge to gold.
+    local function Paint()
+        local hover = switch.disabled and 0 or Motion:Value(switch, "hover")
+        local fade = switch.disabled and 0.45 or 1
+        if switch.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            knob:SetVertexColor(Theme.Unpack("accentHi", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("metal", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            knob:SetVertexColor(Theme.Unpack("muted", fade))
+        end
+        if label then
+            label:SetTextColor(Motion.Mix(switch.disabled and "dim" or "text", "accent", hover))
+        end
+    end
+
+    function switch:SetChecked(value)
+        self.checked = value and true or false
+        Motion:Stop(self, "knob")
+        PlaceKnob(self.checked and 1 or 0)
+        Paint()
+    end
+
+    function switch:GetChecked()
+        return self.checked
+    end
+
+    --- Shows its state but ignores clicks, for a setting this client
+    --- cannot honour.
+    function switch:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    switch:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self.checked = not self.checked
+        Paint()
+        -- The knob slides across rather than jumping.
+        local from, to = self.checked and 0 or 1, self.checked and 1 or 0
+        Motion:Run(self, "knob", 0.16, function(p) PlaceKnob(from + (to - from) * p) end)
+        if onToggle then onToggle(self.checked) end
+    end)
+
+    switch:SetScript("OnEnter", function(self)
+        Motion:Blend(self, "hover", 1, 0.12, Paint)
+    end)
+    switch:SetScript("OnLeave", function(self)
+        Motion:Blend(self, "hover", 0, 0.18, Paint)
+    end)
+
+    PlaceKnob(switch.checked and 1 or 0)
+    Paint()
+    JoinRow(parent, switch)
+    return switch
+end
+
+--- A chip that turns on and off, for a row that picks several things
+--- (Open Butler At: Vendors, Mailboxes, The Bank). Gold when on. It takes
+--- CreateCheckbox's calls too; set the chips side by side with
+--- Widgets.PlaceChips. With `color` ({ r, g, b }, an item quality's) the
+--- chip is dark glass with its words in that color, a gold rim when on and
+--- faded when off: colored words were hard to read on gold (2026-11-30).
+function Widgets.CreateToggleChip(parent, text, onToggle, initial, color)
+    local chip = CreateFrame("Button", nil, parent)
+    chip:SetHeight(SWITCH_HEIGHT)
+
+    local fill = PillSlices(chip, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(chip, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
+    label:SetPoint("CENTER", 0, 0)
+    label:SetText(text or "")
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
+    chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
+
+    chip.label = label
+    chip.isSwitch = true
+    chip.checked = initial and true or false
+    chip.disabled = false
+
+    local function Paint()
+        local hover = chip.disabled and 0 or Motion:Value(chip, "hover")
+        local fade = chip.disabled and 0.45 or 1
+        if color then
+            local on = chip.checked and 1 or 0.5
+            TintSlices(fill, Theme.Unpack("well", fade))
+            if chip.checked then
+                TintSlices(edge, Theme.Unpack("accentHi", fade))
+            else
+                local r, g, b = Motion.Mix("borderLit", "accent", hover)
+                TintSlices(edge, r, g, b, fade)
+            end
+            label:SetTextColor(color[1], color[2], color[3], fade * math.max(on, hover))
+        elseif chip.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            label:SetTextColor(Theme.Unpack("ink", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("borderLit", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            label:SetTextColor(Motion.Mix(chip.disabled and "dim" or "muted", "accent", hover))
+        end
+    end
+
+    function chip:SetChecked(value)
+        self.checked = value and true or false
+        Paint()
+    end
+    function chip:GetChecked() return self.checked end
+    function chip:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    chip:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self:SetChecked(not self.checked)
+        if onToggle then onToggle(self.checked) end
+    end)
+    chip:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+    chip:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+
+    Paint()
+    return chip
+end
+
+--- Set chips in a line from `x`, `y` on `parent`, `gap` apart. Given
+--- `room`, a chip that would reach past `x + room` starts a new line under
+--- the others (the Vendor Price For chips ran into the next column,
+--- 2026-11-30). Returns the right edge of the widest line and how many
+--- lines the chips took.
+function Widgets.PlaceChips(parent, chips, x, y, gap, room)
+    gap = gap or 6
+    local start, top = x or 0, y or 0
+    local left, widest, lines = start, start, 1
+    for _, chip in ipairs(chips) do
+        local width = chip:GetWidth()
+        if room and left > start and left + width > start + room then
+            left, lines = start, lines + 1
+            top = top - chip:GetHeight() - 4
+        end
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, top)
+        widest = math.max(widest, left + width)
+        left = left + width + gap
+    end
+    return widest, lines
+end
+
+-- How wide a pick bar may grow before it stays a drop-down.
+Widgets.PICK_BAR_MAX = 150
+local PICK_PAD = 8
+
+local function PickWidth(text)
+    local ok, width = pcall(Theme.MeasureText, "small", text or "")
+    return math.ceil(ok and tonumber(width) or 0) + PICK_PAD * 2
+end
+
+--- Whether `words` fit a pick bar: two to four of them, no wider together
+--- than `room`.
+function Widgets.FitsPickBar(words, room)
+    if #words < 2 or #words > 4 then return false end
+    local total = 0
+    for _, text in ipairs(words) do total = total + PickWidth(text) end
+    return total <= (room or Widgets.PICK_BAR_MAX)
+end
+
+--- The bar itself: choices side by side, the picked one in gold. `onPick`
+--- runs on a click on a choice not already picked. bar:SetChoices(list of
+--- { text, value }) lays them out; bar:ShowPick(value) lights one (none
+--- when no choice has that value).
+local function NewPickBar(parent, onPick)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(20)
+    bar.isPickBar = true
+    local RealSetWidth = bar.SetWidth
+    bar.options = {}
+    bar.segments = {}
+    bar.background = Theme.Fill(bar, "well")
+    Theme.Border(bar, "metal")
+
+    -- What a drop-down showed, for code that reads the pick's words.
+    local words = bar:CreateFontString(nil, "OVERLAY")
+    if words.SetFontObject and GameFontNormalSmall then pcall(words.SetFontObject, words, GameFontNormalSmall) end
+    words:Hide()
+    bar.text = words
+    bar.label = words
+
+    local function Paint()
+        local greyed = rawget(bar, "greyed")
+        for _, segment in ipairs(bar.segments) do
+            if segment:IsShown() then
+                local picked = segment.value == bar.picked
+                local hover = greyed and 0 or Motion:Value(segment, "hover")
+                segment.fill:SetShown(picked or hover > 0)
+                if picked then
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
+                    segment.label:SetTextColor(Theme.Unpack("ink"))
+                else
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", 0.15 * hover))
+                    segment.label:SetTextColor(Motion.Mix(greyed and "dim" or "muted", "accentHi", hover))
+                end
+            end
+        end
+    end
+    bar.Paint = Paint
+
+    local function Segment(index)
+        local segment = bar.segments[index]
+        if segment then return segment end
+        segment = CreateFrame("Button", nil, bar)
+        segment.fill = segment:CreateTexture(nil, "BACKGROUND", nil, 1)
+        segment.fill:SetAllPoints(segment)
+        segment.line = segment:CreateTexture(nil, "BORDER")
+        segment.line:SetPoint("TOPLEFT")
+        segment.line:SetPoint("BOTTOMLEFT")
+        segment.line:SetWidth(1)
+        segment.line:SetColorTexture(Theme.Unpack("border"))
+        segment.label = Theme.CreateLabel(segment, "small", "muted", "CENTER")
+        segment.label:SetPoint("CENTER", 0, 0)
+        segment:SetScript("OnClick", function(self)
+            if rawget(bar, "greyed") or self.value == bar.picked then return end
+            onPick(self.value, self.option)
+        end)
+        segment:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+        segment:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+        bar.segments[index] = segment
+        return segment
+    end
+
+    function bar:SetChoices(list)
+        self.options = list
+        local left = 1
+        for index, option in ipairs(list) do
+            local segment = Segment(index)
+            segment.value, segment.option = option.value, option
+            segment.label:SetText(option.text)
+            local width = PickWidth(option.text)
+            segment:ClearAllPoints()
+            segment:SetPoint("TOPLEFT", self, "TOPLEFT", left, -1)
+            segment:SetSize(width, 18)
+            segment.line:SetShown(index > 1)
+            segment:Show()
+            left = left + width
+        end
+        for index = #list + 1, #self.segments do self.segments[index]:Hide() end
+        self.naturalWidth = left + 1
+        RealSetWidth(self, self.naturalWidth)
+        Paint()
+    end
+
+    function bar:ShowPick(value)
+        self.picked = value
+        -- A value no choice has shows the drop-down's placeholder (Mixed).
+        local text = rawget(self, "placeholder") or ""
+        for _, option in ipairs(self.options) do
+            if option.value == value then text = option.text end
+        end
+        words:SetText(text)
+        Paint()
+    end
+
+    --- As wide as its words; a caller's width (FitStepper, EvenSteppers)
+    --- is left alone so the choices never squeeze.
+    function bar:SetWidth() end
+
+    --- Greyed out: drawn dim in its place, and a click does nothing.
+    function bar:SetEnabled(on)
+        self.greyed = not on
+        Paint()
+    end
+
+    function bar:IsEnabled()
+        return not rawget(self, "greyed")
+    end
+
+    return bar
+end
+
+--- A pick bar for two to four short choices (Off, Shift, Always). It takes
+--- CreateChoice's opts (min, max, step, value, format, onChange) and answers
+--- its calls (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
+--- IsEnabled, .text, .options), so a row swaps one for the other. More
+--- choices, or words wider than `opts.maxWidth` (PICK_BAR_MAX), keep the
+--- drop-down.
+function Widgets.CreatePickBar(parent, opts)
+    opts = opts or {}
+    local step = opts.step or 1
+    local low = opts.min or 0
+    local high = opts.max or 100
+    local function Words(value)
+        return opts.format and opts.format(value) or tostring(value)
+    end
+
+    local list = {}
+    for value = low, high, step do list[#list + 1] = Words(value) end
+    if not Widgets.FitsPickBar(list, opts.maxWidth) then
+        if Widgets.CreateChoice then return Widgets.CreateChoice(parent, opts) end
+        local options = {}
+        for value = low, high, step do options[#options + 1] = { text = Words(value), value = value } end
+        local dropdown = Widgets.CreateDropdown(parent, options, function(value)
+            if opts.onChange then opts.onChange(value) end
+        end, { width = opts.width })
+        dropdown:SetValue(opts.value or low)
+        return dropdown
+    end
+
+    local function Clamp(value)
+        value = low + math.floor((value - low) / step + 0.5) * step
+        return math.max(low, math.min(high, value))
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value) bar:Pick(value) end)
+
+    function bar:SetValue(value, silent)
+        self.value = Clamp(tonumber(value) or low)
+        -- The words are read again each time, since some follow the game.
+        local choices = {}
+        for v = low, high, step do choices[#choices + 1] = { text = Words(v), value = v } end
+        self:SetChoices(choices)
+        self:ShowPick(self.value)
+        if not silent and opts.onChange then opts.onChange(self.value) end
+    end
+
+    function bar:GetValue()
+        return self.value
+    end
+
+    function bar:Pick(value)
+        if Clamp(tonumber(value) or low) ~= self.value then self:SetValue(value) end
+    end
+
+    bar:SetValue(opts.value or low, true)
+    return bar
+end
+
+--- A pick bar in a drop-down's place: the same arguments as CreateDropdown
+--- (options of { text, value }, onSelect(value, option), opts) and its calls
+--- (SetValue(value) without onSelect, GetValue, SetOptions, SetEnabled,
+--- IsEnabled, .label, .options, .selected). A value no choice has lights
+--- none, as the drop-down showed its placeholder. More than four choices,
+--- words too wide, headers or a multi pick keep the drop-down.
+function Widgets.CreatePickDropdown(parent, options, onSelect, opts)
+    opts = opts or {}
+    local list = {}
+    local plain = not opts.multi
+    for _, option in ipairs(options or {}) do
+        if option.header then plain = false end
+        list[#list + 1] = option.text
+    end
+    if not (plain and Widgets.FitsPickBar(list, opts.maxWidth)) then
+        return Widgets.CreateDropdown(parent, options, onSelect, opts)
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value, option)
+        bar:SetValue(value)
+        if onSelect then onSelect(value, option) end
+    end)
+    bar.placeholder = opts.placeholder
+
+    function bar:SetValue(value)
+        self.selected = value
+        self:ShowPick(value)
+    end
+
+    function bar:GetValue()
+        return rawget(self, "selected")
+    end
+
+    --- New options; the choice stays when it is still one of them.
+    function bar:SetOptions(newOptions)
+        self:SetChoices(newOptions or {})
+        local value = self.options[1] and self.options[1].value
+        for _, option in ipairs(self.options) do
+            if option.value == self.selected then value = self.selected break end
+        end
+        self:SetValue(value)
+    end
+
+    bar:SetChoices(options)
+    bar:SetValue(nil)
+    return bar
+end
+
+--------------------------------------------------------------------------------
 -- Search box
 --------------------------------------------------------------------------------
 
@@ -713,7 +1203,11 @@ end
 -- same place whichever tab is open.
 Widgets.SEARCH_WIDTH = 170
 
-function Widgets.CreateSearchBox(parent, placeholder, onChange)
+--- onAccept(text) runs on Enter, as the sister addons' box does; with it
+--- Escape only lets go of the box. opts.plain drops the magnifier.
+function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
+    opts = opts or {}
+    local inset = opts.plain and 6 or 22
     local container = Theme.CreatePanel(parent, "row")
     container:SetHeight(22)
 
@@ -729,17 +1223,18 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
     icon:SetPoint("LEFT", 6, 0)
     icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
     icon:SetVertexColor(Theme.Unpack("muted"))
+    icon:SetShown(not opts.plain)
     container.icon = icon
 
     local editBox = CreateFrame("EditBox", nil, container)
-    editBox:SetPoint("TOPLEFT", 22, 0)
+    editBox:SetPoint("TOPLEFT", inset, 0)
     editBox:SetPoint("BOTTOMRIGHT", -20, 0)
     editBox:SetAutoFocus(false)
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
 
     local hint = Theme.CreateLabel(container, "small", "dim")
-    hint:SetPoint("LEFT", 22, 0)
+    hint:SetPoint("LEFT", inset, 0)
     hint:SetText(placeholder or L["Search"])
     container.hint = hint
 
@@ -769,7 +1264,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
     local function Update()
         local text = editBox:GetText()
         hint:SetShown(text == "")
-        clear:SetShown(text ~= "")
+        clear:SetShown(text ~= "" and not opts.plain)
         if onChange then onChange(text) end
     end
 
@@ -803,10 +1298,13 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange)
 
     editBox:SetScript("OnTextChanged", Update)
     editBox:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
+        if not onAccept then self:SetText("") end
         self:ClearFocus()
     end)
-    editBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    editBox:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        if onAccept then onAccept(self:GetText()) end
+    end)
 
     clear:SetScript("OnClick", function()
         editBox:SetText("")

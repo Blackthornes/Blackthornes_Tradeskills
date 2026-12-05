@@ -219,7 +219,7 @@ said = nil
 PostPanel:SearchAll()
 check("nothing to look for: says so", said ~= nil and #single == 3)
 PostPanel:UpdateSearchAll()
-check("and greyed", search.text == "Search all" and search.enabled == false)
+check("and greyed", search.text == "Search All" and search.enabled == false)
 
 -- 5
 local savedGetTime = GetTime

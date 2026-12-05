@@ -23,6 +23,231 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.62.0
+
+- Keep on Hand keeps a number of a craft in stock for you and queues the ones you are missing. To set it: 1. Open a profession window. 2. Type a number in Keep on Hand: beside Track Recipe.
+- Learn Next and Recipes to Learn can hide crafts that make Bind on Pickup items. To turn it on: 1. Open Tradeskills. 2. Click Learn Next. 3. Turn on Hide Bind on Pickup:.
+- Each Sell list row shows its deposit again.
+
+Fixes and changes:
+- A Bind on Pickup craft is no longer priced at the auction house.
+- The Sell list holds a recipe that Butler keeps for a character who can learn it.
+- Cooking shows under Keep in Stock by Profession.
+- Enchanting crafts stay off the Disenchanting tab after the Enchanting window opens.
+- A character saved on a "?" realm no longer gets mail or crafts meant for another server.
+
+## 1.61.0
+
+- Goblin Gold shows your goal on the left and the gold left to reach it on the right.
+
+## 1.60.0
+
+- Settings for all five addons open in one window. To open it: 1. Open Tradeskills. 2. Click Settings.
+- Buttons are dark metal plates with gold words, and the main button is bronze.
+- Item tooltips can show Worth More As, the craft you know that makes the item worth more. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Tooltips page. 4. Pick Shift or Always for Worth More As on Tooltips:.
+- Click a craft on the Queue tab to see only its materials.
+- The Sales tab shows the deposit lost on an auction that expires or is cancelled, and Profit by method takes it off.
+- Most screens show fewer extra lines, with the main number first.
+
+Fixes and changes:
+- Setting your own price in the price editor and clicking List no longer gets blocked by the game.
+- Butler no longer works from an old scan when Prefer TSM Prices is on.
+- With Prefer TSM Prices on, TSM's price takes over from your own scan whenever TSM has one.
+- The Buy Materials button no longer goes missing at a vendor when a material is left for the auction house.
+- At a vendor, Buy Materials also buys materials that are cheaper at the auction house.
+- Login, loot, coins and the mailbox cause less stutter.
+
+## 1.59.2
+
+Fixes and changes:
+- Learn Next no longer lags the first time it opens.
+
+## 1.59.1
+
+Fixes and changes:
+- A craft you never scanned shows no profit in the craft list and the queue.
+- The queue drops the last craft when the items land in your bags in two parts.
+
+## 1.59.0
+
+- Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.
+
+Fixes and changes:
+- Recipes to Learn leaves out recipes for a specialty you cannot have.
+- A Weaponsmith with no master picked keeps the master smith recipes in Recipes to Learn.
+- Learn Next with Have Skill ticked keeps your Cooking and First Aid recipes.
+- Cooking and First Aid skill is read for the Wishlist, Road to 300, Shuffle, alt level up and Butler.
+- Crafts you owe an alt clear once you sell, use, trade or delete the items.
+- Opening a profession window no longer hitches.
+- Sells In takes both its numbers from the same place.
+- Picking an item in Search all fills in the crates' share as well as the queue's.
+- Elixir of Minor Strength shows as a trainer recipe at skill 15, not a starter.
+- Butler's Craft rows skip crafts you ignored on the Profit tab.
+- Butler's job menu offers its clear rows only when there is something to clear.
+
+## 1.58.1
+
+Fixes and changes:
+- A random green you are the only one selling is no longer told to wait because of a cheaper copy with another suffix.
+
+## 1.58.0
+
+- Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.
+- Each Sell list row gets a last line with the price change this week and how many days it takes to sell.
+
+Fixes and changes:
+- Auction Value, Lowest Posting, Sold a Day and Listed Now also fill in from the daily price list when your own scans have none.
+
+## 1.57.3
+
+Fixes and changes:
+- Transmute: Iron to Gold and Transmute: Mithril to Truesilver each show their own 1 hour wait, not the 2 day wait of Arcanite.
+- When nobody lists a material for a sub-craft on the auction house, the sub-craft is made from the materials your characters on this realm hold.
+
+## 1.57.2
+
+Fixes and changes:
+- Road to 300: Queue Step adds up the materials when two steps use a recipe you still have to learn.
+- Listing a green no longer says it is in use right now when it sits in the game's Sell slot.
+
+## 1.57.1
+
+Fixes and changes:
+- Quick scan keeps listening after the game sends an empty answer first.
+- Alts mail the materials for sub-crafts, like Stonescale Oil, to the character who crafts the potion.
+
+## 1.57.0
+
+Fixes and changes:
+- Windows no longer have the pointed name plate on top. The name sits in the top left corner.
+- Butler's Disenchant worth uses your Salvager results once you have learned them at a Salvager. Chat says when.
+- Items Enchanting makes, like Dreambough Wand, are no longer offered for disenchanting.
+- Snipe stops buying once a shopping list is full, counting buys still in the mail.
+- Learn Next and Road to 300 no longer stall the game when they open.
+
+## 1.56.4
+
+Fixes and changes:
+- Recipe notes about where a recipe comes from read the same for every recipe.
+
+## 1.56.3
+
+Fixes and changes:
+- The Sell list no longer says "Still listing the last one" when nothing is being listed.
+- An item that is in use says "[item] is in use right now. Put it back in your bags and try again."
+
+## 1.56.2
+
+Fixes and changes:
+- Undercut By now applies to looted items that no recipe makes, such as greens.
+- Show Waiting, when switched off, now hides every Waiting row on the Sell list, not only the ones from Butler.
+- A random green is priced from its own suffix when nothing is listed.
+- Craft Next makes the Road to 300 steps in the order of the road.
+- Six lines in Settings and the Queue show in your language again.
+
+## 1.56.1
+
+Fixes and changes:
+- Show the Way no longer sends a character to a trainer of a specialty it does not have.
+- Butler's gold goal leaves out recipes for a specialty the character does not have.
+- Recipes that need a specialty are mailed only to alts that have it. An alt shows its specialty after you log in on it once.
+
+## 1.56.0
+
+- The Road to 300 can use Merchant's Favor. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Pricing page. 4. Under Road to 300, switch on Use Merchant's Favor:.
+- The Road to 300 can pick recipes that quests give, says where the road stops, leaves off recipes that need a camp station, and adds a step to make an Enchanting rod.
+- The arrow keeps the way you are on unless a new one is clearly quicker, takes the Deeprun Tram, starts with a Mage or Druid teleport you know, and goes around zones far above your level and the other side's towns.
+- Boat and zeppelin steps tell you when the next one leaves, after your first ride. Walks over a zone line follow the roads and tunnels you have walked.
+- When you die, the arrow points to your body, and gold dots on the minimap show the walk ahead.
+- To change any of these: 1. Open Tradeskills. 2. Click Settings. 3. Open the Windows page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:.
+
+Fixes and changes:
+- The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- The Salvager chat line says what the materials are worth.
+- Less stutter when prices change, a scan finishes, you loot and the Sell list redraws.
+
+## 1.55.1
+
+Fixes and changes:
+- With Keep Kept Items Out of Crafts on, the queue makes a part you keep and can craft.
+- Adding, changing or removing a craft in the Queue works on this side's row when the other side has the same craft queued.
+- Clear All in the Queue clears only this side's crafts.
+
+## 1.55.0
+
+- The Disenchanting tab has a Bought and Broken page. It shows what you spent on items you bought to disenchant, what they gave, and your profit. It shows up once this realm has a buy marked to disenchant.
+- Your queue can skip the items you keep on a character. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Switch on Keep Kept Items Out of Crafts:.
+- A Sell list row that waits says the prices it is comparing.
+- The Characters tab shows Rested as Full at each character's own cap, with Well Rested ranks counted.
+- The Sell list holds back what Butler keeps for leveling and for the restock list.
+
+Fixes and changes:
+- The Sell list never lists above your own cheapest listing.
+- "Cannot be auctioned" no longer shows while your last listing is still going up.
+- A Queue row you set to AH, DE or Vendor counts that pick in its profit and in Gold per Hour.
+- The buy warning under Buy Now expects the same price the shopping list shows.
+- Butler's jobs no longer ask you to mail the same materials twice.
+- The slim craft pane keeps its round button when the queue is empty.
+
+## 1.54.2
+
+Fixes and changes:
+- The 7 Day and 14 Day price graphs show a craft's daily prices from before you learned it.
+
+## 1.54.1
+
+Fixes and changes:
+- Closing the Show the Way arrow with the red X also takes off the gold map marker.
+- Taking Tradeskills' waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good. TomTom clearing it when you arrive ends it too.
+- A newer Blackthornes arrow puts this one away for good once it has shown.
+- The Vendor Price For buttons in Settings read Common, Uncommon, Rare and Epic in their colors and no longer overlap the next column.
+- After Updates: in Settings fits inside its column.
+
+## 1.54.0
+
+- The Disenchanting tab has a Price By: bar. Pick Salvager to price and sort the lists by your Salvager results. To use it: 1. Open Tradeskills. 2. Click the Disenchanting tab. 3. Next to Price By:, pick Salvager.
+
+Fixes and changes:
+- The price graph fills its 7 and 14 day views for items you don't craft.
+- Turning Mail Report off now also stops the "Mail collected" line in chat.
+
+## 1.53.0
+
+- The Sell list checks prices ahead, so your first click on a row lists it. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Auction House page. 4. Switch off Check Prices Ahead:.
+- New List At: setting picks the price the Sell list uses. To change it: 1. Open Tradeskills. 2. Click Settings. 3. On the Pricing page, under Auction Prices, set List At: to Average Price.
+- Items you keep on a character now count for that character's crafts, in the bank too.
+- Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.
+
+Fixes and changes:
+- A listing the game asks you to confirm a second time now goes up when you click List.
+- Sell list rows show the item's name, never its number.
+
+## 1.52.0
+
+- Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.
+
+Fixes and changes:
+- Road to 300 Alchemy no longer sends you to a trainer for Troll's Blood Elixir or Elixir of Fortitude.
+- The Undercity trainer pins sit inside Undercity.
+- The Lists window opens in front of the Tradeskills window.
+
+## 1.51.0
+
+- The Snipe tab is faster. It shows your last scan's deals first and tells you how far along it is.
+- Vendor Price For lets you choose which item colors count a vendor price on the Sell list.
+- Shift-click List lists one row anyway, and Shift-click + queues all your bags can make.
+- A Lists button opens your shopping lists away from the auction house.
+- Crafts with a wait, like Mooncloth, count once per wait on the Profit tab.
+
+Fixes and changes:
+- The buy box on a shopping list item follows that item's own Most I'll Pay.
+- The craft queue, its materials list and mail show only crafts from your realm and side.
+- Fill Mail for Butler takes the version of an item it names, not the version you keep.
+- Keep on This Character holds what is in the bank too.
+- Tidy Up on Price History keeps a reading's place when it leaves out old ones.
+- A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- The vendor window sits under the stack split pop-up and other buy pop-ups.
+
 ## 1.50.1
 
 Fixes and changes:

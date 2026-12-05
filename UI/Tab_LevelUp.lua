@@ -73,6 +73,7 @@ local state = {
     learnNext = true,
     haveSkill = false,      -- Learn next's "Have Skill" (2026-11-17)
     learnFrom = "trainerVendor", -- and its "Learn From:"
+    hideBound = false,      -- and its "Hide Bind on Pickup:" (2026-12-05)
     learnBuilt = nil,       -- Learn next's rows as built, before those two
     wishlistFirst = true,   -- "Wishlist First" on the LEARN NEXT line (UI/Wishlist.lua)
     selected = nil,
@@ -341,7 +342,7 @@ local function CreateRow(row)
     -- recipes known and those to learn.
     row.heading = Theme.CreateLabel(row, "tiny", "accent")
     row.heading:SetPoint("LEFT", 8, 0)
-    row.heading:SetText(L["LEARN NEXT"])
+    row.heading:SetText(L["Learn Next"])
     row.headingNote = Theme.CreateLabel(row, "tiny", "muted")
     row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
     row.headingNote:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -357,7 +358,7 @@ local function CreateRow(row)
         row.star = ns.WishlistUI.CreateStar(row, function() return row.data and row.data.recipeID end)
         row.star:SetPoint("LEFT", 4, 0)
         row.star:Hide()
-        row.firstBox = Widgets.CreateCheckbox(row, L["Wishlist First"], function(checked)
+        row.firstBox = Widgets.CreateSwitch(row, L["Wishlist First:"], function(checked)
             state.wishlistFirst = checked
             ns.Config:Set("levelUpWishlistFirst", checked)
             Refresh()
@@ -418,7 +419,7 @@ local function MakeHeadingFilters(row)
     label:SetText(L["Learn From:"])
     row.learnFromLabel = label
 
-    local haveSkill = Widgets.CreateCheckbox(row, L["Have Skill"], function(checked)
+    local haveSkill = Widgets.CreateSwitch(row, L["Have Skill:"], function(checked)
         state.haveSkill = checked
         ns.Config:Set("levelUpHaveSkill", checked)
         Refresh(true)
@@ -432,10 +433,19 @@ local function MakeHeadingFilters(row)
     haveSkill:HookScript("OnLeave", function() GameTooltip:Hide() end)
     row.haveSkill = haveSkill
 
+    -- Hide Bind on Pickup (2026-12-05): crafts that can't be sold.
+    local hideBound = Widgets.CreateSwitch(row, L["Hide Bind on Pickup:"], function(checked)
+        state.hideBound = checked and true or false
+        ns.Config:Set("levelUpHideBound", state.hideBound)
+        Refresh(true)
+    end, state.hideBound)
+    hideBound:SetPoint("RIGHT", haveSkill, "LEFT", -12, 0)
+    row.hideBound = hideBound
+
     -- The note wraps in what is left of the line.
     row.headingNote:ClearAllPoints()
     row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
-    row.headingNote:SetPoint("RIGHT", haveSkill, "LEFT", -12, 0)
+    row.headingNote:SetPoint("RIGHT", hideBound, "LEFT", -12, 0)
 end
 
 --- The line under LEARN NEXT when the filters leave nothing: words and
@@ -474,6 +484,7 @@ local function ShowHeadingRow(row, heading, empty)
     if heading then
         MakeHeadingFilters(row)
         row.haveSkill:SetChecked(state.haveSkill)
+        row.hideBound:SetChecked(state.hideBound)
         row.learnFrom:SetOptions(LearnFromOptions(state.learnCounts))
         row.learnFrom:SetValue(state.learnFrom)
         row.learnFrom:ClearAllPoints()
@@ -483,19 +494,9 @@ local function ShowHeadingRow(row, heading, empty)
             row.learnFrom:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         end
     end
-    -- On a narrow list the note would wrap past the line: it steps aside
-    -- and the filters keep their room.
-    local noteFits = true
-    if heading then
-        pcall(function()
-            local room = row:GetWidth() - row.heading:GetStringWidth() - row.haveSkill:GetWidth()
-                - row.learnFromLabel:GetStringWidth() - row.learnFrom:GetWidth() - 60
-                - (boxShown and row.firstBox:GetWidth() + 12 or 0)
-            noteFits = room >= 220
-        end)
-    end
-    row.headingNote:SetShown(heading and noteFits)
-    for _, part in ipairs({ row.haveSkill, row.learnFrom, row.learnFromLabel }) do
+    -- The note sits on the heading's hover (2026-12-04).
+    row.headingNote:Hide()
+    for _, part in ipairs({ row.haveSkill, row.hideBound, row.learnFrom, row.learnFromLabel }) do
         if part then part:SetShown(heading) end
     end
     if not heading and row.learnFrom and row.learnFrom.menu then row.learnFrom.menu:Hide() end
@@ -503,7 +504,7 @@ local function ShowHeadingRow(row, heading, empty)
     if row.emptyText then
         row.emptyText:SetShown(empty == true)
         -- Show All only when it would change something.
-        row.showAll:SetShown(empty == true and not (not state.haveSkill
+        row.showAll:SetShown(empty == true and not (not state.haveSkill and not state.hideBound
             and state.learnFrom == ns.LearnNext.LEARN_FROM_DEFAULT))
     end
     heading = heading or empty == true
@@ -893,7 +894,7 @@ local function BuildDetail(parent)
     local reagentHeading = Theme.CreateLabel(detail, "tiny", "dim")
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", note, "BOTTOMLEFT", -38, -12)
-    reagentHeading:SetText(L["MATERIALS"])
+    reagentHeading:SetText(L["Materials"])
     Theme.StyleHeading(reagentHeading, detail)
     detail.reagentHeading = reagentHeading
 
@@ -902,11 +903,11 @@ local function BuildDetail(parent)
     local summary = CreateFrame("Frame", nil, detail)
     summary:SetPoint("BOTTOMLEFT", 12, 72)
     summary:SetPoint("BOTTOMRIGHT", -12, 72)
-    summary:SetHeight(6 * 16)
+    summary:SetHeight(7 * 16)
     detail.summary = summary
 
     local function SummaryRow(index, labelText)
-        local label = Theme.CreateLabel(summary, "small", "muted")
+        local label = Theme.CreateLabel(summary, "small", "accent")
         label:SetPoint("TOPLEFT", 0, -(index - 1) * 16)
         label:SetText(labelText)
 
@@ -926,14 +927,58 @@ local function BuildDetail(parent)
         return value, label
     end
 
-    detail.costValue = SummaryRow(1, L["Materials for one"])
+    -- Real Cost leads, big under the title (2026-12-04); the tier and the
+    -- For You line are rows, and a warning is a row's value in amber with
+    -- its sentence on the hover.
+    detail.skillValue, detail.skillLabel = SummaryRow(1, L["Skill Up:"])
+    detail.forYouValue, detail.forYouLabel = SummaryRow(2, L["For You:"])
+    detail.costValue = SummaryRow(3, L["Materials for One:"])
+    local disenchantValue, disenchantLabel = SummaryRow(6, L["Disenchant:"])
     detail.wayValues = {
-        vendor = SummaryRow(2, L["Vendor pays"]),
-        auction = SummaryRow(3, L["Auction, after cut"]),
-        disenchant = SummaryRow(4, L["Disenchant, likely"]),
+        vendor = SummaryRow(4, L["Vendor Pays:"]),
+        auction = SummaryRow(5, L["Auction After Cut:"]),
+        disenchant = disenchantValue,
     }
-    detail.realValue, detail.realLabel = SummaryRow(5, L["Real cost"])
-    detail.makeValue = SummaryRow(6, L["You can make now"])
+    detail.makeValue, detail.makeLabel = SummaryRow(7, L["Can Make:"])
+    -- Kept for the hover on the lead line; no row of its own.
+    detail.realValue = Theme.CreateLabel(summary, "small", "text")
+    detail.realValue:Hide()
+    detail.realLabel = Theme.CreateLabel(summary, "small", "muted")
+    detail.realLabel:Hide()
+
+    -- Hovers: the tier's warning, Can Make's warning, "likely" on
+    -- Disenchant, and what it pays back on the lead line.
+    local function Hover(label, value, text)
+        local frame = CreateFrame("Frame", nil, summary)
+        frame:SetPoint("TOPLEFT", label, "TOPLEFT", 0, 2)
+        frame:SetPoint("BOTTOMRIGHT", value, "BOTTOMRIGHT", 0, -2)
+        frame:EnableMouse(true)
+        frame:SetScript("OnEnter", function(self)
+            local tip = text()
+            if not tip or tip == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return frame
+    end
+    Hover(detail.skillLabel, detail.skillValue, function() return detail.skillNote end)
+    Hover(detail.makeLabel, detail.makeValue, function() return detail.makeNote end)
+    Hover(disenchantLabel, detail.wayValues.disenchant, function()
+        return (L["likely"]:gsub("^%l", string.upper))
+    end)
+    local leadHover = CreateFrame("Frame", nil, detail)
+    leadHover:SetPoint("TOPLEFT", detail.subtitle, "TOPLEFT", 0, 2)
+    leadHover:SetPoint("BOTTOMRIGHT", detail.subtitle, "BOTTOMRIGHT", 0, -2)
+    leadHover:EnableMouse(true)
+    leadHover:SetScript("OnEnter", function(self)
+        if not detail.leadNote then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.leadNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    leadHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- What the Craft button will do, or why it cannot. A craft's progress bar
     -- takes this line's place while it casts. Wrapped, growing upwards into
@@ -1038,7 +1083,7 @@ local function BuildDetail(parent)
 
     local howHeading = Theme.CreateLabel(learn, "tiny", "dim")
     howHeading:SetPoint("TOPLEFT", 0, 0)
-    howHeading:SetText(L["HOW TO GET IT"])
+    howHeading:SetText(L["How to Get It"])
     Theme.StyleHeading(howHeading, learn)
 
     learn.how = {}
@@ -1050,7 +1095,7 @@ local function BuildDetail(parent)
 
     local makeHeading = Theme.CreateLabel(learn, "tiny", "dim")
     makeHeading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    makeHeading:SetText(L["TO MAKE ONE"])
+    makeHeading:SetText(L["To Make One"])
     Theme.StyleHeading(makeHeading, learn)
 
     learn.materials = {}
@@ -1066,7 +1111,7 @@ local function BuildDetail(parent)
            tooltip = L["Put a pin on your map where this recipe is learned"] })
     learn.wayButton:SetPoint("BOTTOMLEFT", 0, 2)
 
-    learn.queueButton = Widgets.CreateButton(learn, L["Queue materials"], function()
+    learn.queueButton = Widgets.CreateButton(learn, L["Queue Materials"], function()
         if state.selected and state.selected.learnNext then ns.LearnNext:QueueMaterials(state.selected) end
     end, { width = 130, height = 24,
            tooltip = L["Puts the materials to reach yellow on your list to buy"] })
@@ -1097,6 +1142,22 @@ local function BuildDetail(parent)
     return detail
 end
 
+--- Words in the muted grey, inline.
+local function Muted(text)
+    local r, g, b = Theme.Unpack("muted")
+    if type(r) ~= "number" then return text end
+    return ("|cff%02x%02x%02x%s|r"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5, text)
+end
+
+--- The line under the title: big for the lead (Real Cost), small for a
+--- recipe to learn.
+local function SetLead(detail, big)
+    if detail.leadBig == big then return end
+    detail.leadBig = big
+    local size = big and "title" or "small"
+    pcall(detail.subtitle.SetFont, detail.subtitle, Theme.Font(), Theme.sizes[size] or 12, "")
+end
+
 --- The detail pane for a recipe to learn.
 local function UpdateLearnDetail(detail, entry)
     detail.title:SetText(entry.name or L.Format("recipe %s", entry.recipeID))
@@ -1107,12 +1168,15 @@ local function UpdateLearnDetail(detail, entry)
         Theme.SetSpellIcon(detail.icon, entry.recipeID, ns.Upgrades and ns.Upgrades:EnchantFor(entry.recipeID) ~= nil)
     end
 
+    -- "Learn At: 250", or "Skill Up: Orange at 245" (2026-12-04).
+    SetLead(detail, false)
+    detail.leadNote = nil
     if entry.locked then
-        detail.subtitle:SetText(L.Format("You can learn this at %d", entry.needs or 0))
+        detail.subtitle:SetText(L.Format("Learn At: %d", entry.needs or 0))
         detail.subtitle:SetTextColor(Theme.Unpack("warn"))
     else
         local tier = entry.tier ~= "unknown" and ns.SkillUp:GetTierLabel(entry.tier) or L["skill up not known"]
-        detail.subtitle:SetText(L.Format("You can learn this · %s at %d", tier, entry.skill or 0))
+        detail.subtitle:SetText(L.Format("Skill Up: %s at %d", tier, entry.skill or 0))
         detail.subtitle:SetTextColor(TierColor(entry.tier))
     end
     detail.note:SetText("")
@@ -1208,20 +1272,33 @@ local function UpdateDetail(entry)
         Theme.SetSpellIcon(detail.icon, entry.recipeID, ns.Upgrades and ns.Upgrades:EnchantFor(entry.recipeID) ~= nil)
     end
 
+    -- Skill Up: the tier, amber with its sentence on the hover when it is
+    -- old or not read yet.
     local r, g, b = TierColor(entry.tier)
+    local stale = StaleNote(entry.skillUp)
     if entry.tier == "unknown" then
-        detail.subtitle:SetText(L["Skill up chance not read yet. Open the profession window to read it."])
+        detail.skillValue:SetText(L["skill up not known"])
+        detail.skillValue:SetTextColor(Theme.Unpack("warn"))
+        detail.skillNote = L["Skill up chance not read yet. Open the profession window to read it."]
     else
         local text = ns.SkillUp:GetTierLabel(entry.tier)
-        detail.subtitle:SetText(text:sub(1, 1):upper() .. text:sub(2))
+        detail.skillValue:SetText(text:sub(1, 1):upper() .. text:sub(2))
+        if stale then
+            detail.skillValue:SetTextColor(Theme.Unpack("warn"))
+        else
+            detail.skillValue:SetTextColor(r, g, b)
+        end
+        detail.skillNote = stale
     end
-    detail.subtitle:SetTextColor(r, g, b)
 
-    local stale = StaleNote(entry.skillUp)
     local short = ns.LevelUp:ShortNote(entry)
-    local forYou = not (stale or short) and ns.Upgrades and ns.Upgrades:EnchantText(entry.recipeID)
-    detail.note:SetText(stale and short and (stale .. "\n" .. short) or stale or short or forYou or "")
-    detail.note:SetTextColor(Theme.Unpack(forYou and "profit" or (short and not stale) and "loss" or "warn"))
+    detail.makeNote = short
+    local forYou = ns.Upgrades and ns.Upgrades:EnchantText(entry.recipeID)
+    detail.forYouLabel:SetShown(forYou and true or false)
+    detail.forYouValue:SetShown(forYou and true or false)
+    detail.forYouValue:SetText(forYou or "")
+    detail.forYouValue:SetTextColor(Theme.Unpack("profit"))
+    detail.note:SetText("")
 
     local anchor = detail.reagentHeading
     local reagents = (entry.costDetail and entry.costDetail.reagents) or {}
@@ -1316,9 +1393,19 @@ local function UpdateDetail(entry)
         detail.realValue:SetTextColor(Theme.Unpack(real and "text" or "dim"))
     end
 
+    -- The lead: Real Cost big, or what it pays back in green.
+    SetLead(detail, true)
+    local pays = entry.realCost and entry.realCost < 0
+    local real = pays and -entry.realCost or entry.realCost or entry.cost
+    detail.subtitle:SetText((real and Util.FormatMoney(real, { short = true }) or "--")
+        .. "  " .. Muted(pays and L["Pays You Back"] or L["Real Cost"]))
+    detail.subtitle:SetTextColor(Theme.Unpack(pays and "profit" or real and "text" or "dim"))
+    local back = entry.backWay and returns[entry.backWay]
+    detail.leadNote = back and L.Format("Pays you back %s.", Util.FormatMoney(back)) or nil
+
     local craftable = entry.craftableNow or 0
     detail.makeValue:SetText(tostring(craftable))
-    detail.makeValue:SetTextColor(Theme.Unpack(craftable > 0 and "profit" or "loss"))
+    detail.makeValue:SetTextColor(Theme.Unpack(short and "warn" or craftable > 0 and "profit" or "loss"))
 
     -- Only when a different recipe is picked. The list refreshes on every
     -- bag change, and a number the player typed must survive that.
@@ -1411,6 +1498,25 @@ local function LearnSkills()
     return skills
 end
 
+--- What Learn next's rows are built from.
+local function LearnOptions()
+    return { skills = LearnSkills(), search = state.search, anyWay = true }
+end
+
+--- Keep the rows LearnNext built, less what Craftable Only hides, for the
+--- filters to pick from (`reuse` below).
+local function KeepLearnBuilt(rows)
+    if state.craftableOnly then
+        local kept = {}
+        for _, row in ipairs(rows) do
+            if (row.craftableNow or 0) > 0 and not row.locked then kept[#kept + 1] = row end
+        end
+        rows = kept
+    end
+    state.learnBuilt = rows
+    return rows
+end
+
 --- Learn next's rows (2026-10-12), under the recipes known.
 -- Built with every way a recipe is got; Have Skill and Learn From
 -- (2026-11-17) then pick from those rows, so ticking one reads nothing
@@ -1423,24 +1529,15 @@ local function LearnRows(reuse)
     end
     local rows = reuse and state.learnBuilt
     if not rows then
-        local ok, built = pcall(ns.LearnNext.GetRows, ns.LearnNext, {
-            skills = LearnSkills(), search = state.search, anyWay = true,
-        })
+        local ok, built = pcall(ns.LearnNext.GetRows, ns.LearnNext, LearnOptions())
         if not ok then
             ns.Debug("Learn next:", tostring(built))
             built = {}
         end
-        rows = built
-        if state.craftableOnly then
-            local kept = {}
-            for _, row in ipairs(rows) do
-                if (row.craftableNow or 0) > 0 and not row.locked then kept[#kept + 1] = row end
-            end
-            rows = kept
-        end
-        state.learnBuilt = rows
+        rows = KeepLearnBuilt(built)
     end
-    local kept, counts = ns.LearnNext.Filter(rows, { haveSkill = state.haveSkill, learnFrom = state.learnFrom })
+    local kept, counts = ns.LearnNext.Filter(rows, { haveSkill = state.haveSkill,
+        hideBound = state.hideBound, learnFrom = state.learnFrom })
     state.learnCounts = counts
     -- Wishlist First (2026-11-17): starred recipes at the top, in the
     -- order they had; the rest below as before. Sorts what was kept.
@@ -1448,9 +1545,11 @@ local function LearnRows(reuse)
     return kept, #rows
 end
 
---- Show All under LEARN NEXT: both filters back as they start.
+--- Show All under LEARN NEXT: the filters back as they start.
 ResetLearnFilters = function()
     state.haveSkill = false
+    state.hideBound = false
+    ns.Config:Set("levelUpHideBound", false)
     state.learnFrom = ns.LearnNext.LEARN_FROM_DEFAULT
     ns.Config:Set("levelUpHaveSkill", false)
     ns.Config:Set("levelUpLearnFrom", state.learnFrom)
@@ -1474,9 +1573,11 @@ end
 -- that grows with every recipe known). When the tab is picked the list now
 -- keeps the rows it had and builds a few rows a frame (LevelUp:BeginRanked,
 -- RankOne, FinishRanked: the steps GetRanked takes), then draws. Any other
--- refresh (a click, a filter, the bags) still answers at once and drops a
--- build under way. The first draw is at once too, so the list never opens
--- empty. The same way the Profit tab ranks when picked.
+-- refresh (a click, a filter) still answers at once and drops a build
+-- under way. Since 2026-12-04 the bags and coins build across frames too
+-- (UI:RefreshActiveTabOverFrames), Learn next's rows with them, and so
+-- does the first draw, under "Working it out...": it used to be made at
+-- login, with the window shut. The same way the Profit tab ranks.
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
@@ -1493,16 +1594,41 @@ local Draw
 
 --- Build the rows across frames, then draw. False when it must be at once.
 local function RankInSlices(reuseLearn)
-    if not (state.drawn and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and ns.LevelUp.BeginRanked and ns.LevelUp.RankOne and ns.LevelUp.FinishRanked) then
         return false
     end
 
+    -- Never drawn (the list is no longer built at login): say so while
+    -- the first build runs, where an empty list's words go.
+    if not state.drawn and widgets.emptyLabel then
+        if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
+        widgets.emptyLabel:SetText(L["Working it out"])
+        widgets.emptyLabel:Show()
+    end
+
     local steps = ns.LevelUp:BeginRanked(RankOptions())
+
+    -- Learn next's rows too, after the recipes known: built at the draw,
+    -- they were one long frame at the end (2026-12-04). The worker's list
+    -- is the recipes known, then the ones to learn (LearnNext:BeginRows).
+    local items, learn = steps.items, nil
+    if not reuseLearn and LearnShown() and ns.LearnNext
+        and ns.LearnNext.BeginRows and ns.LearnNext.RowOne and ns.LearnNext.FinishRows then
+        local ok, begun = pcall(ns.LearnNext.BeginRows, ns.LearnNext, LearnOptions())
+        if ok and type(begun) == "table" then
+            learn = begun
+            learn.after = #steps.items
+            items = {}
+            for index, recipeID in ipairs(steps.items) do items[index] = recipeID end
+            for _, record in ipairs(learn.items) do items[#items + 1] = record end
+        end
+    end
+
     local worker
     worker = Util.NewWorker({
         budgetMs = SLICE_MS,
-        onItem = function(recipeID)
+        onItem = function(item, index)
             if ranking ~= worker then return end
             -- Another tab or view was picked, or the window shut: the next
             -- time this one shows it builds afresh.
@@ -1510,17 +1636,33 @@ local function RankInSlices(reuseLearn)
                 StopRanking()
                 return
             end
-            ns.LevelUp:RankOne(steps, recipeID)
+            if learn and index > learn.after then
+                if not learn.failed then
+                    local ok, err = pcall(ns.LearnNext.RowOne, ns.LearnNext, learn, item)
+                    if not ok then
+                        ns.Debug("Learn next:", tostring(err))
+                        learn.failed = true
+                    end
+                end
+                return
+            end
+            ns.LevelUp:RankOne(steps, item)
         end,
         onDone = function()
             if ranking ~= worker then return end
             ranking = nil
             if not StillShowing() then return end
+            if learn then
+                local ok, built = false, nil
+                if not learn.failed then ok, built = pcall(ns.LearnNext.FinishRows, ns.LearnNext, learn) end
+                KeepLearnBuilt(ok and built or {})
+                reuseLearn = true
+            end
             Draw(ns.LevelUp:FinishRanked(steps), reuseLearn)
         end,
     })
     ranking = worker
-    worker:Start(steps.items)
+    worker:Start(items)
     return true
 end
 
@@ -1662,13 +1804,13 @@ local function Build(container)
     widgets.search = search
     widgets.toolbar = toolbar
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local trivial = Widgets.CreateCheckbox(toolbar, L["Show grey"], function(checked)
+    local trivial = Widgets.CreateSwitch(toolbar, L["Show Grey:"], function(checked)
         state.includeTrivial = checked
         Refresh()
     end, false)
@@ -1676,7 +1818,7 @@ local function Build(container)
 
     -- Asked 2026-10-07: the crafts that make another's materials, grey
     -- ones too, to choose which to make and which to buy.
-    local subCrafts = Widgets.CreateCheckbox(toolbar, L["Sub-crafts only"], function(checked)
+    local subCrafts = Widgets.CreateSwitch(toolbar, L["Sub-Crafts Only:"], function(checked)
         state.subCraftsOnly = checked
         state.selected = nil
         -- Other characters' professions join the menu, or leave it.
@@ -1700,10 +1842,11 @@ local function Build(container)
     state.learnNext = ns.Config:Get("levelUpLearnNext") ~= false
     -- Its Have Skill and Learn From, on the LEARN NEXT line (2026-11-17).
     state.haveSkill = ns.Config:Get("levelUpHaveSkill") == true
+    state.hideBound = ns.Config:Get("levelUpHideBound") == true
     local from = ns.Config:Get("levelUpLearnFrom")
     state.learnFrom = LearnFromKnown(from) and from or ns.LearnNext.LEARN_FROM_DEFAULT
     state.wishlistFirst = ns.Config:Get("levelUpWishlistFirst") ~= false
-    local learnNext = Widgets.CreateCheckbox(toolbar, L["Learn next"], function(checked)
+    local learnNext = Widgets.CreateSwitch(toolbar, L["Learn Next:"], function(checked)
         state.learnNext = checked
         ns.Config:Set("levelUpLearnNext", checked)
         if state.selected and state.selected.learnNext then state.selected = nil end
@@ -1722,7 +1865,7 @@ local function Build(container)
     -- leaves out crafts whose missing materials cost more than the gold
     -- carried. Kept between sessions; Butler's Cheapest Skill-Up follows it.
     state.canAfford = ns.Config:Get("levelUpCanAfford") == true
-    local canAfford = Widgets.CreateCheckbox(toolbar, L["Can afford"], function(checked)
+    local canAfford = Widgets.CreateSwitch(toolbar, L["Can Afford:"], function(checked)
         state.canAfford = checked
         ns.Config:Set("levelUpCanAfford", checked)
         widgets.list:ScrollToTop()
@@ -1794,7 +1937,16 @@ local function Build(container)
         createRow = CreateRow,
         updateRow = UpdateRow,
 
-        onEnter = function(row, entry) ShowRowTooltip(row, entry) end,
+        onEnter = function(row, entry)
+            if entry.heading then
+                GameTooltip:SetOwner(row, "ANCHOR_TOP")
+                GameTooltip:SetText((L["recipes you don't know yet that raise your skill now, cheapest way up first"]
+                    :gsub("^%l", string.upper)), 1, 1, 1, 1, true)
+                GameTooltip:Show()
+                return
+            end
+            ShowRowTooltip(row, entry)
+        end,
         onLeave = function() GameTooltip:Hide() end,
         clickHint = function(entry)
             return not (entry.heading or entry.learnEmpty) and L["Right-click for more."] or nil
@@ -1835,7 +1987,12 @@ local function Build(container)
         goldQueued = true
         C_Timer.After(0.3, function()
             goldQueued = false
-            if list:IsVisible() then Refresh() end
+            -- Over frames, the rows up kept: every coin looted built the
+            -- whole list in one frame (2026-12-04).
+            if list:IsVisible() then
+                spreadNext = true
+                Refresh()
+            end
         end)
     end)
 
@@ -1963,7 +2120,8 @@ end
 --- The tab was picked (UI:SelectTab): Next Point builds a few rows a frame.
 local function RefreshPicked()
     spreadNext = true
-    local ok, err = pcall(RefreshView)
+    -- The view switch's Refresh takes `spread` for Learn Next too.
+    local ok, err = pcall(RefreshView, switch ~= nil or nil)
     spreadNext = false
     if not ok then error(err, 0) end
 end

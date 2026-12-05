@@ -12,7 +12,7 @@
 --   { { name = "Potion herbs", items = { { id = 2447, want = 40 }, ... },
 --       id = 3, rules = { ... } }, ... }
 -- An item may also carry `maxPay` (copper): the most Snipe's My Lists pays
--- for one (2026-11-06). Left out, the list's own Most I'll Pay rule or the
+-- for one (2026-11-06), and the buy box fills only up to it (2026-11-28). Left out, the list's own Most I'll Pay rule or the
 -- item's worth decides.
 -- `id` is made once for each list (`shoppingListNextId`, never rename
 -- either) and `rules` are the list's rules (Logic/ListRules.lua).
@@ -261,6 +261,23 @@ function ShoppingLists.MaxPayOf(item)
     return math.floor(value)
 end
 
+--- An item's own Most I'll Pay from the first list on the Lists view that
+--- holds it with one set, or nil. The buy box reads it ahead of the list's
+--- rule, as Snipe's My Lists does.
+function ShoppingLists:MaxPayFor(itemID)
+    itemID = tonumber(itemID)
+    if not itemID then return nil end
+    for _, held in ipairs(self:Readable()) do
+        for _, item in ipairs(Items(held.list)) do
+            if type(item) == "table" and tonumber(item.id) == itemID then
+                local own = ShoppingLists.MaxPayOf(item)
+                if own then return own end
+            end
+        end
+    end
+    return nil
+end
+
 --------------------------------------------------------------------------------
 -- Reading a list
 --------------------------------------------------------------------------------
@@ -276,6 +293,12 @@ end
 --- mail, as the craft queue counts) and still needed, and what one costs.
 --- `have`, when given, is used as it is (the other account's own count).
 function ShoppingLists:Line(itemID, want, have)
+    if type(have) ~= "number" and ns.AHBuys and ns.AHBuys.OwnedWithBuys then
+        -- A buy still on its way to the mailbox is had too (Snipe counts
+        -- the same, so it stops at what the list wants).
+        local ok, owned = pcall(ns.AHBuys.OwnedWithBuys, itemID)
+        if ok and type(owned) == "number" then have = owned end
+    end
     if type(have) ~= "number" and ns.Inventory and ns.Inventory.GetOwnedCount then
         have = 0
         local ok, owned = pcall(ns.Inventory.GetOwnedCount, ns.Inventory, itemID)

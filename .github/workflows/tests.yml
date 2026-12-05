@@ -38,6 +38,9 @@ jobs:
       - name: The release check refuses what it should
         run: python tools/test_check_release.py
 
+      - name: Only a merged release PR is tagged
+        run: python tools/test_release_tag.py
+
       - name: The What's New window's notes match NEWS.md
         run: python tools/test_make_whatsnew.py
 
@@ -64,6 +67,14 @@ jobs:
 
       - name: The house rules check catches what it should
         run: python tools/test_check_house_rules.py
+
+      - name: The PR text check catches what it should
+        run: python tools/test_check_pr_text.py
+
+      - name: New player words have a German line
+        run: |
+          git fetch --quiet --deepen=300 origin main:refs/remotes/origin/main || true
+          python tools/check_locale.py --new
 
       - name: The change checklist reads, and every item is whole
         run: python tools/test_checklist_for_change.py

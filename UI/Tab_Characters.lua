@@ -55,8 +55,8 @@ local widgets = {}
 -- The tab has two views: the characters themselves, and every character's
 -- bank in one list (UI/BankView.lua).
 local VIEWS = {
-    { key = "characters", text = L["CHARACTERS"] },
-    { key = "bank",       text = L["BANK"] },
+    { key = "characters", text = L["Characters"] },
+    { key = "bank",       text = L["Bank"] },
 }
 
 -- Right to left, as every list lays them out; the name has the rest.
@@ -67,7 +67,7 @@ local COLUMNS = {
     { key = "mail",        label = L["MAIL"],        width = 40, justify = "CENTER" },
     { key = "professions", label = L["PROFESSIONS"], width = 150, justify = "LEFT" },
     { key = "gold",        label = L["GOLD"],        width = 96, money = true, justify = "RIGHT" },
-    { key = "rested",      label = L["RESTED"],      width = 56, justify = "CENTER" },
+    { key = "rested",      label = L["RESTED"],      width = 80, justify = "CENTER" },
     { key = "level",       label = L["LEVEL"],       width = 52, justify = "CENTER" },
 }
 
@@ -76,11 +76,11 @@ ns.Columns:Register("characters", L["Characters"], COLUMNS)
 -- The two sides, in the order shown, and anything else (a character saved
 -- before its side was kept) after them.
 local SIDES = {
-    Horde    = { title = L["HORDE"],    color = "horde",
+    Horde    = { title = L["Horde"],    color = "horde",
                  crest = [[Interface\TargetingFrame\UI-PVP-Horde]] },
-    Alliance = { title = L["ALLIANCE"], color = "alliance",
+    Alliance = { title = L["Alliance"], color = "alliance",
                  crest = [[Interface\TargetingFrame\UI-PVP-Alliance]] },
-    Other    = { title = L["OTHER"],    color = "muted" },
+    Other    = { title = L["Other"],    color = "muted" },
 }
 
 local SHOW = {
@@ -152,9 +152,23 @@ local function ProfessionLine(profession)
     return ("%s %d"):format(profession.name, profession.skillLevel or 0)
 end
 
--- Rested XP tops out at a level and a half.
-local function RestMost()
-    return ns.CharacterNotes and ns.CharacterNotes.REST_MOST or 150
+-- Rested XP tops out at a level and a half, more with Well Rested. A
+-- character whose rank was never read fills its bar to the plain cap.
+local function RestMost(entry)
+    return entry and entry.restCap or ns.CharacterNotes and ns.CharacterNotes.REST_MOST or 150
+end
+
+--- The Rested cell: always the number, and "Full" in gold once it reaches
+--- the character's own cap. A character whose cap is not known never says
+--- Full, since it may still be filling.
+local function RestedText(entry)
+    local text = ("%d%%"):format(entry.rested)
+    if entry.restCap and entry.rested >= entry.restCap then
+        local r, g, b = Theme.Unpack("accentHi")
+        text = ("%s |cff%02x%02x%02x%s|r"):format(text,
+            math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), L["Full"])
+    end
+    return text
 end
 
 --- A realm's name to compare by: case, spaces and Forever's "Realm N"
@@ -167,7 +181,7 @@ end
 --- The realm of the character playing: its own record's, else the game's.
 local function HereRealm(characters)
     for _, entry in ipairs(characters) do
-        if entry.isCurrent and type(entry.realm) == "string" and entry.realm ~= "" then return entry.realm end
+        if entry.isCurrent and RealmKey(entry.realm) then return entry.realm end
     end
     local ok, realm = pcall(function()
         local name = GetRealmName()
@@ -251,7 +265,7 @@ end
 
 local function Disarm(button)
     button.armed = false
-    button:SetText(button.baseText or L["Forget character"])
+    button:SetText(button.baseText or L["Forget Character"])
     button:SetConfirming(false)
 end
 
@@ -262,12 +276,12 @@ local function BuildCard(row)
     card:Hide()
 
     local function Column(left, width, title)
-        local heading = Theme.CreateLabel(card, "tiny", "dim")
+        local heading = Theme.CreateLabel(card, "small", "accent")
         heading:SetPoint("TOPLEFT", left, 0)
         heading:SetText(title)
 
         local lines = {}
-        local count = title == L["BEST CRAFTS"] and CARD_CRAFTS or CARD_COOLDOWNS
+        local count = title == L["Best Crafts"] and CARD_CRAFTS or CARD_COOLDOWNS
         for index = 1, count do
             local line = {}
             line.name = Theme.CreateLabel(card, "small", "text")
@@ -281,12 +295,12 @@ local function BuildCard(row)
         return lines
     end
 
-    card.crafts = Column(0, 340, L["BEST CRAFTS"])
-    card.cooldowns = Column(370, 250, L["COOLDOWNS"])
+    card.crafts = Column(0, 340, L["Best Crafts"])
+    card.cooldowns = Column(370, 250, L["Cooldowns"])
 
-    local heading = Theme.CreateLabel(card, "tiny", "dim")
+    local heading = Theme.CreateLabel(card, "small", "accent")
     heading:SetPoint("TOPLEFT", 650, 0)
-    heading:SetText(L["BAGS AND BANK"])
+    heading:SetText(L["Bags and Bank"])
 
     card.bags = Theme.CreateLabel(card, "small", "muted")
     card.bags:SetPoint("TOPLEFT", 650, -14)
@@ -295,7 +309,7 @@ local function BuildCard(row)
 
     -- Removing a character is destructive, so it arms first, for that
     -- character only.
-    card.forget = Widgets.CreateButton(card, L["Forget character"], function()
+    card.forget = Widgets.CreateButton(card, L["Forget Character"], function()
         local button = card.forget
         local key = card.key
         if not key then return end
@@ -318,7 +332,7 @@ local function BuildCard(row)
     end, { width = 140, height = 20,
            tooltip = L["Delete this character's saved recipes and inventory"] })
     card.forget:SetPoint("BOTTOMRIGHT", 0, 0)
-    card.forget.baseText = L["Forget character"]
+    card.forget.baseText = L["Forget Character"]
 
     -- Clear Items (2026-11-10): forget only what the character carried,
     -- its saved bags, bank, mail and gold, so old counts stop sending
@@ -529,7 +543,7 @@ local function UpdateHeading(row, entry)
     pcall(row.fold.SetTexture, row.fold, state.folded[entry.side]
         and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
 
-    pcall(row.name.SetFont, row.name, Theme.FONT, Theme.sizes.normal, "")
+    pcall(row.name.SetFont, row.name, Theme.FONT, Theme.sizes.large or Theme.sizes.normal, "")
     pcall(row.name.SetWordWrap, row.name, false)
     pcall(row.name.SetHeight, row.name, 0)
     row.name.rowNeed, row.name.rowNeedText = nil, nil
@@ -541,7 +555,7 @@ local function UpdateHeading(row, entry)
 
     row.count:ClearAllPoints()
     row.count:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-    row.count:SetText(entry.count == 1 and L["1 character"] or L.Format("%d characters", entry.count))
+    row.count:SetText(tostring(entry.count))
 
     row.fold:ClearAllPoints()
     row.fold:SetPoint("LEFT", row.count, "RIGHT", 8, 0)
@@ -576,9 +590,9 @@ local function UpdateCharacter(row, entry)
 
     Seat(row, "rested", entry.rested and 4 or 0)
     if entry.rested then
-        cells.rested:SetText(entry.rested >= RestMost() and L["Full"] or ("%d%%"):format(entry.rested))
+        cells.rested:SetText(RestedText(entry))
         cells.rested:SetTextColor(Theme.Unpack("rested"))
-        row.restBar:Set(row.offsets.rested and entry.rested / RestMost() or nil, "rested")
+        row.restBar:Set(row.offsets.rested and entry.rested / RestMost(entry) or nil, "rested")
     else
         cells.rested:SetText("--")
         cells.rested:SetTextColor(Theme.Unpack("dim"))
@@ -673,8 +687,15 @@ local function ShowRowTooltip(row, entry)
         end
     end
 
-    if character.rested and character.restedGuess then
+    if character.rested and character.restCap then
         GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(L["Rested Cap:"], ("%d%%"):format(character.restCap), 0.9, 0.9, 0.9, 0.44, 0.66, 1)
+        local ranks = ns.CharacterNotes and ns.CharacterNotes.WELL_RESTED_RANKS or 5
+        GameTooltip:AddDoubleLine(L["Well Rested:"],
+            L.Format("%d of %d", math.min(character.wellRested or 0, ranks), ranks), 0.9, 0.9, 0.9, 0.44, 0.66, 1)
+    end
+    if character.rested and character.restedGuess then
+        if not character.restCap then GameTooltip:AddLine(" ") end
         GameTooltip:AddLine(L["Rested has grown since you last played them."], 0.44, 0.66, 1)
     end
     if character.mailCount and character.mailCount > 0 then
@@ -790,10 +811,16 @@ local function RefreshCharacters()
         if state.search ~= "" and Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, L["Clear Search"], function() widgets.search:SetText("") end) end
     end
 
-    local count = totals.count == 1 and L["1 character"] or L.Format("%d characters", totals.count)
-    local parts = { count, L.Format("All: %s", Money(totals.gold)) }
-    if totals.played > 0 then parts[#parts + 1] = PlayedText(totals.played) end
-    widgets.summary:SetText(table.concat(parts, "  ·  "))
+    -- One Label: Value line, labels in gold.
+    local function Pair(label, value)
+        local r, g, b = Theme.Unpack("accent")
+        local hex = type(r) == "number" and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+            or "ffffffff"
+        return ("|c%s%s|r %s"):format(hex, label, value)
+    end
+    local parts = { Pair(L["Characters:"], tostring(totals.count)), Pair(L["Gold:"], Money(totals.gold)) }
+    if totals.played > 0 then parts[#parts + 1] = Pair(L["Played:"], PlayedText(totals.played)) end
+    widgets.summary:SetText(table.concat(parts, "   "))
 end
 
 --------------------------------------------------------------------------------

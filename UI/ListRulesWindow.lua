@@ -33,11 +33,15 @@ local HEADING_HEIGHT = 24
 --- A small tag with a gold edge: a list's name, "N rules" or "Own price".
 -- chip:Set(text, kind, hover) shows it ("own" draws it blue), chip:Set(nil)
 -- hides it.
-function ListRulesUI.CreateChip(parent)
+function ListRulesUI.CreateChip(parent, opts)
+    local plain = opts and opts.plain
     local chip = CreateFrame("Frame", nil, parent)
     chip:SetHeight(14)
-    chip.fill = Theme.Fill(chip, "glassActive", 0.95)
-    Theme.Border(chip, "metal", 0.9)
+    -- Plain: the words alone, with no box (the Sell list's row tag).
+    if not plain then
+        chip.fill = Theme.Fill(chip, "glassActive", 0.95)
+        Theme.Border(chip, "metal", 0.9)
+    end
     chip.label = Theme.CreateLabel(chip, "tiny", "accentHi", "CENTER")
     chip.label:SetPoint("CENTER", 0, 0)
     chip:EnableMouse(true)
@@ -51,11 +55,11 @@ function ListRulesUI.CreateChip(parent)
         end
         self.label:SetText(text)
         if kind == "own" then
-            self.label:SetTextColor(Theme.Unpack("rested"))
-            Theme.SetBorderColor(self, "alliance", 0.9)
+            self.label:SetTextColor(Theme.Unpack(plain and "accent" or "rested"))
+            if not plain then Theme.SetBorderColor(self, "alliance", 0.9) end
         else
-            self.label:SetTextColor(Theme.Unpack("accentHi"))
-            Theme.SetBorderColor(self, "metal", 0.9)
+            self.label:SetTextColor(Theme.Unpack(plain and "accent" or "accentHi"))
+            if not plain then Theme.SetBorderColor(self, "metal", 0.9) end
         end
         local width = Theme.TextWidth and Theme.TextWidth(self.label) or nil
         self:SetWidth(math.max(24, (tonumber(width) or (#text * 6)) + 12))
@@ -256,7 +260,7 @@ function ListRulesUI:Build()
     if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "BlackthornesTSListRules") end
 
     local y = -32
-    Heading(frame, y, L["WHEN YOU SELL"])
+    Heading(frame, y, L["When You Sell"])
     y = y - HEADING_HEIGHT
 
     local floor = Row(frame, y, 1, L["Lowest Price:"])
@@ -306,7 +310,7 @@ function ListRulesUI:Build()
     self.bags = bags.box
     y = y - ROW_HEIGHT - 8
 
-    Heading(frame, y, L["WHEN YOU BUY"])
+    Heading(frame, y, L["When You Buy"])
     y = y - HEADING_HEIGHT
 
     local pay = Row(frame, y, 1, L["Most I'll Pay:"])

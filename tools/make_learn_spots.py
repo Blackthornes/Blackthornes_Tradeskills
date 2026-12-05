@@ -35,6 +35,14 @@ What it writes, all keyed the way Data/RecipeBook.lua is:
             fewer dusts, and the like); only those, to keep it small.
   MADE      [recipe ID] = item, where Forever's recipe makes another item.
 
+After a game patch, with only the newer client tables at hand:
+
+    python tools/make_learn_spots.py --refresh <client tables>
+
+lays the newer yellow, grey, materials and items made over the shipped file
+and keeps its trainers and vendors. The skill to learn moves by as much as
+the yellow moved since the last run.
+
 Recipes only Forever's client lists are left out: nothing says where they
 are learned, and some may not be in the game yet.
 
@@ -89,7 +97,139 @@ def spot(entry, zone_names):
     return name, round(x, 1), round(y, 1)
 
 
+def shifted(skill, old_yellow, yellow):
+    """The skill to learn moved by as much as the yellow moved, never past
+    the new yellow and never below 1. With no old yellow it stays."""
+    if not old_yellow:
+        return skill
+    return max(1, min(yellow, skill + (yellow - old_yellow)))
+
+
+def forever_skills(client, recipes, learn_at):
+    """[recipe ID] = (skill to learn, yellow, grey) from the client's
+    SkillLineAbility. learn_at(spellID, book skill, yellow) gives the skill to
+    learn, since the client has only the yellow and grey."""
+    skills = {}
+    with open(client / "SkillLineAbility.csv", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            spellID = int(row["Spell"])
+            if spellID not in recipes:
+                continue
+            yellow = int(row["TrivialSkillLineRankLow"] or 0)
+            grey = int(row["TrivialSkillLineRankHigh"] or 0)
+            if yellow <= 0 or grey < yellow:
+                continue
+            skills[spellID] = (learn_at(spellID, recipes[spellID][2], yellow), yellow, grey)
+    return skills
+
+
+def forever_materials(client, recipes):
+    """[recipe ID] = [(material, count), ...] where the client's differ from the book's."""
+    forever_mats = {}
+    with open(client / "SpellReagents.csv", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            spellID = int(row["SpellID"])
+            if spellID not in recipes:
+                continue
+            mats = []
+            for i in range(8):
+                item, count = int(row[f"Reagent_{i}"] or 0), int(row[f"ReagentCount_{i}"] or 0)
+                if item > 0 and count > 0:
+                    mats.append((item, count))
+            if mats:
+                forever_mats[spellID] = mats
+    materials = {}
+    for spellID, mats in forever_mats.items():
+        old = recipes[spellID][6]
+        book = [(old[i], old[i + 1]) for i in range(1, len(old), 2)]
+        if sorted(book) != sorted(mats):
+            materials[spellID] = mats
+    return materials
+
+
+def forever_made(client, recipes):
+    """[recipe ID] = item, where the client's recipe makes another item than the book's."""
+    made = {}
+    with open(client / "SpellEffect.csv", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            spellID = int(row["SpellID"])
+            if row["Effect"] != str(CREATE_ITEM) or spellID not in recipes or spellID in made:
+                continue
+            item = int(row["EffectItemType"] or 0)
+            if item > 0:
+                made[spellID] = item
+    return {s: i for s, i in made.items() if recipes[s][3] and i != recipes[s][3]}
+
+
+def skills_lines(skills):
+    out = ["-- [recipe ID] = { skill to learn, yellow from, grey from } on Forever.", "Spots.SKILLS = {"]
+    for spellID in sorted(skills):
+        req, yellow, grey = skills[spellID]
+        out.append(f"    [{spellID}] = {{ {req}, {yellow}, {grey} }},")
+    return out + ["}"]
+
+
+def materials_lines(materials):
+    out = ["-- [recipe ID] = { material, count, ... } where Forever's differ from the book.",
+           "Spots.MATERIALS = {"]
+    for spellID in sorted(materials):
+        mats = ", ".join(f"{i}, {c}" for i, c in materials[spellID])
+        out.append(f"    [{spellID}] = {{ {mats} }},")
+    return out + ["}"]
+
+
+def made_lines(made):
+    out = ["-- [recipe ID] = the item Forever's recipe makes, where it differs.", "Spots.MADE = {"]
+    for spellID in sorted(made):
+        out.append(f"    [{spellID}] = {made[spellID]},")
+    return out + ["}"]
+
+
+def replace_block(text, name, lines):
+    """Swaps the `-- comment` + `Spots.NAME = { ... }` block in text for lines."""
+    rows = text.split("\n")
+    start = rows.index(f"Spots.{name} = {{")
+    end = rows.index("}", start)
+    if start > 0 and rows[start - 1].startswith("--"):
+        start -= 1
+    return "\n".join(rows[:start] + lines + rows[end + 1:])
+
+
+def refresh(client, path=Path("Data/LearnSpots.lua")):
+    """Lays a newer build's yellow, grey, materials and items made over the
+    shipped Data/LearnSpots.lua, keeping its trainers and vendors as they
+    are (those come from the Classic sources, which do not change). The
+    skill to learn moves by as much as the yellow moved since the last run."""
+    recipes, _ = read_book()
+    text = path.read_text(encoding="utf-8")
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute("ns = {}")
+    lua.execute(text.replace("local _, ns = ...", "", 1))
+    shipped = lua.eval("ns.LEARN_SPOTS.SKILLS")
+    old = {int(k): (int(v[1]), int(v[2]), int(v[3])) for k, v in shipped.items()}
+
+    def learn_at(spellID, book_skill, yellow):
+        if spellID in old:
+            req, old_yellow, _ = old[spellID]
+            return shifted(req, old_yellow, yellow)
+        return max(1, min(yellow, book_skill))
+
+    skills = forever_skills(client, recipes, learn_at)
+    materials = forever_materials(client, recipes)
+    made = forever_made(client, recipes)
+    text = replace_block(text, "SKILLS", skills_lines(skills))
+    text = replace_block(text, "MATERIALS", materials_lines(materials))
+    text = replace_block(text, "MADE", made_lines(made))
+    path.write_text(text, encoding="utf-8", newline="\n")
+    moved = sum(1 for s, v in skills.items() if old.get(s) != v)
+    print(f"{len(skills)} recipe skills ({moved} changed), "
+          f"{len(materials)} recipes with other materials, {len(made)} making another item")
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--refresh":
+        refresh(Path(sys.argv[2]))
+        return
     if len(sys.argv) != 4:
         sys.exit(__doc__)
 
@@ -114,54 +254,10 @@ def main():
         if r["min_value"]:
             classic_yellow[spellID] = r["min_value"]
 
-    # Forever's yellow and grey.
-    skills = {}
-    with open(client / "SkillLineAbility.csv", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            spellID = int(row["Spell"])
-            if spellID not in recipes:
-                continue
-            yellow = int(row["TrivialSkillLineRankLow"] or 0)
-            grey = int(row["TrivialSkillLineRankHigh"] or 0)
-            if yellow <= 0 or grey < yellow:
-                continue
-            book_skill = recipes[spellID][2]
-            old_yellow = classic_yellow.get(spellID)
-            req = book_skill
-            if old_yellow:
-                req = max(1, min(yellow, book_skill + (yellow - old_yellow)))
-            skills[spellID] = (req, yellow, grey)
-
-    # Forever's materials and the item made, where they differ from the book.
-    forever_mats = {}
-    with open(client / "SpellReagents.csv", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            spellID = int(row["SpellID"])
-            if spellID not in recipes:
-                continue
-            mats = []
-            for i in range(8):
-                item, count = int(row[f"Reagent_{i}"] or 0), int(row[f"ReagentCount_{i}"] or 0)
-                if item > 0 and count > 0:
-                    mats.append((item, count))
-            if mats:
-                forever_mats[spellID] = mats
-    materials = {}
-    for spellID, mats in forever_mats.items():
-        old = recipes[spellID][6]
-        book = [(old[i], old[i + 1]) for i in range(1, len(old), 2)]
-        if sorted(book) != sorted(mats):
-            materials[spellID] = mats
-    made = {}
-    with open(client / "SpellEffect.csv", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            spellID = int(row["SpellID"])
-            if row["Effect"] != str(CREATE_ITEM) or spellID not in recipes or spellID in made:
-                continue
-            item = int(row["EffectItemType"] or 0)
-            if item > 0:
-                made[spellID] = item
-    made = {s: i for s, i in made.items() if recipes[s][3] and i != recipes[s][3]}
+    skills = forever_skills(client, recipes, lambda spellID, book_skill, yellow:
+                            shifted(book_skill, classic_yellow.get(spellID), yellow))
+    materials = forever_materials(client, recipes)
+    made = forever_made(client, recipes)
 
     # Who trains each profession, and the highest Classic skill they teach.
     teaches = {}
@@ -232,12 +328,7 @@ def main():
     w("local Spots = {}")
     w("ns.LEARN_SPOTS = Spots")
     w("")
-    w("-- [recipe ID] = { skill to learn, yellow from, grey from } on Forever.")
-    w("Spots.SKILLS = {")
-    for spellID in sorted(skills):
-        req, yellow, grey = skills[spellID]
-        w(f"    [{spellID}] = {{ {req}, {yellow}, {grey} }},")
-    w("}")
+    out.extend(skills_lines(skills))
     w("")
     w("-- [skill line] = { { trainer, zone, x, y, faction (A, H or AH), highest")
     w("--   Classic skill taught }, ... }")
@@ -249,18 +340,9 @@ def main():
         w("    },")
     w("}")
     w("")
-    w("-- [recipe ID] = { material, count, ... } where Forever's differ from the book.")
-    w("Spots.MATERIALS = {")
-    for spellID in sorted(materials):
-        mats = ", ".join(f"{i}, {c}" for i, c in materials[spellID])
-        w(f"    [{spellID}] = {{ {mats} }},")
-    w("}")
+    out.extend(materials_lines(materials))
     w("")
-    w("-- [recipe ID] = the item Forever's recipe makes, where it differs.")
-    w("Spots.MADE = {")
-    for spellID in sorted(made):
-        w(f"    [{spellID}] = {made[spellID]},")
-    w("}")
+    out.extend(made_lines(made))
     w("")
     w('-- ["vendor|zone"] = { x, y } for the vendors Data/RecipeBook.lua names.')
     w("Spots.VENDORS = {")

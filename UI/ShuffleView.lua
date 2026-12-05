@@ -29,7 +29,7 @@ local COLUMNS = {
     { key = "steps", label = L["STEPS"],        width = 44, justify = "CENTER" },
 }
 
-if ns.Columns then ns.Columns:Register("shuffles", L["SHUFFLES"], COLUMNS) end
+if ns.Columns then ns.Columns:Register("shuffles", L["Shuffles"], COLUMNS) end
 
 local HOW = { ah = L["(AH)"], vendor = L["(Vendor)"], de = L["(DE)"] }
 
@@ -229,7 +229,7 @@ local function BuildDetail(parent)
     detail.title:SetPoint("TOPRIGHT", -12, -12)
     detail.title:SetWordWrap(true)
 
-    detail.heading = Theme.CreateHeading(detail, L["STEP BY STEP"])
+    detail.heading = Theme.CreateHeading(detail, L["Step by Step"])
     detail.heading:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -10)
 
     detail.steps = {}
@@ -288,7 +288,7 @@ local function BuildDetail(parent)
 end
 
 local function ShowNothing(detail)
-    detail.title:SetText(L["SHUFFLES"])
+    detail.title:SetText(L["Shuffles"])
     detail.title:SetTextColor(Theme.Unpack("accent"))
     detail.heading:Hide()
     for _, line in ipairs(detail.steps) do line:Hide() end
@@ -342,7 +342,7 @@ local function Draw(ways)
 
     widgets.empty:SetShown(#list == 0)
     if #list == 0 then
-        widgets.empty:SetText(state.itemID and not ways and L["Working it out..."]
+        widgets.empty:SetText(state.itemID and not ways and L["Working it out"]
             or L["Pick something to start with. You'll see every way to turn it into gold."])
     end
     widgets.scan:SetText(ScanText())
@@ -448,7 +448,7 @@ function ShuffleView.Build(view)
     count:SetValue(1, true)
     widgets.count = count
 
-    local mine = Widgets.CreateCheckbox(view, L["Only My Recipes"], function(checked)
+    local mine = Widgets.CreateSwitch(view, L["Only My Recipes:"], function(checked)
         state.mine = checked and true or false
         FillStarts()
         ShuffleView.Refresh()

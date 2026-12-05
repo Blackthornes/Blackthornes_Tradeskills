@@ -321,6 +321,7 @@ local function NewRow(self)
         if GameTooltip and GameTooltip:IsOwned(widget) then GameTooltip:Hide() end
     end)
     if self.seeThroughOn then AuctionTrackerUI.ShadeAll(row, true) end
+    if self.wordsLit then ns.Theme.WordsOverWorld(row, true) end
     return row
 end
 
@@ -387,6 +388,7 @@ local function NewSoldHeading(self)
     line:SetHeight(1)
     line:SetColorTexture(Theme.Unpack("accent", 0.35))
     if self.seeThroughOn then AuctionTrackerUI.ShadeAll(heading, true) end
+    if self.wordsLit then ns.Theme.WordsOverWorld(heading, true) end
     return heading
 end
 
@@ -1022,6 +1024,16 @@ local function MouseOn(frame)
     return ok and over == true
 end
 
+--- Brighter, outlined words while the world shows through (2026-12-04);
+--- their own look once the glass comes back. Only when that changes.
+function AuctionTrackerUI:LightWords(lit)
+    lit = lit and true or false
+    if self.wordsLit == lit or not self.frame then return end
+    if not (ns.Theme and ns.Theme.WordsOverWorld) then return end
+    self.wordsLit = lit
+    ns.Theme.WordsOverWorld(self.frame, lit)
+end
+
 function AuctionTrackerUI:ApplySeeThrough()
     local frame = self.frame
     if not frame then return end
@@ -1031,11 +1043,13 @@ function AuctionTrackerUI:ApplySeeThrough()
     AuctionTrackerUI.ShadeAll(frame, on)
     if not on then
         if self.seeWatch then self.seeWatch:SetScript("OnUpdate", nil) end
+        self:LightWords(false)
         self:SetGlass(1)
         return
     end
     local clear = AuctionTrackerUI.SEE_THROUGH[level]
     self:SetGlass(MouseOn(frame) and 1 or clear)
+    self:LightWords(not MouseOn(frame))
     if not self.seeWatch then self.seeWatch = CreateFrame("Frame", nil, frame) end
     local wait = 0
     self.seeWatch:SetScript("OnUpdate", function(_, elapsed)
@@ -1044,6 +1058,7 @@ function AuctionTrackerUI:ApplySeeThrough()
         if wait <= 0 then
             wait = AuctionTrackerUI.SEE_THROUGH_LOOK
             self.glassTarget = MouseOn(frame) and 1 or clear
+            self:LightWords(self.glassTarget < 1)
         end
         local target = self.glassTarget or clear
         local shown = self.glassShown or 1

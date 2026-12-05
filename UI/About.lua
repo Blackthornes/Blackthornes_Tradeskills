@@ -93,9 +93,9 @@ local function Words(holder, y, width, text, size, color)
     return y + Tall(label, width, SizeOf(size or "small")), label
 end
 
---- A small gold heading over a line of words.
+--- A gold heading over a line of words.
 local function Titled(holder, y, width, title, text)
-    y = Words(holder, y, width, title, "tiny", "accent")
+    y = Words(holder, y, width, title, "small", "accent")
     y = y + 3
     return Words(holder, y, width, text, "small", "text")
 end
@@ -145,6 +145,24 @@ local function CopyBox(holder, y, width, text)
     return y + 22, box
 end
 
+--- A one-line hover over `region` (a label or a box).
+local function Hover(holder, region, text)
+    local spot = region
+    if not region.SetScript then
+        spot = CreateFrame("Frame", nil, holder)
+        spot:SetAllPoints(region)
+        spot:EnableMouse(true)
+    end
+    spot:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(text, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    spot:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    return spot
+end
+
 local function Holder(parent, width)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetWidth(width)
@@ -182,18 +200,18 @@ function About:Info(parent, width)
         "small", "accentHi")
 
     y = y + GAP + 2
-    y = Words(holder, y, width, L["DISCORD"], "tiny", "accent")
+    y = Words(holder, y, width, L["Discord"], "small", "accent")
     y = y + 4
-    y = CopyBox(holder, y, width, self.DISCORD)
-    y = y + 3
-    y = Words(holder, y, width, L["Click the box, then press Ctrl+C to copy the link."], "tiny", "muted")
+    local box
+    y, box = CopyBox(holder, y, width, self.DISCORD)
+    Hover(holder, box, L["Click the box, then press Ctrl+C to copy the link."])
 
     y = y + GAP
-    y = Titled(holder, y, width, L["REPORT A BUG"],
+    y = Titled(holder, y, width, L["Report a Bug"],
         L["Post it on my Discord with what you were doing when it happened. I read every comment and report."])
 
     y = y + GAP
-    y = Titled(holder, y, width, L["THANK YOU"],
+    y = Titled(holder, y, width, L["Thank You"],
         L["A lot of what's here started as a player's idea or bug report. Thank you to everyone who sent one in."])
 
     y = y + GAP + 2
@@ -214,7 +232,7 @@ function About:Info(parent, width)
     local Sisters = ns.SisterNote
     if Sisters and type(Sisters.ADDONS) == "table" then
         y = y + GAP + 4
-        y = Words(holder, y, width, L["BLACKTHORNES ADDONS"], "tiny", "accent")
+        y = Words(holder, y, width, L["Blackthornes Addons"], "small", "accent")
         for _, entry in ipairs(Sisters.ADDONS) do
             y = y + 5
             local state = Sisters.State and Sisters.State(entry.folder)
@@ -223,15 +241,14 @@ function About:Info(parent, width)
                 or state == "missing" and L["not installed"]
                 or nil
             local line = status and Format(L["%s (%s)"], entry.title, status) or entry.title
-            y = Words(holder, y, width, line, "small", state == "loaded" and "text" or "muted")
-            if entry.adds then
-                y = y + 1
-                y = Words(holder, y, width, entry.adds, "tiny", "muted")
-            end
+            local label
+            y, label = Words(holder, y, width, line, "small", state == "loaded" and "text" or "muted")
+            -- What the addon does sits on its hover, not a second line.
+            if entry.adds then Hover(holder, label, entry.adds) end
         end
     end
 
-    holder.words = table.concat({ title, "Discord", L["REPORT A BUG"], L["THANK YOU"],
-        L["What's New"], L["BLACKTHORNES ADDONS"] }, " ")
+    holder.words = table.concat({ title, "Discord", L["Report a Bug"], L["Thank You"],
+        L["What's New"], L["Blackthornes Addons"] }, " ")
     return Finish(holder, y)
 end

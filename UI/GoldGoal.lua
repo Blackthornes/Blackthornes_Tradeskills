@@ -307,9 +307,11 @@ function GoldGoalUI:Build()
     todayValue:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -PAD - 13)
     self.todayValue = todayValue
 
-    local todayLabel = Theme.CreateLabel(frame, "tiny", "muted", "RIGHT")
-    todayLabel:SetPoint("BOTTOMRIGHT", todayValue, "TOPRIGHT", 0, 2)
-    todayLabel:SetText(L["Today"])
+    -- "Today: +38g" on one line.
+    local todayLabel = Theme.CreateLabel(frame, "small", "muted", "RIGHT")
+    todayLabel:SetPoint("RIGHT", todayValue, "LEFT", -4, 0)
+    todayLabel:SetText(L["Today:"])
+    self.todayLabel = todayLabel
 
     -- A soft gold glow behind Today's number when it beats your best day:
     -- the house glow art, faded at every edge and kept inside the rim, not a
@@ -438,13 +440,31 @@ function GoldGoalUI:Build()
     sparkGlow:Hide()
     self.sparkGlow = sparkGlow
 
-    local share = Theme.CreateLabel(frame, "tiny", "muted")
-    share:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
-    self.share = share
+    -- Under the bar: "Goal: 200g" on the left and "Left: 49g" on the right,
+    -- or the line that says how to set a goal.
+    local goalLabel = Theme.CreateLabel(frame, "small", "muted")
+    goalLabel:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
+    goalLabel:SetText(L["Goal:"])
+    self.goalLabel = goalLabel
 
-    local togo = Theme.CreateLabel(frame, "tiny", "muted", "RIGHT")
-    togo:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
-    self.togo = togo
+    local goalValue = Theme.CreateLabel(frame, "small", "text")
+    goalValue:SetPoint("LEFT", goalLabel, "RIGHT", 4, 0)
+    self.goalValue = goalValue
+
+    local leftValue = Theme.CreateLabel(frame, "small", "text", "RIGHT")
+    leftValue:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
+    self.leftValue = leftValue
+
+    local leftLabel = Theme.CreateLabel(frame, "small", "muted", "RIGHT")
+    leftLabel:SetPoint("RIGHT", leftValue, "LEFT", -4, 0)
+    leftLabel:SetText(L["Left:"])
+    self.leftLabel = leftLabel
+
+    local noGoal = Theme.CreateLabel(frame, "small", "muted")
+    noGoal:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
+    noGoal:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
+    noGoal:SetText(L["No goal yet. Set one in Settings."])
+    self.noGoal = noGoal
 
     -- The line that says a tenth was reached, above the bar.
     local cheer = Theme.CreateLabel(frame, "normal", "gilt", "CENTER")
@@ -554,6 +574,16 @@ local function MouseOn(frame)
     return ok and over == true
 end
 
+--- Brighter, outlined words while the world shows through (2026-12-04);
+--- their own look once the glass comes back. Only when that changes.
+function GoldGoalUI:LightWords(lit)
+    lit = lit and true or false
+    if self.wordsLit == lit or not self.frame then return end
+    if not (ns.Theme and ns.Theme.WordsOverWorld) then return end
+    self.wordsLit = lit
+    ns.Theme.WordsOverWorld(self.frame, lit)
+end
+
 --- Put the bar in step with its setting: the glass, the shadows and the
 --- watcher that brings the glass back under the mouse. The watcher runs
 --- only while the bar shows and Transparent is on.
@@ -566,12 +596,14 @@ function GoldGoalUI:ApplySeeThrough()
 
     if not on then
         if self.seeWatch then self.seeWatch:SetScript("OnUpdate", nil) end
+        self:LightWords(false)
         self:SetGlass(1)
         return
     end
 
     local clear = GoldGoalUI.SEE_THROUGH[level]
     self:SetGlass(MouseOn(frame) and 1 or clear)
+    self:LightWords(not MouseOn(frame))
     if not self.seeWatch then self.seeWatch = CreateFrame("Frame", nil, frame) end
     local wait = 0
     self.seeWatch:SetScript("OnUpdate", function(_, elapsed)
@@ -580,6 +612,7 @@ function GoldGoalUI:ApplySeeThrough()
         if wait <= 0 then
             wait = GoldGoalUI.SEE_THROUGH_LOOK
             self.glassTarget = MouseOn(frame) and 1 or clear
+            self:LightWords(self.glassTarget < 1)
         end
         local target = self.glassTarget or clear
         local shown = self.glassShown or 1
@@ -708,22 +741,28 @@ function GoldGoalUI:Refresh(force)
     if beats then self.todayValue:SetTextColor(Theme.Unpack("accentHi")) end
     self:PulseToday(beats)
 
-    if goal then
-        local percent = math.floor(math.min(1, total / goal) * 100)
-        self.share:SetText(L.Format("%d%% of %s", percent, Money(goal, 1)))
+    -- The goal and the gold left to reach it, under the bar.
+    self.todayLabel:SetShown(today ~= nil)
+    local hasGoal = goal and true or false
+    self.goalLabel:SetShown(hasGoal)
+    self.goalValue:SetShown(hasGoal)
+    self.leftValue:SetShown(hasGoal)
+    self.noGoal:SetShown(not hasGoal)
+    if hasGoal then
+        self.goalValue:SetText(Money(goal, 1))
         if total >= goal then
-            self.togo:SetText(L["Goal reached!"])
-            self.togo:SetTextColor(Theme.Unpack("accentHi"))
+            self.leftLabel:Hide()
+            self.leftValue:SetText(L["Goal reached!"])
+            self.leftValue:SetTextColor(Theme.Unpack("accentHi"))
         else
-            self.togo:SetText(L.Format("%s to go", Money(goal - total, 1)))
-            self.togo:SetTextColor(Theme.Unpack("muted"))
+            self.leftLabel:Show()
+            self.leftValue:SetText(Money(goal - total, 1))
+            self.leftValue:SetTextColor(Theme.Unpack("text"))
         end
-        self.track:Show()
     else
-        self.share:SetText(L["No goal yet. Set one in Settings."])
-        self.togo:SetText("")
-        self.track:Show()
+        self.leftLabel:Hide()
     end
+    self.track:Show()
 
     if self.card and self.card:IsShown() then self:ShowCard() end
     return record
@@ -1059,6 +1098,20 @@ end
 -- Words
 --------------------------------------------------------------------------------
 
+--- "11 days", "3 hours", "under an hour", for the Took: row.
+function GoldGoalUI.TookValue(seconds)
+    seconds = tonumber(seconds)
+    if not seconds then return nil end
+    seconds = math.max(0, seconds)
+    local days = math.floor(seconds / 86400)
+    if days >= 2 then return L.Format("%d days", days) end
+    if days == 1 then return L["1 day"] end
+    local hours = math.floor(seconds / 3600)
+    if hours >= 2 then return L.Format("%d hours", hours) end
+    if hours == 1 then return L["1 hour"] end
+    return L["under an hour"]
+end
+
 --- "Took 11 days", "Took 3 hours", "Took under an hour".
 function GoldGoalUI.TookText(seconds)
     seconds = tonumber(seconds)
@@ -1187,7 +1240,7 @@ function GoldGoalUI.SourceLines(lines, sources)
     end
 
     if week[1] then
-        lines[#lines + 1] = { left = L["THIS WEEK"], heading = true }
+        lines[#lines + 1] = { left = L["This Week"], heading = true }
         for _, line in ipairs(week) do lines[#lines + 1] = line end
     end
 
@@ -1198,7 +1251,7 @@ function GoldGoalUI.SourceLines(lines, sources)
     if allTime.questGold then always[#always + 1] = { left = L["Gold from quests"], right = Money(allTime.questGold, 2) } end
     if allTime.looted then always[#always + 1] = { left = L["Gold looted"], right = Money(allTime.looted, 2) } end
     if always[1] then
-        lines[#lines + 1] = { left = L["ALL TIME"], heading = true }
+        lines[#lines + 1] = { left = L["All Time"], heading = true }
         for _, line in ipairs(always) do lines[#lines + 1] = line end
     end
     return lines
@@ -1261,6 +1314,9 @@ function GoldGoalUI:ShowCard()
     local width = 220
     for index, line in ipairs(lines) do
         local row = CardRow(card, index)
+        -- Headings one size up.
+        pcall(row.left.SetFont, row.left, Theme.FONT,
+            (Theme.sizes and Theme.sizes[line.heading and "normal" or "small"]) or 12, "")
         row.left:SetText(line.left)
         row.left:SetTextColor(Theme.Unpack(line.heading and "accent" or line.strong and "accentHi" or "text"))
         row.left:ClearAllPoints()
@@ -1322,7 +1378,8 @@ local function BuildGoalWindow()
     window:SetScript("OnDragStart", window.StartMoving)
     window:SetScript("OnDragStop", window.StopMovingOrSizing)
     if titan then
-        titan:Dress(window, { title = L["Tradeskills"], close = function() window:Hide() end })
+        -- No title plate across the top (the 12-02 rule).
+        titan:Dress(window, { close = function() window:Hide() end })
     else
         Theme.TopSheen(window, 0.08)
     end
@@ -1335,7 +1392,7 @@ local function BuildGoalWindow()
 
     window.title = Theme.CreateLabel(window, 20, "gilt", "CENTER")
     pcall(window.title.SetFont, window.title, Theme.FONT, 20, "OUTLINE")
-    window.title:SetPoint("TOP", 0, titan and -28 or -16)
+    window.title:SetPoint("TOP", 0, -18)
     window.title:SetText(L["Goal reached!"])
 
     window.amount = Theme.CreateLabel(window, "large", "text", "CENTER")
@@ -1367,12 +1424,16 @@ function GoldGoalUI:ShowGoalWindow(cheer)
     local GoldGoal = ns.GoldGoal
     window.amount:SetText(Money(cheer.goal, 1))
 
+    -- Label: Value rows, the label grey and the value white.
+    local white = ns.COLORS and ns.COLORS.text or "ffffffff"
+    local function Row(label, value) return ("%s |c%s%s|r"):format(label, white, value) end
     local texts = {}
-    texts[#texts + 1] = GoldGoalUI.TookText(cheer.took)
+    local took = GoldGoalUI.TookValue(cheer.took)
+    if took then texts[#texts + 1] = Row(L["Took:"], took) end
     local bestText = GoldGoalUI.BestDayText(GoldGoal:BestDay())
-    if bestText then texts[#texts + 1] = L.Format("Best day: %s", bestText) end
+    if bestText then texts[#texts + 1] = Row(L["Best Day:"], bestText) end
     local from = GoldGoal:MostlyFrom()
-    if from then texts[#texts + 1] = L.Format("Mostly from %s", from) end
+    if from then texts[#texts + 1] = Row(L["Mostly From:"], from) end
     for index, line in ipairs(window.lines) do line:SetText(texts[index] or "") end
 
     window.reached = cheer.goal
@@ -1431,7 +1492,7 @@ function GoldGoalUI:OpenMenu()
     if not ns.RowMenu then return self:ShowAsk("change") end
     return ns.RowMenu:Open({
         { text = L["Change Goal"], run = function() GoldGoalUI:ShowAsk("change") end },
-    }, { title = L["GOBLIN GOLD"] })
+    }, { title = L["Goblin Gold"] })
 end
 
 local function BuildAskWindow()

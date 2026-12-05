@@ -45,7 +45,14 @@ old save.
     python tools/checklist_for_change.py
 
 `check_house_rules.py` looks only at lines this change adds. Fix what it
-flags, or end the line with `-- house-ok` when it is on purpose.
+flags, or end the line with `-- house-ok` when it is on purpose. It flags
+em-dashes, hype words, questions and "..." in player words; short labels
+ending in ":" that are not Title Case; color numbers outside `UI/Theme.lua`
+(use a Theme key); old row bands; a check box on a Settings page (use a
+switch); a sound that never asks `ns.Muted()`; and a new `L["..."]` key with
+no line in `Locale/deDE.lua`. On GitHub, `check_locale.py --new` fails that
+last one too, and `check_pr_text.py` fails a PR whose title or body names a
+person.
 
 `checklist_for_change.py` prints the items in Docs/change-checklist.md that
 this change touches. Make sure of each one, or say in the PR why it does not

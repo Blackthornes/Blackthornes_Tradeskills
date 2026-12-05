@@ -6,8 +6,8 @@
 --   1. Tradeskills' window carries a join gem; the one window a split gem.
 --   2. Split from the one window on Profit: the one window closes and
 --      Tradeskills opens on its own on Profit, with its rim.
---   3. Join from the own window on Settings: the one window opens on
---      Tradeskills, still on Settings; Butler's own window closes.
+--   3. Join from the own window on Profit: the one window opens on
+--      Tradeskills, still on Profit; Butler's own window closes.
 --   4. Split at the auction house on its tab: the drawer goes back beside
 --      the auction house and the own window stays shut.
 
@@ -155,7 +155,7 @@ for index, key in ipairs({ "profit", "queue", "gather", "disenchanting", "levelu
         "prices", "sales", "characters" }) do
     UI:RegisterTab({ key = key, text = key, order = index, build = noop })
 end
-UI:RegisterTab({ key = "settings", text = "Settings", order = 99, build = noop })
+UI:RegisterTab({ key = "settings", text = "Settings", order = 99, opensWindow = noop })
 
 ns.SharedMinimap = { Join = noop }
 UI.minimapButton = {}
@@ -195,13 +195,12 @@ check("on the same tab", UI.activeTab == "profit")
 check("with its rim and gems", UI.window.titan:IsShown())
 
 print("3. join")
-UI:OpenSettings()
 butlerOwn:Show()
 ownGem.scripts.OnClick(ownGem)
 check("the choice is on in every save", SW.On() and ns.db.oneWindow == true and butlerDb.oneWindow == true)
 check("the one window opens on Tradeskills", hub.frame:IsShown() and hub.current == hub.entries.tradeskills
     and Tabs:Hosted() and UI.window:GetParent() == hub.frame.area)
-check("still on Settings", UI.activeTab == "settings")
+check("still on Profit", UI.activeTab == "profit")
 check("Butler's own window closed", not butlerOwn:IsShown())
 
 print("4. split at the auction house")

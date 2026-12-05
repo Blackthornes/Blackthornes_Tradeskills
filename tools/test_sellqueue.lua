@@ -216,7 +216,7 @@ UpdateRow(row, hoodLine)
 check("the hover draws", PostPanel.QueueTooltip(row.queue, tip) == true)
 check("what it queues", tip.lines[1] == "Queues 4 Azure Silk Hood.")
 check("what it uses", tip.lines[2] == "Uses the 8 Bolt of Silk Cloth in your bags.")
-check("what each is worth crafted", tip.lines[3] == "Each one sells for: 6840c")
+check("what each is worth crafted", tip.lines[3] == "Each Sells For: 6840c")
 check("what one sells for as it is", tip.lines[4] == "A Bolt of Silk Cloth sells for: 3000c")
 check("and where the rest goes", tip.lines[5] == "Anything else it needs goes on your shopping list.")
 
@@ -232,10 +232,12 @@ PostPanel.Refresh = realRefresh
 print("\nsaved setting and Settings row")
 local config = assert(io.open(lfs_cwd .. "/Core/Config.lua")):read("*a")
 check("the setting is off to start", config:find("sellQueueFromList = false", 1, true) ~= nil)
-local page = assert(io.open(lfs_cwd .. "/UI/Tab_Settings.lua")):read("*a")
-local craftAt = page:find('L["Craft First:"]', 1, true)
+-- On the one Settings window's Auction House page (UI/SettingsOnePages.lua).
+local page = assert(io.open(lfs_cwd .. "/UI/SettingsOnePages.lua")):read("*a")
+local craftAt = page:find('L["Craft Instead of Selling:"]', 1, true)
 local queueAt = page:find('L["Queue From Sell List:"]', 1, true)
-check("the row sits right under Craft First", craftAt and queueAt and queueAt > craftAt)
-check("it greys while Craft First is off", page:find("GreyQueueFromSell(widgets, checked)", 1, true) ~= nil)
+check("the row sits right under Craft Instead of Selling", craftAt and queueAt and queueAt > craftAt)
+check("it greys while Craft Instead of Selling is off",
+    page:find('Grey(queueRow, queueSwitch, Get("sellHoldsCraftFirst") ~= true)', 1, true) ~= nil)
 
 print(("\n%d check(s) passed\n"):format(checks))

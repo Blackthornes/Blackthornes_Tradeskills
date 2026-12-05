@@ -340,7 +340,7 @@ for _, line in ipairs(lines) do
     if line.type == "heading" then headings[#headings + 1] = line.text end
 end
 check("sections in order",                              table.concat(headings, " / "),
-    "WHERE IT CAME FROM / BEST SALE / ALSO SOLD / ITEMS COLLECTED")
+    "Where It Came From / Best Sale / Also Sold / Items Collected")
 check("three sources of gold",                          lines[2].label .. "," .. lines[3].label .. "," .. lines[4].label,
     "Auction sales,Refunded bids,Other mail")
 check("their shares add to the whole",                  lines[2].share + lines[3].share + lines[4].share, 1)
@@ -365,11 +365,11 @@ check("and the best sale ever",                        second.recordSale, true)
 check("today adds both visits",                        second.today, 32500 + 51000)
 Settle()
 check("the record fanfare played",                     played[#played], MailReport.SOUNDS.record)
-check("the ribbon says so",                            MailReport.frame.ribbon.text.text:find("NEW BEST HAUL", 1, true) ~= nil, true)
+check("the ribbon says so",                            MailReport.frame.ribbon.text.text:find("New best haul!", 1, true) ~= nil, true)
 
 --------------------------------------------------------------------------------
 print("")
-print("nothing collected, nothing saved; the setting stops the window only")
+print("nothing collected, nothing saved; the setting stops the window and the chat line")
 --------------------------------------------------------------------------------
 
 inbox = { Sold("Linen Bag", 700) }
@@ -382,9 +382,13 @@ local reportsBefore = #shownReports
 Open()
 Take(1)
 check("the tally stays hidden with the setting off",   MailReport.tally.shown, false)
+local printedBefore = #printed
 local quiet = Close()
 check("the visit is still saved",                      quiet ~= nil and #MailHaul:GetHistory(), 3)
 check("but no window opens",                           #shownReports, reportsBefore)
+-- A player turned Mail Report off and still saw "Mail collected: ..." in
+-- chat (Discord, 2026-11-29). Off means no window and no chat line.
+check("and no chat line either",                       #printed, printedBefore)
 settings.mailReport = true
 
 --------------------------------------------------------------------------------
@@ -682,7 +686,7 @@ do
     local frame = MailReport.frame
     check("the plain ribbon shows",                          frame.leftOutRibbon.shown, true)
     check("with its words",                                  frame.leftOutRibbon.text.text,
-        "Left out of your totals. It stays saved here.")
+        "Left out of your totals.")
     check("not the best haul ribbon",                        frame.ribbon.shown, false)
     check("Count It Again sits beside Close",                frame.countAgain.shown, true)
     local fanfare = false

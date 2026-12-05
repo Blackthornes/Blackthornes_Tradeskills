@@ -2,7 +2,8 @@
 --
 -- What must hold:
 --   1. A dressed window gets its rim, four corner gems turned to their
---      corners, the name on a plate wide enough for it, the portrait with
+--      corners, the name in plain words inside the top left corner (never a
+--      plate across the top edge, 2026-12-02), the portrait with
 --      the emblem, and a close gem that closes.
 --   2. Its art comes from this addon's own Media\Frame folder.
 --   3. The light round the portrait runs once as the window opens and goes
@@ -170,9 +171,8 @@ check("from this addon's art", trim.corners[1].texture, [[Interface\AddOns\Black
 check("the top left one unturned", trim.corners[1].coords[1] == 0 and trim.corners[1].coords[2] == 1, true)
 check("the top right one turned to face it", trim.corners[2].coords[1] == 1 and trim.corners[2].coords[2] == 0, true)
 check("the bottom right one upside down too", trim.corners[3].coords[3] == 1 and trim.corners[3].coords[4] == 0, true)
-check("the name on the plate", trim.plate.label.text, "Blackthornes Tradeskills")
-check("which is wide enough for it", trim.plate.width >= #"Blackthornes Tradeskills" * 6 + 30, true)
-check("sat on the top edge", trim.plate.points[1][3], "TOP")
+check("the name is kept for the folded bar", trim.plate.label.text, "Blackthornes Tradeskills")
+check("but unseen, where the portrait sits", trim.plate.shown, false)
 check("a portrait", trim.portrait ~= nil, true)
 check("its light starts out", trim.portrait.sweep.alpha, 0)
 check("drawn added, as light", trim.portrait.sweep.blend, "ADD")
@@ -190,6 +190,21 @@ check("and a little past the right for the gem", right > 3, true)
 
 local plain = Titanforged:Dress(Region())
 check("a side panel gets no plate", plain.plate, nil)
+
+-- No title plate across the top edge (the owner, 2026-12-02): the name is
+-- plain words inside the top left corner.
+local named = Titanforged:Dress(Region(), { title = "Test Window", close = function() end })
+check("a name shows inside the top left corner", named.plate.shown and named.plate.points[1][1] == "TOPLEFT"
+    and named.plate.points[1][3] == "TOPLEFT" and named.plate.points[1][5] < 0, true)
+check("never on a plate across the top edge", named.plate.points[1][3] ~= "TOP", true)
+check("so the window reaches up only by its corners", select(3, Titanforged.Reach(named)), 3)
+named.plate:SetTitle("Another Name")
+check("and it can be renamed", named.plate.label.text, "Another Name")
+local unnamed = Titanforged:Dress(Region(), { title = "Test Window", unnamed = true }).plate
+check("a window whose contents fill the top keeps its name unseen", unnamed.shown, false)
+check("for the folded bar", unnamed.label.text, "Test Window")
+local frameSource = assert(io.open(lfs_cwd .. "/UI/Titanforged.lua")):read("*a")
+check("the frame never asks for the title plate's art", frameSource:find("TitlePlate", 1, true), nil)
 check("or portrait", plain.portrait, nil)
 local pl, _, pt = Titanforged.Reach(plain)
 check("so it reaches out only by its corners", pl == 3 and pt == 3, true)

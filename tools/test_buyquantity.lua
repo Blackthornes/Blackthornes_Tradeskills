@@ -247,6 +247,44 @@ do
     AuctionHouseFrameMixin = savedMixin
 end
 
+-- The bug seen in game (2026-12-04): Search all on the Buy tab sums what
+-- the crates in the bags need with what the queue needs, but picking the
+-- item asked only the queue again. Wool Cloth the queue already had enough
+-- of, for a crate short 20, opened at 1.
+do
+    local frame = MakeBuyWindow()
+    BQ:Hook()
+    settings.crateShoppingList = true
+    local crateLines = { { kind = "crate", itemID = 2592, shortfall = 20 } }
+    ns.MerchantsFavor = { CrateShoppingLines = function() return crateLines, 1 end }
+    ns.PostPanel = { ShowsCrates = function() return settings.crateShoppingList == true end }
+
+    shortfalls[2592] = 0
+    BQ:WantMany({ [2592] = 20 })
+    frame:SetItemIDAndPrice(2592, 100)
+    assert(frame.BuyDisplay.quantity == 20, "the crates' 20, got " .. tostring(frame.BuyDisplay.quantity))
+
+    -- Both short: the queue's 5 and the crates' 20.
+    shortfalls[2592] = 5
+    BQ:WantMany({ [2592] = 25 })
+    frame:SetItemIDAndPrice(2592, 100)
+    assert(frame.BuyDisplay.quantity == 25, "both, got " .. tostring(frame.BuyDisplay.quantity))
+
+    -- A crate line bought from a vendor is not searched, so not counted.
+    crateLines[1].fromVendor = true
+    frame:SetItemIDAndPrice(2592, 100)
+    assert(frame.BuyDisplay.quantity == 5, "the queue's 5 only, got " .. tostring(frame.BuyDisplay.quantity))
+    crateLines[1].fromVendor = nil
+
+    -- Crates off the Buy tab: only the queue counts.
+    settings.crateShoppingList = nil
+    frame:SetItemIDAndPrice(2592, 100)
+    assert(frame.BuyDisplay.quantity == 5, "crates hidden, got " .. tostring(frame.BuyDisplay.quantity))
+
+    shortfalls[2592] = nil
+    ns.MerchantsFavor, ns.PostPanel = nil, nil
+end
+
 -- A frame whose parts raise when touched: still no error.
 AuctionHouseFrame = setmetatable({}, { __index = function() error("secret") end })
 assert(BQ:Fill(2589) == false)

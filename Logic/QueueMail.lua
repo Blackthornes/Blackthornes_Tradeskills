@@ -134,6 +134,26 @@ function QueueMail:InFlightItems(characterKey)
     return items
 end
 
+--- Who mailed a character an item not yet seen arrive: { [fromKey] =
+--- count }. Read only (Equipment's Who Makes It steps, 2026-12-03, through
+--- Butler:TripFor). A record from before senders were kept has no name and
+--- is left out.
+function QueueMail:InFlightFrom(characterKey, itemID)
+    local store = Store()
+    local list = store and store.sent[characterKey]
+    local senders = {}
+    if type(list) ~= "table" then return senders end
+
+    local record = CharacterRecord(characterKey)
+    for _, sent in ipairs(list) do
+        if type(sent) == "table" and sent.itemID == itemID and sent.from
+            and StillComing(sent, record) then
+            senders[sent.from] = (senders[sent.from] or 0) + (sent.count or 0)
+        end
+    end
+    return senders
+end
+
 --- Forget what has arrived or is too old to matter.
 function QueueMail:Prune()
     local store = Store()
@@ -205,6 +225,145 @@ function QueueMail:NoteSent(toKey, items)
             end
         end
     end
+end
+
+-- Are two saved keys the same character? Characters:Same, the one test.
+local function Same(a, b)
+    if a == nil or b == nil then return false end
+    if a == b then return true end
+    local characters = ns.Characters
+    if not (characters and characters.Same) then return false end
+    local ok, same = pcall(characters.Same, characters, a, b)
+    return ok and same == true
+end
+
+-- Drops empty tables left in `owed` once their last item goes.
+local function TidyOwed(store)
+    for fromKey, mine in pairs(store.owed) do
+        if type(mine) == "table" then
+            for toKey, theirs in pairs(mine) do
+                if type(theirs) ~= "table" or next(theirs) == nil then mine[toKey] = nil end
+            end
+        end
+        if type(mine) ~= "table" or next(mine) == nil then store.owed[fromKey] = nil end
+    end
+end
+
+--- What the character playing owes, held to what it still owns (bags, bank
+--- and mailbox). A craft made for someone and then sold, used, traded or
+--- deleted stayed owed for good, and Butler kept asking for the mail (a
+--- player's report, 2026-12-03). Only the items in `changed` are looked
+--- at: Inventory calls this when a bag read moved them, so a count the
+--- game has not read yet never wipes anything.
+-- @param changed { [itemID] = true }
+-- @return true when anything owed went down
+function QueueMail:TrimOwed(changed)
+    local store = Store()
+    local selfKey = SelfKey()
+    local inventory = ns.Inventory
+    if not (store and selfKey and type(changed) == "table" and inventory and inventory.GetOwnedCount) then
+        return false
+    end
+    local mine = store.owed[selfKey]
+    if type(mine) ~= "table" then return false end
+
+    local targets = {}
+    for toKey in pairs(mine) do targets[#targets + 1] = toKey end
+    table.sort(targets, function(a, b) return tostring(a) < tostring(b) end)
+
+    local left, trimmed = {}, false
+    for _, toKey in ipairs(targets) do
+        local theirs = mine[toKey]
+        if type(theirs) == "table" then
+            for itemID, count in pairs(theirs) do
+                if changed[itemID] and type(count) == "number" then
+                    if left[itemID] == nil then
+                        local ok, owned = pcall(inventory.GetOwnedCount, inventory, itemID)
+                        left[itemID] = ok and tonumber(owned) or count
+                    end
+                    local keep = math.min(count, left[itemID])
+                    left[itemID] = left[itemID] - keep
+                    if keep < count then
+                        theirs[itemID] = keep > 0 and keep or nil
+                        trimmed = true
+                    end
+                end
+            end
+        end
+    end
+    if trimmed then TidyOwed(store) end
+    return trimmed
+end
+
+--- Forget that one character owes another these items (Butler's Forget
+--- This Mail, 2026-12-03). Every record of either character counts.
+-- @param items list of { itemID }
+-- @return true when anything was forgotten
+function QueueMail:ForgetOwed(fromKey, toKey, items)
+    local store = Store()
+    if not (store and fromKey and toKey and type(items) == "table") then return false end
+    local gone = false
+    for ownerKey, mine in pairs(store.owed) do
+        if type(mine) == "table" and Same(ownerKey, fromKey) then
+            for forKey, theirs in pairs(mine) do
+                if type(theirs) == "table" and Same(forKey, toKey) then
+                    for _, item in ipairs(items) do
+                        local itemID = type(item) == "table" and item.itemID or item
+                        if theirs[itemID] then
+                            theirs[itemID] = nil
+                            gone = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if gone then TidyOwed(store) end
+    return gone
+end
+
+--- Forget everything a character owes anyone (Butler's Clear Their Queue).
+-- @return true when anything was forgotten
+function QueueMail:ForgetOwedBy(fromKey)
+    local store = Store()
+    if not (store and fromKey) then return false end
+    local gone = false
+    for ownerKey in pairs(store.owed) do
+        if Same(ownerKey, fromKey) then
+            store.owed[ownerKey] = nil
+            gone = true
+        end
+    end
+    return gone
+end
+
+--- Forget that these items are on their way to a character (Butler's
+--- Forget This Mail on a mailbox visit, 2026-12-03).
+-- @param items list of { itemID }
+-- @return true when anything was forgotten
+function QueueMail:ForgetInFlight(toKey, items)
+    local store = Store()
+    if not (store and toKey and type(items) == "table") then return false end
+    local drop = {}
+    for _, item in ipairs(items) do
+        local itemID = type(item) == "table" and item.itemID or item
+        if itemID then drop[itemID] = true end
+    end
+    local gone = false
+    for characterKey, list in pairs(store.sent) do
+        if type(list) == "table" and Same(characterKey, toKey) then
+            local kept = {}
+            for _, sent in ipairs(list) do
+                if type(sent) == "table" and drop[sent.itemID] then
+                    gone = true
+                else
+                    kept[#kept + 1] = sent
+                end
+            end
+            store.sent[characterKey] = #kept > 0 and kept or nil
+        end
+    end
+    return gone
 end
 
 --------------------------------------------------------------------------------
@@ -315,9 +474,13 @@ function QueueMail:GetDeliveries()
     local function Spare(itemID)
         if spare[itemID] == nil then
             local bags = ns.Inventory:GetBagCount(itemID)
+            local bank = ns.Inventory:GetBankCount(itemID)
+            -- What you keep on this character never goes (Logic/KeepHere.lua).
+            if ns.KeepHere and ns.KeepHere.Spare then
+                bags, bank = ns.KeepHere:Spare(itemID, bags, bank, 0)
+            end
             -- Your own crafts come first, and use the bank before the bags.
-            local own = math.max(0, (myUse[itemID] or 0) - (myMake[itemID] or 0)
-                - ns.Inventory:GetBankCount(itemID))
+            local own = math.max(0, (myUse[itemID] or 0) - (myMake[itemID] or 0) - bank)
             spare[itemID] = math.max(0, bags - own)
         end
         return spare[itemID]

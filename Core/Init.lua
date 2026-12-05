@@ -29,7 +29,7 @@ end
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match. Played straight from the repository there is no packager
 -- to fill in the TOC's version, so this is the one shown.
-ns.RELEASED_VERSION = "1.50.1"
+ns.RELEASED_VERSION = "1.62.0"
 
 -- The TOC carries @project-version@, which the release packager rewrites to
 -- the tag it is building, "v0.2.0" say. Running straight from the repository
@@ -506,7 +506,7 @@ end
 -- Everything else is a check or a developer tool, listed by /bts help all.
 local PLAYER_COMMANDS = {
     "scan", "cancel", "top", "why", "price", "stock", "sold", "de",
-    "haul", "mail", "salealarm", "pane", "professions", "size", "windows", "export", "import", "share",
+    "haul", "mail", "salealarm", "pane", "lists", "professions", "size", "windows", "export", "import", "share",
 }
 
 local function HelpLine(name)

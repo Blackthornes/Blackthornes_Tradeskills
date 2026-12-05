@@ -198,6 +198,23 @@ check("not gear cannot be broken", Butler:Advise(3).canDisenchant, false)
 check("and has no value", Butler:Advise(3).disenchant, nil)
 check("not loaded yet is unknown", Butler:Advise(99).canDisenchant, nil)
 
+-- A player asked, 2026-12-02: at an Arcane Salvager Butler still showed the
+-- plain worth. There, once your own Salvager results say, it uses theirs.
+local atSalvager = false
+ns.DisenchantLog = { AtSalvager = function() return atSalvager end }
+ns.Disenchant.GetSalvagerValue = function(_, itemID)
+  if itemID == 1 then return 4500 end
+  return nil
+end
+check("away from a Salvager, the plain worth", Butler:Advise(1).disenchant, 3000)
+atSalvager = true
+check("at a Salvager, the Salvager worth", Butler:Advise(1).disenchant, 4500)
+check("too few Salvager results: the plain worth", Butler:Advise(4).disenchant, 7000)
+check("not gear still has no worth there", Butler:Advise(3).disenchant, nil)
+ns.DisenchantLog.AtSalvager = function() error("boom") end
+check("a broken Salvager check never raises", Butler:Advise(1) ~= nil, true)
+ns.DisenchantLog, ns.Disenchant.GetSalvagerValue = nil, nil
+
 typed = "Zed"
 Butler:Forget()
 check("the disenchanter typed in Settings comes first", Butler:Advise(1).enchanter, "Zed")
@@ -430,6 +447,18 @@ check("what the bank should give: no more than it holds", wants[3], 2)
 check("nothing for what it makes", wants[1], nil)
 ns.Inventory.GetBankCount = function(_, itemID) return itemID == 3 and 20 or 0 end
 check("up to what the crafts are short", Butler:FromBank()[3], 7)
+-- Keep on This Character never holds the bank back from the character's
+-- own crafts (the owner, 2026-11-29): it only stops an item leaving.
+assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
+ns.KeepHere:Set(3, 20)
+check("all the bank holds is kept: still taken for the craft", Butler:FromBank()[3], 7)
+ns.KeepHere:Set(3, 15)
+check("some kept: the craft still gets what it needs", Butler:FromBank()[3], 7)
+_G.BlackthornesButler = { KeepHere = { Count = function(_, itemID) return itemID == 3 and 9999 or nil end } }
+check("Butler's Keep All: still taken for the craft", Butler:FromBank()[3], 7)
+_G.BlackthornesButler = nil
+ns.KeepHere:Set(3, 0)
+check("no keep: as before", Butler:FromBank()[3], 7)
 ns.Inventory.GetBagCount = function() return 10 end
 check("carried enough: nothing", Butler:FromBank()[3], nil)
 ns.QueueMail.GetPlan = function() error("boom") end

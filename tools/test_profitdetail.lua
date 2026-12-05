@@ -172,6 +172,8 @@ ns.Widgets = {
     CreateNumberBox = function() return Stub({ editBox = Stub() }) end,
     CreateButton = function() return Stub() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 ns.Util = {
     GetItemQualityColor = function() end,
@@ -274,7 +276,7 @@ check("and there is no more line", not moreFrame.shown)
 
 print("\nthe WHO column")
 
-checkboxes["All characters"](true)
+checkboxes["All Characters:"](true)
 local row = Stub()
 list.opts.createRow(row)
 list.opts.updateRow(row, analyses[1])
@@ -297,7 +299,7 @@ local function Row(text)
         if label.text == text then return label end
     end
 end
-local cut, deposit, profit, perHour = Row("Auction cut"), Row("Deposit"), Row("Profit"), Row("A day")
+local cut, deposit, profit, perHour = Row("Auction Cut:"), Row("Deposit:"), Row("Can Make:"), Row("A Day:")
 check("the rows are there to start with", cut and deposit and profit and perHour and cut.shown and deposit.shown)
 
 settings.profitShowsGraph = true
@@ -306,7 +308,7 @@ list.opts.onClick(analyses[1], 1, "LeftButton")
 check("the graph shows", graphFrame.shown)
 check("the auction cut steps aside", not cut.shown)
 check("and the deposit", not deposit.shown)
-check("profit stays", profit.shown)
+check("Can Make stays", profit.shown)
 check("and so does a day", perHour.shown)
 
 settings.profitShowsGraph = false

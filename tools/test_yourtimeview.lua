@@ -72,6 +72,8 @@ ns.Widgets = {
   end,
   ShowItemOnly = function() end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 ns.Util = {
   FormatMoney = function(c) return tostring(c) .. "c" end,
   GetItemLabel = function(id) return "item" .. id end,
@@ -148,7 +150,7 @@ local boots = Draw(rows[3])
 check("no rarity known yet, plain text", boots.name.color, "1,1,1")
 check("not timed shows --", boots.cells.farmCraft.text, "--")
 check("and says not enough yet", boots.cells.best.text, "Not enough yet")
-check("the footer counts", View._widgets.summary.text, "3 crafts  ·  2 timed from your farming")
+check("the footer counts", View._widgets.summary.text, "3 crafts. 2 timed from your farming.")
 
 print("\nyour time: filter")
 View._state.paceOnly = true
@@ -177,17 +179,18 @@ check("picked again, cleared", detail.title.text, "Your time")
 list.opts.onClick(rows[2], nil, "RightButton")
 check("right-click queues one", queued and queued[1] == 2 and queued[2] == 1, true)
 
-print("\nyour time: a long note is never cut off")
-ns.Theme.TextWidth = function(label) return #label.text * 6 end
+print("\nyour time: a way's note sits on its hover")
 for _, way in ipairs(detail.ways) do
   way.SetHeight = function(self, height) self.height = height end
 end
 list.opts.onClick(rows[3], nil, "LeftButton")
--- 36 letters at 6 wide is 216, in a card 66 wide less 8 a side: five lines.
-check("the note takes the lines it needs", detail.ways[1].height, 30 + 5 * 12)
-ns.Theme.TextWidth = function() return 40 end
+check("the card keeps one height", detail.ways[1].height, 30)
+check("the note is not drawn under the bar", detail.ways[1].note.shown ~= true, true)
+check("the hover holds the note", type(detail.ways[1].hoverLines) == "table"
+  and #detail.ways[1].hoverLines >= 1, true)
 list.opts.onClick(rows[1], nil, "LeftButton")
-check("a note that fits keeps the card's height", detail.ways[1].height, 42)
+check("the Farmer note sits on Farm it, then craft",
+  detail.ways[1].hoverLines[#detail.ways[1].hoverLines]:find("Blackthornes Farmer", 1, true) ~= nil, true)
 ns.Theme.TextWidth = nil
 
 print("\nyour time: no Farmer")

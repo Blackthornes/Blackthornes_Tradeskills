@@ -232,6 +232,25 @@ is queued (`Queue:Add`), when the gear is owned or worn, with its row's x
 on the Queue tab, or with Clear all. Keep these four stable; if one
 changes, change Equipment's `Logic/TradeskillsQueue.lua` too.
 
+Equipment's **Who Makes It** steps (a player asked, the owner said build
+it, 2026-12-03) read one more, inside a pcall, through the same file:
+
+```lua
+ns.Queue:TripFor(itemID, recipeID)          -- a table, or nil: the trip a crafted upgrade takes from an alt
+```
+
+It hands off to `Butler:TripFor` in `Logic/Butler.lua`, which says what
+the table holds: `stage` ("before", "queued", "made", "mailed"),
+`crafter` and `crafterName` (full name), `skill`, `mine`, `unread`,
+`ready`, `inMail`, and `mats` (to mail the crafter, with `from`), `sent`
+(on its way, from `QueueMail:InFlightFrom`) and `short` (nobody has
+them). Read only, from what `Jobs`, `Holder` and QueueMail's `owed` and
+`sent` records already work out. Only alts on this account, realm and
+side, never one left out in Butler (`Verdicts:AltsLeftOut`), never gear
+that binds on pickup. Tested in `tools/test_tripfor.lua`. Keep it stable;
+if it changes, change Equipment's `Logic/TradeskillsQueue.lua` and
+`UI/FindUpgrades.lua` too.
+
 ## What Butler calls here
 
 **Blackthornes_Butler** (`Blackthornes/Blackthornes_Butler`, the owner's
@@ -685,6 +704,13 @@ use, carried or not, so Butler can say "With Tin Bar." Kept in the
 lookup. Tested in `tools/test_butlercraft.lua`. Keep both stable; Butler's
 `Logic/Sisters.lua` reads them.
 
+Crafts ignored on the Profit tab (`Profit:IsIgnored`) are left out of
+`CraftFor` (a player's report, 2026-12-04: Butler still said to make an
+ignored craft): the next best craft answers, or nil, so Butler sells the
+item. Asked on every call, never kept in the lookup. `Profit:SetIgnored`
+calls Butler's `Verdicts:Changed()` (in a pcall) so its rows follow at
+once. Tested in `tools/test_butlercraft.lua` and `tools/test_ignorecrafts.lua`.
+
 
 ### Who can make it (Butler's restock list, 2026-11-26)
 
@@ -721,6 +747,12 @@ read two calls here (`Logic/Butler.lua`, worked out in
   account knows, that the one playing can't learn now, and that the alt
   doesn't already hold; the alt is `AltLevelUp:CanLearn`'s first (can
   learn now first, then higher skill).
+- `Butler:LearnerFor(itemID, leaveOut)` for Butler's "Recipes You Can
+  Learn:" (always on, 2026-12-05: a 225 tailor was told to sell a 250
+  Tailoring recipe): `{ me = true, ... }` when the one playing has the
+  profession and doesn't know it (`AltLevelUp:PlayingCouldLearn`, any
+  skill, right specialty), else `{ to, ... }` for `CanLearn`'s first alt
+  that holds no copy; both with profession, skill, has, now. Butler keeps it.
 - The recipe tooltip's "Can Learn:" line (`RecipeBook:CanLearnText`):
   "%s (%s %d)" or "%s at %s %d (has %d)", with the recipe lines.
 - The Sell list holds the alt's count (`SisterKeeps.AltHold`) while
@@ -761,3 +793,60 @@ Butler also reads `_G.BlackthornesTS.Prices.changes` (with rawget, no
 call) and judges again when it moves, so its Wait prices follow a new
 scan (Butler's `Verdicts:PricesMoved`, 2026-11-25). Keep `Prices.changes`
 a number that grows with every price written; never rename it.
+
+## Keep Kept Items Out of Crafts (2026-11-30)
+
+The owner asked for it, off by default: while it's on, this character's own
+crafts leave its keep alone ("Keep on This Character", Tradeskills' or
+Butler's, the bigger), as mail to another character already does.
+`KeepHere:ForCrafts` asks `KeepHere:Spare` then (the bank's keep first, then
+the bags). Every craft count goes through `ForCrafts`: the shopping list
+(`Queue`), `Butler:FromBank` (so Butler's Take from bank follows) and
+`Butler:CraftFor`. Off, 2026-11-29's rule stands: a keep only stops an item
+leaving.
+
+One switch in both addons (Queue page here, the Keep page in Butler). Each
+saves `keepOutOfCrafts` and `keepOutOfCraftsAt` in its account save (never
+rename) and reads the other's, the newest winning:
+
+```lua
+_G.BlackthornesTS.KeepHere:OutOfCraftsSaved()      -- on, when set (0 for never)
+_G.BlackthornesButler.KeepHere:OutOfCraftsSaved()  -- the same, Butler's
+```
+
+Tested in `tools/test_keepbanked.lua` (Tradeskills) and Butler's
+`tools/test_keepoutofcrafts.lua`.
+
+## Clear a job at its source (2026-12-03)
+
+A player could not clear a Butler job with a right-click. The owner
+approved a mockup: new top rows in Butler's job menu, armed red "Confirm"
+on the first click. Butler calls, each inside a pcall, each answering true
+and a name for the chat line, or false and why ("unknown", "nothing",
+"error"):
+
+- `Butler:Unqueue(recipeID, crafter)` (Take Off Queue): `Queue:Unqueue`
+  takes off that character's craft queued by hand. A sub-craft would come
+  back on the next rebuild, so the crafts it is made for go instead, and
+  the names returned are theirs.
+- `Butler:ForgetOwed(fromKey, toKey, items)` (Forget This Mail on a mail of
+  finished crafts): `QueueMail:ForgetOwed` drops those items from
+  `queueMail.owed`, every record of either character counted.
+- `Butler:ForgetInFlight(toKey, items)` (Forget This Mail on a mailbox
+  visit): `QueueMail:ForgetInFlight` drops those items from
+  `queueMail.sent`.
+- `Butler:ClearQueueFor(who)` (Clear Their Queue, key or full name):
+  `Queue:ClearFor` takes off every craft queued by hand that the character
+  makes or asked for, and `QueueMail:ForgetOwedBy` forgets what it owes.
+
+Jobs steps carry the keys: craft `crafter`, mail `fromKey` and `toKey`,
+pickup `toKey`. A pickup step is `inFlight` when some of it is noted as on
+its way (mail already in the mailbox has no note for ForgetInFlight to
+drop), and each job is `canClear` when ClearQueueFor would find a craft or
+an owed mail (2026-12-04: Butler offers those two rows only then). The bug found on the way: what a character owed only went
+down when a mail went out, so a craft made for someone and then sold, used,
+traded or deleted was owed for good. `QueueMail:TrimOwed(changed)` holds
+what the character playing owes to what it still owns (bags, bank and
+mailbox), for the items a bag read moved; `Data/Inventory.lua` calls it
+after each snapshot that read the bags. Tested in
+`tools/test_butlerclearjob.lua`.

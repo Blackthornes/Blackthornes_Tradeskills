@@ -129,6 +129,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 -- Auction prices: the grey fang has one the addon must never use.
 local AUCTION = { [1] = 100, [2] = 50, [3] = 999, [4] = 2000, [5] = 99999, [6] = 300 }
@@ -280,12 +282,12 @@ Pick(1)
 check("a short name is back at its own size",          detail and detail.title.size, 14)
 check("on one line",                                   detail and detail.title.wrap, false)
 
--- 9g 99s 99c each: every coin does not fit beside the count and the total.
+-- 9g 99s 99c each: the line still fits, as Held: and Worth:.
 Pick(5)
 local line = detail and Plain(detail.subtitle.text) or ""
 check("the line under it fits",                        #line * 11 * 0.6 <= 256, true)
-check("with the amounts in fewer coins",               line:find("99c", 1, true) == nil, true)
-check("and still says what one is worth",              line:find("each", 1, true) ~= nil, true)
+check("it reads Held: and Worth:",                      line:find("Held:", 1, true) ~= nil
+    and line:find("Worth:", 1, true) ~= nil, true)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

@@ -50,7 +50,7 @@ local ADDON, ns = ...
 local SharedWindow = {}
 ns.SharedWindow = SharedWindow
 
-local FILE_VERSION = 17
+local FILE_VERSION = 19
 SharedWindow.FILE_VERSION = FILE_VERSION
 
 local PLATE = "Blackthornes"
@@ -99,13 +99,15 @@ SharedWindow.PRIOR_FOR = 0.5
 -- so an open letter, which stands right of the mailbox, comes before it;
 -- `follow` are the frames that come and go while the place stays open
 -- (watched by HookScript, read only), so the window moves with them.
+-- `below`: docked there, the window steps down to the game window's own
+-- layer (SharedWindow.Strata), so the game's pop-ups show on top.
 SharedWindow.PLACES = {
     auction = { show = "AUCTION_HOUSE_SHOW", hide = "AUCTION_HOUSE_CLOSED", frames = { "AuctionHouseFrame" }, only = "tradeskills",
         interaction = { "Auctioneer", 21 } },
     mail = { show = "MAIL_SHOW", hide = "MAIL_CLOSED", frames = { "OpenMailFrame", "MailFrame" },
         follow = { "OpenMailFrame" }, interaction = { "MailInfo", 17 } },
     vendor = { show = "MERCHANT_SHOW", hide = "MERCHANT_CLOSED", frames = { "MerchantFrame" },
-        prefer = "butler", interaction = { "Merchant", 5 } },
+        prefer = "butler", below = true, interaction = { "Merchant", 5 } },
     trainer = { show = "TRAINER_SHOW", hide = "TRAINER_CLOSED", frames = { "ClassTrainerFrame" },
         interaction = { "Trainer", 7 } },
     -- Added 2026-11-16 (the owner said build it, from the UI cleanup
@@ -355,17 +357,67 @@ local function SavePlace(frame)
     end
 end
 
---- How tall the window may be at its scale: the screen's height less a
---- margin, never under MIN_ROOM. Nothing taller than the screen is drawn.
+--- On screen for good (2026-12-01, the fourth time a player saw the window
+--- hang off the bottom). What went wrong before:
+---   * Fit only capped the height. A window whose saved top sat low on the
+---     screen kept that top, so a page that grew it pushed its bottom off.
+---     The game's clamp to the screen only acts while the window is dragged,
+---     not when it grows, so nothing pulled it back up.
+---   * The cap left 60 pixels for everything, but the gold rim, the name
+---     plate above and the size grip below reach past the window's edges.
+---   * Only addons that remembered to call Fit after growing it were held;
+---     a change of UI scale or screen size was never looked at again.
+--- Now Fit caps the height to the screen less what reaches past the edges,
+--- then moves the window so all of it is on screen. The window calls Fit
+--- itself whenever its size changes, it shows, or the screen or UI scale
+--- changes, so no addon can skip it. tools/test_windowonscreen.lua fails
+--- if any of these goes.
 SharedWindow.SCREEN_MARGIN = 60
 SharedWindow.MIN_ROOM = 320
+SharedWindow.SCREEN_GAP = 4
+SharedWindow.GRIP_ROOM = 20
+
+--- How far the window's pieces reach past its edges, in its own units:
+--- left, right, top, bottom (the gold rim, the plate, the grip below).
+function SharedWindow.Reach(frame)
+    local left, right, top, bottom = 0, 0, 0, 0
+    local trim = rawget(frame, "trim")
+    if trim and ns.Titanforged and ns.Titanforged.Reach then
+        local ok, l, r, t, b = pcall(ns.Titanforged.Reach, trim)
+        if ok then
+            left, right = tonumber(l) or 0, tonumber(r) or 0
+            top, bottom = tonumber(t) or 0, tonumber(b) or 0
+        end
+    end
+    if rawget(frame, "grip") then bottom = math.max(bottom, SharedWindow.GRIP_ROOM) end
+    return left, right, top, bottom
+end
+
+--- The screen's width and height in the window's own units. Height is
+--- nil when the client won't say; width alone may be nil too.
+local function Length(value)
+    if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then return nil end
+    return value
+end
+function SharedWindow.Screen(frame)
+    local ok, ratio = pcall(function() return UIParent:GetEffectiveScale() / frame:GetEffectiveScale() end)
+    ratio = ok and Length(ratio)
+    if not ratio then return nil end
+    local okW, width = pcall(function() return UIParent:GetWidth() * ratio end)
+    local okH, height = pcall(function() return UIParent:GetHeight() * ratio end)
+    height = okH and Length(height) or nil
+    if not height then return nil end
+    return okW and Length(width) or nil, height
+end
+
+--- How tall the window may be at its scale: the screen's height less what
+--- reaches past its edges and a margin, never under MIN_ROOM.
 function SharedWindow.Room(frame)
-    local ok, room = pcall(function()
-        local ui = UIParent:GetHeight() * UIParent:GetEffectiveScale()
-        return math.floor(ui / frame:GetEffectiveScale()) - SharedWindow.SCREEN_MARGIN
-    end)
-    if not ok or type(room) ~= "number" or room <= 0 then return nil end
-    return math.max(room, SharedWindow.MIN_ROOM)
+    local _, screen = SharedWindow.Screen(frame)
+    if not screen then return nil end
+    local _, _, top, bottom = SharedWindow.Reach(frame)
+    local margin = math.max(SharedWindow.SCREEN_MARGIN, top + bottom + 2 * SharedWindow.SCREEN_GAP)
+    return math.max(math.floor(screen) - margin, SharedWindow.MIN_ROOM)
 end
 
 --- The size the window has, or while folded (the fold gem) the size it
@@ -384,15 +436,59 @@ function SharedWindow.FullSize(frame)
         (okH and type(height) == "number") and height or nil
 end
 
---- Keep the window inside the screen's height; its pages scroll instead.
+local function Folded(frame)
+    local state = rawget(frame, "blackthornesFold")
+    if type(state) == "table" and state.folded then return state end
+    return nil
+end
+
+--- Move the window so all of it, rim and plate too, is on the screen. The
+--- top wins when it is taller than the screen. Not while it is dragged or
+--- folded. The saved place is left as it was. True when it moved.
+function SharedWindow.KeepOnScreen(frame)
+    frame = frame or hub.frame
+    if not frame or hub.dragging or Folded(frame) then return false end
+    local screenW, screenH = SharedWindow.Screen(frame)
+    if not screenH then return false end
+    screenW = screenW or math.huge
+    local ok, left, top, width, height = pcall(function()
+        return frame:GetLeft(), frame:GetTop(), frame:GetWidth(), frame:GetHeight()
+    end)
+    if not ok or type(left) ~= "number" or type(top) ~= "number"
+        or type(width) ~= "number" or type(height) ~= "number" then return false end
+    local reachL, reachR, reachT, reachB = SharedWindow.Reach(frame)
+    local gap = SharedWindow.SCREEN_GAP
+    local newLeft, newTop = left, top
+    if newTop - height - reachB < gap then newTop = height + reachB + gap end
+    if newTop + reachT > screenH - gap then newTop = screenH - gap - reachT end
+    if newLeft + width + reachR > screenW - gap then newLeft = screenW - gap - reachR - width end
+    if newLeft - reachL < gap then newLeft = reachL + gap end
+    if math.abs(newLeft - left) < 0.5 and math.abs(newTop - top) < 0.5 then return false end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", newLeft, newTop)
+    return true
+end
+
+--- Keep the window inside the screen; its pages scroll instead. Folded,
+--- the size it opens back up to is capped.
 function SharedWindow.Fit(frame)
     frame = frame or hub.frame
-    if not frame then return end
-    local room = SharedWindow.Room(frame)
-    local _, height = SharedWindow.FullSize(frame)
-    if room and height and height > room then
-        frame:SetHeight(room)
-    end
+    if not frame or hub.fitting then return end
+    hub.fitting = true
+    pcall(function()
+        local room = SharedWindow.Room(frame)
+        local state = Folded(frame)
+        if state then
+            if room and type(state.full) == "number" and state.full > room then state.full = room end
+            return
+        end
+        local _, height = SharedWindow.FullSize(frame)
+        if room and height and height > room then
+            frame:SetHeight(room)
+        end
+        SharedWindow.KeepOnScreen(frame)
+    end)
+    hub.fitting = nil
 end
 
 --- The window's own size before any addon grows it: the usual one, or
@@ -531,7 +627,8 @@ function SharedWindow.Build()
 
     local frame = CreateFrame("Frame", "BlackthornesOneWindow", UIParent)
     frame:SetSize(SharedWindow.WIDTH, SharedWindow.HEIGHT)
-    frame:SetFrameStrata("HIGH")
+    frame:SetFrameStrata(SharedWindow.STRATA)
+    frame.blackthornesStrata = SharedWindow.STRATA
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
@@ -594,6 +691,12 @@ function SharedWindow.Build()
     SharedWindow.Lay(frame, false)
 
     frame.grip = MakeGrip(frame)
+    -- Every change of size, and every show, checks the window is on screen
+    -- (SharedWindow.Fit), so no addon that grows it can skip the cap.
+    if frame.HookScript then
+        pcall(frame.HookScript, frame, "OnSizeChanged", function(self) SharedWindow.Fit(self) end)
+        pcall(frame.HookScript, frame, "OnShow", function(self) SharedWindow.Fit(self) end)
+    end
 
     -- While a game window is open, look now and then that this one still
     -- sits beside it: the game lays its window out a moment late, and a
@@ -870,6 +973,34 @@ local function GameFrame()
     return nil
 end
 
+--- The layer the window stands on: HIGH, except docked at a place marked
+--- `below` (the vendor), where it takes the game window's own layer
+--- (players at a vendor, 2026-11-28): at HIGH it covered the game's stack
+--- split pop-up, HIGH as well, and other addons' buy pop-ups. A layer the
+--- game window won't give, or one not under HIGH, is MEDIUM. Clicking the
+--- window still brings it to the front of its layer.
+SharedWindow.STRATA = "HIGH"
+SharedWindow.UNDER = { BACKGROUND = true, LOW = true, MEDIUM = true }
+function SharedWindow.Strata()
+    local place = hub.place and SharedWindow.PLACES[hub.place]
+    if not (hub.docked and place and place.below) then return SharedWindow.STRATA end
+    local game = GameFrame()
+    if game and type(game.GetFrameStrata) == "function" then
+        local ok, strata = pcall(game.GetFrameStrata, game)
+        if ok and type(strata) == "string" and SharedWindow.UNDER[strata] then return strata end
+    end
+    return "MEDIUM"
+end
+
+--- Put the window on the layer SharedWindow.Strata gives, only when it changed.
+local function Stack(frame)
+    frame = frame or hub.frame
+    if not (frame and frame.SetFrameStrata) then return end
+    local strata = SharedWindow.Strata()
+    if frame.blackthornesStrata == strata then return end
+    if pcall(frame.SetFrameStrata, frame, strata) then frame.blackthornesStrata = strata end
+end
+
 --- True while the window sits beside one of the game's windows.
 function SharedWindow.Docked()
     return hub.docked == true
@@ -1134,9 +1265,14 @@ function SharedWindow.Dock(again)
         SharedWindow.Lay(frame, true, not hub.row)
         SharedWindow.FillRail()
     elseif not again then
+        Stack(frame)
         return true
     end
+    Stack(frame)
     local placed = Beside(frame, game)
+    -- Level with a game window low on the screen, a tall window hung off
+    -- the bottom: moved up before its spot is kept.
+    if placed then SharedWindow.Fit(frame) end
     hub.spot = placed and Spot(frame, game) or nil
     Tell()
     return placed
@@ -1279,6 +1415,7 @@ function SharedWindow.Undock()
     local frame = hub.frame
     if not (frame and hub.docked) then return end
     hub.docked = false
+    Stack(frame)
     hub.spot = nil
     hub.sized = nil
     local row = hub.row ~= false
@@ -1880,6 +2017,8 @@ if CreateFrame then
     pcall(events.RegisterEvent, events, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
     pcall(events.RegisterEvent, events, "PLAYER_LOGIN")
     pcall(events.RegisterEvent, events, "PLAYER_REGEN_ENABLED")
+    pcall(events.RegisterEvent, events, "DISPLAY_SIZE_CHANGED")
+    pcall(events.RegisterEvent, events, "UI_SCALE_CHANGED")
     events:SetScript("OnEvent", function(_, event, kind)
         if event == "PLAYER_LOGIN" then SharedWindow.HookPlaces() return end
         if event == "PLAYER_REGEN_ENABLED" then
@@ -1893,6 +2032,11 @@ if CreateFrame then
             return
         end
         if not IsDrawer() then return end
+        if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
+            -- A smaller screen or a bigger UI scale left the window too tall.
+            if hub.frame and hub.frame:IsShown() then SharedWindow.Fit(hub.frame) end
+            return
+        end
         if event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
             local ok, key = pcall(SharedWindow.InteractionPlace, kind)
             if ok and key then SharedWindow.Left(key) end

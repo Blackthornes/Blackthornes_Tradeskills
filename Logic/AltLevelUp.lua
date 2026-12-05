@@ -345,6 +345,20 @@ end
 -- CanLearn: the alts who could learn a recipe
 --------------------------------------------------------------------------------
 
+--- Does an alt have a specialty, as last seen while it played
+--- (`specialties` on its record, kept by LearnNext)? A master smith has
+--- Weaponsmith too. Never seen: no.
+function AltLevelUp.HasSpecialty(alt, key)
+    local saved = type(alt) == "table" and type(alt.record) == "table" and alt.record.specialties
+    if type(saved) ~= "table" then return false end
+    if saved[key] == true then return true end
+    local rows = ns.LearnNext and ns.LearnNext.SPECIALTIES or {}
+    for other, row in pairs(rows) do
+        if row[4] == key and saved[other] == true then return true end
+    end
+    return false
+end
+
 --- The alts who have `record`'s profession and don't know it, each { key,
 --- name, profession (the client's name), skill, short (true while the
 --- skill is below what it needs) }: those who can learn it now first,
@@ -358,11 +372,14 @@ function AltLevelUp:CanLearn(record, leaveOut)
         local knownBy = book and book.WhoKnows and book:WhoKnows(record) or {}
         local chars = ns.Characters
         local need = tonumber(record.skill) or 0
+        local learn = ns.LearnNext
+        local specialty = learn and learn.NeedsSpecialty and learn.NeedsSpecialty(record)
         for _, alt in ipairs(AltLevelUp.Alts()) do
             local knows = type(alt.record.recipes) == "table" and alt.record.recipes[record.recipeID] ~= nil
             for _, key in ipairs(knownBy) do
                 if key == alt.key or (chars and chars:Same(key, alt.key)) then knows = true end
             end
+            if specialty and not AltLevelUp.HasSpecialty(alt, specialty) then knows = true end
             if not knows and not LeftOut(alt.key, leaveOut) then
                 for _, profession in ipairs(Professions(alt)) do
                     if English(profession) == record.profession then
@@ -391,6 +408,8 @@ function AltLevelUp:PlayingCanLearn(record)
     local ok, can = pcall(function()
         local book = ns.RecipeBook
         if book and book.KnowsIt and book:KnowsIt(record) then return false end
+        local learn = ns.LearnNext
+        if learn and learn.WrongSpecialty and learn.WrongSpecialty(record) then return false end
         local learned = ns.Recipes and ns.Recipes.GetLearnedProfessions and ns.Recipes:GetLearnedProfessions() or {}
         for _, profession in ipairs(learned) do
             if English(profession) == record.profession then
@@ -400,4 +419,31 @@ function AltLevelUp:PlayingCanLearn(record)
         return false
     end)
     return ok and can == true
+end
+
+--- Can the character playing learn it, now or once its skill is high
+--- enough: the profession, the right specialty, and not known? Then
+--- { profession (the client's name), skill (its own), now }; else nil.
+--- Butler keeps such a recipe (a player's 225 tailor was told to sell a
+--- 250 Tailoring recipe, 2026-12-05). Never raises.
+function AltLevelUp:PlayingCouldLearn(record)
+    if type(record) ~= "table" or type(record.profession) ~= "string" then return nil end
+    local ok, answer = pcall(function()
+        local book = ns.RecipeBook
+        if book and book.KnowsIt and book:KnowsIt(record) then return nil end
+        local learn = ns.LearnNext
+        if learn and learn.WrongSpecialty and learn.WrongSpecialty(record) then return nil end
+        local learned = ns.Recipes and ns.Recipes.GetLearnedProfessions and ns.Recipes:GetLearnedProfessions() or {}
+        for _, profession in ipairs(learned) do
+            if type(profession) == "table" and profession.learned ~= false
+                and English(profession) == record.profession then
+                local skill = tonumber(profession.skillLevel) or 0
+                return { profession = profession.name, skill = skill,
+                    now = skill >= (tonumber(record.skill) or 0) }
+            end
+        end
+        return nil
+    end)
+    if ok and type(answer) == "table" then return answer end
+    return nil
 end

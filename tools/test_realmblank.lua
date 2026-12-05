@@ -367,6 +367,56 @@ do
     Check("Bootstrap mends guessed realms", boot and boot:find("MendGuessedRealms", 1, true) ~= nil)
 end
 
+-- A character whose record says "?" (made or put right while the client
+-- gave no realm name) kept "?" for good once the client named the realm
+-- again: RP-PvP characters showed "?" as their realm (Discord, 2026-12-05).
+print("realm blank: the client's realm name puts a \"?\" record right")
+do
+    realmName = "CAMWOW US2 Realm 9 RP-PvP"
+    playerGUID = "Player-7000-Z"
+    local db = { characters = {
+        ["Player-6933-B"] = { name = "Bo", realm = "CAMWOW US2 Realm 3 PvE" },
+        ["Player-7000-Z"] = { name = "Zed", realm = "?" },
+    } }
+    local ns = Load(db, {})
+    ns.Config.characterKey = playerGUID
+    local record = ns.Recipes:GetCharacterRecord(true)
+    Check("the record takes the client's realm", record and record.realm == realmName, record and record.realm)
+    Check("the other character is left alone", db.characters["Player-6933-B"].realm == "CAMWOW US2 Realm 3 PvE")
+    playerGUID = "Player-6933-A"
+end
+
+print("realm blank: the client's realm name puts a guessed record right")
+do
+    realmName = "CAMWOW US2 Realm 9 RP-PvP"
+    playerGUID = "Player-7000-Z"
+    local db = { characters = {
+        ["Player-7000-Z"] = { name = "Zed", realm = "CAMWOW US2 Realm 3 PvE" },
+    } }
+    local ns = Load(db, {})
+    ns.Config.characterKey = playerGUID
+    local record = ns.Recipes:GetCharacterRecord(true)
+    Check("the record takes the client's realm", record and record.realm == realmName, record and record.realm)
+    Check("the guess is kept beside it", record and record.realmGuessed == "CAMWOW US2 Realm 3 PvE",
+        record and record.realmGuessed)
+    playerGUID = "Player-6933-A"
+end
+
+print("realm blank: a blank client realm leaves the record's realm alone")
+do
+    realmName = ""
+    playerGUID = "Player-7000-Z"
+    local db = { characters = {
+        ["Player-7000-Z"] = { name = "Zed", realm = "CAMWOW US2 Realm 9 RP-PvP" },
+    } }
+    local ns = Load(db, {})
+    ns.Config.characterKey = playerGUID
+    local record = ns.Recipes:GetCharacterRecord(true)
+    Check("the realm stays", record and record.realm == "CAMWOW US2 Realm 9 RP-PvP", record and record.realm)
+    Check("nothing is marked guessed", record and record.realmGuessed == nil)
+    playerGUID = "Player-6933-A"
+end
+
 realmName = "Forever PvE"
 if failures > 0 then error(failures .. " realm blank check(s) failed") end
 print("all checks passed")

@@ -133,7 +133,7 @@ function TidyUpBox:Open(days, onCancel, onDone)
 
     self.old.note:SetText(L.Format("Older than %s, for items you don't craft, star or sell",
         TidyUpBox.PeriodText(days)))
-    self.old.value:SetText("...")
+    self.old.value:SetText("-")
     self.confirm:SetEnabledState(false)
 
     frame:ClearAllPoints()

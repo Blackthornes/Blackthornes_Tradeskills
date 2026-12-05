@@ -27,9 +27,12 @@ local Util = ns.Util
 
 QueueActions.ORDER = { "auction", "disenchant", "vendor" }
 
-QueueActions.SHORT = { auction = L["AH"], disenchant = L["DE"], vendor = L["Vendor"] }
+-- "keep": made by Keep on Hand (Logic/KeepOnHand.lua), for the player's
+-- own use. Never marked, and the Sell list holds back what the keep needs.
+QueueActions.SHORT = { auction = L["AH"], disenchant = L["DE"], vendor = L["Vendor"], keep = L["Keep"] }
 
 QueueActions.LONG = {
+    keep = L["Keep on Hand"],
     auction = L["Sell on the auction house"],
     disenchant = L["Disenchant"],
     vendor = L["Sell to a vendor"],
@@ -75,6 +78,8 @@ function QueueActions:Choices(entry)
     local ways = analysis and analysis.ways
 
     local list = { "auction" }
+    -- Queued by Keep on Hand: Keep comes first.
+    if entry.keepOnHand then table.insert(list, 1, "keep") end
 
     local de = ways and ways.disenchant
     if Disenchantable(itemID) and not (de and de.canDisenchant == false) then

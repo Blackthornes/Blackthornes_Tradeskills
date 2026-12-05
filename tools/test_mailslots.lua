@@ -260,7 +260,10 @@ Reset()
 local vialName = itemNames[VIAL]
 itemNames[VIAL] = nil
 check("the name cannot be resolved yet",        Mail:ResolveItemName("Crystal Vial"), nil)
+-- The client has it a frame later at the soonest: the crafted items' names
+-- are read once a frame (Mail:OutputNames).
 itemNames[VIAL] = vialName
+clock = clock + 1
 check("and is resolved once the client has it", Mail:ResolveItemName("Crystal Vial"), VIAL)
 
 -- A name is matched against each recipe's output. The list that copies
@@ -273,9 +276,10 @@ do
     ns.Recipes.GetAccountWideOutputs = function() looked = looked + 1; return { { outputItemID = VIAL } } end
     Mail.nameCache = nil
     itemNames[VIAL] = vialName
+    clock = clock + 1
     check("a crafted item is found by its name",    Mail:ResolveItemName("Crystal Vial"), VIAL)
     Mail:ResolveItemName("No Such Thing")
-    check("from the list that copies nothing",      looked, 2)
+    check("from the list that copies nothing, once a frame for both names", looked, 1)
     check("and no recipe is copied for it",         copied, 0)
     ns.Recipes.GetAccountWide, ns.Recipes.GetAccountWideOutputs = realWide, realOutputs
     Mail.nameCache = nil

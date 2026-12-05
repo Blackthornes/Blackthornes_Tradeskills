@@ -29,6 +29,17 @@ Check: Nothing places the window while it is dragged, a spot is saved only
 Why: The one window snapped back under the cursor mid-drag (2026-11-16),
   with every test green.
 
+## The one window's size or place
+Files: ^tools/test_windowonscreen\.lua$
+Lines: SharedWindow\.(Fit|Room|Reach|KeepOnScreen|Settle)|one:SetHeight|one:SetWidth|OnSizeChanged
+Check: All of the one window stays on screen: its height is capped to
+  `SharedWindow.Room` and `KeepOnScreen` moves it up when its bottom would
+  leave the screen. Keep the `OnSizeChanged` hook and the move in `Fit`;
+  `tools/test_windowonscreen.lua` must pass.
+Why: The window hung off the bottom four times (last 2026-12-01). Each
+  fix capped only the height, so a low saved top, or an addon that grew it
+  without asking, ran it off the screen again.
+
 ## A saved key
 Lines: muteSounds|muteSoundsAt|windowSpots|oneWindowDockSpots|formerCharacters|retiredInto|SavedVariables
 Check: Never rename or drop a saved key. Old saves must still load: read the
@@ -244,3 +255,109 @@ Check: A loop over thousands of items (a scan's rows, the price book) asks
 Why: A quick scan asked every row's stack size, rows of one too, and the
   flood of item data that came back made the game stutter for a few
   seconds (2026-11-27).
+
+## Measuring text before a label holds it
+Lines: Theme\.TextWidth|Theme\.MeasureText
+Check: Here `Theme.TextWidth(label)` takes a label and `Theme.MeasureText(size,
+  text)` takes words. The sister addons' `Theme.TextWidth(size, text)` is
+  the second one: code copied from them must ask `MeasureText`. A test
+  that loads the real `UI/Theme.lua` (not a stub) checks the call.
+Why: Settings pick bars copied from the sisters asked `TextWidth("small",
+  text)`, got 0 for every choice, and drew all the words on top of each
+  other (2026-11-29), with every test green on a stubbed Theme.
+
+## A lookup asked once a recipe or item
+Lines: VendorPins:Known\(|RecipeSellers|SeenAt\(|RecipeBook:List\(
+Check: A helper asked inside a loop over every recipe or item builds
+  nothing whole (no copy of every vendor, recipe or price) on each ask.
+  Build the lookup once and keep it while its source stands. A list made
+  from every recipe is kept while what it reads stands, not made again on
+  each show.
+Why: Learn Next and Road to 300 asked VendorPins for each of 2,350 recipes,
+  and each ask copied every shipped vendor: about 200 ms and 97 MB of junk
+  each time the view showed (2026-12-02), with every test green.
+
+## A tab drawn as a window opens
+Lines: SelectTab\(|DrawTab\(|:Refresh\(\)
+Check: Work done as a window opens is for what the player will see. A tab
+  that another takes over a frame later (Crafting at the profession window,
+  Auction House at the auction house), or a window out of sight, draws
+  nothing. Rows worked out a moment ago are shown again while what they rest
+  on stands (`CraftPanel:RowStamp`), not worked out once more.
+Why: Opening a profession window built the tab used last (Disenchanting
+  priced every deal) under the Crafting tab, and the craft pane worked out
+  every row three times in half a second: about 220 ms over three frames
+  with a real save (2026-12-03), with every test green.
+
+## Two numbers divided or compared
+Lines: SellsIn|SoldPerDay|soldPerDay|DailyPrices
+Check: Both numbers count the same thing over the same place. Your own
+  scan counts one auction house; the daily price list counts the whole
+  region. Pair yours with yours and the list's with the list's
+  (`DailyPrices.SellsInFor`), and test the case where each comes from a
+  different place.
+Why: Sells In divided your auction house's Listed Now by the region's Sold
+  a Day: about 2 days for what takes 15 (2026-12-04). Every test gave both
+  numbers from one place.
+
+## A specialty test
+Lines: HasAnySpecialty|HasSpecialty|NeedsSpecialty|SPECIALTIES
+Check: A specialty built on another (Master Swordsmith on Weaponsmith) is
+  tried too: with only the first one, with a different master, and with
+  none.
+Why: Recipes to Learn hid every master smith recipe from a Weaponsmith with
+  no master pick, since "has a specialty of this line" read as "picked
+  another" (2026-12-04). The tests had flat specialties only.
+
+## A list redrawn for something the game did
+Lines: RefreshActiveTab|OnInventoryUpdated|PLAYER_MONEY|BAG_UPDATE|MAIL_INBOX_UPDATE|refreshPicked
+Check: A redraw nobody clicked for (loot, coins, mail, a first showing)
+  works a long list out over frames, old rows kept, and works nothing out
+  while its window is shut. Count it in `tools/test_smoothplay.lua`, with
+  the whole addon loaded.
+Why: With the Profit or Level Up tab up, every loot and coin ranked the
+  whole list in one frame, and login ranked both with the window shut
+  (2026-12-04). Each tab's own test passed: they drove one tab alone.
+
+## A click that lists, buys or crafts (Tradeskills)
+Lines: Posting:Request|Posting:Post|:AcceptConfirm|PostItem|PostCommodity|PlaceBid|StartCommoditiesPurchase|CraftRecipe
+Check: The click sends the game call first. Closing a window, letting go of
+  a box's keyboard, saving or drawing lists again all come after it.
+  `tools/test_priceeditorlist.lua` holds the price editor and List It to it.
+Why: The price editor's List closed itself, let go of the typed box and
+  drew everything again before listing; the game refused every listing with
+  ADDON_ACTION_BLOCKED (a player's report, 2026-12-04).
+
+## Hiding the Buy Materials button at a vendor
+Lines: ShowMerchantButton|ButlerLoaded|AttachToMerchant|ReadOpenVendor|READ_AGAIN
+Check: The button hides only when this vendor sells nothing the queue is
+  short of. A material that is cheaper at the auction house is still
+  offered, live, never greyed, and the hover says it is cheaper there. The
+  vendor is read again while its list
+  or a link is not there yet, and an error while reading never stops the
+  button being put up. `tools/test_merchantmissing.lua` walks each one.
+Why: With Butler loaded the button hid when the auction house was cheaper,
+  and a vendor list read too early left no button for the visit; players
+  took it for gone (2026-12-04). The button's own test drove it alone,
+  with a list that was always ready.
+
+## A shared file calling this addon's widgets
+Lines: OneSettings|NewKit|Kit:
+Check: Every widget a shared file calls takes the same arguments in this
+  addon as in the addon the shared file was written in. Act the control
+  out in this addon's own test (type and press Enter, click), not only the
+  sister's.
+Why: The one Settings window's typing rows never saved in Tradeskills:
+  the kit passed its save as the fourth argument of CreateSearchBox, which
+  Tradeskills' box did not take (2026-12-04). Each addon's tests built
+  the rows but never typed in one.
+
+## Grouping recipes by profession
+Lines: skillLineID|SKILL_LINE_PROFESSIONS|ProfessionOf
+Check: Every skill line a recipe can carry has a name in
+  `Recipes.SKILL_LINE_PROFESSIONS`, Cooking's 2939 and First Aid's 2942 as
+  well as the nine main lines. Test with a recipe saved under the second
+  line, not only the classic one.
+Why: Recipes read in Forever's Cooking window carry 2939, which the table
+  left out, so Cooking never showed under Keep in Stock by Profession
+  (a player's report, 2026-12-05). Every test used 185.

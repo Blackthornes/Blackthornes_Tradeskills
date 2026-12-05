@@ -130,7 +130,7 @@ function DisenchantLog:Record(itemID, results, from, atSalvager)
 
     -- One bought to disenchant has been (Logic/DisenchantBuys.lua).
     local buys = ns.DisenchantBuys
-    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1) end
+    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1, results, false) end
 
     local log = self:GetTable()
     local band, newFinds = DisenchantLog.Add(log.bands, facts.key, results)
@@ -322,7 +322,7 @@ function DisenchantLog:Announce(itemID, results, key, band, usual, newFinds, ite
     end
 end
 
---- "Salvager: Dire Wand gave Greater Magic Essence x2, Soul Dust x2."
+--- "Salvager: Dire Wand gave Greater Magic Essence x2, Soul Dust x2, worth 1g 20s."
 --- A lucky one says so too, with its sound (a Discord report, 2026-11-26:
 --- at a Salvager the lucky line and sound had stopped).
 function DisenchantLog:AnnounceSalvager(itemID, results, usual)
@@ -332,10 +332,13 @@ function DisenchantLog:AnnounceSalvager(itemID, results, usual)
     end
     table.sort(parts)
 
+    -- Its worth too, like the plain line (a Discord report, 2026-12-01:
+    -- only a lucky one said what it was worth).
+    local worth = Worth(results)
     Say(L.Format("%s %s gave %s.", Colour("accent", L["Salvager:"]), Util.GetItemLabel(itemID),
-        table.concat(parts, ", ")))
+        table.concat(parts, ", ") .. (worth and L.Format(", worth %s", Util.FormatMoney(worth)) or "")))
 
-    if TellLucky(Worth(results), usual, true) then Chime(false) end
+    if TellLucky(worth, usual, true) then Chime(false) end
 end
 
 --- This session's running total, for the Disenchanting tab's bags list.
@@ -693,6 +696,57 @@ function DisenchantLog:CheckSalvager()
     return (self:SalvagerUp()), auras
 end
 
+--- Are you at a Salvager right now? Salvager mode on, or its buff on you
+--- before the first disenchant there. Kept for the rest of the frame, so
+--- Butler asking about a whole bag reads your buffs only once.
+local here = { at = nil, yes = false }
+function DisenchantLog:AtSalvager()
+    if not self:SalvagerApart() then return false end
+    local now = Now()
+    if here.at == now then return here.yes end
+    local yes = (self:SalvagerUp()) == true
+    if not yes then yes = self:SalvagerBuffOn() == true end
+    here.at, here.yes = now, yes
+    return yes
+end
+
+--- "Butter 60%, Dust 40%", most likely first, from a tally.
+local function Odds(tally)
+    local odds = {}
+    for materialID, got in pairs(tally.got or {}) do
+        odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / tally.casts }
+    end
+    table.sort(odds, function(a, b)
+        if a.chance ~= b.chance then return a.chance > b.chance end
+        return a.name < b.name
+    end)
+    for index, odd in ipairs(odds) do
+        odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
+    end
+    return table.concat(odds, ", ")
+end
+
+--- Say so when a Salvager disenchant was the one that taught its chances
+--- (a player asked, 2026-12-02: the Salvager line never said when the odds
+--- changed). The same words as the plain "Learned:" line.
+function DisenchantLog:AnnounceSalvagerLearned(itemID, key, band, item)
+    local Disenchant = ns.Disenchant
+    local text = "%s %s now uses your own results: %s. From now on, its value follows what you actually get."
+    local learned = false
+    if item and item.casts == Disenchant.SALVAGER_LEARN_AFTER then
+        Say(L.Format(text, Colour("accent", L["Learned:"]), Util.GetItemLabel(itemID), Odds(item)))
+        Flash(L.Format("Learned: %s", Util.GetItemLabel(itemID)))
+        learned = true
+    elseif band and band.casts == Disenchant.LEARN_AFTER
+        and not (item and item.casts >= Disenchant.SALVAGER_LEARN_AFTER) then
+        local kind = Disenchant:DescribeKey(key)
+        Say(L.Format(text, Colour("accent", L["Learned:"]), kind, Odds(band)))
+        Flash(L.Format("Learned: %s", kind))
+        learned = true
+    end
+    return learned
+end
+
 --- Add one Salvager disenchant to its own record.
 function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     -- What one was expected to give here, before this one counts: the
@@ -700,11 +754,11 @@ function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     local usual = ns.Disenchant:GetSalvagerValue(itemID) or ns.Disenchant:GetValue(itemID)
 
     local buys = ns.DisenchantBuys
-    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1) end
+    if buys and buys.Used then pcall(buys.Used, buys, itemID, 1, results, true) end
 
     local log = self:GetSalvagerTable()
-    DisenchantLog.Add(log.bands, facts.key, results)
-    DisenchantLog.Add(log.items, itemID, results)
+    local band = DisenchantLog.Add(log.bands, facts.key, results)
+    local item = DisenchantLog.Add(log.items, itemID, results)
 
     table.insert(log.recent, 1, {
         itemID = itemID, results = results, from = from,
@@ -720,6 +774,7 @@ function DisenchantLog:RecordSalvager(itemID, results, from, facts)
     if ns.MethodProfit then pcall(ns.MethodProfit.NoteDisenchant, ns.MethodProfit, itemID, results) end
 
     self:AnnounceSalvager(itemID, results, usual)
+    if self:AnnounceSalvagerLearned(itemID, facts.key, band, item) then Chime(true) end
     self:AddToSession(results)
 
     self.version = (self.version or 0) + 1
@@ -746,6 +801,34 @@ function DisenchantLog:OnBagClick(bag, slot)
     local itemID = ItemAt(bag, slot)
     if itemID then
         aimed = { itemID = itemID, from = "click", at = Now() }
+    end
+end
+
+-- How soon after a click the game's "cannot be disenchanted" answer still
+-- belongs to that item.
+local REFUSE_WINDOW = 5
+
+--- The game's own words for an item it will not disenchant, in the
+--- client's language.
+local function RefusedWords()
+    local words = {}
+    for _, key in ipairs({ "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED" }) do
+        local text = _G[key]
+        if type(text) == "string" and text ~= "" then words[text] = true end
+    end
+    return words
+end
+
+--- The game said the item just clicked cannot be disenchanted: remember it,
+--- so it is never offered for disenchanting again.
+function DisenchantLog:OnUIError(_, _, message)
+    if not aimed or Now() - aimed.at > REFUSE_WINDOW then return end
+    local ok, text = pcall(function() return message .. "" end)
+    if not ok or not RefusedWords()[text] then return end
+    local itemID = aimed.itemID
+    aimed = nil
+    if ns.Disenchant and ns.Disenchant:NoteRefused(itemID) then
+        if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
     end
 end
 
@@ -1053,6 +1136,7 @@ function DisenchantLog:OnEnable()
     ns.RegisterEvent(self, "LOOT_READY", self.OnLootReady)
     ns.RegisterEvent(self, "LOOT_OPENED", self.OnLootReady)
     ns.RegisterEvent(self, "ZONE_CHANGED_NEW_AREA", self.OnZoneChanged)
+    ns.RegisterEvent(self, "UI_ERROR_MESSAGE", self.OnUIError)
 
     -- Watch bag clicks without replacing them: hooksecurefunc runs after
     -- Blizzard's own call and changes nothing about it.

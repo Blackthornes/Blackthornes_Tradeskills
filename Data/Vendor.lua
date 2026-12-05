@@ -358,8 +358,10 @@ function Vendor:Scan()
 
     if not countOk or not numItems or numItems == 0 then
         ns.Debug("could not read what this vendor sells")
+        self.lastCount, self.lastUnresolved = 0, 0
         return 0
     end
+    self.lastCount = numItems
 
     local prices = self:GetTable()
     local learned, unresolved = 0, 0
@@ -529,10 +531,16 @@ end
 
 --- Queue shortfalls that this vendor can actually supply, where it is the
 --- cheaper place to buy them. Only this character's part (MyShortfall).
--- @return lines, totalCost, how many were left for the auction house because
---   they are cheaper there
+--
+-- When every material it sells is cheaper at the auction house, those are
+-- the lines (each marked `cheaperAtAuction`), so the button can still buy
+-- them here: the choice is the player's (the owner, 2026-12-04). With
+-- anything this vendor is the place for, only that is offered, and the
+-- rest follow once it is bought.
+-- @return lines, totalCost, how many are cheaper at the auction house
 function Vendor:GetNeeded()
     local lines, total, cheaperElsewhere = {}, 0, 0
+    local held, heldTotal = {}, 0
 
     if not self.isMerchantOpen or not self.merchantItems then
         return lines, 0, 0
@@ -545,9 +553,10 @@ function Vendor:GetNeeded()
         -- Items bought with tokens or honour cannot be paid for in gold.
         local buyable = shortfall > 0 and stock and not stock.extendedCost
 
-        if buyable and CheaperAtAuction(line.itemID, stock, shortfall) then
-            cheaperElsewhere = cheaperElsewhere + 1
-        elseif buyable then
+        local cheaper = buyable and CheaperAtAuction(line.itemID, stock, shortfall)
+        if cheaper then cheaperElsewhere = cheaperElsewhere + 1 end
+
+        if buyable then
             local affordable = shortfall
 
             -- Limited stock: never ask for more than the vendor has.
@@ -562,7 +571,7 @@ function Vendor:GetNeeded()
                     cost = math.ceil(affordable / stock.stack) * stock.bundlePrice
                 end
 
-                lines[#lines + 1] = {
+                local offer = {
                     itemID = line.itemID,
                     index = stock.index,
                     amount = affordable,
@@ -571,13 +580,21 @@ function Vendor:GetNeeded()
                     stack = stock.stack,
                     bundlePrice = stock.bundlePrice,
                     short = limited,
+                    cheaperAtAuction = cheaper or nil,
                 }
 
-                total = total + cost
+                if cheaper then
+                    held[#held + 1] = offer
+                    heldTotal = heldTotal + cost
+                else
+                    lines[#lines + 1] = offer
+                    total = total + cost
+                end
             end
         end
     end
 
+    if #lines == 0 and #held > 0 then return held, heldTotal, cheaperElsewhere end
     return lines, total, cheaperElsewhere
 end
 
@@ -809,19 +826,44 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
+-- The waits, in seconds, before a vendor whose list was not all there is
+-- read again. The first reading is 0.2 s after it opens.
+Vendor.READ_AGAIN = { 0.5, 1, 2, 4 }
+
+--- Read the open vendor and put the Buy Materials button up.
+--
+-- The list is not always there when the vendor opens, and an item's link
+-- can lag behind the list. Read once, a slow vendor was taken for an empty
+-- one and the button was gone for the whole visit (players' reports,
+-- 2026-12-04), so it is read again a few times until it is all there.
+-- `visit` counts vendors opened: a reading left over from the last vendor
+-- stops here.
+function Vendor:ReadOpenVendor(visit, again)
+    if not self.isMerchantOpen or visit ~= self.visit then return end
+
+    -- Putting the new prices on screen is not worth the button: an error
+    -- there used to end the reading before the button was put up.
+    local ok, err = pcall(self.Scan, self)
+    if not ok and type(geterrorhandler) == "function" then pcall(geterrorhandler(), err) end
+    pcall(self.ReadBuyback, self)
+    if ns.UI then ns.UI:AttachToMerchant() end
+
+    local wait = self.READ_AGAIN[(again or 0) + 1]
+    if not wait then return end
+    if ok and (self.lastCount or 0) > 0 and (self.lastUnresolved or 0) == 0 then return end
+    C_Timer.After(wait, function() Vendor:ReadOpenVendor(visit, (again or 0) + 1) end)
+end
+
 function Vendor:OnEnable()
     ns.RegisterEvent(self, "MERCHANT_SHOW", function()
         Vendor.isMerchantOpen = true
+        Vendor.visit = (Vendor.visit or 0) + 1
+        local visit = Vendor.visit
 
         -- The merchant list is not always populated on the event itself.
         -- A vendor closed inside the wait has nothing left to read, and
         -- attaching then left the button floating where the window had been.
-        C_Timer.After(0.2, function()
-            if not Vendor.isMerchantOpen then return end
-            Vendor:Scan()
-            pcall(Vendor.ReadBuyback, Vendor)
-            if ns.UI then ns.UI:AttachToMerchant() end
-        end)
+        C_Timer.After(0.2, function() Vendor:ReadOpenVendor(visit) end)
     end)
 
     -- These come one a stack bought or sold, so a run of buys is a run of

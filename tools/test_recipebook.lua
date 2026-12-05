@@ -182,6 +182,18 @@ check("skill order starts lowest", bySkill[1].name, "Embossed Leather Vest")
 check("then the next skill up", bySkill[2].name, "Fine Leather Cloak")
 check("an unknown skill goes last", bySkill[#bySkill].name, "Forever Bag")
 
+-- Learn Next values the list over frames (BeginList, ListOne, FinishList):
+-- the same rows in the same order as List in one go.
+for _, opts in ipairs({ { profession = "Leatherworking", order = "skill" }, { search = "boots" },
+    { profession = "Tailoring", includeKnown = true }, {} }) do
+  local job = Book:BeginList(opts)
+  for _, id in ipairs(job.items) do Book:ListOne(job, id) end
+  local stepped, whole = Book:FinishList(job), Book:List(opts)
+  local same = #stepped == #whole
+  for i = 1, #whole do same = same and stepped[i].recipeID == whole[i].recipeID end
+  check("a step by step list matches the whole (" .. (opts.profession or opts.search or "all") .. ")", same, true)
+end
+
 print("\nthe tooltip")
 local lines = Book:TooltipLines(PATTERN_BOOTS)
 check("teaches", Line(lines, "Teaches")[2], "Fine Leather Boots  (Leatherworking 90)")
@@ -253,7 +265,7 @@ check("says how widely", dropWhere[1], "World drop (569 kinds of creature)")
 local campRecipe = { forever = true, recipeItems = { 190001 } }
 local unknownShort, unknownWhere = Book:LearnFrom(campRecipe)
 check("never seen anywhere, still unknown", unknownShort, "Unknown")
-check("and says so", unknownWhere[1], "New on Forever. Where to get it isn't known yet.")
+check("and says so", unknownWhere[1], "Where to get it isn't known yet.")
 ns.VendorPins = {
   RecipeSellers = function(_, itemID)
     if itemID ~= 190001 then return {} end
@@ -357,6 +369,106 @@ ns.AltLevelUp.CanLearn = function() return {} end
 check("no Can Learn when no alt can", Book:CanLearnText(boots), nil)
 ns.AltLevelUp = nil
 check("no Can Learn without the module", Book:CanLearnText(boots), nil)
+
+-- 8. A recipe for a specialty the character playing can't have (a Discord
+--    report, 2026-12-03: a Goblin Engineer saw Gnomish recipes in Recipes
+--    to Learn). With another specialty of that line it is left off; with
+--    none picked yet it stays, marked with the specialty it needs.
+local has = {}
+ns.LearnNext = {
+  SPECIALTIES = { tribal = { 165, 10660, "Tribal Leatherworking" }, elemental = { 165, 10658, "Elemental Leatherworking" } },
+  NeedsSpecialty = function(record) return record.recipeID == 2158 and "tribal" or nil end,
+  HasSpecialty = function(key) return has[key] == true end,
+  HasAnySpecialty = function(line)
+    if line ~= 165 then return true end
+    return has.tribal == true or has.elemental == true
+  end,
+}
+local function Find(list, id)
+  for _, row in ipairs(list) do if row.recipeID == id then return row end end
+end
+has = { elemental = true }
+check("another specialty leaves the recipe off", Find(Book:List({ profession = "Leatherworking" }), 2158), nil)
+check("other recipes stay", Find(Book:List({ profession = "Leatherworking" }), 2160) ~= nil, true)
+has = {}
+local open = Find(Book:List({ profession = "Leatherworking" }), 2158)
+check("no specialty yet keeps the recipe", open ~= nil, true)
+check("and says which specialty it needs", open and open.needs, "tribal")
+has = { tribal = true }
+local mine = Find(Book:List({ profession = "Leatherworking" }), 2158)
+check("the right specialty keeps the recipe", mine ~= nil, true)
+check("with no note", mine and mine.needs, nil)
+
+-- 9. A specialty built on another (Master Swordsmith on Weaponsmith) is
+--    still open to a Weaponsmith who has picked none of the three: its
+--    recipes stay, marked. They were left off as another specialty's
+--    (found 2026-12-04). An Armorsmith, or a Master Hammersmith, never
+--    learns them, and a smith with no specialty yet still sees them.
+ns.LearnNext = {
+  SPECIALTIES = {
+    armor = { 165, 9788, "Armorsmith" }, weapon = { 165, 9787, "Weaponsmith" },
+    sword = { 165, 17039, "Master Swordsmith", "weapon" },
+    hammer = { 165, 17040, "Master Hammersmith", "weapon" },
+  },
+  NeedsSpecialty = function(record) return record.recipeID == 2158 and "sword" or nil end,
+  HasSpecialty = function(key) return has[key] == true end,
+  HasAnySpecialty = function() return has.armor == true or has.weapon == true end,
+}
+has = { weapon = true }
+local sword = Find(Book:List({ profession = "Leatherworking" }), 2158)
+check("a Weaponsmith with no master pick keeps the sword recipe", sword ~= nil, true)
+check("and it says which specialty it needs", sword and sword.needs, "sword")
+has = { weapon = true, hammer = true }
+check("a Master Hammersmith never learns it", Find(Book:List({ profession = "Leatherworking" }), 2158), nil)
+has = { armor = true }
+check("an Armorsmith never learns it", Find(Book:List({ profession = "Leatherworking" }), 2158), nil)
+has = {}
+sword = Find(Book:List({ profession = "Leatherworking" }), 2158)
+check("no specialty yet keeps it", sword and sword.needs, "sword")
+has = { weapon = true, sword = true }
+sword = Find(Book:List({ profession = "Leatherworking" }), 2158)
+check("a Master Swordsmith keeps it, with no note", sword ~= nil and sword.needs == nil, true)
+ns.LearnNext = nil
+
+print("\nstarters a trainer teaches on Forever (a player's report, 2026-12-04)")
+-- Elixir of Minor Strength in game: Classic gave it with Alchemy, Forever's
+-- trainer teaches it at 15 for 50 copper. Road to 300 told a 13 alchemist
+-- to make 37, and Learn Next called it a starter at 1.
+ns.RECIPE_BOOK.PROFESSIONS[171] = "Alchemy"
+ns.RECIPE_BOOK.RECIPES[2329] = { 171, 1, 2454, 1, 1, { 2449, 1, 765, 1, 3371, 1 },
+  "Elixir of Lion's Strength", s = 1 }
+Book:Invalidate()
+local lion = Book:GetAll()[2329]
+check("it no longer comes with the profession", lion.starter, false)
+check("it asks for 15", Book:GetSkill(2329), 15)
+check("for 50 copper", lion.trainerCost, 50)
+check("learned from a trainer", (Book:LearnFrom(lion)), "Trainer")
+
+-- The shipped data takes the mark off too, from the client's own tables.
+local bookNs = {}
+assert(loadfile(lfs_cwd .. "/Data/RecipeBook.lua"))("Blackthornes_TS", bookNs)
+local real = bookNs.RECIPE_BOOK
+check("the Classic book still marks it", real.RECIPES[2329].s, 1)
+assert(loadfile(lfs_cwd .. "/Data/ForeverRecipes.lua"))("Blackthornes_TS", bookNs)
+check("the shipped Forever data takes the mark off", real.RECIPES[2329].s, nil)
+check("Light Leather still comes with the profession", real.RECIPES[2881].s, 1)
+
+-- A trainer's window that sells a recipe: it never came with the profession.
+ns.RECIPE_BOOK.RECIPES[2881] = { 165, 1, 2318, 1, 1, { 2934, 3 }, "Light Leather", s = 1 }
+ns.TrainerRecipes = {
+  All = function() return { [2881] = true } end,
+  Get = function() return { cost = 10, skill = 5 } end,
+}
+Book:Invalidate()
+local leather = Book:GetAll()[2881]
+check("a trainer selling it takes the mark off", leather.starter, false)
+check("and its skill is the trainer's", Book:GetSkill(2881), 5)
+ns.TrainerRecipes.Get = function() return { cost = 0 } end
+Book:Invalidate()
+check("a free row leaves the mark", Book:GetAll()[2881].starter, true)
+ns.TrainerRecipes = nil
+ns.RECIPE_BOOK.RECIPES[2881] = nil
+Book:Invalidate()
 
 if failures > 0 then error(("%d recipe book check(s) failed"):format(failures)) end
 print("\n  recipe book: all checks passed")

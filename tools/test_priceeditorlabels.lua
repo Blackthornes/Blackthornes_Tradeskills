@@ -1,7 +1,7 @@
 -- The "Your price" window's row labels (UI/PriceEditor.lua).
 --
 -- A player saw "Suggest..." and "How ma..." cut short, and a greyed out
--- "Use suggested" that read as broken (2026-11-05). The labels now widen to
+-- "Use Suggested" that read as broken (2026-11-05). The labels now widen to
 -- the longest one; the button shows only once a price of your own is typed.
 
 local failures = 0

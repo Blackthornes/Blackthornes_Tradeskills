@@ -365,6 +365,17 @@ function Crafting:PickNext(ready)
             groupOf[entry] = math.huge
         end
     end
+    -- Road to 300 steps go in the road's order: only the first ready one
+    -- may be picked, so bag space never jumps to a later step that may give
+    -- no points yet (a player on Discord, 2026-12-02).
+    local firstRoad
+    for _, entry in ipairs(ready) do
+        if entry.forRoadStep and not waits[entry.recipeID] then firstRoad = entry break end
+    end
+    for _, entry in ipairs(ready) do
+        if entry.forRoadStep and entry ~= firstRoad then waits[entry.recipeID] = true end
+    end
+
     local firstGroup = math.huge
     for _, entry in ipairs(ready) do
         if not waits[entry.recipeID] then
@@ -415,20 +426,83 @@ local CAST_KEPT_FOR = 10
 -- craft of the batch stayed on the queue.
 local AFTER_BATCH_SECONDS = 3
 
---- A line about crafting from the queue ("made 1 of X, 4 left", "crafting
--- 5x X..."). Craft Messages on the Tooltips page (`craftChat`, on unless
--- unticked) keeps them out of chat; a player asked, 2026-11-17. Warnings
--- and refusals still show.
-local function SayCraft(...)
-    if ns.Config and ns.Config.Get and ns.Config:Get("craftChat") == false then return end
-    ns.Print(...)
-end
-
 --- How many are still queued after a "made N of X" line, or nil when all are done.
 local function LeftText(left)
     if left and left > 0 then return left end
     return nil
 end
+
+--- A line about crafting from the queue ("made 4 of X, 2 left"). Craft
+-- Messages (`craftChat`, on unless switched off) keeps them out of chat; a
+-- player asked, 2026-11-17. Warnings and refusals still show.
+local function SayCraft(...)
+    if ns.Config and ns.Config.Get and ns.Config:Get("craftChat") == false then return end
+    ns.Print(...)
+end
+
+--- Made items are told once a batch ends, not once per craft (the owner,
+--- 2026-12-04: "made 1 of X" after every "You create" filled the chat).
+--- Counts gather by recipe, sub-crafts apart, and are said when nothing new
+--- was made for a moment and the client has stopped crafting.
+local madeTally, madeOrder = {}, {}
+local tallyWaiting = false
+
+function Crafting:FlushMade()
+    tallyWaiting = false
+    local order = madeOrder
+    madeTally, madeOrder = {}, {}
+    for _, key in ipairs(order) do
+        local t = order[key]
+        local link = ns.Recipes:GetDisplayLink(t.recipeID)
+        if t.sub then
+            SayCraft(L.Format("made %d of %s for your other crafts.", t.made, link))
+        elseif LeftText(t.left) then
+            SayCraft(L.Format("made %d of %s, %d left", t.made, link, t.left))
+        else
+            SayCraft(L.Format("made %d of %s, all done", t.made, link))
+        end
+    end
+end
+
+-- Asked once a second while crafting goes on; after this many the line is
+-- said anyway, so a stuck cast never keeps it back for good.
+local MOST_WAITS = 120
+
+local function WaitToSay()
+    if tallyWaiting then return end
+    tallyWaiting = true
+    local waits = 0
+    local function Check()
+        if not tallyWaiting then return end
+        waits = waits + 1
+        local busy = Crafting:IsStillCrafting()
+            or (Crafting.lastMadeAt and GetTime() - Crafting.lastMadeAt < AFTER_BATCH_SECONDS)
+        if busy and waits < MOST_WAITS then
+            C_Timer.After(1, Check)
+            return
+        end
+        Crafting:FlushMade()
+    end
+    C_Timer.After(AFTER_BATCH_SECONDS, Check)
+end
+
+--- Count `made` of a recipe for the batch line. `left` is what is still
+--- queued after it (nil for a sub-craft).
+function Crafting:NoteMade(recipeID, made, left, sub)
+    local key = tostring(recipeID) .. (sub and ":sub" or "")
+    local t = madeTally[key]
+    if not t then
+        t = { recipeID = recipeID, made = 0, sub = sub }
+        madeTally[key] = t
+        madeOrder[#madeOrder + 1] = key
+        madeOrder[key] = t
+    end
+    t.made = t.made + made
+    t.left = left
+    self.lastMadeAt = GetTime()
+    WaitToSay()
+end
+
 
 function Crafting:OnBagUpdate()
     if ns.Queue:Count() == 0 then return end
@@ -473,6 +547,16 @@ function Crafting:OnBagUpdate()
     local now = GetTime()
     for recipeID, cast in pairs(casts) do
         if now - cast.at > CAST_KEPT_FOR then casts[recipeID] = nil end
+    end
+    -- An item held back for a cast that has gone stale was not part of a
+    -- craft after all: it goes back into the snapshot, uncounted.
+    for output, part in pairs(self.heldBack or {}) do
+        if not casts[part.recipeID] then
+            if self.seen and self.seen[output] then
+                self.seen[output] = self.seen[output] + part.count
+            end
+            self.heldBack[output] = nil
+        end
     end
     local castsKnown = false
     for _, entry in ipairs(entries) do
@@ -535,8 +619,7 @@ function Crafting:OnBagUpdate()
                     madeNow = madeNow + made
                     unclaimed[output] = unclaimed[output] - made * perCraft
 
-                    SayCraft(L.Format("made %d of %s, as materials for another craft", made,
-                        ns.Recipes:GetDisplayLink(entry.recipeID)))
+                    Crafting:NoteMade(entry.recipeID, made, nil, true)
 
                 elseif made > 0 then
                     madeNow = madeNow + made
@@ -560,14 +643,7 @@ function Crafting:OnBagUpdate()
                         ns.QueueMail:NoteMadeFor(owner, output, made * perCraft)
                     end
 
-                    local stillLeft = LeftText(left)
-                    if stillLeft then
-                        SayCraft(L.Format("made %d of %s, %d left", made,
-                            ns.Recipes:GetDisplayLink(entry.recipeID), stillLeft))
-                    else
-                        SayCraft(L.Format("made %d of %s, all done", made,
-                            ns.Recipes:GetDisplayLink(entry.recipeID)))
-                    end
+                    Crafting:NoteMade(entry.recipeID, made, left)
                 end
             end
         end
@@ -577,6 +653,25 @@ function Crafting:OnBagUpdate()
         ns.Queue:RebuildDependencies()
         ns.Queue:Notify()
     end
+
+    -- Part of one craft's items. A craft that makes 2 can land them in two
+    -- bag updates, one item each, when the stack in the bags is full and the
+    -- second goes to a new slot. Each half on its own was less than a craft,
+    -- so neither counted and that craft stayed on the queue. While a cast of
+    -- the recipe is still waiting for its items, the part is held back and
+    -- added to what turns up next.
+    local heldBack = {}
+    for _, entry in ipairs(entries) do
+        local recipe = ns.Recipes:GetAny(entry.recipeID)
+        local output = recipe and recipe.outputItemID
+        local part = output and unclaimed[output]
+        local cast = casts[entry.recipeID]
+        if part and part > 0 and part < math.max(1, recipe.quantityMin or 1)
+            and cast and cast.count > 0 and heldBack[output] == nil then
+            heldBack[output] = { count = part, recipeID = entry.recipeID }
+        end
+    end
+    self.heldBack = heldBack
 
     self.walking = false
     self:RememberOutputs()
@@ -657,6 +752,19 @@ function Crafting:RememberOutputs()
             self.seen[recipe.outputItemID] = ns.Inventory:GetBagCount(recipe.outputItemID)
         end
     end
+
+    -- Items held back as part of a craft (see OnBagUpdate) are left out of
+    -- the snapshot, so they count with the rest of that craft's items. Only
+    -- while the cast is still waiting: a stale one lets them go.
+    local now = GetTime()
+    for output, part in pairs(self.heldBack or {}) do
+        local cast = self.casts and self.casts[part.recipeID]
+        if self.seen[output] and cast and cast.count > 0 and now - cast.at <= CAST_KEPT_FOR then
+            self.seen[output] = math.max(0, self.seen[output] - part.count)
+        else
+            self.heldBack[output] = nil
+        end
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -716,11 +824,7 @@ function Crafting:OnCastSucceeded(_, unit, _, spellID)
             if recipe and not recipe.outputItemID then
                 local left = entry.quantity - 1
                 ns.Queue:SetQuantity(entry.recipeID, left)
-                if LeftText(left) then
-                    SayCraft(L.Format("made 1 of %s, %d left", ns.Recipes:GetDisplayLink(entry.recipeID), left))
-                else
-                    SayCraft(L.Format("made 1 of %s, all done", ns.Recipes:GetDisplayLink(entry.recipeID)))
-                end
+                Crafting:NoteMade(entry.recipeID, 1, left)
             end
             return
         end
@@ -813,7 +917,8 @@ function Crafting:Start(recipeID, count)
         return false
     end
 
-    SayCraft(L.Format("crafting %dx %s...", count, ns.Recipes:GetDisplayLink(recipeID)))
+    -- No "crafting 5x X" line: the progress bar shows it, and the batch's
+    -- one line comes when it ends.
 
     self:StartWatching()
     return true
@@ -862,7 +967,7 @@ function Crafting:StartWatching()
         if ns.UI then ns.UI:RefreshActiveTab() end
         -- The craft pane beside the profession window too: RefreshActiveTab
         -- only redraws the main window, and a failed or interrupted craft
-        -- left the pane saying "Stop crafting" (whose click started one).
+        -- left the pane saying "Stop Crafting" (whose click started one).
         if ns.CraftPanel and ns.CraftPanel.RequestRefresh then ns.CraftPanel:RequestRefresh() end
     end)
 end

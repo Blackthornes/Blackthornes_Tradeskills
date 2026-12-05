@@ -861,7 +861,7 @@ do
 
   CraftPanel:OnClearClicked()
   check("a second click soon after empties the queue", cleared, 1)
-  check("and the button reads Clear queue again", button.text, "Clear queue")
+  check("and the button reads Clear queue again", button.text, "Clear Queue")
   check("and its border is back to normal", button.confirming, false)
 
   count = 3
@@ -1290,6 +1290,20 @@ do
   CraftPanel:OnQueueChanged()
   check("and it stays while shown by hand", pane.shown, true)
 
+  -- Two players' reports (2026-11-30): minimized into its round button,
+  -- then the queue cleared, the pane and its round button were both gone
+  -- at the next profession, with nothing to click to bring them back. The
+  -- round button covers nothing, so the pane opens and folds into it.
+  CraftPanel.shownByHand = false
+  pane.shown = false
+  folded, queued = true, 0
+  ns.Collapse.round = { craftPaneCollapsed = true }
+  CraftPanel:Attach(true)
+  check("minimized to its round button, queue empty: still comes up", pane.shown, true)
+  CraftPanel:OnQueueChanged()
+  check("and an empty queue does not hide it again", pane.shown, true)
+  ns.Collapse.round = nil
+
   ns.Collapse, ns.Queue, ns.TSTabs, ns.Crafting, _G.C_Timer, ns.Motion =
     oldCollapse, oldQueue, oldTabs, oldCrafting, oldTimer, oldMotion
   for key, value in pairs(saved) do CraftPanel[key] = value end
@@ -1376,6 +1390,30 @@ do
   CraftPanel.upgradesBox, CraftPanel.search = savedBox, savedSearch
 
   ns.Upgrades, SETTINGS = oldUpgrades, oldSettings
+end
+
+--------------------------------------------------------------------------------
+-- A craft never scanned
+--------------------------------------------------------------------------------
+
+-- On Discord (2026-12-04): Tooled Leather Epaulets, never scanned, showed
+-- 8g 75s 97c each here while its tooltip said a 19g loss. Its price was the
+-- materials plus the markup, so the profit was the markup and nothing more.
+do
+  RECIPES[105] = { recipeID = 105, name = "Tooled Leather Epaulets", outputItemID = 5964 }
+  ANALYSIS[105] = { priceable = true, priceDerived = true, profit = 87597 }
+  local rows = CraftPanel:GetRows({ sortBy = "profit" })
+  local epaulets
+  for _, row in ipairs(rows) do if row.recipeID == 105 then epaulets = row end end
+  check("a never-scanned craft shows no profit", epaulets.priceable, false)
+  check("it says not scanned yet", epaulets.reason, "not scanned yet")
+  check("and is marked for the tooltip", epaulets.priceDerived, true)
+  check("it sorts after the crafts that are priced", rows[3].priceable, false)
+  check("the best-paying craft stays first", rows[1].name, "Rough Sharpening Stone")
+  ANALYSIS[105].priceDerived = nil
+  rows = CraftPanel:GetRows({ sortBy = "profit" })
+  check("once scanned, its profit shows and leads", rows[1].name, "Tooled Leather Epaulets")
+  RECIPES[105], ANALYSIS[105] = nil, nil
 end
 
 print("")

@@ -210,6 +210,8 @@ function UI:Build()
     self.window = window
     -- Closed by itself inside the one window: the one window goes too.
     window:HookScript("OnHide", function(frame) TSTabs:Closed(frame) end)
+    -- A tab picked while the window was out of sight is drawn now.
+    window:HookScript("OnShow", function() TSTabs:DrawOnShow() end)
 
     self:BuildHeader()
     self:BuildFooter()
@@ -244,6 +246,17 @@ function UI:BuildHeader()
     self.scanButton = scanButton
     self.header = header
     self:PlaceScanButton(false)
+
+    -- Lists, left of Scan: the shopping lists away from the auction house
+    -- (a player's report, 2026-11-28: they could only be changed there).
+    local listsButton = Widgets.CreateButton(header, L["Lists"], function()
+        if ns.ShoppingListsView and ns.ShoppingListsView.ToggleWindow then ns.ShoppingListsView:ToggleWindow() end
+    end, { width = 64, height = SCAN_BUTTON_HEIGHT, tooltip = L["Make and change your shopping lists anywhere."] })
+    -- Sized to its word, which runs longer in some languages.
+    local listsWidth = listsButton.label and Theme.TextWidth and Theme.TextWidth(listsButton.label)
+    if listsWidth then listsButton:SetWidth(math.max(64, math.ceil(listsWidth) + 24)) end
+    listsButton:SetPoint("RIGHT", scanButton, "LEFT", -6, 0)
+    self.listsButton = listsButton
 
     local progress = Widgets.CreateProgressBar(window)
     progress:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
@@ -282,9 +295,11 @@ function UI:PlaceScanButton(bare)
     button:SetPoint("RIGHT", self.window, "TOPRIGHT", -room, -(TITLE_TOP + TITLE_BAR / 2))
 end
 
---- The footer along the bottom: what the addon knows and how old the scan
---- is on the left, why a scan can't run (or how far one is) beside the
---- version on the right.
+--- The footer along the bottom: empty unless a scan runs (its progress) or
+--- a click on Scan Auctions could not start one (why). The counts, the scan
+--- age and the version used to live here; the owner cut them on 2026-12-04
+--- (house rules pass). The scan age is on the Scan Auctions hover and the
+--- version on the About page.
 function UI:BuildFooter()
     local window = self.window
 
@@ -294,41 +309,8 @@ function UI:BuildFooter()
     footer:SetHeight(FOOTER_HEIGHT)
     self.footer = footer
 
-    -- The installed version, small and faint on the right, so a player can
-    -- see which one they run. The footer is on every tab, Settings included.
-    local version = Theme.CreateLabel(footer, "tiny", "dim", "RIGHT")
-    version:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
-    version:SetText(ns.VersionLabel())
-    self.versionLabel = version
-
-    -- What the scan knows. The whole line is on its hover when it is cut
-    -- to fit.
-    local status = CreateFrame("Frame", nil, footer)
-    status:SetPoint("LEFT", footer, "LEFT", 0, 0)
-    status:SetHeight(FOOTER_HEIGHT)
-    status:SetWidth(560)
-    local text = Theme.CreateLabel(status, "small", "muted", "LEFT")
-    text:SetPoint("LEFT", status, "LEFT", 0, 0)
-    text:SetWidth(560)
-    pcall(text.SetWordWrap, text, false)
-    status.text = text
-    function status:SetText(words) text:SetText(words or "") end
-    function status:GetText() return text:GetText() end
-    status:EnableMouse(true)
-    status:SetScript("OnEnter", function(self)
-        local tip = rawget(self, "tip")
-        if not tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(tip, 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    status:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    self.statusLabel = status
-
-    -- Inline explanation, so the reason appears in the window rather than only
-    -- in the chat frame, and the scan's progress while one runs.
     local hint = Theme.CreateLabel(footer, "small", "warn", "RIGHT")
-    hint:SetPoint("RIGHT", version, "LEFT", -12, 0)
+    hint:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
     hint:SetWidth(380)
     pcall(hint.SetWordWrap, hint, false)
     self.scanHint = hint
@@ -513,6 +495,14 @@ function UI:SelectTab(key)
     key = UI.MOVED_TABS[key] or key
     local tab = self.tabs[key]
     if not tab then return end
+    -- A tab that opens a window of its own (Settings, the one Settings
+    -- window): the tab showing stays up and lit.
+    if tab.opensWindow then
+        tab.opensWindow()
+        local strip = self.ActiveStrip and self:ActiveStrip()
+        if strip and self.activeTab then strip:Select(self.activeTab) end
+        return
+    end
 
     for _, other in ipairs(self.tabOrder) do
         if other.container then
@@ -535,6 +525,16 @@ function UI:SelectTab(key)
     -- at their place, so none is the tab the window opens on next time.
     if ns.db and key ~= "auctionhouse" and not docked then ns.db.lastTab = key end
 
+    -- Opening for the profession window, the mailbox or the auction house,
+    -- the tab that place brings in takes over a frame later: the tab picked
+    -- now is drawn only if it is still up then (TSTabs:HoldDraw).
+    if TSTabs:HoldDraw(key) then return end
+    UI.drawHeld = nil
+    UI:DrawTab(tab)
+end
+
+--- Draw a tab that was just picked.
+function UI:DrawTab(tab)
     if tab.onShow then tab.onShow() end
 
     -- A tab whose onShow is its refresh (Settings) drew itself twice here.
@@ -552,35 +552,18 @@ function UI:SelectTab(key)
 end
 
 function UI:UpdateHeader()
-    if not self.statusLabel then return end
-
-    local priceCount = ns.Prices:Count()
-    local recipeCount = ns.Recipes:Count()
+    if not self.scanButton then return end
 
     -- A sweep stopped at the page limit counts as a scan here. On a big
     -- auction house every sweep stops there, and "never scanned" was wrong.
     local lastScan, capped = ns.Prices:GetLastScan()
-    local scanText = L["never scanned"]
+    local scanText = L["Never scanned."]
     if lastScan then
         local ago = Util.FormatAgeAgo(time() - lastScan)
-        scanText = capped and L.Format("scanned %s (stopped at the page limit)", ago)
-            or L.Format("scanned %s", ago)
+        scanText = capped and L.Format("Scanned %s. It stopped at the page limit.", ago)
+            or L.Format("Scanned %s.", ago)
     end
 
-    -- The fullest line that fits, the whole of it on the hover.
-    local full = L.Format("%s items priced  ·  %s recipes known  ·  %s",
-        Util.Comma(priceCount), Util.Comma(recipeCount), scanText)
-    local label = self.statusLabel
-    local texts = { full, L.Format("%s items priced%s", Util.Comma(priceCount), "  ·  " .. scanText), scanText }
-    if label.text and Theme.FitText then
-        Theme.FitText(label.text, texts)
-    else
-        label:SetText(full)
-    end
-    label.tip = full
-
-    -- The scan button stays live and explains itself rather than greying out
-    -- into something that looks broken.
     local scanner = ns.Scanner
     if scanner.isScanning or scanner.scanQueued or scanner.browseQueued then
         -- A scan waiting its turn is cancelled by this button too, so it
@@ -588,13 +571,13 @@ function UI:UpdateHeader()
         self.scanButton:SetText(L["Cancel Scan"])
         FitScanButton(self.scanButton)
         self.scanButton.tooltipText = L["Stop the running scan"]
-        -- The progress ("scanning... 42%") lives here while a scan runs, and
+        -- The progress ("Scanning 42%") lives here while a scan runs, and
         -- clearing it on this five-second tick made it blink out.
         if not scanner.isScanning then
-            self.scanHint:SetText("|c" .. ns.COLORS.warn .. L["waiting to start..."] .. "|r")
+            self.scanHint:SetText("|c" .. ns.COLORS.warn .. L["Waiting to start"] .. "|r")
         else
-            -- The progress line starts with the same words ("scanning... 42%").
-            local scanning = L["scanning..."]
+            -- The progress line starts with the same word ("Scanning 42%").
+            local scanning = L["Scanning"]
             if (self.scanHint:GetText() or ""):sub(1, #scanning) ~= scanning then
                 self.scanHint:SetText(scanning)
             end
@@ -603,12 +586,14 @@ function UI:UpdateHeader()
         self.scanButton:SetText(L["Scan Auctions"])
         FitScanButton(self.scanButton)
 
+        -- The button stays live and its hover says why it can't scan, and
+        -- how old the last scan is. The reason shows in the footer only
+        -- after a click (TriggerScan), and goes once a scan can run.
         local allowed, reason = ns.Scanner:CanFullScan()
-        self.scanButton.tooltipText = allowed
-            and L["Scan the whole auction house in one go"]
-            or reason
+        self.scanButton.tooltipText = allowed and scanText
+            or ((reason or L["cannot scan right now"]) .. "\n" .. scanText)
 
-        self.scanHint:SetText(allowed and "" or (reason or ""))
+        if allowed then self.scanHint:SetText("") end
     end
 end
 
@@ -623,7 +608,7 @@ function UI:SetScanProgress(fraction)
     self:RefreshAuctionStatus()
 
     if self.scanHint then
-        self.scanHint:SetText(L.Format("scanning... %d%%", math.floor((fraction or 0) * 100)))
+        self.scanHint:SetText(L.Format("Scanning %d%%", math.floor((fraction or 0) * 100)))
     end
 end
 
@@ -644,7 +629,14 @@ function UI:OnScanComplete(result)
 
         -- A moment later, so its chime does not land on the scan's own.
         if ns.Disenchant and C_Timer and C_Timer.After then
-            C_Timer.After(1.5, function() ns.Disenchant:AnnounceDeals() end)
+            C_Timer.After(1.5, function()
+                -- A few items a frame, not every priced item in one.
+                if ns.Disenchant.AnnounceDealsSoon then
+                    ns.Disenchant:AnnounceDealsSoon()
+                else
+                    ns.Disenchant:AnnounceDeals()
+                end
+            end)
         end
         -- Not while the flips are put away (UI/Tab_Deals.lua).
         if UI.DEALS_SHOW_FLIPS and ns.VendorFlips and C_Timer and C_Timer.After then
@@ -685,11 +677,12 @@ end
 
 function UI:OnInventoryUpdated()
     -- One build of the queue's costs and shopping list for the whole
-    -- redraw (Queue:Keeping).
+    -- redraw (Queue:Keeping). The bags or coins moved by themselves, so
+    -- the tab may build over frames (RefreshActiveTabOverFrames).
     if ns.Queue and ns.Queue.Keeping then
-        ns.Queue:Keeping(self.RefreshActiveTab, self)
+        ns.Queue:Keeping(self.RefreshActiveTabOverFrames, self)
     else
-        self:RefreshActiveTab()
+        self:RefreshActiveTabOverFrames()
     end
 
     -- Crafting something new changes what there is to list.
@@ -706,6 +699,21 @@ function UI:RefreshActiveTab()
 
     local tab = self.tabs[self.activeTab]
     if tab and tab.refresh then tab.refresh() end
+end
+
+--- Redraw the tab up for something the game did by itself: loot, coins, a
+--- craft landing in the bags. Every loot with the Profit or Level Up tab
+--- up worked the whole list out again in one frame (a hitch each time,
+--- found 2026-12-04). A tab with a lighter redraw (refreshPicked) keeps
+--- the rows it shows, works the list out a few rows a frame and then
+--- draws, as it does when it is picked. A click or a setting still calls
+--- RefreshActiveTab and answers at once.
+function UI:RefreshActiveTabOverFrames()
+    if not self.window or not self.window:IsShown() then return end
+
+    local tab = self.tabs[self.activeTab]
+    local redraw = tab and (tab.refreshPicked or tab.refresh)
+    if redraw then redraw() end
 end
 
 --------------------------------------------------------------------------------
@@ -912,8 +920,8 @@ function UI:SetWindowScale(value)
     if ns.Config then ns.Config:Set("windowScale", scale) end
     self:ApplyScale(scale)
 
-    -- The Settings tab shows the size; keep it in step when it is open.
-    if self.activeTab == "settings" then self:RefreshActiveTab() end
+    -- The Settings window shows the size; keep it in step when it is open.
+    if self.RefreshSettings then self:RefreshSettings() end
 
     return math.min(scale, UI.FitScale())
 end
@@ -987,7 +995,7 @@ function UI:BuildSizeGrip()
         if ns.Config then ns.Config:Set("windowScale", UI.ClampScale(window:GetScale())) end
         UI:SavePosition()
         if ns.PostPanel then ns.PostPanel:Reflow() end
-        if UI.activeTab == "settings" then UI:RefreshActiveTab() end
+        if UI.RefreshSettings then UI:RefreshSettings() end
     end
 
     grip:SetScript("OnMouseDown", function(self, button)
@@ -1100,7 +1108,7 @@ function UI:Show()
 
     local last = ns.db and ns.db.lastTab
     last = last and (UI.MOVED_TABS[last] or last)
-    if last and not self.tabs[last] then last = nil end
+    if last and not (self.tabs[last] and not self.tabs[last].opensWindow) then last = nil end
     self:SelectTab(self.activeTab or last or self.tabOrder[1].key)
     self:UpdateHeader()
 
@@ -1652,24 +1660,38 @@ end
 -- prints the reason.
 --
 -- @param name the label to go back to once the wait is over
+--- Put words on a button only when it does not say them already. This
+--- runs for every Sell row four times a second, and nearly every time the
+--- words are the ones the button shows. Read from the button's own label,
+--- never remembered, so words set some other way are seen. A button with
+--- no label to read is set every time.
+local function SetWords(button, text)
+    local label = button.label
+    if type(label) == "table" and type(label.GetText) == "function" then
+        local ok, shown = pcall(label.GetText, label)
+        if ok and shown == text then return end
+    end
+    button:SetText(text)
+end
+
 local function ApplyWaitLabel(button, name, seconds, reason)
     if not button then return end
 
     if seconds and seconds > 0.05 then
         -- Rounded up, so the last fraction of a second still shows "1s" rather
         -- than sitting on "0s" while the wait is genuinely still running.
-        button:SetText(("%ds"):format(math.max(1, math.ceil(seconds))))
+        SetWords(button, ("%ds"):format(math.max(1, math.ceil(seconds))))
         button.waitingLabel = true
         button.waitTip = reason
     elseif reason then
         -- No number to give: the client's throttle and the player's own sell
         -- window both end when they end. Saying "wait" beats counting down to
         -- zero and then carrying on refusing.
-        button:SetText(L["wait"])
+        SetWords(button, L["wait"])
         button.waitingLabel = true
         button.waitTip = reason
     else
-        button:SetText(name)
+        SetWords(button, name)
         button.waitingLabel = false
         button.waitTip = nil
     end
@@ -2172,7 +2194,7 @@ function UI:AttachToMerchant()
     end
 
     if not button then
-        button = Widgets.CreateButton(UIParent, L["Buy materials"], function()
+        button = Widgets.CreateButton(UIParent, L["Buy Materials"], function()
             ns.Vendor:BuyNeeded()
             UI:UpdateMerchantButton()
         end, {
@@ -2216,7 +2238,7 @@ function UI:UpdateMerchantButton()
 
     if ns.Vendor:IsBuying() then
         ShowMerchantButton(button, true)
-        MerchantWords(button, L["Buying..."])
+        MerchantWords(button, L["Buying"])
         button:SetEnabledState(false)
         button.tooltipText = L["Purchases in progress"]
         return
@@ -2238,7 +2260,10 @@ function UI:UpdateMerchantButton()
 
     if #lines == 0 and UI.ButlerLoaded() then
         -- Butler's bar sits at the vendor with its own buttons, so an inert
-        -- one here is only in the way.
+        -- one here is only in the way. A material that is cheaper at the
+        -- auction house is still a line (Vendor:GetNeeded), so the button
+        -- stays and buys it; hidden then, it looked broken (players'
+        -- reports, 2026-12-04).
         ShowMerchantButton(button, false)
         return
     end
@@ -2260,7 +2285,7 @@ function UI:UpdateMerchantButton()
         MerchantWords(button, L["Buy Materials"], L.Format(#lines == 1 and "%d item, %s" or "%d items, %s",
             #lines, Util.FormatMoney(total, { short = true })))
     else
-        MerchantWords(button, L["Buy materials"], Util.FormatMoney(total, { short = true }))
+        MerchantWords(button, L["Buy Materials"], Util.FormatMoney(total, { short = true }))
     end
     button:SetEnabledState(true)
 
@@ -2278,7 +2303,7 @@ function UI:UpdateMerchantButton()
     end
 
     if #lines > 10 then
-        parts[#parts + 1] = "  " .. L.Format("...and %d more", #lines - 10)
+        parts[#parts + 1] = "  " .. L.Format("and %d more", #lines - 10)
     end
 
     if cheaperNote then parts[#parts + 1] = cheaperNote end
@@ -2427,16 +2452,39 @@ function UI:BuildMinimapButton()
     self:JoinSharedMinimap()
 end
 
---- The window on its Settings tab; a second right-click puts it away.
-function UI:OpenSettings()
-    self:Build()
-    if TSTabs:Route("settings") then return end
-    if self.window:IsShown() and self.activeTab == "settings" then
-        self:Hide()
+-- Old page names, and the page each one opens now. A page of its own
+-- (pricing, queue, mail, auction, data) opens by its own key.
+UI.OLD_SETTINGS_PAGES = {
+    windows = "panels", general = "panels",
+    tooltips = "all", sounds = "all", sharing = "all", all = "all", about = "all", look = "all",
+}
+
+--- Open the one Settings window on Tradeskills, on `pageKey` when given.
+--- With no page, a second call while it is open on Tradeskills puts it away
+--- (the minimap button's right-click).
+function UI:OpenSettings(pageKey)
+    local One = ns.OneSettings
+    if not One then return end
+    local key = pageKey and (UI.OLD_SETTINGS_PAGES[pageKey] or pageKey) or nil
+    if not key and One:IsShown() and One.Window and One.Window.addon == "tradeskills" then
+        One:Hide()
         return
     end
-    self:Show()
-    self:SelectTab("settings")
+    if key == "all" then
+        One:Open("all")
+    else
+        One:Open("tradeskills", key)
+    end
+end
+
+--- True while the one Settings window is open.
+function UI:SettingsShown()
+    return ns.OneSettings ~= nil and ns.OneSettings:IsShown()
+end
+
+--- Read the rows showing again, after something changed a setting.
+function UI:RefreshSettings()
+    if ns.OneSettings and ns.OneSettings.Refresh then ns.OneSettings:Refresh() end
 end
 
 --- Sign up for the shared Blackthornes button (UI/SharedMinimap.lua). While
@@ -2757,7 +2805,7 @@ function UI:RegisterGameOptions()
         -- The game's panel is left as it is: hiding a stock frame runs the
         -- game's own code as this addon and taints it. The window comes up
         -- over the panel. Already on Settings, the press leaves it open.
-        if UI.window and UI.window:IsShown() and UI.activeTab == "settings" then return end
+        if UI:SettingsShown() then return end
         UI:OpenSettings()
     end, { width = 210, height = 24 })
     open:SetPoint("TOPLEFT", blurb, "BOTTOMLEFT", 0, -14)
@@ -3085,6 +3133,7 @@ end
 function TSTabs:Leave()
     if not self.area then return end
     self.leaving = true
+    self.arriving, UI.drawHeld = nil, nil
     if TSShown(UI.window) then
         local ok, err = pcall(UI.window.Hide, UI.window)
         if not ok and ns.Debug then ns.Debug("one window leave:", tostring(err)) end
@@ -3094,6 +3143,100 @@ function TSTabs:Leave()
     TSTabs:LayOut()
     if ns.PostPanel and ns.PostPanel.Reflow then pcall(ns.PostPanel.Reflow, ns.PostPanel) end
     self.leaving = false
+end
+
+-- How long a tab picked as the one window opens for a game window waits
+-- for that window's own tab to take over, in seconds (TSTabs:HoldDraw).
+TSTabs.ARRIVAL_WAIT = 1
+
+local function Now()
+    local ok, now = pcall(GetTime)
+    return ok and type(now) == "number" and now or 0
+end
+
+--- The tab a game window's place brings into the one window, or nil.
+function TSTabs.ArrivalTab(place)
+    if place == "auction" then return "auctionhouse" end
+    local dock = UI.DOCK_TABS[place]
+    return dock and dock.key or nil
+end
+
+--- The one window is opening for the game window at `place`.
+function TSTabs:Arriving(place)
+    self.arriving, self.arrivingAt = place, Now()
+end
+
+--- Whether the one window now sits beside the game window it opened for.
+function TSTabs:Arrived()
+    local One = TSTabs.One()
+    if not One then return true end
+    local okDocked, docked = pcall(One.Docked)
+    return okDocked and docked == true
+end
+
+--- True when the tab `key` is picked while the one window opens for a game
+--- window whose own tab takes over a frame later, once the window docks
+--- (TSTabs:Settle). The tab picked now is then drawn only if it is still up
+--- after that. Opening a profession window built the remembered tab in
+--- full (Disenchanting priced every deal), only to hide it under Crafting
+--- the next frame: a hitch at every open (2026-12-03).
+function TSTabs:HoldDraw(key)
+    -- Out of sight (the one window just left, or folded away): drawn when
+    -- the window shows again (TSTabs:DrawOnShow). Closing a profession
+    -- window put the remembered tab back and built it in full for nobody.
+    if not (UI.window and UI.window:IsShown()) then
+        UI.drawHeld = key
+        return true
+    end
+    local place = self.arriving
+    if not place then return false end
+    if key == TSTabs.ArrivalTab(place) or Now() - (self.arrivingAt or 0) > TSTabs.ARRIVAL_WAIT then
+        self.arriving = nil
+        return false
+    end
+    UI.drawHeld = key
+    if not self.holdTimer then
+        self.holdTimer, self.holdTries = true, 0
+        C_Timer.After(0.05, function() TSTabs:DrawHeld() end)
+    end
+    return true
+end
+
+--- The window came back into sight: the tab picked while it was away is
+--- drawn, a moment later, unless picking it again drew it (UI:Show) or a
+--- game window's tab is about to take over (TSTabs:DrawHeld does that one).
+function TSTabs:DrawOnShow()
+    if not UI.drawHeld then return end
+    C_Timer.After(0, function()
+        local key = UI.drawHeld
+        if not key or TSTabs.arriving or TSTabs.holdTimer then return end
+        UI.drawHeld = nil
+        local tab = UI.tabs and UI.tabs[key]
+        if tab and key == UI.activeTab and UI.window and UI.window:IsShown() then UI:DrawTab(tab) end
+    end)
+end
+
+--- Draw the held tab once the game window's tab had its chance: dropped
+--- if another tab took over, drawn if it is still the one up.
+function TSTabs:DrawHeld()
+    self.holdTimer = nil
+    local key = UI.drawHeld
+    if not key then return end
+    if UI.activeTab ~= key then
+        UI.drawHeld = nil
+        return
+    end
+    local waited = Now() - (self.arrivingAt or 0)
+    self.holdTries = (self.holdTries or 0) + 1
+    if self.arriving and not TSTabs:Arrived() and waited <= TSTabs.ARRIVAL_WAIT
+        and self.holdTries <= TSTabs.ARRIVAL_WAIT / 0.05 then
+        self.holdTimer = true
+        C_Timer.After(0.05, function() TSTabs:DrawHeld() end)
+        return
+    end
+    self.arriving, UI.drawHeld = nil, nil
+    local tab = UI.tabs and UI.tabs[key]
+    if tab and UI.window and UI.window:IsShown() then UI:DrawTab(tab) end
 end
 
 --- The auction house opened (UI:AttachToAuctionHouse). With the one window
@@ -3117,6 +3260,7 @@ function TSTabs:AtAuctionHouse()
         if not self.area and not (okOpen and isOpen) then
             UI.openedFor = "auction"
             fold = choice == "button" and UI.ahAsked ~= true
+            TSTabs:Arriving("auction")
         end
         pcall(One.Open, "tradeskills")
     end
@@ -3173,6 +3317,7 @@ function TSTabs:AtDock(place)
         if not self.area and not (okOpen and isOpen) then
             UI.openedFor = place
             fold = choice == "button"
+            TSTabs:Arriving(place)
         end
         pcall(One.Open, "tradeskills")
     end
@@ -3292,7 +3437,7 @@ function TSTabs:SettleDock()
         self.beforeDock = nil
         if not (key and UI.tabs and UI.tabs[key]) then key = (ns.db and ns.db.lastTab) or "profit" end
         key = UI.MOVED_TABS[key] or key
-        if not (UI.tabs and UI.tabs[key]) then key = "profit" end
+        if not (UI.tabs and UI.tabs[key]) or UI.tabs[key].opensWindow then key = "profit" end
         if not self.atAuction then UI:SelectTab(key) end
         -- The game's window may still be open (another addon picked on the
         -- rail): the panel goes back beside it, as before.
@@ -3339,18 +3484,15 @@ function TSTabs:Closed(frame)
     if One and One.Close then pcall(One.Close) end
 end
 
---- "One Window:" on the Windows page: written to every loaded addon's save.
---- Settings stays open, in the one window or on its own.
+--- "All Addons in One Window:": written to every loaded addon's save.
 function TSTabs:SetOneWindow(on)
     local SharedWindow = ns.SharedWindow
     if not SharedWindow then return end
-    local onSettings = UI.window and UI.window:IsShown() and UI.activeTab == "settings"
     SharedWindow.SetOn(on and true or false)
     if not on and self.area then
         local One = TSTabs.One()
         if One and One.Close then pcall(One.Close) end
     end
-    if onSettings then UI:OpenSettings() end
 end
 
 --- True for the tabs that are only there while docked beside a game

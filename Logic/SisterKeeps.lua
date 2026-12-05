@@ -17,13 +17,16 @@
 --   _G.BlackthornesButler.Quests:Reason(itemID)          -- an open quest's need
 --   _G.BlackthornesButler.Ammo:Keeps(itemID)             -- a hunter's own ammo
 --   _G.BlackthornesButler.Learning:Get(itemID)           -- "keep" once bought back
---   _G.BlackthornesButler.KeepHere:Count(itemID)         -- how many to keep here
+--   _G.BlackthornesButler.KeepHere:Effective(itemID)     -- how many Butler keeps here, its
+--                                                        -- restock list too (else :Count)
+--   _G.BlackthornesButler.Verdicts:KeepLevelUpOn()       -- "Keep Level Up Materials:"
 --   _G.BlackthornesButler.Verdicts:Waiting(itemID, bag, slot)
 --                                                        -- { short, reason, cost, now, usual }
 --   _G.BlackthornesButler.Verdicts:SellAnyway(itemID)    -- the drawer's Sell Anyway
 --   _G.BlackthornesButler.Verdicts:AltLevelUpOn()        -- "Send Level Up Materials to Alts:"
 --   _G.BlackthornesButler.Verdicts:AltRecipesOn()        -- "Mail Recipes to Who Can Learn Them:"
 --   _G.BlackthornesButler.Verdicts:AltsLeftOut()         -- { [key] = true }, alts unticked there
+--   _G.BlackthornesButler.Verdicts:RuleOn("learnRecipes") -- "Recipes You Can Learn:"
 --
 -- Butler's Wait for a Better Price (2026-11-14): a waiting item stays on
 -- the drawer with a Butler Says Wait tag and a Sell Anyway button, and
@@ -261,6 +264,22 @@ local function ButlerReason(itemID)
     if Ask("BlackthornesButler", "Learning", "Get", itemID) == "keep" then
         return L["You bought this back, so Butler keeps it"]
     end
+
+    -- Butler's "Keep Level Up Materials:": a material an orange or yellow
+    -- craft still uses (a player saw Butler say Keep and the Sell list
+    -- offer it, 2026-11-30). The list is this addon's own, the one Butler
+    -- reads. A mark on the item (Always sell, mail, disenchant) comes
+    -- first, as in Butler.
+    if choice == nil
+        and Ask("BlackthornesButler", "Verdicts", "KeepLevelUpOn") == true then
+        local butler = ns.Butler
+        local ok, mats = false, nil
+        if butler and butler.LevelUpMaterials then ok, mats = pcall(butler.LevelUpMaterials, butler) end
+        local profession = ok and type(mats) == "table" and mats[itemID]
+        if type(profession) == "string" and profession ~= "" then
+            return L.Format("Used to level your %s", profession)
+        end
+    end
     return nil
 end
 
@@ -268,7 +287,10 @@ end
 --- Butler's or Tradeskills' own, Logic/KeepHere.lua), and why; or nil.
 --- Where both have a number, the bigger one wins (the owner, 2026-10-18).
 local function KeepHereHold(itemID, count)
-    local butler = Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
+    -- The number Butler keeps by, its restock list's too ("keep 20 water"
+    -- held nothing here, 2026-11-30); an older Butler has only Count.
+    local butler = Number((Ask("BlackthornesButler", "KeepHere", "Effective", itemID)))
+        or Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
     local keepHere = Sister("BlackthornesButler", "KeepHere")
     local all = butler and butler > 0 and keepHere and type(keepHere.IsAll) == "function"
         and select(2, pcall(keepHere.IsAll, butler)) == true
@@ -347,12 +369,12 @@ function SisterKeeps:Hold(itemID, held, count, price)
     return answer[1], answer[2], answer[3]
 end
 
---- Why to craft it first, or nil: a recipe the character playing knows
---- (Butler:CraftFor, the check Butler's Craft group uses) makes one of it
---- worth more than one listed at `price` brings after the cut. Only while
---- "Craft First" is ticked.
-function SisterKeeps:CraftReason(itemID, count, price)
-    if not self:CraftFirst() then return nil end
+--- The craft that beats selling, or nil: a recipe the character playing
+--- knows (Butler:CraftFor, the check Butler's Craft group uses) makes one
+--- of it worth more than one listed at `price` brings after the cut.
+--- Returns the craft's name and what one of the item is worth in it, in
+--- copper. The Sell list and the item tooltip both ask this.
+function SisterKeeps:BetterCraft(itemID, count, price)
     price = tonumber(price)
     local butler = ns.Butler
     if not (price and price > 0 and butler and butler.CraftFor) then return nil end
@@ -369,13 +391,22 @@ function SisterKeeps:CraftReason(itemID, count, price)
     local name = craft.itemID and ns.Util and ns.Util.GetItemName
         and ns.Util.GetItemName(craft.itemID, craft.name) or craft.name
     if type(name) ~= "string" or name == "" then return nil end
-    local copper = math.floor(perItem + 0.5)
+    return name, math.floor(perItem + 0.5)
+end
+
+--- Why to craft it first, or nil: BetterCraft found one. Only while
+--- "Craft First" is ticked.
+function SisterKeeps:CraftReason(itemID, count, price)
+    if not self:CraftFirst() then return nil end
+    local name, copper = self:BetterCraft(itemID, count, price)
+    if not name then return nil end
     local money = ns.Util and ns.Util.FormatMoney and ns.Util.FormatMoney(copper) or tostring(copper)
     return L.Format("Worth more as %s: %s each", name, money)
 end
 
 --- What an alt needs mailed (2026-11-27), while Butler's "Send Level Up
---- Materials to Alts:" or "Mail Recipes to Who Can Learn Them:" is ticked:
+--- Materials to Alts:" or "Mail Recipes to Who Can Learn Them:" is ticked,
+--- or a recipe Butler's "Recipes You Can Learn:" keeps (2026-12-05):
 --- how many to hold back, and why; or nil. The rest still sells.
 function SisterKeeps.AltHold(itemID, count)
     local butler = ns.Butler
@@ -388,6 +419,23 @@ function SisterKeeps.AltHold(itemID, count)
         if ok and type(recipe) == "table" and type(recipe.to) == "string" then
             return 1, recipe.now and L.Format("%s can learn this", recipe.to)
                 or L.Format("%s can learn this at %s %d", recipe.to, tostring(recipe.profession), recipe.skill or 0)
+        end
+    end
+    -- Butler's "Recipes You Can Learn:" (2026-12-05: a 225 tailor was told
+    -- to sell a 250 Tailoring recipe): one copy of a recipe the one playing
+    -- or an alt can learn, now or later, stays. A mark on the item (Always
+    -- sell, mail) comes first, as in Butler.
+    if butler.LearnerFor and Ask("BlackthornesButler", "Verdicts", "Choice", itemID) == nil
+        and Ask("BlackthornesButler", "Verdicts", "RuleOn", "learnRecipes") == true then
+        local ok, who = pcall(butler.LearnerFor, butler, itemID, leaveOut)
+        if ok and type(who) == "table" then
+            if who.me then
+                return 1, who.now and L["You can learn this now."]
+                    or L.Format("You can learn this at %d", who.skill or 0)
+            elseif type(who.to) == "string" then
+                return 1, who.now and L.Format("%s can learn this", who.to)
+                    or L.Format("%s can learn this at %s %d", who.to, tostring(who.profession), who.skill or 0)
+            end
         end
     end
     if Ask("BlackthornesButler", "Verdicts", "AltLevelUpOn") == true and butler.AltLevelUp then

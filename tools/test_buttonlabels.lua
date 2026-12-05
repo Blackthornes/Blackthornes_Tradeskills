@@ -1,6 +1,6 @@
 -- A button made by Widgets.CreateButton keeps its words in button.label, a
 -- FontString: SetText and the label colour call methods on it. Writing a
--- plain string there broke "Forget character" and "Clear Items" on the
+-- plain string there broke "Forget Character" and "Clear Items" on the
 -- Characters tab (attempt to call a nil value in Widgets.lua as the button
 -- armed). Keep a button's own words in another field, such as baseText.
 
@@ -37,7 +37,7 @@ assert(#bad == 0, "a button's label FontString is overwritten with a string:\n" 
 -- The Characters tab keeps both buttons' words apart and puts them back
 -- from there when the two-click arm runs out.
 local chars = Read("UI/Tab_Characters.lua")
-assert(chars:find('card.forget.baseText = L["Forget character"]', 1, true), "forget keeps its words in baseText")
+assert(chars:find('card.forget.baseText = L["Forget Character"]', 1, true), "forget keeps its words in baseText")
 assert(chars:find('card.clear.baseText = L["Clear Items"]', 1, true), "clear keeps its words in baseText")
 assert(chars:find("button:SetText(button.baseText", 1, true), "Disarm restores from baseText")
 assert(not chars:find("button:SetText(button.label", 1, true), "Disarm never passes the FontString to SetText")

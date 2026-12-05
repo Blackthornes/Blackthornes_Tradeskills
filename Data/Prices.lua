@@ -543,6 +543,28 @@ function Prices:TouchedSince(since)
     return items
 end
 
+--- What the lists read for an item that someone else's price can move:
+--- its value, cheapest listing and lowest price, as Prices:GetValue gives
+--- them. Read before a shared price is stored and handed to SharedMoved
+--- after.
+function Prices:SharedAnswer(itemID)
+    return self:GetValue(itemID) or false, self:GetValue(itemID, "lowest") or false,
+        self:GetValue(itemID, "min") or false
+end
+
+--- A guildmate's, the realm's or the other account's price for `itemID`
+--- was stored. Counted as a change only when it moved what SharedAnswer
+--- read before: these come in all day, a message at a time, and most are
+--- for items a fresh scan of your own already prices, so they change
+--- nothing on screen. Each one used to count, and the auction house's Sell
+--- list was built again for it. True when it moved.
+function Prices:SharedMoved(itemID, value, lowest, min)
+    local a, b, c = self:SharedAnswer(itemID)
+    if a == value and b == lowest and c == min then return false end
+    self:Touch(itemID)
+    return true
+end
+
 --- Is this a ladder that can be walked: pairs of a credible price and a
 --- count above 0, cheapest first?
 local function ValidLadder(ladder)
@@ -624,6 +646,9 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     if ladder == nil and Prices.BrowseLow(record, marketValue) then
         record.min = minBuyout
         record.ignoredLow = marketValue
+        -- Your own listing is no stray low price: it is what you listed at,
+        -- and a new one never goes above it (Profit:YourCheapest, 2026-11-30).
+        if ownMin then record.ownMin = ownMin end
         return record, "lone low"
     end
 
@@ -1133,9 +1158,9 @@ end
 -- own also gives way to Auctionator's when Auctionator saw the item later.
 -- GetScanValue answers from the scans alone.
 -- "Prefer TSM Prices:" (`preferTsmPrices`, the owner 2026-11-12): TSM's
--- price takes over from your own scan once that is this old. Fixed, apart
--- from the stale setting (staleAfterSeconds).
-Prices.PREFER_TSM_AFTER = 3600
+-- price takes over from your own scan whenever TSM has one, at any scan
+-- age (the owner, 2026-12-04; it used to wait until the scan was an hour
+-- old). The stale setting (staleAfterSeconds) plays no part.
 
 --- True when "Prefer TSM Prices:" is ticked and TSM Prices is on.
 function Prices:PrefersTSM()
@@ -1145,13 +1170,33 @@ function Prices:PrefersTSM()
 end
 
 --- TSM's price when "Prefer TSM Prices:" says to use it for this item:
---- ticked, and your own scan is missing or more than PREFER_TSM_AFTER old.
---- nil otherwise, or when TSM has no price.
+--- ticked, whatever the age of your own scan. nil otherwise, or when TSM
+--- has no price.
 function Prices:PreferredTSM(itemID, which)
     if which == "rival" or not self:PrefersTSM() then return nil end
-    local age = self:GetAge(itemID)
-    if age and age <= self.PREFER_TSM_AFTER then return nil end
     return AskOther(ns.TSMPrices, itemID, which)
+end
+
+--- True when "Prefer TSM Prices:" has TSM's price standing in for your own
+--- scan of this item. What the scan saw (today's cheapest listing) is then
+--- old news too: Butler's answer leaves it out (a player's report,
+--- 2026-12-04: Butler still worked from a scan TSM had taken over from).
+--- Not counted as a price used.
+function Prices:GivesWayToTSM(itemID)
+    if not self:PrefersTSM() then return false end
+    local tsm = ns.TSMPrices
+    return (tsm and tsm.GetValue and tsm:GetValue(itemID, "market")) ~= nil
+end
+
+--- Save "Prefer TSM Prices:" (Settings). Counted as a price change, so
+--- Butler and the lists ask again instead of keeping what they worked out
+--- under the old choice.
+function Prices:SetPrefersTSM(on)
+    local config = ns.Config
+    if not (config and config.Set) then return end
+    config:Set("preferTsmPrices", on and true or false)
+    if ns.TSMPrices and ns.TSMPrices.Forget then ns.TSMPrices:Forget() end
+    self:Touch()
 end
 
 --- Your other account's price for an item and when it saw it, when that
@@ -1176,8 +1221,8 @@ function Prices:GetValue(itemID, which)
     local scanned = self:GetScanValue(itemID, which)
     if which == "rival" then return scanned end
 
-    -- With "Prefer TSM Prices:" ticked, TSM's price stands in for a scan
-    -- more than an hour old, ahead of the other account, guild and realm.
+    -- With "Prefer TSM Prices:" ticked, TSM's price stands in for your
+    -- scan, ahead of the other account, guild and realm.
     -- A price set by hand still applies below. No TSM price, the usual way.
     local preferred = self:PreferredTSM(itemID, which)
     if preferred then
@@ -1253,6 +1298,11 @@ function Prices:GetValue(itemID, which)
     if not scanned then
         local first, second = self:OrderedOthers()
         scanned = AskOther(first, itemID, which) or AskOther(second, itemID, which)
+    end
+    -- Last of all, the daily price list (Logic/DailyPrices.lua, the
+    -- Blackthornes Prices addon), when it is loaded and nothing above had one.
+    if not scanned then
+        scanned = AskOther(ns.DailyPrices, itemID, which)
     end
 
     local mine, mode = self:GetMine(itemID)
@@ -1692,6 +1742,50 @@ function Prices:GetLinkValue(link, which)
     end
 
     return self:GetValue(itemID, which), false
+end
+
+--- Someone else's cheapest listing of this copy's own suffix, from a fresh
+--- reading. Second value: true when the copy is a random suffix copy at
+--- all. A suffix copy whose suffix nobody else lists (or that can't be
+--- placed yet) gets nil, never the item's rival, which is the cheapest of
+--- every OTHER suffix too: a lone seller of one suffix was told its price
+--- had dropped to another suffix's (a player's report, 2026-12-03). A copy
+--- with bonuses on an item that keeps suffix prices counts as a suffix copy
+--- even while its name is not loaded.
+function Prices:GetSuffixRival(link)
+    local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+    if not itemID then return nil, false end
+    local suffix = Prices.SuffixOf(link)
+    if not suffix then
+        local record = self:GetTable()[itemID]
+        local keeps = type(record) == "table" and type(record.suffixes) == "table" and next(record.suffixes) ~= nil
+        local bonuses = Util.LinkBonuses and Util.LinkBonuses(link) or {}
+        return nil, keeps and #bonuses > 0
+    end
+    local entry = self:GetSuffixEntry(itemID, suffix)
+    local fresh = ns.Config and ns.Config:Get("staleAfterSeconds") or (48 * 3600)
+    if entry and (tonumber(entry.seen) or 0) >= time() - fresh then return entry.rival, true end
+    return nil, true
+end
+
+--- One copy's price from its own suffix alone, as if each suffix were its
+--- own item: the suffix's recent price, or a price the player set (on the
+--- suffix, or "use" on the item). Nil when the suffix has none, never the
+--- item's price, which mixes every suffix together. The Sell list prices a
+--- random green with this when nothing is listed (the owner, 2026-12-02:
+--- one suffix's mix price ran 3 times what that suffix sold for).
+function Prices:GetSuffixOwnValue(link, which)
+    local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+    local suffix = itemID and Prices.SuffixOf(link) or nil
+    if not suffix then return nil end
+    local mine, mode, ownMine = self:GetMine(itemID, suffix)
+    local own = self:GetSuffixValue(itemID, suffix, which)
+    if own then
+        if mine and (mode == "use" or own < mine) then return mine end
+        return own
+    end
+    if mine and (ownMine or mode == "use") then return mine end
+    return nil
 end
 
 --------------------------------------------------------------------------------

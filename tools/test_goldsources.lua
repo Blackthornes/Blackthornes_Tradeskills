@@ -96,7 +96,7 @@ local lines = UI.SourceLines({}, {
     auctionSales = 9000, vendorSales = 0,
     allTime = { quests = 1204, kills = 18430, questGold = 9031200 },
 })
-local heading, at = Find(lines, "THIS WEEK")
+local heading, at = Find(lines, "This Week")
 check("THIS WEEK heads the week", heading and heading.heading and at == 1)
 local quests = Find(lines, "Quests")
 check("quests: how many and gold each", quests.note == "4 done" and quests.right:find("^1200c") and quests.right:find("300c each"))
@@ -104,7 +104,7 @@ local mobs = Find(lines, "Mobs")
 check("mobs: kills and coin plus loot each", mobs.note == "50 killed" and mobs.right:find("^500c") and mobs.right:find("50c each"))
 check("their loot is worth", Find(lines, "Their loot is worth").right == "2000c more")
 check("auction sales shown, empty vendor sales left out", Find(lines, "Auction sales") and not Find(lines, "Vendor sales"))
-check("ALL TIME with counts grouped", Find(lines, "ALL TIME").heading and Find(lines, "Quests done").right == "1,204"
+check("ALL TIME with counts grouped", Find(lines, "All Time").heading and Find(lines, "Quests done").right == "1,204"
     and Find(lines, "Mobs killed").right == "18,430" and Find(lines, "Gold from quests").right == "9031200c"
     and not Find(lines, "Gold looted"))
 

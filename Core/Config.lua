@@ -54,6 +54,10 @@ local DEFAULTS = {
         -- price, so a 1c undercut only jumps the line. Saves that already
         -- hold a number keep it (ApplyDefaults fills only what is missing).
         undercutCopper = 0,
+        -- List At (2026-11-29): "cheapest" lists at the cheapest listing,
+        -- "average" at the average price from scans (or the cheapest when
+        -- that is higher). Starts on "cheapest"; never rename it.
+        listAt = "cheapest",
 
         -- What to list a craft at when nothing is competing with it: what
         -- its materials are worth, plus this much. Two cases reach it --
@@ -122,6 +126,10 @@ local DEFAULTS = {
         verifyPriceBeforePosting = true,
         -- A fresh price lists on the click, no Yes/No box (2026-10-14).
         fastListing = true,
+        -- Prices on the Sell list are checked when it opens, so the first
+        -- click lists (Logic/CheckAhead.lua, 2026-11-29). On unless
+        -- unticked; never rename it.
+        checkPricesAhead = true,
         -- Post just under the big stack rather than under a few cheap ones
         -- that sell first (2026-10-15). Off unless ticked; never rename it.
         overcutting = false,
@@ -363,6 +371,11 @@ local DEFAULTS = {
         -- 2026-11-17). See ItemTooltip:AddUsedInLines. Never rename it.
         tooltipUsedIn = true,
 
+        -- The Sell list's "Worth more as" craft, on an item's tooltip (a
+        -- Discord ask, 2026-12-04). Off until the player turns it on. See
+        -- ItemTooltip:AddWorthMoreLine. Never rename it.
+        tooltipWorthMore = false,
+
         -- Off, Shift or Always for each tooltip line (asked 2026-10-18):
         -- true keeps that line for while Shift is held. Whether a line is on
         -- stays in its own setting above, and the sales lines' Shift is
@@ -375,6 +388,7 @@ local DEFAULTS = {
         tooltipCrateShift = false,
         tooltipBoughtShift = false,
         tooltipUsedInShift = false,
+        tooltipWorthMoreShift = false,
 
         -- A green arrow on the icon of any gear that is an upgrade for the
         -- character playing, as Blackthornes Equipment judges it. Does
@@ -478,6 +492,10 @@ local DEFAULTS = {
         -- "quest" or "any"). Never rename either.
         levelUpHaveSkill = false,
         levelUpLearnFrom = "trainerVendor",
+        -- "Hide Bind on Pickup:" on the LEARN NEXT line and on Recipes to
+        -- Learn (2026-12-05): leave out recipes whose craft binds when
+        -- made. Off by default. Never rename.
+        levelUpHideBound = false,
         -- The recipe wishlist (2026-11-17): stars on recipes to learn, and
         -- a note at a vendor or trainer that teaches one. Off unless ticked.
         -- "Wishlist First" on Level Up's LEARN NEXT line and on Recipes to
@@ -493,6 +511,10 @@ local DEFAULTS = {
         -- Road to 300's "Stop At:" (2026-11-26): 150, 225 or 300, where the
         -- road ends. Never rename it.
         roadStopAt = 300,
+        -- Road to 300's "Use Merchant's Favor:" (2026-12-01): the road may
+        -- pick recipes bought with Merchant's Favor, as far as the favor
+        -- held goes. Off unless turned on. Never rename it.
+        roadUseFavor = false,
 
         -- Keep the game's "A buyer has been found for your auction" lines out
         -- of chat. The sale still goes into the Sales tab (Data/Mail.lua's
@@ -522,6 +544,11 @@ local DEFAULTS = {
         -- (Logic/DisenchantLog.lua, `salvagerLog`). On to start with (the
         -- owner, 2026-11-24); Config:SalvagerApartOnOnce.
         salvagerApart = true,
+        -- What the Disenchanting tab's Auction House and My Bags lists are
+        -- priced and sorted by while salvagerApart is on: "plain" or
+        -- "salvager" (the owner, 2026-11-29; Price By: on the tab). Plain to
+        -- start with, so nothing changes until a player picks Salvager.
+        disenchantPriceBy = "plain",
         -- The "made 1 of X, 4 left" lines while crafting from the queue.
         craftChat = true,
         -- The cheer when Set goal makes a Farmer goal.
@@ -590,6 +617,12 @@ local DEFAULTS = {
         -- stock limit when it is listed for less (2026-10-13). Off: the
         -- shopping list sends you to the vendor. See Vendor:KeepsInStock.
         vendorItemsOnAuction = false,
+        -- The colors a vendor's price counts for on the Sell list
+        -- (2026-11-28), as the quality numbers ticked: 1 White, 2 Green,
+        -- 3 Blue, 4 Purple. Unticked, an item lists at its auction price
+        -- even when a vendor pays more. Grey always goes to a vendor.
+        -- See Posting.VendorPriceFor.
+        vendorPriceFor = "1234",
         -- A warning line on the auction house's buy window when buying a
         -- queue material costs this many percent more than the shopping list
         -- said (2026-10-11). 0 turns it off. See UI/BuyQuantity.lua.
@@ -891,6 +924,11 @@ local DEFAULTS = {
     -- items the queue made for those actions, never more than are carried.
     -- See Logic/QueueActions.lua.
     queueMarks = {},
+
+    -- Keep on Hand (2026-12-05): itemID -> how many to keep across this
+    -- realm and side; short, the rest is queued. Never rename it. See
+    -- Logic/KeepOnHand.lua.
+    keepOnHand = {},
 
     -- The recipe wishlist (2026-11-17): GUID -> recipeID -> true, the
     -- recipes each character starred. Never rename it. See Logic/Wishlist.lua.

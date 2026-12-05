@@ -39,6 +39,16 @@ Theme.colors = {
     ink       = { 0.110, 0.078, 0.024 },   -- #1C1406
     well      = { 0.059, 0.047, 0.031 },   -- #0F0C08
     metal     = { 0.541, 0.427, 0.180 },   -- #8A6D2E
+    -- Bronze Plate buttons (2026-12-04): the main button's face fades from
+    -- bronzeTop to bronzeBottom (bronzeLit* under the mouse) in a metal
+    -- edge; every other button's face fades from plateTop to plateBottom.
+    bronzeTop       = { 0.227, 0.184, 0.110 },   -- #3A2F1C
+    bronzeBottom    = { 0.110, 0.086, 0.051 },   -- #1C160D
+    bronzeLitTop    = { 0.290, 0.235, 0.133 },   -- #4A3C22
+    bronzeLitBottom = { 0.141, 0.110, 0.063 },   -- #241C10
+    plateTop        = { 0.149, 0.125, 0.086 },   -- #262016
+    plateBottom     = { 0.078, 0.063, 0.039 },   -- #14100A
+    plateShadow     = { 0, 0, 0 },               -- the words' drop shadow
     profit    = { 0.310, 0.820, 0.545 },   -- #4FD18B
     loss      = { 0.898, 0.376, 0.310 },   -- #E5604F
     warn      = { 0.910, 0.757, 0.353 },
@@ -56,6 +66,13 @@ Theme.colors = {
     way_vendor     = { 0.910, 0.800, 0.560 },   -- #E8CC8F
     way_disenchant = { 0.776, 0.580, 0.957 },   -- #C694F4
 
+    -- The top three of a ranked list wear gold, silver and bronze, as
+    -- Farmer's Rankings do (2026-12-04).
+    medalGold   = { 1.00, 0.82, 0.30 },
+    medalSilver = { 0.78, 0.80, 0.84 },
+    medalBronze = { 0.80, 0.52, 0.30 },
+    medalText   = { 0.06, 0.06, 0.07 },
+
     -- Column headings in the game's own yellow.
     heading   = { 1.000, 0.820, 0.000 },   -- #FFD100
     text      = { 1.000, 1.000, 1.000 },   -- #FFFFFF, plain values in white as the game draws them
@@ -63,6 +80,9 @@ Theme.colors = {
     -- the dense tables (ages, column headings, hints) is readable.
     muted     = { 0.608, 0.573, 0.486 },   -- #9B927C
     dim       = { 0.478, 0.443, 0.369 },   -- #7A715E
+    -- Grey words while a panel is see-through (2026-12-04): light
+    -- parchment, so they read over grass, snow or fire.
+    mutedSeeThrough = { 0.937, 0.902, 0.812 },   -- #EFE6CF
 
     -- Untinted, for Blizzard border textures that already carry their own
     -- gold colouring and only look muddy when tinted again.
@@ -218,6 +238,105 @@ function Theme.CreateLabel(parent, size, colorKey, justify)
     label:SetJustifyH(justify or "LEFT")
     label:SetWordWrap(false)
     return label
+end
+
+--------------------------------------------------------------------------------
+-- Words over the world (see-through panels, 2026-12-04)
+--------------------------------------------------------------------------------
+
+-- While a panel is see-through every word gets a thin black outline and the
+-- grey ones (muted, dim) turn light parchment. What each word had is kept,
+-- so the glass coming back puts it all back. A row's redraw sets its color
+-- again: the word's own SetTextColor and SetFont are wrapped once, so a
+-- redraw while see-through keeps the look and still updates what goes back.
+local overWorld = setmetatable({}, { __mode = "k" })
+local wrapped = setmetatable({}, { __mode = "k" })
+
+local function Outlined(flags)
+    return type(flags) == "string" and flags:find("OUTLINE") ~= nil
+end
+
+local function WithOutline(flags)
+    if type(flags) ~= "string" or flags == "" then return "OUTLINE" end
+    return flags .. ",OUTLINE"
+end
+
+local function Near(a, b) return math.abs(a - b) < 0.01 end
+
+--- True for the house greys: the words that turn parchment.
+function Theme.IsGreyWord(r, g, b)
+    r, g, b = tonumber(r), tonumber(g), tonumber(b)
+    if not (r and g and b) then return false end
+    for _, key in ipairs({ "muted", "dim" }) do
+        local c = Theme.colors[key]
+        if c and Near(r, c[1]) and Near(g, c[2]) and Near(b, c[3]) then return true end
+    end
+    return false
+end
+
+local function Wrap(label)
+    if wrapped[label] then return end
+    wrapped[label] = true
+    local ownColor, ownFont = label.SetTextColor, label.SetFont
+    label.SetTextColor = function(self, r, g, b, a)
+        local was = overWorld[self]
+        if was then
+            was.r, was.g, was.b, was.a = r, g, b, a
+            if Theme.IsGreyWord(r, g, b) then
+                local c = Theme.colors.mutedSeeThrough
+                return ownColor(self, c[1], c[2], c[3], a)
+            end
+        end
+        return ownColor(self, r, g, b, a)
+    end
+    label.SetFont = function(self, font, size, flags, ...)
+        local was = overWorld[self]
+        if was then
+            was.flags = flags
+            if not Outlined(flags) then flags = WithOutline(flags) end
+        end
+        return ownFont(self, font, size, flags, ...)
+    end
+end
+
+--- Turn one word's see-through look on or off.
+function Theme.WordOverWorld(label, on)
+    if type(label) ~= "table" or type(label.GetObjectType) ~= "function" then return end
+    local ok, kind = pcall(label.GetObjectType, label)
+    if not ok or kind ~= "FontString" then return end
+    if on then
+        if overWorld[label] then return end
+        local okFont, font, size, flags = pcall(label.GetFont, label)
+        if not okFont or not font or not size then return end
+        -- Banners and floats with their own outline are left alone.
+        if Outlined(flags) then return end
+        local okColor, r, g, b, a = pcall(label.GetTextColor, label)
+        if not okColor then r, g, b, a = nil, nil, nil, nil end
+        Wrap(label)
+        overWorld[label] = { flags = flags or "", r = r, g = g, b = b, a = a }
+        pcall(label.SetFont, label, font, size, flags or "")
+        if r and g and b then pcall(label.SetTextColor, label, r, g, b, a) end
+    else
+        local was = overWorld[label]
+        if not was then return end
+        overWorld[label] = nil
+        local okFont, font, size = pcall(label.GetFont, label)
+        if okFont and font and size then pcall(label.SetFont, label, font, size, was.flags or "") end
+        if was.r and was.g and was.b then pcall(label.SetTextColor, label, was.r, was.g, was.b, was.a) end
+    end
+end
+
+--- The see-through look on every word in `frame` and the frames inside it.
+function Theme.WordsOverWorld(frame, on)
+    if type(frame) ~= "table" then return end
+    if type(frame.GetRegions) == "function" then
+        local regions = { pcall(frame.GetRegions, frame) }
+        for i = 2, #regions do Theme.WordOverWorld(regions[i], on) end
+    end
+    if type(frame.GetChildren) == "function" then
+        local children = { pcall(frame.GetChildren, frame) }
+        for i = 2, #children do Theme.WordsOverWorld(children[i], on) end
+    end
 end
 
 -- One unanchored label per size, for measuring text no label holds yet.
@@ -652,7 +771,7 @@ end
 --
 -- Returns the label; the rule hangs off it as label.rule.
 function Theme.CreateHeading(parent, text, size)
-    local label = Theme.CreateLabel(parent, size or "tiny", "accent")
+    local label = Theme.CreateLabel(parent, size or "small", "accent")
     label:SetText(text)
     return Theme.StyleHeading(label, parent)
 end
@@ -879,6 +998,21 @@ end
 local MEDIA = ([[Interface\AddOns\%s\Media\]]):format(ADDON)
 Theme.MEDIA = MEDIA
 
+--- A small arrow for which way a price went (2026-12-04): green and up,
+--- or red and down. `tex:SetWay(true)` points it up, `false` down.
+function Theme.CreateTrendArrow(parent, size)
+    size = size or 10
+    local tex = parent:CreateTexture(nil, "ARTWORK")
+    tex:SetSize(size, math.floor(size * 0.65 + 0.5))
+    tex:SetTexture(MEDIA .. [[Frame\SortArrow]])
+    function tex:SetWay(up)
+        -- The art points down.
+        if up then self:SetTexCoord(0, 1, 1, 0) else self:SetTexCoord(0, 1, 0, 1) end
+        self:SetVertexColor(Theme.Unpack(up and "profit" or "loss"))
+    end
+    return tex
+end
+
 -- How the mark on a recommended craft is drawn. Three of them because this is
 -- the one part of the addon that cannot be checked outside the game: a texture
 -- path that does not resolve draws nothing at all and looks exactly like a
@@ -969,4 +1103,71 @@ function Theme.SetMark(mark, tier)
     mark:SetSize(size, size)
     mark:SetAlpha(shape.alpha)
     mark:Show()
+end
+
+--------------------------------------------------------------------------------
+-- Bronze Plate buttons (2026-12-04)
+--
+-- The same in all five addons. A button's face is lighter at the top like
+-- worn metal: bronze for the main button, a plain dark plate for the rest.
+-- The colors live here, so Widgets.CreateButton never names one.
+--------------------------------------------------------------------------------
+
+--- How much darker a held button's face goes: one step toward black.
+Theme.PLATE_PRESSED = 0.3
+
+--- Paint a Bronze Plate face on `texture`. `primary` picks the bronze face;
+--- `p` (0 to 1) lights the bronze face toward its hover colors (a plain
+--- plate keeps its face under the mouse); `pressed` drops it one step
+--- darker. Where the client cannot draw a gradient the face is one flat
+--- color between the two.
+function Theme.PaintPlate(texture, primary, p, pressed)
+    if not texture then return end
+    p = math.max(0, math.min(1, tonumber(p) or 0))
+
+    local top = { Theme.Unpack(primary and "bronzeTop" or "plateTop") }
+    local bottom = { Theme.Unpack(primary and "bronzeBottom" or "plateBottom") }
+    if primary and p > 0 then
+        local litTop = { Theme.Unpack("bronzeLitTop") }
+        local litBottom = { Theme.Unpack("bronzeLitBottom") }
+        for i = 1, 3 do
+            top[i] = top[i] + (litTop[i] - top[i]) * p
+            bottom[i] = bottom[i] + (litBottom[i] - bottom[i]) * p
+        end
+    end
+    if pressed then
+        local keep = 1 - Theme.PLATE_PRESSED
+        for i = 1, 3 do
+            top[i] = top[i] * keep
+            bottom[i] = bottom[i] * keep
+        end
+    end
+
+    texture:SetColorTexture(1, 1, 1, 1)
+    local ok = false
+    if type(CreateColor) == "function" and type(texture.SetGradient) == "function" then
+        ok = pcall(texture.SetGradient, texture, "VERTICAL",
+            CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    end
+    if not ok then
+        texture:SetColorTexture((top[1] + bottom[1]) / 2, (top[2] + bottom[2]) / 2,
+            (top[3] + bottom[3]) / 2, 1)
+    end
+    texture.plateTop, texture.plateBottom = top, bottom
+    return ok
+end
+
+--- A Bronze Plate button's words: a black drop shadow, one pixel down and
+--- right, so gold words stay sharp on the dark face.
+function Theme.PlateLabel(label)
+    if not label then return end
+    pcall(label.SetShadowColor, label, Theme.Unpack("plateShadow"))
+    pcall(label.SetShadowOffset, label, 1, -1)
+end
+
+--- The faint light line inside a main button's top edge.
+function Theme.PlateSheen(sheen, primary)
+    if not sheen then return end
+    sheen:SetColorTexture(Theme.Unpack("accentHi", 0.18))
+    sheen:SetShown(primary and true or false)
 end

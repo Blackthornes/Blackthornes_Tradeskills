@@ -406,6 +406,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
@@ -457,7 +459,9 @@ list.opts.updateRow(loneRow, Find(list.data, 3003))
 check("QTY with no book read is a dash", loneRow.cells[5].text == "--")
 
 list.opts.onClick(Find(list.data, 3001), 1, "LeftButton")
-check("picking a row fills the profit bar", bars[1] and math.abs(bars[1].value - 0.6) < 1e-9)
+check("picking a row shows its margin", (function()
+  for _, label in ipairs(labels) do if label.text == "150%" then return true end end
+  return false end)())
 
 list.opts.menu(Find(list.data, 3003))[1].run()
 check("right-click's menu searches the auction house for it first", sent[#sent] == "item3003")
@@ -477,31 +481,30 @@ local function Showing(text)
     return false
 end
 
-check("a lone low listing says so, in words short enough to fit", Showing("Buy for (lone low)"))
-check("the note gives the scan's age", Note():find("(10m ago)", 1, true) ~= nil)
-check("and that it may have sold", Note():find("may have sold", 1, true) ~= nil)
+check("a lone low listing says so, in words short enough to fit", Showing("Buy For (Lone Low):"))
+check("the Scanned: row gives the scan's age", Showing("Scanned:") and Showing("10m ago"))
 
 -- The list is kept for hours; the age is read when the row is picked.
 ns.Prices.GetAge = function() return 7200 end
 list.opts.onClick(Find(list.data, 3003), 1, "LeftButton")
-check("picked again later, the note's age is read again", Note():find("(2h ago)", 1, true) ~= nil)
+check("picked again later, the age is read again", Showing("2h ago"))
 ns.Prices.GetAge = function() return 600 end
 
 -- A new search or filter is a different list, so it starts at the top.
 local tops = rawget(list, "toTop") or 0
 searched("item")
 check("a new search starts the list at the top", rawget(list, "toTop") == tops + 1)
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("so does a filter", rawget(list, "toTop") == tops + 2)
-checkboxes["Only deals over my minimums"].onToggle(true)
+checkboxes["Only Deals Over My Minimums:"].onToggle(true)
 searched("")
 
 config.minProfit = 50
 tab.refresh()
 check("Settings minimums hold the grey back", Find(list.data, 3006) == nil)
-checkboxes["Only deals over my minimums"].onToggle(false)
+checkboxes["Only Deals Over My Minimums:"].onToggle(false)
 check("unticking shows it", Find(list.data, 3006) ~= nil)
-checkboxes["Only deals over my minimums"].onToggle(true)
+checkboxes["Only Deals Over My Minimums:"].onToggle(true)
 config.minProfit = 0
 
 -- Redraws for bag changes and auction events reuse the list; walking every
@@ -646,8 +649,8 @@ check("GETS shows the price it lists again at", row.cells[3].text ~= "")
 check("VIA says AH", row.cells[7].text == "AH")
 
 list.opts.onClick(Find(list.data, 4002), 1, "LeftButton")
-check("the detail says what it usually sells for", Showing("Usually sells for"))
-check("and that it lists beside the next listing", Showing("List again at (next listing)"))
+check("the detail says what it usually sells for", Showing("Usually Sells For:"))
+check("and that it lists beside the next listing", Showing("List Again At (Next Listing):"))
 
 ns.Scanner.isAuctionHouseOpen = true
 printed = {}
@@ -682,9 +685,9 @@ check("with the other way kept for the detail", both.others and #both.others == 
 list.opts.onClick(both, 1, "LeftButton")
 local other
 for _, label in ipairs(labels) do
-    if label.text:find("^Other ways: sold to a vendor") then other = label.text end
+    if label.text:find("Other ways: sold to a vendor", 1, true) then other = label.text end
 end
-check("and the detail says what the other way makes", other ~= nil)
+check("and the profit hover says what the other way makes", other ~= nil)
 
 sellTo.onSelect({ vendor = true })
 both = Find(list.data, 4008)

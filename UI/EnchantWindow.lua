@@ -153,7 +153,7 @@ EnchantWindowUI.Rect = Rect
 -- The words on the strip
 --------------------------------------------------------------------------------
 
---- "Strange Dust 26/1 · Soul Dust 0/2 · 75c": each material with have/need
+--- "Strange Dust 26/1   Soul Dust 0/2   Cost: 75c": each material with have/need
 --- in green or red, then the cost. Pure, given the rows and a name lookup.
 function EnchantWindowUI.InfoLine(rows, cost, nameOf)
     local parts = {}
@@ -164,9 +164,9 @@ function EnchantWindowUI.InfoLine(rows, cost, nameOf)
         parts[#parts + 1] = ("%s |c%s%d/%d|r"):format(name or "?", hex, math.min(data.have or 0, 9999), data.need or 0)
     end
     if cost and cost > 0 and ns.Util and ns.Util.FormatMoney then
-        parts[#parts + 1] = ns.Util.FormatMoney(cost)
+        parts[#parts + 1] = L["Cost:"] .. " " .. ns.Util.FormatMoney(cost)
     end
-    return table.concat(parts, " · ")
+    return table.concat(parts, "   ")
 end
 
 local function MaterialName(itemID)
@@ -259,9 +259,9 @@ function EnchantWindowUI:BuildSlot(frame)
                 GameTooltip:AddLine(L.Format(L["+%d%% for you"], entry.gain), 0.31, 0.82, 0.55)
             end
             GameTooltip:AddDoubleLine(L["Replaces:"], entry.current or L["Nothing"], 1, 0.82, 0, 0.7, 0.7, 0.7)
-            GameTooltip:AddLine(L["Click to pick an item. You can also drop one here."], 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(L["Click or drop an item here."], 0.6, 0.6, 0.6, true)
         else
-            GameTooltip:SetText(L["Click to pick an item. You can also drop one here."], 1, 1, 1, 1, true)
+            GameTooltip:SetText(L["Click or drop an item here."], 1, 1, 1, 1, true)
         end
         GameTooltip:Show()
     end)
@@ -598,7 +598,7 @@ local function ListLine(list, index)
     return line
 end
 
---- WORN, then IN YOUR BAGS, each item with its gain or the enchant on it.
+--- Worn, then In Your Bags, each item with its gain or the enchant on it.
 function EnchantWindowUI:DrawList()
     local list = self.list
     if not list then return end
@@ -610,11 +610,11 @@ function EnchantWindowUI:DrawList()
         if entry.worn then worn[#worn + 1] = entry else bags[#bags + 1] = entry end
     end
     if #worn > 0 then
-        rows[#rows + 1] = { heading = L["WORN"] }
+        rows[#rows + 1] = { heading = L["Worn"] }
         for _, entry in ipairs(worn) do rows[#rows + 1] = { entry = entry } end
     end
     if #bags > 0 then
-        rows[#rows + 1] = { heading = L["IN YOUR BAGS"] }
+        rows[#rows + 1] = { heading = L["In Your Bags"] }
         for _, entry in ipairs(bags) do rows[#rows + 1] = { entry = entry } end
     end
     if #rows == 0 then rows[1] = { empty = true } end
@@ -637,6 +637,9 @@ function EnchantWindowUI:DrawList()
         line.edge:Hide()
         if data.heading or data.empty then
             line.icon:Hide()
+            -- Headings one size up.
+            pcall(line.name.SetFont, line.name, Theme.FONT,
+                (Theme.sizes and Theme.sizes[data.heading and "large" or "normal"]) or 13, "")
             line.name:SetText(data.heading or L["Nothing you have can take this enchant."])
             line.name:SetTextColor(Theme.Unpack(data.heading and "accent" or "muted"))
             line.right:SetText("")
@@ -646,6 +649,7 @@ function EnchantWindowUI:DrawList()
             band = 0
         else
             band = band + 1
+            pcall(line.name.SetFont, line.name, Theme.FONT, (Theme.sizes and Theme.sizes.normal) or 13, "")
             local entry = data.entry
             Theme.SetItemIcon(line.icon, ItemIDOf(entry.link), entry.link)
             line.name:SetText(NameOf(entry.link) or "")

@@ -278,6 +278,8 @@ ns.Widgets = {
     end,
     ShowItemTooltip = function() return true end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local tabs = {}
 ns.UI = {
@@ -389,7 +391,7 @@ local de = {
     -- Pages since 2026-10-22; select() keeps the steps below readable.
     view = Under("disenchanting", made.strips),
     list = Under("disenchanting", made.lists),
-    hideTooHigh = Under("disenchanting", made.checkboxes, Labelled("Only ones I can disenchant")),
+    hideTooHigh = Under("disenchanting", made.checkboxes, Labelled("Only Ones I Can Disenchant:")),
     detail = Under("disenchanting", panels),
 }
 

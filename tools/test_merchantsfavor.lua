@@ -387,6 +387,34 @@ check("a secret currency is ignored, not an error", ok)
 C_CurrencyInfo.GetCurrencyInfo = raising
 
 --------------------------------------------------------------------------------
+print("\nwhat Road to 300 asks (Use Merchant's Favor, 2026-12-01)")
+
+check("favor by the trade camps' currency", MerchantsFavor.IsFavorCost({ amount = 30, currency = 3402 }))
+check("favor by the currency a turn-in taught", MerchantsFavor.IsFavorCost({ amount = 30, currency = 3001 }))
+check("favor by name when no currency is given", MerchantsFavor.IsFavorCost({ name = "Merchant's Favor", amount = 5 }))
+check("a token item is not favor", not MerchantsFavor.IsFavorCost({ name = "Carved Centaur Totem", amount = 60, item = 254432 }))
+check("another currency is not favor", not MerchantsFavor.IsFavorCost({ name = "Honor", amount = 5, currency = 1792 }))
+
+-- Before any turn-in taught the currency, the trade camps' one is read,
+-- but only when the game names it Merchant's Favor.
+local taught = ns.db.merchantsFavor.favorCurrency
+ns.db.merchantsFavor.favorCurrency = nil
+local currencyName = "Merchant's Favor"
+C_CurrencyInfo.GetCurrencyInfo = function(id)
+    if id == 3402 then return { name = currencyName, quantity = 77 } end
+    return { name = "Honor", quantity = 1 }
+end
+check("favor held, read before any turn-in", MerchantsFavor:FavorHave() == 77)
+currencyName = "Something Else"
+check("not when the game names that currency otherwise", MerchantsFavor:FavorHave() ~= 77)
+ns.db.merchantsFavor.favorCurrency = taught
+C_CurrencyInfo.GetCurrencyInfo = raising
+
+local perFavor = MerchantsFavor:PerFavor()
+check("what a favor costs: a number or nil", perFavor == nil or type(perFavor) == "number")
+check("kept for the next ask", MerchantsFavor:PerFavor() == perFavor)
+
+--------------------------------------------------------------------------------
 print("\nthe crate list on the auction house's Buy tab")
 
 -- Two Apprentice Textiles and one Apprentice Herbs in the bags, 23 Linen
@@ -521,6 +549,8 @@ ns.Widgets = {
         return list
     end,
 }
+-- Toolbars use switches since 2026-12-04; the fake answers both.
+ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
 ns.Scanner = { isAuctionHouseOpen = true }
@@ -593,16 +623,24 @@ local function Showing(pattern)
     end
 end
 
+--- A hover in the detail pane that holds the pattern.
+local function Hover(pattern)
+    for _, note in ipairs(ns.DealsFavor.DetailNotes()) do
+        if note:find(pattern) then return note end
+    end
+end
+
 list.opts.onClick(Row(list.data, "apprentice-textiles"), 1, "LeftButton")
-check("the detail says the reward is reported", Showing("^Players report 5 favor") ~= nil)
+check("the detail shows the favor", Showing("^Favor:$") ~= nil and Showing("^5$") ~= nil)
+check("its hover says the reward is reported", Hover("^Players report 5 favor") ~= nil)
 check("and lists the bundles, none marked", Showing("^40 Linen Cloth$") ~= nil
     and Showing("^20 Light Leather$") ~= nil)
 check("with no over-a-stack note", Showing("more than one stack") == nil)
 
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "LeftButton")
-check("a learned reward says how often it was seen", Showing("seen on 2 turn%-ins") ~= nil)
+check("a learned reward says how often it was seen", Hover("seen on 2 turn%-ins") ~= nil)
 
-buttons["Search bundle"].onClick()
+buttons["Search Bundle"].onClick()
 check("the bundle button searches for its material", sent[#sent] == SILVERLEAF)
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "RightButton")
 check("right-click searches for the crate and its cheapest bundle", many and many.ids[1] == HERBS
@@ -627,7 +665,7 @@ list.opts.updateRow(row, Row(list.data, "apprentice-textiles"))
 check("BUNDLE says Make, pinned at the column's left", row.make and row.make.text == "Make" and row.make.shown == true
     and row.cells[3].text:find("Make") == nil)
 list.opts.onClick(Row(list.data, "apprentice-textiles"), 1, "LeftButton")
-check("the detail says making is cheaper", Showing("^Cheaper to make:") ~= nil)
+check("the bundle's hover says making is cheaper", Hover("^Cheaper to make:") ~= nil)
 
 -- A craft with a cooldown is never Make (Discord, 2026-11-27: 10 Gold Bars
 -- by transmute, one an hour at most). Cost:FindRecipeToMake leaves it out.
@@ -647,7 +685,7 @@ searched("")
 
 list.opts.onClick(Row(list.data, "artisan-ore"), 1, "LeftButton")
 printed = {}
-buttons["Search crate"].onClick()
+buttons["Search Crate"].onClick()
 check("a crate never seen says to type its name", #printed == 1 and printed[1]:find("type its name") ~= nil)
 
 check("the over-a-stack box is gone", checkboxes["Skip bundles over a stack"] == nil)

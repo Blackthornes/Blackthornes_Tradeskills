@@ -439,7 +439,13 @@ local function RowFor(recipeID, recipe, opts, search, tally)
                 recipeID = recipeID,
                 name = name,
                 outputItemID = recipe.outputItemID,
-                priceable = (analysis and analysis.priceable) == true,
+                -- Never scanned, the price is the materials plus the
+                -- markup, so the profit is only ever the markup: shown as
+                -- "not scanned yet" and sorted with the unpriced, as the
+                -- tooltip and the queue count it (on Discord, 2026-12-04:
+                -- 8g 75s each here, a 19g loss in the tooltip).
+                priceable = (analysis and analysis.priceable) == true and not analysis.priceDerived,
+                priceDerived = (analysis and analysis.priceable and analysis.priceDerived) and true or nil,
                 profit = (analysis and analysis.profit) or 0,
 
                 -- Which way the profit is for, and what each way makes,
@@ -457,7 +463,8 @@ local function RowFor(recipeID, recipe, opts, search, tally)
                 materialCost = analysis and analysis.cost
                     and analysis.cost.priceable and analysis.cost.total or nil,
                 rank = RankOf(analysis),
-                reason = analysis and analysis.reason or nil,
+                reason = analysis and (analysis.reason
+                    or (analysis.priceable and analysis.priceDerived and L["not scanned yet"])) or nil,
                 soulbound = (analysis and analysis.soulbound) == true,
                 craftable = ns.Profit:GetCraftableCount(recipeID) or 0,
                 queued = (queued and queued.quantity) or 0,
@@ -655,6 +662,97 @@ function CraftPanel:SetQueued(line, wanted)
     end
 end
 
+--- Is Shift held? Read in a pcall, as every client value is.
+local function ShiftDown()
+    local ok, down = pcall(function() return IsShiftKeyDown and IsShiftKeyDown() end)
+    return ok and down == true
+end
+
+CraftPanel.ShiftDown = ShiftDown
+
+--- A short side to side shake: Shift-click on + with nothing to make.
+-- An animation the game plays, so the button's anchors never move.
+function CraftPanel.Shake(button)
+    if not (button and button.CreateAnimationGroup) then return end
+    local group = rawget(button, "shakeGroup")
+    if not group then
+        local ok, made = pcall(button.CreateAnimationGroup, button)
+        if not ok or type(made) ~= "table" then return end
+        group = made
+        local steps = { 3, -6, 6, -3 }
+        for order, x in ipairs(steps) do
+            local okAnim, move = pcall(group.CreateAnimation, group, "Translation")
+            if okAnim and type(move) == "table" then
+                pcall(move.SetOffset, move, x, 0)
+                pcall(move.SetDuration, move, 0.05)
+                pcall(move.SetOrder, move, order)
+            end
+        end
+        button.shakeGroup = group
+    end
+    pcall(group.Stop, group)
+    pcall(group.Play, group)
+end
+
+--- The Shift-click line for a + button's tooltip: how many the bags can
+--- make, or a grey line when they can make none.
+function CraftPanel.ShiftClickLine(craftable)
+    if (craftable or 0) > 0 then
+        return L.Format("Shift-click to queue all %d your bags can make.", craftable)
+    end
+    return "|cff9a9a9a" .. L["Shift-click queues all you can make. Your bags have the materials for none right now."] .. "|r"
+end
+
+--- Shift-click on +: queue as many as the bags can make right now.
+--
+-- Sets the total rather than adding: 3 queued with room for 10 makes 10,
+-- and more than that queued already is left alone. Bags only, the same
+-- count as the Craft button, and the max on hand still stops it, as + does.
+-- With nothing to make, nothing is queued: the button shakes and chat says
+-- why.
+-- @return how many were asked for on top of what was queued
+function CraftPanel:QueueAll(line, button)
+    local craftable = ns.Profit:GetCraftableCount(line.recipeID) or 0
+    if craftable <= 0 then
+        CraftPanel.Shake(button)
+        ns.Print(L.Format("Your bags don't have the materials for any %s.", line.name or ""))
+        return 0
+    end
+
+    local _, entry = ns.Queue:Find(line.recipeID, true)
+    local current = entry and entry.quantity or 0
+    if craftable <= current then return 0 end
+
+    QueueMore(line, craftable - current)
+    return craftable - current
+end
+
+--- Shift-click on a Queue tab +: the same, for a queued craft.
+--
+-- A sub-craft's count comes from the crafts it serves, so it is left alone.
+-- The row there carries no limit figures, so they are read here, the way
+-- the craft pane reads them.
+function CraftPanel:QueueAllForEntry(entry, button)
+    if not entry or entry.isDependency then return 0 end
+
+    local recipe = ns.Recipes:GetAny(entry.recipeID)
+    local outputItemID = recipe and recipe.outputItemID
+    local line = {
+        recipeID = entry.recipeID,
+        name = (recipe and recipe.name) or tostring(entry.recipeID),
+        outputItemID = outputItemID,
+    }
+
+    if outputItemID and ns.Auctions and ns.Auctions.GetRoom then
+        local room, posted, onHand, _, limit = ns.Auctions:GetRoom(outputItemID)
+        line.stock = (posted or 0) + (onHand or 0)
+        line.postLimit = limit or 0
+        line.roomInCrafts = RoomInCrafts(room, recipe)
+    end
+
+    return self:QueueAll(line, button)
+end
+
 --- The row's Craft button: make this recipe's queued crafts now.
 --
 -- A real click, so the game accepts it, the same as Craft next. One click
@@ -705,9 +803,15 @@ local function CreateRow(row)
     row.icon = Theme.CreateItemIcon(row, 13)
     row.icon:SetPoint("TOPLEFT", 8 + MARK_GUTTER, -3)
 
+    -- What one makes leads, right of the name (2026-12-04). Where it sells
+    -- is on the hover.
+    row.profit = Theme.CreateLabel(row, "small", "text", "RIGHT")
+    row.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+    row.profit:SetWordWrap(false)
+
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("TOPLEFT", 8 + MARK_GUTTER + 17, -4)
-    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+    row.name:SetPoint("TOPRIGHT", row.profit, "TOPLEFT", -4, 0)
 
     -- Full width: nothing stands to the right of this line any more, and it
     -- is the one that carries the numbers.
@@ -718,9 +822,16 @@ local function CreateRow(row)
     -- Reads - [box] +, the way a number you nudge up and down usually looks.
     -- The box is how many are queued: + and - change it by one, or type the
     -- number you want.
+    -- Shift-click queues all the bags can make (a player asked, the owner
+    -- said build it, 2026-11-28).
     row.add = Widgets.CreateButton(row, "+", function()
-        if row.data and not CraftPanel.ClickMeantElsewhere() then QueueMore(row.data, 1) end
-    end, { width = STEP_WIDTH, height = 15, primary = true })
+        if not row.data or CraftPanel.ClickMeantElsewhere() then return end
+        if ShiftDown() then
+            CraftPanel:QueueAll(row.data, row.add)
+        else
+            QueueMore(row.data, 1)
+        end
+    end,{ width = STEP_WIDTH, height = 15, primary = true })
     row.add:SetPoint("TOPRIGHT", -8, -1)
 
     row.quantity = Widgets.CreateNumberBox(row, {
@@ -814,7 +925,7 @@ local function UpdateRow(row, line)
     -- is something of this queued.
     local canCraftRow = line.queued > 0
     row.craft:SetShown(canCraftRow)
-    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT",
+    row.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT",
         -(TEXT_INSET + (canCraftRow and CRAFT_INSET or 0)), -4)
 
     if canCraftRow then
@@ -825,7 +936,7 @@ local function UpdateRow(row, line)
 
         row.craft:SetText(busy and L["Stop"] or L["Craft"])
         row.craft:SetEnabledState(busy or (ready and here) or false)
-        row.craft.tooltipText = busy and L["Stop crafting"]
+        row.craft.tooltipText = busy and L["Stop Crafting"]
             or not here and L["Open its profession to craft it"]
             or not ready and (reason or L["Nothing to make it with yet"])
             or L.Format("Craft the %d queued, as many as your materials make", line.queued)
@@ -855,30 +966,23 @@ local function UpdateRow(row, line)
     -- more than anything else on the row does.
     local stockText, saysQueued = StockText(line)
 
-    -- What it is worth, and whether you can make one right now: the two things
-    -- that decide whether this recipe is the one you want.
-    local function Detail(coins, withQueued)
+    -- What it is worth leads on the name line; the line under it reads as a
+    -- short sentence (2026-12-04): "Can make 4, have 2, 3 listed, queued 2".
+    local function Profit(coins)
+        if not line.priceable then return "" end
+        local amount = Util.FormatMoney(line.profit, { noColor = true, short = true, parts = coins })
+        local color = line.profit > 0 and "profit" or line.profit < 0 and "loss" or "muted"
+        return "|c" .. (ns.COLORS and ns.COLORS[color] or "ffffffff") .. amount .. "|r"
+    end
+    row.profit:SetText(Profit(nil))
+    if TooWide(row.name) and line.priceable then row.profit:SetText(Profit(2)) end
+
+    local function Detail(withQueued)
         local parts = {}
 
-        if line.priceable then
-            local amount = Util.FormatMoney(line.profit, { noColor = true, short = true, parts = coins })
-            -- A craft that makes money shows its amount in green, so it
-            -- reads at once. The rest of the line keeps its colour.
-            if line.profit > 0 and ns.COLORS and ns.COLORS.profit then
-                amount = "|c" .. ns.COLORS.profit .. amount .. "|r"
-            end
-            -- Which way it is for, in the VIA column's words.
-            local via = line.via and ns.Profit.WAY_LABELS and ns.Profit.WAY_LABELS[line.via]
-            if via then
-                parts[#parts + 1] = L.Format("%s each (%s)", amount, via)
-            else
-                parts[#parts + 1] = L.Format("%s each", amount)
-            end
-        elseif line.soulbound then
+        if not line.priceable then
             -- The whole reason is in the tooltip; the row has room for one word.
-            parts[#parts + 1] = L["soulbound"]
-        else
-            parts[#parts + 1] = line.reason or L["no price data"]
+            parts[#parts + 1] = line.soulbound and L["soulbound"] or (line.reason or L["no price data"])
         end
 
         parts[#parts + 1] = line.craftable > 0
@@ -893,12 +997,12 @@ local function UpdateRow(row, line)
             parts[#parts + 1] = L.Format("queued %d", line.queued)
         end
 
-        return table.concat(parts, " · ")
+        return (table.concat(parts, ", "):gsub("^%l", string.upper))
     end
 
     -- When the whole line runs past the row, the queued count goes first
-    -- (the box beside the name shows it), then coins off the amount.
-    SetFirstThatFits(row.detail, { Detail(nil, true), Detail(nil, false), Detail(2, false), Detail(1, false) })
+    -- (the box beside the name shows it).
+    SetFirstThatFits(row.detail, { Detail(true), Detail(false) })
 
     local limitApplies = line.atPostLimit and not CraftPanel:IgnoringLimit()
 
@@ -923,6 +1027,7 @@ local function UpdateRow(row, line)
                 line.stock or 0, line.name))
     else
         row.add.tooltipText = L.Format("Queue one more %s, or type how many in the box.", line.name)
+            .. "\n" .. CraftPanel.ShiftClickLine(line.craftable)
     end
 
     -- Greyed out with nothing of this recipe's own in the queue, so the
@@ -944,6 +1049,9 @@ local function ShowRowTooltip(row, line)
     if line.priceable then
         GameTooltip:AddDoubleLine(L["Profit each"],
             Util.FormatMoney(line.profit, { noColor = true }), 0.7, 0.7, 0.7, 1, 1, 1)
+    elseif line.priceDerived then
+        local r, g, b = Theme.Unpack("muted")
+        GameTooltip:AddDoubleLine(L["Profit each"], L["not scanned yet"], 0.7, 0.7, 0.7, r, g, b)
     else
         GameTooltip:AddLine(line.reason or L["No price data for this yet"], 0.9, 0.38, 0.31)
     end
@@ -954,8 +1062,13 @@ local function ShowRowTooltip(row, line)
         local r, g, b = 0.7, 0.7, 0.7
         if way.chosen then r, g, b = Theme.Unpack("accent") end
         local vr, vg, vb = Theme.Unpack(way.profit >= 0 and "profit" or "loss")
-        GameTooltip:AddDoubleLine(label, Util.FormatMoney(way.profit, { noColor = true }),
-            r, g, b, vr, vg, vb)
+        local value = Util.FormatMoney(way.profit, { noColor = true })
+        -- The auction house's price is only a guess until it is scanned.
+        if way.way == "auction" and line.priceDerived then
+            value = L["not scanned yet"]
+            vr, vg, vb = Theme.Unpack("muted")
+        end
+        GameTooltip:AddDoubleLine(label, value, r, g, b, vr, vg, vb)
     end
 
     -- Above materials, because on a profession still climbing it is the thing
@@ -1217,7 +1330,7 @@ function CraftPanel:Build()
 
     -- "Upgrades Only:" beside the search, shown only while Equipment can
     -- answer (UpdateUpgradesBox). The words are the profession window's box's.
-    local upgradesBox = Widgets.CreateCheckbox(body, L["Upgrades Only:"], function(checked)
+    local upgradesBox = Widgets.CreateSwitch(body, L["Upgrades Only:"], function(checked)
         ns.Config:Set("craftPaneUpgradesOnly", checked)
         CraftPanel:Refresh()
     end, ns.Config:Get("craftPaneUpgradesOnly") == true)
@@ -1261,7 +1374,7 @@ function CraftPanel:Build()
     -- list ends clearly where the buttons begin.
     ns.Collapse.CreateFooter(body, 78)
 
-    local craft = Widgets.CreateButton(body, L["Craft next"], function()
+    local craft = Widgets.CreateButton(body, L["Craft Next"], function()
         if ns.Crafting:IsBusy() then
             ns.Crafting:Stop()
         else
@@ -1281,7 +1394,7 @@ function CraftPanel:Build()
     -- The Keep in stock limit (Settings) hides crafts you already hold enough
     -- of and caps what + will queue. Ticking this lifts both, for this pane
     -- only, without changing the limit itself. Remembered between sessions.
-    local ignoreLimit = Widgets.CreateCheckbox(body, L["Ignore max on hand"], function(checked)
+    local ignoreLimit = Widgets.CreateSwitch(body, L["Ignore Max on Hand:"], function(checked)
         ns.Config:Set("craftPaneIgnoreLimit", checked)
         CraftPanel:Refresh()
     end, self:IgnoringLimit())
@@ -1355,14 +1468,14 @@ function CraftPanel:Build()
     progress:SetPoint("LEFT", summary, "LEFT", 0, 0)
     self.progress = progress
 
-    local openQueue = Widgets.CreateButton(body, L["Queue tab"], function()
+    local openQueue = Widgets.CreateButton(body, L["Queue Tab"], function()
         ns.UI:Show()
         ns.UI:SelectTab("queue")
     end, { width = QUEUE_TAB_WIDTH, height = 18, tooltip = L["Open the full queue, with its shopping list"] })
     openQueue:SetPoint("BOTTOMRIGHT", -14, 18)
 
     -- A queue can take a while to build, so emptying it takes a second click.
-    local clear = Widgets.CreateButton(body, L["Clear queue"], function()
+    local clear = Widgets.CreateButton(body, L["Clear Queue"], function()
         CraftPanel:OnClearClicked()
     end, { width = CLEAR_WIDTH, height = 18 })
     clear:SetPoint("RIGHT", openQueue, "LEFT", -6, 0)
@@ -1409,7 +1522,7 @@ function CraftPanel:UpdateClearButton()
 
     local armed = self.clearArmedUntil ~= nil and GetTime() < self.clearArmedUntil
 
-    button:SetText(armed and L["Confirm"] or L["Clear queue"])
+    button:SetText(armed and L["Confirm"] or L["Clear Queue"])
     button:SetEnabledState(not empty)
     button:SetConfirming(armed)
 
@@ -1461,7 +1574,7 @@ function CraftPanel:Attach(besideOnly)
     end
     if self.inOne then
         frame:Show()
-        self:Refresh()
+        self:RefreshKept()
         return
     end
     local opening = not frame:IsShown()
@@ -1491,7 +1604,7 @@ function CraftPanel:Attach(besideOnly)
     self.waitingForQueue = false
 
     frame:Show()
-    self:Refresh()
+    if opening then self:RefreshOnOpen() else self:RefreshKept() end
 
     -- Opening a profession puts the pane up after the main window, which
     -- left the pane drawn across it. The window the player had open stays
@@ -1629,6 +1742,11 @@ end
 
 function CraftPanel:WaitsForQueue()
     if self.inOne then return false end
+    -- Minimized into its round button (UI/FoldWindow.lua) it covers
+    -- nothing, and hiding it hid the button too, with nothing left to
+    -- click (two players' reports, 2026-11-30).
+    local round = ns.Collapse and ns.Collapse.round
+    if type(round) == "table" and round[COLLAPSE_KEY] then return false end
     local count = 0
     local Queue = ns.Queue
     if Queue and type(Queue.Count) == "function" then
@@ -1932,14 +2050,14 @@ function CraftPanel:UpdateCraftButton()
     if not button then return end
 
     if ns.Crafting:IsBusy() then
-        button:SetText(L["Stop crafting"])
+        button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
         return
     end
 
     if ns.Queue:Count() == 0 then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
         button.tooltipText = L["Nothing is queued"]
         return
@@ -1948,7 +2066,7 @@ function CraftPanel:UpdateCraftButton()
     local entry, readyElsewhere, slots = self:GetNextReadyHere()
 
     if not entry then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
 
         if readyElsewhere > 0 then
@@ -2072,8 +2190,18 @@ function CraftPanel:WatchLeave()
     C_Timer.After(self.LEAVE_LOOK, Look)
 end
 
+local function Now()
+    local ok, now = pcall(GetTime)
+    return ok and type(now) == "number" and now or 0
+end
+
 --- Put rows worked out for `opts` on screen, with everything that follows them.
-function CraftPanel:ApplyRows(rows, opts)
+function CraftPanel:ApplyRows(rows, opts, older, stamp)
+    -- Kept to show again (RefreshKept, RefreshOnOpen), with the stamp they
+    -- were worked out under. Rows from an earlier open carry none: fresh
+    -- ones are being worked out.
+    self.kept = { rows = rows, key = self.orderKey, stamp = not older and (stamp or self:RowStamp()) or nil,
+        at = Now() }
     self.heldOrder = {}
     for index, row in ipairs(rows) do
         self.heldOrder[row.recipeID] = index
@@ -2123,6 +2251,68 @@ function CraftPanel:Refresh()
     self:ApplyRows(self:GetRows(opts), opts)
 end
 
+-- How long rows just worked out may be shown again as they are, in seconds.
+CraftPanel.KEEP_ROWS_FOR = 2
+
+--- What the rows rest on that can move between two refreshes: the profession
+--- window, the prices, the queue, the bags and the recipes read. Rows worked
+--- out under the same stamp come out the same.
+function CraftPanel:RowStamp()
+    local recipes = ns.Recipes
+    local okCount, count = pcall(function() return recipes and recipes.Count and recipes:Count() end)
+    return table.concat({
+        tostring(recipes and recipes.windowGeneration),
+        tostring(ns.Prices and ns.Prices.changes),
+        tostring(ns.Queue and ns.Queue.version),
+        tostring(ns.Inventory and ns.Inventory.changes),
+        tostring(okCount and count),
+    }, "|")
+end
+
+--- Refresh, showing again the rows worked out a moment ago when nothing they
+--- rest on has moved (RowStamp) and the order is the same. Opening a
+--- profession window worked out every row three times in half a second: once
+--- beside the window, once more as the pane moved into the one window, and
+--- again when the open was looked at a moment later. Each pass priced every
+--- recipe in one frame, and players felt the open hitch (2026-12-03).
+function CraftPanel:RefreshKept()
+    local kept = self.kept
+    -- Rows from an earlier open on screen, fresh ones worked out over frames
+    -- (RefreshOnOpen): those are shown again, and the fresh ones follow.
+    local older = kept and kept.stamp == nil and self.slicing ~= nil
+    if self.stripMode or not kept or not (older or (not self.slicing and kept.stamp == self:RowStamp()
+        and Now() - kept.at <= CraftPanel.KEEP_ROWS_FOR)) then
+        return self:Refresh()
+    end
+    local opts = self:BeginRefresh()
+    if not opts then return end
+    if self.orderKey ~= kept.key then
+        self:StopSlicedRefresh()
+        self:ApplyRows(self:GetRows(opts), opts)
+        return
+    end
+    self:ApplyRows(kept.rows, opts, older)
+end
+
+--- The pane opening with the profession window. Opened on the same
+--- profession as last time, its list still holds the rows it showed then:
+--- they stay up and fresh ones are worked out over frames
+--- (RefreshInSlices), rather than every recipe priced in the frame the
+--- window opens. Another profession, or none before, is worked out at once.
+function CraftPanel:RefreshOnOpen()
+    local kept = self.kept
+    if self.stripMode or not kept then return self:Refresh() end
+    self:StopSlicedRefresh()
+    local opts = self:BeginRefresh()
+    if not opts then return end
+    if self.orderKey ~= kept.key then
+        self:ApplyRows(self:GetRows(opts), opts)
+        return
+    end
+    self:ApplyRows(kept.rows, opts, true)
+    self:RefreshInSlices()
+end
+
 -- How much of a frame a refresh in the background may take, in milliseconds.
 local SLICE_MS = 3
 
@@ -2152,6 +2342,7 @@ function CraftPanel:RefreshInSlices()
 
     local list, search = RowSources(self, opts)
     local rows, tally = {}, { hiddenAtLimit = 0, ignored = 0 }
+    local stamp = self:RowStamp()
 
     local worker = Util.NewWorker({
         budgetMs = SLICE_MS,
@@ -2165,7 +2356,7 @@ function CraftPanel:RefreshInSlices()
             if CraftPanel:IsShown() and not CraftPanel:IsCollapsed() then
                 CraftPanel.hiddenAtLimit = tally.hiddenAtLimit
                 CraftPanel.hiddenIgnored = tally.ignored
-                CraftPanel:ApplyRows(SortRows(rows, opts), opts)
+                CraftPanel:ApplyRows(SortRows(rows, opts), opts, false, stamp)
             end
 
             if CraftPanel.sliceAgain then
@@ -2237,14 +2428,14 @@ function CraftPanel:UpdateSummary()
     if craftTime and craftTime.seconds then
         local about = ns.CraftTime.Format(craftTime.seconds)
         for _, coins in ipairs({ 3, 2, 1 }) do
-            texts[#texts + 1] = L.Format("%d queued · about %s · profit |c%s%s|r%s", totals.crafts,
+            texts[#texts + 1] = L.Format("%d queued, about %s. Profit: |c%s%s|r%s", totals.crafts,
                 about, colour,
                 Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
                 marker)
         end
     end
     for _, coins in ipairs({ 3, 2, 1 }) do
-        texts[#texts + 1] = L.Format("%d queued · profit |c%s%s|r%s", totals.crafts, colour,
+        texts[#texts + 1] = L.Format("%d queued. Profit: |c%s%s|r%s", totals.crafts, colour,
             Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
             marker)
     end
@@ -2360,15 +2551,15 @@ local function UpdateQueuedRow(row, entry)
     local texts = {}
     if entry.isDependency then
         local parents = ns.Queue:GetDependencyParents(entry)
-        status = L.Format("for %s · %s",
-            #parents > 0 and table.concat(parents, ", ") or L["another craft"], status)
+        status = Util.Sentences(L.Format("for %s",
+            #parents > 0 and table.concat(parents, ", ") or L["another craft"]), status)
     end
 
     -- Kept after buying turned cheaper (Queue:RebuildDependencies): said
     -- first, in amber, with a Buy button to take it off.
     local kept = entry.isDependency and entry.buyCheaper == true
     if kept then
-        status = L.Format("buying is cheaper now · %s", status)
+        status = Util.Sentences(L["buying is cheaper now"], status)
         colour = "warn"
         local name = (recipe and recipe.name) or L["this"]
         local buy, make = ns.Queue:GetBuyOrMake(entry)
@@ -2385,8 +2576,9 @@ local function UpdateQueuedRow(row, entry)
     -- Who it is for, when another of your characters is waiting on it, or
     -- who makes it, when it is not this one: the longest that fits.
     local who = ns.Queue.DescribeWho and ns.Queue:DescribeWho(entry) or {}
-    for _, text in ipairs(who) do texts[#texts + 1] = text .. " · " .. status end
-    texts[#texts + 1] = status
+    -- Short sentences (2026-12-04): "You make this for Ann. Ready to craft."
+    for _, text in ipairs(who) do texts[#texts + 1] = Util.Sentences(text, status) end
+    texts[#texts + 1] = Util.Sentences(status)
     Theme.FitText(row.detail, texts)
     row.detail:SetTextColor(Theme.Unpack(colour))
 
@@ -2397,7 +2589,7 @@ local function UpdateQueuedRow(row, entry)
     local busy = ns.Crafting:IsBusy()
     row.craft:SetText(busy and L["Stop"] or L["Craft"])
     row.craft:SetEnabledState(busy or craftable)
-    row.craft.tooltipText = busy and L["Stop crafting"]
+    row.craft.tooltipText = busy and L["Stop Crafting"]
         or craftable and L["Craft these now, as many as your materials make"]
         or status
 end
@@ -2679,19 +2871,20 @@ function CraftPanel:BuildQueued()
     total:SetPoint("LEFT", frame, "BOTTOMLEFT", 14, 24)
     self.shoppingTotal = total
 
-    local toggle = Widgets.CreateButton(frame, L["Hide list"], function()
+    local toggle = Widgets.CreateButton(frame, L["Hide List"], function()
         CraftPanel:SetShoppingShown(not CraftPanel:IsShoppingShown())
     end, { width = 56, height = 16 })
     toggle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 16)
     total:SetPoint("RIGHT", toggle, "LEFT", -6, 0)
     self.shoppingToggle = toggle
 
-    local heading = Theme.CreateHeading(frame, L["SHOPPING LIST"])
+    local heading = Theme.CreateHeading(frame, L["Shopping List"])
     heading:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -8)
     self.shoppingHeading = heading
 
-    local columns = Theme.CreateLabel(frame, "tiny", "muted", "RIGHT")
-    columns:SetText(L["have / need"])
+    -- A column heading, caps in the game's yellow like Rankings (2026-12-04).
+    local columns = Theme.CreateLabel(frame, "tiny", "heading", "RIGHT")
+    columns:SetText(L["HAVE / NEED"])
     columns:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -8)
     heading.rule:SetPoint("RIGHT", columns, "LEFT", -6, 0)
     self.shoppingColumns = columns
@@ -2845,7 +3038,7 @@ function CraftPanel:RefreshQueued()
     self.shoppingHeading:SetShown(shown)
     self.shoppingColumns:SetShown(shown)
     self.shoppingList:SetShown(shown)
-    self.shoppingToggle:SetText(shown and L["Hide list"] or L["Shopping"])
+    self.shoppingToggle:SetText(shown and L["Hide List"] or L["Shopping"])
     self.shoppingToggle.tooltipText = not shown
         and L["Show what the queue still needs, minus what you have"] or nil
     self.shoppingTotal:SetText(self:ShoppingTotalText(lines))
@@ -2963,7 +3156,7 @@ function CraftPanel:IntoOne(container)
     -- Refresh brings the queued crafts back on the tab's right side.
     if ns.Crafting and ns.Crafting.isTradeSkillOpen then
         frame:Show()
-        self:Refresh()
+        self:RefreshKept()
     end
 end
 

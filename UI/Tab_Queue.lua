@@ -157,6 +157,43 @@ end
 -- per redraw (Queue:GetEntryCosts) so a row and the footer agree.
 local entryCosts = {}
 
+-- A queued craft picked with a left-click (a player asked, 2026-12-04):
+-- Materials Needed shows only what it takes until it is clicked again, Show
+-- All is pressed, or it leaves the queue. Kept by recipe, sub-craft or not,
+-- and crafter, since a redraw can build the queue's sub-craft rows anew.
+local QueuePick = {}
+ns.QueuePick = QueuePick
+
+function QueuePick.Key(entry)
+    if type(entry) ~= "table" or not entry.recipeID then return nil end
+    return (entry.isDependency and "sub:" or "craft:") .. tostring(entry.recipeID)
+        .. ":" .. tostring(entry.crafter or "")
+end
+
+--- The picked craft among the rows shown, or nil (and the pick dropped)
+--- when it is no longer there.
+function QueuePick.Find(entries)
+    local key = widgets.pickedKey
+    if not key then return nil end
+    for _, entry in ipairs(entries or {}) do
+        if QueuePick.Key(entry) == key then return entry end
+    end
+    widgets.pickedKey = nil
+    return nil
+end
+
+--- A left-click on a row: pick it, or put the full list back when it was
+--- already picked.
+function QueuePick.Toggle(entry)
+    local key = QueuePick.Key(entry)
+    if not key then return end
+    widgets.pickedKey = (widgets.pickedKey ~= key) and key or nil
+end
+
+function QueuePick.Clear()
+    widgets.pickedKey = nil
+end
+
 --------------------------------------------------------------------------------
 -- Craft rows
 --------------------------------------------------------------------------------
@@ -226,9 +263,51 @@ local function PlaceNameAndTime(row, perHour)
     row.perHour:SetShown(perHour)
 end
 
+--- The + on a queued craft. A click adds one; Shift-click queues all the
+--- bags can make (2026-11-28), through the craft pane, so both + buttons
+--- count and cap it the same way.
+local QueuePlus = {}
+ns.QueuePlus = QueuePlus
+
+function QueuePlus.Click(row)
+    local entry = row.data
+    if not entry then return end
+    local pane = ns.CraftPanel
+    if pane and pane.ShiftDown and pane.ShiftDown() then
+        pane:QueueAllForEntry(entry, row.plus)
+        return
+    end
+    ns.Queue:SetQuantity(entry.recipeID, entry.quantity + 1)
+end
+
+--- Its hover, read when the mouse comes over it, so the count is what the
+--- bags hold now. A sub-craft has no + and no hover.
+function QueuePlus.Tooltip(row, tooltip)
+    local entry = row.data
+    if not entry or entry.isDependency then return false end
+    local text = L["Add one more."]
+    local pane = ns.CraftPanel
+    if pane and pane.ShiftClickLine and ns.Profit and ns.Profit.GetCraftableCount then
+        text = text .. "\n" .. pane.ShiftClickLine(ns.Profit:GetCraftableCount(entry.recipeID) or 0)
+    end
+    tooltip:SetText(text, 1, 1, 1, 1, true)
+    return true
+end
+
 local function CreateCraftRow(row)
     row.up = CreateMoveArrow(row, "up")
     row.down = CreateMoveArrow(row, "down")
+
+    -- The craft Craft Next makes next is the lit row (2026-12-04): a gold
+    -- wash and a gold edge, in place of "Next up." in words. A picked row
+    -- is drawn by the list itself, on glassActive.
+    row.nextBand = Theme.GlowBand(row, 0.16)
+    row.nextEdge = row:CreateTexture(nil, "ARTWORK")
+    row.nextEdge:SetPoint("TOPLEFT")
+    row.nextEdge:SetPoint("BOTTOMLEFT")
+    row.nextEdge:SetWidth(2)
+    row.nextEdge:SetColorTexture(Theme.Unpack("accent", 0.8))
+    row.nextEdge:Hide()
 
     -- The item's icon beside its name, as the bags draw it.
     row.icon = Theme.CreateItemIcon(row, 16)
@@ -323,10 +402,9 @@ local function CreateCraftRow(row)
     row.count:SetPoint("RIGHT", -45, 0)
     row.count:SetWidth(QUANTITY_WIDTH)
 
-    row.plus = Widgets.CreateButton(row, "+", function()
-        if not row.data then return end
-        ns.Queue:SetQuantity(row.data.recipeID, row.data.quantity + 1)
-    end, { width = 18, height = 16 })
+    row.plus = Widgets.CreateButton(row, "+", function() QueuePlus.Click(row) end,
+        { width = 18, height = 16 })
+    row.plus.tooltipFunc = function(_, tooltip) return QueuePlus.Tooltip(row, tooltip) end
     row.plus:SetPoint("RIGHT", -24, 0)
 
     -- On a sub-craft the x means never make it as one (2026-10-07):
@@ -345,7 +423,7 @@ local function CreateCraftRow(row)
 
     -- On a sub-craft kept after buying its item turned cheaper, in the
     -- profit column, which such a row has no use for.
-    row.buyInstead = Widgets.CreateButton(row, L["Buy instead"], function()
+    row.buyInstead = Widgets.CreateButton(row, L["Buy Instead"], function()
         if row.data then ns.Queue:BuyInstead(row.data) end
     end, { width = 80, height = 18 })
     row.buyInstead:SetPoint("RIGHT", -114, 0)
@@ -367,14 +445,18 @@ local function UpdateActionButton(row, entry)
     row.action:SetText(actions.SHORT[action])
 
     local ways = analysis and analysis.ways or {}
-    local lines = { chosen and L.Format("%s, picked by you.", actions.LONG[action])
+    local lines = { action == "keep" and actions.LONG.keep
+        or chosen and L.Format("%s, picked by you.", actions.LONG[action])
         or L.Format("%s, because it pays most.", actions.LONG[action]) }
 
     for _, way in ipairs(choices) do
-        local option = ways[way]
-        local pays = option and Util.FormatMoney(option.profit * entry.quantity, { noColor = true, short = true })
-            or L["no price yet"]
-        lines[#lines + 1] = ("%s %s: %s"):format(way == action and ">" or "  ", actions.LONG[way], pays)
+        -- Keep on Hand sells nothing, so it has no line of its own.
+        if way ~= "keep" then
+            local option = ways[way]
+            local pays = option and Util.FormatMoney(option.profit * entry.quantity, { noColor = true, short = true })
+                or L["no price yet"]
+            lines[#lines + 1] = ("%s %s: %s"):format(way == action and ">" or "  ", actions.LONG[way], pays)
+        end
     end
 
     if action == "disenchant" then
@@ -450,62 +532,47 @@ local function UpdateCraftRow(row, entry)
             #parents > 0 and table.concat(parents, ", ") or L["another craft"])
     end
 
-    -- Who it is for and who makes it, when that is not all this character:
-    -- "you make this for Ana" on the tailor, "Bob makes this for you" on
-    -- Ana. The longest wording that fits the row, then shorter ones.
+    -- One short word in colour after the name (2026-12-04). Who makes it,
+    -- and the warning's second sentence, are on the row's hover.
     local who = ns.Queue.DescribeWho and ns.Queue:DescribeWho(entry) or {}
-    local texts = {}
-    local function Note(base, text)
-        return ("%s |cff857c68·|r |cffc8a44d%s|r"):format(base, text)
+    local notes = {}
+    for _, text in ipairs(who) do
+        notes[#notes + 1] = (text:gsub("^%l", string.upper))
+        break
     end
 
-    -- Kept after buying turned cheaper: said on the row ahead of who makes
-    -- it, so it is not mistaken for the cheaper way.
-    if entry.buyCheaper then
-        local cheaper = L.Format("|c%sbuying is cheaper now|r", ns.COLORS.warn)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(label, cheaper)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(plain, cheaper)
-    end
-
+    local held = ns.Queue.Held and ns.Queue:Held(entry)
+    local tool = not held and ns.Crafting.ToolMissing and ns.Crafting:ToolMissing(entry.recipeID)
     -- A craft queued when it was worth 4g and now worth 40s should say so,
-    -- rather than silently re-pricing. This was an amber name until the
-    -- name took the item's rarity colour, so it is said in words now.
-    if not entry.isDependency and analysis and analysis.priceable
+    -- rather than silently re-pricing.
+    local dropped = not entry.isDependency and analysis and analysis.priceable
         and entry.snapshotProfit and entry.snapshotProfit > 0
-        and analysis.profit / entry.snapshotProfit < 0.6 then
-        local dropped = L.Format("|c%sworth less than when queued|r", ns.COLORS.warn)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(label, dropped)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(plain, dropped)
+        and analysis.profit / entry.snapshotProfit < 0.6
+    local tag
+    if held then
+        tag = "|cff6fa8dc" .. L["Paused"] .. "|r" -- house-ok (the Paused blue it always had)
+        notes[#notes + 1] = L["Craft Next skips it."]
+    elseif tool then
+        tag = "|c" .. ns.COLORS.warn .. L.Format("Needs a %s", tool) .. "|r"
+    elseif entry.buyCheaper then
+        tag = "|c" .. ns.COLORS.warn .. (L["buying is cheaper now"]:gsub("^%l", string.upper)) .. "|r"
+    elseif dropped then
+        tag = "|c" .. ns.COLORS.warn .. L["Worth less now"] .. "|r"
+        notes[#notes + 1] = (L["worth less than when queued"]:gsub("^%l", string.upper))
     end
-    for _, text in ipairs(who) do texts[#texts + 1] = Note(label, text) end
-    if #who > 0 then texts[#texts + 1] = Note(plain, who[#who]) end
+    row.notes = notes
+
+    local texts = {}
+    if tag then
+        texts[#texts + 1] = label .. "  " .. tag
+        texts[#texts + 1] = plain .. "  " .. tag
+    end
     texts[#texts + 1] = label
     texts[#texts + 1] = plain
 
-    -- Paused, needs a tool nearby, or next up: a tag and a note after the
-    -- name, the note dropped first when the row is short (2026-11-14).
-    local held = ns.Queue.Held and ns.Queue:Held(entry)
-    local tool = not held and ns.Crafting.ToolMissing and ns.Crafting:ToolMissing(entry.recipeID)
-    local tags
-    if held then
-        tags = { "|cff6fa8dc" .. L["Paused"] .. "|r |cff857c68" .. L["Craft Next skips it."] .. "|r",
-            "|cff6fa8dc" .. L["Paused"] .. "|r" }
-    elseif tool then
-        local need = "|c" .. ns.COLORS.warn .. L.Format("Needs a %s", tool) .. "|r"
-        tags = { need .. " |cff857c68" .. L.Format("Skipped until you're near a %s.", tool) .. "|r", need }
-    elseif widgets.nextEntry == entry then
-        tags = { "|cff857c68" .. L["Next up."] .. "|r" }
-    end
-    if tags then
-        local tagged = {}
-        for _, tag in ipairs(tags) do
-            for _, text in ipairs(texts) do
-                tagged[#tagged + 1] = ("%s |cff857c68·|r %s"):format(text, tag)
-            end
-        end
-        for _, text in ipairs(texts) do tagged[#tagged + 1] = text end
-        texts = tagged
-    end
+    local isNext = widgets.nextEntry == entry
+    row.nextBand:SetShown(isNext)
+    row.nextEdge:SetShown(isNext)
     Theme.FitText(row.name, texts)
     ApplyNameColor(row, recipe and recipe.outputItemID)
     local dim = (held or tool) and 0.55 or 1
@@ -576,15 +643,19 @@ local function UpdateCraftRow(row, entry)
     if kept then row.buyInstead.tooltipText = BuyInsteadTooltip(entry) end
 
     row.profitEach, row.profitCount = nil, nil
+    -- Counted the way picked on the row's AH, DE or Vendor button, when
+    -- one was picked by hand (Queue:EntryProfit).
+    local sale = ns.Queue.EntryProfit and ns.Queue:EntryProfit(entry) or analysis
     if entry.isDependency then
         -- Made to go into another craft, not sold, so it earns nothing of
         -- its own. The footer already counts it that way; a sale profit here
         -- made the column add up to more than the total under it.
         row.profit:SetText(L["used"])
         row.profit:SetTextColor(Theme.Unpack("dim"))
-    elseif analysis and analysis.priceable then
+    elseif sale and sale.priceable and not sale.priceDerived then
+        -- A guessed price (never scanned) is not counted (Queue.ProfitCounts).
         local priced = entryCosts[entry]
-        local total = priced and priced.profit or (analysis.profit * entry.quantity)
+        local total = priced and priced.profit or (sale.profit * entry.quantity)
         row.profit:SetText(Util.FormatMoney(total, { short = true }))
         row.profit:SetTextColor(Theme.ProfitColor(total))
         row.profitEach = QueueProfitTip.Each(total, entry.quantity)
@@ -899,16 +970,16 @@ local function SetCraftButton(button, label)
     button.opensProfession = false
 
     if ns.Crafting:IsBusy() then
-        button:SetText(L["Stop crafting"])
+        button:SetText(L["Stop Crafting"])
         button:SetEnabledState(true)
         button.tooltipText = L["Stop after the current craft"]
-        label:SetText(L["crafting..."])
+        label:SetText(L["Crafting"])
         label:SetTextColor(Theme.Unpack("profit"))
         return
     end
 
     if ns.Queue:Count() == 0 then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
         button.tooltipText = L["Nothing is queued"]
         label:SetText("")
@@ -919,7 +990,7 @@ local function SetCraftButton(button, label)
     local entry, slots = ns.Crafting:GetNextReady()
 
     if not entry then
-        button:SetText(L["Craft next"])
+        button:SetText(L["Craft Next"])
         button:SetEnabledState(false)
 
         -- Everything left is paused or needs a tool: say so once in chat.
@@ -963,7 +1034,7 @@ local function SetCraftButton(button, label)
     -- button, since addon code may not); the next opens or crafts.
     local leave = opener and opener.LeaveFormStep and opener:LeaveFormStep()
     if leave then
-        button:SetText(L["Leave form"])
+        button:SetText(L["Leave Form"])
         button:SetEnabledState(true)
         button.tooltipText = L["Click to leave your form, then click again to craft. Not in combat."]
         label:SetText(L.Format("%d of %d ready. Leave your form first", ready, total))
@@ -1145,6 +1216,52 @@ local function UpdateSortChips()
     for key, chip in pairs(widgets.sortChips) do chip:SetSelected(key == sort) end
 end
 
+-- Materials Needed, or the picked craft's name with Show All beside it. A
+-- long name wraps, and the column headings move down under it.
+local function UpdateMaterialsHeading(picked)
+    local heading, showAll = widgets.materialsHeading, widgets.showAll
+    if not heading then return end
+    local recipe = picked and ns.Recipes:GetAny(picked.recipeID)
+    local name = recipe and recipe.name
+    if showAll then showAll:SetShown(name ~= nil) end
+
+    if heading.SetWidth then heading:SetWidth(0) end
+    heading:SetText(name or L["Materials Needed"])
+    if heading.rule then
+        heading.rule:ClearAllPoints()
+        heading.rule:SetPoint("LEFT", heading, "RIGHT", 6, 0)
+        if name and showAll then
+            heading.rule:SetPoint("RIGHT", showAll, "LEFT", -8, 0)
+        else
+            heading.rule:SetPoint("RIGHT", widgets.materials, "RIGHT", -12, 0)
+        end
+    end
+
+    local drop = 0
+    if name and showAll and heading.GetStringWidth and heading.SetWordWrap then
+        local room = MATERIALS_WIDTH - 20 - (showAll.GetWidth and showAll:GetWidth() or 70) - 8 - 20
+        local wide = heading:GetStringWidth()
+        if type(wide) == "number" and wide > room then
+            heading:SetWordWrap(true)
+            heading:SetWidth(room)
+            local tall = heading.GetStringHeight and heading:GetStringHeight()
+            local line = Theme.sizes and Theme.sizes.tiny or 10
+            if type(tall) == "number" and tall > line + 2 then drop = math.ceil(tall - line) end
+        end
+    end
+    if widgets.placeMaterialTop then widgets.placeMaterialTop(drop) end
+end
+
+--- "Profit: 2g 66s": the label in gold, the value as it is.
+local function Pair(label, value)
+    return ("|c%s%s|r %s"):format(ns.COLORS.accent, label, tostring(value))
+end
+
+--- "To Buy: 3g 42s". Materials with no price go on its hover.
+local function ShoppingText(cost)
+    return Pair(L["To Buy:"], Util.FormatMoney(cost, { short = true }))
+end
+
 local function Refresh()
     if not widgets.craftList then return end
 
@@ -1160,17 +1277,26 @@ local function Refresh()
         entries[index] = entry
     end
     UpdateSortChips()
-    -- The row Craft Next makes next says "Next up."
+    -- The row Craft Next makes next is lit.
     widgets.nextEntry = nil
     if #entries > 0 and not ns.Crafting:IsBusy() then
         widgets.nextEntry = ns.Crafting:GetNextReady()
     end
+    local picked = QueuePick.Find(entries)
+    local full = ns.Queue:GetShoppingList()
+    local shopping = picked and ns.Queue.ShoppingListFor and ns.Queue:ShoppingListFor(picked) or nil
+    if picked and not shopping then
+        picked = nil
+        QueuePick.Clear()
+    end
+    shopping = shopping or full
     widgets.craftList:SetData(entries)
-    local shopping = ns.Queue:GetShoppingList()
+    UpdateMaterialsHeading(picked)
     -- A clicked heading's order over the list's own.
     widgets.materialList:SetData(widgets.materialSorter and widgets.materialSorter:Sort(shopping) or shopping)
     UpdateAltNote(shopping)
-    AnnounceAltCrafts(shopping)
+    -- Said once for the whole queue, whatever is picked.
+    AnnounceAltCrafts(full)
 
     -- Crafts on the queue, all for other characters, under "Only My Crafts:".
     widgets.emptyLabel:SetText((#entries == 0 and #queue < ns.Queue:Count())
@@ -1191,17 +1317,19 @@ local function Refresh()
         -- "Queue done. 20 crafts made." until something new is queued.
         widgets.summaryLabel:SetText(ns.Crafting.QueueDoneText and ns.Crafting:QueueDoneText() or "")
         -- Nothing queued, but gear may still be on the list to buy.
-        widgets.shoppingLabel:SetText(#shopping > 0 and (unknown > 0
-            and L.Format("To buy: %s  (+%d unpriced)", Util.FormatMoney(shoppingCost, { short = true }), unknown)
-            or L.Format("To buy: %s", Util.FormatMoney(shoppingCost, { short = true }))) or "")
+        widgets.shoppingLabel:SetText(#shopping > 0 and ShoppingText(shoppingCost) or "")
+        widgets.shoppingUnpriced = #shopping > 0 and unknown or 0
+        widgets.summaryNotes = nil
         return
     end
 
     local craftTime = ns.Queue.GetCraftTime and ns.Queue:GetCraftTime(entries)
     widgets.craftTime = craftTime
-    local unpriced = totals.priceable and "" or L["  (some unpriced)"]
 
-    -- How many Craft Next passes over: "1 paused, 1 needs a tool".
+    -- What the footer leaves out goes on its hover: crafts with no price
+    -- yet, and the ones Craft Next passes over ("1 paused, 1 needs a tool").
+    local notes = {}
+    if not totals.priceable then notes[#notes + 1] = L["Some crafts have no price yet."] end
     local paused, tools = 0, 0
     for _, entry in ipairs(entries) do
         if ns.Queue.Held and ns.Queue:Held(entry) then
@@ -1210,33 +1338,23 @@ local function Refresh()
             tools = tools + 1
         end
     end
-    local skipped = {}
-    if paused > 0 then skipped[#skipped + 1] = L.Format("%d paused", paused) end
+    if paused > 0 then notes[#notes + 1] = L.Format("%d paused", paused) end
     if tools > 0 then
-        skipped[#skipped + 1] = L.Format(tools == 1 and L["%d needs a tool"] or L["%d need a tool"], tools)
+        notes[#notes + 1] = L.Format(tools == 1 and L["%d needs a tool"] or L["%d need a tool"], tools)
     end
-    if #skipped > 0 then
-        unpriced = unpriced .. "  ·  " .. table.concat(skipped, ", ")
-    end
-    if craftTime and craftTime.seconds then
-        widgets.summaryLabel:SetText(L.Format(totals.crafts == 1
-                and L["%d craft  ·  about %s  ·  materials %s  ·  profit %s"]
-                or L["%d crafts  ·  about %s  ·  materials %s  ·  profit %s"],
-            totals.crafts,
-            ns.CraftTime.Format(craftTime.seconds),
-            Util.FormatMoney(totals.cost, { short = true }),
-            Util.FormatMoney(totals.profit, { short = true })) .. unpriced)
-    else
-        widgets.summaryLabel:SetText(L.Format(totals.crafts == 1
-                and L["%d craft  ·  materials %s  ·  profit %s"] or L["%d crafts  ·  materials %s  ·  profit %s"],
-            totals.crafts,
-            Util.FormatMoney(totals.cost, { short = true }),
-            Util.FormatMoney(totals.profit, { short = true })) .. unpriced)
-    end
+    widgets.summaryNotes = notes
 
-    widgets.shoppingLabel:SetText(unknown > 0
-        and L.Format("To buy: %s  (+%d unpriced)", Util.FormatMoney(shoppingCost, { short = true }), unknown)
-        or L.Format("To buy: %s", Util.FormatMoney(shoppingCost, { short = true })))
+    -- One Label: Value line (the owner, 2026-12-04).
+    local parts = { Pair(L["Crafts:"], totals.crafts) }
+    if craftTime and craftTime.seconds then
+        parts[#parts + 1] = Pair(L["Time:"], L.Format("about %s", ns.CraftTime.Format(craftTime.seconds)))
+    end
+    parts[#parts + 1] = Pair(L["Materials:"], Util.FormatMoney(totals.cost, { short = true }))
+    parts[#parts + 1] = Pair(L["Profit:"], Util.FormatMoney(totals.profit, { short = true }))
+    widgets.summaryLabel:SetText(table.concat(parts, "   "))
+
+    widgets.shoppingLabel:SetText(ShoppingText(shoppingCost))
+    widgets.shoppingUnpriced = unknown
 end
 
 --------------------------------------------------------------------------------
@@ -1247,9 +1365,9 @@ local function Build(container)
     -- Before any row or heading is laid out: they read these widths.
     if Widgets.FitColumns then Widgets.FitColumns(MATERIAL_COLUMNS) end
 
-    local heading = Theme.CreateLabel(container, "tiny", "accent")
+    local heading = Theme.CreateLabel(container, "small", "accent")
     heading:SetPoint("TOPLEFT", 8, -10)
-    heading:SetText(L["QUEUED CRAFTS"])
+    heading:SetText(L["Queued Crafts"])
 
     -- A queue can take a while to build, so emptying it takes a second click,
     -- the same as Clear queue on the craft pane.
@@ -1258,12 +1376,12 @@ local function Build(container)
 
     local function Disarm()
         armedUntil = nil
-        clear:SetText(L["Clear all"])
+        clear:SetText(L["Clear All"])
         clear:SetConfirming(false)
         clear.tooltipText = L["Empties the whole craft queue. Click twice to clear."]
     end
 
-    clear = Widgets.CreateButton(container, L["Clear all"], function()
+    clear = Widgets.CreateButton(container, L["Clear All"], function()
         if armedUntil and GetTime() < armedUntil then
             local count = ns.Queue:Count()
             Disarm()
@@ -1291,7 +1409,7 @@ local function Build(container)
 
     -- The secure Disenchant button lies over this one while it is armed; a
     -- click that reaches this one found it not set, so it is set now.
-    local deNext = Widgets.CreateButton(container, L["Disenchant next"], function()
+    local deNext = Widgets.CreateButton(container, L["Disenchant Next"], function()
         UpdateDisenchantNext()
         ns.Print(L["Disenchant next was not ready. Click it again."])
     end, { width = DE_NEXT_WIDTH, height = 18, primary = true })
@@ -1327,7 +1445,7 @@ local function Build(container)
     divider:SetPoint("TOPLEFT", 8, -46)
     divider:SetPoint("TOPRIGHT", container, "TOPRIGHT", -MATERIALS_WIDTH - 16, -46)
     -- Kept as the list's anchor, but the heading carries the house rule now,
-    -- running from the words to the Clear all button, like MATERIALS NEEDED.
+    -- running from the words to the Clear all button, like Materials Needed.
     divider:Hide()
     Theme.StyleHeading(heading, container)
     heading.rule:ClearAllPoints()
@@ -1349,6 +1467,8 @@ local function Build(container)
     local craftList = Widgets.CreateScrollList(container, {
         -- The craft being made stays lit, as in the craft pane's list.
         isSelected = function(entry)
+            -- A picked craft is the one lit while it is picked.
+            if widgets.pickedKey then return QueuePick.Key(entry) == widgets.pickedKey end
             local active = ns.Crafting.active
             return active ~= nil and active.recipeID == entry.recipeID
         end,
@@ -1361,6 +1481,10 @@ local function Build(container)
             ShowArrows(row, true)
             local recipe = ns.Recipes:GetAny(entry.recipeID)
             Widgets.ShowItemOnly(row, recipe and recipe.outputItemID, recipe and recipe.name)
+            for _, note in ipairs(row.notes or {}) do
+                GameTooltip:AddLine(note, Theme.Unpack("accent"))
+            end
+            if row.notes and #row.notes > 0 then GameTooltip:Show() end
             if row.tool then
                 GameTooltip:AddLine(L.Format("You need to be near a %s to make this. Craft Next skips it until you are.",
                     row.tool), 1, 0.82, 0.35, true)
@@ -1381,7 +1505,12 @@ local function Build(container)
                 ns.ProfitCard:ShowRecipe(entry.recipeID, _G.BlackthornesTSWindow)
                 return
             end
-            if mouseButton ~= "RightButton" or not ns.RowMenu then return end
+            if mouseButton ~= "RightButton" then
+                QueuePick.Toggle(entry)
+                Refresh()
+                return
+            end
+            if not ns.RowMenu then return end
             local Queue = ns.Queue
             local recipe = ns.Recipes:GetAny(entry.recipeID)
             local held, byPart = Queue:Held(entry)
@@ -1417,7 +1546,7 @@ local function Build(container)
 
     -- Crafting needs a hardware event, so this is a real click each time:
     -- one click runs one queue entry to completion.
-    widgets.craftButton = Widgets.CreateButton(container, L["Craft next"], function()
+    widgets.craftButton = Widgets.CreateButton(container, L["Craft Next"], function()
         if ns.Crafting:IsBusy() then
             ns.Crafting:Stop()
         else
@@ -1463,6 +1592,13 @@ local function Build(container)
     summaryHover:EnableMouse(true)
     summaryHover:SetScript("OnEnter", function(self)
         if ns.QueueTimeTip then ns.QueueTimeTip.Show(self, widgets.craftTime) end
+        local notes = widgets.summaryNotes
+        if not (notes and #notes > 0) then return end
+        if not (GameTooltip.IsOwned and GameTooltip:IsOwned(self)) then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        end
+        for _, note in ipairs(notes) do GameTooltip:AddLine(note, 1, 1, 1, true) end
+        GameTooltip:Show()
     end)
     summaryHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -1473,11 +1609,21 @@ local function Build(container)
     materials:SetWidth(MATERIALS_WIDTH)
     widgets.materials = materials
 
-    local materialsHeading = Theme.CreateLabel(materials, "tiny", "accent")
+    local materialsHeading = Theme.CreateLabel(materials, "small", "accent")
     materialsHeading:SetPoint("TOPLEFT", 10, -10)
-    materialsHeading:SetText(L["MATERIALS NEEDED"])
+    materialsHeading:SetText(L["Materials Needed"])
     -- The house heading: gold, with the rule running off to the right.
     Theme.StyleHeading(materialsHeading, materials)
+    widgets.materialsHeading = materialsHeading
+
+    -- Back to every material, once a craft is picked.
+    local showAll = Widgets.CreateButton(materials, L["Show All"], function()
+        QueuePick.Clear()
+        Refresh()
+    end, { width = 80, height = 18 })
+    showAll:SetPoint("TOPRIGHT", materials, "TOPRIGHT", -10, -5)
+    showAll:Hide()
+    widgets.showAll = showAll
 
     -- Column headings, so NEED and HAVE are labelled rather than inferred.
     local columnHeader = CreateFrame("Frame", nil, materials)
@@ -1521,6 +1667,22 @@ local function Build(container)
     materialsDivider:SetPoint("TOPLEFT", 10, -45)
     materialsDivider:SetPoint("TOPRIGHT", -10, -45)
 
+    -- A picked craft's long name takes a second line: the headings, the
+    -- line under them and the list below move down by that much.
+    local scrollShown = false
+    widgets.placeMaterialTop = function(drop)
+        drop = drop or 0
+        if widgets.materialTopDrop == drop then return end
+        widgets.materialTopDrop = drop
+        columnHeader:ClearAllPoints()
+        columnHeader:SetPoint("TOPLEFT", 10, -28 - drop)
+        columnHeader:SetPoint("TOPRIGHT", scrollShown and -20 or -10, -28 - drop)
+        materialsDivider:ClearAllPoints()
+        materialsDivider:SetPoint("TOPLEFT", 10, -45 - drop)
+        materialsDivider:SetPoint("TOPRIGHT", -10, -45 - drop)
+    end
+    widgets.materialTopDrop = 0
+
     local materialList = Widgets.CreateScrollList(materials, {
         rowHeight = 20,
         createRow = CreateMaterialRow,
@@ -1529,7 +1691,8 @@ local function Build(container)
         onLeave = function() GameTooltip:Hide() end,
         -- The headings move in with the rows when the scrollbar takes its room.
         onScrollbarShown = function(shown)
-            columnHeader:SetPoint("TOPRIGHT", shown and -20 or -10, -28)
+            scrollShown = shown
+            columnHeader:SetPoint("TOPRIGHT", shown and -20 or -10, -28 - (widgets.materialTopDrop or 0))
         end,
     })
     materialList:SetPoint("TOPLEFT", materialsDivider, "BOTTOMLEFT", 0, -4)
@@ -1558,6 +1721,19 @@ local function Build(container)
     local shoppingLabel = Theme.CreateLabel(materials, "small", "text")
     shoppingLabel:SetPoint("BOTTOMLEFT", 10, 10)
     widgets.shoppingLabel = shoppingLabel
+
+    -- Materials with no price yet, on the hover rather than the line.
+    local shoppingHover = CreateFrame("Frame", nil, materials)
+    shoppingHover:SetAllPoints(shoppingLabel)
+    shoppingHover:EnableMouse(true)
+    shoppingHover:SetScript("OnEnter", function(self)
+        local unknown = widgets.shoppingUnpriced or 0
+        if unknown <= 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.Format("%d with no price yet", unknown), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    shoppingHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- A craft drawn before the client had its item gets its rarity colour
     -- when the item arrives. Only the craft list is redrawn, not the whole

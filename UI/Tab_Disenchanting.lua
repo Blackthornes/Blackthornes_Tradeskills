@@ -25,6 +25,9 @@
 -- on down the Disenchant button breaks them before anything else. A buy is
 -- marked when it follows a search sent from here; a right-click on a bags
 -- row marks or unmarks it by hand.
+--
+-- The fourth page, Bought and Broken (2026-11-30), is drawn by
+-- UI/DisenchantLedgerView.lua: what each buy to disenchant cost and gave.
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -110,11 +113,14 @@ local state = {
 
 local widgets = {}
 
+local LedgerShown
+
 local shownColumns = {}
 
 --- The view's columns that show, kept until the choice changes: every row
 --- asks.
 local function ViewColumns()
+    if not VIEWS[state.view] then return {} end
     local kept = shownColumns[state.view]
     if not kept or kept.version ~= ns.Columns.version then
         kept = { version = ns.Columns.version,
@@ -244,7 +250,7 @@ local function UpdateQuickBuy()
         quick:Closed()
     end
 
-    local text, enabled, confirming, line = L["Search the auction house"], true, false, nil
+    local text, enabled, confirming, line = L["Search the Auction House"], true, false, nil
     if phase == "ready" or phase == "confirm" then
         local nextOne = quick:Next()
         text = phase == "confirm" and L["Confirm"]
@@ -270,7 +276,7 @@ local function UpdateQuickBuy()
     -- Wide enough for the longest of its words, never past the pane.
     local width = 180
     if Theme.MeasureText then
-        for _, word in ipairs({ L["Search the auction house"], L["No more deals for this item"], text }) do
+        for _, word in ipairs({ L["Search the Auction House"], L["No more deals for this item"], text }) do
             local ok, measured = pcall(Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 24) end
         end
@@ -333,6 +339,16 @@ local function CreateRow(row)
     row.cells = {}
     for index = 1, MAX_COLUMNS do
         row.cells[index] = Theme.CreateLabel(row, "small", "text", "RIGHT")
+    end
+
+    -- The purple dot beside a value from your Salvager results (Price By:
+    -- Salvager), the same purple as the Salvager line.
+    local dot = row:CreateTexture(nil, "ARTWORK")
+    if type(dot) == "table" then
+        dot:SetSize(6, 6)
+        dot:SetColorTexture(Theme.Unpack("way_disenchant"))
+        dot:Hide()
+        row.salvagerDot = dot
     end
 
     ApplyRowLayout(row)
@@ -450,6 +466,7 @@ local function UpdateRow(row, entry)
         Theme.SetRowName(row.name, entry.name)
         row.name:SetTextColor(Theme.Unpack("accent"))
         for index in ipairs(ViewColumns()) do row.cells[index]:SetText("") end
+        if type(row.salvagerDot) == "table" then row.salvagerDot:Hide() end
         return
     end
 
@@ -462,6 +479,7 @@ local function UpdateRow(row, entry)
         for index, column in ipairs(ViewColumns()) do
             FillCell(row.cells[index], column.key, entry)
         end
+        if type(row.salvagerDot) == "table" then row.salvagerDot:Hide() end
         return
     end
 
@@ -479,8 +497,21 @@ local function UpdateRow(row, entry)
         row.name:SetTextColor(Theme.Unpack("text"))
     end
 
+    local dotAt
     for index, column in ipairs(ViewColumns()) do
         FillCell(row.cells[index], column.key, entry)
+        if column.key == "value" then dotAt = row.cells[index] end
+    end
+
+    local dot = row.salvagerDot
+    if type(dot) == "table" then
+        dot:ClearAllPoints()
+        if entry.bySalvager and dotAt then
+            dot:SetPoint("LEFT", dotAt, "RIGHT", 2, 0)
+            dot:Show()
+        else
+            dot:Hide()
+        end
     end
 end
 
@@ -670,9 +701,22 @@ local function BuildDetail(parent)
     switch:Hide()
     detail.salvagerSwitch = switch
 
-    local heading = Theme.CreateHeading(detail, L["BREAKS INTO"])
+    local heading = Theme.CreateHeading(detail, L["Breaks Into"])
     heading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.heading = heading
+
+    -- Where the chances come from, on the heading's hover (2026-12-04).
+    local headingHover = CreateFrame("Frame", nil, detail)
+    headingHover:SetAllPoints(heading)
+    headingHover:EnableMouse(true)
+    headingHover:SetScript("OnEnter", function(self)
+        if not detail.chanceNote or detail.chanceNote == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.chanceNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    headingHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    detail.headingHover = headingHover
 
     detail.sideLines = {}
 
@@ -696,6 +740,19 @@ local function BuildDetail(parent)
 
     detail.lines = { SummaryRow(1), SummaryRow(2), SummaryRow(3), SummaryRow(4) }
 
+    -- The session's worth, on its line's hover (2026-12-04).
+    local sessionHover = CreateFrame("Frame", nil, summary)
+    sessionHover:SetPoint("TOPLEFT", detail.lines[4].label, "TOPLEFT", 0, 2)
+    sessionHover:SetPoint("BOTTOMRIGHT", detail.lines[4].value, "BOTTOMRIGHT", 0, -2)
+    sessionHover:EnableMouse(true)
+    sessionHover:SetScript("OnEnter", function(self)
+        if not detail.sessionNote then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.sessionNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sessionHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     local verdict = Theme.CreateLabel(detail, "small", "profit")
     verdict:SetPoint("BOTTOMLEFT", summary, "TOPLEFT", 0, 6)
     verdict:SetPoint("BOTTOMRIGHT", summary, "TOPRIGHT", 0, 6)
@@ -711,7 +768,7 @@ local function BuildDetail(parent)
     detail.note = note
 
     -- Search, then Buy One on each click once the search is back.
-    local searchButton = Widgets.CreateButton(detail, L["Search the auction house"], AuctionButtonClicked,
+    local searchButton = Widgets.CreateButton(detail, L["Search the Auction House"], AuctionButtonClicked,
         { width = 180, primary = true, height = 24 })
     searchButton:SetPoint("BOTTOMLEFT", 12, 20)
     searchButton.tooltipText = L["Finds this item on the auction house. You click Buy yourself."]
@@ -742,7 +799,7 @@ local function BuildDetail(parent)
     detail.disenchantButton = disenchantButton
 
     -- Find a material: Queue one for a craft, Show for a mob to farm.
-    local actionButton = Widgets.CreateButton(detail, L["Queue one"], function()
+    local actionButton = Widgets.CreateButton(detail, L["Queue One"], function()
         local entry = state.selected
         if not entry then return end
         if entry.kind == "craft" and entry.recipeID then
@@ -886,6 +943,12 @@ end
 --------------------------------------------------------------------------------
 -- At an Arcane Salvager
 --------------------------------------------------------------------------------
+
+--- Price By: Salvager (Disenchant:PricedBySalvager), false without it.
+local function PricedBySalvager()
+    local Disenchant = ns.Disenchant
+    return Disenchant ~= nil and Disenchant.PricedBySalvager ~= nil and Disenchant:PricedBySalvager() or false
+end
 
 local function SalvagerOn()
     local log = ns.DisenchantLog
@@ -1048,8 +1111,10 @@ local function DrawView(detail, entry, breakdown)
 
     local result = { view = view, value = value, partial = partial }
     if not enough then
-        result.note = L.Format("Disenchant %d more at a Salvager to see its chances.",
-            math.max(1, facts.need or Disenchant.SALVAGER_LEARN_AFTER))
+        local more = math.max(1, facts.need or Disenchant.SALVAGER_LEARN_AFTER)
+        result.note = PricedBySalvager()
+            and L.Format("This item keeps its plain price until you disenchant %d more at a Salvager.", more)
+            or L.Format("Disenchant %d more at a Salvager to see its chances.", more)
     elseif view == "salvager" then
         result.note = facts.byItem
             and L.Format("Chances come from your own %d Salvager disenchants of this item.", facts.casts or 0)
@@ -1152,69 +1217,82 @@ local function DrawView(detail, entry, breakdown)
     return result
 end
 
---- The detail panel for an item in the bags.
+--- A row priced by the Salvager, with its plain figures back in place: the
+--- detail's Plain and Side by Side views show plain ones, and its Salvager
+--- view works the Salvager's out for itself. Any other row as it is.
+local function PlainEntry(entry)
+    if not (entry and entry.plain) then return entry end
+    local copy = {}
+    for key, value in pairs(entry) do copy[key] = value end
+    local plain = entry.plain
+    copy.value, copy.partial, copy.gain, copy.beatsSale = plain.value, plain.partial, plain.gain, plain.beatsSale
+    if entry.kind == "auction" then copy.net, copy.margin = plain.net, plain.margin end
+    copy.plain, copy.bySalvager = nil, nil
+    return copy
+end
+
+--- The detail panel for an item in the bags (2026-12-04): no line under the
+--- name, Disenchant leads, the better price is green with how much more
+--- beside it, and where the chances come from is on Breaks Into's hover.
 local function UpdateBagDetail(entry)
     local detail = widgets.detail
     local breakdown = entry.breakdown or {}
     local facts = breakdown.facts or {}
 
-    detail.subtitle:SetText(L.Format(facts.isWeapon and L["Item level %d %s weapon."]
-            or L["Item level %d %s armor."],
-        facts.itemLevel or 0, QualityWord(facts.qualityName)))
-    detail.subtitle:SetTextColor(Theme.Unpack("muted"))
+    detail.subtitle:SetText("")
 
     local salvagerView = DrawView(detail, entry, breakdown)
 
     local lines = detail.lines
+    local gap = entry.value and entry.sells and (entry.value - entry.sells) or nil
+    local function More(amount)
+        local r, g, b = Theme.Unpack("profit")
+        local hex = type(r) == "number"
+            and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+            or "ffffffff"
+        return ("  |c%s+%s|r"):format(hex,
+            Util.FormatMoney(amount, { noColor = true, short = true }))
+    end
     if entry.value then
-        SetLine(lines[1], L["Disenchant value"],
-            entry.partial and L.Format("%s  or more", Util.FormatMoney(entry.value)) or Util.FormatMoney(entry.value),
-            entry.beatsSale and "profit" or "text")
+        local text = entry.partial and L.Format("%s  or more", Util.FormatMoney(entry.value))
+            or Util.FormatMoney(entry.value)
+        if gap and gap > 0 then text = text .. More(gap) end
+        SetLine(lines[1], L["Disenchant:"], text, entry.beatsSale and "profit" or "text")
     else
-        SetLine(lines[1], L["Disenchant value"], L["materials not scanned"], "dim")
+        SetLine(lines[1], L["Disenchant:"], L["materials not scanned"], "dim")
     end
 
     if entry.sells then
-        SetLine(lines[2], entry.sellsAt == "vendor" and L["Vendor pays"] or L["Sells for"],
-            Util.FormatMoney(entry.sells), "muted")
+        local text = Util.FormatMoney(entry.sells)
+        if gap and gap < 0 then text = text .. More(-gap) end
+        SetLine(lines[2], entry.sellsAt == "vendor" and L["Vendor Pays:"] or L["Sells For:"],
+            text, gap and gap < 0 and "profit" or "muted")
     else
-        SetLine(lines[2], L["Sells for"], entry.soulbound and L["soulbound, no vendor price"] or L["no price"], "dim")
+        SetLine(lines[2], L["Sells For:"], entry.soulbound and L["soulbound, no vendor price"] or L["no price"], "dim")
     end
 
     if entry.bought then
-        SetLine(lines[3], L["In your bags"], L.Format("%d, %d bought to disenchant", entry.count or 0, entry.bought), "muted")
+        SetLine(lines[3], L["In Your Bags:"], L.Format("%d, %d bought to disenchant", entry.count or 0, entry.bought), "muted")
     else
-        SetLine(lines[3], L["In your bags"], tostring(entry.count or 0), "muted")
+        SetLine(lines[3], L["In Your Bags:"], tostring(entry.count or 0), "muted")
     end
 
-    -- A running total that grows with every click.
+    -- A running total that grows with every click; its worth on the hover.
     local count, worth = Session()
+    detail.sessionNote = nil
     if count > 0 then
-        SetLine(lines[4], L["Disenchanted this session"], L.Format("%d, worth %s", count,
-            Util.FormatMoney(worth, { noColor = true, short = true })), "profit")
+        SetLine(lines[4], L["Disenchanted This Session:"], tostring(count), "text")
+        detail.sessionNote = L.Format("Worth %s.", Util.FormatMoney(worth, { noColor = true, short = true }))
     else
         SetLine(lines[4], nil)
     end
 
+    -- Only the bought-to-disenchant note stays as a sentence.
     if entry.bought then
         detail.verdict:SetText(L["You bought it to disenchant. Right-click its row to unmark it."])
-        detail.verdict:SetTextColor(0.73, 0.55, 1)
-    elseif entry.value and entry.sells then
-        if entry.beatsSale then
-            detail.verdict:SetText(L.Format("Disenchanting pays %s more than selling.",
-                Util.FormatMoney(entry.value - entry.sells, { noColor = true })))
-            detail.verdict:SetTextColor(Theme.Unpack("profit"))
-        else
-            detail.verdict:SetText(L.Format("Selling pays %s more than disenchanting.",
-                Util.FormatMoney(entry.sells - entry.value, { noColor = true })))
-            detail.verdict:SetTextColor(Theme.Unpack("muted"))
-        end
-    elseif entry.value then
-        detail.verdict:SetText(L["Nothing to compare it with, since it has no sale price."])
-        detail.verdict:SetTextColor(Theme.Unpack("muted"))
+        detail.verdict:SetTextColor(0.73, 0.55, 1) -- house-ok (the bought-to-disenchant purple it always had)
     else
-        detail.verdict:SetText(L["Scan the auction house to price its materials."])
-        detail.verdict:SetTextColor(Theme.Unpack("warn"))
+        detail.verdict:SetText("")
     end
 
     local note
@@ -1231,7 +1309,7 @@ local function UpdateBagDetail(entry)
     if salvagerView then
         if salvagerView.view == "salvager" then
             if salvagerView.value then
-                SetLine(lines[1], L["Disenchant value"], salvagerView.partial
+                SetLine(lines[1], L["Disenchant:"], salvagerView.partial
                     and L.Format("%s  or more", Util.FormatMoney(salvagerView.value))
                     or Util.FormatMoney(salvagerView.value), "text")
             else
@@ -1241,7 +1319,15 @@ local function UpdateBagDetail(entry)
         detail.verdict:SetText("")
         note = salvagerView.note
     end
-    detail.note:SetText(note)
+    -- The chance note sits on the heading's hover; the Salvager's own
+    -- note stays in sight, since it says what to do next.
+    if salvagerView and note then
+        detail.chanceNote = nil
+        detail.note:SetText(note)
+    else
+        detail.chanceNote = note
+        detail.note:SetText("")
+    end
 
     UpdateDisenchantButton(entry)
 end
@@ -1299,7 +1385,7 @@ local function UpdateMaterialDetail(entry)
         detail.note:SetText(facts.source == "yours"
             and L.Format("Chances come from %s.", ns.Disenchant:YoursPhrase(facts))
             or L["Rough chances for now. They get better as you disenchant."])
-        SetAction(L["Queue one"])
+        SetAction(L["Queue One"])
         return
     end
 
@@ -1329,6 +1415,7 @@ local function UpdateDetail(entry)
     if entry and entry.source and (entry.kind == "bag" or entry.kind == "auction") then
         entry = entry.source
     end
+    entry = PlainEntry(entry)
 
     local detail = widgets.detail
     local shown = entry ~= nil
@@ -1470,6 +1557,7 @@ local function BuildKey()
         tostring(ns.Config:Get("auctionCut")),
         tostring(skill),
         tostring(ns.Scanner and ns.Scanner.isAuctionHouseOpen and true or false),
+        tostring(PricedBySalvager()),
     }, "|")
 end
 
@@ -1519,12 +1607,12 @@ local function BuildMaterialRows()
         end
     end
 
-    Section(L["YOU'VE GOTTEN IT FROM"], Finder:Had(materialID))
+    Section(L["You've Gotten It From"], Finder:Had(materialID))
     local ways = Finder:Ways(materialID)
-    Section(L["BREAK WHAT YOU HAVE"], ways.bag)
-    Section(L["BUY AND BREAK"], ways.auction)
-    Section(L["MAKE AND BREAK"], ways.craft)
-    Section(L["FARM AND BREAK"], ways.farm)
+    Section(L["Break What You Have"], ways.bag)
+    Section(L["Buy and Break"], ways.auction)
+    Section(L["Make and Break"], ways.craft)
+    Section(L["Farm and Break"], ways.farm)
     return rows
 end
 
@@ -1540,6 +1628,33 @@ local SLICE_MS = 4
 local spreadNext = false
 local building = nil
 local Refresh
+
+--- "plain" or "salvager", as Price By: is set.
+local function PriceBy()
+    return ns.Config and ns.Config:Get("disenchantPriceBy") == "salvager" and "salvager" or "plain"
+end
+
+--- Price By: shows on the Auction House and My Bags lists, only with Keep
+--- Salvager Results Apart on.
+local function ShowPriceBy()
+    if not widgets.priceBy then return end
+    local shown = SalvagerOn() and (state.view == "auction" or state.view == "bag")
+    widgets.priceBy:SetShown(shown)
+    widgets.priceByLabel:SetShown(shown)
+    widgets.priceByHover:SetShown(shown)
+    if shown then widgets.priceBy:SetValue(PriceBy()) end
+end
+
+--- A pick on Price By: saved for the account; the detail's switch follows,
+--- so its value and profit match the list.
+local function PickPriceBy(value)
+    value = value == "salvager" and "salvager" or "plain"
+    widgets.priceBy:SetValue(value)
+    if PriceBy() == value then return end
+    ns.Config:Set("disenchantPriceBy", value)
+    state.salvagerView = value
+    if Refresh then Refresh() end
+end
 
 local function StopBuilding()
     local worker = building
@@ -1557,9 +1672,17 @@ end
 --- at once.
 local function BuildInSlices(key, changes, opts)
     local Disenchant = ns.Disenchant
-    if not (built.rows and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and Disenchant.BeginAuctionRows and Disenchant.AuctionRowStep and Disenchant.FinishAuctionRows) then
         return false
+    end
+
+    -- Never built: the first pick looked at every priced item in one
+    -- frame (2026-12-04). It builds over frames like any other pick, and
+    -- says so where an empty list's words go.
+    if not built.rows and widgets.emptyLabel then
+        widgets.emptyLabel:SetText(L["Working it out"])
+        widgets.emptyLabel:Show()
     end
 
     local steps = Disenchant:BeginAuctionRows(opts)
@@ -1710,6 +1833,26 @@ local NOTHING_PICKED = L["Nothing here is worth more disenchanted than sold. Cli
 
 --- No item picked in a bags list that has some: the Disenchant button shows
 --- unset, and the line beside it says why.
+--- Bought and Broken (2026-11-30): the fourth page, shown once anything
+--- was bought to disenchant on this realm. While it is picked the other
+--- pages' parts hide and the view in UI/DisenchantLedgerView.lua draws.
+--- Returns true when it is the page showing (and has been drawn).
+LedgerShown = function()
+    local ledger, view = ns.DisenchantLedger, ns.DisenchantLedgerView
+    local has = ledger ~= nil and ledger:Has()
+    if widgets.ledgerTab then widgets.ledgerTab:SetShown(has) end
+    if state.view ~= "ledger" then return false end
+    if not has or not view then
+        -- Nothing to show (another realm): back to the auction house page.
+        state.view = "auction"
+        if widgets.view then widgets.view:Select("auction") end
+        if widgets.switchTo then widgets.switchTo("auction") end
+        return true
+    end
+    view:Refresh()
+    return true
+end
+
 local function ShowNothingPicked()
     local detail = widgets.detail
     local button = detail.disenchantButton
@@ -1724,6 +1867,18 @@ local function ShowNothingPicked()
 end
 
 --- The count line and the picked row, for the bags list.
+--- "  ·  3 on plain results for now" under Price By: Salvager, counting the
+--- priced rows with too few Salvager disenchants; "" otherwise.
+local function OnPlainText(rows)
+    if not PricedBySalvager() then return "" end
+    local onPlain = 0
+    for _, row in ipairs(rows) do
+        if row.value and not row.bySalvager then onPlain = onPlain + 1 end
+    end
+    if onPlain == 0 then return "" end
+    return "  ·  " .. L.Format("%d on plain results for now", onPlain)
+end
+
 local function RefreshBags(rows)
     local beats, bought = 0, 0
     for _, row in ipairs(rows) do
@@ -1734,6 +1889,7 @@ local function RefreshBags(rows)
     local text = #rows == 1 and L.Format("%d item, %d worth more disenchanted", #rows, beats)
         or L.Format("%d items, %d worth more disenchanted", #rows, beats)
     if bought > 0 then text = text .. L.Format("  ·  %d bought to disenchant", bought) end
+    text = text .. OnPlainText(rows)
     local count, worth = Session()
     if count > 0 then
         text = text .. L.Format("  ·  %d disenchanted this session, worth %s", count,
@@ -1811,6 +1967,8 @@ end
 
 Refresh = function()
     if not widgets.list then return end
+    if LedgerShown() then return end
+    ShowPriceBy()
 
     StopBuilding()
     local spread = spreadNext
@@ -1844,6 +2002,8 @@ Refresh = function()
     else
         widgets.countLabel:SetText(#rows == 1 and L.Format("%d item", #rows) or L.Format("%d items", #rows))
     end
+    local onPlain = OnPlainText(rows)
+    if onPlain ~= "" then widgets.countLabel:SetText((widgets.countLabel:GetText() or "") .. onPlain) end
 
     -- Items not read yet wait for the auction house to close, so reading
     -- them cannot upset Ready to sell. Say so, or the list looks short.
@@ -1875,6 +2035,16 @@ end
 
 --- Headings, tick boxes and hint for the view being shown.
 local function ApplyView()
+    -- Bought and Broken has parts of its own; the others' hide.
+    local ledger = state.view == "ledger"
+    for _, part in ipairs(widgets.pageParts or {}) do part:SetShown(not ledger) end
+    if ns.DisenchantLedgerView then ns.DisenchantLedgerView:Show(ledger) end
+    if ledger then
+        if widgets.detail and ns.Disenchanter and ns.Disenchanter.anchor == widgets.detail.disenchantButton then
+            ns.Disenchanter:Disarm()
+        end
+        return
+    end
     local view = VIEWS[state.view]
 
     local offset = -8
@@ -1907,6 +2077,7 @@ local function ApplyView()
     widgets.dealsOnly:SetShown(state.view == "auction")
     widgets.hideTooHigh:SetShown(state.view == "auction")
     widgets.beatsOnly:SetShown(isBag)
+    ShowPriceBy()
     widgets.hint:SetText("")
 
     -- The material picker, its names as the client gives them.
@@ -1946,10 +2117,18 @@ local function Build(container)
         { key = "auction",  text = L["Auction House"] },
         { key = "bag",      text = L["My Bags"] },
         { key = "material", text = L["Find a Material"] },
+        { key = "ledger",   text = L["Bought and Broken"] },
     }, SwitchTo)
     view:SetPoint("TOPLEFT", 8, -8)
     view:Select(state.view)
     widgets.view = view
+    widgets.switchTo = SwitchTo
+    for _, button in ipairs(type(view.tabs) == "table" and view.tabs or {}) do
+        if type(button) == "table" and button.key == "ledger" and type(button.SetShown) == "function" then
+            widgets.ledgerTab = button
+        end
+    end
+    if widgets.ledgerTab then widgets.ledgerTab:SetShown(false) end
 
     local toolbar = CreateFrame("Frame", nil, container)
     toolbar:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, -6)
@@ -1974,14 +2153,14 @@ local function Build(container)
     material:Hide()
     widgets.material = material
 
-    local dealsOnly = Widgets.CreateCheckbox(toolbar, L["Only deals over my minimums"], function(checked)
+    local dealsOnly = Widgets.CreateSwitch(toolbar, L["Only Deals Over My Minimums:"], function(checked)
         state.dealsOnly = checked
         Refresh()
     end, state.dealsOnly)
     dealsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.dealsOnly = dealsOnly
 
-    local hideTooHigh = Widgets.CreateCheckbox(toolbar, L["Only ones I can disenchant"], function(checked)
+    local hideTooHigh = Widgets.CreateSwitch(toolbar, L["Only Ones I Can Disenchant:"], function(checked)
         state.hideTooHigh = checked
         Refresh()
     end, state.hideTooHigh)
@@ -1990,12 +2169,56 @@ local function Build(container)
 
     -- In the bags list: off by default, so everything that can be broken is
     -- there to break, best first.
-    local beatsOnly = Widgets.CreateCheckbox(toolbar, L["Only where disenchanting pays more"], function(checked)
+    local beatsOnly = Widgets.CreateSwitch(toolbar, L["Only Where Disenchanting Pays More:"], function(checked)
         state.beatsOnly = checked
         Refresh()
     end, state.beatsOnly)
     beatsOnly:SetPoint("LEFT", search, "RIGHT", 12, 0)
     widgets.beatsOnly = beatsOnly
+
+    -- Price By: Plain or Salvager (the owner said build it from a mockup,
+    -- 2026-11-29, after a player at an Arcane Salvager saw a loss where
+    -- their Salvager results showed a profit). Shows only with Keep Salvager
+    -- Results Apart on; Plain to start with.
+    if Widgets.CreatePickDropdown then
+        local priceBy = Widgets.CreatePickDropdown(toolbar, {
+            { text = L["Plain"], value = "plain" },
+            { text = L["Salvager"], value = "salvager" },
+        }, function(value) PickPriceBy(value) end)
+        priceBy:SetPoint("RIGHT", toolbar, "RIGHT", 0, 0)
+        priceBy:SetValue(PriceBy())
+        widgets.priceBy = priceBy
+        -- The detail's switch opens on the list's pick.
+        if PriceBy() == "salvager" then state.salvagerView = "salvager" end
+
+        local priceByLabel = Theme.CreateLabel(toolbar, "small", "accent", "RIGHT")
+        priceByLabel:SetPoint("RIGHT", priceBy, "LEFT", -6, 0)
+        priceByLabel:SetText(L["Price By:"])
+        widgets.priceByLabel = priceByLabel
+
+        local function ShowPriceByTip(owner)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(L["Price By"], Theme.Unpack("accent"))
+            GameTooltip:AddLine(L["Plain prices each item by a normal disenchant. Salvager prices it by what your disenchants at an Arcane Salvager gave. An item with too few Salvager disenchants keeps its plain price."],
+                1, 1, 1, true)
+            GameTooltip:Show()
+        end
+        local function HideTip() if GameTooltip then GameTooltip:Hide() end end
+        local labelHover = CreateFrame("Frame", nil, toolbar)
+        labelHover:SetAllPoints(priceByLabel)
+        labelHover:EnableMouse(true)
+        labelHover:SetScript("OnEnter", ShowPriceByTip)
+        labelHover:SetScript("OnLeave", HideTip)
+        widgets.priceByHover = labelHover
+        local segments = type(priceBy.segments) == "table" and priceBy.segments or {}
+        for _, segment in ipairs(segments) do
+            if segment.HookScript then
+                segment:HookScript("OnEnter", ShowPriceByTip)
+                segment:HookScript("OnLeave", HideTip)
+            end
+        end
+    end
 
     -- Column headings
     local headings = CreateFrame("Frame", nil, container)
@@ -2135,6 +2358,10 @@ local function Build(container)
             if detail:IsVisible() then UpdateQuickBuy() end
         end
     end
+
+    -- What Bought and Broken hides while it shows.
+    widgets.pageParts = { toolbar, headings, divider, list, emptyLabel, countLabel, hint, detail }
+    if ns.DisenchantLedgerView then ns.DisenchantLedgerView:Build(container, view) end
 
     ApplyView()
     UpdateDetail(nil)

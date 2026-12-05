@@ -378,7 +378,8 @@ end
 -- This column exists because the name no longer carries it: greying the name
 -- out was the old "you are short of materials", and it drowned out rarity.
 local function UpdateMakeCell(cells, analysis)
-    local craftable = analysis.craftableNow or 0
+    -- A craft with a wait makes 1 when ready, 0 while it waits.
+    local craftable = ns.Profit.MakeNow and ns.Profit.MakeNow(analysis) or analysis.craftableNow or 0
 
     if craftable > 0 then
         cells.make:SetText(tostring(craftable))
@@ -496,6 +497,25 @@ local function AddPerDayLine(analysis)
     GameTooltip:Show()
 end
 
+--- A craft with a wait: how often it can be made, what A DAY counts, and
+--- Ready or the time left (Profit.CooldownLines). With Gold an Hour ticked,
+--- why GOLD/HR shows --.
+local function AddCooldownLines(analysis)
+    if type(analysis.cooldown) ~= "table" or not ns.Profit.CooldownLines or not GameTooltip:IsShown() then return end
+    local r, g, b = 0.7, 0.7, 0.7
+    for _, line in ipairs(ns.Profit.CooldownLines(analysis, state.accountWide, analysis.perDay ~= nil)) do
+        if line.ready then
+            GameTooltip:AddLine(line.text, Theme.Unpack("profit"))
+        else
+            GameTooltip:AddLine(line.text, r, g, b, true)
+        end
+    end
+    if state.goldHour then
+        GameTooltip:AddLine(L["It has a wait, so gold an hour doesn't count it."], r, g, b, true)
+    end
+    GameTooltip:Show()
+end
+
 --- What the STOCK column's "0/3" means (a player asked, the owner said yes,
 --- 2026-10-22): how many you have, and how many you keep and why.
 --- A price for one item, with " x2" after it when one craft makes more,
@@ -587,6 +607,8 @@ local function UpdateRow(row, analysis)
     -- Equipment (Logic/Upgrades.lua).
     local name = analysis.name or L.Format("recipe %s", analysis.recipeID)
     if ns.Upgrades and ns.Upgrades.WithAltText then name = ns.Upgrades:WithAltText(name, analysis.outputItemID) end
+    -- A craft with a wait: Ready, or the time left (Profit.WithCooldownMark).
+    if ns.Profit.WithCooldownMark then name = ns.Profit.WithCooldownMark(name, analysis, state.accountWide) end
     Theme.SetRowName(row.name, name)
     Theme.SetItemIcon(row.icon, analysis.outputItemID)
     row.marginBar:Set(nil)
@@ -1013,7 +1035,9 @@ local function BuildDetail(parent)
     title:SetWordWrap(true)
     detail.title = title
 
-    local subtitle = Theme.CreateLabel(detail, "small", "muted")
+    -- Profit leads, big under the title (2026-12-04). Can Make and Skill Up
+    -- are rows in the summary. With no price, the reason shows here.
+    local subtitle = Theme.CreateLabel(detail, "title", "text")
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     -- Held inside the pane and wrapped there. On one line, "You have 12 and
     -- 4 more queued, your limit" ended in "..."; the materials below move
@@ -1033,12 +1057,12 @@ local function BuildDetail(parent)
     crafters.label:SetPoint("TOPLEFT", 0, 0)
     crafters.label:SetPoint("RIGHT", crafters, "RIGHT", 0, 0)
     crafters.label:SetWordWrap(true)
-    crafters.label:SetText(L["Guildmates who can make it:"])
+    crafters.label:SetText(L["Guildmates Who Can Make It:"])
     crafters.names = {}
     crafters:Hide()
     detail.crafters = crafters
 
-    local reagentHeading = Theme.CreateHeading(detail, L["MATERIALS"])
+    local reagentHeading = Theme.CreateHeading(detail, L["Materials"])
     -- Back out under the icon, so the list of materials starts at the edge.
     reagentHeading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
     detail.reagentHeading = reagentHeading
@@ -1047,7 +1071,7 @@ local function BuildDetail(parent)
     -- does, for the craft and each material, hour by hour. This swaps the
     -- two; which one shows is remembered.
     if ns.PriceGraph then
-        local graphButton = Widgets.CreateButton(detail, L["Price graph"], function()
+        local graphButton = Widgets.CreateButton(detail, L["Price Graph"], function()
             ns.Config:Set("profitShowsGraph", not ns.Config:Get("profitShowsGraph"))
             UpdateDetail(state.selected)
         end, { width = 76, height = 16, fontSize = "tiny" })
@@ -1140,30 +1164,37 @@ local function BuildDetail(parent)
         return value, label
     end
 
-    detail.costValue = SummaryRow(1, L["Materials"])
-    detail.rivalValue, detail.rivalLabel = SummaryRow(2, L["Cheapest rival"])
-    detail.ownValue, detail.ownLabel = SummaryRow(3, L["Your listing"])
-    detail.postValue, detail.postLabel = SummaryRow(4, L["You post at"])
-    detail.cutValue = SummaryRow(5, L["Auction cut"])
-    detail.depositValue, detail.depositLabel = SummaryRow(6, L["Deposit"])
+    detail.costValue = SummaryRow(1, L["Materials:"])
+    detail.rivalValue, detail.rivalLabel = SummaryRow(2, L["Cheapest Rival:"])
+    detail.ownValue, detail.ownLabel = SummaryRow(3, L["Your Listing:"])
+    detail.postValue, detail.postLabel = SummaryRow(4, L["You Post At:"])
+    detail.cutValue = SummaryRow(5, L["Auction Cut:"])
+    detail.depositValue, detail.depositLabel = SummaryRow(6, L["Deposit:"])
     detail.profitValue = SummaryRow(7, L["Profit"])
     -- What each way makes, when there is more than one. The one the
     -- profit above is for is lit.
     detail.wayRows = {
-        auction = { SummaryRow(8, L["If sold at AH"]) },
-        vendor = { SummaryRow(9, L["If vendored"]) },
-        disenchant = { SummaryRow(10, L["If disenchanted"]) },
+        auction = { SummaryRow(8, L["If Sold at AH:"]) },
+        vendor = { SummaryRow(9, L["If Vendored:"]) },
+        disenchant = { SummaryRow(10, L["If Disenchanted:"]) },
     }
     -- How long one takes, sub-crafts included, and the profit an hour.
-    detail.timeValue = SummaryRow(11, L["Craft time"])
-    detail.perHourValue = SummaryRow(12, L["A day"])
+    detail.timeValue = SummaryRow(11, L["Craft Time:"])
+    detail.perHourValue = SummaryRow(12, L["A Day:"])
     -- Gold an hour, buying the parts or making them (only with "Gold an
     -- Hour:" ticked): the best an hour, then the plan that earns it.
-    detail.hourValue, detail.hourLabel = SummaryRow(13, L["An hour"])
-    detail.planValue, detail.planLabel = SummaryRow(14, L["Buy the parts"])
+    detail.hourValue, detail.hourLabel = SummaryRow(13, L["An Hour:"])
+    detail.planValue, detail.planLabel = SummaryRow(14, L["Best Plan:"])
+    -- What it takes and whether it levels you, first (2026-12-04).
+    detail.canMakeValue = SummaryRow(15, L["Can Make:"])
+    detail.skillUpValue, detail.skillUpLabel = SummaryRow(16, L["Skill Up:"])
+    -- Profit leads up top; its row stays empty and hidden.
+    detail.summaryRows[7].label:Hide()
+    detail.summaryRows[7].value:Hide()
+    detail.summaryOrder = { 15, 16, 2, 3, 4, 5, 6, 1, 7, 8, 9, 10, 11, 12, 13, 14 }
+    -- The best plan is named in the row's value; no tag.
     local best = Theme.CreateLabel(summary, "small", "accent")
-    best:SetPoint("LEFT", detail.planLabel, "RIGHT", 6, 0)
-    best:SetText(L["BEST"])
+    best:Hide()
     detail.planBest = best
     local hourHover = CreateFrame("Frame", nil, summary)
     hourHover:SetPoint("TOPLEFT", detail.hourLabel, "TOPLEFT", 0, 2)
@@ -1188,10 +1219,24 @@ local function BuildDetail(parent)
     yieldHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     detail.yieldHover = yieldHover
 
+    -- The deposit shows coins only; when it comes back is on its hover.
+    local depositHover = CreateFrame("Frame", nil, summary)
+    depositHover:SetPoint("TOPLEFT", detail.depositLabel, "TOPLEFT", 0, 2)
+    depositHover:SetPoint("BOTTOMRIGHT", detail.depositValue, "BOTTOMRIGHT", 0, -2)
+    depositHover:EnableMouse(true)
+    depositHover:SetScript("OnEnter", function(self)
+        if not detail.depositNote then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(detail.depositNote, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    depositHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- A click on the profit shows how it adds up (UI/ProfitCard.lua).
     local profitClick = CreateFrame("Button", nil, summary)
-    profitClick:SetPoint("TOPLEFT", detail.summaryRows[7].label, "TOPLEFT", 0, 2)
-    profitClick:SetPoint("BOTTOMRIGHT", detail.profitValue, "BOTTOMRIGHT", 0, -2)
+    profitClick:SetParent(detail)
+    profitClick:SetPoint("TOPLEFT", detail.subtitle, "TOPLEFT", 0, 2)
+    profitClick:SetPoint("BOTTOMRIGHT", detail.subtitle, "BOTTOMRIGHT", 0, -2)
     profitClick:SetScript("OnClick", function()
         local selected = state.selected
         if selected and ns.ProfitCard then
@@ -1214,7 +1259,7 @@ local function BuildDetail(parent)
     end
     best:Hide()
     hourHover:Hide()
-    detail.summaryRoom = 12
+    detail.summaryRoom = 13
 
     -- What the craft breaks into, with each chance, under the mouse on the
     -- "If disenchanted" line (from the Enchanting tab, 2026-10-07).
@@ -1230,7 +1275,7 @@ local function BuildDetail(parent)
     -- thing that decides how many you should be adding.
     local limitLabel = Theme.CreateLabel(detail, "small", "muted")
     limitLabel:SetPoint("BOTTOMLEFT", 12, 46)
-    limitLabel:SetText(L["Keep in stock"])
+    limitLabel:SetText(L["Keep in Stock:"])
     detail.limitLabel = limitLabel
 
     detail.limitBox = Widgets.CreateNumberBox(detail, {
@@ -1252,8 +1297,12 @@ local function BuildDetail(parent)
         Theme.SetBorderColor(self, "borderLit")
         if not (GameTooltip and self.sourceTip) then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(L["Keep in stock"], Theme.Unpack("accent"))
-        GameTooltip:AddLine(self.sourceTip, 1, 1, 1, true)
+        GameTooltip:SetText(L["Keep in Stock"], Theme.Unpack("accent"))
+        -- Where the stock is ("3 listed, 1 in mail, room for 2."), which
+        -- sat beside the box until 2026-12-04.
+        local hint = detail.limitHint and detail.limitHint:GetText()
+        if hint and hint ~= "" then GameTooltip:AddLine(Util.Sentences(hint), 1, 1, 1, true) end
+        GameTooltip:AddLine(self.sourceTip, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     detail.limitBox:SetScript("OnLeave", function(self)
@@ -1296,7 +1345,7 @@ local function BuildDetail(parent)
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     detail.quantity = quantity
 
-    local addButton = Widgets.CreateButton(detail, L["Add to queue"], function()
+    local addButton = Widgets.CreateButton(detail, L["Add to Queue"], function()
         if not state.selected then return end
 
         -- Whole crafts, one at least: Queue:Add clamps the same way, and the
@@ -1454,9 +1503,9 @@ local function UpdateHourRows(detail, analysis)
         rows[index].label:SetShown(best ~= nil)
         rows[index].value:SetShown(best ~= nil)
     end
-    detail.planBest:SetShown(best ~= nil)
+    detail.planBest:Hide()
     detail.hourHover:SetShown(best ~= nil)
-    local room = best and 14 or 12
+    local room = best and 15 or 13
     if detail.summaryRoom ~= room then
         detail.summaryRoom = room
         detail.summary:SetHeight(room * SUMMARY_ROW_HEIGHT)
@@ -1465,8 +1514,7 @@ local function UpdateHourRows(detail, analysis)
 
     detail.hourValue:SetText(Util.FormatMoney(best.perHour))
     detail.hourValue:SetTextColor(Theme.ProfitColor(best.perHour))
-    detail.planLabel:SetText(PlanName(best))
-    detail.planValue:SetText(PlanEach(best))
+    detail.planValue:SetText(PlanName(best))
     detail.planValue:SetTextColor(Theme.Unpack("text"))
 end
 
@@ -1483,8 +1531,16 @@ local function LayoutSummary(detail)
     local rows = detail.summaryRows
     local shown = {}
 
-    for _, row in ipairs(rows) do
-        if row.label:IsShown() then shown[#shown + 1] = row end
+    local order = rawget(detail, "summaryOrder")
+    if type(order) == "table" then
+        for _, index in ipairs(order) do
+            local row = rows[index]
+            if row and row.label:IsShown() then shown[#shown + 1] = row end
+        end
+    else
+        for _, row in ipairs(rows) do
+            if row.label:IsShown() then shown[#shown + 1] = row end
+        end
     end
 
     local skipped = SummarySkipped(detail)
@@ -1511,11 +1567,11 @@ local function UpdateGraph(detail, analysis)
     local showGraph = analysis ~= nil and ns.Config:Get("profitShowsGraph") == true
 
     detail.graphButton:SetShown(analysis ~= nil)
-    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price graph"])
+    detail.graphButton:SetText(showGraph and L["Materials"] or L["Price Graph"])
     GrowToFit(detail.graphButton)
     detail.graphButton.tooltipText = not showGraph
         and L["The cheapest price hour by hour, and the best times to buy and sell"] or nil
-    detail.reagentHeading:SetText(showGraph and L["PRICE HISTORY"] or L["MATERIALS"])
+    detail.reagentHeading:SetText(showGraph and L["Price History"] or L["Materials"])
     detail.graph:SetShown(showGraph)
 
     -- With the graph up, only the summary's main rows show, so the graph
@@ -1636,7 +1692,7 @@ function UpdateDetail(analysis)
     detail.addButton:SetShown(hasSelection)
     detail.limitLabel:SetShown(hasSelection)
     detail.limitBox:SetShown(hasSelection)
-    detail.limitHint:SetShown(hasSelection)
+    detail.limitHint:Hide()
     if not hasSelection then detail.limitClear:Hide() end
     detail.quantity:GetParent():SetShown(hasSelection)
 
@@ -1656,22 +1712,31 @@ function UpdateDetail(analysis)
     end
     Theme.SetItemIcon(detail.icon, analysis.outputItemID)
 
-    -- The skill-up clause is coloured inline rather than by the whole label,
-    -- because the line already carries a colour of its own for materials.
-    local skillUpText = ""
     local skillUp = analysis.skillUp
 
-    if skillUp and skillUp.tier ~= "trivial" then
-        skillUpText = ("  %s%s|r"):format(
-            ns.SkillUp:GetTierColorCode(skillUp.tier), ns.SkillUp:GetTierLabel(skillUp.tier))
+    -- Profit leads, in green or red, with "Profit" after it.
+    local mr, mg, mb = Theme.Unpack("muted")
+    local muted = type(mr) == "number"
+        and ("ff%02x%02x%02x"):format(mr * 255 + 0.5, mg * 255 + 0.5, mb * 255 + 0.5) or "ffffffff"
+    local profitWord = ("  |c%s%s|r"):format(muted, L["Profit"])
+    if analysis.priceable then
+        detail.subtitle:SetText(Util.FormatMoney(analysis.profit, { short = true })
+            .. profitWord)
+        detail.subtitle:SetTextColor(Theme.ProfitColor(analysis.profit))
     end
 
-    if analysis.craftableNow and analysis.craftableNow > 0 then
-        detail.subtitle:SetText(L.Format("You can make %d now", analysis.craftableNow) .. skillUpText)
-        detail.subtitle:SetTextColor(Theme.Unpack("profit"))
-    else
-        detail.subtitle:SetText(L["Missing materials"] .. skillUpText)
-        detail.subtitle:SetTextColor(Theme.Unpack("muted"))
+    -- Can Make: and Skill Up: rows.
+    if type(rawget(detail, "canMakeValue")) == "table" then
+        local can = analysis.craftableNow or 0
+        detail.canMakeValue:SetText(can > 0 and tostring(can) or L["Missing materials"])
+        detail.canMakeValue:SetTextColor(Theme.Unpack(can > 0 and "profit" or "muted"))
+        local tiered = skillUp and skillUp.tier ~= "trivial"
+        detail.skillUpLabel:SetShown(tiered and true or false)
+        detail.skillUpValue:SetShown(tiered and true or false)
+        if tiered then
+            detail.skillUpValue:SetText(ns.SkillUp:GetTierLabel(skillUp.tier))
+            detail.skillUpValue:SetTextColor(ns.SkillUp:GetTierColor(skillUp.tier))
+        end
     end
 
     if not analysis.priceable then
@@ -1775,7 +1840,7 @@ function UpdateDetail(analysis)
             -- matched instead, and the label says so rather than implying a
             -- price below the rival's.
             detail.rivalLabel:SetText(analysis.matchedRival
-                and L["Matching rival"] or L["Cheapest rival"])
+                and L["Matching Rival:"] or L["Cheapest Rival:"])
             detail.rivalValue:SetText(WithYield(Util.FormatMoney(analysis.competitorPrice), analysis.yield))
             detail.rivalValue:SetTextColor(Theme.Unpack("muted"))
         elseif analysis.priceUncontested then
@@ -1785,7 +1850,7 @@ function UpdateDetail(analysis)
             -- less usefully: what matters is where the price came from.
             -- What the Sell tab lists at; the sale price above is now the
             -- market value the profit is counted at.
-            detail.rivalLabel:SetText(L["No competition"])
+            detail.rivalLabel:SetText(L["No Competition:"])
             detail.rivalValue:SetText(analysis.listsAt
                 and WithYield(Util.FormatMoney(analysis.listsAt), analysis.yield)
                 or L["materials + markup"])
@@ -1793,7 +1858,7 @@ function UpdateDetail(analysis)
         elseif analysis.youHoldLowest then
             -- Your own auction is the cheapest. Undercutting it would just walk
             -- your own price down, so we hold at market and say so.
-            detail.rivalLabel:SetText(L["You hold lowest"])
+            detail.rivalLabel:SetText(L["You Hold Lowest:"])
             detail.rivalValue:SetText(L["no rival"])
             detail.rivalValue:SetTextColor(Theme.Unpack("profit"))
         elseif analysis.priceDerived then
@@ -1801,19 +1866,19 @@ function UpdateDetail(analysis)
             -- the material value plus the markup in Settings. Named
             -- differently from "None listed" below, which is an item the
             -- auction house has seen and simply has none of right now.
-            detail.rivalLabel:SetText(L["Never scanned"])
+            detail.rivalLabel:SetText(L["Never Scanned:"])
             detail.rivalValue:SetText(L["from materials"])
             detail.rivalValue:SetTextColor(Theme.Unpack("warn"))
         elseif analysis.priceBasis == "vendor" then
             -- Nothing listed, and the price below is what a vendor pays:
             -- not an estimate, as "None listed" below would call it.
-            detail.rivalLabel:SetText(L["None listed"])
+            detail.rivalLabel:SetText(L["None Listed:"])
             detail.rivalValue:SetText(L["no rival"])
             detail.rivalValue:SetTextColor(Theme.Unpack("muted"))
         else
             -- Nothing listed means no competition to undercut, so the number
             -- shown is an estimate rather than an observed price.
-            detail.rivalLabel:SetText(L["None listed"])
+            detail.rivalLabel:SetText(L["None Listed:"])
             detail.rivalValue:SetText(L["estimate"])
             detail.rivalValue:SetTextColor(Theme.Unpack("warn"))
         end
@@ -1841,8 +1906,8 @@ function UpdateDetail(analysis)
         local toVendor = analysis.priceBasis == "vendor"
         local toEnchanter = analysis.priceBasis == "disenchant"
 
-        detail.postLabel:SetText(toVendor and L["Vendor pays"]
-            or toEnchanter and L["Disenchants to"] or L["You post at"])
+        detail.postLabel:SetText(toVendor and L["Vendor Pays:"]
+            or toEnchanter and L["Disenchants To:"] or L["You Post At:"])
         detail.postValue:SetText(WithYield(Util.FormatMoney(analysis.unitRevenue), analysis.yield))
         detail.postValue:SetTextColor(Theme.Unpack("accent"))
 
@@ -1855,22 +1920,24 @@ function UpdateDetail(analysis)
         end
 
         -- Only known once the item has been priced at an auction house.
+        detail.depositNote = nil
         if toVendor or toEnchanter then
-            detail.depositLabel:SetText(L["Deposit"])
+            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText(L["none"])
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         elseif analysis.depositKnown and (analysis.deposit or 0) <= 0 and analysis.depositHeld then
             -- Paid when listing and handed back with the sale, so it costs
             -- nothing here. Shown so the player knows to have it on hand.
-            detail.depositLabel:SetText(L["Deposit"])
-            detail.depositValue:SetText(L.Format("%s, back when it sells", Util.FormatMoney(analysis.depositHeld)))
+            detail.depositLabel:SetText(L["Deposit:"])
+            detail.depositValue:SetText(Util.FormatMoney(analysis.depositHeld))
+            detail.depositNote = L["Back when it sells."]
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         elseif analysis.depositKnown then
-            detail.depositLabel:SetText(L["Deposit"])
+            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText("-" .. Util.FormatMoney(analysis.deposit))
             detail.depositValue:SetTextColor(Theme.Unpack("muted"))
         else
-            detail.depositLabel:SetText(L["Deposit"])
+            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText(L["unknown"])
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         end
@@ -1926,7 +1993,7 @@ function UpdateDetail(analysis)
     if analysis.outputItemID then
         detail.limitLabel:Show()
         detail.limitBox:Show()
-        detail.limitHint:Show()
+        detail.limitHint:Hide()
 
         -- Not over a number being typed: a bag update mid-typing put the
         -- old limit back and the next key landed after it (1, then 5 from
@@ -2043,22 +2110,8 @@ function UpdateDetail(analysis)
         analysis.learnedRoomInCrafts)
     if newCraft then detail.quantity:SetText(tostring(suggested)) end
 
-    if analysis.atPostLimit then
-        -- Queued crafts count toward the limit too, and "You already have 0,
-        -- your limit" read as nonsense when they were all that filled it.
-        local queued = analysis.queuedElsewhere or 0
-        if analysis.waitingForLow then
-            detail.subtitle:SetText(L.Format("You have %d, more once you are down to %d",
-                (analysis.stock or 0) + queued, analysis.restockAt or 0))
-        elseif queued > 0 then
-            detail.subtitle:SetText(L.Format("You have %d and %d more queued, your limit",
-                analysis.stock or 0, queued))
-        else
-            detail.subtitle:SetText(L.Format("You already have %d, your limit",
-                analysis.stock or 0))
-        end
-        detail.subtitle:SetTextColor(Theme.Unpack("warn"))
-    end
+    -- At the limit, the stock line on the box's hover says so in its own
+    -- words ("room for 0"); the profit keeps the top (2026-12-04).
 end
 
 --------------------------------------------------------------------------------
@@ -2225,9 +2278,10 @@ end
 -- picked the list now keeps the rows it had and the ranking runs a few
 -- recipes a frame (Profit:BeginRanked, RankOne, FinishRanked: the same
 -- steps GetRanked takes), then the list is drawn from it. Any other
--- refresh (a click, a price, the bags) still answers at once and drops a
--- ranking under way. The first draw is at once too, so the list never
--- opens empty.
+-- refresh (a click, a price) still answers at once and drops a ranking
+-- under way. Since 2026-12-04 the bags and coins rank across frames too
+-- (UI:RefreshActiveTabOverFrames), and so does the first draw, under
+-- "Working it out...": it used to be made at login, with the window shut.
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
@@ -2244,9 +2298,17 @@ local Draw
 
 --- Rank across frames, then draw. False when it must be done at once.
 local function RankInSlices()
-    if not (state.drawn and Util and type(Util.NewWorker) == "function"
+    if not (Util and type(Util.NewWorker) == "function"
         and ns.Profit.BeginRanked and ns.Profit.RankOne and ns.Profit.FinishRanked) then
         return false
+    end
+
+    -- Never drawn (the list is no longer worked out at login): say so
+    -- while the first ranking runs, where an empty list's words go.
+    if not state.drawn and widgets.emptyLabel then
+        if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
+        widgets.emptyLabel:SetText(L["Working it out"])
+        widgets.emptyLabel:Show()
     end
 
     local steps = ns.Profit:BeginRanked(RankOptions())
@@ -2653,19 +2715,19 @@ local function BuildCrafts(container)
     search:SetWidth(Widgets.SEARCH_WIDTH)
     widgets.search = search
 
-    local craftable = Widgets.CreateCheckbox(toolbar, L["Craftable now"], function(checked)
+    local craftable = Widgets.CreateSwitch(toolbar, L["Craftable Now:"], function(checked)
         state.craftableOnly = checked
         Refresh()
     end, false)
     craftable:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
-    local unpriceable = Widgets.CreateCheckbox(toolbar, L["Show unpriced"], function(checked)
+    local unpriceable = Widgets.CreateSwitch(toolbar, L["Show Unpriced:"], function(checked)
         state.includeUnpriceable = checked
         Refresh()
     end, false)
     unpriceable:SetPoint("LEFT", craftable, "RIGHT", 12, 0)
 
-    local accountWide = Widgets.CreateCheckbox(toolbar, L["All characters"], function(checked)
+    local accountWide = Widgets.CreateSwitch(toolbar, L["All Characters:"], function(checked)
         state.accountWide = checked
         RefreshProfessionOptions()
 
@@ -2677,7 +2739,7 @@ local function BuildCrafts(container)
     end, false)
     accountWide:SetPoint("LEFT", unpriceable, "RIGHT", 12, 0)
 
-    local showMaxed = Widgets.CreateCheckbox(toolbar, L["Show maxed"], function(checked)
+    local showMaxed = Widgets.CreateSwitch(toolbar, L["Show Maxed:"], function(checked)
         state.ignorePostLimit = checked
         Refresh()
     end, false)
@@ -2686,7 +2748,7 @@ local function BuildCrafts(container)
     -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
     -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
     -- craft names keep their room. The craft pane always shows both.
-    local perHour = Widgets.CreateCheckbox(toolbar, L["Per day"], function(checked)
+    local perHour = Widgets.CreateSwitch(toolbar, L["Per Day:"], function(checked)
         ns.Config:Set("profitShowsPerHour", checked == true)
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
@@ -2772,7 +2834,7 @@ local function BuildCrafts(container)
         margin = function(a) return a.priceable and a.margin or nil end,
         age = function(a) return a.age end,
         posted = function(a) return a.stock end,
-        make = function(a) return a.craftableNow end,
+        make = function(a) return ns.Profit.MakeNow and ns.Profit.MakeNow(a) or a.craftableNow end,
         who = function(a) return a.ownerName end,
         disenchant = function(a) return a.disenchantValue end,
         via = function(a) return a.via end,
@@ -2824,6 +2886,7 @@ local function BuildCrafts(container)
             if not AddWaysLines(analysis) then AddDisenchantLine(analysis) end
             AddTimeLines(analysis)
             AddPerDayLine(analysis)
+            AddCooldownLines(analysis)
             AddStockLine(analysis)
             AddOwnerLine(analysis)
         end,
@@ -3002,7 +3065,8 @@ end
 --- The tab was picked (UI:SelectTab): My Crafts ranks a few recipes a frame.
 local function RefreshPicked()
     spreadNext = true
-    local ok, err = pcall(RefreshView)
+    -- The view switch's Refresh takes `spread` for Learn Next too.
+    local ok, err = pcall(RefreshView, switch ~= nil or nil)
     spreadNext = false
     if not ok then error(err, 0) end
 end

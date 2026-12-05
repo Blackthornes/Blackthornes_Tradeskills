@@ -433,7 +433,14 @@ local function BuildList(spread)
         end
     end
 
-    if spread and keepKey and keptRows.rows and type(Util.NewWorker) == "function" then
+    -- The first build too (2026-12-04): it was at once, a row for every
+    -- priced item in the frame the tab was first picked. It says so where
+    -- an empty list's words go.
+    if spread and keepKey and type(Util.NewWorker) == "function" then
+        if not keptRows.rows and widgets.emptyLabel then
+            widgets.emptyLabel:SetText(L["Working it out"])
+            widgets.emptyLabel:Show()
+        end
         -- Every priced item, then a step for each merge its runs can need.
         local ids = {}
         for itemID in pairs(prices) do ids[#ids + 1] = itemID end
@@ -1010,7 +1017,7 @@ BuildMyPrice = function(detail, anchor)
 
     local heading = Theme.CreateLabel(detail, "tiny", "dim")
     heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
-    heading:SetText(L["MY PRICE"])
+    heading:SetText(L["My Price"])
     Theme.StyleHeading(heading, detail)
     my.heading = heading
 
@@ -1062,6 +1069,24 @@ BuildMyPrice = function(detail, anchor)
     status:SetWordWrap(false)
     my.status = status
     parts[#parts + 1] = status
+    -- The status line ("Not set, the AH price is used.") is on the price
+    -- boxes' hover (2026-12-04); the drop-down shows how the price is used.
+    status:Hide()
+    local function ShowStatus(self)
+        local text = status:GetText()
+        if not text or text == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(Util.Sentences(text), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end
+    for _, key in ipairs({ "gold", "silver", "copper" }) do
+        local box = my[key]
+        local target = box and (box.editBox or box)
+        if target and target.HookScript then
+            target:HookScript("OnEnter", ShowStatus)
+            target:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+    end
 
     -- Highest and When Cheaper, under the status line, only with a
     -- "Never below" price.
@@ -1243,7 +1268,7 @@ local function BuildDetail(parent)
     detail.rowOrder = {}
 
     local function AddRow(key, labelText)
-        local label = Theme.CreateLabel(detail, "small", "muted")
+        local label = Theme.CreateLabel(detail, "small", "accent")
         label:SetPoint("TOPLEFT", rowsAnchor, "BOTTOMLEFT", 0, -ROW_GAP)
         detail.rowOrder[#detail.rowOrder + 1] = key
 
@@ -1260,23 +1285,43 @@ local function BuildDetail(parent)
         return value
     end
 
-    AddRow("market", L["Market value"])
-    AddRow("min", L["Cheapest listing"])
-    AddRow("rival", L["Cheapest rival"])
-    AddRow("own", L["Your listing"])
-    AddRow("quantity", L["Listed quantity"])
-    AddRow("scans", L["Times scanned"])
-    AddRow("confidence", L["Confidence"])
-    AddRow("liquidity", L["Stock movement"])
-    AddRow("bags", L["In your bags"])
-    AddRow("suffixes", L["Random suffixes"])
+    -- Market Value leads, big under the item's name (2026-12-04), with
+    -- "Market Value" small after it. The rows start under it.
+    AddRow("market", L["Market Value"])
+    rowsAnchor = titleBlock
+    do
+        local value, label = detail.values.market, detail.labels.market
+        pcall(value.SetFont, value, Theme.Font(), Theme.sizes.title or 16, "")
+        value:ClearAllPoints()
+        value:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        label:ClearAllPoints()
+        label:SetPoint("BOTTOMLEFT", value, "BOTTOMRIGHT", 10, 1)
+        label:SetTextColor(Theme.Unpack("muted"))
+    end
+    AddRow("min", L["Cheapest Listing:"])
+    AddRow("rival", L["Cheapest Rival:"])
+    AddRow("own", L["Your Listing:"])
+    AddRow("quantity", L["Listed Quantity:"])
+    AddRow("scans", L["Times Scanned:"])
+    AddRow("confidence", L["Confidence:"])
+    AddRow("liquidity", L["Stock Movement:"])
+    AddRow("bags", L["In Your Bags:"])
+    AddRow("suffixes", L["Random Suffixes:"])
 
-    -- With a suffix row picked: what on the pane is the whole item's.
-    AddRow("suffixNote", L["Stock movement is for every suffix together."])
-    detail.labels.suffixNote:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    detail.labels.suffixNote:SetWordWrap(true)
-    detail.labels.suffixNote:SetTextColor(Theme.Unpack("dim"))
-    detail.values.suffixNote:SetText("")
+    -- With a suffix row picked, Stock Movement's hover says it is the
+    -- whole item's (2026-12-04).
+    local liquidityHover = CreateFrame("Frame", nil, detail)
+    liquidityHover:SetPoint("TOPLEFT", detail.labels.liquidity, "TOPLEFT", 0, 2)
+    liquidityHover:SetPoint("BOTTOMRIGHT", detail.values.liquidity, "BOTTOMRIGHT", 0, -2)
+    liquidityHover:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
+    liquidityHover:EnableMouse(true)
+    liquidityHover:SetScript("OnEnter", function(self)
+        if not detail.suffixPicked then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Stock movement is for every suffix together."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    liquidityHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Each suffix's own price ("of the Monkey"), listed on hover.
     local suffixHover = CreateFrame("Frame", nil, detail)
@@ -1300,9 +1345,8 @@ local function BuildDetail(parent)
 
     -- The rows folded away (FOLDED_ROWS), on the Market value row's hover.
     local marketHover = CreateFrame("Frame", nil, detail)
-    marketHover:SetPoint("TOPLEFT", detail.labels.market, "TOPLEFT", 0, 2)
-    marketHover:SetPoint("BOTTOMRIGHT", detail.values.market, "BOTTOMRIGHT", 0, -2)
-    marketHover:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
+    marketHover:SetPoint("TOPLEFT", detail.values.market, "TOPLEFT", 0, 2)
+    marketHover:SetPoint("BOTTOMRIGHT", detail.labels.market, "BOTTOMRIGHT", 0, -2)
     marketHover:EnableMouse(true)
     marketHover:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1325,18 +1369,18 @@ local function BuildDetail(parent)
     -- and when in the day it is cheapest and dearest. It runs down to the
     -- buttons, so it gets whatever room the rows above leave.
     if ns.PriceGraph then
-        local graph = ns.PriceGraph.Create(detail, { heading = L["PRICE HISTORY"] })
+        local graph = ns.PriceGraph.Create(detail, { heading = L["Price History"] })
         graph:SetPoint("TOPLEFT", detail.myPrice.foot, "BOTTOMLEFT", 0, -12)
         graph:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -12, 14 + 24 + 8)
         detail.graph = graph
     end
 
     -- Actions
-    detail.deepScan = Widgets.CreateButton(detail, L["Deep scan"], function()
+    detail.deepScan = Widgets.CreateButton(detail, L["Deep Scan"], function()
         if not state.selected then return end
 
         local itemID = state.selected.itemID
-        ns.Print(L.Format("scanning %s...", Util.GetItemLabel(itemID)))
+        ns.Print(L.Format("scanning %s", Util.GetItemLabel(itemID)))
 
         ns.Scanner:ScanItem(itemID, function()
             UI:RefreshActiveTab()
@@ -1367,7 +1411,7 @@ local function LayoutRows(detail)
     local previous = detail.titleBlock
     for _, key in ipairs(detail.rowOrder or {}) do
         local label = detail.labels[key]
-        if label:IsShown() then
+        if key ~= "market" and label:IsShown() then
             label:ClearAllPoints()
             label:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -ROW_GAP)
             previous = label
@@ -1472,7 +1516,8 @@ local function UpdateDetail(entry)
 
     -- A name that wraps to two lines pushes the rows down with it.
     local titleHeight = detail.title.GetStringHeight and detail.title:GetStringHeight() or 0
-    detail.titleBlock:SetHeight(math.max(30, tonumber(titleHeight) or 0))
+    -- Room for the Market Value line under it.
+    detail.titleBlock:SetHeight(math.max(30, (tonumber(titleHeight) or 0) + 26))
 
     detail.values.market:SetText(Util.FormatMoney(record.market))
     -- Worded like the Cheapest rival line when there is nothing listed.
@@ -1560,8 +1605,7 @@ local function UpdateDetail(entry)
     -- Your listing is read by item, so a suffix row leaves it out.
     detail.labels.own:SetShown(not entry.kid)
     detail.values.own:SetShown(not entry.kid)
-    detail.labels.suffixNote:SetShown(entry.kid == true)
-    detail.values.suffixNote:SetShown(entry.kid == true)
+    detail.suffixPicked = entry.kid == true
     LayoutRows(detail)
     FitGraph(detail)
 
@@ -1740,7 +1784,7 @@ local function BuildDetails(container)
     search:SetPoint("LEFT", trendPeriod, "RIGHT", 8, 0)
     search:SetWidth(Widgets.SEARCH_WIDTH)
 
-    local reagentsOnly = Widgets.CreateCheckbox(toolbar, L["Only what I craft with"], function(checked)
+    local reagentsOnly = Widgets.CreateSwitch(toolbar, L["Only What I Craft With:"], function(checked)
         state.reagentsOnly = checked
         ShowFromTop()
     end, false)
@@ -1749,7 +1793,7 @@ local function BuildDetails(container)
     -- Only the starred items (2026-10-06). Remembered, so the tab
     -- opens on the watch list for whoever keeps one.
     state.favouritesOnly = ns.Config:Get("pricesFavouritesOnly") == true
-    local favouritesOnly = Widgets.CreateCheckbox(toolbar, L["Favourites only"], function(checked)
+    local favouritesOnly = Widgets.CreateSwitch(toolbar, L["Favourites Only:"], function(checked)
         state.favouritesOnly = checked
         ns.Config:Set("pricesFavouritesOnly", checked)
         ShowFromTop()
@@ -1757,7 +1801,7 @@ local function BuildDetails(container)
     favouritesOnly:SetPoint("LEFT", reagentsOnly, "RIGHT", 12, 0)
 
     -- Only the items given their own price (2026-10-06).
-    local mineOnly = Widgets.CreateCheckbox(toolbar, L["My prices only"], function(checked)
+    local mineOnly = Widgets.CreateSwitch(toolbar, L["My Prices Only:"], function(checked)
         state.mineOnly = checked
         ShowFromTop()
     end, false)
@@ -1765,7 +1809,7 @@ local function BuildDetails(container)
 
     -- Every enchanting material, scanned or not: the Enchanting tab's
     -- materials list, which moved here (2026-10-07).
-    local enchantingOnly = Widgets.CreateCheckbox(toolbar, L["Enchanting materials"], function(checked)
+    local enchantingOnly = Widgets.CreateSwitch(toolbar, L["Enchanting Materials:"], function(checked)
         state.enchantingOnly = checked
         ShowFromTop()
     end, false)
