@@ -420,3 +420,30 @@ function AltLevelUp:PlayingCanLearn(record)
     end)
     return ok and can == true
 end
+
+--- Can the character playing learn it, now or once its skill is high
+--- enough: the profession, the right specialty, and not known? Then
+--- { profession (the client's name), skill (its own), now }; else nil.
+--- Butler keeps such a recipe (a player's 225 tailor was told to sell a
+--- 250 Tailoring recipe, 2026-12-05). Never raises.
+function AltLevelUp:PlayingCouldLearn(record)
+    if type(record) ~= "table" or type(record.profession) ~= "string" then return nil end
+    local ok, answer = pcall(function()
+        local book = ns.RecipeBook
+        if book and book.KnowsIt and book:KnowsIt(record) then return nil end
+        local learn = ns.LearnNext
+        if learn and learn.WrongSpecialty and learn.WrongSpecialty(record) then return nil end
+        local learned = ns.Recipes and ns.Recipes.GetLearnedProfessions and ns.Recipes:GetLearnedProfessions() or {}
+        for _, profession in ipairs(learned) do
+            if type(profession) == "table" and profession.learned ~= false
+                and English(profession) == record.profession then
+                local skill = tonumber(profession.skillLevel) or 0
+                return { profession = profession.name, skill = skill,
+                    now = skill >= (tonumber(record.skill) or 0) }
+            end
+        end
+        return nil
+    end)
+    if ok and type(answer) == "table" then return answer end
+    return nil
+end
