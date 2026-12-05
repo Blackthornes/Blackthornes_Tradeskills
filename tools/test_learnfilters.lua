@@ -373,6 +373,53 @@ check("a drop row's menu keeps the wishlist line, no Show the Way",
   menu and #menu == 1 and menu[1].text == "Add to Wishlist", true)
 ns.WishlistUI = nil
 
+-- Hide Bind on Pickup (Discord ask, 2026-12-05): a switch on the LEARN
+-- NEXT line leaves out recipes whose craft binds when made, so nobody
+-- learns a craft to sell that can't be sold. An item the client can't
+-- tell yet stays. Kept between sessions; Show All turns it off.
+print("\nhide bind on pickup")
+config.levelUpLearnFrom, config.levelUpHaveSkill, config.levelUpHideBound = "trainerVendor", false, nil
+local BOUND = { [501] = true, [502] = false }
+ns.Util.IsBoundOnPickup = function(id) return BOUND[id] end
+ns.LearnNext.GetRows = function() built = built + 1 return {
+  Row("Big Bronze Knife", "trainer", { trainer = true }, { outputItemID = 501 }),
+  Row("Heavy Bronze Mace", "vendor", { vendor = true }, { outputItemID = 502 }),
+  Row("Iron Buckle", "trainer", { trainer = true }, { outputItemID = 503 }),
+  Row("Pearl Dagger", "drop", { drop = true }, { record = { outputItemID = 501 } }),
+} end
+made.lists = {}
+assert(loadfile(lfs_cwd .. "/UI/Tab_LevelUp.lua"))("Blackthornes_TS", ns)
+tabs.levelup.build(Obj())
+list = made.lists[1]
+tabs.levelup.refresh()
+check("starts off: every craft shows", Names(), "[LEARN NEXT], Big Bronze Knife, Heavy Bronze Mace, Iron Buckle")
+rows = Draw()
+check("Hide Bind on Pickup is on the LEARN NEXT line", rows[1].hideBound and rows[1].hideBound.label, "Hide Bind on Pickup:")
+check("and starts off", rows[1].hideBound.checked, false)
+rows[1].hideBound:Click()
+check("on: the bound craft goes, unknown stays", Names(), "[LEARN NEXT], Heavy Bronze Mace, Iron Buckle")
+check("kept between sessions", config.levelUpHideBound, true)
+rows = Draw()
+check("Any Way count after", (function()
+  for _, o in ipairs(rows[1].learnFrom.options) do if o.value == "any" then return o.note end end
+end)(), 2)
+rows[1].learnFrom:Pick("drop")
+check("a drop row whose record binds goes too", Names(), "[LEARN NEXT], [EMPTY]")
+rows = Draw()
+rows[2].showAll:Click()
+check("Show All turns it off", config.levelUpHideBound, false)
+made.lists = {}
+config.levelUpHideBound = true
+assert(loadfile(lfs_cwd .. "/UI/Tab_LevelUp.lua"))("Blackthornes_TS", ns)
+tabs.levelup.build(Obj())
+list = made.lists[1]
+tabs.levelup.refresh()
+rows = Draw()
+check("comes back on next session", rows[1].hideBound.checked, true)
+check("and still hides", Names(), "[LEARN NEXT], Heavy Bronze Mace, Iron Buckle")
+config.levelUpHideBound = nil
+ns.Util.IsBoundOnPickup = nil
+
 -- Picking the tab built a row for every recipe known in one frame
 -- (2026-11-26). Now a pick keeps the rows it had and builds a few a frame,
 -- then draws what an at-once refresh draws. Any other refresh is at once

@@ -519,6 +519,18 @@ on Forever's Mulgore (x 31 to 49, y 27 to 45). Thunder Bluff's spots seen in
 game (`Data/ForeverVendorSpots.lua`, map 1456) were right and still win.
 Tested in `tools/test_bluffspots.lua`.
 
+### Hide Bind on Pickup (2026-12-05)
+
+A Discord ask; the owner said build it from a mockup. "Hide Bind on
+Pickup:" (`levelUpHideBound`, off, never rename) sits on the LEARN NEXT
+line left of Have Skill and on Profit > Recipes to Learn beside its Have
+Skill; both read and write the one key. `LearnNext.Filter{ hideBound }`
+leaves out a row when `LearnNext.MakesBound(row)` (its `outputItemID`, or
+its record's, is `Util.IsBoundOnPickup == true`); an item the client can't
+tell yet stays. Show All turns it off. Road to 300 and the known crafts
+don't change. Tested in `tools/test_learnfilters.lua` and
+`tools/test_recipebookview.lua`.
+
 ### Have Skill and Learn From (2026-11-17)
 
 The owner said build it, all choices, from a mockup. Both sit on the
