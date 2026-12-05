@@ -442,6 +442,16 @@ UI.OneSettingsParts = {
         kit:Switch(L["New Prices in Chat:"], nil,
             function() return ns.Config:Get("sharedChatNotice") == true end,
             function(on) ns.Config:Set("sharedChatNotice", on) end)
+
+        -- Sending your own disenchants and recipe skills to Blackthornes
+        -- (Logic/Contribute.lua): off until turned on, North America only.
+        -- It sat on the old About page and was left out when those pages
+        -- went (found 2026-12-05); Farmer and Equipment keep theirs here.
+        if ns.Contribute and ns.Contribute:InRegion() then
+            kit:Switch(L["Share your data with Blackthornes to improve the Tradeskills AddOn."], nil,
+                function() return ns.Config:Get("shareData") == true end,
+                function(on) ns.Contribute:SetOn(on) end)
+        end
     end,
 }
 
