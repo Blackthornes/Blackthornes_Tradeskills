@@ -722,6 +722,10 @@ local function AuctionNow(itemID, auction, link)
     local prices = ns.Prices
     if not (prices and prices.GetScanValue and prices.IsStale) then return nil end
     if prices:IsStale(itemID) then return nil end
+    -- "Prefer TSM Prices:" has TSM's price standing in for this scan,
+    -- so the scan's cheapest listing says nothing about today either, for
+    -- a random suffix copy as much as any other.
+    if prices.GivesWayToTSM and prices:GivesWayToTSM(itemID) then return nil end
     local rival
     -- A random suffix copy compares with its own suffix's listings only:
     -- with none up, the player is the only seller and nothing has dropped.
@@ -730,9 +734,6 @@ local function AuctionNow(itemID, auction, link)
     if isSuffix then
         rival = suffixRival
     else
-        -- "Prefer TSM Prices:" has TSM's price standing in for this scan,
-        -- so the scan's cheapest listing says nothing about today either.
-        if prices.GivesWayToTSM and prices:GivesWayToTSM(itemID) then return nil end
         rival = PriceOf(itemID, link, "rival")
     end
     if not rival or rival <= 0 then return nil end

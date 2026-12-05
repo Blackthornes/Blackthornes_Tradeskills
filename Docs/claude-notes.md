@@ -2062,6 +2062,11 @@ and waits on a lower one, so the old scan still set its price. The switch
 saves through `Prices:SetPrefersTSM`, which counts a price change
 (`Prices:Touch`), as the TSM Prices switch does now, so Butler judges again.
 Tested in `tools/test_prefertsmbutler.lua`.
+Random greens (2026-12-05, a player's report): ticked, TSM's price stands in
+for a suffix's own scan too, in `GetLinkValue` and `GetSuffixOwnValue`, and
+`auctionNow` is nil for a suffix copy as for any other. A price set by hand
+still applies, and posting still undercuts the suffix's own listing. Off,
+the suffix's own price stands as before. Same test file.
 
 TSM Price Source (a player asked, the owner said build it, 2026-11-13):
 "TSM Price Source:" under Prefer TSM Prices on the Sharing page, a text

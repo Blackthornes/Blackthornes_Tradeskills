@@ -12,6 +12,9 @@
 --   3. Off, an old scan that isn't stale gives today's price as before.
 --   4. Ticked with no TSM price, the scan stands and so does today's price.
 --   5. Flipping the switch counts as a price change, so Butler asks again.
+--   6. A random green ("of the Monkey") gives way to TSM too: ticked, its
+--      own suffix's scan sets neither price (a player's report, 2026-12-05).
+--      Off, its suffix's own price stands as before.
 
 local GLOBALS = { "TSM_API", "GetTime" }
 local saved = {}
@@ -28,6 +31,14 @@ ns.Util = {
     HasFunction = function() return false end,
     GetItemLabel = function(i) return "item" .. tostring(i) end,
     IsBoundOnPickup = function() return false end,
+    -- Forever's link shape (the suffix is a bonus ID). Telling which suffix
+    -- a bonus is gets its own tests (test_suffixownprice.lua); here bonus
+    -- 12731 is "of the Monkey", suffix key 77.
+    LinkSuffix = function(link)
+        local bonus = type(link) == "string" and link:match("item:%d+::::::::%d*:%d*:::1:(%d+)")
+        return bonus == "12731" and 77 or nil
+    end,
+    LinkBonuses = function() return {} end,
 }
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
@@ -140,6 +151,39 @@ Prices:SetPrefersTSM(true)
 check("on is saved", settings.preferTsmPrices, true)
 check("and counts as a price change too", (Prices.changes or 0) > before, true)
 check("on, TSM's price is back", Butler:Advise(1).auction, 900)
+
+
+print("\nA random green")
+local MONKEY = 77
+-- Its own suffix sold for much more in a scan five hours ago.
+Scan(10, 1500, 1500, 5)
+priceTable[10].suffixes = { [MONKEY] = { market = 3000, min = 3200, rival = 3200,
+    quantity = 1, seen = time() - 5 * 3600 } }
+local link = "|cff1eff00|Hitem:10::::::::40:1490:::1:12731::::::|h[Wild Leather Vest of the Monkey]|h|r"
+
+Prices:SetPrefersTSM(false)
+a = Butler:Advise(link)
+check("off, the suffix's own scan is the usual price", a.auction, 3000)
+check("off, the suffix's listing gives today's price", a.auctionNow, 3200)
+check("off, the tooltip price is the suffix's own", (Prices:GetLinkValue(link, "market")), 3000)
+check("off, the Sell list price is the suffix's own", Prices:GetSuffixOwnValue(link, "market"), 3000)
+
+Prices:SetPrefersTSM(true)
+a = Butler:Advise(link)
+check("ticked, TSM's price is the usual price", a.auction, 900)
+check("ticked, the suffix's old listing gives no price for today", a.auctionNow, nil)
+check("ticked, Butler works from TSM's price", ButlerPrice(a), 900)
+check("ticked, the tooltip price is TSM's", (Prices:GetLinkValue(link, "market")), 900)
+check("ticked, the Sell list price is TSM's", Prices:GetSuffixOwnValue(link, "market"), 900)
+check("ticked, posting still undercuts the suffix's own listing", (Prices:GetLinkValue(link, "rival")), 3200)
+
+tsm = nil
+TSM:Forget()
+a = Butler:Advise(link)
+check("ticked, no TSM price: the suffix's scan stands", a.auction, 3000)
+check("and so does today's price", a.auctionNow, 3200)
+tsm = 900
+TSM:Forget()
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 print(("\n%d check(s) passed\n"):format(checks))
