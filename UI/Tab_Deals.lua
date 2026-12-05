@@ -319,22 +319,51 @@ end
 -- Detail panel
 --------------------------------------------------------------------------------
 
---- Four label and value lines in a frame.
+local SUMMARY_LINES = 7
+
+--- Label and value lines in a frame, each with a hover of its own.
 local function SummaryBlock(detail)
     local summary = CreateFrame("Frame", nil, detail)
 
     local function SummaryRow(index)
-        local label = Theme.CreateLabel(summary, "small", "muted")
+        local label = Theme.CreateLabel(summary, "small", "accent")
         label:SetPoint("TOPLEFT", 0, -(index - 1) * 17)
 
         local value = Theme.CreateLabel(summary, "small", "text", "RIGHT")
         value:SetPoint("TOPRIGHT", 0, -(index - 1) * 17)
 
-        return { label = label, value = value }
+        local hover = CreateFrame("Frame", nil, summary)
+        hover:SetPoint("TOPLEFT", 0, -(index - 1) * 17)
+        hover:SetPoint("RIGHT", summary, "RIGHT", 0, 0)
+        hover:SetHeight(16)
+        hover:EnableMouse(true)
+        local line = { label = label, value = value, hover = hover }
+        hover:SetScript("OnEnter", function(self)
+            local text = rawget(line, "note")
+            if not text then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(text, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return line
     end
 
-    summary.lines = { SummaryRow(1), SummaryRow(2), SummaryRow(3), SummaryRow(4) }
+    summary.lines = {}
+    for index = 1, SUMMARY_LINES do summary.lines[index] = SummaryRow(index) end
     return summary
+end
+
+--- A color code from a Theme key, for two colors on one label.
+local function Sentences(...)
+    if Util.Sentences then return Util.Sentences(...) end
+    return table.concat({ ... }, " ")
+end
+
+local function Hex(key)
+    local r, g, b = Theme.Unpack(key)
+    if type(r) ~= "number" then return "ffffffff" end
+    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
 end
 
 local function BuildDetail(parent)
@@ -354,11 +383,24 @@ local function BuildDetail(parent)
     title:SetWordWrap(true)
     detail.title = title
 
-    local subtitle = Theme.CreateLabel(detail, "small", "muted")
+    -- Profit Each leads, big by the name; the grey notes sit on its hover.
+    local subtitle = Theme.CreateLabel(detail, "title", "profit")
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     subtitle:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     subtitle:SetWordWrap(true)
     detail.subtitle = subtitle
+
+    local profitHover = CreateFrame("Frame", nil, detail)
+    profitHover:SetAllPoints(subtitle)
+    profitHover:EnableMouse(true)
+    profitHover:SetScript("OnEnter", function(self)
+        local text = rawget(detail, "profitNote")
+        if not text or text == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    profitHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local heading = Theme.CreateHeading(detail, L["The Flip"])
     heading:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -12)
@@ -369,13 +411,15 @@ local function BuildDetail(parent)
     local flip = SummaryBlock(detail)
     flip:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
     flip:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    flip:SetHeight(69)
+    flip:SetHeight(SUMMARY_LINES * 17)
 
     flip.bar = Theme.CreateBar(detail, DETAIL_WIDTH - 24, 3)
     flip.bar:SetPoint("TOPLEFT", flip, "TOPLEFT", 0, -54)
 
+    -- The verdict and note are kept for their words but no longer drawn:
+    -- the rows say it, and the note is on the profit's hover.
     flip.verdict = Theme.CreateLabel(detail, "small", "profit")
-    flip.verdict:SetPoint("TOPLEFT", flip.bar.track, "BOTTOMLEFT", 0, -10)
+    flip.verdict:SetPoint("TOPLEFT", flip, "BOTTOMLEFT", 0, -6)
     flip.verdict:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     flip.verdict:SetWordWrap(true)
 
@@ -389,13 +433,13 @@ local function BuildDetail(parent)
     flip.note:SetJustifyV("TOP")
     detail.flip = flip
 
-    -- Always on show, a row picked or not: a flip is never a sure thing.
-    -- It wraps, and UpdateDetail hangs it under whatever the panel shows.
+    -- On the search button's hover, right before the player spends.
     local risk = Theme.CreateLabel(detail, "tiny", "warn")
     risk:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     risk:SetWordWrap(true)
     risk:SetJustifyV("TOP")
     risk:SetText(L["Flipping is risky: prices can drop before you sell. Only spend what you can afford to lose."])
+    risk:Hide()
     detail.risk = risk
 
     local searchButton = Widgets.CreateButton(detail, L["Search the Auction House"], function()
@@ -403,6 +447,7 @@ local function BuildDetail(parent)
     end, { width = 200, primary = true, height = 24 })
     searchButton:SetPoint("BOTTOMLEFT", 12, 14)
     searchButton.tooltipText = L["Finds this item on the auction house. You click Buy yourself."]
+        .. "\n\n" .. L["Flipping is risky: prices can drop before you sell. Only spend what you can afford to lose."]
     detail.searchButton = searchButton
 
     local empty = Theme.CreateLabel(detail, "small", "dim", "CENTER")
@@ -415,9 +460,10 @@ local function BuildDetail(parent)
     return detail
 end
 
-local function SetLine(line, label, value, color)
+local function SetLine(line, label, value, color, note)
     line.label:SetShown(label ~= nil)
     line.value:SetShown(label ~= nil)
+    line.note = label and note or nil
     if not label then return end
 
     line.label:SetText(label)
@@ -425,92 +471,104 @@ local function SetLine(line, label, value, color)
     line.value:SetTextColor(Theme.Unpack(color or "text"))
 end
 
---- How many are listed, for the top of a flip's detail.
-local function ListedText(entry)
-    if entry.listed and entry.listed > 1 then
-        return L.Format("%d listed. Only the cheapest is sure to be at this price.", entry.listed)
-    end
-    return L["One listed."]
+--- Profit Each, big by the name.
+local function SetLead(detail, gain)
+    detail.subtitle:SetText(("+%s  |c%s%s|r"):format(Util.FormatMoney(gain, { short = true }),
+        Hex("muted"), L["Profit Each"]))
+    detail.subtitle:SetTextColor(Theme.Unpack("profit"))
+end
+
+--- The Listed: row, the cheapest-only note on its hover.
+local function SetListed(line, entry)
+    local count = entry.listed or 1
+    SetLine(line, L["Listed:"], tostring(count), "text",
+        count > 1 and L["Only the cheapest is sure to be at this price."] or nil)
+end
+
+--- The Scanned: row, a warning color and hover when it is old.
+local function SetScanned(line, entry)
+    local age = ns.Prices:GetAge(entry.itemID) or entry.age
+    local stale = ns.Prices:IsStale(entry.itemID)
+    SetLine(line, L["Scanned:"], age and Util.FormatAgeAgo(age) or L["never"], stale and "warn" or "text",
+        stale and L["That was a while ago, so it may have sold."] or nil)
+end
+
+--- Hide what the rows now say: the bar, the verdict and the note.
+local function HideWords(block)
+    block.bar:Set(nil)
+    block.verdict:SetText("")
+    block.verdict:Hide()
+    block.note:Hide()
 end
 
 --- The detail panel for a row bought to list again.
 local function UpdateResaleDetail(detail, entry)
     local block = detail.flip
-
-    detail.subtitle:SetText(ListedText(entry))
-    detail.subtitle:SetTextColor(Theme.Unpack("muted"))
+    SetLead(detail, entry.gain)
 
     local lines = block.lines
-    SetLine(lines[1], entry.loneLow and L["Buy for (lone low)"] or L["Buy for"], Util.FormatMoney(entry.buy), "text")
-    SetLine(lines[2], L["Usually sells for"], Util.FormatMoney(entry.usual), "text")
-    SetLine(lines[3], entry.capped and L["List again at (next listing)"] or L["List again at"],
+    SetLine(lines[1], entry.loneLow and L["Buy For (Lone Low):"] or L["Buy For:"], Util.FormatMoney(entry.buy), "text")
+    SetLine(lines[2], L["Usually Sells For:"], Util.FormatMoney(entry.usual), "text",
+        L.Format("The usual price comes from your %d scans before the last one.", entry.scans - 1))
+    SetLine(lines[3], entry.capped and L["List Again At (Next Listing):"] or L["List Again At:"],
         Util.FormatMoney(entry.resell), "text")
-    SetLine(lines[4], L["Profit each"], ("%s  (%s)"):format(Util.FormatMoney(entry.gain), MarginText(entry.margin)),
-        "profit")
-
-    block.bar:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -71)
-    block.bar:Set(entry.resell > 0 and entry.gain / entry.resell or 0, "profit")
+    SetLine(lines[4], L["Margin:"], MarginText(entry.margin), "profit")
+    SetListed(lines[5], entry)
+    local Demand = ns.Demand
+    local demand = Demand.Label and Demand:Label(entry.demand)
+    local describe = demand and Demand.Describe and Demand:Describe(entry.demand)
+    SetLine(lines[6], demand and L["Demand:"] or nil, demand,
+        Demand.Color and Demand:Color(entry.demand) or "text",
+        describe and Sentences(describe) or nil)
+    SetScanned(lines[7], entry)
+    HideWords(block)
 
     local cut = math.floor((ns.Config:Get("auctionCut") or 0.05) * 100 + 0.5)
+    local parts = {}
     if entry.depositKnown and entry.depositCounts then
-        block.verdict:SetText(L.Format("Buy it, list it again at %s, and keep about %s each after the %d%% cut and the deposit.",
-            Plain(entry.resell), Plain(entry.gain), cut))
+        parts[#parts + 1] = L.Format("Buy it, list it again at %s, and keep about %s each after the %d%% cut and the deposit.",
+            Plain(entry.resell), Plain(entry.gain), cut)
     else
-        block.verdict:SetText(L.Format("Buy it, list it again at %s, and keep about %s each after the %d%% cut.",
-            Plain(entry.resell), Plain(entry.gain), cut))
+        parts[#parts + 1] = L.Format("Buy it, list it again at %s, and keep about %s each after the %d%% cut.",
+            Plain(entry.resell), Plain(entry.gain), cut)
     end
-    block.verdict:SetTextColor(Theme.Unpack("profit"))
-
-    local parts = { OthersText(entry) }
-    parts[#parts + 1] = L.Format("The usual price comes from your %d scans before the last one.", entry.scans - 1)
-    local demand = ns.Demand:TooltipText(entry.demand)
-    if demand then parts[#parts + 1] = L.Format("Demand: %s.", demand) end
     if entry.depositCounts and not entry.depositKnown then
         parts[#parts + 1] = L["The deposit isn't counted until you've listed one."]
     end
     parts[#parts + 1] = L["Your gold is tied up until it sells."]
-    local age = ns.Prices:GetAge(entry.itemID) or entry.age
-    parts[#parts + 1] = age and L.Format("Scanned %s.", Util.FormatAgeAgo(age)) or L["Never scanned."]
-    if ns.Prices:IsStale(entry.itemID) then parts[#parts + 1] = L["That was a while ago, so it may have sold."] end
-    block.note:SetText(table.concat(parts, " "))
+    parts[#parts + 1] = OthersText(entry)
+    block.verdict:SetText(parts[1])
+    detail.profitNote = table.concat(parts, " ")
+    block.note:SetText(detail.profitNote)
 end
 
 --- The detail panel for a row bought to sell to a vendor.
 local function UpdateVendorDetail(detail, entry)
     local block = detail.flip
+    SetLead(detail, entry.gain)
 
-    detail.subtitle:SetText(ListedText(entry))
-    detail.subtitle:SetTextColor(Theme.Unpack("muted"))
-
-    -- Short enough to stay clear of the price on its right; the longer
-    -- "(a lone low listing)" ran over it.
     local lines = block.lines
-    SetLine(lines[1], entry.loneLow and L["Buy for (lone low)"] or L["Buy for"], Util.FormatMoney(entry.buy), "text")
-    SetLine(lines[2], L["A vendor pays"], Util.FormatMoney(entry.vendor), "text")
-    SetLine(lines[3], L["Profit each"], ("%s  (%s)"):format(Util.FormatMoney(entry.gain), MarginText(entry.margin)),
-        "profit")
-    SetLine(lines[4], nil)
-
-    block.bar:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -54)
-    block.bar:Set(entry.vendor > 0 and entry.gain / entry.vendor or 0, "profit")
-
-    block.verdict:SetText(L.Format("Buy it, sell it to any vendor, and keep about %s each. No auction house cut.",
-        Plain(entry.gain)))
-    block.verdict:SetTextColor(Theme.Unpack("profit"))
-
-    -- The scan's age read now, as the AGE column reads it: the list can be
-    -- kept for hours, and the age it was built with went on saying "2m ago".
-    local age = ns.Prices:GetAge(entry.itemID) or entry.age
-    local parts = { OthersText(entry) }
-    parts[#parts + 1] = L.Format("The buy price is the cheapest listing at your last scan (%s). Every item in a stack earns the same.",
-        age and Util.FormatAgeAgo(age) or L["never"])
-    if ns.Prices:IsStale(entry.itemID) then parts[#parts + 1] = L["That was a while ago, so it may have sold."] end
+    SetLine(lines[1], entry.loneLow and L["Buy For (Lone Low):"] or L["Buy For:"], Util.FormatMoney(entry.buy), "text")
+    local vendorNote
     if entry.vendorFrom == "sold" then
-        parts[#parts + 1] = L["The vendor price is what a vendor paid you when you last sold one."]
+        vendorNote = L["The vendor price is what a vendor paid you when you last sold one."]
     elseif entry.vendorFrom ~= "reported" then
-        parts[#parts + 1] = L["The vendor price may be off. Sell one to a vendor to get the real price."]
+        vendorNote = L["The vendor price may be off. Sell one to a vendor to get the real price."]
     end
-    block.note:SetText(table.concat(parts, " "))
+    SetLine(lines[2], L["Vendor Pays:"], Util.FormatMoney(entry.vendor), "text", vendorNote)
+    SetLine(lines[3], L["Margin:"], MarginText(entry.margin), "profit")
+    SetListed(lines[4], entry)
+    SetScanned(lines[5], entry)
+    SetLine(lines[6], nil)
+    SetLine(lines[7], nil)
+    HideWords(block)
+
+    local parts = { L.Format("Buy it, sell it to any vendor, and keep about %s each. No auction house cut.",
+        Plain(entry.gain)) }
+    parts[#parts + 1] = OthersText(entry)
+    block.verdict:SetText(parts[1])
+    detail.profitNote = table.concat(parts, " ")
+    block.note:SetText(detail.profitNote)
 end
 
 local function UpdateDetail(entry)
@@ -524,15 +582,17 @@ local function UpdateDetail(entry)
     risk:ClearAllPoints()
     risk:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     if shown then
-        risk:SetPoint("TOPLEFT", flip.note, "BOTTOMLEFT", 0, -10)
+        risk:SetPoint("TOPLEFT", flip, "BOTTOMLEFT", 0, -10)
     else
         risk:SetPoint("TOPLEFT", detail.empty, "BOTTOMLEFT", 0, -12)
     end
 
     for _, part in ipairs({ detail.icon, detail.title, detail.subtitle, detail.heading,
-            detail.searchButton, flip, flip.verdict, flip.note }) do
+            detail.searchButton, flip }) do
         part:SetShown(shown)
     end
+    flip.verdict:Hide()
+    flip.note:Hide()
 
     if not shown then
         -- Theme.CreateBar's plain table, not a frame: Set(nil) hides it.
@@ -744,14 +804,14 @@ local function SetDealsCount(rows)
 
     local texts = { "" }
     if found and waiting then
-        local sep = "  ·  "
         texts = {}
         for _, first in ipairs(found) do
-            texts[#texts + 1] = first .. sep .. waiting[1]
-            texts[#texts + 1] = first .. sep .. waiting[2]
+            texts[#texts + 1] = Sentences(first, waiting[1])
+            texts[#texts + 1] = Sentences(first, waiting[2])
         end
     elseif found or waiting then
-        texts = found or waiting
+        texts = {}
+        for index, text in ipairs(found or waiting) do texts[index] = Sentences(text) end
     end
 
     if Theme.FitText then
