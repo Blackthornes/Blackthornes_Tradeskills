@@ -1849,6 +1849,13 @@ Without Farmer the Mobs row is its gold alone. If the call changes, change
 builds the rows. Tested in `tools/test_goldsources.lua` and
 `tools/test_goldlog.lua`.
 
+Goal and Left under the bar (the owner asked, 2026-12-05, from a mockup):
+"Goal: 200g" on the left and "Left: 49g" on the right, as Label: Value in
+the small size, in the space under the bar, so the bar keeps its 270 by 78
+size. At the goal the right side says "Goal reached!" and Left: hides; with
+no goal only "No goal yet. Set one in Settings." shows. The hover no longer
+repeats these. Tested in `tools/test_goldgoalmotion.lua`.
+
 ## The public price API
 
 The owner said yes (2026-10-12) to a documented price call for other
