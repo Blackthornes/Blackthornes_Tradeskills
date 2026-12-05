@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.63.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Green and red profit.** Profit shows green when a craft pays and red when it loses, beside each recipe in the profession window and on the Queue tab's Profit: line.
+- **Recipes updated.** Five recipes match the latest game build.
+- **Fix.** The queue smelts the ore in your bags instead of buying the bars.
+- **Fix.** Worth More As on a tooltip uses the price you would list for.
+- **Fix.** Prefer TSM Prices now covers random "of the" greens.
+- **Fix.** The Tradeskills window comes in front of the craft queue again after you turn One Window off.
+- **Fix.** On a controller, the mailbox no longer stops jump and interact after Tradeskills sends mail.
+- **Fix.** The lists at the bottom of the Queue page in Settings scroll all the way down.
+
 ## 1.62.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.

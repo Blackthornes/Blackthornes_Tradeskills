@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.63.0
+
+- Profit shows green when a craft pays and red when it loses.
+- Five recipes match the latest game build.
+
+Fixes and changes:
+- The queue smelts the ore in your bags instead of buying the bars.
+- Worth More As on a tooltip uses the price you would list for.
+- Prefer TSM Prices now covers random "of the" greens.
+- The Tradeskills window comes in front of the craft queue again after you turn One Window off.
+- On a controller, the mailbox no longer stops jump and interact after Tradeskills sends mail.
+- The lists at the bottom of the Queue page in Settings scroll all the way down.
+
 ## 1.62.0
 
 - Keep on Hand keeps a number of a craft in stock for you and queues the ones you are missing. To set it: 1. Open a profession window. 2. Type a number in Keep on Hand: beside Track Recipe.
