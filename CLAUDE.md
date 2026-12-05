@@ -88,7 +88,9 @@ They are the same in every addon's notes; keep them the same.
   taking its waypoint off TomTom (or off TomTom's arrow) does the same,
   with or without TomTom. A newer Blackthornes arrow taking over puts an
   arrow that has shown away for good. Never bring back an arrow the player
-  put away.
+  put away. By default an arrow that arrives shows "You're there" about
+  3 seconds, then puts itself away with its map marker (the owner,
+  2026-12-05); a walk list moves on to its next stop instead.
 - **No red gems on a rim's ends** (the owner, 2026-11-22): never put red
   circles on the left and right of a window, plaque or pop-up, in any
   addon. The red close gem (the X) and the corner gems stay.

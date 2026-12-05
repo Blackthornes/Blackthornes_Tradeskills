@@ -147,6 +147,27 @@ shared.wants.Farmer = nil
 ArrowUI:Draw(true)
 check("and shows once the other goes", Arrow.IsOn() and Count() == 1)
 
+-- 7. There, it stays a moment, then puts itself away with its map marker
+-- (the owner, 2026-12-05), on TomTom's arrow too.
+TomTom:Clear()
+points = {}
+Place(8)
+state.mode = "arrived"
+ns.SpotMarker.current = { arrow = Arrow }
+ArrowUI:Claim()
+ArrowUI:Draw(true)
+for _ = 1, (ArrowUI.ARRIVED_HOLD - 1) * 2 do
+    clock = clock + 0.5
+    ArrowUI:Draw()
+end
+check("there, it stays a moment", Arrow.IsOn() and Count() == 1)
+clock = clock + 0.5
+ArrowUI:Draw()
+clock = clock + 0.5
+ArrowUI:Draw()
+check("then puts itself away", not Arrow.IsOn() and Count() == 0 and not shown)
+check("and takes its map marker off", ns.SpotMarker.current == nil)
+
 _G.TomTom = nil
 if failures > 0 then error(string.format("%d arrow away check(s) failed", failures)) end
 print("  all arrow away checks passed")
