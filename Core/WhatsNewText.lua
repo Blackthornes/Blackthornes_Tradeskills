@@ -5,6 +5,11 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.62.0", lines = {
+        "Keep on Hand keeps a number of a craft in stock for you and queues the ones you are missing. To set it: 1. Open a profession window. 2. Type a number in Keep on Hand: beside Track Recipe.",
+        "Learn Next and Recipes to Learn can hide crafts that make Bind on Pickup items. To turn it on: 1. Open Tradeskills. 2. Click Learn Next. 3. Turn on Hide Bind on Pickup:.",
+        "Each Sell list row shows its deposit again.",
+    } },
     { version = "1.61.0", lines = {
         "Goblin Gold shows your goal on the left and the gold left to reach it on the right.",
     } },
@@ -15,8 +20,5 @@ ns.WHATS_NEW = {
         "Click a craft on the Queue tab to see only its materials.",
         "The Sales tab shows the deposit lost on an auction that expires or is cancelled, and Profit by method takes it off.",
         "Most screens show fewer extra lines, with the main number first.",
-    } },
-    { version = "1.59.0", lines = {
-        "Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.",
     } },
 }

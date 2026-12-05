@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.62.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Keep on Hand.** Keep a number of a craft in stock for your own use, and Tradeskills queues the missing ones. To set it: 1. Open a profession window. 2. Type a number in Keep on Hand: beside Track Recipe. You can also set it in Settings: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Use the Keep on Hand list.
+- **Hide Bind on Pickup.** Learn Next and Recipes to Learn can leave out crafts that make Bind on Pickup items. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Learn Next, or open Recipes to Learn on the Profit tab. 3. Turn on Hide Bind on Pickup:.
+- **Deposit on the Sell list.** Each row shows its deposit, and the total sits beside the listing length.
+- **Fix.** A Bind on Pickup craft is no longer priced at the auction house.
+- **Fix.** The Sell list holds a recipe that Butler keeps for a character who can learn it.
+- **Fix.** Cooking shows under Keep in Stock by Profession.
+- **Fix.** Enchanting crafts stay off the Disenchanting tab after the Enchanting window opens.
+- **Fix.** A character saved on a "?" realm no longer gets mail or crafts meant for another server.
+
 ## 1.61.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
