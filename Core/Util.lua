@@ -103,6 +103,25 @@ function Util.SplitMoney(amount)
 end
 
 --- Insert thousands separators into a non-negative integer.
+--- Pieces of a line as short sentences (2026-12-04), in place of
+--- "a · b · c": each starts with a capital and ends with a full stop.
+--- Empty pieces are left out.
+function Util.Sentences(...)
+    local out = {}
+    for index = 1, select("#", ...) do
+        local piece = select(index, ...)
+        if type(piece) == "string" and piece ~= "" then
+            piece = piece:gsub("^%l", string.upper)
+            local last = piece:sub(-1)
+            if last ~= "." and last ~= "!" and last ~= "?" and piece:sub(-3) ~= "\227\128\130" then
+                piece = piece .. "."
+            end
+            out[#out + 1] = piece
+        end
+    end
+    return table.concat(out, " ")
+end
+
 function Util.Comma(number)
     local text = tostring(math.floor(number))
     local result = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()

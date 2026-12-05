@@ -298,6 +298,17 @@ local function CreateCraftRow(row)
     row.up = CreateMoveArrow(row, "up")
     row.down = CreateMoveArrow(row, "down")
 
+    -- The craft Craft Next makes next is the lit row (2026-12-04): a gold
+    -- wash and a gold edge, in place of "Next up." in words. A picked row
+    -- is drawn by the list itself, on glassActive.
+    row.nextBand = Theme.GlowBand(row, 0.16)
+    row.nextEdge = row:CreateTexture(nil, "ARTWORK")
+    row.nextEdge:SetPoint("TOPLEFT")
+    row.nextEdge:SetPoint("BOTTOMLEFT")
+    row.nextEdge:SetWidth(2)
+    row.nextEdge:SetColorTexture(Theme.Unpack("accent", 0.8))
+    row.nextEdge:Hide()
+
     -- The item's icon beside its name, as the bags draw it.
     row.icon = Theme.CreateItemIcon(row, 16)
     row.icon:SetPoint("LEFT", 22, 0)
@@ -517,62 +528,47 @@ local function UpdateCraftRow(row, entry)
             #parents > 0 and table.concat(parents, ", ") or L["another craft"])
     end
 
-    -- Who it is for and who makes it, when that is not all this character:
-    -- "you make this for Ana" on the tailor, "Bob makes this for you" on
-    -- Ana. The longest wording that fits the row, then shorter ones.
+    -- One short word in colour after the name (2026-12-04). Who makes it,
+    -- and the warning's second sentence, are on the row's hover.
     local who = ns.Queue.DescribeWho and ns.Queue:DescribeWho(entry) or {}
-    local texts = {}
-    local function Note(base, text)
-        return ("%s |cff857c68·|r |cffc8a44d%s|r"):format(base, text)
+    local notes = {}
+    for _, text in ipairs(who) do
+        notes[#notes + 1] = (text:gsub("^%l", string.upper))
+        break
     end
 
-    -- Kept after buying turned cheaper: said on the row ahead of who makes
-    -- it, so it is not mistaken for the cheaper way.
-    if entry.buyCheaper then
-        local cheaper = L.Format("|c%sbuying is cheaper now|r", ns.COLORS.warn)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(label, cheaper)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(plain, cheaper)
-    end
-
+    local held = ns.Queue.Held and ns.Queue:Held(entry)
+    local tool = not held and ns.Crafting.ToolMissing and ns.Crafting:ToolMissing(entry.recipeID)
     -- A craft queued when it was worth 4g and now worth 40s should say so,
-    -- rather than silently re-pricing. This was an amber name until the
-    -- name took the item's rarity colour, so it is said in words now.
-    if not entry.isDependency and analysis and analysis.priceable
+    -- rather than silently re-pricing.
+    local dropped = not entry.isDependency and analysis and analysis.priceable
         and entry.snapshotProfit and entry.snapshotProfit > 0
-        and analysis.profit / entry.snapshotProfit < 0.6 then
-        local dropped = L.Format("|c%sworth less than when queued|r", ns.COLORS.warn)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(label, dropped)
-        texts[#texts + 1] = ("%s |cff857c68·|r %s"):format(plain, dropped)
+        and analysis.profit / entry.snapshotProfit < 0.6
+    local tag
+    if held then
+        tag = "|cff6fa8dc" .. L["Paused"] .. "|r" -- house-ok (the Paused blue it always had)
+        notes[#notes + 1] = L["Craft Next skips it."]
+    elseif tool then
+        tag = "|c" .. ns.COLORS.warn .. L.Format("Needs a %s", tool) .. "|r"
+    elseif entry.buyCheaper then
+        tag = "|c" .. ns.COLORS.warn .. (L["buying is cheaper now"]:gsub("^%l", string.upper)) .. "|r"
+    elseif dropped then
+        tag = "|c" .. ns.COLORS.warn .. L["Worth less now"] .. "|r"
+        notes[#notes + 1] = (L["worth less than when queued"]:gsub("^%l", string.upper))
     end
-    for _, text in ipairs(who) do texts[#texts + 1] = Note(label, text) end
-    if #who > 0 then texts[#texts + 1] = Note(plain, who[#who]) end
+    row.notes = notes
+
+    local texts = {}
+    if tag then
+        texts[#texts + 1] = label .. "  " .. tag
+        texts[#texts + 1] = plain .. "  " .. tag
+    end
     texts[#texts + 1] = label
     texts[#texts + 1] = plain
 
-    -- Paused, needs a tool nearby, or next up: a tag and a note after the
-    -- name, the note dropped first when the row is short (2026-11-14).
-    local held = ns.Queue.Held and ns.Queue:Held(entry)
-    local tool = not held and ns.Crafting.ToolMissing and ns.Crafting:ToolMissing(entry.recipeID)
-    local tags
-    if held then
-        tags = { "|cff6fa8dc" .. L["Paused"] .. "|r |cff857c68" .. L["Craft Next skips it."] .. "|r",
-            "|cff6fa8dc" .. L["Paused"] .. "|r" }
-    elseif tool then
-        local need = "|c" .. ns.COLORS.warn .. L.Format("Needs a %s", tool) .. "|r"
-        tags = { need .. " |cff857c68" .. L.Format("Skipped until you're near a %s.", tool) .. "|r", need }
-    elseif widgets.nextEntry == entry then
-        tags = { "|cff857c68" .. L["Next up."] .. "|r" }
-    end
-    if tags then
-        local tagged = {}
-        for _, tag in ipairs(tags) do
-            for _, text in ipairs(texts) do
-                tagged[#tagged + 1] = ("%s |cff857c68·|r %s"):format(text, tag)
-            end
-        end
-        for _, text in ipairs(texts) do tagged[#tagged + 1] = text end
-        texts = tagged
-    end
+    local isNext = widgets.nextEntry == entry
+    row.nextBand:SetShown(isNext)
+    row.nextEdge:SetShown(isNext)
     Theme.FitText(row.name, texts)
     ApplyNameColor(row, recipe and recipe.outputItemID)
     local dim = (held or tool) and 0.55 or 1
@@ -1277,7 +1273,7 @@ local function Refresh()
         entries[index] = entry
     end
     UpdateSortChips()
-    -- The row Craft Next makes next says "Next up."
+    -- The row Craft Next makes next is lit.
     widgets.nextEntry = nil
     if #entries > 0 and not ns.Crafting:IsBusy() then
         widgets.nextEntry = ns.Crafting:GetNextReady()
@@ -1481,6 +1477,10 @@ local function Build(container)
             ShowArrows(row, true)
             local recipe = ns.Recipes:GetAny(entry.recipeID)
             Widgets.ShowItemOnly(row, recipe and recipe.outputItemID, recipe and recipe.name)
+            for _, note in ipairs(row.notes or {}) do
+                GameTooltip:AddLine(note, Theme.Unpack("accent"))
+            end
+            if row.notes and #row.notes > 0 then GameTooltip:Show() end
             if row.tool then
                 GameTooltip:AddLine(L.Format("You need to be near a %s to make this. Craft Next skips it until you are.",
                     row.tool), 1, 0.82, 0.35, true)

@@ -93,6 +93,7 @@ print("the detail line under a craft")
 local function CraftRow(room)
     local row = NewFrame()
     row.name, row.detail, row.icon, row.mark = NewFrame(), NewFrame(), NewFrame(), NewFrame()
+    row.profit = NewFrame()
     row.quantity, row.craft, row.add, row.remove = NewFrame(), NewFrame(), NewFrame(), NewFrame()
     row.quantity.editBox = NewFrame()
     row.detail.room = room
@@ -107,58 +108,52 @@ local function CraftLine(fields)
     return line
 end
 
+-- The profit leads on the name line; the line under it is a short
+-- sentence (2026-12-04).
 do
     local row = CraftRow(1000)
     CraftPanel._UpdateRow(row, CraftLine({ queued = 2, stock = 3, postLimit = 5,
         atPostLimit = true, queuedElsewhere = 2 }))
     check("at the limit, the queued count is said once",
-        Plain(row.detail.text), "12g 34s 56c each · can make 3 · have 3, 2 queued, limit 5")
+        Plain(row.detail.text), "Can make 3, have 3, 2 queued, limit 5")
     check("just once", Count(Plain(row.detail.text), "queued"), 1)
 
     local line = CraftLine({ queued = 3, stock = 2, postLimit = 5 })
-    local full = "12g 34s 56c each · can make 3 · have 2 of 5 · queued 3"
-    local noQueued = "12g 34s 56c each · can make 3 · have 2 of 5"
-    local twoCoins = "12g 35s each · can make 3 · have 2 of 5"
-    local oneCoin = "12g each · can make 3 · have 2 of 5"
+    local full = "Can make 3, have 2 of 5, queued 3"
+    local noQueued = "Can make 3, have 2 of 5"
 
     CraftPanel._UpdateRow(row, line)
     check("with room, the whole line", Plain(row.detail.text), full)
+    check("no dots between the parts", row.detail.text:find("·", 1, true), nil)
+    check("the profit leads beside the name", Plain(row.profit.text), "12g 34s 56c")
     -- Ezmode asked (2026-10-18): a craft that makes money shows its amount
     -- in green, and only the amount.
-    check("the profit is drawn in green", row.detail.text:find("|c" .. ns.COLORS.profit .. "12g 34s 56c|r each", 1, true) ~= nil, true)
+    check("the profit is drawn in green", row.profit.text:find("|c" .. ns.COLORS.profit .. "12g 34s 56c|r", 1, true) ~= nil, true)
 
     row.detail.room = Measure(noQueued)
     CraftPanel._UpdateRow(row, line)
     check("a little short, the queued count goes first", Plain(row.detail.text), noQueued)
 
-    row.detail.room = Measure(twoCoins)
-    CraftPanel._UpdateRow(row, line)
-    check("shorter, the copper goes, rounded", Plain(row.detail.text), twoCoins)
-
-    row.detail.room = Measure(oneCoin)
-    CraftPanel._UpdateRow(row, line)
-    check("shorter still, the gold alone", Plain(row.detail.text), oneCoin)
-
     row.detail.room = 0
     CraftPanel._UpdateRow(row, line)
     check("a row not laid out yet gets the whole line", Plain(row.detail.text), full)
+
+    CraftPanel._UpdateRow(row, CraftLine({ priceable = false, soulbound = true, craftable = 0 }))
+    check("no price: the reason starts the sentence", Plain(row.detail.text), "Soulbound, no materials")
+    check("and nothing beside the name", row.profit.text, "")
 end
 
--- The pane follows the Profit tab's "Profit:" choice (2026-10-24): the way
--- the profit is for follows the amount, in the VIA column's words.
+-- Where the profit is counted (AH, vendor, disenchant) is on the hover,
+-- not the row.
 do
     local savedProfit = ns.Profit
     ns.Profit = { WAY_LABELS = { auction = "AH", vendor = "Vendor", disenchant = "DE" } }
     local row = CraftRow(1000)
     CraftPanel._UpdateRow(row, CraftLine({ via = "disenchant" }))
-    check("a disenchant says so after the amount",
-        Plain(row.detail.text), "12g 34s 56c each (DE) · can make 3")
+    check("a disenchant leaves the row alone", Plain(row.detail.text), "Can make 3")
     CraftPanel._UpdateRow(row, CraftLine({ via = "vendor", profit = -300 }))
-    check("a loss to a vendor says so too",
-        Plain(row.detail.text), "-3s 00c each (Vendor) · can make 3")
-    CraftPanel._UpdateRow(row, CraftLine({}))
-    check("counted at the auction house, as it always was, nothing is added",
-        Plain(row.detail.text), "12g 34s 56c each · can make 3")
+    check("a loss shows in red beside the name",
+        row.profit.text:find("|c" .. ns.COLORS.loss, 1, true) ~= nil, true)
     ns.Profit = savedProfit
 end
 
@@ -173,19 +168,19 @@ do
 
     CraftPanel:UpdateSummary()
     check("some crafts unpriced: a * after the profit",
-        CraftPanel.summary.text, "4 queued · profit |cffffffff12g 34s 56c|r|cffe8c25a*|r")
+        CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 34s 56c|r|cffe8c25a*|r")
     check("and the hover says what it means", CraftPanel.summaryNote,
         "Some queued crafts have no price, so this profit leaves them out.")
 
-    CraftPanel.summary.room = Measure("4 queued · profit 12g 35s*")
+    CraftPanel.summary.room = Measure("4 queued. Profit: 12g 35s*")
     CraftPanel:UpdateSummary()
     check("too long for the line: coins go, the * stays",
-        CraftPanel.summary.text, "4 queued · profit |cffffffff12g 35s|r|cffe8c25a*|r")
+        CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 35s|r|cffe8c25a*|r")
 
     totals.priceable = true
     CraftPanel.summary.room = 1000
     CraftPanel:UpdateSummary()
-    check("every craft priced: no *", CraftPanel.summary.text, "4 queued · profit |cffffffff12g 34s 56c|r")
+    check("every craft priced: no *", CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 34s 56c|r")
     check("and nothing on the hover", CraftPanel.summaryNote, nil)
 end
 
