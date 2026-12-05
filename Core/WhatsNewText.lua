@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.61.0", lines = {
+        "Goblin Gold shows your goal on the left and the gold left to reach it on the right.",
+    } },
     { version = "1.60.0", lines = {
         "Settings for all five addons open in one window. To open it: 1. Open Tradeskills. 2. Click Settings.",
         "Buttons are dark metal plates with gold words, and the main button is bronze.",
@@ -15,9 +18,5 @@ ns.WHATS_NEW = {
     } },
     { version = "1.59.0", lines = {
         "Butler can take a craft off your queue, or forget a mail, from its job menu. It needs the new Butler.",
-    } },
-    { version = "1.58.0", lines = {
-        "Item tooltips show Week Average, Month Average, Trend (30 Days) and Sells In.",
-        "Each Sell list row gets a last line with the price change this week and how many days it takes to sell.",
     } },
 }

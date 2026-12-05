@@ -23,6 +23,10 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.61.0
+
+- Goblin Gold shows your goal on the left and the gold left to reach it on the right.
+
 ## 1.60.0
 
 - Settings for all five addons open in one window. To open it: 1. Open Tradeskills. 2. Click Settings.

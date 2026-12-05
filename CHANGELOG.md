@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.61.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Goblin Gold.** The gold bar shows your goal on the left, like Goal: 200g, and the gold left to reach it on the right, like Left: 49g. At the goal it says Goal reached!.
+
 ## 1.60.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
