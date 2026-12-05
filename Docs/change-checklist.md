@@ -361,3 +361,12 @@ Check: Every skill line a recipe can carry has a name in
 Why: Recipes read in Forever's Cooking window carry 2939, which the table
   left out, so Cooking never showed under Keep in Stock by Profession
   (a player's report, 2026-12-05). Every test used 185.
+
+## Reaching the one Settings window from an addon
+Lines: OneSettings\.Window|OneSettings and ns\.OneSettings
+Check: The window belongs to the copy of OneSettings.lua that draws it
+  (`OneSettings.Drawer().api`), often another addon's. Ask that copy's
+  Window, never this addon's own, and test it with another copy drawing.
+Why: Picking a longer list under Your Lists grew the page but not the
+  scroll when Butler drew the window, so the last rows could not be
+  reached (Discord, 2026-12-05). Tests had only one copy loaded.

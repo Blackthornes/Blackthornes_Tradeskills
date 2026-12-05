@@ -139,6 +139,23 @@ local function TwoButtons(kit, label, hover, first, second)
     return row, a, b
 end
 
+--- The scroll follows a page that grew or shrank while it shows, and
+--- stays where it was. The window belongs to the copy of OneSettings.lua
+--- that draws it, often another addon's (Butler loads first), so ask that
+--- copy, never this one's own Window.
+local function FitScroll(kit)
+    local OneSettings = ns.OneSettings
+    if not OneSettings then return end
+    local drawer = OneSettings.Drawer and OneSettings.Drawer()
+    local api = drawer and drawer.api or OneSettings
+    local Window = type(api) == "table" and rawget(api, "Window")
+    local scroll = Window and Window.scroll
+    if not (scroll and Window.shown and Window.shown.kit == kit) then return end
+    local offset = scroll.offset
+    pcall(scroll.SetHeight, scroll, kit.y)
+    if offset then pcall(scroll.To, scroll, offset) end
+end
+
 --- A list drawn at the foot of a page, grown to what it holds each time
 --- the page shows. make(row) adds the row's controls; fill(row, entry)
 --- shows one entry. It must be the last thing on its page.
@@ -210,10 +227,7 @@ local function Block(kit, make, fill, tip)
         holder:SetHeight(math.max(1, height))
         kit.y = self.top + height + 10
         kit.content:SetHeight(kit.y)
-        local Window = ns.OneSettings and ns.OneSettings.Window
-        if Window and Window.shown and Window.shown.kit == kit and Window.scroll then
-            pcall(Window.scroll.SetHeight, Window.scroll, kit.y)
-        end
+        FitScroll(kit)
     end
     return block
 end
@@ -588,10 +602,7 @@ local function KeepOnHandList(kit)
         for index = follow.row, #kit.rows do kit.rows[index].top = kit.rows[index].top + delta end
         for _, other in ipairs(follow.blocks) do other.top = other.top + delta end
         kit.content:SetHeight(math.max(1, kit.y))
-        local Window = ns.OneSettings and ns.OneSettings.Window
-        if Window and Window.shown and Window.shown.kit == kit and Window.scroll then
-            pcall(Window.scroll.SetHeight, Window.scroll, kit.y)
-        end
+        FitScroll(kit)
     end
     list:Show()
 

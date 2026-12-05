@@ -5968,6 +5968,10 @@ Panels), `WriteShared`, `OneSettingsParts` and the Join (no `open`).
 - Tests: the old Settings section of `tools/test_uifit.lua` went with
   the old pages; the typed-number check moved to
   `tools/test_onesettings.lua`, which also checks the step 5 ways in.
+- A page that grows while it shows (Keep on Hand, Your Lists) fits the
+  scroll through `FitScroll(kit)` in `UI/SettingsOnePages.lua`, which asks
+  the drawing copy (`OneSettings.Drawer().api.Window`), not this addon's
+  own Window, and keeps the scroll where it was (Discord, 2026-12-05).
 
 ## House rules pass (2026-12-04)
 

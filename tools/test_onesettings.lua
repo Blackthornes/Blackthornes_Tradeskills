@@ -602,6 +602,31 @@ check("the row goes once the list is empty", listRow and not listRow.shown)
 check("the page is sized to the empty list's words", queueKit.y == before + 4, tostring(before) .. " " .. tostring(queueKit.y))
 ns.Profit.GetIgnored, ns.Profit.SetIgnored = nil, nil
 
+-- Your Lists drawn by another addon's copy of the window (Butler loads
+-- first). Picking a longer list grew the page but not the scroll, so its
+-- last rows could not be reached (Discord, 2026-12-05). The scroll follows
+-- the list and stays where it was.
+do
+    local hub = _G.BlackthornesOneSettings
+    local own = ns.OneSettings.Window
+    local other = { version = 999, api = { Window = own } }
+    table.insert(hub.copies, 1, other)
+    ns.OneSettings.Window = {}
+    local many = {}
+    ns.Profit.GetIgnored = function() return many end
+    settings.settingsQueueList = "ignored"
+    own:ShowPage("tradeskills", "queue")
+    local kit = own:Content("tradeskills", "queue").kit
+    for index = 1, 30 do many[index] = { recipeID = 1000 + index, name = "Craft " .. index } end
+    own.scroll:To(40)
+    kit:Sync()
+    check("the scroll grows with a longer list", own.scroll.height == kit.y,
+        tostring(own.scroll.height) .. " " .. tostring(kit.y))
+    check("the scroll stays where it was", own.scroll.offset == 40, tostring(own.scroll.offset))
+    table.remove(hub.copies, 1)
+    ns.OneSettings.Window = own
+end
+
 -- Keep on Hand (2026-12-05): its list sits after Restocking. Item, Keep
 -- and Have, Have in amber when short; the box saves; the rows under it
 -- move when the list grows, and the page grows with it.
