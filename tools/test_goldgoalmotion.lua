@@ -194,6 +194,27 @@ state.total = 0
 UI:Refresh(true)
 check("no gold, no star", not UI.spark.shown and not UI.sparkGlow.shown)
 
+-- The goal and the gold left show under the bar as "Goal:" and "Left:".
+print("\ngoblin gold: the goal and the gold left")
+state.total = 151 * 10000
+state.goal = 200 * 10000
+UI:Refresh(true)
+check("Goal: shows the goal", UI.goalLabel.shown and UI.goalLabel.text == "Goal:" and UI.goalValue.text == "200g")
+check("Left: shows the gold left", UI.leftLabel.shown and UI.leftLabel.text == "Left:"
+    and UI.leftValue.shown and UI.leftValue.text == "49g")
+check("no how-to line with a goal", not UI.noGoal.shown)
+
+state.total = 250 * 10000
+UI:Refresh(true)
+check("goal reached says so on the right", UI.leftValue.text == "Goal reached!" and not UI.leftLabel.shown
+    and UI.goalValue.text == "200g")
+
+state.goal = nil
+UI:Refresh(true)
+check("no goal: only the how-to line", UI.noGoal.shown and not UI.goalLabel.shown
+    and not UI.goalValue.shown and not UI.leftLabel.shown and not UI.leftValue.shown)
+state.goal = 1000 * 10000
+
 -- A client with no animations still builds and draws the bar.
 withAnimations = false
 level = "full"

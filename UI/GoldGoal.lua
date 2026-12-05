@@ -440,13 +440,31 @@ function GoldGoalUI:Build()
     sparkGlow:Hide()
     self.sparkGlow = sparkGlow
 
-    local share = Theme.CreateLabel(frame, "tiny", "muted")
-    share:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
-    self.share = share
+    -- Under the bar: "Goal: 200g" on the left and "Left: 49g" on the right,
+    -- or the line that says how to set a goal.
+    local goalLabel = Theme.CreateLabel(frame, "small", "muted")
+    goalLabel:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
+    goalLabel:SetText(L["Goal:"])
+    self.goalLabel = goalLabel
 
-    local togo = Theme.CreateLabel(frame, "tiny", "muted", "RIGHT")
-    togo:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
-    self.togo = togo
+    local goalValue = Theme.CreateLabel(frame, "small", "text")
+    goalValue:SetPoint("LEFT", goalLabel, "RIGHT", 4, 0)
+    self.goalValue = goalValue
+
+    local leftValue = Theme.CreateLabel(frame, "small", "text", "RIGHT")
+    leftValue:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
+    self.leftValue = leftValue
+
+    local leftLabel = Theme.CreateLabel(frame, "small", "muted", "RIGHT")
+    leftLabel:SetPoint("RIGHT", leftValue, "LEFT", -4, 0)
+    leftLabel:SetText(L["Left:"])
+    self.leftLabel = leftLabel
+
+    local noGoal = Theme.CreateLabel(frame, "small", "muted")
+    noGoal:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -3)
+    noGoal:SetPoint("TOPRIGHT", track, "BOTTOMRIGHT", 0, -3)
+    noGoal:SetText(L["No goal yet. Set one in Settings."])
+    self.noGoal = noGoal
 
     -- The line that says a tenth was reached, above the bar.
     local cheer = Theme.CreateLabel(frame, "normal", "gilt", "CENTER")
@@ -723,33 +741,28 @@ function GoldGoalUI:Refresh(force)
     if beats then self.todayValue:SetTextColor(Theme.Unpack("accentHi")) end
     self:PulseToday(beats)
 
-    -- The two lines under the bar open its hover as one sentence pair;
-    -- with no goal the share line still says how to set one.
+    -- The goal and the gold left to reach it, under the bar.
     self.todayLabel:SetShown(today ~= nil)
-    if goal then
-        local percent = math.floor(math.min(1, total / goal) * 100)
-        local share = L.Format("%d%% of %s", percent, Money(goal, 1))
-        local togo
-        self.share:SetText(share)
+    local hasGoal = goal and true or false
+    self.goalLabel:SetShown(hasGoal)
+    self.goalValue:SetShown(hasGoal)
+    self.leftValue:SetShown(hasGoal)
+    self.noGoal:SetShown(not hasGoal)
+    if hasGoal then
+        self.goalValue:SetText(Money(goal, 1))
         if total >= goal then
-            togo = L["Goal reached!"]
-            self.togo:SetTextColor(Theme.Unpack("accentHi"))
+            self.leftLabel:Hide()
+            self.leftValue:SetText(L["Goal reached!"])
+            self.leftValue:SetTextColor(Theme.Unpack("accentHi"))
         else
-            togo = L.Format("%s to go", Money(goal - total, 1))
-            self.togo:SetTextColor(Theme.Unpack("muted"))
+            self.leftLabel:Show()
+            self.leftValue:SetText(Money(goal - total, 1))
+            self.leftValue:SetTextColor(Theme.Unpack("text"))
         end
-        self.togo:SetText(togo)
-        self.barNote = Util.Sentences and Util.Sentences(togo, share) or (togo .. " " .. share)
-        self.share:Hide()
-        self.togo:Hide()
-        self.track:Show()
     else
-        self.share:SetText(L["No goal yet. Set one in Settings."])
-        self.share:Show()
-        self.togo:SetText("")
-        self.barNote = nil
-        self.track:Show()
+        self.leftLabel:Hide()
     end
+    self.track:Show()
 
     if self.card and self.card:IsShown() then self:ShowCard() end
     return record
@@ -1266,7 +1279,6 @@ function GoldGoalUI:ShowCard()
     local goal = GoldGoal:Goal()
 
     local lines = {}
-    if rawget(self, "barNote") then lines[#lines + 1] = { left = self.barNote } end
     for _, member in ipairs(members) do
         local note
         if member.isCurrent then
