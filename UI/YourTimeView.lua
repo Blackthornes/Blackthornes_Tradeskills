@@ -207,7 +207,7 @@ end
 
 local function Way(detail, anchor)
     local way = CreateFrame("Frame", nil, detail)
-    way:SetHeight(42)
+    way:SetHeight(30)
     way:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
     way:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
 
@@ -232,38 +232,48 @@ local function Way(detail, anchor)
     way.bar:SetPoint("TOPLEFT", 8, -21)
     way.bar:SetPoint("TOPRIGHT", -8, -21)
 
+    -- The time split and any note sit on the way's hover, not under it.
     way.note = Theme.CreateLabel(way, "tiny", "muted")
     way.note:SetPoint("TOPLEFT", 8, -30)
     way.note:SetPoint("RIGHT", way, "RIGHT", -8, 0)
     way.note:SetWordWrap(true)
+    way.note:Hide()
+    way:EnableMouse(true)
+    way:SetScript("OnEnter", function(self)
+        local lines = rawget(self, "hoverLines")
+        if not lines or #lines == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(lines[1], 1, 1, 1, 1, true)
+        for index = 2, #lines do GameTooltip:AddLine(lines[index], 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    way:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     return way
 end
 
-local WAY_HEIGHT, NOTE_TOP, NOTE_PAD = 42, 30, 8
+local WAY_HEIGHT, NOTE_TOP, NOTE_PAD = 30, 30, 8
 
 --- A way's note on as many lines as it needs, its card growing with it, so
 --- a long item name is never cut off. The ways hang under one another, so
 --- the ones below move down by themselves.
-local function SetNote(way, text)
-    local note = way.note
-    note:SetText(text)
-    local line = ((Theme.sizes and Theme.sizes.tiny) or 10) + 2
-    local need = line
-    local okRoom, room = pcall(way.GetWidth, way)
-    local width = Theme.TextWidth and Theme.TextWidth(note)
-    if okRoom and type(room) == "number" and room > NOTE_PAD * 2
-        and type(width) == "number" and width > room - NOTE_PAD * 2 then
-        need = math.ceil(width / (room - NOTE_PAD * 2)) * line
-        local okHeight, height = pcall(note.GetStringHeight, note)
-        if okHeight and type(height) == "number" and height > need then need = math.ceil(height) end
-    end
-    way:SetHeight(math.max(WAY_HEIGHT, NOTE_TOP + need))
+--- A note as a sentence; the plain words where Util has no Sentences.
+local function Sentence(text)
+    return Util.Sentences and Util.Sentences(text) or text
+end
+
+local function SetNote(way, text, extra)
+    way.note:SetText(text or "")
+    local lines = {}
+    if text and text ~= "" then lines[#lines + 1] = Sentence(text) end
+    if extra then lines[#lines + 1] = extra end
+    way.hoverLines = lines
+    way:SetHeight(WAY_HEIGHT)
 end
 
 local function MaterialLine(detail, anchor, gap)
     local line = CreateFrame("Frame", nil, detail)
-    line:SetHeight(28)
+    line:SetHeight(16)
     line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -(gap or 2))
     line:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
 
@@ -281,8 +291,25 @@ local function MaterialLine(detail, anchor, gap)
     line.how:SetPoint("TOPLEFT", 0, -14)
     line.how:SetPoint("RIGHT", line, "RIGHT", 0, 0)
     line.how:SetWordWrap(false)
+    line.how:Hide()
 
     return line
+end
+
+--- A material line's hover: the item, then how fast it is farmed.
+local function HoverMaterial(line)
+    line:EnableMouse(true)
+    line:SetScript("OnEnter", function(self)
+        local itemID = rawget(self, "itemID")
+        if not itemID then return end
+        if Widgets.ShowItemOnly then Widgets.ShowItemOnly(self, itemID, rawget(self, "itemName")) end
+        local how = self.how:GetText()
+        if how and how ~= "" then
+            GameTooltip:AddLine(how, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    line:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 --- Farm it, then craft, an hour, with what it makes sold at `average` each,
@@ -336,6 +363,18 @@ local function BuildDetail(parent)
     detail.title:SetPoint("TOPRIGHT", -12, -12)
     detail.title:SetWordWrap(true)
 
+    detail.titleHover = CreateFrame("Frame", nil, detail)
+    detail.titleHover:SetAllPoints(detail.title)
+    detail.titleHover:EnableMouse(true)
+    detail.titleHover:SetScript("OnEnter", function(self)
+        local text = rawget(detail, "yieldNote")
+        if not text then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    detail.titleHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     detail.subtitle = Theme.CreateLabel(detail, "tiny", "muted")
     detail.subtitle:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -4)
     detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
@@ -359,7 +398,7 @@ local function BuildDetail(parent)
     anchor = detail.materialsHeading
     for index = 1, MATERIAL_LINES do
         local line = MaterialLine(detail, anchor, index == 1 and 6 or 2)
-        if Widgets.HoverItemLine then Widgets.HoverItemLine(line) end
+        HoverMaterial(line)
         detail.materials[index] = line
         anchor = line
     end
@@ -423,10 +462,13 @@ local function HideGraph(detail)
     detail.perHour:Hide()
 end
 
+local FARMER_NOTE = L["Farming time is your own, from Blackthornes Farmer. Walking there and selling aren't counted."]
+
 local function ShowNothing(detail)
     detail.title:SetText(L["Your time"])
     detail.title:SetTextColor(Theme.Unpack("accent"))
     detail.subtitle:SetText(L["Pick a craft to see where your time goes."])
+    detail.yieldNote = nil
     detail.waysHeading:Hide()
     detail.materialsHeading:Hide()
     for _, way in ipairs(detail.ways) do way:Hide() end
@@ -442,11 +484,9 @@ local function ShowEntry(detail, entry)
     if not Theme.SetItemNameColor(detail.title, entry.outputItemID, "accent") and entry.outputItemID then
         state.waiting = true
     end
-    if entry.yield and entry.yield ~= 1 then
-        detail.subtitle:SetText(L.Format("Makes %s a craft", tostring(entry.yield)))
-    else
-        detail.subtitle:SetText(L["Gold an hour of your time, at today's prices"])
-    end
+    detail.subtitle:SetText("")
+    detail.yieldNote = entry.yield and entry.yield ~= 1
+        and Sentence(L.Format("Makes %s a craft", tostring(entry.yield))) or nil
 
     detail.waysHeading:Show()
     local farm, craft = entry.farmSeconds, entry.craftSeconds
@@ -480,7 +520,8 @@ local function ShowEntry(detail, entry)
             frame.value:SetTextColor(Theme.Unpack(best and "profit" or (way.value < 0 and "loss" or "text")))
         end
         local missing = entry.missing and Util.ColoredItemName(entry.missing.itemID)
-        SetNote(frame, way.note or (missing and L.Format("Farm some %s and this fills in.", missing)) or "")
+        SetNote(frame, way.note or (missing and L.Format("Farm some %s and this fills in.", missing)) or "",
+            index == 1 and FARMER_NOTE or nil)
         SetBar(frame.bar, way.farm, way.craft, longest)
         frame.bar:SetShown(way.value ~= nil)
         frame:Show()
@@ -543,7 +584,7 @@ local function ShowEntry(detail, entry)
     end
 
     detail.queue:Show()
-    detail.note:SetText(L["Farming time is your own, from Blackthornes Farmer. Walking there and selling aren't counted."])
+    detail.note:SetText("")
 end
 
 --------------------------------------------------------------------------------
@@ -599,8 +640,8 @@ local function Draw(rows)
     if not ns.CraftOrFarm:HasFarmer() then
         widgets.summary:SetText(L["Turn on Blackthornes Farmer to see your farming time."])
     else
-        widgets.summary:SetText(#list == 1 and L.Format("%d craft  ·  %d timed from your farming", #list, timed)
-            or L.Format("%d crafts  ·  %d timed from your farming", #list, timed))
+        widgets.summary:SetText(#list == 1 and L.Format("%d craft. %d timed from your farming.", #list, timed)
+            or L.Format("%d crafts. %d timed from your farming.", #list, timed))
     end
 
     local selected

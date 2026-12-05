@@ -971,7 +971,7 @@ do
     GameTooltip.AddDoubleLine = function(self, left) self.lines[#self.lines + 1] = left end
     detail.marketHover.scripts.OnEnter(detail.marketHover)
     local listed = table.concat(GameTooltip.lines, "|")
-    check("and its hover lists the folded row", listed:find("In your bags", 1, true) ~= nil, true)
+    check("and its hover lists the folded row", listed:find("In Your Bags", 1, true) ~= nil, true)
     GameTooltip:Hide()
 
     ns.Prices.GetMine = function() return nil end

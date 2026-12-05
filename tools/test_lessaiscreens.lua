@@ -22,13 +22,23 @@ local function Code(file)
 end
 
 print("no dotted strings")
-for _, file in ipairs({ "UI/Tab_Queue.lua", "UI/CraftPanel.lua", "UI/Tab_Stats.lua" }) do
+for _, file in ipairs({ "UI/Tab_Queue.lua", "UI/CraftPanel.lua", "UI/Tab_Stats.lua",
+    "UI/Tab_Profit.lua", "UI/Tab_LevelUp.lua", "UI/Tab_Prices.lua",
+    "UI/RecipeBookView.lua", "UI/YourTimeView.lua" }) do
     check(file, Code(file):find("·", 1, true) == nil, true)
 end
 
 print("no tiles")
 check("Sales By item has no tiles", Code("UI/Tab_Sales.lua"):find("tiles", 1, true) == nil, true)
 check("Stats has no tiles", Code("UI/Tab_Stats.lua"):find("CreateTile", 1, true) == nil, true)
+
+print("second lines gone")
+check("Your Time has no tagline",
+    Code("UI/YourTimeView.lua"):find("Gold an hour of your time", 1, true) == nil, true)
+check("Recipe Book has no long Sells for label",
+    Code("UI/RecipeBookView.lua"):find("Sells for, after the cut", 1, true) == nil, true)
+check("Disenchanting leads with Disenchant:",
+    Code("UI/Tab_Disenchanting.lua"):find('L["Disenchant:"]', 1, true) ~= nil, true)
 
 print("short sentences")
 local ns = {}
