@@ -380,3 +380,11 @@ Check: Our code never runs a game window's tab or button handler when that
   carries our name. `tools/test_mailgamepad.lua` holds the Send Mail tab to it.
 Why: Filling a mail clicked the Send Mail tab for the player; with a
   controller, jump and interact stopped once the mailbox closed (2026-12-05).
+## Reaching the one Settings window from an addon
+Lines: OneSettings\.Window|OneSettings and ns\.OneSettings
+Check: The window belongs to the copy of OneSettings.lua that draws it
+  (`OneSettings.Drawer().api`), often another addon's. Ask that copy's
+  Window, never this addon's own, and test it with another copy drawing.
+Why: Picking a longer list under Your Lists grew the page but not the
+  scroll when Butler drew the window, so the last rows could not be
+  reached (Discord, 2026-12-05). Tests had only one copy loaded.
