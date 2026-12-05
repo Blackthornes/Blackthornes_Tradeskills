@@ -25,7 +25,8 @@ print("no dotted strings")
 for _, file in ipairs({ "UI/Tab_Queue.lua", "UI/CraftPanel.lua", "UI/Tab_Stats.lua",
     "UI/Tab_Profit.lua", "UI/Tab_LevelUp.lua", "UI/Tab_Prices.lua",
     "UI/RecipeBookView.lua", "UI/YourTimeView.lua",
-    "UI/Tab_Deals.lua", "UI/DealsWrits.lua", "UI/Tab_Characters.lua", "UI/BankView.lua" }) do
+    "UI/Tab_Deals.lua", "UI/DealsWrits.lua", "UI/Tab_Characters.lua", "UI/BankView.lua",
+    "UI/MailReport.lua", "UI/EnchantWindow.lua" }) do
     check(file, Code(file):find("·", 1, true) == nil, true)
 end
 
@@ -44,6 +45,10 @@ check("Disenchanting leads with Disenchant:",
 check("Shopping Lists has no click-a-list helper",
     Code("UI/ShoppingListsView.lua"):find("Click a list to open it.", 1, true) == nil, true)
 check("Deals has no verdict on show", Code("UI/Tab_Deals.lua"):find("block.verdict:Hide()", 1, true) ~= nil, true)
+
+check("Welcome has no glow", Code("UI/Welcome.lua"):find("Theme.Halo", 1, true) == nil, true)
+check("Goal Reached has no title", Code("UI/GoldGoal.lua"):find('title = L["Tradeskills"]', 1, true) == nil, true)
+check("Mail tally has no side stripe", select(2, Code("UI/MailReport.lua"):gsub("AccentStripe", "")) == 1, true)
 
 print("short sentences")
 local ns = {}

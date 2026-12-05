@@ -37,7 +37,6 @@ function WelcomeUI:Build()
     else
         Theme.AddGameOutline(frame, { style = "dialog", color = "natural" })
     end
-    if Theme.Halo then Theme.Halo(frame, 10, 0.10) end
     if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "BlackthornesTSWelcome") end
 
     local intro = Theme.CreateLabel(frame, "normal", "text")
@@ -45,7 +44,7 @@ function WelcomeUI:Build()
     intro:SetWidth(WIDTH - INSET * 2)
     intro:SetWordWrap(true)
     intro:SetJustifyH("LEFT")
-    intro:SetText(L["Pick the professions you want to level. We'll lay out the road for each one and keep it up to date as you play."])
+    intro:SetText(L["Pick the professions you want to level."])
     self.intro = intro
 
     self.picks = CreateFrame("Frame", nil, frame)
@@ -59,6 +58,7 @@ function WelcomeUI:Build()
     note:SetWordWrap(true)
     note:SetJustifyH("LEFT")
     note:SetText(L["You can change this any time in Settings."])
+    note:Hide()
     self.note = note
 
     self.show = Widgets.CreateButton(frame, L["Show My Road"], function() WelcomeUI:ShowMyRoad() end,
@@ -66,7 +66,7 @@ function WelcomeUI:Build()
     self.show:SetPoint("BOTTOMRIGHT", -INSET, 16)
 
     self.notNow = Widgets.CreateButton(frame, L["Not Now"], function() WelcomeUI:NotNow() end,
-        { width = 90, height = 24 })
+        { width = 90, height = 24, tooltip = L["You can change this any time in Settings."] })
     self.notNow:SetPoint("RIGHT", self.show, "LEFT", -8, 0)
 
     self.frame = frame
@@ -93,7 +93,7 @@ function WelcomeUI:FillPicks()
         end
         box:ClearAllPoints()
         box:SetPoint("TOPLEFT", 0, -(index - 1) * 24)
-        box:SetLabel(("%s  %d"):format(profession.name, profession.skill))
+        box:SetLabel(L.Format("%s:", profession.name) .. " " .. tostring(profession.skill))
         box:SetChecked(not any or picked[profession.line] == true)
         box:Show()
         self.lines[index] = profession.line
@@ -108,7 +108,7 @@ function WelcomeUI:FitHeight()
         return ok and type(height) == "number" and height or 14
     end
     self.frame:SetHeight(math.ceil(30 + Height(self.intro) + 12 + (self.picks:GetHeight() or 24)
-        + 10 + Height(self.note) + 16 + 24 + 16))
+        + 16 + 24 + 16))
 end
 
 --- Open the card. From Settings it opens whether or not it was seen.

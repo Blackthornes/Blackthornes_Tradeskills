@@ -360,7 +360,7 @@ check("and fits its room",                             items and items.value:Get
 check("on one line",                                   items and items.value.wrap, false)
 
 local heading = Row(function(row) return Plain(row.label.text) == "Best Sale" end)
-check("BEST EVER sits on the heading",                 heading and heading.tag.shown and Plain(heading.tag.text), "BEST EVER")
+check("Best ever sits on the heading",                 heading and heading.tag.shown and Plain(heading.tag.text), "Best ever")
 
 local best = Row(function(row) return Plain(row.label.text):find("Formula", 1, true) end)
 check("not on the best sale's row",                    best and best.tag.shown, false)

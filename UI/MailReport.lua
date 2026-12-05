@@ -273,7 +273,7 @@ function MailReport.Lines(haul)
     if #sales > 0 then
         -- The record tag sits on the heading, so the best sale's name keeps
         -- the whole row.
-        Add({ type = "heading", text = L["Best Sale"], tag = haul.recordSale and L["BEST EVER"] or nil })
+        Add({ type = "heading", text = L["Best Sale"], tag = haul.recordSale and L["Best ever"] or nil })
         Add({ type = "sale", itemID = sales[1].itemID, name = sales[1].name,
             amount = sales[1].amount, best = true, record = haul.recordSale })
 
@@ -418,12 +418,26 @@ function MailReport:Build()
     local amount = Theme.CreateLabel(hero, 26, "accent", "CENTER")
     pcall(amount.SetFont, amount, Theme.FONT, 26, "OUTLINE")
     Bright(amount)
-    amount:SetPoint("TOP", 0, -8)
     frame.amount = amount
 
+    -- Where it came from sits on the total's hover.
     local sources = Theme.CreateLabel(hero, "small", "muted", "CENTER")
     sources:SetPoint("TOP", amount, "BOTTOM", 0, -8)
+    sources:Hide()
     frame.sources = sources
+    local amountHover = CreateFrame("Frame", nil, hero)
+    amountHover:SetAllPoints(amount)
+    amountHover:EnableMouse(true)
+    amountHover:SetScript("OnEnter", function(self)
+        local text = sources:GetText()
+        if not text or text == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    amountHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    amount:ClearAllPoints()
+    amount:SetPoint("CENTER", 0, 0)
 
     frame.sparks = {}
     for index = 1, #SPARKS do
@@ -588,7 +602,7 @@ local function DrawLine(row, line)
     ResetRow(row)
 
     if line.type == "heading" then
-        row.label:SetFont(Theme.FONT, Theme.sizes.tiny, "")
+        row.label:SetFont(Theme.FONT, Theme.sizes.normal, "")
         row.label:SetTextColor(Theme.Unpack("accent"))
         row.label:ClearAllPoints()
         row.label:SetPoint("BOTTOMLEFT", 0, 3)
@@ -704,10 +718,10 @@ function MailReport:Show(haul, opts)
     if leftOut then
         ribbonText = nil
     elseif haul.recordHaul then
-        ribbonText = L.Format(opts.replay and L["BEST HAUL AT THE TIME!  Old best %s"] or L["NEW BEST HAUL!  Old best %s"],
+        ribbonText = L.Format(opts.replay and L["Best haul at the time! Old best: %s"] or L["New best haul! Old best: %s"],
             Util.FormatMoney(haul.previousBest or 0, { short = true }))
     elseif haul.recordSale then
-        ribbonText = opts.replay and L["BEST SALE AT THE TIME!"] or L["YOUR BEST SALE EVER!"]
+        ribbonText = opts.replay and L["Best sale at the time!"] or L["Your best sale ever!"]
     elseif haul.first then
         ribbonText = L["Your First Haul on Record"]
     end
@@ -730,7 +744,7 @@ function MailReport:Show(haul, opts)
         frame.leftOutRibbon:ClearAllPoints()
         frame.leftOutRibbon:SetPoint("TOPLEFT", PAD, y - 2)
         frame.leftOutRibbon:SetPoint("TOPRIGHT", -PAD, y - 2)
-        frame.leftOutRibbon.text:SetText(L["Left out of your totals. It stays saved here."])
+        frame.leftOutRibbon.text:SetText(L["Left out of your totals."])
         frame.leftOutRibbon:Show()
         y = y - 32
     else
@@ -785,16 +799,16 @@ function MailReport:Show(haul, opts)
     if opts.replay then
         -- nothing: only the best haul below still means something
     elseif (haul.today or 0) > 0 then
-        stats[#stats + 1] = L.Format("Today %s", Util.FormatMoney(haul.today, { short = true }))
+        stats[#stats + 1] = L["Today:"] .. " " .. Util.FormatMoney(haul.today, { short = true })
     end
     if not opts.replay and (haul.week or 0) > 0 then
-        stats[#stats + 1] = L.Format("Last 7 days %s", Util.FormatMoney(haul.week, { short = true }))
+        stats[#stats + 1] = L["Last 7 Days:"] .. " " .. Util.FormatMoney(haul.week, { short = true })
     end
     local bestHaul = ns.MailHaul and ns.MailHaul:Records() or 0
     if bestHaul > 0 then
-        stats[#stats + 1] = L.Format("Best haul %s", Util.FormatMoney(bestHaul, { short = true }))
+        stats[#stats + 1] = L["Best Haul:"] .. " " .. Util.FormatMoney(bestHaul, { short = true })
     end
-    frame.stats:SetText(table.concat(stats, "   ·   "))
+    frame.stats:SetText(table.concat(stats, "   "))
 
     frame:SetHeight(-y + 16 + 62)
     frame:SetAlpha(0)
@@ -932,14 +946,13 @@ function MailReport:BuildTally()
     inner:SetPoint("TOPLEFT", 1, -1)
     inner:SetPoint("BOTTOMRIGHT", -1, 1)
     Theme.Border(inner, "accent", 0.9)
-    Theme.AccentStripe(tally, 3)
     Theme.TopSheen(tally, 0.08)
     tally.wash = Wash(tally, "BORDER")
     tally:Hide()
 
     local heading = Theme.CreateLabel(tally, "small", "accent")
     heading:SetPoint("TOPLEFT", 12, -6)
-    heading:SetText(L["Collected This Visit"])
+    heading:SetText(L["This Visit:"])
 
     -- Asked 2026-09-28: "i see no way to get rid of the message". A close
     -- button, and the tally also goes by itself once the mailbox is gone.
