@@ -1350,7 +1350,8 @@ local function Refresh()
         parts[#parts + 1] = Pair(L["Time:"], L.Format("about %s", ns.CraftTime.Format(craftTime.seconds)))
     end
     parts[#parts + 1] = Pair(L["Materials:"], Util.FormatMoney(totals.cost, { short = true }))
-    parts[#parts + 1] = Pair(L["Profit:"], Util.FormatMoney(totals.profit, { short = true }))
+    -- Green when the queue pays, red when it loses.
+    parts[#parts + 1] = Pair(L["Profit:"], Util.ProfitMoney(totals.profit, { short = true }))
     widgets.summaryLabel:SetText(table.concat(parts, "   "))
 
     widgets.shoppingLabel:SetText(ShoppingText(shoppingCost))
