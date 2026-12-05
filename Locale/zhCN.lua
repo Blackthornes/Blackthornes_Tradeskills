@@ -3837,6 +3837,7 @@ L["Nothing queued for this character.\nCrafts for your other characters show whe
 
 -- Learn next's Have Skill and Learn From (2026-11-17)
 L["Have Skill:"] = "技能够了："
+L["Hide Bind on Pickup:"] = "隐藏拾取绑定："
 L["Only shows recipes your skill is high enough to learn now."] = "只显示你现在技能够高、可以学的配方。"
 L["Learn From:"] = "学习来源："
 L["Pick where the recipes are learned. Trainers and vendors can show you the way."] = "选择配方从哪里学。训练师和商人可以为你指路。"

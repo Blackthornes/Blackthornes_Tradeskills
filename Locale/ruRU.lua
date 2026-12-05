@@ -3841,6 +3841,7 @@ L["Nothing queued for this character.\nCrafts for your other characters show whe
 
 -- Learn next's Have Skill and Learn From (2026-11-17)
 L["Have Skill:"] = "Хватает навыка:"
+L["Hide Bind on Pickup:"] = "Скрыть персональные:"
 L["Only shows recipes your skill is high enough to learn now."] = "Показывает только рецепты, для которых твоего навыка уже хватает."
 L["Learn From:"] = "Где учить:"
 L["Pick where the recipes are learned. Trainers and vendors can show you the way."] = "Выбери, где учить рецепты. К учителям и торговцам мы можем показать путь."
