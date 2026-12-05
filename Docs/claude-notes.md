@@ -4293,6 +4293,18 @@ line under Options > AddOns. The mouse works on them as before; a gamepad
 player reaches them with the mouse cursor mode. Tested in
 `tools/test_upgradesonly.lua`. Not seen in game yet.
 
+Mailing with a controller (2026-12-05): after the mailbox sent greens to an
+alt, closing it left jump and interact dead until /reload, with the same
+SetPreferredGamepadInteractTarget line. Proven in Forever's MailFrame.lua:
+`MailFrameTab_OnClick` runs `FocusGamepad`, `SmartNavigation:SelectFirstButton`
+and `FrameControlsManager:FocusFrame(MailFrame)` when controller mode is on.
+`QueueMail:Fill` (also behind Butler's `FillMail`) ran it from our code, so
+that focus carried our name. `QueueMail.OpenSendTab` now skips the click
+when the Send Mail tab already shows and never clicks in controller mode
+(`InputUtil.IsGamepadUIEnabled`): the fill then says "open the Send Mail tab
+first". Butler's own `MailFill:Fill` had the same click and got the same fix.
+Tested in `tools/test_mailgamepad.lua`.
+
 ## Ten speed rounds (2026-11-23)
 
 The owner asked for ten rounds on how fast posting, buying and selling
