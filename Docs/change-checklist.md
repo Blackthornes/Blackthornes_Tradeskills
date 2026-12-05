@@ -351,3 +351,13 @@ Why: The one Settings window's typing rows never saved in Tradeskills:
   the kit passed its save as the fourth argument of CreateSearchBox, which
   Tradeskills' box did not take (2026-12-04). Each addon's tests built
   the rows but never typed in one.
+
+## Grouping recipes by profession
+Lines: skillLineID|SKILL_LINE_PROFESSIONS|ProfessionOf
+Check: Every skill line a recipe can carry has a name in
+  `Recipes.SKILL_LINE_PROFESSIONS`, Cooking's 2939 and First Aid's 2942 as
+  well as the nine main lines. Test with a recipe saved under the second
+  line, not only the classic one.
+Why: Recipes read in Forever's Cooking window carry 2939, which the table
+  left out, so Cooking never showed under Keep in Stock by Profession
+  (a player's report, 2026-12-05). Every test used 185.
