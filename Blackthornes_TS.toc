@@ -80,6 +80,7 @@ Logic\AltLevelUp.lua
 Logic\Welcome.lua
 Logic\Queue.lua
 Logic\QueueActions.lua
+Logic\KeepOnHand.lua
 Logic\QueueMail.lua
 Logic\ShoppingLists.lua
 Logic\ListRules.lua
@@ -184,6 +185,7 @@ UI\CraftProgress.lua
 UI\RecipeValue.lua
 UI\UpgradesOnly.lua
 UI\CraftProfitCard.lua
+UI\KeepOnHandBox.lua
 UI\Wishlist.lua
 UI\ItemTooltip.lua
 UI\EnchantTooltip.lua

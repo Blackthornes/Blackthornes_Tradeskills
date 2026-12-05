@@ -505,6 +505,108 @@ function OnePage.pricing(kit)
 end
 
 --------------------------------------------------------------------------------
+-- Keep on Hand (2026-12-05, Logic/KeepOnHand.lua)
+--------------------------------------------------------------------------------
+
+local KEEP_COLUMN, HAVE_COLUMN = 120, 46
+
+--- The Keep on Hand list: Item, Keep and Have, on dark glass. It sits in
+--- the middle of the Queue page, so when it grows or shrinks everything
+--- built under it moves with it (Follow).
+local function KeepOnHandList(kit)
+    local list = {}
+    local heading = CreateFrame("Frame", nil, kit.content)
+    heading:SetPoint("TOPLEFT", kit.content, "TOPLEFT", 0, -kit.y)
+    heading:SetSize(kit.width, 20)
+    local function Column(text, right, width, justify)
+        local label = Theme.CreateLabel(heading, "small", "heading")
+        label:SetPoint("RIGHT", heading, "RIGHT", -right, 0)
+        if width then label:SetWidth(width) end
+        label:SetJustifyH(justify or "CENTER")
+        label:SetText(text)
+        return label
+    end
+    local item = Theme.CreateLabel(heading, "small", "heading")
+    item:SetPoint("LEFT", heading, "LEFT", 14, 0)
+    item:SetText(L["Item"])
+    Column(L["Have"], 26, HAVE_COLUMN)
+    Column(L["Keep"], 26 + HAVE_COLUMN + 10, 56)
+    kit.y = kit.y + 20
+
+    local block = Block(kit, function(row)
+        row.icon = Theme.CreateItemIcon(row, 18)
+        row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
+        row.have = Theme.CreateLabel(row, "small", "text")
+        row.have:SetPoint("RIGHT", row, "RIGHT", -26, 0)
+        row.have:SetWidth(HAVE_COLUMN)
+        row.have:SetJustifyH("CENTER")
+        row.box = Widgets.CreateNumberBox(row, {
+            width = 56, min = 0, max = ns.KeepOnHand and ns.KeepOnHand.MOST or 999, allowEmpty = true,
+            onChange = function(value)
+                if row.entry and ns.KeepOnHand then
+                    ns.KeepOnHand:Set(row.entry.itemID, value)
+                    -- Emptied, the row goes when the box is left.
+                    if value and value > 0 then kit:Sync() end
+                end
+            end,
+        })
+        row.box:SetPoint("RIGHT", row.have, "LEFT", -10, 0)
+        local edit = row.box.editBox
+        if edit and edit.HookScript then
+            edit:HookScript("OnEditFocusLost", function() kit:Sync() end)
+        end
+        row.label:ClearAllPoints()
+        row.label:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+        row.label:SetPoint("RIGHT", row.box, "LEFT", -10, 0)
+        row.label:SetWordWrap(false)
+    end, function(row, entry)
+        Theme.SetItemIcon(row.icon, entry.itemID)
+        row.label:SetText(Colored(entry.name, entry.itemID))
+        if not Typing(row.box) then row.box:SetValue(entry.keep, true) end
+        row.have:SetText(tostring(entry.have))
+        row.have:SetTextColor(Theme.Unpack(entry.have < entry.keep and "warn" or "text"))
+    end)
+
+    local empty = L["Set Keep on Hand: on a recipe to add it here."]
+    local follow
+    function list:Show()
+        local rows = ns.KeepOnHand and ns.KeepOnHand:List() or {}
+        local before, oldHeight = kit.y, block.height
+        block:Show(rows, empty)
+        block.height = #rows > 0 and #rows * LIST_ROW or 30
+        if not follow or not oldHeight then return end
+        -- Block:Show moved kit.y to its own bottom; the page goes on below.
+        local delta = block.height - oldHeight
+        kit.y = before + delta
+        if delta == 0 then return end
+        local children = { kit.content:GetChildren() }
+        for index = follow.child + 1, #children do
+            local frame = children[index]
+            local point, relative, relativePoint, x, y = frame:GetPoint(1)
+            if point then frame:SetPoint(point, relative, relativePoint, x, (y or 0) - delta) end
+        end
+        for index = follow.row, #kit.rows do kit.rows[index].top = kit.rows[index].top + delta end
+        for _, other in ipairs(follow.blocks) do other.top = other.top + delta end
+        kit.content:SetHeight(math.max(1, kit.y))
+        local Window = ns.OneSettings and ns.OneSettings.Window
+        if Window and Window.shown and Window.shown.kit == kit and Window.scroll then
+            pcall(Window.scroll.SetHeight, Window.scroll, kit.y)
+        end
+    end
+    list:Show()
+
+    --- Everything built from here on moves with the list.
+    local mark = { child = select("#", kit.content:GetChildren()), row = #kit.rows + 1 }
+    --- `blocks`: lists built below, whose tops move too.
+    function list:Follow(blocks)
+        mark.blocks = blocks or {}
+        follow = mark
+    end
+    kit:OnSync(function() list:Show() end)
+    return list
+end
+
+--------------------------------------------------------------------------------
 -- Queue
 --------------------------------------------------------------------------------
 
@@ -543,6 +645,10 @@ function OnePage.queue(kit)
             return type(extra) == "number" and extra or 2
         end,
         function(value) Put("fastSellerExtra", value); Redraw() end)
+
+    -- Apart from Keep in Stock above: this one keeps copies for your own use.
+    kit:Section(L["Keep on Hand"])
+    local keepOnHand = KeepOnHandList(kit)
 
     kit:Section(L["Sub-Crafts and Alts"])
     kit:Switch(L["Queue Sub-Crafts:"], L["Materials cheaper to make than buy."], OnKey("autoQueueSubCrafts"), function(on)
@@ -718,6 +824,7 @@ function OnePage.queue(kit)
         active = lists[key]
         block:Show(active.rows, active.empty)
     end)
+    keepOnHand:Follow({ block })
 end
 
 --------------------------------------------------------------------------------

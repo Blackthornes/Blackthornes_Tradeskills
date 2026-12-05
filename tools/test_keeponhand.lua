@@ -1,0 +1,205 @@
+-- Keep on Hand (a player asked on Discord, the owner said build it,
+-- 2026-12-05), outside WoW, with the real Queue, Characters, QueueActions
+-- and KeepOnHand.
+--
+-- What must hold:
+--   1. Held is bags, bank and mail on every character on this realm and
+--      side, plus crafts already queued; short, the rest is queued once.
+--   2. A character on another realm or the other side never counts.
+--   3. A craft that makes 2 queues enough crafts to cover the shortfall.
+--   4. No number, or a GUID the client won't read, queues nothing.
+--   5. It never takes a queue row off.
+--   6. Queued rows show Keep, and the Sell list holds back what the keep
+--      still needs from this character's bags, and no more.
+--   7. The chat line follows "Crafts in Chat:".
+
+local ns = {}
+ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
+ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
+ns.RegisterCommand = function() end
+ns.RegisterEvent = function() end
+local printed = {}
+ns.Print = function(text) printed[#printed + 1] = text end
+ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
+ns.Util = { HasFunction = function() return false end,
+    GetItemName = function(id) return ({ [1000] = "Spinning Wheel", [2000] = "Bolt" })[id] or ("item " .. id) end,
+    GetVendorSellPrice = function() return 0 end }
+
+time = time or os.time
+local saved = { GetTime = GetTime, C_Timer = C_Timer, UnitGUID = UnitGUID, UnitCastingInfo = UnitCastingInfo,
+    GetItemInfo = GetItemInfo, C_Item = C_Item }
+GetTime = function() return 100 end
+local timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
+    NewTicker = function() return { Cancel = function() end } end }
+local guid = "Player-1-0000AAAA"
+UnitGUID = function() return guid end
+UnitCastingInfo = function() return nil end
+C_Item = nil
+GetItemInfo = function(id) return "x", "[" .. ns.Util.GetItemName(id) .. "]" end
+local function settle()
+    for _ = 1, 10 do
+        if #timers == 0 then return end
+        local run = timers
+        timers = {}
+        for _, fn in ipairs(run) do fn() end
+    end
+end
+
+local settings = {}
+ns.Config = {
+    Get = function(_, key) return settings[key] end,
+    GetCharacterKey = function() return "Player-1-0000AAAA" end,
+}
+
+local recipes = {
+    [100] = { recipeID = 100, outputItemID = 1000, quantityMin = 1, name = "Spinning Wheel" },
+    [200] = { recipeID = 200, outputItemID = 2000, quantityMin = 2, name = "Bolt" },
+}
+ns.Recipes = {
+    GetAny = function(_, id) return recipes[id] end,
+    GetAll = function() return recipes end,
+    GetAccountWideOutputs = function() return {} end,
+    GetDisplayLink = function(_, id) return "recipe" .. tostring(id) end,
+}
+
+local bags, bank, mail = {}, {}, {}
+ns.Inventory = {
+    GetBagCount = function(_, id) return bags[id] or 0 end,
+    GetBankCount = function(_, id) return bank[id] or 0 end,
+    GetMailCount = function(_, id) return mail[id] or 0 end,
+    GetOwnedCount = function(_, id) return (bags[id] or 0) + (bank[id] or 0) + (mail[id] or 0) end,
+}
+ns.Cost = { GetCraftCost = function() return nil end, FindRecipeForItem = function() return nil end }
+ns.Profit = { Analyse = function() return nil end }
+
+ns.db = {
+    queue = {},
+    keepOnHand = {},
+    characters = {
+        ["Player-1-0000AAAA"] = { realm = "Realm 7", faction = "Horde" },
+        ["Player-1-0000BBBB"] = { realm = "Realm 7", faction = "Horde",
+            inventory = { [1000] = 1 }, bank = {}, mail = {} },
+        ["Player-1-0000CCCC"] = { realm = "Realm 7", faction = "Alliance",
+            inventory = { [1000] = 5 }, bank = {}, mail = {} },
+        ["Player-2-0000DDDD"] = { realm = "Other Realm", faction = "Horde",
+            inventory = { [1000] = 5 }, bank = {}, mail = {} },
+    },
+}
+
+assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/QueueActions.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/KeepOnHand.lua"))("Blackthornes_TS", ns)
+
+local Queue, Keep, Actions = ns.Queue, ns.KeepOnHand, ns.QueueActions
+
+local checks = 0
+local function check(label, condition)
+    checks = checks + 1
+    if not condition then error(("FAILED: %s"):format(label), 2) end
+    print(("  ok  %s"):format(label))
+end
+
+local function quantity(id)
+    local _, entry = Queue:Find(id)
+    return entry and entry.quantity or 0
+end
+
+print("\nkeep on hand")
+
+-- 4. No number: nothing.
+bags[1000] = 0
+check("no number: nothing queued", Keep:Check(nil) == 0 and #ns.db.queue == 0)
+
+-- 1, 2. Keep 3: 1 here in mail, 1 on an alt on this realm and side. The
+-- Alliance alt and the other realm's alt hold 5 each and never count.
+mail[1000] = 1
+Keep:Set(1000, 3)
+check("have counts bags, bank, mail and alts in reach", Keep:Have(1000) == 2)
+check("short by one", Keep:Short(1000) == 1)
+settle()
+check("the shortfall is queued", quantity(100) == 1)
+check("chat line names the item and the keep",
+    printed[#printed] == "queued 1 [Spinning Wheel] to keep 3 on hand.")
+local _, entry = Queue:Find(100)
+check("the row is marked Keep on Hand", entry.keepOnHand == true and entry.action == "keep")
+
+-- Already queued counts: a second look queues nothing more.
+local lines = #printed
+Keep:HoldingsChanged({ [1000] = true })
+settle()
+check("queued counts as held: nothing more", quantity(100) == 1 and #printed == lines)
+
+-- One used up: one more.
+mail[1000] = 0
+Keep:HoldingsChanged({ [1000] = true })
+settle()
+check("one used up: one more queued", quantity(100) == 2)
+
+-- An item that did not move is not looked at.
+mail[1000] = nil
+bags[1000] = 0
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
+Keep:HoldingsChanged({ [9999] = true })
+settle()
+check("other items moving looks at nothing", quantity(100) == 2)
+
+-- 5. Never takes a row off: holding more than kept leaves the row.
+bags[1000] = 10
+Keep:Check(nil)
+check("holding more never takes the row off", quantity(100) == 2)
+bags[1000] = 0
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 1
+
+-- 3. A craft that makes 2: short 5 needs 3 crafts.
+Keep:Set(2000, 5)
+settle()
+check("makes 2: short 5 queues 3 crafts", quantity(200) == 3)
+check("chat counts items", printed[#printed] == "queued 6 [Bolt] to keep 5 on hand.")
+
+-- 4. A GUID the client won't read: nothing.
+ns.db.queue = {}
+guid = nil
+check("unreadable GUID: nothing queued", Keep:Check(nil) == 0 and #ns.db.queue == 0)
+guid = "Player-1-0000AAAA"
+
+-- 7. Crafts in Chat off: queued without a line.
+settings.craftChat = false
+lines = #printed
+Keep:Check({ [1000] = true })
+check("chat off: queued, no line", quantity(100) == 2 and #printed == lines)
+settings.craftChat = nil
+
+-- Taking the number off.
+Keep:Set(1000, 0)
+check("0 takes the item off", Keep:Get(1000) == nil and #Keep:List() == 1)
+Keep:Set(2000, nil)
+check("empty takes the item off", Keep:Get(2000) == nil and #Keep:List() == 0)
+
+-- 6. The queue button, and the Sell list.
+ns.db.queue = {}
+Keep:Set(1000, 3)
+settle()
+_, entry = Queue:Find(100)
+check("a Keep on Hand row shows Keep", (Actions:Get(entry)) == "keep" and Actions.SHORT.keep == "Keep")
+local choices = select(3, Actions:Get(entry))
+check("Keep comes first, the sale ways after", choices[1] == "keep" and choices[2] == "auction")
+Queue:Add(100, 1)
+check("more queued by hand joins the Keep row", quantity(100) == 3 and (Actions:Get(entry)) == "keep")
+local other = { recipeID = 200, quantity = 1 }
+check("a row queued by hand stays AH", (Actions:Get(other)) == "auction")
+
+-- Keep 3; this character carries 4, an alt holds 1: hold 2 of the 4.
+bags[1000] = 4
+check("sell list holds what the keep needs from here", (Keep:HoldHere(1000, 4)) == 2)
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 3
+check("alts hold enough: nothing held", (Keep:HoldHere(1000, 4)) == 0)
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
+check("never holds more than it would list", (Keep:HoldHere(1000, 2)) == 2)
+check("no number: nothing held", (Keep:HoldHere(2000, 4)) == 0)
+
+for _, key in ipairs({ "GetTime", "C_Timer", "UnitGUID", "UnitCastingInfo", "GetItemInfo", "C_Item" }) do
+    _G[key] = saved[key]
+end
+print(("keeponhand: %d checks passed"):format(checks))

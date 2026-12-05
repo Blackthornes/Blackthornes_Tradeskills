@@ -1507,6 +1507,15 @@ function Posting:GetPostable(opts)
                     sister = ok and tonumber(sister) or 0
                     if sister > 0 and type(sisterWhy) == "string" then hold, why, kind = sister, sisterWhy, sisterKind end
                 end
+                -- Keep on Hand (Logic/KeepOnHand.lua): what the keep still
+                -- needs from this character's bags is never listed.
+                if ns.KeepOnHand then
+                    local ok, onHand, keepCount = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, count)
+                    onHand = ok and tonumber(onHand) or 0
+                    if onHand > hold then
+                        hold, why, kind = onHand, L["Keep on Hand:"] .. " " .. tostring(keepCount or onHand), nil
+                    end
+                end
                 local bags = listRule and listRule.rules.bags
                 if bags and bags > hold then
                     hold, why, kind = bags, L.Format("Following your %s list.", listRule.name), nil
