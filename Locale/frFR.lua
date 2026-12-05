@@ -2188,11 +2188,10 @@ L["which gear is an upgrade for you, and where to get it"] = "quel équipement e
 
 -- UI/WhatsNew.lua (the same lines in every addon) and its Settings rows.
 L["What's New"] = "Nouveautés"
-L["BLACKTHORNES ADDONS"] = "ADDONS BLACKTHORNES"
+L["Blackthornes Addons"] = "Addons Blackthornes"
 L["Here's what changed since you last played."] = "Voici ce qui a changé depuis ta dernière partie."
 L["The newest changes in each of your Blackthornes addons."] = "Les derniers changements de chacun de tes addons Blackthornes."
-L["Show after updates"] = "Afficher après les mises à jour"
-L["Motion"] = "Animation"
+L["Show After Updates:"] = "Afficher après les mises à jour :"
 L["Also in %s"] = "Aussi dans %s"
 L["there is no news to show yet."] = "il n'y a pas encore de nouveautés à afficher."
 L["open the What's New window for every Blackthornes addon"] = "ouvre la fenêtre des nouveautés pour tous les addons Blackthornes"
@@ -2301,7 +2300,7 @@ L["I've spent 25 years developing software and working in IT, and I recommend de
 L["Used well, it means more features, faster bug fixes and quicker turnaround on your requests. A lot of what's in these addons started as an idea or a bug report from a player."] = "Bien utilisée, elle donne plus de fonctions, des bugs corrigés plus vite et vos demandes traitées plus rapidement. Beaucoup de choses dans ces addons ont commencé par une idée ou un signalement de bug d'un joueur."
 L["If you have an idea or something isn't working, come find me on my Discord at discord.gg/f2geDecrw2. I read every comment and report."] = "Si tu as une idée ou si quelque chose ne marche pas, viens me voir sur mon Discord à discord.gg/f2geDecrw2. Je lis chaque commentaire et chaque signalement."
 L["%s, version %s"] = "%s, version %s"
-L["DISCORD"] = "DISCORD"
+L["Discord"] = "Discord"
 L["Click the box, then press Ctrl+C to copy the link."] = "Clique dans la case, puis appuie sur Ctrl+C pour copier le lien."
 L["Report a Bug"] = "Signaler un bug"
 L["Post it on my Discord with what you were doing when it happened. I read every comment and report."] = "Poste-le sur mon Discord avec ce que tu faisais quand c'est arrivé. Je lis chaque commentaire et chaque signalement."

@@ -2189,11 +2189,10 @@ L["which gear is an upgrade for you, and where to get it"] = "qué equipo es una
 
 -- UI/WhatsNew.lua (the same lines in every addon) and its Settings rows.
 L["What's New"] = "Novedades"
-L["BLACKTHORNES ADDONS"] = "ADDONS DE BLACKTHORNES"
+L["Blackthornes Addons"] = "Addons de Blackthornes"
 L["Here's what changed since you last played."] = "Esto es lo que cambió desde la última vez que jugaste."
 L["The newest changes in each of your Blackthornes addons."] = "Los cambios más nuevos de cada uno de tus addons de Blackthornes."
-L["Show after updates"] = "Mostrar tras actualizar"
-L["Motion"] = "Movimiento"
+L["Show After Updates:"] = "Mostrar tras actualizar:"
 L["Also in %s"] = "También en %s"
 L["there is no news to show yet."] = "aún no hay novedades que mostrar."
 L["open the What's New window for every Blackthornes addon"] = "abre la ventana de Novedades de todos los addons de Blackthornes"
@@ -2302,7 +2301,7 @@ L["I've spent 25 years developing software and working in IT, and I recommend de
 L["Used well, it means more features, faster bug fixes and quicker turnaround on your requests. A lot of what's in these addons started as an idea or a bug report from a player."] = "Bien usada, significa más funciones, arreglos más rápidos y respuestas más rápidas a lo que me piden los jugadores. Mucho de lo que hay en estos addons empezó como una idea o un aviso de error de un jugador."
 L["If you have an idea or something isn't working, come find me on my Discord at discord.gg/f2geDecrw2. I read every comment and report."] = "Si tienes una idea o algo no funciona, búscame en mi Discord en discord.gg/f2geDecrw2. Leo todos los comentarios y avisos."
 L["%s, version %s"] = "%s, versión %s"
-L["DISCORD"] = "DISCORD"
+L["Discord"] = "Discord"
 L["Click the box, then press Ctrl+C to copy the link."] = "Haz clic en el cuadro y luego pulsa Ctrl+C para copiar el enlace."
 L["Report a Bug"] = "Avisar de un error"
 L["Post it on my Discord with what you were doing when it happened. I read every comment and report."] = "Ponlo en mi Discord junto con lo que estabas haciendo cuando pasó. Leo todos los comentarios y avisos."

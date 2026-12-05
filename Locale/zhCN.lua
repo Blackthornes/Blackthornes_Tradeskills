@@ -2186,11 +2186,10 @@ L["which gear is an upgrade for you, and where to get it"] = "哪些装备对你
 
 -- UI/WhatsNew.lua (the same lines in every addon) and its Settings rows.
 L["What's New"] = "更新内容"
-L["BLACKTHORNES ADDONS"] = "BLACKTHORNES 插件"
+L["Blackthornes Addons"] = "Blackthornes 插件"
 L["Here's what changed since you last played."] = "这是你上次玩之后的改动。"
 L["The newest changes in each of your Blackthornes addons."] = "你每个 Blackthornes 插件的最新改动。"
-L["Show after updates"] = "更新后显示"
-L["Motion"] = "动画"
+L["Show After Updates:"] = "更新后显示："
 L["Also in %s"] = "也在%s"
 L["there is no news to show yet."] = "还没有可以显示的更新。"
 L["open the What's New window for every Blackthornes addon"] = "打开所有 Blackthornes 插件的更新内容窗口"
@@ -2299,7 +2298,7 @@ L["I've spent 25 years developing software and working in IT, and I recommend de
 L["Used well, it means more features, faster bug fixes and quicker turnaround on your requests. A lot of what's in these addons started as an idea or a bug report from a player."] = "用得好，就能有更多功能、更快修好 bug，也能更快完成你们的请求。这些插件里很多东西，最早都来自玩家的一个想法或一份 bug 报告。"
 L["If you have an idea or something isn't working, come find me on my Discord at discord.gg/f2geDecrw2. I read every comment and report."] = "如果你有想法，或者有东西不好用，来我的 Discord 找我：discord.gg/f2geDecrw2。每条留言和报告我都会看。"
 L["%s, version %s"] = "%s，版本 %s"
-L["DISCORD"] = "DISCORD"
+L["Discord"] = "Discord"
 L["Click the box, then press Ctrl+C to copy the link."] = "点击方框，然后按 Ctrl+C 复制链接。"
 L["Report a Bug"] = "报告 BUG"
 L["Post it on my Discord with what you were doing when it happened. I read every comment and report."] = "在我的 Discord 上发出来，说说出问题时你在做什么。每条留言和报告我都会看。"

@@ -2847,6 +2847,15 @@ slides up with its icon popping and a light crossing it, and the Got it
 button glows (one looping animation the game plays, only while it shows);
 Motion off lands it all at once.
 
+
+FILE_VERSION 8 (2026-12-04, the owner's less-clutter pass): no kicker, line
+or divider at the top (built but hidden, so older calls still land); the
+version is plain grey words after the name, no pill; no glow behind the
+icon; the two check boxes are switches after "Show After Updates:" and
+"Motion:" labels. The About page (`UI/About.lua`, same in all five):
+headings in Title Case one size up, the Ctrl+C help on the Discord box's
+hover, each sister's line on its name's hover.
+
 ## The About page and the note
 
 The owner asked (2026-10-13) for a note on how the addons are made, once at

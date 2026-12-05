@@ -2190,11 +2190,10 @@ L["which gear is an upgrade for you, and where to get it"] = "какая эки�
 
 -- UI/WhatsNew.lua (the same lines in every addon) and its Settings rows.
 L["What's New"] = "Что нового"
-L["BLACKTHORNES ADDONS"] = "АДДОНЫ BLACKTHORNES"
+L["Blackthornes Addons"] = "Аддоны Blackthornes"
 L["Here's what changed since you last played."] = "Вот что изменилось с твоей прошлой игры."
 L["The newest changes in each of your Blackthornes addons."] = "Свежие изменения в каждом твоём аддоне Blackthornes."
-L["Show after updates"] = "Показывать после обновлений"
-L["Motion"] = "Движение"
+L["Show After Updates:"] = "Показывать после обновлений:"
 L["Also in %s"] = "Ещё в %s"
 L["there is no news to show yet."] = "новостей пока нет."
 L["open the What's New window for every Blackthornes addon"] = "открывает окно Что нового для всех аддонов Blackthornes"
@@ -2303,7 +2302,7 @@ L["I've spent 25 years developing software and working in IT, and I recommend de
 L["Used well, it means more features, faster bug fixes and quicker turnaround on your requests. A lot of what's in these addons started as an idea or a bug report from a player."] = "При хорошем подходе это значит больше возможностей, более быстрые исправления ошибок и быстрее выполненные ваши просьбы. Многое в этих аддонах началось с идеи или сообщения об ошибке от игрока."
 L["If you have an idea or something isn't working, come find me on my Discord at discord.gg/f2geDecrw2. I read every comment and report."] = "Если у тебя есть идея или что-то не работает, заходи ко мне в Discord: discord.gg/f2geDecrw2. Я читаю каждый комментарий и каждое сообщение."
 L["%s, version %s"] = "%s, версия %s"
-L["DISCORD"] = "DISCORD"
+L["Discord"] = "Discord"
 L["Click the box, then press Ctrl+C to copy the link."] = "Щёлкни по полю и нажми Ctrl+C, чтобы скопировать ссылку."
 L["Report a Bug"] = "Сообщить об ошибке"
 L["Post it on my Discord with what you were doing when it happened. I read every comment and report."] = "Напиши об этом в моём Discord и расскажи, что ты делал, когда это случилось. Я читаю каждый комментарий и каждое сообщение."
