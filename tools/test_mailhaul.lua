@@ -365,7 +365,7 @@ check("and the best sale ever",                        second.recordSale, true)
 check("today adds both visits",                        second.today, 32500 + 51000)
 Settle()
 check("the record fanfare played",                     played[#played], MailReport.SOUNDS.record)
-check("the ribbon says so",                            MailReport.frame.ribbon.text.text:find("NEW BEST HAUL", 1, true) ~= nil, true)
+check("the ribbon says so",                            MailReport.frame.ribbon.text.text:find("New best haul!", 1, true) ~= nil, true)
 
 --------------------------------------------------------------------------------
 print("")
@@ -686,7 +686,7 @@ do
     local frame = MailReport.frame
     check("the plain ribbon shows",                          frame.leftOutRibbon.shown, true)
     check("with its words",                                  frame.leftOutRibbon.text.text,
-        "Left out of your totals. It stays saved here.")
+        "Left out of your totals.")
     check("not the best haul ribbon",                        frame.ribbon.shown, false)
     check("Count It Again sits beside Close",                frame.countAgain.shown, true)
     local fanfare = false
