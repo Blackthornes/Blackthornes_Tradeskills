@@ -853,7 +853,7 @@ groupBy.onSelect("zone")
 local ashDone = Header("Ashenvale")
 check("a zone heading counts its writs done today", ashDone.done == 1)
 list.opts.updateRow(headRow, ashDone)
-check("and says so after its counts", Bare(headRow.zoneInfo.text):find("· 1 done today$") ~= nil)
+check("and says so after its counts", Bare(headRow.zoneInfo.text):find("1 done today%.$") ~= nil)
 groupBy.onSelect("none")
 
 ns.Config.GetCharacterKey = function() return "Player-1-0002" end

@@ -623,14 +623,22 @@ local function Showing(pattern)
     end
 end
 
+--- A hover in the detail pane that holds the pattern.
+local function Hover(pattern)
+    for _, note in ipairs(ns.DealsFavor.DetailNotes()) do
+        if note:find(pattern) then return note end
+    end
+end
+
 list.opts.onClick(Row(list.data, "apprentice-textiles"), 1, "LeftButton")
-check("the detail says the reward is reported", Showing("^Players report 5 favor") ~= nil)
+check("the detail shows the favor", Showing("^Favor:$") ~= nil and Showing("^5$") ~= nil)
+check("its hover says the reward is reported", Hover("^Players report 5 favor") ~= nil)
 check("and lists the bundles, none marked", Showing("^40 Linen Cloth$") ~= nil
     and Showing("^20 Light Leather$") ~= nil)
 check("with no over-a-stack note", Showing("more than one stack") == nil)
 
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "LeftButton")
-check("a learned reward says how often it was seen", Showing("seen on 2 turn%-ins") ~= nil)
+check("a learned reward says how often it was seen", Hover("seen on 2 turn%-ins") ~= nil)
 
 buttons["Search Bundle"].onClick()
 check("the bundle button searches for its material", sent[#sent] == SILVERLEAF)
@@ -657,7 +665,7 @@ list.opts.updateRow(row, Row(list.data, "apprentice-textiles"))
 check("BUNDLE says Make, pinned at the column's left", row.make and row.make.text == "Make" and row.make.shown == true
     and row.cells[3].text:find("Make") == nil)
 list.opts.onClick(Row(list.data, "apprentice-textiles"), 1, "LeftButton")
-check("the detail says making is cheaper", Showing("^Cheaper to make:") ~= nil)
+check("the bundle's hover says making is cheaper", Hover("^Cheaper to make:") ~= nil)
 
 -- A craft with a cooldown is never Make (Discord, 2026-11-27: 10 Gold Bars
 -- by transmute, one an hour at most). Cost:FindRecipeToMake leaves it out.
