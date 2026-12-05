@@ -4,6 +4,27 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.60.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **One Settings window.** Settings for all five Blackthornes addons open in one window. To open it: 1. Open Tradeskills. 2. Click Settings. All Addons and Tradeskills are in the left column.
+- **Bronze Plate buttons.** Buttons are dark metal plates with gold words. The main button is bronze.
+- **Worth More As on Tooltips.** An item's tooltip can show the craft you know that makes the item worth more, like the Worth More As row on the Sell list. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Tooltips page. 4. Pick Shift or Always for Worth More As on Tooltips:.
+- **Pick a queued craft.** Click a craft on the Queue tab to see only its materials. Click it again, or click Show All, to see the full list.
+- **Lost deposits.** An auction that expires or is cancelled keeps its deposit. The Sales tab shows that loss in red, and Profit by method takes it off. Ignore Deposit leaves it out.
+- **Prefer TSM Prices.** With the switch on, TSM's price takes over from your own scan whenever TSM has one, at any scan age. Posting prices still come from your scans.
+- **Buy Materials.** At a vendor, the Buy Materials button also buys materials that are cheaper at the auction house, once the ones this vendor is the place for are bought.
+- **Plainer screens.** The Queue, Sales, Stats, Profit, Level Up, Prices, Disenchanting, Deals, Favors, Characters, Bank, Shopping Lists, Ready to Sell, Mail Report, Goblin Gold, Enchant and Welcome screens show fewer extra lines. The number that matters leads, and notes sit on hovers.
+- **Switches and Title Case.** Check boxes on tab toolbars are switches. Buttons and headings are in Title Case.
+- **Queue footer.** The Queue footer is one line. The main window footer shows only a scan's progress.
+- **Chat.** One chat line shows when a batch of crafts ends, not one for each craft.
+- **See-through panels.** While a see-through panel has no mouse on it, its words get a thin black outline and grey words turn light parchment.
+- **What's New and About.** Both windows have a cleaner top, and Show After Updates and Motion are switches.
+- **Fix.** Setting your own price in the price editor and clicking List no longer gets blocked by the game.
+- **Fix.** Butler no longer works from an old scan when Prefer TSM Prices is on.
+- **Fix.** The Buy Materials button no longer goes missing at a vendor when a material is left for the auction house.
+- **Fix.** Login, loot, coins and the mailbox cause less stutter.
 ## 1.59.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

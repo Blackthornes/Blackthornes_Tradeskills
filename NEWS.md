@@ -23,6 +23,23 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.60.0
+
+- Settings for all five addons open in one window. To open it: 1. Open Tradeskills. 2. Click Settings.
+- Buttons are dark metal plates with gold words, and the main button is bronze.
+- Item tooltips can show Worth More As, the craft you know that makes the item worth more. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Tooltips page. 4. Pick Shift or Always for Worth More As on Tooltips:.
+- Click a craft on the Queue tab to see only its materials.
+- The Sales tab shows the deposit lost on an auction that expires or is cancelled, and Profit by method takes it off.
+- Most screens show fewer extra lines, with the main number first.
+
+Fixes and changes:
+- Setting your own price in the price editor and clicking List no longer gets blocked by the game.
+- Butler no longer works from an old scan when Prefer TSM Prices is on.
+- With Prefer TSM Prices on, TSM's price takes over from your own scan whenever TSM has one.
+- The Buy Materials button no longer goes missing at a vendor when a material is left for the auction house.
+- At a vendor, Buy Materials also buys materials that are cheaper at the auction house.
+- Login, loot, coins and the mailbox cause less stutter.
+
 ## 1.59.2
 
 Fixes and changes:
