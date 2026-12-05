@@ -6078,3 +6078,44 @@ the player's own use.
 - Tests: `test_keeponhand.lua`, `test_keeponhandsell.lua`,
   `test_keeponhandbox.lua`, and the Keep on Hand part of
   `test_onesettings.lua`.
+
+## The Polestar tab (2026-12-05)
+
+The owner asked for it and said build it (2026-12-05). `Logic/Polestar.lua`
+is the same file in all five addons (FILE_VERSION 1); a fix to one belongs
+in all.
+
+- Settings: All Addons > Every Arrow > "Arrow:" (deDE "Pfeil:") replaced
+  "Use TomTom:". It lists Blackthornes and whichever of TomTom and Polestar
+  are installed, and is hidden when neither is. Saved as `arrowBy`
+  ("ours", "tomtom", "polestar"; shared through `UI/SharedChoices.lua`,
+  written by each addon's WriteShared through `ns.Polestar:SetBy`). Unset
+  keeps the old rule: TomTom when installed and `useTomTom` is not false.
+  Polestar is never picked by default. `useTomTom` stays (never rename) and
+  in step: `TomTomLink.IsOn` reads `arrowBy` once it is set, and
+  `TomTom:SetOn` (the slash command) moves `arrowBy` too.
+- With Polestar picked, each arrow driver calls `ns.Polestar:Take(state)`
+  in place of `ns.TomTom:Take(state)` (same returns: shown, put away) and
+  `ns.Polestar:Clear()` in place of `ns.TomTom:Clear()`. The place goes to
+  one shared "Blackthornes" tab in Polestar's guide panel, one `goto` step
+  per addon's place, newest first. Polestar plans the trip, draws its own
+  arrow, and follows our tab only while it is the open tab.
+- The arrow state skips our trip while Polestar wants the place
+  (`ns.Polestar.Wants(target)` before `ns.Travel:Use`), so our step box,
+  world map line and minimap trail stay away. `UI/TravelMap.lua` and
+  `Logic/Travel.lua` did not change.
+- Put away: the player closing our tab forgets the arrow (seen through
+  `Polestar.Engine.TabIds()`). Our arrow put away (X, arrival, a newer
+  Blackthornes arrow, a dungeon) takes its step out; the last step out
+  closes the tab. A tab Polestar will not open (six tabs, logging in)
+  leaves our pill and trip, and is asked again after 10 seconds.
+- Polestar calls (GPL, nothing copied, all inside a pcall):
+  `Polestar.Lookup.RegisterPlanner("blackthornes", build)`,
+  `Polestar.Lookup.Guide("blackthornes", "1")` (opens tab
+  `lookup/blackthornes/1`), `Polestar.API.ReplaceSteps` (API.version 1;
+  another version counts as not installed), and `Polestar.Engine.TabIds`,
+  `GetTabs`, `CloseTab`. Step coordinates are 0 to 100.
+- The five copies share `_G.BlackthornesPolestar` (sources by addon folder
+  name, `putAway`, `open`); the highest FILE_VERSION's functions run it.
+- Read against Polestar 0.4.3.1. Tested with a fake Polestar in
+  `tools/test_polestar.lua` (the same file in all five).

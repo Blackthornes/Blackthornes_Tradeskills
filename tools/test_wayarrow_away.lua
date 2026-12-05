@@ -23,6 +23,7 @@ ns.NewModule = function(name) local m = {} ns[name] = m return m end
 ns.Debug = function() end
 ns.db, ns.charDb = {}, {}
 assert(loadfile(lfs_cwd .. "/Logic/TomTom.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/Polestar.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/WayArrow.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/WayArrow.lua"))("Blackthornes_TS", ns)
 local TomTom, Arrow, ArrowUI = ns.TomTom, ns.WayArrow, ns.WayArrowUI

@@ -39,11 +39,15 @@ end
 
 --- The switch: on unless the player unticked it.
 function TomTomLink.IsOn()
-    return ns.db ~= nil and ns.db.useTomTom ~= false
+    if ns.db == nil then return false end
+    -- Picked under "Arrow:" (Logic/Polestar.lua); unset keeps this switch.
+    if ns.db.arrowBy ~= nil then return ns.db.arrowBy == "tomtom" end
+    return ns.db.useTomTom ~= false
 end
 
 function TomTomLink:SetOn(on)
     ns.db.useTomTom = on and true or false
+    if ns.db.arrowBy ~= nil then ns.db.arrowBy = on and "tomtom" or "ours" end
     if ns.SharedChoices then ns.SharedChoices:Changed("useTomTom", ns.db.useTomTom) end
     if not on then self:Clear() end
     if ns.WayArrow then ns.WayArrow:Changed() end
