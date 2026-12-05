@@ -10,6 +10,10 @@
 --      Tradeskills, still on Profit; Butler's own window closes.
 --   4. Split at the auction house on its tab: the drawer goes back beside
 --      the auction house and the own window stays shut.
+--   5. Split, the own window is back on its own layer: the game hands a frame
+--      its new parent's layer, so laid out of the one window it sat on
+--      UIParent's MEDIUM, under the HIGH craft queue, and a click could not
+--      bring it forward (Discord, 2026-12-05).
 
 local GLOBALS = { "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
     "UISpecialFrames", "tinsert", "GetTime", "time", "AuctionHouseFrame" }
@@ -23,9 +27,17 @@ local SCREEN_W, SCREEN_H = 1280, 720
 -- Frames that remember their parent, size, scale, points and scripts.
 local function Region(parent)
     local region = { parent = parent, shown = true, width = 0, height = 0, scale = 1,
-        points = {}, scripts = {}, frameLevel = 1 }
+        points = {}, scripts = {}, frameLevel = 1,
+        strata = type(parent) == "table" and parent.strata or "MEDIUM" }
 
-    region.SetParent = function(self, p) self.parent = p end
+    -- As the game does: a new parent hands the frame its layer.
+    region.SetParent = function(self, p)
+        self.parent = p
+        if type(p) == "table" and p.strata then self.strata = p.strata end
+    end
+    region.SetFrameStrata = function(self, strata) self.strata = strata end
+    region.GetFrameStrata = function(self) return self.strata end
+    region.SetToplevel = function(self, on) self.toplevel = on end
     region.GetParent = function(self) return self.parent end
     region.SetSize = function(self, w, h) self.width, self.height = w, h end
     region.SetWidth = function(self, w) self.width = w end
@@ -218,6 +230,17 @@ check("the drawer goes back beside the auction house", panel.outOf == outBefore 
 check("the own window stays shut", not UI.window:IsShown())
 SW.Left("auction")
 _G.AuctionHouseFrame = nil
+
+print("5. split, the own window on its own layer")
+hub.place = nil
+SW.SetOn(true)
+UI:Show()
+check("inside the one window it takes the one window's layer",
+    Tabs:Hosted() and UI.window:GetFrameStrata() == hub.frame:GetFrameStrata())
+oneGem.scripts.OnClick(oneGem)
+check("split, it is back on HIGH with the craft queue", not Tabs:Hosted()
+    and UI.window:GetFrameStrata() == "HIGH")
+check("and still comes forward on a click", UI.window.toplevel == true)
 
 SW.SetOn(false)
 _G.BlackthornesWindow = nil

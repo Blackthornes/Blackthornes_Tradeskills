@@ -130,6 +130,10 @@ end
 -- Window
 --------------------------------------------------------------------------------
 
+--- The window's layer, the craft queue's and the sell list's too, so a click
+--- on any of them brings it forward.
+UI.STRATA = "HIGH"
+
 function UI:Build()
     if self.window then return self.window end
 
@@ -137,7 +141,7 @@ function UI:Build()
     window:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
     window:SetScale(self:GetWindowScale())
     window:SetPoint("CENTER")
-    window:SetFrameStrata("HIGH")
+    window:SetFrameStrata(UI.STRATA)
     window:SetClampedToScreen(true)
     window:EnableMouse(true)
 
@@ -3080,6 +3084,11 @@ function TSTabs:LayOut()
     local frame = UI.window
     if not frame then return end
     frame:SetParent(UIParent)
+    -- The game hands a frame its new parent's layer: on UIParent's MEDIUM it
+    -- sat under the craft queue, and a click could not bring it forward
+    -- (Discord, 2026-12-05). Back on its own layer, raised on click.
+    pcall(frame.SetFrameStrata, frame, UI.STRATA)
+    if frame.SetToplevel then frame:SetToplevel(true) end
     TSBare(false)
     for _, strip in ipairs(TSTabs.AllStrips()) do
         strip:ClearAllPoints()

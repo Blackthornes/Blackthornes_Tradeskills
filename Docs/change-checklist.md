@@ -361,3 +361,14 @@ Check: Every skill line a recipe can carry has a name in
 Why: Recipes read in Forever's Cooking window carry 2939, which the table
   left out, so Cooking never showed under Keep in Stock by Profession
   (a player's report, 2026-12-05). Every test used 185.
+
+## Giving a window back to UIParent
+Lines: SetParent\(UIParent\)
+Check: Right after `SetParent(UIParent)`, set the window's own strata
+  again and `SetToplevel(true)`. The game hands a frame its new parent's
+  strata, and UIParent's is MEDIUM. The test's fake `SetParent` must copy
+  the parent's strata too.
+Why: Split out of the one window, the main window sat on MEDIUM under the
+  HIGH craft queue and a click could not bring it forward (a player's
+  report, 2026-12-05). The craft queue, mail list and sell list already set
+  theirs back.
