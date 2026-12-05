@@ -302,6 +302,10 @@ ns.Inventory = { GetBankAge = function() return nil end }
 ns.Queue = { RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
 ns.RecipeValue = { Refresh = function() Count("recipeValue") end }
 ns.SisterNote = { IsOn = function() return true end, SetOn = noop }
+-- Sending data to Blackthornes (Logic/Contribute.lua): offered in North
+-- America only, on the Sharing page since the old About page went.
+local contributeOn, inRegion = nil, true
+ns.Contribute = { InRegion = function() return inRegion end, SetOn = function(_, on) contributeOn = on end }
 ns.Transfer = {
     Export = function() return "CODE" end,
     Describe = function() return 1, 2, 3 end,
@@ -406,6 +410,21 @@ Window:ShowPage("all", "sharing")
 local notice = Control("sharing", "New Prices in Chat:")
 notice:GetScript("OnClick")(notice)
 check("New Prices in Chat writes sharedChatNotice", ns.Config:Get("sharedChatNotice") == true)
+
+-- The share switch came back after the old pages went (it was left out).
+local SHARE = "Share your data with Blackthornes to improve the Tradeskills AddOn."
+check("Sharing has the share switch", Has(sharing, SHARE), table.concat(sharing, ","))
+local share = Control("sharing", SHARE)
+check("the share switch reads shareData off", share and share.GetChecked and share:GetChecked() ~= true)
+if share then share:GetScript("OnClick")(share) end
+check("the share switch turns sharing on through Contribute", contributeOn == true, tostring(contributeOn))
+inRegion = false
+local outside = {}
+ns.UI.OneSettingsParts.sharing(setmetatable({
+    Switch = function(_, label) outside[#outside + 1] = label end,
+}, { __index = function() return noop end }))
+check("outside North America there is no share switch", not Has(outside, SHARE), table.concat(outside, ","))
+inRegion = true
 
 -- The gear opens the one Settings window.
 Window:Hide()
