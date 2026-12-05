@@ -105,7 +105,7 @@ function KeepOnHand:HeldByOthers(itemID)
     if not records or not (ns.Queue and ns.Queue.HeldBy) then return 0 end
     local selfKey = ns.Config:GetCharacterKey()
     for key in pairs(records) do
-        local playing = key == selfKey or (characters and characters:IsPlaying(key))
+        local playing = characters and characters:IsPlaying(key) or (not characters and key == selfKey)
         local reach = not characters or not characters.InReach or characters:InReach(key)
         if not playing and reach then
             local ok, held = pcall(ns.Queue.HeldBy, ns.Queue, key, itemID)

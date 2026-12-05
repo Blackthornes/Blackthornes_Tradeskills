@@ -6000,3 +6000,39 @@ Part 2 (same day):
 ## Deposit back on the Sell list (2026-12-05)
 
 The Ready to Sell redesign (PR 1670) moved each row's deposit into its hover. A player asked where it went, and the owner picked it back on the list from a mockup: `row.deposit` ("Deposit: 21c", label muted, coins coloured) sits left of the amount box or the Queue button, and the name and price line give way by its width (added to `row.textInset`). It shows before a price check and on kept rows. The foot shows "Deposit Total:" beside the listing length through the foot note (`PostPanel:ShowDepositTotal`, `PostPanel.DepositTotal`), counting only rows ready to sell, as the sale total does. Tested in `tools/test_selldeposit.lua`.
+
+## Keep on Hand (2026-12-05)
+
+A player asked on Discord for "keep in stock for me" (camping gear); the
+owner said build it from the mockup. Apart from the auction house's Keep in
+Stock on purpose: that one refills after a sale, this one keeps copies for
+the player's own use.
+
+- Saved account wide as `keepOnHand[itemID] = count` (never rename). No
+  number is off for that item. No master switch.
+- `Logic/KeepOnHand.lua`: Have = this character's bags, bank and mail
+  (Inventory:GetOwnedCount) plus `Queue:HeldBy` for every other character
+  `Characters:InReach` (this realm and side). Short = keep less Have less
+  crafts already queued (sub-crafts left out). The shortfall is queued with
+  `Queue:Add(recipeID, crafts, { keepOnHand = true })`, crafts rounded up
+  by `quantityMin`. It never takes a row off.
+- Looked at 2 s after Inventory's snapshot hands over what moved
+  (`KeepOnHand:HoldingsChanged`), only for items with a number, waiting out
+  a cast, so the queue's own count of a craft made goes first. Once 15 s
+  after login. Nothing with an unreadable GUID.
+- Queue rows: a new entry gets `keepOnHand = true, action = "keep"`;
+  QueueActions shows Keep first, then the sale ways. Keep marks nothing.
+- Sell list: Posting asks `KeepOnHand:HoldHere(itemID, count)`, which holds
+  what the keep still needs after every copy held elsewhere on this realm
+  and side ("Keep on Hand: 3" as why).
+- Craft pane: `UI/KeepOnHandBox.lua`, our own frame on the game's recipe
+  pane, on the Track Recipe line at the pane's left (fallbacks: the old
+  window's Create All, the pane's bottom left).
+- Settings > Tradeskills > Queue: the list after Restocking. It sits mid
+  page, so `KeepOnHandList:Follow` moves every frame, row top and list
+  built under it when it grows or shrinks.
+- Chat: "BTS queued 2 [Spinning Wheel] to keep 3 on hand." while Crafts in
+  Chat is on.
+- Tests: `test_keeponhand.lua`, `test_keeponhandsell.lua`,
+  `test_keeponhandbox.lua`, and the Keep on Hand part of
+  `test_onesettings.lua`.
