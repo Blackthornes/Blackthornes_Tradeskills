@@ -5996,3 +5996,7 @@ Part 2 (same day):
   same words on the game's options page.
 - The `row` color left in the house rules report is on input boxes, wells and
   dialogs, not on lists, so it stays.
+
+## Deposit back on the Sell list (2026-12-05)
+
+The Ready to Sell redesign (PR 1670) moved each row's deposit into its hover. A player asked where it went, and the owner picked it back on the list from a mockup: `row.deposit` ("Deposit: 21c", label muted, coins coloured) sits left of the amount box or the Queue button, and the name and price line give way by its width (added to `row.textInset`). It shows before a price check and on kept rows. The foot shows "Deposit Total:" beside the listing length through the foot note (`PostPanel:ShowDepositTotal`, `PostPanel.DepositTotal`), counting only rows ready to sell, as the sale total does. Tested in `tools/test_selldeposit.lua`.
