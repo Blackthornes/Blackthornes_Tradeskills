@@ -46,13 +46,35 @@ Scanner.AUTO_QUICK_AFTER = 15 * 60
 Scanner.REREAD_WITHIN = 5 * 60
 
 -- A browse sweep that never reports itself complete would otherwise page for
--- ever, one throttled request at a time.
-local MAX_BROWSE_PAGES = 40
+-- ever, one throttled request at a time. Only a stop for that: it was 40,
+-- about 2,000 rows, and on Forever's auction house everything on later
+-- pages kept the price of the scan before, so crafts showed a profit on old
+-- prices (a player's report; the owner said build it, 2026-12-06). A sweep
+-- now runs to the game's own last page, a few minutes on a big auction
+-- house, and 400 pages is far past any seen.
+local MAX_BROWSE_PAGES = 400
+Scanner.MAX_BROWSE_PAGES = MAX_BROWSE_PAGES
 
--- How many pages a page-by-page sweep is drawn against. The game never says
--- how many pages there are, so the bar fills toward this and the label gives
--- the real count read so far.
+-- How many pages a page-by-page sweep is drawn against when nothing better
+-- is known. The game never says how many pages there are, so the bar fills
+-- toward a guess and the label gives the real count read so far.
 local BROWSE_PAGES_FOR_BAR = 20
+
+-- Rows the game hands out a page.
+local BROWSE_PAGE_ROWS = 50
+
+--- How many pages this sweep is likely to be, for the bar: from how many
+--- items the last whole scan on this realm saw, a page holding 50 rows.
+--- Never fewer than the pages read plus one, so the bar is not full early.
+function Scanner:BrowsePagesGuess()
+    local guess = BROWSE_PAGES_FOR_BAR
+    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey()
+    local seen = ns.db and key and type(ns.db.sweepSeenByRealm) == "table" and tonumber(ns.db.sweepSeenByRealm[key])
+    if seen and seen > 0 then
+        guess = math.max(guess, math.ceil(seen / BROWSE_PAGE_ROWS))
+    end
+    return math.max(guess, (self.browsePages or 0) + 1)
+end
 
 -- How long to wait for a targeted search to answer before deciding it never
 -- will. Leaving the wait open is what left the searching indicator turning.
@@ -633,7 +655,12 @@ function Scanner:Report(...)
     end
 end
 
-function Scanner:OnBrowseResults()
+-- @param event, added  as the game sends them. AUCTION_HOUSE_BROWSE_RESULTS_ADDED
+--   hands over the rows of the new page; they are added to the rows this
+--   sweep already holds. The whole list was read again for every page, and
+--   it grows with each one: thousands of rows a page late in a long sweep.
+--   Any other call reads the whole list, as before.
+function Scanner:OnBrowseResults(event, added)
     if not self.isBrowsing then
         -- Somebody else's query filled the shared results -- the player's own
         -- search, most likely. There is nothing of ours to page or to finish,
@@ -657,7 +684,15 @@ function Scanner:OnBrowseResults()
         return
     end
 
-    local ok, results = pcall(C_AuctionHouse.GetBrowseResults)
+    local ok, results
+    if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table"
+        and type(self.browseLast) == "table" and not self.browseForeign then
+        results = self.browseLast
+        for i = 1, #added do results[#results + 1] = added[i] end
+        ok = true
+    else
+        ok, results = pcall(C_AuctionHouse.GetBrowseResults)
+    end
     if not ok or type(results) ~= "table" then
         self:Report("the search results could not be read")
         return
@@ -703,7 +738,7 @@ function Scanner:OnBrowseResults()
     if not full and self.browsePages < MAX_BROWSE_PAGES then
         -- Results accumulate, so simply ask for the next page.
         if ns.UI and ns.UI.SetScanProgress then
-            ns.UI:SetScanProgress(math.min(0.95, self.browsePages / BROWSE_PAGES_FOR_BAR))
+            ns.UI:SetScanProgress(math.min(0.95, self.browsePages / self:BrowsePagesGuess()))
         end
 
         -- Paced like everything else. This used to fire the instant each page
@@ -1608,6 +1643,12 @@ function Scanner:CancelScan()
         self.timeoutHandle = nil
     end
 
+    -- A page-by-page sweep stopped partway keeps the pages it read, as a
+    -- quick scan keeps its rows. A whole sweep takes minutes, and walking
+    -- away from the auction house threw every page away.
+    local sweep = self.isBrowsing and not self.browseForeign and self.browseLast or nil
+    if type(sweep) ~= "table" or #sweep == 0 then sweep = nil end
+
     self.isBrowsing = false
     self.scanQueued = false
     self.browseQueued = false
@@ -1634,6 +1675,12 @@ function Scanner:CancelScan()
 
     if self.worker and self.worker:IsRunning() then
         self.worker:Cancel()
+    elseif sweep then
+        -- Not a full scan and nothing is marked sold out: it says "scan
+        -- stopped early" and tells the window itself.
+        self:CommitBrowseResults(sweep)
+        -- Written at once: nobody is at the auction house to wait for it.
+        if self.worker and self.worker:IsRunning() then self.worker:Cancel() end
     else
         self.isScanning = false
         self.isReading = false
@@ -1671,7 +1718,7 @@ function Scanner:GetScanStatus()
         return {
             text = pages == 0 and L["Scanning page 1"]
                 or L.Format("Scanning page %d (%d read)", pages + 1, pages),
-            fraction = math.min(0.95, pages / BROWSE_PAGES_FOR_BAR),
+            fraction = math.min(0.95, pages / self:BrowsePagesGuess()),
         }
     end
 
