@@ -23,6 +23,18 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.66.0
+
+- Worth More As on an item tooltip has an Extra Profit line, such as "1s 12c each, 3% more". It shows how much more one item brings as the craft than sold after the cut.
+- Worth More As can use your Minimum Profit and Minimum Margin, on the tooltip and on the Sell list. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Tooltips page. 4. Set Use My Minimums: to On.
+
+Fixes and changes:
+- AGE on the Profit tab turns the warning color when the newest scan did not read a price used in the profit.
+- Profit prices two or more of a material the same way as one.
+- A page-by-page scan runs to the last page of the auction house.
+- The page-by-page scan progress bar fills toward the item count of your last whole scan.
+- Stopping a scan, or leaving the auction house, keeps the pages already read.
+
 ## 1.65.0
 
 - Keep on Hand has an Off and On switch. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Set Keep on Hand: to Off.
