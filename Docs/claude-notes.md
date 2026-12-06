@@ -6079,6 +6079,15 @@ the player's own use.
   `test_keeponhandbox.lua`, and the Keep on Hand part of
   `test_onesettings.lua`.
 
+## Bug pass fixes (2026-12-06)
+
+- Keep on Hand queues only when a maker is in reach (`KeepOnHand:MakerInReach`): the character playing, else one it can mail (`Characters:InReach`). The numbers are account wide, and a character whose only crafter was on the other side or another realm queued crafts it could never get.
+- The arrow's moment there (`ArrowUI.ARRIVED_GAP`, 2.5 s) outlasts the one second between wakes of a hidden pill, so it puts itself away while TomTom or Polestar shows the way. The sister addons have their own copy of this count.
+- `TomTomLink.IsOn` follows the old rule when `arrowBy` is "polestar" and Polestar is not installed, as `Polestar.ArrowBy` and the Arrow row in Settings read it.
+- Buy instead on a sub-craft made from materials in hand is saved as `queueBoughtInstead[itemID]` (never rename), emptied by Clear All or when no asked-for craft is left.
+- `Queue:MakesFromHeld` is asked for what is still short (`Queue:StillShort` across characters), not the whole need.
+- Sell Marked and Disenchant Next leave out an item on Butler's Always keep, Always bank or Always mail (to another character) list (`QueueActions:ButlerKeeps`, read only, in a pcall). It does not wait on Hold What Other Addons Keep, which is off unless ticked.
+
 ## The Polestar tab (2026-12-05)
 
 The owner asked for it and said build it (2026-12-05). `Logic/Polestar.lua`

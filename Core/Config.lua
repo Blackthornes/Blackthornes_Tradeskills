@@ -930,6 +930,11 @@ local DEFAULTS = {
     -- Logic/KeepOnHand.lua.
     keepOnHand = {},
 
+    -- Buy instead on a sub-craft made from materials in hand (2026-12-06):
+    -- itemID -> true, kept through a /reload, nil once the queue is
+    -- cleared. Never rename it. See Queue:MakesFromHeld.
+    queueBoughtInstead = nil,
+
     -- The recipe wishlist (2026-11-17): GUID -> recipeID -> true, the
     -- recipes each character starred. Never rename it. See Logic/Wishlist.lua.
     recipeWishlist = {},

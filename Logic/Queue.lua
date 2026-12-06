@@ -323,8 +323,20 @@ function Queue:HeldBy(characterKey, itemID)
     return held
 end
 
--- Items whose sub-craft the player took off with Buy instead, this session.
-local boughtInstead = {}
+-- Items whose sub-craft the player took off with Buy instead. Saved with
+-- the queue as `queueBoughtInstead[itemID] = true` (never rename), so a
+-- /reload does not put the sub-craft back (2026-12-06), and emptied when
+-- the queue holds no craft the player asked for.
+local function BoughtInstead(create)
+    if type(ns.db) ~= "table" then return nil end
+    local all = ns.db.queueBoughtInstead
+    if type(all) ~= "table" then
+        if not create then return nil end
+        all = {}
+        ns.db.queueBoughtInstead = all
+    end
+    return all
+end
 
 --- Does this character hold every material to make `units` of an item?
 --
@@ -335,7 +347,8 @@ local boughtInstead = {}
 -- buying is cheaper, with Buy instead to take it off. Not after Buy instead
 -- or Buy on the Level Up tab.
 function Queue:MakesFromHeld(itemID, recipe, characterKey, units)
-    if boughtInstead[itemID] then return false end
+    local bought = BoughtInstead(false)
+    if bought and bought[itemID] then return false end
     if ns.Cost.ItemChoice and ns.Cost:ItemChoice(itemID) == "buy" then return false end
     local reagents = type(recipe) == "table" and recipe.reagents
     if type(reagents) ~= "table" or #reagents == 0 or (units or 0) <= 0 then return false end
@@ -346,6 +359,19 @@ function Queue:MakesFromHeld(itemID, recipe, characterKey, units)
         end
     end
     return true
+end
+
+--- How many of a material a need still lacks once what its crafters and
+--- `makerKey` hold is used: what MakesFromHeld has to cover.
+function Queue:StillShort(itemID, need, makerKey)
+    local held = 0
+    for characterKey in pairs(need.crafters or {}) do
+        held = held + self:HeldBy(characterKey, itemID)
+    end
+    if makerKey and not (need.crafters and need.crafters[makerKey]) then
+        held = held + self:HeldBy(makerKey, itemID)
+    end
+    return (need.units or 0) - held
 end
 
 --- How much of what HeldBy counts is mail: in the character's mailbox, or
@@ -476,7 +502,8 @@ function Queue:PickMaker(itemID, need, makers, keep)
                 kept = { characterKey = candidate.characterKey, recipeID = candidate.recipeID,
                     recipe = candidate.recipe, buyCheaper = true }
             elseif (not held or (need.crafters[candidate.characterKey] and not held.forThem))
-                and self:MakesFromHeld(itemID, candidate.recipe, candidate.characterKey, need.units) then
+                and self:MakesFromHeld(itemID, candidate.recipe, candidate.characterKey,
+                    self:StillShort(itemID, need, candidate.characterKey)) then
                 -- Its materials are in hand (MakesFromHeld): one who needs
                 -- the item first, so nothing has to be mailed.
                 held = { characterKey = candidate.characterKey, recipeID = candidate.recipeID,
@@ -906,6 +933,9 @@ function Queue:RebuildDependencies()
         end
     end
 
+    -- Nothing asked for: Buy instead's picks go with the queue.
+    if #manual == 0 and ns.db then ns.db.queueBoughtInstead = nil end
+
     -- What the last plan was making, by the item it makes. A player on
     -- Discord (2026-10-05): halfway through turning scraps into light
     -- leather, buying medium leather became cheaper than making it, so the
@@ -953,10 +983,13 @@ function Queue:RebuildDependencies()
                     -- `crafted` means the cost engine found making it
                     -- cheaper. One already being made stays (see above).
                     local units = reagent.quantity * entry.quantity
+                    -- Asked for what is still short, not the whole need:
+                    -- with 2 bars and 2 ore for a 4 bar craft, 2 bars were
+                    -- bought and the ore left in the bags (2026-12-06).
                     local fromHeld = not (reagent.crafted or planned[reagent.itemID])
                         and self:MakesFromHeld(reagent.itemID,
                             ns.Recipes:GetAny(ns.Cost:FindRecipeForItem(reagent.itemID) or 0),
-                            selfKey, units)
+                            selfKey, units - SpareOwned(reagent.itemID) - BoughtBeyondMail(reagent.itemID))
                     if (reagent.crafted or planned[reagent.itemID] or fromHeld)
                         and not kept[reagent.itemID] then
                         local need = needs[reagent.itemID]
@@ -1117,7 +1150,8 @@ function Queue:BuyInstead(entry)
         if sameItem(queue[index]) then table.remove(queue, index) end
     end
     -- Not made again from materials in hand (MakesFromHeld).
-    if output then boughtInstead[output] = true end
+    local bought = output and BoughtInstead(true)
+    if bought then bought[output] = true end
 
     self:RebuildDependencies()
     self:Notify()
@@ -1540,6 +1574,8 @@ function Queue:Clear()
     -- here, and Clear All emptied them too. Not sure who is playing,
     -- nothing is hidden and all of it goes.
     local queue = self:GetAll()
+    -- Clear All starts fresh: Buy instead's picks go too.
+    if ns.db then ns.db.queueBoughtInstead = nil end
     local kept, gone = false, {}
     for i = #queue, 1, -1 do
         if self:InReach(queue[i]) then
