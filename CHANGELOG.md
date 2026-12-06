@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.65.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Keep on Hand switch.** Keep on Hand: has an Off and On switch. Off hides the box on the profession window, stops the auto queue and stops the Sell list hold. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Set Keep on Hand: to Off.
+- **Fix.** Keep on Hand queues a craft only when you, or a character you can mail, know the recipe.
+- **Fix.** The arrow puts itself away about 3 seconds after you arrive when TomTom or Polestar shows the way.
+- **Fix.** With Polestar picked and then turned off, TomTom gets the place.
+- **Fix.** Buy instead on a sub-craft stays set after a `/reload`.
+- **Fix.** When ore is in your bags and some bars are held, the queue smelts what is still short.
+- **Fix.** Sell Marked and Disenchant Next leave out items on Butler's Always keep, Always bank and Always mail lists.
+- **Fix.** Goals set from the Gather tab show the item's icon in Farmer.
+
 ## 1.64.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.

@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.65.0
+
+- Keep on Hand has an Off and On switch. To turn it off: 1. Open Tradeskills. 2. Click Settings. 3. Open the Queue page. 4. Set Keep on Hand: to Off.
+
+Fixes and changes:
+- Keep on Hand queues a craft only when you, or a character you can mail, know the recipe.
+- The arrow puts itself away about 3 seconds after you arrive when TomTom or Polestar shows the way.
+- With Polestar picked and then turned off, TomTom gets the place.
+- Buy instead on a sub-craft stays set after a `/reload`.
+- When ore is in your bags and some bars are held, the queue smelts what is still short.
+- Sell Marked and Disenchant Next leave out items on Butler's Always keep, Always bank and Always mail lists.
+- Goals set from the Gather tab show the item's icon in Farmer.
+
 ## 1.64.0
 
 - Tradeskills can hand its arrow to Polestar. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open All Addons, then Every Arrow. 4. Pick Polestar in Arrow:. The row shows only when Polestar is installed.
