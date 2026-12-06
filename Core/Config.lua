@@ -376,6 +376,13 @@ local DEFAULTS = {
         -- ItemTooltip:AddWorthMoreLine. Never rename it.
         tooltipWorthMore = false,
 
+        -- "Use My Minimums:" under Worth More As (a Discord ask,
+        -- 2026-12-06): Worth More As, on the tooltip and the Sell list,
+        -- names only crafts that make the profession's Minimum Profit and
+        -- Minimum Margin. Off by default. See SisterKeeps:BetterCraft.
+        -- Never rename it.
+        tooltipWorthMoreMinimums = false,
+
         -- Off, Shift or Always for each tooltip line (asked 2026-10-18):
         -- true keeps that line for while Shift is held. Whether a line is on
         -- stays in its own setting above, and the sales lines' Shift is

@@ -73,6 +73,9 @@ end
 local function Find(lines)
     for _, line in ipairs(lines) do if line[1] == "Worth more as" then return line end end
 end
+local function FindExtra(lines)
+    for _, line in ipairs(lines) do if line[1] == "   Extra profit" then return line end end
+end
 
 --------------------------------------------------------------------------------
 -- Off until the player turns it on
@@ -89,11 +92,18 @@ check("off asks Butler nothing", #asked, 0)
 ns.settings.tooltipWorthMore = true
 local lines = Lines(PLAGUEBLOOM)
 local line = Find(lines)
-check("on: one line", #lines, 1)
+check("on: the craft and how much more", #lines, 2)
 check("names the craft and its worth", line and line[2], "Elixir of the Mongoose, <2254> each")
 check("not a Shift line", line.shift, nil)
 check("not a price line Value on Tooltips hides", line.value, nil)
 check("the block shows it as", ItemTooltip.BlockLabel(line[1]), "Worth More As:")
+-- How much more than selling it (a Discord ask, 2026-12-06): a herb
+-- lists for 1877c, brings 1783c after the cut, and is worth 2254c in the
+-- elixir: 471c more, 26%.
+local extra = FindExtra(lines)
+check("extra profit line, set in under it", extra and extra[2], "<471> each, 26% more")
+check("follows Worth More As", lines[2] == extra, true)
+check("the block shows it as", ItemTooltip.BlockLabel(extra[1]), "   Extra Profit:")
 check("weighed for any stack, so one answer serves all",
     asked[#asked].carried, ItemTooltip.WORTH_MORE_CARRIED)
 
@@ -115,6 +125,7 @@ shiftDown = true
 line = Find(Lines(PLAGUEBLOOM))
 check("Shift held: shown", line and line[2], "Elixir of the Mongoose, <2254> each")
 check("marked for the bottom with the other Shift lines", line.shift, true)
+check("its extra profit goes with it", FindExtra(Lines(PLAGUEBLOOM)).shift, true)
 shiftDown, onShift = false, false
 
 --------------------------------------------------------------------------------
@@ -175,6 +186,49 @@ check("no listing price: the market value stands in", line and line[2], "Viridia
 ns.Posting.GetPostPrice = function() error("boom") end
 check("a raising Sell list: the market value stands in", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
 ns.Posting = nil
+
+--------------------------------------------------------------------------------
+-- Use My Minimums (a Discord ask, 2026-12-06)
+--------------------------------------------------------------------------------
+
+-- Off by default: a small win still shows. The herb uses 1 a craft.
+ns.Butler.CraftFor = butlerCraftFor
+local minimums = { profit = 1000, margin = 10 }
+local askedFor
+ns.Profit.MinimumsFor = function(_, what) askedFor = what; return minimums.profit, minimums.margin end
+check("Use My Minimums off by default in the save",
+    config:find("tooltipWorthMoreMinimums = false,", 1, true) ~= nil, true)
+check("off: a 471c win under a 10s minimum still shows", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
+check("off: minimums are not asked", askedFor, nil)
+
+ns.settings.tooltipWorthMoreMinimums = true
+check("on: a craft under Minimum Profit is gone", #Lines(PLAGUEBLOOM), 0)
+check("asked for the craft's own profession", askedFor, 17571)
+minimums.profit = 400
+check("on: makes Minimum Profit and Margin: shown", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
+minimums.margin = 30
+check("on: under Minimum Margin (26%): gone", #Lines(PLAGUEBLOOM), 0)
+minimums.margin = 26
+check("on: right at Minimum Margin: shown", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
+-- Minimum Profit is for one craft: a recipe using 3 herbs makes 3 times the extra.
+ns.Butler.CraftFor = function()
+    return { recipeID = 17571, name = "Elixir of the Mongoose", itemID = MONGOOSE, perItem = 2254, per = 3 }
+end
+minimums.profit = 1400
+check("on: extra on one craft counts every herb it uses", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
+minimums.profit = 1500
+check("on: one craft's extra under Minimum Profit: gone", #Lines(PLAGUEBLOOM), 0)
+SisterKeeps.CraftFirst = function() return true end
+check("on: the Sell list holds nothing back for it either", SisterKeeps:CraftReason(PLAGUEBLOOM, 9, 1877), nil)
+minimums.profit = 0
+check("on: the Sell list holds it when it makes them",
+    SisterKeeps:CraftReason(PLAGUEBLOOM, 9, 1877), "Worth more as Elixir of the Mongoose: <2254> each")
+SisterKeeps.CraftFirst = craftFirstOn
+ns.Profit.MinimumsFor = function() error("boom") end
+check("on: raising minimums count as none", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
+ns.settings.tooltipWorthMoreMinimums = nil
+ns.Profit.MinimumsFor = nil
+ns.Butler.CraftFor = butlerCraftFor
 
 -- A Butler that raises changes nothing.
 ns.Butler.CraftFor = function() error("boom") end

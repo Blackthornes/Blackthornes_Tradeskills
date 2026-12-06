@@ -725,17 +725,26 @@ function ItemTooltip:AddWorthMoreLine(lines, itemID, value)
         local fine, listed = pcall(posting.GetPostPrice, posting, itemID, false)
         if fine and type(listed) == "number" and listed > 0 then value = listed end
     end
-    local ok, name, copper = pcall(keeps.BetterCraft, keeps, itemID, ItemTooltip.WORTH_MORE_CARRIED, value)
+    local ok, name, copper, extra, percent = pcall(keeps.BetterCraft, keeps, itemID, ItemTooltip.WORTH_MORE_CARRIED, value)
     if not ok or type(name) ~= "string" or type(copper) ~= "number" then return end
     if not ItemTooltip.Shows("worthmore") then
         lines.held = true
         return
     end
+    local shift = ItemTooltip.OnShift("worthmore") or nil
     lines[#lines + 1] = {
         L["Worth more as"],
         L.Format("%s, %s each", name, Util.FormatMoney(copper, { short = true })),
-        shift = ItemTooltip.OnShift("worthmore") or nil,
+        shift = shift,
     }
+    -- How much more than selling it (a Discord ask, 2026-12-06).
+    if type(extra) == "number" and extra > 0 and type(percent) == "number" then
+        lines[#lines + 1] = {
+            "   " .. L["Extra profit"],
+            L.Format("%s each, %d%% more", Util.FormatMoney(extra, { short = true }), percent),
+            shift = shift,
+        }
+    end
 end
 
 --- What a sealed writ has opened into, once the player has opened one
@@ -1555,6 +1564,7 @@ ItemTooltip.BLOCK_LABELS = {
     ["Average paid"] = "Average Paid:",
     ["Used in"] = "Used In:",
     ["Worth more as"] = "Worth More As:",
+    ["Extra profit"] = "Extra Profit:",
     ["For example"] = "For Example:",
     ["On your wishlist"] = "On Your Wishlist:",
     ["Writ inside worth about"] = "Writ Inside Worth:",

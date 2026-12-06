@@ -3630,6 +3630,12 @@ L["Worth More As:"] = "Дороже как:"
 L["%s, %s each"] = "%s, %s за штуку"
 L["Worth More As on Tooltips:"] = "«Дороже как» в подсказках:"
 L["On a material, shows a craft you know that is worth more than selling it."] = "На материале показывает предмет, который вы умеете делать и который стоит дороже продажи."
+-- Worth More As minimums (2026-12-06)
+L["Extra profit"] = "Прибыль сверху"
+L["Extra Profit:"] = "Прибыль сверху:"
+L["%s each, %d%% more"] = "%s за штуку, на %d%% больше"
+L["Use My Minimums:"] = "Мои минимумы:"
+L["Worth More As shows only crafts that make your Minimum Profit and Minimum Margin."] = "«Дороже как» показывает только предметы, которые дают твою минимальную прибыль и минимальный навар."
 -- Mute All Sounds (2026-11-12)
 L["Mute All Sounds:"] = "Выключить все звуки:"
 L["turn every Blackthornes sound off or back on (on/off)"] = "выключить или снова включить все звуки Blackthornes (on/off)"
