@@ -6128,3 +6128,35 @@ in all.
   name, `putAway`, `open`); the highest FILE_VERSION's functions run it.
 - Read against Polestar 0.4.3.1. Tested with a fake Polestar in
   `tools/test_polestar.lua` (the same file in all five).
+
+## Prices a scan missed (2026-12-06)
+
+A player's report: after the morning's scan a few crafts still showed a
+profit and sold at a loss, each with dozens of listings. The quick full
+scan was checked and reads every item. The page-by-page scan (when the
+quick one does not answer, or was used in the last 15 minutes) stops at
+`MAX_BROWSE_PAGES` (40), and items on later pages keep the price they had.
+The Profit tab gave no sign: AGE read only the made item's price and stayed
+grey for two days.
+
+- `Prices:MissedByScan(itemID)`: the item's price is older than the newest
+  scan (`Prices:GetLastScan`, a page-limit one counts) by more than
+  `Prices.SCAN_SLACK` (10 minutes). False for an item never priced, one a
+  whole scan saw sold out (stamped then), a hand price set to use, and one
+  whose price in use is someone else's newer one.
+- `Prices:OthersStandIn(itemID)`: true (and when) while TSM's price (Prefer
+  TSM Prices), the other account's or a guildmate's newer one is what
+  `Prices:GetValue` answers with. `Prices:GetAgeInUse(itemID)` is that
+  price's age (nil for TSM's).
+- `Profit:AgeMaterials(analysis, cost)`: `analysis.age` is now the oldest
+  price in the profit, the made item's or a bought material's (sub-crafts
+  read through), `stale` when any is, `scanMissed` when the newest scan
+  missed one. `Profit.AgeIsOld(analysis)` colors the row's AGE. No words
+  changed.
+- `Prices:GetCostFor` walks your own book only while your own scan is the
+  price in use. Before, with TSM's or a guildmate's newer price standing
+  in, one cost that price and two or more went up the older book.
+
+A browse row over 3 times under the usual price is still held for a search
+(`Prices.BrowseLow`), so a real drop that big on a page-by-page scan waits
+for it. Tested in `tools/test_scanmissed.lua`. Not seen in game.

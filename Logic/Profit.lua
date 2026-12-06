@@ -1678,6 +1678,7 @@ function Profit:Analyse(recipeID, characterKey, method)
     analysis.ageItemID = agedItem
     analysis.stale = ns.Prices:IsStale(agedItem)
     analysis.age = ns.Prices:GetAge(agedItem)
+    self:AgeMaterials(analysis, cost)
 
     analysis.craftableNow = self:GetCraftableCount(recipeID, crafter)
     analysis.priceable = true
@@ -1693,6 +1694,60 @@ function Profit:Analyse(recipeID, characterKey, method)
     analysis.recommended = ns.SkillUp and ns.SkillUp:IsWorthIt(analysis) or false
 
     return analysis
+end
+
+--------------------------------------------------------------------------------
+-- The age of every price in a profit (2026-12-06)
+--------------------------------------------------------------------------------
+--
+-- A player's report: after the morning's scan a few crafts still showed a
+-- profit and sold at a loss, each with dozens of listings. A page-by-page
+-- scan stops at the page limit, and what sits on later pages keeps its old
+-- price. AGE read the made item's price alone and stayed grey for two days,
+-- so nothing on the row said a price was yesterday's. Now `age` is the
+-- oldest price the profit is made from, the made item's or a bought
+-- material's, `stale` is set when any of them is, and `scanMissed` when the
+-- newest scan did not read one of them (Prices:MissedByScan). The row's AGE
+-- wears the warning color for either (AgeIsOld). No words changed.
+
+--- Fold the bought materials of `cost` (Cost:GetCraftCost's result) into
+--- the analysis's age, stale and scanMissed. A material a vendor sells, one
+--- owned and one priced by hand have no scan to grow old; one made from
+--- others is read through to what it is made from.
+function Profit:AgeMaterials(analysis, cost)
+    local prices = ns.Prices
+    if not (prices.GetAgeInUse and prices.MissedByScan) then return end
+
+    local missed = analysis.ageItemID and prices:MissedByScan(analysis.ageItemID) or false
+    local staleAfter = ns.Config:Get("staleAfterSeconds") or (48 * 3600)
+
+    local function Fold(result, depth)
+        if type(result) ~= "table" or depth > 6 then return end
+        for _, line in ipairs(result.reagents or {}) do
+            if line.source == "buy" then
+                -- The age of the price in use: a guildmate's newer one
+                -- counts as its own age, TSM's has none.
+                local age = prices:GetAgeInUse(line.itemID)
+                if age then
+                    if not analysis.age or age > analysis.age then analysis.age = age end
+                    if age > staleAfter then analysis.stale = true end
+                end
+                if prices:MissedByScan(line.itemID) then missed = true end
+            elseif line.source == "craft" and line.subCost then
+                Fold(line.subCost, depth + 1)
+            end
+        end
+    end
+    Fold(cost, 1)
+
+    analysis.scanMissed = missed or nil
+end
+
+--- True when a craft's AGE wants the warning color: a price in its profit
+--- is stale, or the newest scan did not read it.
+function Profit.AgeIsOld(analysis)
+    if type(analysis) ~= "table" then return false end
+    return (analysis.stale or analysis.scanMissed) and true or false
 end
 
 --------------------------------------------------------------------------------

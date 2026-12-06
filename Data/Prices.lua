@@ -899,6 +899,76 @@ function Prices:GetLastScan()
     if capped and (not full or capped > full) then return capped, true end
     return full, false
 end
+-- A price read this long before the newest scan finished still counts as
+-- that scan's: a search made while it ran, or just before it.
+Prices.SCAN_SLACK = 10 * 60
+
+--- When someone else's newer price stands in for your own scan of an item,
+--- as Prices:GetValue picks it: true and nil for TSM's (Prefer TSM Prices,
+--- which has no time), else true and the time your other account or a
+--- guildmate saw it. false when your own scan is the price in use. Not
+--- counted as a price used.
+function Prices:OthersStandIn(itemID)
+    if self:GivesWayToTSM(itemID) then return true, nil end
+
+    local record = itemID and self:GetTable()[itemID]
+    local seen = type(record) == "table" and tonumber(record.seen) or 0
+
+    local link = ns.AccountLink
+    if link and link.PriceFor then
+        local shared, sharedAt = link:PriceFor(itemID, "lowest")
+        sharedAt = tonumber(sharedAt) or 0
+        if shared and (type(record) ~= "table" or sharedAt > seen) then return true, sharedAt end
+    end
+
+    local guild = ns.GuildPrices
+    if guild and guild.IsOn and guild:IsOn() then
+        local shared, sharedAt = guild:GetValue(itemID, "lowest", nil, type(record) == "table" and seen or nil)
+        if shared then return true, tonumber(sharedAt) end
+    end
+
+    return false
+end
+
+--- How old the price in use for an item is, in seconds: your own scan's
+--- age, or the age of the newer price standing in for it (OthersStandIn).
+--- nil when it was never priced, or TSM's price is the one in use.
+function Prices:GetAgeInUse(itemID)
+    local others, at = self:OthersStandIn(itemID)
+    if others then return at and math.max(0, time() - at) or nil end
+    return self:GetAge(itemID)
+end
+
+--- True when the newest scan did not read this item, so its price is an
+--- older scan's.
+--
+-- A player's report (2026-12-06): crafts showed a profit after the
+-- morning's scan and sold at a loss, each with dozens of listings. A
+-- page-by-page scan stops at the page limit, and an item on a later page
+-- keeps the price it had. The Profit tab marks such a price (Profit:Analyse,
+-- `scanMissed`).
+--
+-- False for an item never priced, one a scan saw sold out (it is stamped
+-- then), a price set by hand to use, and one TSM, the other account or a
+-- guildmate has priced since: that price is the one in use.
+function Prices:MissedByScan(itemID)
+    local last = self:GetLastScan()
+    local record = itemID and self:GetTable()[itemID]
+    local seen = type(record) == "table" and tonumber(record.seen) or nil
+    if not last or not seen then return false end
+
+    local fresh = last - Prices.SCAN_SLACK
+    if seen >= fresh then return false end
+
+    local mine, mode = self:GetMine(itemID)
+    if mine and mode == "use" then return false end
+
+    local others, at = self:OthersStandIn(itemID)
+    if others and (at == nil or at >= fresh) then return false end
+
+    return true
+end
+
 function Prices:SetLastFullScan(at)
 
     local db = ns.db
@@ -1845,7 +1915,12 @@ function Prices:GetCostFor(itemID, count, skip, record)
     local ladder = type(record) == "table" and record.ladder
     local stale = type(record) ~= "table" or not record.seen
         or time() - record.seen > (ns.Config:Get("staleAfterSeconds") or (48 * 3600))
-    if ValidLadder(ladder) and not stale then
+    -- Your own book is walked only while your own scan is the price in
+    -- use. With TSM's price (Prefer TSM Prices), your other account's or a
+    -- guildmate's newer one standing in, one cost that price and two or
+    -- more went up the older book, so a craft's materials stayed at the old
+    -- scan's cost (found 2026-12-06). Now every one costs the price in use.
+    if ValidLadder(ladder) and not stale and not (current and self:OthersStandIn(itemID)) then
         return Walk(ladder, count, skip, mode == "floor" and mine or nil)
     end
 

@@ -745,7 +745,10 @@ local function UpdateRow(row, analysis)
     else
         local age = Util.FormatAge(analysis.age)
         SetFitted(cells.age, age, age == L["just now"] and L["now"] or nil)
-        cells.age:SetTextColor(Theme.Unpack(analysis.stale and "warn" or "dim"))
+        -- Orange when a price in the sum is stale, or the newest scan did
+        -- not read it (Profit.AgeIsOld).
+        local old = ns.Profit.AgeIsOld and ns.Profit.AgeIsOld(analysis) or analysis.stale
+        cells.age:SetTextColor(Theme.Unpack(old and "warn" or "dim"))
     end
 end
 
