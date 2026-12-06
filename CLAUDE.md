@@ -153,6 +153,31 @@ lines. Keep it that way, and never pipe a tool's whole output into a session.
 - `Data/ForeverVendorSpots.lua` has lines near 6000 characters: grep it with
   `-o` or `cut -c1-200`, never plain.
 
+## Rules every job follows
+
+These hold for every job in every addon, so a brief need not repeat them
+(the owner, 2026-12-06). Keep this section the same in all five files.
+
+- **These repos are public.** Code, notes, commits and PR titles, bodies
+  and comments never name the owner, a player or a data site. Write "the
+  owner". A PR has no "Requested by" line. The only other addons named are
+  TomTom, TradeSkillMaster and Auctionator.
+- **A bug fix ships with a test that fails without the fix,** and the test
+  stays as a guard (the owner, 2026-11-27).
+- **Fix and build PRs merge once the work is done and every check passes**
+  (the owner, 2026-12-01). A PR titled "Changelog for X.Y.Z" is a release:
+  never open or merge one before the owner's word.
+- **A new screen starts as a mockup,** drawn over a real game screenshot at
+  real size, and is built on the owner's yes. New player words need his
+  yes too.
+- **UI work starts with the `blackthornes-house-look` skill.**
+- **All six languages change together:** English, Deutsch, Français,
+  Español, Русский and 简体中文.
+- **Big features start switched off.** Never change a player's settings,
+  overwrite saved data, rename a saved variable or delete an item.
+- **Commit and push each step,** so a new session can pick up from the
+  branch.
+
 ## Big files (read these in pieces)
 
 Reading a huge file whole runs the session out of room. Sizes are
