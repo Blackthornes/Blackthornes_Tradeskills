@@ -388,3 +388,7 @@ Check: The window belongs to the copy of OneSettings.lua that draws it
 Why: Picking a longer list under Your Lists grew the page but not the
   scroll when Butler drew the window, so the last rows could not be
   reached (Discord, 2026-12-05). Tests had only one copy loaded.
+
+## One price and many of it (Tradeskills)
+Check: When Prices:GetValue changes whose price wins, the cost of many (Prices:GetCostFor) and the age shown beside it follow the same pick. Test a craft that needs two or more of the material.
+Why: With TSM's or a guildmate's newer price in use, one cost that price and two or more went up your own older book (2026-12-06).
