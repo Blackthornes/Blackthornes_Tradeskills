@@ -3628,6 +3628,12 @@ L["Worth More As:"] = "Mehr wert als:"
 L["%s, %s each"] = "%s, %s pro Stück"
 L["Worth More As on Tooltips:"] = "„Mehr wert als“ in Tooltips:"
 L["On a material, shows a craft you know that is worth more than selling it."] = "Zeigt bei einem Material ein Rezept, das du kennst und das mehr bringt als der Verkauf."
+-- Worth More As minimums (2026-12-06)
+L["Extra profit"] = "Mehrgewinn"
+L["Extra Profit:"] = "Mehrgewinn:"
+L["%s each, %d%% more"] = "%s pro Stück, %d%% mehr"
+L["Use My Minimums:"] = "Meine Mindestwerte nutzen:"
+L["Worth More As shows only crafts that make your Minimum Profit and Minimum Margin."] = "„Mehr wert als“ zeigt nur Rezepte, die deinen Mindestgewinn und deine Mindestmarge schaffen."
 -- Mute All Sounds (2026-11-12)
 L["Mute All Sounds:"] = "Alle Sounds stumm:"
 L["turn every Blackthornes sound off or back on (on/off)"] = "alle Blackthornes-Sounds aus- oder wieder einschalten (on/off)"

@@ -3626,6 +3626,12 @@ L["Worth More As:"] = "做成更值钱："
 L["%s, %s each"] = "%s，每个%s"
 L["Worth More As on Tooltips:"] = "鼠标提示里的“做成更值钱”："
 L["On a material, shows a craft you know that is worth more than selling it."] = "在材料上显示一个你会做、比直接卖更值钱的物品。"
+-- Worth More As minimums (2026-12-06)
+L["Extra profit"] = "多赚"
+L["Extra Profit:"] = "多赚："
+L["%s each, %d%% more"] = "每个多%s，多%d%%"
+L["Use My Minimums:"] = "使用我的最低值："
+L["Worth More As shows only crafts that make your Minimum Profit and Minimum Margin."] = "“做成更值钱”只显示达到你的最低利润和最低利润率的物品。"
 -- Mute All Sounds (2026-11-12)
 L["Mute All Sounds:"] = "全部静音："
 L["turn every Blackthornes sound off or back on (on/off)"] = "关闭或重新打开所有 Blackthornes 音效（on/off）"

@@ -308,6 +308,19 @@ UI.OneSettingsParts = {
                     kit:Sync()
                 end)
         end
+        -- Under Worth More As, set in a little (a Discord ask, 2026-12-06).
+        local minimums = kit:Switch(L["Use My Minimums:"],
+            L["Worth More As shows only crafts that make your Minimum Profit and Minimum Margin."],
+            function() return ns.Config:Get("tooltipWorthMoreMinimums") == true end,
+            function(on)
+                ns.Config:Set("tooltipWorthMoreMinimums", on)
+                if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
+                if ns.PostPanel and ns.PostPanel.Refresh then pcall(ns.PostPanel.Refresh, ns.PostPanel) end
+            end)
+        if minimums and minimums.label then
+            minimums.label:ClearAllPoints()
+            minimums.label:SetPoint("LEFT", 32, 0)
+        end
 
         kit:Section(L["Profession Window"])
         kit:Switch(L["Value:"], L["Beside each recipe's name."],

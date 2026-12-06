@@ -368,7 +368,7 @@ end
 local tips = Labels("tooltips")
 for _, label in ipairs({ "All Lines:", "Value:", "Sales Details:", "Price Trend:", "Recipe Value:", "Enchant Costs:",
         "Disenchant Results:", "Crate Costs:", "Bought For:", "Used In Recipes:", "Worth More As:",
-        "Craft Cost and Profit:", "Enchant Window:" }) do
+        "Use My Minimums:", "Craft Cost and Profit:", "Enchant Window:" }) do
     check("Tooltips has " .. label, Has(tips, label), table.concat(tips, ","))
 end
 local sounds = Labels("sounds")

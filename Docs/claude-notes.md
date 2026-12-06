@@ -5784,6 +5784,16 @@ As on Tooltips:"), TooltipShift key `worthmore`; saved as
 rename. Weighed with a fixed 1000 carried so Butler's kept answer serves
 every stack. Tested in `tools/test_worthmoretooltip.lua`.
 
+Use My Minimums and Extra Profit (2026-12-06, a Discord ask, mockup
+approved): `BetterCraft` also returns the extra over selling one (copper)
+and that as a percent of what one brings after the cut. The tooltip shows
+it indented under Worth More As ("Extra Profit:", same Shift choice).
+"Use My Minimums:" (switch under Worth More As on the Tooltips page,
+`tooltipWorthMoreMinimums`, default false, never rename) makes
+`BetterCraft` answer nil for a craft whose extra on one craft (extra times
+`per`) misses Minimum Profit, or whose percent misses Minimum Margin, from
+`Profit:MinimumsFor(recipeID)`. So it covers the tooltip and the Sell list.
+
 ## Pick a craft on the Queue tab (2026-12-04)
 
 A player asked to see one queued craft's materials. A left-click on a

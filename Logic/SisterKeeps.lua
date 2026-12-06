@@ -350,7 +350,7 @@ function SisterKeeps:Hold(itemID, held, count, price)
 
     local link = held and held.link
     local key = itemID .. ":" .. count .. ":" .. tostring(price or "") .. ":" .. tostring(self:IsOn())
-        .. ":" .. tostring(self:CraftFirst())
+        .. ":" .. tostring(self:CraftFirst()) .. ":" .. tostring(self:UseMinimums())
     if type(link) == "string" then
         local ok, itemString = pcall(function()
             local found = string.match(link, "item[%-?%d:]+")
@@ -369,11 +369,37 @@ function SisterKeeps:Hold(itemID, held, count, price)
     return answer[1], answer[2], answer[3]
 end
 
+--- Whether "Use My Minimums:" is on: Worth More As names only crafts
+--- that make the profession's Minimum Profit and Minimum Margin.
+function SisterKeeps:UseMinimums()
+    return ns.Config and ns.Config:Get("tooltipWorthMoreMinimums") == true or false
+end
+
+--- Whether a craft's extra over selling makes its profession's minimums:
+--- the extra on one craft (`extra` on each of the `per` items it uses)
+--- against Minimum Profit, and the extra over what the items sell for
+--- against Minimum Margin. Profit:MinimumsFor gives the numbers.
+function SisterKeeps.MakesMinimums(craft, extra, net)
+    local profit, margin = 0, 0
+    local P = ns.Profit
+    if P and P.MinimumsFor then
+        local ok, p, m = pcall(P.MinimumsFor, P, craft.recipeID or craft.itemID)
+        if ok then profit, margin = tonumber(p) or 0, tonumber(m) or 0 end
+    end
+    local per = tonumber(craft.per) or 1
+    if extra * per < profit then return false end
+    if net > 0 and extra / net * 100 < margin then return false end
+    return true
+end
+
 --- The craft that beats selling, or nil: a recipe the character playing
 --- knows (Butler:CraftFor, the check Butler's Craft group uses) makes one
 --- of it worth more than one listed at `price` brings after the cut.
---- Returns the craft's name and what one of the item is worth in it, in
---- copper. The Sell list and the item tooltip both ask this.
+--- Returns the craft's name, what one of the item is worth in it, how much
+--- more that is than selling one (copper), and that extra as a percent of
+--- what one brings sold. While "Use My Minimums:" is on, a craft that
+--- misses the minimums is no answer. The Sell list and the item tooltip
+--- both ask this.
 function SisterKeeps:BetterCraft(itemID, count, price)
     price = tonumber(price)
     local butler = ns.Butler
@@ -388,10 +414,13 @@ function SisterKeeps:BetterCraft(itemID, count, price)
         if fine and type(value) == "number" then net = value end
     end
     if perItem <= net then return nil end
+    local extra = perItem - net
+    if self:UseMinimums() and not SisterKeeps.MakesMinimums(craft, extra, net) then return nil end
     local name = craft.itemID and ns.Util and ns.Util.GetItemName
         and ns.Util.GetItemName(craft.itemID, craft.name) or craft.name
     if type(name) ~= "string" or name == "" then return nil end
-    return name, math.floor(perItem + 0.5)
+    local percent = net > 0 and math.floor(extra / net * 100 + 0.5) or nil
+    return name, math.floor(perItem + 0.5), math.floor(extra + 0.5), percent
 end
 
 --- Why to craft it first, or nil: BetterCraft found one. Only while
