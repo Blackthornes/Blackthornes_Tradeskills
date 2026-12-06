@@ -262,6 +262,12 @@ inside a pcall, read only, with no TOC dependency:
 _G.BlackthornesTS.Butler:Advise(item)   -- item ID or the bag copy's link; a table, or nil; never raises
 ```
 
+Butler keeps each answer until told something moved, so Tradeskills calls
+`_G.BlackthornesButler.Verdicts:Changed()` (in a pcall) when the craft
+queue changes (`Queue:Notify` through `Queue:TellButlerSoon`, once per
+burst, since 2026-12-06; tested in `tools/test_queuetellsbutler.lua`),
+when the alts' roads move and when a craft is ignored.
+
 A link (2026-10-15; `Butler.TAKES_LINK` says it can) prices a random suffix ("of the Monkey") as that
 suffix sells: `auction` and `auctionNow` read `Prices:GetLinkValue`, which
 answers the suffix's own price when one is recent, else the item's.

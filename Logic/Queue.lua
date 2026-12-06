@@ -1668,6 +1668,34 @@ function Queue:Notify()
     if ns.AccountLink and ns.AccountLink.ListsChanged then
         pcall(ns.AccountLink.ListsChanged, ns.AccountLink)
     end
+    self:TellButlerSoon()
+end
+
+-- Butler keeps each item's answer until it is told something moved, so an
+-- open Butler bag window kept a queued craft's materials under Auction
+-- until a bag change (Discord, 2026-12-06). Once per burst of changes.
+Queue.BUTLER_AFTER = 0.2
+
+local function TellButler()
+    Queue.butlerPending = nil
+    local butler = rawget(_G, "BlackthornesButler")
+    local verdicts = type(butler) == "table" and rawget(butler, "Verdicts")
+    if type(verdicts) == "table" and type(verdicts.Changed) == "function" then
+        pcall(verdicts.Changed, verdicts)
+    end
+end
+
+--- Tell Butler the queue moved (`Verdicts:Changed()`, in a pcall), once
+--- for a burst of changes.
+function Queue:TellButlerSoon()
+    if Queue.butlerPending then return end
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        Queue.butlerPending = true
+        timer.After(Queue.BUTLER_AFTER, TellButler)
+    else
+        TellButler()
+    end
 end
 
 --------------------------------------------------------------------------------
