@@ -113,6 +113,17 @@ Box:Refresh()
 events.TRADE_SKILL_CLOSE()
 check("closing the window hides it", not Box.frame.shown)
 
+-- The Settings switch: off hides the box.
+local on = true
+ns.KeepOnHand.Enabled = function() return on end
+pick = 100
+events.TRADE_SKILL_SHOW()
+settle()
+check("on: shown", Box.frame.shown)
+on = false
+Box:Refresh()
+check("switched off: hidden", not Box.frame.shown)
+
 for key, value in pairs(saved) do _G[key] = value end
 CreateFrame, C_Timer, ProfessionsFrame, TradeSkillFrame, hooksecurefunc =
     saved.CreateFrame, saved.C_Timer, saved.ProfessionsFrame, saved.TradeSkillFrame, saved.hooksecurefunc

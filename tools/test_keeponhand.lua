@@ -225,6 +225,16 @@ ns.db.characters["Player-1-0000BBBB"].recipes = { [100] = recipes[100] }
 check("a crafter in reach: queued", Keep:Check(nil) == 3 and quantity(100) == 3)
 ns.Recipes.GetAll = function() return recipes end
 
+-- The Settings switch (2026-12-06): off queues nothing and holds nothing.
+check("on unless set", Keep:Enabled() == true)
+settings.keepOnHandOn = false
+check("switched off", Keep:Enabled() == false)
+Queue:Clear()
+check("off: Check queues nothing", Keep:Check(nil) == 0 and #ns.db.queue == 0)
+check("off: Sell list holds nothing", Keep:HoldHere(1000, 5) == 0)
+settings.keepOnHandOn = true
+check("on again: queues again", Keep:Check(nil) > 0)
+
 for _, key in ipairs({ "GetTime", "C_Timer", "UnitGUID", "UnitCastingInfo", "GetItemInfo", "C_Item" }) do
     _G[key] = saved[key]
 end

@@ -659,6 +659,11 @@ function OnePage.queue(kit)
 
     -- Apart from Keep in Stock above: this one keeps copies for your own use.
     kit:Section(L["Keep on Hand"])
+    kit:Switch(L["Keep on Hand:"], nil, OnKey("keepOnHandOn"), Writes("keepOnHandOn", function()
+        if ns.KeepOnHandBox and ns.KeepOnHandBox.Refresh then ns.KeepOnHandBox:Refresh() end
+        if ns.KeepOnHand and ns.KeepOnHand.Enabled and ns.KeepOnHand:Enabled() then ns.KeepOnHand:Soon() end
+        if ns.Queue and ns.Queue.Notify then ns.Queue:Notify() end
+    end))
     local keepOnHand = KeepOnHandList(kit)
 
     kit:Section(L["Sub-Crafts and Alts"])

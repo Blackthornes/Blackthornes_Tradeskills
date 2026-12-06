@@ -119,6 +119,7 @@ end
 --- Show, hide or fill for how things stand.
 function KeepOnHandBox:Refresh()
     local spot = self.open and KeepOnHandBox.FindSpot() or nil
+    if spot and ns.KeepOnHand and ns.KeepOnHand.Enabled and not ns.KeepOnHand:Enabled() then spot = nil end
     local itemID = spot and KeepOnHandBox.PickedItem() or nil
     if not itemID then
         if self.frame then self.frame:Hide() end
