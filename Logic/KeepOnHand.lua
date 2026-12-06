@@ -160,15 +160,59 @@ local function ItemLink(itemID, recipe)
     return "[" .. tostring(name or (recipe and recipe.name) or itemID) .. "]"
 end
 
+--- The recipe to queue for an item: one the character playing knows, else
+--- one known by a character it can mail (Characters:InReach). A craft
+--- already queued for the item comes first when one of them knows it.
+---
+--- The numbers are account wide. A character whose only crafter was on
+--- the other side or another realm queued crafts that could never reach
+--- it, and again each time the crafter made them (2026-12-06). With no
+--- maker in reach nothing is queued.
+--- @return recipeID, recipe; or nil
+function KeepOnHand:MakerInReach(itemID)
+    local recipes = ns.Recipes
+    if not (recipes and itemID) then return nil end
+    local known, first = {}, nil
+    local function Take(recipeID, recipe)
+        if type(recipe) == "table" and recipe.outputItemID == itemID and recipeID and not known[recipeID] then
+            known[recipeID] = recipe
+            if not first or tostring(recipeID) < tostring(first) then first = recipeID end
+        end
+    end
+    for recipeID, recipe in pairs(recipes:GetAll() or {}) do Take(recipeID, recipe) end
+    if not first then
+        local characters = ns.Characters
+        local records = ns.db and type(ns.db.characters) == "table" and ns.db.characters or {}
+        for key, record in pairs(records) do
+            local reach = false
+            if characters and characters.InReach then
+                local ok, can = pcall(characters.InReach, characters, key)
+                reach = ok and can == true
+            end
+            if reach and type(record) == "table" and type(record.recipes) == "table" then
+                for recipeID, recipe in pairs(record.recipes) do
+                    Take(type(recipe) == "table" and recipe.recipeID or recipeID, recipe)
+                end
+            end
+        end
+    end
+    if not first then return nil end
+    if ns.Queue then
+        for _, entry in ipairs(ns.Queue:GetAll()) do
+            if not entry.isDependency and known[entry.recipeID] then return entry.recipeID, known[entry.recipeID] end
+        end
+    end
+    return first, known[first]
+end
+
 --- Queue the shortfall of one item. Returns how many items it queued.
 function KeepOnHand:Top(itemID)
     local keep = self:Get(itemID)
     if not keep or not ns.Queue then return 0 end
     local short = self:Short(itemID)
     if short <= 0 then return 0 end
-    local recipeID, recipe = ns.Queue:RecipeFor(itemID)
+    local recipeID, recipe = self:MakerInReach(itemID)
     if not recipeID then return 0 end
-    recipe = recipe or ns.Recipes:GetAny(recipeID)
     local crafts = math.ceil(short / PerCraft(recipe))
     if not ns.Queue:Add(recipeID, crafts, { keepOnHand = true }) then return 0 end
     local made = crafts * PerCraft(recipe)

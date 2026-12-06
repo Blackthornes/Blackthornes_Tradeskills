@@ -170,6 +170,27 @@ check("a pick not offered is ignored", ns.db.arrowBy == "ours")
 TomTom:SetOn(true)
 check("the TomTom slash command moves the pick too", ns.db.arrowBy == "tomtom")
 
+-- Polestar picked, then turned off or taken out: the old rule again, so
+-- TomTom really gets the place the Arrow pick says it has.
+do
+    local added = 0
+    _G.TomTom = { AddWaypoint = function() added = added + 1 return {} end, RemoveWaypoint = function() end }
+    TomTom:Clear()
+    ns.db.arrowBy, ns.db.useTomTom = "polestar", true
+    check("Polestar picked and there: TomTom is not used", Link.ArrowBy() == "polestar" and not TomTom.IsOn())
+    _G.Polestar = nil
+    check("Polestar gone: the pick reads TomTom", Link.ArrowBy() == "tomtom")
+    check("and TomTom is used", TomTom.IsOn())
+    check("so TomTom takes the place", Link:Take(State(0.55, 0.5)) == true and added == 1)
+    check("the pick itself is kept", ns.db.arrowBy == "polestar")
+    ns.db.useTomTom = false
+    TomTom:Clear()
+    check("Use TomTom unticked: our pill", Link.ArrowBy() == "ours" and not TomTom.IsOn()
+        and Link:Take(State(0.55, 0.5)) == false)
+    TomTom:Clear()
+    _G.Polestar = Polestar
+end
+
 _G.TomTom, _G.Polestar, _G.BlackthornesPolestar = nil, nil, nil
 
 if failures > 0 then error(string.format("%d Polestar check(s) failed", failures)) end

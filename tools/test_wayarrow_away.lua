@@ -169,6 +169,51 @@ ArrowUI:Draw()
 check("then puts itself away", not Arrow.IsOn() and Count() == 0 and not shown)
 check("and takes its map marker off", ns.SpotMarker.current == nil)
 
+-- 8. TomTom shows the way, so the pill is hidden and woken once a second
+-- (ArrowUI:OnEnable's driver), not twice. The count started over at every
+-- wake and the arrow never put itself away (2026-12-06).
+TomTom:Clear()
+points = {}
+Place(8)
+state.mode = "arrived"
+ArrowUI:Claim()
+ArrowUI:Draw(true)
+for _ = 1, 2 do
+    clock = clock + 1.02
+    ArrowUI:Refresh()
+end
+check("woken once a second, it stays a moment", Arrow.IsOn() and Count() == 1)
+for _ = 1, 3 do
+    clock = clock + 1.02
+    ArrowUI:Refresh()
+end
+check("woken once a second, it still puts itself away", not Arrow.IsOn() and Count() == 0)
+-- Not drawn for a long while (inside a dungeon, say): the moment starts again.
+Place(8)
+state.mode = "arrived"
+ArrowUI:Claim()
+ArrowUI:Draw(true)
+clock = clock + 60
+ArrowUI:Refresh()
+check("after a long gap the moment starts again", Arrow.IsOn())
+Arrow:Clear()
+
+-- 9. Polestar picked, then Polestar turned off: Settings reads TomTom (the
+-- old rule), so TomTom must get the waypoint, not our pill (2026-12-06).
+TomTom:Clear()
+points = {}
+ns.db.arrowBy = "polestar"
+check("Polestar gone: the pick reads TomTom", ns.Polestar.ArrowBy() == "tomtom")
+check("and TomTom is on", TomTom.IsOn() == true)
+Place(300)
+ArrowUI:Claim()
+ArrowUI:Draw(true)
+check("and TomTom gets the waypoint", Count() == 1 and not shown)
+ns.db.useTomTom = false
+check("Use TomTom off: ours", ns.Polestar.ArrowBy() == "ours" and TomTom.IsOn() == false)
+ns.db.useTomTom, ns.db.arrowBy = nil, nil
+Arrow:Clear()
+
 _G.TomTom = nil
 if failures > 0 then error(string.format("%d arrow away check(s) failed", failures)) end
 print("  all arrow away checks passed")

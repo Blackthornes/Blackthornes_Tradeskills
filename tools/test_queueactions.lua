@@ -309,6 +309,37 @@ do
     C_Container.UseContainerItem = nil
 end
 
+-- Butler's Always keep, bank or mail (to another character) list: never
+-- offered, to sell or to disenchant (Discord, 2026-12-06: a Philosopher's
+-- Stone marked Always Keep was still offered by Sell Marked).
+for slot in pairs(bags) do bags[slot] = nil end
+bags[5] = { id = 2003, count = 2 }
+QA:NoteMade({ recipeID = 3, quantity = 2 }, 2003, 2)
+local offered = (QA:Next("vendor"))
+check("something marked is offered to sell", offered == 2003)
+local butlerSays = { [offered] = "keep" }
+local savedButler = rawget(_G, "BlackthornesButler")
+_G.BlackthornesButler = { Verdicts = {
+    Choice = function(_, id) return butlerSays[id], "Alt Name" end,
+    IsMe = function(_, name) return name == "Me" end,
+} }
+check("on Butler's Always keep list: not offered", (QA:Next("vendor")) ~= offered)
+local listed = false
+for _, item in ipairs((QA:List("vendor"))) do listed = listed or item.itemID == offered end
+check("and not on the button's list", not listed)
+butlerSays[offered] = "bank"
+check("on Butler's Always bank list: not offered", (QA:Next("vendor")) ~= offered)
+butlerSays[offered] = "mail"
+check("on Butler's Always mail list: not offered", (QA:Next("vendor")) ~= offered)
+_G.BlackthornesButler.Verdicts.Choice = function(_, id) return butlerSays[id], "Me" end
+check("mailed to the one playing: offered", (QA:Next("vendor")) == offered)
+butlerSays[offered] = "sell"
+check("on Butler's Always sell list: offered", (QA:Next("vendor")) == offered)
+_G.BlackthornesButler.Verdicts.Choice = function() error("boom") end
+check("Butler raising: offered as before", (QA:Next("vendor")) == offered)
+_G.BlackthornesButler = savedButler
+check("no Butler: offered as before", (QA:Next("vendor")) == offered)
+
 ns.settings.sellMarkedButton = false
 SellMarked:Update()
 check("Settings can hide it", not button:IsShown())

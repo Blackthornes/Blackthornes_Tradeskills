@@ -12,6 +12,7 @@
 --   6. Queued rows show Keep, and the Sell list holds back what the keep
 --      still needs from this character's bags, and no more.
 --   7. The chat line follows "Crafts in Chat:".
+--   8. Nothing is queued when no character in reach can make the item.
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -198,6 +199,31 @@ check("alts hold enough: nothing held", (Keep:HoldHere(1000, 4)) == 0)
 ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
 check("never holds more than it would list", (Keep:HoldHere(1000, 2)) == 2)
 check("no number: nothing held", (Keep:HoldHere(2000, 4)) == 0)
+
+-- 8. Only a maker in reach (2026-12-06). The one playing knows no recipe
+-- for it. A crafter on the other side, or on another realm, queues nothing;
+-- one on this realm and side does.
+ns.db.queue = {}
+bags[1000] = 0
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
+ns.Recipes.GetAll = function() return {} end
+ns.Recipes.GetAccountWideOutputs = function()
+    local all = {}
+    for _, record in pairs(ns.db.characters) do
+        for _, recipe in pairs(record.recipes or {}) do all[#all + 1] = recipe end
+    end
+    return all
+end
+ns.db.characters["Player-1-0000CCCC"].recipes = { [100] = recipes[100] }
+ns.db.characters["Player-2-0000DDDD"].recipes = { [100] = recipes[100] }
+lines = #printed
+Keep:Set(1000, 3)
+settle()
+check("crafter on the other side or realm: nothing queued", #ns.db.queue == 0 and Keep:Check(nil) == 0)
+check("and no chat line", #printed == lines)
+ns.db.characters["Player-1-0000BBBB"].recipes = { [100] = recipes[100] }
+check("a crafter in reach: queued", Keep:Check(nil) == 3 and quantity(100) == 3)
+ns.Recipes.GetAll = function() return recipes end
 
 for _, key in ipairs({ "GetTime", "C_Timer", "UnitGUID", "UnitCastingInfo", "GetItemInfo", "C_Item" }) do
     _G[key] = saved[key]

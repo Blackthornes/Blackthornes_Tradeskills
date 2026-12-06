@@ -122,9 +122,30 @@ for _, mode in ipairs({ "one character", "shared with alts" }) do
     check("and it does not come back", entryFor(2657) == nil)
     check("4 bars to buy", row(BAR) and row(BAR).shortfall == 4)
 
-    -- Loaded again, so Buy instead is forgotten for the next mode.
+    -- After a /reload (the code loaded again, the same save) it stays off
+    -- (2026-12-06: the smelt came back).
     assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
     Queue = ns.Queue
+    Queue:HoldingsChanged({ [ORE] = true })
+    Queue:RebuildDependencies()
+    check("after a /reload it still does not come back", entryFor(2657) == nil)
+    -- A new queue starts fresh.
+    Queue:Clear()
+    Queue:Add(12260, 1)
+    check("a new queue smelts from the bags again", entryFor(2657) ~= nil)
+
+    -- Some bars held already: the ore covers what is still short
+    -- (2026-12-06: 2 bars were bought and the ore left in the bags).
+    print(("\n2 bars and 2 ore, %s"):format(mode))
+    bags = { [ORE] = 2, [BAR] = 2 }
+    choice = {}
+    ns.db = { queue = {}, characters = { [ME] = { name = "Me", realm = "Forever", recipes = recipes,
+        inventory = bags } } }
+    Cost:InvalidateIndex()
+    Queue:Add(12260, 1)
+    smelt = entryFor(2657)
+    check("the 2 bars still short are smelted", smelt ~= nil and smelt.quantity == 2)
+    check("no bars to buy", row(BAR) == nil or row(BAR).shortfall == 0)
 end
 
 print(("\n%d checks passed"):format(checks))

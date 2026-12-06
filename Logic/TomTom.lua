@@ -41,7 +41,12 @@ end
 function TomTomLink.IsOn()
     if ns.db == nil then return false end
     -- Picked under "Arrow:" (Logic/Polestar.lua); unset keeps this switch.
-    if ns.db.arrowBy ~= nil then return ns.db.arrowBy == "tomtom" end
+    -- Polestar picked but not installed now: the old rule, as "Arrow:" in
+    -- Settings reads it (Polestar.ArrowBy). It said TomTom while nothing
+    -- went to TomTom (2026-12-06).
+    local by = ns.db.arrowBy
+    if by == "polestar" and ns.Polestar and ns.Polestar.Installed and not ns.Polestar.Installed() then by = nil end
+    if by ~= nil then return by == "tomtom" end
     return ns.db.useTomTom ~= false
 end
 

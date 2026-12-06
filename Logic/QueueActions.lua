@@ -261,7 +261,29 @@ local function SlotInfo(bag, slot)
     return count, info.isLocked == true
 end
 
+--- Is the item on one of Butler's own lists that keep it: Always keep,
+--- Always bank, or Always mail to another character? Read only, in a
+--- pcall, and false without Butler. A player marked a Philosopher's Stone
+--- Always Keep in Butler and Sell Marked still offered the one the queue
+--- made (Discord, 2026-12-06).
+function QueueActions:ButlerKeeps(itemID)
+    local butler = rawget(_G, "BlackthornesButler")
+    local verdicts = type(butler) == "table" and butler.Verdicts
+    if type(verdicts) ~= "table" or type(verdicts.Choice) ~= "function" then return false end
+    local ok, choice, mailTo = pcall(verdicts.Choice, verdicts, itemID)
+    if not ok then return false end
+    if choice == "keep" or choice == "bank" then return true end
+    if choice == "mail" then
+        -- Mailed to the one playing, it has arrived (SisterKeeps).
+        local fine, me = false, nil
+        if type(verdicts.IsMe) == "function" then fine, me = pcall(verdicts.IsMe, verdicts, mailTo) end
+        return not (fine and me == true)
+    end
+    return false
+end
+
 --- Marked items with this action that the buttons may act on, in item order.
+--- One Butler keeps (ButlerKeeps) is never offered, to sell or disenchant.
 -- @return list of { itemID, count }, total count
 function QueueActions:List(action)
     local marks = self:GetMarks(false)
@@ -270,7 +292,8 @@ function QueueActions:List(action)
 
     for itemID, mark in pairs(marks) do
         local count = type(mark) == "table" and tonumber(mark.count) or 0
-        if mark.action == action and count > 0 and self:SafeQuality(itemID) then
+        if mark.action == action and count > 0 and self:SafeQuality(itemID)
+            and not self:ButlerKeeps(itemID) then
             list[#list + 1] = { itemID = itemID, count = count }
             total = total + count
         end
