@@ -251,6 +251,11 @@ end
 --- How long the pill shows "You're there" before it puts itself away,
 --- seconds (the owner, 2026-12-05: stay a moment, then go).
 ArrowUI.ARRIVED_HOLD = 3
+--- Not looked at for longer than this, the moment there starts again. More
+--- than the second between wakes while TomTom or Polestar shows the way
+--- and the pill is hidden: at a second, the count started over at every
+--- wake and the arrow never put itself away (2026-12-06).
+ArrowUI.ARRIVED_GAP = 2.5
 
 --- True when the arrow, there for ARRIVED_HOLD at the same place, put
 --- itself away (WayArrow:Arrived).
@@ -260,11 +265,12 @@ function ArrowUI:PutAwayOnArrival(state)
     local key = ("%s|%s|%s"):format(tostring(place.map), tostring(place.x), tostring(place.y))
     local now = Clock()
     -- A new place, or not drawn for a while (the dial rests to every half
-    -- second at most): the moment starts now.
+    -- second at most, a hidden one is woken once a second): the moment
+    -- starts now.
     local seen = self.arrivedSeen
     self.arrivedSeen = now
     if self.arrivedKey ~= key or not self.arrivedAt or now < self.arrivedAt
-        or not seen or now - seen > 1 then
+        or not seen or now - seen > ArrowUI.ARRIVED_GAP then
         self.arrivedAt, self.arrivedKey = now, key
         return false
     end
