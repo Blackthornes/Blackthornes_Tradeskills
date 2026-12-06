@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.66.1
+
+Fixes and changes:
+- Butler's Bags window moves materials out of Auction as soon as their craft is queued.
+- The Characters tab shows Fishing with the other professions.
+
 ## 1.66.0
 
 - Worth More As on an item tooltip has an Extra Profit line, such as "1s 12c each, 3% more". It shows how much more one item brings as the craft than sold after the cut.
