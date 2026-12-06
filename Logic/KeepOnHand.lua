@@ -46,6 +46,13 @@ local function Saved(create)
     return all
 end
 
+--- False when the player switched Keep on Hand off in Settings (saved as
+--- `keepOnHandOn`, never rename; on unless set to false).
+function KeepOnHand:Enabled()
+    local ok, value = pcall(function() return ns.Config:Get("keepOnHandOn") end)
+    return not ok or value ~= false
+end
+
 --- How many of this item to keep on hand, or nil when none is set.
 function KeepOnHand:Get(itemID)
     local all = Saved(false)
@@ -225,6 +232,7 @@ end
 --- Look at the items that moved (every kept item when nil) and queue what
 --- is short. Returns how many items it queued in all.
 function KeepOnHand:Check(changed)
+    if not self:Enabled() then return 0 end
     local all = Saved(false)
     if not all or next(all) == nil then return 0 end
     if not self.KnowsWhoIsPlaying() then return 0 end
@@ -245,6 +253,7 @@ end
 
 --- Look once, a moment from now, at everything that moved by then.
 function KeepOnHand:Soon(changed)
+    if not self:Enabled() then return end
     local all = Saved(false)
     if not all or next(all) == nil then return end
     self.pending = self.pending or {}
@@ -281,6 +290,7 @@ end
 --- this realm and side. Returns hold and the keep, or 0.
 function KeepOnHand:HoldHere(itemID, count)
     count = tonumber(count) or 0
+    if not self:Enabled() then return 0 end
     local keep = self:Get(itemID)
     if not keep or count <= 0 then return 0 end
     local carried = 0

@@ -929,6 +929,9 @@ local DEFAULTS = {
     -- realm and side; short, the rest is queued. Never rename it. See
     -- Logic/KeepOnHand.lua.
     keepOnHand = {},
+    -- The Keep on Hand switch (2026-12-06): off hides the box and stops the
+    -- queue. On unless false. Never rename it.
+    keepOnHandOn = true,
 
     -- Buy instead on a sub-craft made from materials in hand (2026-12-06):
     -- itemID -> true, kept through a /reload, nil once the queue is
