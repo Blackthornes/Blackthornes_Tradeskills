@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.66.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Extra Profit.** Under Worth More As on an item tooltip, a line shows how much more one item brings as the craft than sold after the cut, for example "1s 12c each, 3% more". It follows your Worth More As choice of Off, Shift or Always.
+- **Use My Minimums.** Worth More As can name only crafts that make your Minimum Profit and Minimum Margin, on the tooltip and on the Sell list. It starts off. To turn it on: 1. Open Tradeskills. 2. Click Settings. 3. Open the Tooltips page. 4. Set Use My Minimums: to On.
+- **Fix.** AGE on the Profit tab turns the warning color when the newest scan did not read the price of the made item or of a material.
+- **Fix.** Profit prices two or more of a material the same way as one, including a Prefer TSM Prices or guildmate price.
+- **Fix.** A page-by-page scan runs to the last page of the auction house.
+- **Fix.** The page-by-page scan progress bar fills toward the item count of your last whole scan.
+- **Fix.** Stopping a scan, or leaving the auction house, keeps the pages already read.
+
 ## 1.65.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
