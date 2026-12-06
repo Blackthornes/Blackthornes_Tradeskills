@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.66.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Butler's Bags window moves materials out of Auction as soon as their craft is queued.
+- **Fix.** The Characters tab shows Fishing with the other professions.
+
 ## 1.66.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
