@@ -6157,6 +6157,19 @@ grey for two days.
   price in use. Before, with TSM's or a guildmate's newer price standing
   in, one cost that price and two or more went up the older book.
 
+The page limit itself (the owner said build it, 2026-12-06):
+`Scanner.MAX_BROWSE_PAGES` is 400, only a stop for a sweep that never says
+it is whole, so a page-by-page scan runs to the game's last page and counts
+as a full scan (a few minutes on a big auction house). The bar fills toward
+`Scanner:BrowsePagesGuess()` (the last whole scan's item count, 50 rows a
+page). `Scanner:OnBrowseResults(event, added)` adds the rows
+AUCTION_HOUSE_BROWSE_RESULTS_ADDED hands over instead of reading the whole
+growing list for each page; with no rows handed over it reads the list as
+before. `Scanner:CancelScan` (Cancel, or the auction house shut) keeps the
+pages a sweep read, as "scan stopped early". Tested in
+`tools/test_scanhang.lua`. Not seen in game: whether Forever hands the rows
+over with the event, and how long a whole sweep takes.
+
 A browse row over 3 times under the usual price is still held for a search
 (`Prices.BrowseLow`), so a real drop that big on a page-by-page scan waits
 for it. Tested in `tools/test_scanmissed.lua`. Not seen in game.
