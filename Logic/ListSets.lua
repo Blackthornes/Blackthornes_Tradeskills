@@ -24,7 +24,12 @@ local ListSets = ns.NewModule("ListSets")
 local Util = ns.Util
 
 ListSets.QUOTE_WAIT = 10   -- seconds to wait for the game's price
-ListSets.BUY_WAIT = 60     -- seconds to wait for a buy to go through
+-- Seconds a confirmed row waits for the game's answer before Buy shows
+-- again. At 15, a slow answer came after the row was back on Buy: it was not
+-- counted toward the spend limit and the row could be bought twice (the
+-- audit, 2026-12-07). The answer is only taken while the row waits, as the
+-- buy events come for every buy at the auction house.
+ListSets.BUY_WAIT = 60
 ListSets.READ_WAIT = 13    -- seconds to wait for one item's listings
 
 ListSets.run = nil
@@ -383,7 +388,7 @@ function ListSets:Buy(i)
     if not Util.HasFunction("C_AuctionHouse.StartCommoditiesPurchase") then return end
     local ok = pcall(C_AuctionHouse.StartCommoditiesPurchase, row.itemID, row.buy)
     if not ok then return end
-    row.state, row.quote, row.sent = "asking", nil, nil
+    row.state, row.quote = "asking", nil
     Changed()
     After(self.QUOTE_WAIT, function()
         if ListSets.run == run and row.state == "asking" then ListSets:Let(row) end
@@ -445,7 +450,7 @@ function ListSets:Confirm(i)
     local ok = Util.HasFunction("C_AuctionHouse.ConfirmCommoditiesPurchase")
         and pcall(C_AuctionHouse.ConfirmCommoditiesPurchase, row.itemID, row.buy)
     if not ok then return self:Let(row) end
-    row.state, row.sent = "buying", true
+    row.state = "buying"
     Changed()
     After(self.BUY_WAIT, function()
         if ListSets.run == run and row.state == "buying" then row.state = "todo"; Changed() end
@@ -455,28 +460,15 @@ end
 function ListSets:Bought()
     local run = self.run
     local _, row = self:Asking()
-    if not (row and row.state == "buying") then
-        -- A buy the game confirmed after the wait ran out is still yours,
-        -- and its price still counts (the audit, 2026-12-07).
-        row = nil
-        for _, other in ipairs(run and run.rows or {}) do
-            if other.sent and other.state == "todo" then row = other break end
-        end
-        if not row then return end
-    end
-    row.state, row.sent = "got", nil
+    if not (row and row.state == "buying") then return end
+    row.state = "got"
     run.spent = run.spent + (row.quote or row.cost or 0)
     Changed()
 end
 
 function ListSets:Failed()
-    local run = self.run
     local _, row = self:Asking()
     if row and row.state ~= "todo" then self:Let(row) end
-    -- A late "no" settles a buy whose wait ran out.
-    for _, other in ipairs(run and run.rows or {}) do
-        if other.state == "todo" then other.sent = nil end
-    end
 end
 
 --- The button on a row: Buy, or Confirm once the price is in.
