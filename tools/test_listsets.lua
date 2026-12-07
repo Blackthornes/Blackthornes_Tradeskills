@@ -206,6 +206,22 @@ ListSets:Press(1)
 Flush()
 check("no answer from the game gives the row back", run.rows[1].state == "todo")
 
+-- A buy the game confirms late (the audit, 2026-12-07). Once the wait ran
+-- out the row went back to Buy and the late answer was not counted, so the
+-- row could be bought twice and the spend limit ran over.
+timers = {}
+ListSets:Press(1)
+handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+timers = {}
+ListSets:Press(1)
+check("a sent buy waits for the game", run.rows[1].state == "buying")
+check("for a minute, not 15 seconds", ListSets.BUY_WAIT >= 60)
+Flush()
+handlers.COMMODITY_PURCHASE_SUCCEEDED()
+check("a late answer still marks the row Got", run.rows[1].state == "got")
+check("and counts the spend", run.spent == 160)
+run.rows[1].state, run.rows[1].sent, run.spent = "todo", nil, 0
+
 -- Snipe talking to the game makes Buy Sets wait.
 ns.Snipe = { pending = { phase = "asking" } }
 local before = #started
