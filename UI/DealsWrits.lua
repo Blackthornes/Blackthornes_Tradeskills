@@ -299,7 +299,7 @@ local function MakeHeader(row)
     row.zoneInfo = Theme.CreateLabel(row, "tiny", "dim")
     row.zoneInfo:SetPoint("LEFT", row.zoneName, "RIGHT", 4, 0)
 
-    row.showWay = Widgets.CreateButton(row, L["Show the Way"], function()
+    row.showWay = Widgets.CreateButton(row, L["Take Me There"], function()
         if row.entry then DealsWrits:ShowTheWay(row.entry) end
     end, { primary = true, height = 18, width = 100 })
     row.showWay:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -1096,7 +1096,7 @@ end
 function DealsWrits:HeaderMenu(header)
     if not (header and header.zone and ns.RowMenu) then return end
     local lines = {
-        { text = L["Show the Way"], disabled = not header.place,
+        { text = L["Take Me There"], disabled = not header.place,
             run = function() DealsWrits:ShowTheWay(header) end },
     }
     if header.skipped then
