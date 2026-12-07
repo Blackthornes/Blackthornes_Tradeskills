@@ -1187,6 +1187,24 @@ do
     ns.MethodProfit = nil
 end
 
+--------------------------------------------------------------------------------
+print("")
+print("cash on delivery is not yours until you pay (the audit, 2026-12-07)")
+--------------------------------------------------------------------------------
+
+-- The queue counted a COD mail's items as on hand, but they can't be taken
+-- without paying, and Take Next Batch rightly skips them.
+Reset()
+inbox = {
+    { sender = "Mira", subject = "Cloth for you", cod = 5000,
+      items = { { itemID = CLOTH, count = 20 } } },
+    { sender = "Ana", subject = "Vials",
+      items = { { itemID = VIAL, count = 5 } } },
+}
+Mail:Read()
+check("a COD mail's cloth is not on hand",     Inventory:GetMailCount(CLOTH), 0)
+check("a free mail's vials still are",         Inventory:GetMailCount(VIAL), 5)
+
 print("")
 if failures > 0 then
     error(("%d check(s) failed"):format(failures), 0)
