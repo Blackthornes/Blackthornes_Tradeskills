@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.66.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Take Me There.** Show the Way is now Take Me There on Level Up, Road to 300 and the writs list.
+- **Fix.** A profession cooldown with days left no longer says it is ready when you log in.
+
 ## 1.66.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
