@@ -748,7 +748,7 @@ local menu
 ns.RowMenu = { Open = function(_, lines, opts) menu = { lines = lines, title = opts.title } end }
 list.opts.onClick(ash, 1, "RightButton")
 check("right-click a heading opens its menu", menu and menu.title == "ASHENVALE"
-    and menu.lines[1].text == "Show the Way" and menu.lines[2].text == "Skip This Zone")
+    and menu.lines[1].text == "Take Me There" and menu.lines[2].text == "Skip This Zone")
 local shown
 ns.LearnNext = { ShowTheWay = function(_, row) shown = row; return true end }
 menu.lines[1].run()
