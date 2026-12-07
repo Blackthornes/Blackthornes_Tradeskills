@@ -59,7 +59,7 @@ ns.WRIT_CUSTOMERS = {
     [7048] = { name = "Cowardly Peon", zone = "Ashenvale", mapID = 1440, x = 78.4, y = 68.9 },
     [7063] = { name = "Tabetha", zone = "Dustwallow Marsh", mapID = 1445, x = 46, y = 57.1 },
     [7349] = { name = "Murache", zone = "Ashenvale", mapID = 1440, x = 64.8, y = 80 },
-    [7358] = { name = "Kris Legace", zone = "Hillsbrad Foothills", mapID = 1424, x = 80.2, y = 38.8 },
+    [7358] = { name = "Kris Legace", zone = "Hillsbrad Foothills", mapID = 1424, x = 80.1, y = 38.8 },
     [7371] = { name = "Ziz Fizziks", zone = "Stonetalon Mountains", mapID = 1442, x = 59, y = 62.5 },
     [7378] = { name = "The Ravenous", zone = "Dustwallow Marsh", mapID = 1445, x = 54.1, y = 56.4 },
     [7391] = { name = "Spek", zone = "Riverglades", mapID = 2548, x = 76.9, y = 54 },
