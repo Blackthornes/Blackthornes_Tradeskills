@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.66.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Listing goods from the Sell list no longer warns that they did not show up in your auctions when they did.
+- **Fix.** Prices on the Sell list show in full next to the deposit.
+
 ## 1.66.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
