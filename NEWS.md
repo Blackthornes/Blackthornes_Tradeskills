@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.66.4
+
+Fixes and changes:
+- Listing goods from the Sell list no longer warns that they did not show up in your auctions when they did.
+- Prices on the Sell list show in full next to the deposit.
+
 ## 1.66.3
 
 Fixes and changes:
