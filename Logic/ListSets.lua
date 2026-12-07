@@ -24,7 +24,12 @@ local ListSets = ns.NewModule("ListSets")
 local Util = ns.Util
 
 ListSets.QUOTE_WAIT = 10   -- seconds to wait for the game's price
-ListSets.BUY_WAIT = 15     -- seconds to wait for a buy to go through
+-- Seconds a confirmed row waits for the game's answer before Buy shows
+-- again. At 15, a slow answer came after the row was back on Buy: it was not
+-- counted toward the spend limit and the row could be bought twice (the
+-- audit, 2026-12-07). The answer is only taken while the row waits, as the
+-- buy events come for every buy at the auction house.
+ListSets.BUY_WAIT = 60
 ListSets.READ_WAIT = 13    -- seconds to wait for one item's listings
 
 ListSets.run = nil

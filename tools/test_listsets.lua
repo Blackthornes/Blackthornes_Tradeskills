@@ -206,6 +206,25 @@ ListSets:Press(1)
 Flush()
 check("no answer from the game gives the row back", run.rows[1].state == "todo")
 
+-- A buy the game confirms slowly (the audit, 2026-12-07). The row went back
+-- to Buy 15 seconds after Confirm, so a slow answer was not counted toward
+-- the spend limit and the row could be bought twice.
+timers = {}
+ListSets:Press(1)
+handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+timers = {}
+local waited
+C_Timer.After = function(seconds, fn) waited = seconds; timers[#timers + 1] = fn end
+ListSets:Press(1)
+C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
+check("a sent buy waits for the game", run.rows[1].state == "buying")
+check("for a minute, not 15 seconds", (waited or 0) >= 60)
+handlers.COMMODITY_PURCHASE_SUCCEEDED()
+check("its answer marks the row Got", run.rows[1].state == "got")
+check("and counts the spend", run.spent == 160)
+run.rows[1].state, run.spent = "todo", 0
+timers = {}
+
 -- Snipe talking to the game makes Buy Sets wait.
 ns.Snipe = { pending = { phase = "asking" } }
 local before = #started
