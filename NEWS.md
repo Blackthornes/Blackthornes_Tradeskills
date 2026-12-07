@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.66.3
+
+Fixes and changes:
+- The Sell list matches your own price only while that listing is still up.
+- Items in cash on delivery mail no longer count as on hand for the queue and shopping list.
+- Buy Sets waits longer for a buy to go through and no longer buys the same row twice.
+
 ## 1.66.2
 
 Fixes and changes:

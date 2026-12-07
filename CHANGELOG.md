@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.66.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Sell list matches your own price only while that listing is still up.
+- **Fix.** Items in cash on delivery mail no longer count as on hand for the queue and shopping list.
+- **Fix.** Buy Sets waits longer for a buy to go through and no longer buys the same row twice.
+
 ## 1.66.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
