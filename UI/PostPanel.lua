@@ -332,10 +332,12 @@ local function CreateRow(row)
     })
     row.quantity:SetPoint("RIGHT", row.post, "LEFT", -6, 0)
 
-    -- The deposit this listing pays, left of the amount box (a player
-    -- asked, 2026-12-05). Known before a price check, from the item.
+    -- The deposit this listing pays, on the name's line left of the amount
+    -- box (a player asked, 2026-12-05). Known before a price check, from the
+    -- item. Only the name gives way for it: the price line under it keeps
+    -- its room (UpdateRow places it).
     row.deposit = Theme.CreateLabel(row, "small", "text")
-    row.deposit:SetPoint("RIGHT", row.quantity, "LEFT", -8, 0)
+    row.deposit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(TEXT_INSET - 2), -4)
     pcall(row.deposit.SetWordWrap, row.deposit, false)
 
     -- Queue From Sell List: in the amount box's place on a row Craft First
@@ -406,6 +408,7 @@ end
 
 PostPanel._DisenchantFor = DisenchantFor
 PostPanel._CreateRow = CreateRow
+PostPanel._PANEL_WIDTH = PANEL_WIDTH
 PostPanel._TypingInList = TypingInList
 
 --- Whether a row's detail line runs past the room it has. False when it
@@ -699,21 +702,23 @@ function UpdateRow(row, line)
     local state = ns.Posting.RowState and ns.Posting:RowState(line.itemID) or nil
     local inset = (craft and QUEUE_INSET or TEXT_INSET) + (state == "asking" and SKIP_EXTRA or 0)
     local queue = rawget(row, "queue")
+    -- The name's line ends further left than the price line when the
+    -- deposit stands at its end. The price line kept giving way too, and its
+    -- coins were cut off at the drawer's usual width (a player's report).
+    local nameInset = inset
     local depositLabel = rawget(row, "deposit")
     if depositLabel then
         local pair = PostPanel.DepositPair(line.deposit)
-        local box = (craft and queue) or row.quantity
-        if rawget(row, "depositBox") ~= box then
-            row.depositBox = box
+        if rawget(row, "depositInset") ~= inset then
+            row.depositInset = inset
             depositLabel:ClearAllPoints()
-            depositLabel:SetPoint("RIGHT", box, "LEFT", -8, 0)
+            depositLabel:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(inset - 2), -4)
         end
         depositLabel:SetText(pair or "")
         depositLabel:SetShown(pair ~= nil)
-        -- The name and price line give way by the deposit's width.
         local width = pair and Theme.TextWidth and Theme.TextWidth(depositLabel)
         if type(width) == "number" and width > 0 then
-            inset = inset + math.ceil(width) + 8
+            nameInset = inset + math.ceil(width) + 8
         end
     end
     if queue then
@@ -730,14 +735,15 @@ function UpdateRow(row, line)
             row.quantity:Show()
         end
     end
-    if rawget(row, "textInset") ~= inset then
-        row.textInset = inset
+    row.textInset = inset
+    if rawget(row, "nameInset") ~= nameInset then
+        row.nameInset = nameInset
         row.name:ClearAllPoints()
         row.name:SetPoint("TOPLEFT", 25, -4)
-        row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, -4)
+        row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -nameInset, -4)
         if rawget(row, "chip") then
             row.chip:ClearAllPoints()
-            row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, -4)
+            row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -nameInset, -4)
         end
     end
 
@@ -751,7 +757,7 @@ function UpdateRow(row, line)
         if text then
             row.name:SetPoint("TOPRIGHT", chip, "TOPLEFT", -4, 0)
         else
-            row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, -4)
+            row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -nameInset, -4)
         end
     end
 

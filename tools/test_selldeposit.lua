@@ -117,10 +117,13 @@ PostPanel._UpdateRow(row, line)
 check("it reads Deposit: and the coins", row.deposit.text:find("Deposit:", 1, true) ~= nil
     and row.deposit.text:find("21c", 1, true) ~= nil)
 check("it shows", row.deposit.shown == true)
-check("left of the amount box", row.deposit.points.RIGHT and row.deposit.points.RIGHT[1] == row.quantity)
+-- The amount box's left edge stands 10 in from the price line's end.
+check("left of the amount box", row.deposit.points.TOPRIGHT
+    and row.deposit.points.TOPRIGHT[3] == -(row.textInset - 10 + 8))
 
-check("the name gives way by the deposit's width", (rawget(row, "textInset") or 0) > 0)
-local withDeposit = row.textInset
+check("the name gives way by the deposit's width", (rawget(row, "nameInset") or 0) > (rawget(row, "textInset") or 0))
+check("on the name's line, not across the price line", row.deposit.points.TOPRIGHT ~= nil)
+local withDeposit = row.nameInset
 
 print("\nbefore a price check")
 local unpriced = { itemID = 31, label = "Basilisk Brain", count = 2, postQuantity = 2, maxQuantity = 2,
@@ -135,7 +138,40 @@ local unknown = { itemID = 32, label = "Vulture Gizzard", count = 1, postQuantit
 row.data = unknown
 PostPanel._UpdateRow(row, unknown)
 check("nothing shows", row.deposit.shown == false)
-check("and the name gets its room back", row.textInset < withDeposit)
+check("and the name gets its room back", row.nameInset < withDeposit)
+
+print("\nthe price line fits beside the deposit")
+-- A player's report (2026-12-07): since the deposit came back, the prices
+-- on the Sell list were cut off. The price line gave way by the deposit's
+-- width too, and at the drawer's usual width its coins ran out of room.
+-- About 6 units a letter at "small", colour codes left out.
+ns.Theme.TextWidth = function(label)
+    local text = (rawget(label, "text") or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return #text * 6
+end
+local fit = Stub({ icon = Stub() })
+PostPanel._CreateRow(fit)
+fit.quantity.SetLimits = function() end
+fit.quantity.SetValue = function() end
+fit.quantity.editBox = Stub()
+-- The list sits 14 in from each side with a 12 wide scroll bar.
+local rowWidth = PostPanel._PANEL_WIDTH - 14 - 14 - 12
+fit.GetWidth = function() return rowWidth end
+fit.detail = Label()
+fit.detail.GetWidth = function() return nil end
+ns.Util.FormatMoney = function(c)
+    local g, s, cc = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    if g > 0 then return ("%dg %02ds %02dc"):format(g, s, cc) end
+    if s > 0 then return ("%ds %02dc"):format(s, cc) end
+    return cc .. "c"
+end
+local dear = { itemID = 33, label = "Soft Bushy Tail", count = 4, postQuantity = 4, maxQuantity = 4,
+    unitPrice = 816, postTotal = 3264, deposit = 112 }
+fit.data = dear
+PostPanel._UpdateRow(fit, dear)
+check("the deposit shows", fit.deposit.shown == true)
+check("the whole price line shows", fit.detail.text:find("=", 1, true) ~= nil)
+check("and fits its room", PostPanel._DetailTooWide(fit) == false)
 
 print("\nthe total in the foot")
 local lines = {
