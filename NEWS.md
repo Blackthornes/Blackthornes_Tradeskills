@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.68.1
+
+Fixes and changes:
+- A profession you unlearn no longer shows, and its crafts go away.
+- With Polestar picked under Arrow:, our route lines stay off the minimap.
+
 ## 1.68.0
 
 - Enchant by the Sheet puts a small Enchanting panel beside your character sheet. Pick an enchant, then click the gear it goes on. Turn it on in Settings.
