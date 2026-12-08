@@ -1446,8 +1446,8 @@ local function ReagentRoom(detail)
     end
 
     -- 6 above the first line (its anchor offset) and a little air above the
-    -- summary.
-    return math.max(2, math.floor((top - bottom - 6 - 4) / REAGENT_LINE_HEIGHT))
+    -- summary. A short pane can have room for one line or none.
+    return math.max(0, math.floor((top - bottom - 6 - 4) / REAGENT_LINE_HEIGHT))
 end
 
 --- Close the summary up around the rows that are hidden. "Your listing" with
@@ -1760,8 +1760,11 @@ function UpdateDetail(analysis)
     -- the cheapest (a player asked, 2026-11-25).
     local reagents = CostliestFirst((analysis.cost and analysis.cost.reagents) or {})
     local shownCount = #reagents
+    -- The gold an hour rows grow the summary upward, so size it before
+    -- measuring the room above it.
+    if analysis.priceable then UpdateHourRows(detail, analysis) end
     local room = ReagentRoom(detail)
-    if shownCount > room then shownCount = room - 1 end
+    if shownCount > room then shownCount = math.max(0, room - 1) end
 
     for index = 1, shownCount do
         local reagent = reagents[index]
@@ -1823,7 +1826,7 @@ function UpdateDetail(analysis)
         y = y - 16
     end
 
-    if shownCount < #reagents then
+    if shownCount < #reagents and room > 0 then
         local more = detail.moreLine
         more:ClearAllPoints()
         more:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, shownCount == 0 and -6 or 0)
