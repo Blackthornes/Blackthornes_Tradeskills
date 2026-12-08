@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.68.0
+
+- Enchant by the Sheet puts a small Enchanting panel beside your character sheet. Pick an enchant, then click the gear it goes on. Turn it on in Settings.
+- Snipe rows have a red x. Click it and that item stays out of Snipe.
+- Prices from Booty Bay, Gadgetzan and Everlook are kept apart from your side's prices.
+
+Fixes and changes:
+- Priced Items in Snipe no longer shows white weapons and armor.
+- Deleting a shopping list no longer mixes up another list's search.
+- An open Butler window shows a new Keep on Hand number right away.
+
 ## 1.67.0
 
 - Shopping lists are easier to build. New List sits at the top, and a List Name row handles New List, Rename, Copy and Paste a List.
