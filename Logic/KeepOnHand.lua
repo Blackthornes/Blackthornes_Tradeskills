@@ -71,11 +71,18 @@ function KeepOnHand:Set(itemID, count)
     if count and (count ~= count or count == math.huge) then count = nil end
     local all = Saved(true)
     if not all then return false end
+    local before = all[itemID]
     if not count or count < 1 then
         all[itemID] = nil
     else
         all[itemID] = math.min(self.MOST, math.floor(count))
         self:Soon({ [itemID] = true })
+    end
+    -- Butler holds what the keep needs (KeepOnHand:Here) and keeps each
+    -- answer until told: an open Butler window caught up only on the next
+    -- bag change (2026-12-08).
+    if all[itemID] ~= before and ns.Queue and ns.Queue.TellButlerSoon then
+        pcall(ns.Queue.TellButlerSoon, ns.Queue)
     end
     if ns.UI and ns.UI.OnQueueUpdated then pcall(ns.UI.OnQueueUpdated, ns.UI) end
     return true
