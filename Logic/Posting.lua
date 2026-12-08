@@ -1512,7 +1512,9 @@ function Posting:GetPostable(opts)
                 if ns.KeepOnHand then
                     local ok, onHand, keepCount = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, count)
                     onHand = ok and tonumber(onHand) or 0
-                    if onHand > hold then
+                    -- Butler's number now holds the same copies; a tie
+                    -- still says Keep on Hand, unless Craft First held it.
+                    if onHand > hold or (onHand > 0 and onHand == hold and kind ~= "craft") then
                         hold, why, kind = onHand, L["Keep on Hand:"] .. " " .. tostring(keepCount or onHand), nil
                     end
                 end

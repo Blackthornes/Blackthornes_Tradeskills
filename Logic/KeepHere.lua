@@ -89,8 +89,9 @@ function KeepHere:Count(itemID)
     return nil
 end
 
---- How many of an item the character playing keeps, its own number or
---- Butler's, the bigger one (the owner, 2026-10-18): 0 for none. Read
+--- How many of an item the character playing keeps, its own number,
+--- Butler's or its share of Keep on Hand, the biggest (the owner,
+--- 2026-10-18; Keep on Hand 2026-12-08): 0 for none. Read
 --- inside a pcall; Butler's is read only.
 function KeepHere:Kept(itemID)
     local keep = self:Count(itemID) or 0
@@ -100,6 +101,12 @@ function KeepHere:Kept(itemID)
         local ok, count = pcall(theirs.Count, theirs, itemID)
         count = ok and tonumber(count) or 0
         if count > keep then keep = math.min(KeepHere.MOST, math.floor(count)) end
+    end
+    -- Keep on Hand (Logic/KeepOnHand.lua): what this character holds of it.
+    if ns.KeepOnHand and ns.KeepOnHand.KeptHere then
+        local ok, onHand = pcall(ns.KeepOnHand.KeptHere, ns.KeepOnHand, itemID)
+        onHand = ok and tonumber(onHand) or 0
+        if onHand > keep then keep = math.min(KeepHere.MOST, math.floor(onHand)) end
     end
     return keep
 end

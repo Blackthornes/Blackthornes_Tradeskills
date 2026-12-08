@@ -6101,6 +6101,16 @@ the player's own use.
 - Sell list: Posting asks `KeepOnHand:HoldHere(itemID, count)`, which holds
   what the keep still needs after every copy held elsewhere on this realm
   and side ("Keep on Hand: 3" as why).
+- Butler and mail (2026-12-08, a player's kept items were mailed off by
+  Butler): `KeepOnHand:Here(itemID)` returns the bag copies the keep still
+  needs on the character playing (nil when no number or switched off; the
+  whole keep when the GUID can't be read). HoldHere caps it at the count.
+  Butler reads `Here` in a pcall (`KeepHere.FromTradeskills`), so its
+  verdicts hold those copies. `KeepHere:Kept` takes `KeepOnHand:KeptHere`
+  (the keep less what the other characters hold), so `Spare` keeps them
+  out of mail for crafts too. On a tie with Butler's number, the Sell list
+  still says "Keep on Hand: 3". Tested in `test_keeponhand.lua` (part 9)
+  and Butler's `tools/test_keeponhand.lua`.
 - Craft pane: `UI/KeepOnHandBox.lua`, our own frame on the game's recipe
   pane, on the Track Recipe line at the pane's left (fallbacks: the old
   window's Create All, the pane's bottom left).
