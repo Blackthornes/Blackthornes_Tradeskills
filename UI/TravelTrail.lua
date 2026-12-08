@@ -17,6 +17,10 @@
 -- Only one copy draws at a time: each addon has this file, and a copy draws
 -- only while no other drew in the last moment (`_G.BlackthornesTravel.trail`).
 -- `arrowTrail` (on unless switched off) is kept by Logic/Travel.lua.
+-- No dots while Polestar is picked under "Arrow:" (`arrowBy`, read through
+-- ns.Polestar.ArrowBy): Polestar draws its own line on the minimap, and two
+-- would show the way twice (the owner, 2026-12-08). They come back once
+-- another arrow is picked.
 --
 -- The same file in every addon whose arrow takes trips (a fix to it belongs
 -- in all of them); the addon's own parts come through Travel.Host.
@@ -241,6 +245,14 @@ function TravelTrail.OtherDraws(clock)
     return clock - at < TravelTrail.HOLD and clock >= at
 end
 
+--- True when Polestar is the arrow picked: it draws its own minimap line.
+function TravelTrail.PolestarGuides()
+    local link = rawget(ns, "Polestar")
+    if type(link) ~= "table" or type(link.ArrowBy) ~= "function" then return false end
+    local ok, by = pcall(link.ArrowBy)
+    return ok and by == "polestar"
+end
+
 local function Claim(clock)
     local shared = _G.BlackthornesTravel
     if type(shared) == "table" then shared.trail = { by = addonName, at = clock } end
@@ -251,6 +263,7 @@ end
 function TravelTrail:Wanted()
     local travel = Travel()
     if not travel or not travel.ShowsTrail() then return nil end
+    if TravelTrail.PolestarGuides() then return nil end
     local host = Host()
     local ui = host.Dial and host.Dial()
     local panel = host.Hang and host.Hang()
