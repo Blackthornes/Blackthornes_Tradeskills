@@ -100,10 +100,17 @@ end
 
 -- Every frame remembers whether it is shown and what runs on mouse-over.
 local headingBottom, summaryTop
+-- Set to lay the summary out as the game does: its bottom stays put and its
+-- top moves with its height.
+local summaryBottom
 
 local function Frame()
     return Stub({
-        GetTop = function() return summaryTop end,
+        GetTop = function(self)
+            if summaryBottom then return summaryBottom + (rawget(self, "height") or 0) end
+            return summaryTop
+        end,
+        SetHeight = function(self, height) self.height = height end,
         shown = true,
         scripts = {},
         Show = function(self) self.shown = true end,
@@ -141,7 +148,7 @@ ns.Theme = {
     SetItemNameColor = function() return false end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
-    CreateLabel = function() return Label() end,
+    CreateLabel = function(parent) local label = Label(); label.parent = parent; return label end,
     CreatePanel = function() return Frame() end,
     CreateDivider = function() return Stub() end,
     Unpack = function(key) return key end,
@@ -317,6 +324,50 @@ list.opts.onClick(analyses[1], 1, "LeftButton")
 check("back to the materials, the graph goes", not graphFrame.shown)
 check("and the cut comes back", cut.shown)
 check("with the deposit", deposit.shown)
+
+print("\na short pane with gold an hour showing")
+
+-- A player's Reinforced Linen Cape: the materials ran over the price lines.
+-- The room was worked out before the gold an hour rows grew the summary by
+-- two rows, and at least two lines were drawn even with less room.
+local function LinesShown()
+    local count = 0
+    for _, label in ipairs(labels) do
+        if label.text:match("^%dx item") and label.parent and label.parent.shown then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function ListBottom()
+    local lines = LinesShown() + (moreFrame.shown and 1 or 0)
+    return headingBottom - 6 - lines * 16
+end
+
+local function Pick(id, linesOfRoom)
+    -- The summary with gold an hour is 15 rows of 17.
+    headingBottom = 500
+    summaryBottom = headingBottom - 6 - linesOfRoom * 16 - 15 * 17
+    analyses[1] = setmetatable({ recipeID = id, hourPlans = { best = { kind = "buy", perHour = 900 } } },
+        { __index = analyses[1] })
+    list.opts.onClick(analyses[1], 1, "LeftButton")
+    return summaryBottom + 15 * 17
+end
+
+local top = Pick(5, 3.5)
+check("the materials end above the price lines", ListBottom() >= top)
+check("and some still show", LinesShown() == 2 and moreFrame.shown)
+
+top = Pick(6, 1.5)
+check("with room for one line, only the more line shows", LinesShown() == 0 and moreFrame.shown)
+check("and it ends above the price lines", ListBottom() >= top)
+
+top = Pick(7, 0.5)
+check("with no room, nothing is drawn over the prices", LinesShown() == 0 and not moreFrame.shown)
+
+summaryBottom = nil
+headingBottom, summaryTop = 400, 200
 
 print("\nthe STOCK column's hover")
 local StockLine = ns.ProfitTab.StockLine
