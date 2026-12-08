@@ -80,6 +80,13 @@ function Auctions:CurrentHouse()
     return kind
 end
 
+--- True while the auction house open now is a goblin (neutral) one. Prices
+--- read and write their own goblin table then (Config:GetPriceTable).
+function Auctions:AtNeutralHouse()
+    if not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
+    return self:CurrentHouse() == "neutral"
+end
+
 --- Forget which house it was, at the end of a visit.
 function Auctions:OnHouseClosed()
     self.house = nil

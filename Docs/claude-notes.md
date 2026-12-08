@@ -6250,3 +6250,17 @@ the item Equipment likes best, else the first item it fits.
   `enchantBySheet`, off unless ticked; never rename it. Probe line
   "enchant by the sheet" under `/bts enchant`. Tested in
   `tools/test_enchantsheet.lua`.
+## Goblin auction house prices (2026-12-08)
+
+The owner asked to keep the goblin (neutral) auction houses' price data
+apart from his side's, with no new tooltip line. `Config:GetPriceTable()`
+gives `neutralPrices[realm]` (never rename it) while
+`Auctions:AtNeutralHouse()` is true: the auction house is open and its
+auctioneer answers to no side (`Auctions:CurrentHouse()`). Scan stamps go
+under `Config:GetPriceKey()` (the realm key plus `#neutral`). Reads go
+through `Prices:ReadRecord` (`Get`, `GetScanValue`): an item with no goblin
+scan reads the side's record, which must never be written to. Sharing
+(`GuildPrices:BatchItems`, `AccountLink`, `PriceTransfer`) and the far-price
+guards read `Prices:GetHomeTable()`. The price graph and the Stats tab skip
+goblin readings. Settings' clear prices clears both. Tested in
+`tools/test_neutralprices.lua`.

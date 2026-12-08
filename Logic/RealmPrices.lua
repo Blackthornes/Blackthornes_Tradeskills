@@ -583,7 +583,7 @@ end
 --- scan, even an old one, else your guild's. Under 5% of it (LOW) or over
 --- 10 times it (FAR) is refused. Nothing known, nothing refused.
 function RealmPrices.TooFar(itemID, value)
-    local own = ns.Prices:GetTable()[itemID]
+    local own = (ns.Prices.GetHomeTable and ns.Prices:GetHomeTable() or ns.Prices:GetTable())[itemID]
     local known = type(own) == "table" and type(own.market) == "number" and own.market > 0 and own.market or nil
     if not known and ns.GuildPrices and ns.GuildPrices.GetValue then
         local ok, guild = pcall(ns.GuildPrices.GetValue, ns.GuildPrices, itemID)

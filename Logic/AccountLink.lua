@@ -1028,8 +1028,10 @@ function AccountLink:NewestOwnPrice(now)
     now = now or time()
     local cache = self.newestOwn
     local changes = prices.changes or 0
-    if not (cache and cache.changes == changes and cache.table == prices:GetTable()) then
-        local table_ = prices:GetTable()
+    -- Your side's prices only, even at a goblin auction house.
+    local home = prices.GetHomeTable and prices:GetHomeTable() or prices:GetTable()
+    if not (cache and cache.changes == changes and cache.table == home) then
+        local table_ = home
         local newest
         if type(table_) == "table" then
             for itemID, record in pairs(table_) do
@@ -1062,7 +1064,7 @@ end
 function AccountLink:PriceBatches(since, now)
     local prices = ns.Prices
     if not (prices and prices.GetTable and prices.IsCredible) then return {} end
-    local table_ = prices:GetTable()
+    local table_ = prices.GetHomeTable and prices:GetHomeTable() or prices:GetTable()
     if type(table_) ~= "table" then return {} end
     now = now or time()
     local floor = math.max(tonumber(since) or 0, now - self.PRICES_USE_FOR)
