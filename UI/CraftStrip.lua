@@ -256,6 +256,13 @@ end
 
 function CraftStrip:Show()
     local frame = self:Build()
+    -- Enchant by the Sheet (UI/EnchantSheet.lua) holds the queue while it
+    -- is up: the strip keeps its place but stays out of sight.
+    local sheet = ns.EnchantSheet
+    if sheet and sheet.IsUp and sheet:IsUp() then
+        frame:Hide()
+        return true
+    end
     if not self:Place() then
         frame:Hide()
         return false

@@ -178,6 +178,8 @@ UI\SnipeView.lua
 UI\CraftPanel.lua
 UI\EnchantWindow.lua
 UI\CraftStrip.lua
+UI\Veil.lua
+UI\EnchantSheet.lua
 UI\ProfessionOpener.lua
 UI\Disenchanter.lua
 UI\SellMarked.lua

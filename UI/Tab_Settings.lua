@@ -345,6 +345,11 @@ UI.OneSettingsParts = {
             function(on)
                 if ns.EnchantWindow then ns.EnchantWindow:SetOn(on) else ns.Config:Set("enchantWindow", on) end
             end)
+        kit:Switch(L["Enchant by the Sheet:"], nil,
+            function() return ns.Config:Get("enchantBySheet") == true end,
+            function(on)
+                if ns.EnchantSheet then ns.EnchantSheet:SetOn(on) else ns.Config:Set("enchantBySheet", on) end
+            end)
     end,
 
     sounds = function(kit)

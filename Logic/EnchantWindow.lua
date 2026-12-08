@@ -171,6 +171,14 @@ function EnchantWindow:ProbeLines()
             for _, line in ipairs(more) do lines[#lines + 1] = line end
         end
     end
+    -- Enchant by the Sheet (UI/EnchantSheet.lua).
+    local sheet = ns.EnchantSheet
+    if sheet and type(sheet.ProbeLines) == "function" then
+        local ok, more = pcall(sheet.ProbeLines, sheet)
+        if ok and type(more) == "table" then
+            for _, line in ipairs(more) do lines[#lines + 1] = line end
+        end
+    end
     return lines
 end
 
@@ -610,12 +618,14 @@ function EnchantWindow:WatchCast()
         if EnchantWindow.Targeting() then
             if pending.way == "one" then EnchantWindow:Saw("one", "asks for the item") end
             if ns.EnchantWindowUI then ns.EnchantWindowUI:Update() end
+            if ns.EnchantSheet and ns.EnchantSheet.Refresh then ns.EnchantSheet:Refresh() end
             return
         end
         if EnchantWindow.Asking() then return end
         EnchantWindow:Saw(pending.way, "failed")
         EnchantWindow.pending = nil
         if ns.EnchantWindowUI then ns.EnchantWindowUI:Update() end
+        if ns.EnchantSheet and ns.EnchantSheet.Refresh then ns.EnchantSheet:Refresh() end
     end)
 end
 
@@ -632,6 +642,7 @@ function EnchantWindow:OnSpellcast(event, unit, _, spellID)
         self.pending = nil
     end
     if ns.EnchantWindowUI then ns.EnchantWindowUI:Update() end
+    if ns.EnchantSheet and ns.EnchantSheet.Refresh then ns.EnchantSheet:Refresh() end
 end
 
 --- The item a waiting spell should go on, for Put It On's macro, or nil.

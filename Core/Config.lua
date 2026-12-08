@@ -762,6 +762,10 @@ local DEFAULTS = {
         -- GuildPrices:NoteHeard and RealmPrices:NoteHeard.
         sharedChatNotice = false,
         enchantWindow = false,
+        -- Enchant by the Sheet (the owner, 2026-12-08): our Enchanting panel
+        -- beside the character sheet while both are open. Off unless ticked;
+        -- never rename it. See UI/EnchantSheet.lua.
+        enchantBySheet = false,
         -- Send your own disenchant results and recipe skills to the
         -- addon's maker (2026-10-18). Off unless ticked; never rename it.
         -- See Logic/Contribute.lua.
