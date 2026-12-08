@@ -28,6 +28,10 @@ local Widgets = ns.Widgets
 local Util = ns.Util
 
 local ROW_HEIGHT = 30
+
+-- The "H" button between an item's Search and its x: opens the item's price history.
+local PRICES_WIDTH = 20
+
 -- At most this often the rows are worked out again while nothing moved; a
 -- change to a list (ShoppingLists.version) or a click redraws at once.
 local REFRESH_SECONDS = 2
@@ -345,6 +349,15 @@ local function CreateRow(row)
     end, { width = 18, height = 18, danger = true, tooltip = L["Take this off the list."] })
     row.remove:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
+    -- Price history: opens this item in the Prices tab's Details view.
+    row.prices = Widgets.CreateButton(row, "H", function()
+        local data = row.data
+        if not (data and data.kind == "item" and data.itemID) then return end
+        local PricesUI = ns.PricesUI
+        if PricesUI and PricesUI.ShowItem then PricesUI:ShowItem(data.itemID) end
+    end, { width = PRICES_WIDTH, height = 18, tooltip = L["Show Price History"] })
+    row.prices:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+
     row.itemSearch = Widgets.CreateButton(row, L["Search"], function()
         local data = row.data
         if data and data.kind == "item" and Lists().CanSearch(data.line) then
@@ -352,7 +365,7 @@ local function CreateRow(row)
         end
     end, { width = 50, height = 18,
         tooltip = L["Searches the auction house. Pick it and how many you need fills in."] })
-    row.itemSearch:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+    row.itemSearch:SetPoint("RIGHT", row.prices, "LEFT", -4, 0)
 
     row.want = Widgets.CreateNumberBox(row, { width = 46, height = 18, min = 1, max = Lists().MAX_WANT,
         onChange = function(value)
@@ -495,8 +508,8 @@ local function CreateRow(row)
 end
 
 -- What sits right of an item's name on a row you can change: the gap before
--- the amount box, the box, Search, x and the edge.
-local ITEM_RIGHT = 10 + 46 + 4 + 50 + 4 + 18 + 6
+-- the amount box, the box, Search, H, x and the edge.
+local ITEM_RIGHT = 10 + 46 + 4 + 50 + 4 + PRICES_WIDTH + 4 + 18 + 6
 local ITEM_NAME_LEFT = 40
 
 --- Where an item row's amount box, Search and x go. With Most I'll Pay under
@@ -506,6 +519,7 @@ local ITEM_NAME_LEFT = 40
 --- Search, and the amount box takes its place.
 local function ItemControls(row, tall, auto, search)
     row.remove:ClearAllPoints()
+    row.prices:ClearAllPoints()
     row.itemSearch:ClearAllPoints()
     row.want:ClearAllPoints()
     if tall then
@@ -514,14 +528,15 @@ local function ItemControls(row, tall, auto, search)
         row.remove:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     end
     if auto then
-        row.itemSearch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        row.prices:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     else
-        row.itemSearch:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+        row.prices:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
     end
+    row.itemSearch:SetPoint("RIGHT", row.prices, "LEFT", -4, 0)
     if search or auto then
         row.want:SetPoint("RIGHT", row.itemSearch, "LEFT", -4, 0)
     else
-        row.want:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+        row.want:SetPoint("RIGHT", row.prices, "LEFT", -4, 0)
     end
 end
 
@@ -536,7 +551,7 @@ end
 local function HideAll(row)
     View:Release(row)
     for _, part in ipairs({ row.chevron, row.icon, row.searchAll, row.total, row.remove,
-        row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
+        row.itemSearch, row.prices, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
         row.setBuy, row.setCost, row.setAct, row.setActGold, row.setTag, row.headBuy, row.headCost }) do
         part:Hide()
     end
@@ -712,6 +727,7 @@ local function UpdateRow(row, entry)
     end
     TallRow(row, not entry.auto and rawget(row, "maxPay") ~= nil)
     row.itemSearch:SetShown(search and true or false)
+    row.prices:Show()
 end
 
 --- The item's own Most I'll Pay in its boxes, or the list's rule beside
