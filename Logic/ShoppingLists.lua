@@ -171,6 +171,27 @@ function ShoppingLists:Delete(index)
     index = tonumber(index)
     if not self:Get(index) then return false end
     table.remove(self:All(), index)
+    -- The lists after it move up a place. A search or a Buy Sets run that
+    -- names a list by its place follows it, and goes with the list itself:
+    -- a buy after the search looked again for the list that moved in.
+    local last = self.lastSearch
+    if last and type(last.owner) == "number" then
+        if last.owner == index then
+            self.lastSearch = nil
+        elseif last.owner > index then
+            last.owner = last.owner - 1
+        end
+    end
+    local sets = ns.ListSets
+    local run = sets and sets.run
+    if run and type(run.key) == "number" then
+        if run.key == index then
+            if sets.Stop then pcall(sets.Stop, sets) end
+            sets.run = nil
+        elseif run.key > index then
+            run.key = run.key - 1
+        end
+    end
     Changed()
     return true
 end
