@@ -6219,3 +6219,34 @@ over with the event, and how long a whole sweep takes.
 A browse row over 3 times under the usual price is still held for a search
 (`Prices.BrowseLow`), so a real drop that big on a page-by-page scan waits
 for it. Tested in `tools/test_scanmissed.lua`. Not seen in game.
+
+## Enchant by the Sheet (2026-12-08)
+
+The owner's character sheet, the game's Enchanting window and the main
+window did not fit on his screen together; he picked mockup 5 of
+`Docs/mockups/ts-enchant-fit/` in the project files. `UI/EnchantSheet.lua`
+(`ns.EnchantSheet`, in the TOC after `UI/CraftStrip.lua`): while the sheet
+(`CharacterFrame` with `PaperDollFrame`) and Enchanting are both open, never
+in a fight, our own panel sits right of the sheet, as tall as it: the
+profession's name, Search, "Next:" with this character's queued enchants
+(`Queue:IsMine`), every enchant known, then the item (name, Replaces:,
+Cost:) and Enchant or Put It On. It starts on the first queued enchant and
+the item Equipment likes best, else the first item it fits.
+
+- The game's window goes under `ns.Veil` (`UI/Veil.lua`, the same file as
+  Butler's and Equipment's; a fix belongs in all three). It stays open, so
+  casting works as from the strip (`EnchantWindow:Cast` names the recipe).
+  It comes back when the sheet or Enchanting closes, a fight starts
+  (`PLAYER_REGEN_DISABLED`), the close gem is clicked (until the sheet or
+  Enchanting opens again) or the switch goes off.
+- Worn items the enchant fits get a gold ring on their sheet slot (our own
+  button laid over it); a click picks that item. While a spell waits for
+  its item the rings let the click through to the game's slot.
+- The one window, the Tradeskills window and the craft pane fold into
+  their round buttons once each while the panel shows (`FoldMain`), and
+  open again after. The enchant strip and the craft strip stay out of
+  sight meanwhile (`EnchantWindowUI:Update`, `CraftStrip:Show`).
+- "Enchant by the Sheet:" on the Profession Window part of Settings,
+  `enchantBySheet`, off unless ticked; never rename it. Probe line
+  "enchant by the sheet" under `/bts enchant`. Tested in
+  `tools/test_enchantsheet.lua`.
