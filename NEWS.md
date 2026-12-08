@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.66.5
+
+Fixes and changes:
+- Rows in the Shopping lists window no longer overlap. The amount box, Search and x now sit on the name line.
+
 ## 1.66.4
 
 Fixes and changes:
