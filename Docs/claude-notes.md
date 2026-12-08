@@ -6219,3 +6219,18 @@ over with the event, and how long a whole sweep takes.
 A browse row over 3 times under the usual price is still held for a search
 (`Prices.BrowseLow`), so a real drop that big on a page-by-page scan waits
 for it. Tested in `tools/test_scanmissed.lua`. Not seen in game.
+
+## Goblin auction house prices (2026-12-08)
+
+The owner asked to keep the goblin (neutral) auction houses' price data
+apart from his side's, with no new tooltip line. `Config:GetPriceTable()`
+gives `neutralPrices[realm]` (never rename it) while
+`Auctions:AtNeutralHouse()` is true: the auction house is open and its
+auctioneer answers to no side (`Auctions:CurrentHouse()`). Scan stamps go
+under `Config:GetPriceKey()` (the realm key plus `#neutral`). Reads go
+through `Prices:ReadRecord` (`Get`, `GetScanValue`): an item with no goblin
+scan reads the side's record, which must never be written to. Sharing
+(`GuildPrices:BatchItems`, `AccountLink`, `PriceTransfer`) and the far-price
+guards read `Prices:GetHomeTable()`. The price graph and the Stats tab skip
+goblin readings. Settings' clear prices clears both. Tested in
+`tools/test_neutralprices.lua`.
