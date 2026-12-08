@@ -258,6 +258,31 @@ check("off: Butler holds nothing", Keep:Here(1000) == nil and Keep:KeptHere(1000
 settings.keepOnHandOn = true
 check("on again: queues again", Keep:Check(nil) > 0)
 
+-- 10. A new number tells an open Butler window to judge again (Butler's
+-- bank-aware hold, 2026-12-08): before, it caught up only on the next bag
+-- change or when opened again.
+settle()
+local told = 0
+_G.BlackthornesButler = { Verdicts = { Changed = function() told = told + 1 end } }
+-- Held and queued already cover it, so nothing new is queued.
+Keep:Set(1000, 1)
+settle()
+check("covered: nothing queued for it", Keep:Short(1000) == 0)
+told = 0
+Keep:Set(1000, 2)
+settle()
+check("a new number tells Butler", told == 1)
+Keep:Set(1000, 2)
+settle()
+check("the same number again tells nothing", told == 1)
+Keep:Set(1000, 0)
+settle()
+check("taking it off tells Butler", told == 2)
+Keep:Set(1000, 0)
+settle()
+check("nothing to take off tells nothing", told == 2)
+_G.BlackthornesButler = nil
+
 for _, key in ipairs({ "GetTime", "C_Timer", "UnitGUID", "UnitCastingInfo", "GetItemInfo", "C_Item" }) do
     _G[key] = saved[key]
 end
