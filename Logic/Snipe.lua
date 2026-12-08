@@ -330,9 +330,112 @@ local function AfterCut(copper)
     return math.floor(copper * (1 - cut))
 end
 
+--------------------------------------------------------------------------
+-- Ignored in Snipe (2026-12-08): items the player put away with a row's x.
+-- Account wide, kept apart from Ready to sell's ignoredSellItems. My Lists
+-- still shows them: an item on the player's own list is wanted.
+--------------------------------------------------------------------------
+
+local function IgnoredTable()
+    local db = ns.db
+    if not db then return nil end
+    if type(db.snipeIgnoredItems) ~= "table" then db.snipeIgnoredItems = {} end
+    return db.snipeIgnoredItems
+end
+
+function Snipe:IsIgnored(itemID)
+    local db = ns.db
+    return itemID ~= nil and db ~= nil and type(db.snipeIgnoredItems) == "table"
+        and db.snipeIgnoredItems[itemID] ~= nil
+end
+
+--- Is this item left out of the watch kind? Never for My Lists.
+function Snipe:Hides(itemID, kind)
+    return (kind or self:Watch()) ~= "lists" and self:IsIgnored(itemID)
+end
+
+local function PlainName(itemID)
+    local name
+    if C_Item and C_Item.GetItemNameByID then
+        local ok, got = pcall(C_Item.GetItemNameByID, itemID)
+        if ok and type(got) == "string" and got ~= "" then name = got end
+    end
+    if not name and Util.GetItemLabel then
+        local ok, got = pcall(Util.GetItemLabel, itemID)
+        if ok and type(got) == "string" and got ~= "" then name = got end
+    end
+    return name or ("item " .. tostring(itemID))
+end
+
+--- Ignore an item (on = true) or bring it back (false).
+function Snipe:SetIgnored(itemID, on, name)
+    local list = IgnoredTable()
+    if not (list and itemID) then return end
+    if on then
+        if type(name) ~= "string" or name == "" then name = PlainName(itemID) end
+        list[itemID] = name
+        -- Out of the pool and the pass, so it is never asked about again.
+        local keptPool = {}
+        for _, row in ipairs(pool) do
+            if row.id ~= itemID then keptPool[#keptPool + 1] = row end
+        end
+        local keptLane, at = {}, cursor
+        for i, row in ipairs(lane) do
+            if row.id ~= itemID then keptLane[#keptLane + 1] = row
+            elseif i < cursor then at = at - 1 end
+        end
+        if self:Watch() ~= "lists" then pool, lane, cursor = keptPool, keptLane, math.max(1, at) end
+    else
+        list[itemID] = nil
+        -- Back in the next time Snipe starts.
+    end
+    Moved()
+end
+
+--- The ignored items, A to Z: { { itemID, name }, ... }.
+function Snipe:GetIgnored()
+    local out = {}
+    local db = ns.db
+    for itemID, name in pairs(db and type(db.snipeIgnoredItems) == "table" and db.snipeIgnoredItems or {}) do
+        out[#out + 1] = { itemID = itemID,
+            name = type(name) == "string" and name or ("item " .. tostring(itemID)) }
+    end
+    table.sort(out, function(a, b)
+        local left, right = a.name:lower(), b.name:lower()
+        if left ~= right then return left < right end
+        return a.itemID < b.itemID
+    end)
+    return out
+end
+
+--- The row's x: a readied buy for the item goes first, then the item
+--- leaves the list at once and is never watched again.
+function Snipe:Ignore(find)
+    if not (find and find.itemID) then return false end
+    if find.kind == "lists" then return false end
+    local id = find.itemID
+    local pending = self.pending
+    if pending and pending.find and pending.find.itemID == id then self:CancelBuy() end
+    local name = PlainName(id)
+    self:SetIgnored(id, true, name)
+    local kept = {}
+    for _, other in ipairs(self.finds) do
+        if other.itemID ~= id then kept[#kept + 1] = other end
+    end
+    self.finds = kept
+    if self.dinged then self.dinged[id] = nil end
+    Moved()
+    local label = (Util.GetItemLabel and Util.GetItemLabel(id)) or name
+    if ns.Print then
+        ns.Print(L.Format("ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings.", label))
+    end
+    return true
+end
+
 --- Worth of one unit, or nil when it is not watched. kind: priced, disenchant.
 function Snipe:WorthOf(itemID, mode)
     mode = mode or self:Watch()
+    if mode ~= "lists" and self:IsIgnored(itemID) then return nil end
     if mode == "vendor" then
         local d = ns.Disenchant
         if not (d and d.GetSellPrice) then return nil end
@@ -357,8 +460,16 @@ function Snipe:WorthOf(itemID, mode)
         return AfterCut(value)
     end
     if not (ns.Prices and ns.Prices.GetValue) then return nil end
-    -- Greys are worth their vendor price only, never a snipe.
-    if Quality(itemID) == 0 then return nil end
+    -- Greys are worth their vendor price only, never a snipe. White
+    -- weapons and armor neither (2026-12-08): a vendor pays more than any
+    -- buyer, and one listed high made a fake deal. Below Vendor keeps
+    -- them, and white materials still show.
+    local quality = Quality(itemID)
+    if quality == 0 then return nil end
+    if quality == 1 then
+        local class = ItemClass(itemID)
+        if class == 2 or class == 4 then return nil end
+    end
     local ok, value = pcall(ns.Prices.GetValue, ns.Prices, itemID)
     if not (ok and type(value) == "number") then return nil end
     if value < self.MIN_WORTH then return nil end
@@ -789,7 +900,8 @@ function Snipe:Next()
     local last = math.min(#lane, cursor + self:BatchSize() - 1)
     for i = cursor, last do
         local row = lane[i]
-        local ok, key = pcall(C_AuctionHouse.MakeItemKey, row.id)
+        local ok, key = false, nil
+        if not self:Hides(row.id) then ok, key = pcall(C_AuctionHouse.MakeItemKey, row.id) end
         if ok and key then
             keys[#keys + 1] = key
             batch[row.id] = row.worth
@@ -932,7 +1044,7 @@ function Snipe:OnBrowseResults()
     for _, row in ipairs(rows) do
         local key = row.itemKey
         local id = key and key.itemID
-        if id and mine.batch[id] and (key.itemSuffix or 0) == 0 then
+        if id and mine.batch[id] and (key.itemSuffix or 0) == 0 and not self:Hides(id) then
             local price = ns.Posting and ns.Posting.RivalFromRow
                 and ns.Posting.RivalFromRow(id, row.minPrice, row.containsOwnerItem)
                 or row.minPrice

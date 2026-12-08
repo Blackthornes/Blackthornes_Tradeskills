@@ -31,12 +31,18 @@ local RIGHT_PAD = 8
 local BUY_WIDTH = 76
 local BUY_HEIGHT = 24
 local BUY_GAP = 6
+-- The red x past Buy puts an item away for good (2026-12-08). The drawer
+-- grows by its room on this tab, so names keep theirs.
+local IGNORE_WIDTH = 20
+local IGNORE_GAP = 5
+SnipeView.EXTRA_WIDTH = IGNORE_WIDTH + IGNORE_GAP
+local BUY_RIGHT = RIGHT_PAD + IGNORE_WIDTH + IGNORE_GAP
 local SORT_ARROW = [[Interface\AddOns\]] .. (ns.ADDON_NAME or "Blackthornes_TS") .. [[\Media\Frame\SortArrow]]
 
 -- Right edge of cell n (1 = Under Average, 2 = Price, 3 = Average), left of
 -- the row's Buy button.
 local function CellRight(n)
-    return -(RIGHT_PAD + BUY_WIDTH + BUY_GAP + (n - 1) * (CELL_WIDTH + CELL_GAP))
+    return -(BUY_RIGHT + BUY_WIDTH + BUY_GAP + (n - 1) * (CELL_WIDTH + CELL_GAP))
 end
 local NAME_RIGHT = CellRight(3) - CELL_WIDTH - 6
 
@@ -202,7 +208,13 @@ local function CreateRow(row)
     row.buy = Widgets.CreateButton(row, L["Buy"], function()
         if row.data then SnipeView:RowBuy(row.data) end
     end, { width = BUY_WIDTH, height = BUY_HEIGHT, primary = true, fontSize = "tiny" })
-    row.buy:SetPoint("RIGHT", row, "RIGHT", -RIGHT_PAD, 0)
+    row.buy:SetPoint("RIGHT", row, "RIGHT", -BUY_RIGHT, 0)
+
+    row.ignore = Widgets.CreateButton(row, "x", function()
+        if row.data and Snipe().Ignore then Snipe():Ignore(row.data) end
+    end, { width = IGNORE_WIDTH, height = 18,
+           tooltip = L["Hides this from Snipe. Restore it in Settings."] })
+    row.ignore:SetPoint("RIGHT", row, "RIGHT", -RIGHT_PAD, 0)
     local label = row.buy.label
     if label then
         label:ClearAllPoints()
@@ -425,6 +437,8 @@ local function UpdateRow(row, find)
     end
 
     DressRowBuy(row, find)
+    -- My Lists keeps every item: the player put it on a list.
+    if row.ignore then row.ignore:SetShown(find.kind ~= "lists") end
     SnipeView:DressHold(row)
     DressScanChip(row, find)
 
@@ -468,6 +482,7 @@ local function ClickRow(find, _, mouseButton)
     end
 end
 SnipeView.ClickRow = ClickRow
+SnipeView._CreateRow, SnipeView._UpdateRow, SnipeView._CellRight = CreateRow, UpdateRow, CellRight
 
 --------------------------------------------------------------------------------
 -- Settings strip

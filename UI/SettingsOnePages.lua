@@ -706,7 +706,7 @@ function OnePage.queue(kit)
     kit:Switch(L["Disenchant Next Button:"], L["One per click."], OffKey("queueDisenchantNext"),
         Writes("queueDisenchantNext", Redraw))
 
-    -- The six lists in one box, as on the old page: last, since each grows.
+    -- The seven lists in one box, as on the old page: last, since each grows.
     kit:Section(L["Your Lists"])
     local function Lists()
         local lists = {}
@@ -760,6 +760,12 @@ function OnePage.queue(kit)
         end
         Add("items", L["Ignored Items"], L["None. Click the x on an item in Ready to sell at the auction house."], items,
             L["Restore"], function(itemID) ns.Posting:SetIgnored(itemID, false) end)
+        local sniped = {}
+        for _, entry in ipairs(ns.Snipe and ns.Snipe.GetIgnored and ns.Snipe:GetIgnored() or {}) do
+            sniped[#sniped + 1] = { key = entry.itemID, name = Colored(entry.name, entry.itemID) }
+        end
+        Add("snipe", L["Ignored in Snipe"], L["None. Click the x on a find in Snipe."], sniped,
+            L["Restore"], function(itemID) ns.Snipe:SetIgnored(itemID, false) end)
         local keeps = {}
         for _, entry in ipairs(ns.KeepHere and ns.KeepHere:Items() or {}) do
             keeps[#keeps + 1] = { key = entry.itemID,

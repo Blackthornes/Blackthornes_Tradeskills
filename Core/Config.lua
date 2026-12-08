@@ -861,6 +861,11 @@ local DEFAULTS = {
     -- client has not loaded. See Posting:SetIgnored.
     ignoredSellItems = {},
 
+    -- itemID -> the item's name: items the player put away with the x on a
+    -- Snipe row (2026-12-08). Account wide, apart from ignoredSellItems; My
+    -- Lists still shows them. Never rename it. See Snipe:SetIgnored.
+    snipeIgnoredItems = {},
+
     -- itemID -> the item's name: items starred on the Prices tab to keep an
     -- eye on. Account wide. See Prices:SetFavourite.
     favouritePrices = {},

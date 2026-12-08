@@ -4471,3 +4471,9 @@ L["Keep on Hand"] = "Tener a mano"
 L["Keep"] = "Guardar"
 L["queued %d %s to keep %d on hand."] = "%d %s en la cola para tener %d a mano."
 L["Set Keep on Hand: on a recipe to add it here."] = "Pon un número en Tener a mano: en una receta para añadirlo aquí."
+
+-- Ignored in Snipe (2026-12-08)
+L["Hides this from Snipe. Restore it in Settings."] = "Lo oculta de Gangas. Lo restauras en los ajustes."
+L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s ignorado: ya no sale en Gangas. Restáuralo en Ignorados en Gangas en los ajustes."
+L["Ignored in Snipe"] = "Ignorados en Gangas"
+L["None. Click the x on a find in Snipe."] = "Ninguno. Haz clic en la x de un hallazgo en Gangas."
