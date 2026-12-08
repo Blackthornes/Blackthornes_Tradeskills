@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.67.0
+
+- Shopping lists are easier to build. New List sits at the top, and a List Name row handles New List, Rename, Copy and Paste a List.
+- Each list ends with an Add Item row. Type a name, or Shift-click an item.
+- At the auction house, Search All checks a whole list, one item at a time.
+
+Fixes and changes:
+- Butler no longer mails away copies that Keep on Hand still needs on the character playing.
+- An amount box with the keyboard no longer blocks the name row in a list.
+
 ## 1.66.5
 
 Fixes and changes:

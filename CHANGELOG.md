@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.67.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **New.** Easier Shopping lists. New List now sits at the top beside Paste a List. New List, Rename, Copy and Paste a List share one List Name row, and Make List opens the new list ready for its first item.
+- **New.** An open list ends with an Add Item row. Type a name and pick it from the names under the box, or Shift-click an item.
+- **New.** At the auction house, one Search All button under the list name searches the whole list, one item at a time.
+- **Fix.** Butler no longer mails away copies that Keep on Hand still needs on the character playing.
+- **Fix.** An amount box with the keyboard no longer blocks the name row in a list.
+
 ## 1.66.5
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
