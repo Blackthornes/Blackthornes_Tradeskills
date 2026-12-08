@@ -4472,3 +4472,9 @@ L["Keep on Hand"] = "Держать под рукой"
 L["Keep"] = "Оставить"
 L["queued %d %s to keep %d on hand."] = "В очереди %d %s, чтобы под рукой было %d."
 L["Set Keep on Hand: on a recipe to add it here."] = "Укажи число в «Держать под рукой:» у рецепта, и он появится здесь."
+
+-- Ignored in Snipe (2026-12-08)
+L["Hides this from Snipe. Restore it in Settings."] = "Убирает это из «Охоты». Вернуть можно в настройках."
+L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s скрыт: больше не показывается в «Охоте». Вернуть можно в настройках, в разделе «Скрытые в Охоте»."
+L["Ignored in Snipe"] = "Скрытые в Охоте"
+L["None. Click the x on a find in Snipe."] = "Нет. Нажми x у находки в «Охоте»."

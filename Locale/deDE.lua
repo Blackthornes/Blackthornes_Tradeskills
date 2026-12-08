@@ -4469,3 +4469,9 @@ L["Keep on Hand"] = "Griffbereit halten"
 L["Keep"] = "Behalten"
 L["queued %d %s to keep %d on hand."] = "%d %s auf die Liste gesetzt, damit du %d griffbereit hast."
 L["Set Keep on Hand: on a recipe to add it here."] = "Gib bei einem Rezept eine Zahl bei Griffbereit halten: ein, dann steht es hier."
+
+-- Ignored in Snipe (2026-12-08)
+L["Hides this from Snipe. Restore it in Settings."] = "Blendet das in Schnappen aus. In den Einstellungen holst du es zurück."
+L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s ignoriert: es erscheint nicht mehr in Schnappen. Hol es in den Einstellungen unter In Schnappen ignoriert zurück."
+L["Ignored in Snipe"] = "In Schnappen ignoriert"
+L["None. Click the x on a find in Snipe."] = "Keine. Klick in Schnappen auf das x bei einem Fund."

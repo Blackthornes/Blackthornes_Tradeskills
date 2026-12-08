@@ -1695,7 +1695,7 @@ function PostPanel:PlaceBar()
     if not (bar and self.frame) then return end
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", self.frame, "TOPLEFT", EDGE_PAD, -HEADER_TOP)
-    bar:SetWidth(PANEL_WIDTH - 2 * EDGE_PAD)
+    bar:SetWidth(self:Width() - 2 * EDGE_PAD)
     bar:Show()
 end
 
@@ -2426,7 +2426,7 @@ function PostPanel:DesiredHeight(auctionFrame, left)
         -- Only when the two really do share screen space. The main window is
         -- movable, so most of the time it is somewhere else entirely.
         if windowTop and windowLeft and windowRight then
-            if windowRight > left and windowLeft < left + PANEL_WIDTH
+            if windowRight > left and windowLeft < left + PostPanel:Width()
                 and windowTop > bottom then
                 bottom = windowTop + PANEL_GAP
             end
@@ -2534,7 +2534,7 @@ function PostPanel:SideFrame(auctionFrame)
     if not (ahRight and ahTop and ahBottom) then return nil end
 
     -- Where the panel would sit, docked beside the auction window.
-    local dockLeft, dockRight = ahRight + PANEL_GAP, ahRight + PANEL_GAP + PANEL_WIDTH
+    local dockLeft, dockRight = ahRight + PANEL_GAP, ahRight + PANEL_GAP + PostPanel:Width()
 
     for _, frame in ipairs(candidates) do
         if frame ~= auctionFrame and frame ~= self.frame and IsShownFrame(frame) then
@@ -2580,7 +2580,7 @@ function PostPanel:PastOwnPanes(frame, right, ahTop, ahBottom)
                 -- craft pane sits clear of the profession tabs, which stick
                 -- out past that window's edge, so it is not right beside it.
                 if left and paneRight and top and bottom
-                    and left < right + PANEL_GAP + PANEL_WIDTH and paneRight > right
+                    and left < right + PANEL_GAP + PostPanel:Width() and paneRight > right
                     and bottom < ahTop and top > ahBottom then
                     frame, right, moved = pane, paneRight, true
                 end
@@ -2600,7 +2600,7 @@ function PostPanel:Placement(auctionFrame)
 
     local left = sideRight + PANEL_GAP
     local screenRight = _G.UIParent and Edge(_G.UIParent, "GetRight")
-    local fits = not screenRight or left + PANEL_WIDTH <= screenRight
+    local fits = not screenRight or left + PostPanel:Width() <= screenRight
 
     return side, left, fits
 end
@@ -3451,6 +3451,26 @@ function PostPanel:Place()
     if self.frame and self.frame:IsShown() then self:Reflow() end
 end
 
+--- The drawer's width: wider on the Snipe tab by its rows' x (2026-12-08),
+--- so item names keep their room. Inside the one window it fills its place.
+function PostPanel:Width()
+    local Snipe = ns.SnipeView
+    if self.view == "snipe" and Snipe and Snipe.parts and not Snipe.broken then
+        return PANEL_WIDTH + (tonumber(Snipe.EXTRA_WIDTH) or 0)
+    end
+    return PANEL_WIDTH
+end
+
+function PostPanel:FitWidth()
+    local frame = self.frame
+    if not frame or self.inOne then return end
+    local width = self:Width()
+    if frame.GetWidth and math.abs((frame:GetWidth() or 0) - width) < 0.5 then return end
+    frame:SetWidth(width)
+    if self.header and self.header.SetWidth then self.header:SetWidth(width - 2 * EDGE_PAD) end
+    if self.switch and self.switch.SetRoom then self.switch:SetRoom(width - 28) end
+end
+
 function PostPanel:Refresh()
     -- Before the shown check: this is how a panel that stepped aside for the
     -- character window comes back.
@@ -3552,6 +3572,7 @@ function PostPanel:Refresh()
     if View and View.list and View:HeldBy(self.frame) then View:SetShown(self.view == "lists") end
     local Auctions = ns.AuctionsView
     if Auctions and Auctions.list then Auctions:SetShown(self.view == "auctions") end
+    self:FitWidth()
     local Snipe = ns.SnipeView
     if Snipe and Snipe.parts and (Snipe.shown or false) ~= (self.view == "snipe") then
         Snipe:SetShown(self.view == "snipe")

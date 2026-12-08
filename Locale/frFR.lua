@@ -4470,3 +4470,9 @@ L["Keep on Hand"] = "Garder sous la main"
 L["Keep"] = "Garder"
 L["queued %d %s to keep %d on hand."] = "%d %s mis dans la file pour en garder %d sous la main."
 L["Set Keep on Hand: on a recipe to add it here."] = "Mets un nombre dans Garder sous la main : sur une recette pour l'ajouter ici."
+
+-- Ignored in Snipe (2026-12-08)
+L["Hides this from Snipe. Restore it in Settings."] = "Le cache des Affaires. Remets-le dans les réglages."
+L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s ignoré : il ne s'affiche plus dans Affaires. Remets-le sous Ignorés dans Affaires dans les réglages."
+L["Ignored in Snipe"] = "Ignorés dans Affaires"
+L["None. Click the x on a find in Snipe."] = "Aucun. Clique sur le x d'une trouvaille dans Affaires."

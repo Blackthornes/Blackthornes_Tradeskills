@@ -3122,6 +3122,22 @@ Not yet seen in game. Tested in `tools/test_snipestaleprice.lua`,
 - deDE "Pay %s" is now "%s zahlen" (the owner's okayed wording), which
   Favors' Buy button shares.
 
+Ignore an item (2026-12-08, the owner said build it). Each Snipe row has a
+red x past Buy (`row.ignore`, modeled on Ready to sell's). `Snipe:Ignore(find)`
+lets a readied buy for that item go first (`CancelBuy`), drops the find,
+takes the item out of the pool and the pass, and prints a chat line. Saved
+account wide as `ns.db.snipeIgnoredItems` (itemID -> name, never rename),
+apart from `ignoredSellItems`. `WorthOf` returns nil for it in Priced Items,
+To Disenchant and Below Vendor, and `Next` and `OnBrowseResults` skip it
+through `Snipe:Hides(id)`, so an answer already on its way can't bring it
+back. My Lists still shows it, and its rows have no x. Settings lists it as
+"Ignored in Snipe" right after Ignored Items, with Restore
+(`Snipe:GetIgnored`, `Snipe:SetIgnored(id, false)`). The drawer is
+`SnipeView.EXTRA_WIDTH` wider on the Snipe tab (`PostPanel:Width`,
+`PostPanel:FitWidth`; the dock checks use the same width). Priced Items also
+skips white (quality 1) weapons and armor; Below Vendor keeps them and white
+materials still show. Tested in `tools/test_snipeignore.lua`.
+
 ## The Enchant strip
 
 The owner said build it (2026-11-05) as a window beside the Enchanting

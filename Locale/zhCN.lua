@@ -4468,3 +4468,9 @@ L["Keep on Hand"] = "常备数量"
 L["Keep"] = "自留"
 L["queued %d %s to keep %d on hand."] = "已将 %d 个%s加入队列，常备 %d 个。"
 L["Set Keep on Hand: on a recipe to add it here."] = "在配方的常备数量：里填个数字，它就会出现在这里。"
+
+-- Ignored in Snipe (2026-12-08)
+L["Hides this from Snipe. Restore it in Settings."] = "把它从“捡漏”里藏起来。可以在设置里恢复。"
+L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "已忽略 %s：它不会再出现在“捡漏”里。可以在设置的“捡漏里忽略的物品”中恢复。"
+L["Ignored in Snipe"] = "捡漏里忽略的物品"
+L["None. Click the x on a find in Snipe."] = "没有。在“捡漏”里点击某个发现上的 x。"

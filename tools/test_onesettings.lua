@@ -602,6 +602,33 @@ check("the row goes once the list is empty", listRow and not listRow.shown)
 check("the page is sized to the empty list's words", queueKit.y == before + 4, tostring(before) .. " " .. tostring(queueKit.y))
 ns.Profit.GetIgnored, ns.Profit.SetIgnored = nil, nil
 
+-- Ignored in Snipe (2026-12-08): its own list, with Restore.
+do
+    local back
+    local oldSnipe = ns.Snipe
+    ns.Snipe = {
+        GetIgnored = function() return back and {} or { { itemID = 4242, name = "Worn Shortsword" } } end,
+        SetIgnored = function(_, itemID, on) if itemID == 4242 and on == false then back = true end end,
+    }
+    settings.settingsQueueList = "snipe"
+    Window:ShowPage("tradeskills", "queue")
+    local kit = Window:Content("tradeskills", "queue").kit
+    kit:Sync()
+    local row
+    local function Find(frame)
+        for _, child in ipairs(frame.children or {}) do
+            if child.entry and child.entry.key == 4242 and child.button then row = child end
+            Find(child)
+        end
+    end
+    Find(kit.content)
+    check("Ignored in Snipe shows its item under the box", row ~= nil and row.shown)
+    if row then row.button:GetScript("OnClick")(row.button) end
+    check("Restore brings it back to Snipe", back == true)
+    check("the row goes once the list is empty", row and not row.shown)
+    ns.Snipe = oldSnipe
+end
+
 -- Your Lists drawn by another addon's copy of the window (Butler loads
 -- first). Picking a longer list grew the page but not the scroll, so its
 -- last rows could not be reached (Discord, 2026-12-05). The scroll follows
