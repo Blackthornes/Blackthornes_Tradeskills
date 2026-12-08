@@ -13,6 +13,8 @@
 --      still needs from this character's bags, and no more.
 --   7. The chat line follows "Crafts in Chat:".
 --   8. Nothing is queued when no character in reach can make the item.
+--   9. Butler (KeepOnHand:Here) and mail to another character
+--      (KeepHere:Kept) hold the same copies.
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -92,6 +94,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/QueueActions.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepOnHand.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 
 local Queue, Keep, Actions = ns.Queue, ns.KeepOnHand, ns.QueueActions
 
@@ -200,6 +203,25 @@ ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
 check("never holds more than it would list", (Keep:HoldHere(1000, 2)) == 2)
 check("no number: nothing held", (Keep:HoldHere(2000, 4)) == 0)
 
+-- 9. Butler and mail to another character hold the same copies
+-- (2026-12-08: a player's kept items were mailed off by Butler). Keep 3,
+-- 3 carried, none elsewhere: all 3 held; 1 in the bank counts.
+bags[1000] = 3
+check("Butler's number: every bag copy the keep needs", (Keep:Here(1000)) == 3, Keep:Here(1000))
+bank[1000] = 1
+check("a copy in the bank counts toward the keep", (Keep:Here(1000)) == 2)
+check("kept here in all: bags and bank", Keep:KeptHere(1000) == 3)
+check("mail for a craft leaves the kept copies", select(2, ns.KeepHere:Spare(1000, 3, 1, 0)) == 0
+    and (ns.KeepHere:Spare(1000, 3, 1, 0)) == 1)
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 3
+check("alts hold enough: Butler holds nothing", (Keep:Here(1000)) == 0 and Keep:KeptHere(1000) == 0)
+ns.db.characters["Player-1-0000BBBB"].inventory[1000] = 0
+check("no number: nil for Butler", Keep:Here(2000) == nil and Keep:KeptHere(2000) == 0)
+guid = nil
+check("who is playing unknown: the whole keep", (Keep:Here(1000)) == 3 and Keep:KeptHere(1000) == 3)
+guid = "Player-1-0000AAAA"
+bags[1000], bank[1000] = 4, 0
+
 -- 8. Only a maker in reach (2026-12-06). The one playing knows no recipe
 -- for it. A crafter on the other side, or on another realm, queues nothing;
 -- one on this realm and side does.
@@ -232,6 +254,7 @@ check("switched off", Keep:Enabled() == false)
 Queue:Clear()
 check("off: Check queues nothing", Keep:Check(nil) == 0 and #ns.db.queue == 0)
 check("off: Sell list holds nothing", Keep:HoldHere(1000, 5) == 0)
+check("off: Butler holds nothing", Keep:Here(1000) == nil and Keep:KeptHere(1000) == 0)
 settings.keepOnHandOn = true
 check("on again: queues again", Keep:Check(nil) > 0)
 

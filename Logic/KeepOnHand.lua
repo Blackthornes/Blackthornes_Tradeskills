@@ -19,7 +19,9 @@
 --
 -- Queued rows show Keep on their AH/DE/Vendor button (QueueActions), and
 -- the auction house's Sell list holds back what the keep needs here
--- (Posting, KeepOnHand:HoldHere).
+-- (Posting, KeepOnHand:HoldHere). Butler's verdicts hold the same copies
+-- (KeepOnHand:Here), and mail to another character for a craft leaves
+-- them too (KeepHere:Kept reads KeepOnHand:KeptHere).
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -290,17 +292,47 @@ end
 --- this realm and side. Returns hold and the keep, or 0.
 function KeepOnHand:HoldHere(itemID, count)
     count = tonumber(count) or 0
-    if not self:Enabled() then return 0 end
+    if count <= 0 then return 0 end
+    local need, keep = self:Here(itemID)
+    if not need then return 0 end
+    return math.min(count, need), keep
+end
+
+--------------------------------------------------------------------------------
+-- What Butler and this addon's mail hold back
+--------------------------------------------------------------------------------
+
+--- How many bag copies the character playing holds for the keep: the keep
+--- less every copy held elsewhere on this realm and side (its own bank and
+--- mail too). nil when no number is set or Keep on Hand is off. When the
+--- client won't say who is playing, the whole keep (holding more is safe).
+--- Butler reads it inside a pcall (KeepHere.FromTradeskills), so a mail
+--- rule or an alt's want never sends kept copies off (a player asked,
+--- 2026-12-08). The second return is the keep.
+function KeepOnHand:Here(itemID)
+    if not self:Enabled() then return nil end
     local keep = self:Get(itemID)
-    if not keep or count <= 0 then return 0 end
+    if not keep then return nil end
+    if not self.KnowsWhoIsPlaying() then return keep, keep end
     local carried = 0
     if ns.Inventory and ns.Inventory.GetBagCount then
         local ok, bags = pcall(ns.Inventory.GetBagCount, ns.Inventory, itemID)
         carried = ok and tonumber(bags) or 0
     end
     local elsewhere = math.max(0, self:Have(itemID) - carried)
-    local need = math.max(0, keep - elsewhere)
-    return math.min(count, need), keep
+    return math.max(0, keep - elsewhere), keep
+end
+
+--- How many the character playing keeps in all (bags, bank and mail): the
+--- keep less what the other characters on this realm and side hold. 0 for
+--- none. KeepHere:Kept takes it, so mail to another character for a craft
+--- leaves these copies too.
+function KeepOnHand:KeptHere(itemID)
+    if not self:Enabled() then return 0 end
+    local keep = self:Get(itemID)
+    if not keep then return 0 end
+    if not self.KnowsWhoIsPlaying() then return keep end
+    return math.max(0, keep - self:HeldByOthers(itemID))
 end
 
 --------------------------------------------------------------------------------
