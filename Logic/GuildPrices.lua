@@ -249,7 +249,8 @@ end
 --- The items Batches sends, lowest ID first (every one that qualifies; the
 --- first MAX_ITEMS go), and the price table they were read from.
 function GuildPrices:BatchItems(scanAt)
-    local prices = ns.Prices:GetTable()
+    -- Your side's prices only, even at a goblin auction house.
+    local prices = ns.Prices.GetHomeTable and ns.Prices:GetHomeTable() or ns.Prices:GetTable()
     local ids = {}
     for itemID, record in pairs(prices) do
         -- An item searched with nothing listed and never priced keeps a
@@ -461,7 +462,7 @@ end
 
 --- How far from your own fresh price a guildmate's may be.
 local function TooFar(itemID, value)
-    local own = ns.Prices:GetTable()[itemID]
+    local own = (ns.Prices.GetHomeTable and ns.Prices:GetHomeTable() or ns.Prices:GetTable())[itemID]
     if type(own) ~= "table" or type(own.market) ~= "number" or ns.Prices:IsStale(itemID) then return false end
     return value > own.market * GuildPrices.FAR or value * GuildPrices.FAR < own.market
 end

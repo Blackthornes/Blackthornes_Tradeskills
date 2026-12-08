@@ -62,7 +62,8 @@ PriceTransfer.SameRealm = SameRealm
 
 --- The records a code would carry, as { { id, market, min, seen } } by item.
 function PriceTransfer:Collect()
-    local prices = ns.Prices:GetTable() or {}
+    -- Your side's prices only, even at a goblin auction house.
+    local prices = (ns.Prices.GetHomeTable and ns.Prices:GetHomeTable() or ns.Prices:GetTable()) or {}
     local oldest = time() - self.KEEP_DAYS * 86400
     local rows = {}
 
@@ -173,7 +174,7 @@ function PriceTransfer:Import(code)
     local parsed, why = self:Parse(code)
     if not parsed then return false, why end
 
-    local prices = ns.Prices:GetTable()
+    local prices = ns.Prices.GetHomeTable and ns.Prices:GetHomeTable() or ns.Prices:GetTable()
     local added, updated, kept = 0, 0, 0
 
     for _, row in ipairs(parsed.rows) do

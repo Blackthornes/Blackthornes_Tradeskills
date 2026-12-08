@@ -68,7 +68,8 @@ local BROWSE_PAGE_ROWS = 50
 --- Never fewer than the pages read plus one, so the bar is not full early.
 function Scanner:BrowsePagesGuess()
     local guess = BROWSE_PAGES_FOR_BAR
-    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey()
+    local key = ns.Config and (ns.Config.GetPriceKey or ns.Config.GetRealmKey)
+    key = key and key(ns.Config)
     local seen = ns.db and key and type(ns.db.sweepSeenByRealm) == "table" and tonumber(ns.db.sweepSeenByRealm[key])
     if seen and seen > 0 then
         guess = math.max(guess, math.ceil(seen / BROWSE_PAGE_ROWS))
@@ -1062,7 +1063,9 @@ function Scanner:CommitBrowseResults(results, opts)
             -- does not start the same capped sweep again on every visit.
             if ns.db and ns.Config.GetRealmKey then
                 ns.db.lastCappedScanByRealm = ns.db.lastCappedScanByRealm or {}
-                ns.db.lastCappedScanByRealm[ns.Config:GetRealmKey()] = now
+                -- A goblin house's stamp sits apart (Config:GetPriceKey).
+                local key = ns.Config.GetPriceKey and ns.Config:GetPriceKey() or ns.Config:GetRealmKey()
+                ns.db.lastCappedScanByRealm[key] = now
             end
             ns.Print(L.Format("scan stopped at the %d page limit: %s items updated in %.1fs. Items on later pages were not reached, so this does not count as a full scan.",
                 MAX_BROWSE_PAGES, Util.Comma(recorded), elapsed))

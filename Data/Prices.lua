@@ -513,6 +513,43 @@ function Prices:GetTable()
     return ns.Config:GetPriceTable()
 end
 
+--- Your own side's prices, even while a goblin auction house is open (see
+--- Config:GetPriceTable). What sharing reads, so a goblin price never goes
+--- out as your side's.
+function Prices:GetHomeTable()
+    local config = ns.Config
+    if config and config.GetHomePriceTable then return config:GetHomePriceTable() end
+    return self:GetTable()
+end
+
+--- True while a goblin auction house is open and its prices are the ones in
+--- use.
+function Prices:AtNeutralHouse()
+    local config = ns.Config
+    return config and config.AtNeutralHouse and config:AtNeutralHouse() or false
+end
+
+--- An item's record to read: the goblin house's while one is open, else, or
+--- with no goblin scan of it yet, your side's. Never write to what this
+--- returns: at a goblin house it can be your side's record.
+function Prices:ReadRecord(itemID)
+    if itemID == nil then return nil end
+    local record = self:GetTable()[itemID]
+    if record == nil and self:AtNeutralHouse() then
+        record = self:GetHomeTable()[itemID]
+    end
+    return record
+end
+
+-- The key the scan stamps go under (Config:GetPriceKey): the realm key, kept
+-- apart for a goblin auction house.
+local function PriceKey()
+    local config = ns.Config
+    if not config then return nil end
+    if config.GetPriceKey then return config:GetPriceKey() end
+    return config.GetRealmKey and config:GetRealmKey() or nil
+end
+
 -- Which item each recent change was about, so a list can redo only the rows
 -- those items fill rather than rebuild itself for one price (the owner's
 -- smooth play rule). Keyed by the change's number: an item ID, or false for
@@ -680,14 +717,18 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
 
     Prices.AddReading(record, scannedAt, record.market, counted)
 
+    -- The graph and the Stats tab keep your side's house only: a goblin
+    -- house's readings stay in its own record.
+    local home = not Prices:AtNeutralHouse()
+
     -- The hour by hour graph keeps the cheapest posting, as buying sees it.
-    if ns.PriceHistory then
+    if home and ns.PriceHistory then
         ns.PriceHistory:Note(itemID, Prices.LowestListed(record), scannedAt)
         if counted then ns.PriceHistory:NoteListed(itemID, counted, scannedAt) end
     end
 
     -- The Stats tab's ninety days: the cheapest of each day, and its sales.
-    if ns.StatsLog then
+    if home and ns.StatsLog then
         local days = type(record.daily) == "table" and record.daily.days
         local count = type(days) == "table" and #days or 0
         local sold = count >= 2 and days[count - 1] == math.floor(scannedAt / 86400) and days[count] or nil
@@ -740,7 +781,7 @@ function Prices:RecordEmpty(itemID, scannedAt)
     Prices.AddReading(record, scannedAt, record.market, 0)
 
     -- Sold out counts on the volume bars: none listed this hour.
-    if ns.PriceHistory then ns.PriceHistory:NoteListed(itemID, 0, scannedAt) end
+    if ns.PriceHistory and not Prices:AtNeutralHouse() then ns.PriceHistory:NoteListed(itemID, 0, scannedAt) end
 
     return record
 end
@@ -878,7 +919,7 @@ function Prices:GetLastFullScan()
     if not db then return nil end
     local byRealm = db.lastFullScanByRealm
     if not byRealm then return db.lastFullScan end
-    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey()
+    local key = PriceKey()
     return key and byRealm[key] or nil
 end
 
@@ -894,7 +935,7 @@ end
 function Prices:GetLastScan()
     local full = self:GetLastFullScan()
     local db = ns.db
-    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey()
+    local key = PriceKey()
     local capped = db and key and db.lastCappedScanByRealm and db.lastCappedScanByRealm[key]
     if capped and (not full or capped > full) then return capped, true end
     return full, false
@@ -973,7 +1014,7 @@ function Prices:SetLastFullScan(at)
 
     local db = ns.db
     if not db then return end
-    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey()
+    local key = PriceKey()
     if key then
         db.lastFullScanByRealm = db.lastFullScanByRealm or {}
         db.lastFullScanByRealm[key] = at
@@ -1034,7 +1075,7 @@ function Prices:ClearMissingIfWhole(seen, startedAt, scannedAt)
     for _ in pairs(seen) do count = count + 1 end
 
     local db = ns.db or {}
-    local key = ns.Config and ns.Config.GetRealmKey and ns.Config:GetRealmKey() or "?"
+    local key = PriceKey() or "?"
     db.sweepSeenByRealm = db.sweepSeenByRealm or {}
     db.sweepRefusedByRealm = db.sweepRefusedByRealm or {}
 
@@ -1101,7 +1142,7 @@ end
 --------------------------------------------------------------------------------
 
 function Prices:Get(itemID)
-    return self:GetTable()[itemID]
+    return self:ReadRecord(itemID)
 end
 
 --- The cheapest posting at the last look, yours included, leaving out a lone
@@ -1386,7 +1427,7 @@ end
 --- What the scans alone say an item is worth, leaving out any price the
 --- player set. Same `which` as GetValue.
 function Prices:GetScanValue(itemID, which)
-    local record = self:GetTable()[itemID]
+    local record = self:ReadRecord(itemID)
     if not record then return nil end
 
     if which == "min" then
@@ -1473,7 +1514,7 @@ function Prices:RecordSuffix(itemID, suffix, marketValue, minBuyout, rival, quan
     -- Its own readings, so a suffix picked on the Prices tab draws its own
     -- graph and Stats rather than the item's (a player's report, 2026-11-21).
     Prices.AddReading(entry, entry.seen, entry.market, quantity, Prices.SUFFIX_READINGS)
-    if ns.PriceHistory and ns.PriceHistory.NoteSuffix then
+    if ns.PriceHistory and ns.PriceHistory.NoteSuffix and not Prices:AtNeutralHouse() then
         ns.PriceHistory:NoteSuffix(itemID, suffix, minBuyout or rival, quantity, entry.seen)
     end
 
