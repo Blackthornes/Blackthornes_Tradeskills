@@ -327,7 +327,12 @@ do
     local kinds = {}
     for _, e in ipairs(View:Entries()) do kinds[#kinds + 1] = e.kind end
     local joined = table.concat(kinds, ",")
-    check("an open list ends with the Buy Sets row", joined == "list,list,tools,item,item,sets")
+    check("an open list ends with the Buy Sets row", joined == "list,list,searchall,tools,item,item,add,sets")
+    ns.Scanner.isAuctionHouseOpen = false
+    kinds = {}
+    for _, e in ipairs(View:Entries()) do kinds[#kinds + 1] = e.kind end
+    check("away from the auction house there is no Search All", table.concat(kinds, ",") == "list,list,tools,item,item,add,sets")
+    ns.Scanner.isAuctionHouseOpen = true
     View.open = "queue"
     local queue = {}
     for _, e in ipairs(View:Entries()) do queue[#queue + 1] = e.kind end
@@ -344,12 +349,12 @@ do
         kinds[#kinds + 1] = e.kind
         if e.kind == "setitem" and e.active then active = e.index end
     end
-    check("a ready run shows the result and each row", table.concat(kinds, ",") == "list,list,result,setitem,setitem")
+    check("a ready run shows the result and each row", table.concat(kinds, ",") == "list,list,searchall,result,setitem,setitem")
     check("the row to buy next is lit", active == 2)
     ListSets.run.phase = "reading"
     kinds = {}
     for _, e in ipairs(View:Entries()) do kinds[#kinds + 1] = e.kind end
-    check("while reading, the items show and no tools or foot row", table.concat(kinds, ",") == "list,list,item,item")
+    check("while reading, the items show and no tools or foot row", table.concat(kinds, ",") == "list,list,searchall,item,item")
     ListSets.run = nil
     ns.ShoppingLists = savedLists
     local _ = L

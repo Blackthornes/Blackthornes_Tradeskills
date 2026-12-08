@@ -2,17 +2,21 @@
 -- The auction house drawer's Lists view: the player's named shopping lists
 -- (Logic/ShoppingLists.lua), beside Sell and Buy (UI/PostPanel.lua).
 --
--- A list is a row with its name, how many items, what is still to buy and a
--- gold Search that looks up every item on it the player still needs. A click
--- opens it: a row of tools (Rename, Copy, Delete), then a row per item with
--- how many are owned, the price, how many are wanted (a box to change it),
--- its own Search and an x. The first list, "From your craft queue", is the
+-- A list is a row with its name, how many items and what is still to buy. A
+-- click opens it: at the auction house one wide Search All that looks up
+-- every item on it the player still needs, a row of tools (Rename, Copy,
+-- Rules, Delete), then a row per item with how many are owned, how many are
+-- wanted (a box to change it), its own Search (auction house only) and an x,
+-- and last an Add Item: row. The first list, "From your craft queue", is the
 -- Buy view's list and only offers Save as a list.
 --
--- The foot holds one box that does what the moment needs: add an item to the
--- open list (type part of a name and pick it from the names above the box, or
--- Shift-click an item anywhere while a list is open), name a new list, rename
--- one, show a list's copy line or take a pasted one. Enter saves.
+-- New List and Paste a List sit at the top. Naming a list is its own row at
+-- the top of the lists (List Name:, Make List, Cancel); Rename and Copy show
+-- the same row in place of the list's name. Adding an item happens in the
+-- open list's Add Item: row (type part of a name and pick it from the names
+-- under the box), or by a Shift-click on an item anywhere while a list of
+-- your own is open. Enter does what the row is for (the owner's yes on the
+-- mockup, 2026-12-08: players found the one box at the foot confusing).
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -39,11 +43,18 @@ local SAME_CLICK = 0.3
 local QUEUE_KEY = "queue"
 
 View.open = nil       -- the key of the open list: an index, or QUEUE_KEY
-View.mode = nil       -- what the foot box does: add, new, rename, copy, paste
+View.mode = nil       -- what the List Name: row does: new, rename, copy, paste
 View.step = nil       -- a list searched one item at a time: { key, ids, needs, pos }
 View.armed = nil      -- { key, at } while Delete waits for its second click
 
 local function Lists() return ns.ShoppingLists end
+
+--- Searching needs the auction house: Search All and each item's Search
+--- show only while it is open.
+local function AtAuctionHouse()
+    return ns.Scanner ~= nil and ns.Scanner.isAuctionHouseOpen == true
+end
+View.AtAuctionHouse = AtAuctionHouse
 
 --------------------------------------------------------------------------------
 -- Building the rows
@@ -67,18 +78,30 @@ end
 --- Every row to draw, in order: each list, and the open one's tools and items.
 function View:Entries()
     local entries = {}
+    local atHouse = AtAuctionHouse()
+    -- A new list's name, or a pasted line, is typed at the top.
+    local naming = self.mode == "new" or self.mode == "paste"
+    if naming then entries[1] = { kind = "name", mode = self.mode } end
     local function AddList(key, name, lines, auto, rules, linked)
         local total, unpriced = Lists().Total(lines)
         local open = self.open == key
-        entries[#entries + 1] = {
+        local header = {
             kind = "list", key = key, name = name, auto = auto, open = open,
             count = #lines, total = total, unpriced = unpriced, linked = linked,
             searchable = Lists().Searchable(lines), lines = lines, rules = rules or 0,
         }
+        -- Rename and Copy show the List Name: row in place of the name.
+        local editing = (self.mode == "rename" or self.mode == "copy") and self.modeKey == key
+        entries[#entries + 1] = editing and { kind = "name", mode = self.mode, key = key } or header
         if not open then return end
         -- Buy Sets under way on this list (Logic/ListSets.lua): its rows
         -- show what to buy, and the tools wait.
         local run = not auto and not linked and ns.ListSets and ns.ListSets:RunFor(key)
+        -- Search All, under the open list's name, only at the auction house.
+        -- It reads Stop while Buy Sets runs.
+        if atHouse then
+            entries[#entries + 1] = { kind = "searchall", key = key, list = header }
+        end
         if run and run.phase == "ready" then
             entries[#entries + 1] = { kind = "result", key = key, run = run }
             local active = ns.ListSets:Active()
@@ -98,6 +121,10 @@ function View:Entries()
                 line = line, itemID = line.itemID }
             if (line.want or 0) > 0 then wanted = true end
         end
+        -- Add Item:, under the items of a list of your own.
+        if not auto and not linked and not run then
+            entries[#entries + 1] = { kind = "add", key = key }
+        end
         -- Buy Sets' foot row: Spend Up To: and the button.
         if not auto and not linked and not run and wanted and ns.ListSets then
             entries[#entries + 1] = { kind = "sets", key = key }
@@ -109,8 +136,12 @@ function View:Entries()
         AddList(held.index, held.list.name, LinesFor(held.index), false,
             ns.ListRules and ns.ListRules.Count(held.list) or 0)
     end
-    for _, list in ipairs(Lists():Linked()) do
+    local linked = Lists():Linked()
+    for _, list in ipairs(linked) do
         AddList(list.key, list.name, LinesFor(list.key), true, 0, true)
+    end
+    if #Lists():Readable() == 0 and #linked == 0 and not naming then
+        entries[#entries + 1] = { kind = "note" }
     end
     return entries
 end
@@ -220,7 +251,7 @@ function View:SearchLabel(entry)
     if step and step.key == entry.key and step.pos <= #step.ids then
         return L.Format("Next %d/%d", step.pos, #step.ids)
     end
-    return L["Search"]
+    return L["Search All"]
 end
 
 --------------------------------------------------------------------------------
@@ -289,17 +320,18 @@ local function CreateRow(row)
     row.icon = Theme.CreateItemIcon(row, 14)
     row.icon:SetPoint("TOPLEFT", 20, -4)
 
-    row.listSearch = Widgets.CreateButton(row, L["Search"], function()
+    -- Search All: the one bronze button, the width of the open list.
+    row.searchAll = Widgets.CreateButton(row, L["Search All"], function()
         local data = row.data
-        if not (data and data.kind == "list") then return end
+        if not (data and data.kind == "searchall") then return end
         if ns.ListSets and ns.ListSets:RunFor(data.key) then return ns.ListSets:Stop() end
-        View:SearchList(data)
-    end, { width = 66, height = 20, primary = true,
-        tooltip = L["Search the auction house for everything on this list you still need."] })
-    row.listSearch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        View:SearchList(data.list)
+    end, { width = 120, height = 22, primary = true })
+    row.searchAll:SetPoint("LEFT", row, "LEFT", 22, 0)
+    row.searchAll:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
     row.total = Theme.CreateLabel(row, "small", "text", "RIGHT")
-    row.total:SetPoint("RIGHT", row.listSearch, "LEFT", -6, 0)
+    row.total:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
     row.remove = Widgets.CreateButton(row, "x", function()
         local data = row.data
@@ -467,10 +499,12 @@ local ITEM_NAME_LEFT = 40
 --- Where an item row's amount box, Search and x go. With Most I'll Pay under
 --- the name they go up on the name line, so the boxes below have the whole
 --- width; else they sit in the middle. The craft queue's list has no x, so
---- its Search sits at the edge.
-local function ItemControls(row, tall, auto)
+--- its Search sits at the edge. Away from the auction house there is no
+--- Search, and the amount box takes its place.
+local function ItemControls(row, tall, auto, search)
     row.remove:ClearAllPoints()
     row.itemSearch:ClearAllPoints()
+    row.want:ClearAllPoints()
     if tall then
         row.remove:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -1)
     else
@@ -480,6 +514,11 @@ local function ItemControls(row, tall, auto)
         row.itemSearch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     else
         row.itemSearch:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+    end
+    if search or auto then
+        row.want:SetPoint("RIGHT", row.itemSearch, "LEFT", -4, 0)
+    else
+        row.want:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
     end
 end
 
@@ -492,7 +531,8 @@ local function CountRoom(row, name)
 end
 
 local function HideAll(row)
-    for _, part in ipairs({ row.chevron, row.icon, row.listSearch, row.total, row.remove,
+    View:Release(row)
+    for _, part in ipairs({ row.chevron, row.icon, row.searchAll, row.total, row.remove,
         row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
         row.setBuy, row.setCost, row.setAct, row.setActGold, row.setTag, row.headBuy, row.headCost }) do
         part:Hide()
@@ -532,14 +572,34 @@ local function UpdateRow(row, entry)
         row.name:Show()
         row.total:SetText(entry.total > 0 and Money(entry.total) or "")
         row.total:Show()
+        return
+    end
+
+    if entry.kind == "searchall" then
+        local list = entry.list
         if ns.ListSets and ns.ListSets:RunFor(entry.key) then
-            row.listSearch:SetText(L["Stop"])
-            row.listSearch:SetEnabledState(true)
+            row.searchAll:SetText(L["Stop"])
+            row.searchAll:SetEnabledState(true)
         else
-            row.listSearch:SetText(View:SearchLabel(entry))
-            row.listSearch:SetEnabledState(#entry.searchable > 0)
+            row.searchAll:SetText(View:SearchLabel(list))
+            -- Greyed out once nothing on the list is left to buy.
+            row.searchAll:SetEnabledState(#list.searchable > 0)
         end
-        row.listSearch:Show()
+        row.searchAll:Show()
+        return
+    end
+    if entry.kind == "add" then return View:Attach("add", row) end
+    if entry.kind == "name" then
+        View:Attach("name", row)
+        return View:LayName()
+    end
+    if entry.kind == "note" then
+        row.name:ClearAllPoints()
+        row.name:SetPoint("LEFT", 22, 0)
+        row.name:SetPoint("RIGHT", -6, 0)
+        row.name:SetText(L["Make a list, then add items to it."])
+        row.name:SetTextColor(Theme.Unpack("muted"))
+        row.name:Show()
         return
     end
 
@@ -564,7 +624,8 @@ local function UpdateRow(row, entry)
     local line = entry.line
     Theme.SetItemIcon(row.icon, line.itemID)
     row.icon:Show()
-    ItemControls(row, not entry.auto and rawget(row, "maxPay") ~= nil, entry.auto)
+    local search = AtAuctionHouse() and Lists().CanSearch(line)
+    ItemControls(row, not entry.auto and rawget(row, "maxPay") ~= nil, entry.auto, search)
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", 40, -3)
     row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
@@ -647,7 +708,7 @@ local function UpdateRow(row, entry)
         View:ShowMaxPay(row, entry, key)
     end
     TallRow(row, not entry.auto and rawget(row, "maxPay") ~= nil)
-    row.itemSearch:SetShown(Lists().CanSearch(line))
+    row.itemSearch:SetShown(search and true or false)
 end
 
 --- The item's own Most I'll Pay in its boxes, or the list's rule beside
@@ -688,12 +749,12 @@ end
 View.spend = {}       -- what was typed in Spend Up To:, by list key (memory only)
 
 --- A button just wide enough for its widest word (German runs longer).
-local function FitWidth(words, least)
+local function FitWidth(words, least, pad)
     local width = least
     if Theme.MeasureText then
         for _, word in ipairs(words) do
             local ok, w = pcall(Theme.MeasureText, "small", word)
-            if ok and type(w) == "number" then width = math.max(width, math.ceil(w) + 20) end
+            if ok and type(w) == "number" then width = math.max(width, math.ceil(w) + (pad or 20)) end
         end
     end
     return width
@@ -736,7 +797,7 @@ function View:CreateSetParts(row)
             return
         end
         ns.ListSets:Start(data.key, copper)
-    end, { width = FitWidth({ L["Buy Sets"] }, 80), height = 20, primary = true })
+    end, { width = FitWidth({ L["Buy Sets"] }, 80), height = 20 })
     row.buySets:SetPoint("RIGHT", row.spendHolder, "RIGHT", -6, 0)
     row.spendHolder:Hide()
 
@@ -881,56 +942,172 @@ local function ShowTooltip(row, entry)
 end
 
 --------------------------------------------------------------------------------
--- The foot box
+-- The List Name: row and the Add Item: row
 --------------------------------------------------------------------------------
 
+local NAME_LEFT = 10
+
+-- What each box shows while it is empty.
 local HINTS = {
-    add = L["Add an item: type part of its name or Shift-click it"],
-    new = L["Name the new list"],
-    rename = L["A new name for the list"],
+    add = L["Type a name, or Shift-click an item"],
     copy = L["Press Ctrl+C to copy, then Escape"],
     paste = L["Paste a copied list here"],
 }
 
---- Set what the foot box does. key is the list it acts on, where it needs one.
+--- Set what the List Name: row does: new, rename, copy or paste, or nil to
+--- put it away. key is the list it acts on, where it needs one.
 function View:SetMode(mode, key)
     self.mode, self.modeKey = mode, key
-    local box = self.box
+    local box = self.nameBox
     if not box then return end
     box.edit:SetText("")
-    self:ClearSuggestions()
     if mode == "rename" then
         local list = Lists():Get(key)
         box.edit:SetText(list and list.name or "")
     elseif mode == "copy" then
         box.edit:SetText(Lists():Export(key) or "")
     end
-    self:UpdateFoot()
-    if mode and mode ~= "add" then
+    if not mode then box.edit:ClearFocus() end
+    -- The row is drawn now, so the box is there to type in.
+    self:Refresh(true)
+    self:LayName()
+    if mode then
         box.edit:SetFocus()
         if mode == "copy" or mode == "rename" then box.edit:HighlightText() end
     end
 end
 
---- The mode the box falls back to: adding to the open list, or nothing.
-function View:RestingMode()
-    if type(self.open) == "number" and Lists():Get(self.open) then return "add", self.open end
-    return nil
+--- Lay out the List Name: row for what it does now.
+function View:LayName()
+    local holder = self.nameHolder
+    if not holder then return end
+    local mode = self.mode
+    local box, make = self.nameBox, self.make
+    -- Paste and Copy hold a list's copy line, not a name.
+    local named = mode == "new" or mode == "rename"
+    self.nameLabel:SetShown(named)
+    make:SetShown(mode ~= nil and mode ~= "copy")
+    local word = mode == "new" and L["Make List"] or L["Save"]
+    make:SetText(word)
+    -- Only as wide as the word it shows, so the box keeps its room.
+    make:SetWidth(FitWidth({ word }, 50, 16))
+    box:ClearAllPoints()
+    if named then
+        box:SetPoint("LEFT", self.nameLabel, "RIGHT", 6, 0)
+    else
+        box:SetPoint("LEFT", holder, "LEFT", NAME_LEFT, 0)
+    end
+    box:SetPoint("RIGHT", mode == "copy" and self.cancel or make, "LEFT", -6, 0)
+    box.hint:SetText(mode and HINTS[mode] or "")
+    box.hint:SetShown(HINTS[mode or ""] ~= nil and (box.edit:GetText() or "") == "")
 end
 
-function View:UpdateFoot()
-    local box = self.box
-    if not box then return end
-    local mode = self.mode
-    box:SetShown(mode ~= nil)
-    box.hint:SetText(mode and HINTS[mode] or "")
-    box.hint:SetShown(mode ~= nil and (box.edit:GetText() or "") == "")
-    self.save:SetShown(mode ~= nil and mode ~= "copy")
-    self.save:SetText(mode == "add" and L["Add"] or L["Save"])
-    self.note:SetShown(mode == nil)
-    self.note:SetText(#Lists():Readable() == 0
-        and L["Make a list, then add items to it."]
-        or "")
+--- Put a row's holder (the List Name: or Add Item: parts) on the list row
+--- that shows it. One set of parts, moved from row to row as the list
+--- scrolls or grows; the box keeps what was typed.
+function View:Attach(which, row)
+    local holder = self[which .. "Holder"]
+    if not holder then return end
+    local held = self[which .. "Row"]
+    if held ~= row then
+        if held then rawset(held, "holds" .. which, nil) end
+        self[which .. "Row"] = row
+        rawset(row, "holds" .. which, true)
+        holder:SetParent(row)
+        holder:ClearAllPoints()
+        holder:SetAllPoints(row)
+        if holder.SetFrameLevel and row.GetFrameLevel then
+            holder:SetFrameLevel((row:GetFrameLevel() or 0) + 5)
+        end
+    end
+    holder:Show()
+end
+
+--- A row now shows something else: what it held is put away, unless
+--- another row takes it in the same redraw.
+function View:Release(row)
+    for _, which in ipairs({ "name", "add" }) do
+        if rawget(row, "holds" .. which) then
+            rawset(row, "holds" .. which, nil)
+            if self[which .. "Row"] == row then self[which .. "Row"] = nil end
+            local function Check()
+                if self[which .. "Row"] then return end
+                local holder = self[which .. "Holder"]
+                if holder then holder:Hide() end
+                if which == "add" then self:ClearSuggestions() end
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(0, Check) else Check() end
+        end
+    end
+end
+
+--- After a redraw: a holder left on a row the list no longer uses (one past
+--- the end, hidden without being drawn again) is let go.
+function View:CheckHolders()
+    for _, which in ipairs({ "name", "add" }) do
+        local row = self[which .. "Row"]
+        local data = row and rawget(row, "data")
+        if row and not (data and data.kind == which) then self:Release(row) end
+    end
+end
+
+--- Make List, Save, or Enter in the List Name: row.
+function View:SubmitName()
+    local text = self.nameBox and self.nameBox.edit:GetText() or ""
+    local mode, key = self.mode, self.modeKey
+    local ok, why, index
+
+    if mode == "new" then
+        index, why = Lists():Make(text)
+        ok = index ~= nil
+    elseif mode == "rename" then
+        ok, why = Lists():Rename(key, text)
+    elseif mode == "paste" then
+        index, why = Lists():Import(text)
+        ok = index ~= nil
+    elseif mode == "copy" then
+        ok = true
+    end
+
+    if not ok then
+        if why then ns.Print(why) end
+        return
+    end
+    if index then
+        self.open, self.armed, self.step = index, nil, nil
+    end
+    self.nameBox.edit:ClearFocus()
+    self:SetMode(nil)
+    -- A new list opens with the keyboard in Add Item.
+    if mode == "new" and self.addRow then
+        self.addBox.edit:SetFocus()
+    end
+end
+
+--- Add, or Enter in the Add Item: row: put what was typed on the open list.
+function View:SubmitAdd()
+    local box = self.addBox
+    local key = self.open
+    if not (box and type(key) == "number" and Lists():Get(key)) then return end
+    local text = box.edit:GetText() or ""
+    local id, count
+    local picked = self.suggestions and self.suggestions[self.pick or 0]
+    if picked then
+        id = picked.id
+        count = select(2, View.SplitCount(text))
+    else
+        id, count = View.ParseAdd(text)
+    end
+    if not id then
+        ns.Print(L["No item by that name yet. Shift-click it, or hover over it once and try again."])
+        return
+    end
+    local ok, why = Lists():Add(key, id, count)
+    if ok then box.edit:SetText("") elseif why then ns.Print(why) end
+    self:ClearSuggestions()
+    self:Refresh(true)
+    -- The row moves down as the list grows: keep the keyboard in the box.
+    if ok and self.addRow then box.edit:SetFocus() end
 end
 
 --- The name part and how many of what was typed: "Peacebloom 40" and
@@ -963,54 +1140,6 @@ function View.ParseAdd(text)
     return nil
 end
 
---- Enter in the foot box: do what it is there for.
-function View:Submit()
-    local text = self.box and self.box.edit:GetText() or ""
-    local mode, key = self.mode, self.modeKey
-    local ok, why
-
-    if mode == "add" then
-        local id, count
-        local picked = self.suggestions and self.suggestions[self.pick or 0]
-        if picked then
-            id = picked.id
-            count = select(2, View.SplitCount(text))
-        else
-            id, count = View.ParseAdd(text)
-        end
-        if not id then
-            ns.Print(L["No item by that name yet. Shift-click it, or hover over it once and try again."])
-            return
-        end
-        ok, why = Lists():Add(key, id, count)
-        if ok then self.box.edit:SetText("") end
-        self:ClearSuggestions()
-    elseif mode == "new" then
-        local index
-        index, why = Lists():Make(text)
-        ok = index ~= nil
-        if ok then
-            self.open = index
-            self:SetMode("add", index)
-            self.box.edit:SetFocus()
-        end
-    elseif mode == "rename" then
-        ok, why = Lists():Rename(key, text)
-        if ok then self:SetMode(self:RestingMode()) end
-    elseif mode == "paste" then
-        local index
-        index, why = Lists():Import(text)
-        ok = index ~= nil
-        if ok then
-            self.open = index
-            self:SetMode("add", index)
-        end
-    end
-
-    if not ok and why then ns.Print(why) end
-    self:Refresh(true)
-end
-
 --- True while the player is typing in a chat box, where a Shift-click
 --- links the item in chat and must stay that way.
 local function ChatOpen()
@@ -1022,17 +1151,19 @@ local function ChatOpen()
     return ok and box ~= nil and box ~= false
 end
 
---- True while the Lists view is on screen with a list open to add to.
+--- True while the Lists view is on screen with a list of your own open to
+--- add to.
 function View:Adding()
-    if self.mode ~= "add" or not self.box or not self.box:IsShown() then return false end
+    if not (self.shown and self.addBox) or type(self.open) ~= "number" then return false end
     if self.list and self.list.IsVisible and not self.list:IsVisible() then return false end
-    return Lists():Get(self.modeKey) ~= nil
+    return Lists():Get(self.open) ~= nil
 end
 
 --- A Shift-click on an item while a list is open puts it on that list: from
 --- the bags, a chat link, the auction house's own list or any item the addon
 --- shows (Widgets.ItemShiftClick). Not while a chat box is being typed in,
---- unless the list's box has the keyboard. From the addon's own rows
+--- unless the list's Add Item: box has the keyboard, and never while a
+--- list's name is typed. From the addon's own rows
 --- (`fromAddon`) an item already on the list is left to its usual click, so a
 --- Shift-click on the list's own rows still searches.
 -- @return true when the item was taken
@@ -1040,12 +1171,16 @@ function View:TakeItem(itemID, fromAddon)
     if not self:Adding() then return false end
     itemID = tonumber(itemID)
     if not itemID then return false end
-    local edit = self.box.edit
+    local key = self.open
+    -- Typing a list's name: the click is not for the open list.
+    local naming = self.nameBox and self.nameBox.edit
+    if naming and naming.HasFocus and naming:HasFocus() then return false end
+    local edit = self.addBox.edit
     local typing = edit.HasFocus and edit:HasFocus()
     if not typing then
         if ChatOpen() then return false end
         if fromAddon then
-            for _, line in ipairs(Lists():Lines(self.modeKey)) do
+            for _, line in ipairs(Lists():Lines(key)) do
                 if line.itemID == itemID then return false end
             end
         end
@@ -1056,9 +1191,9 @@ function View:TakeItem(itemID, fromAddon)
     if last and last.id == itemID and now - last.at < SAME_CLICK then return true end
     self.lastTaken = { id = itemID, at = now }
 
-    local ok, why = Lists():Add(self.modeKey, itemID, 1)
+    local ok, why = Lists():Add(key, itemID, 1)
     if ok then
-        local list = Lists():Get(self.modeKey)
+        local list = Lists():Get(key)
         ns.Print(L.Format("Added %s to %s.", Util.GetItemLabel(itemID), list and list.name or ""))
     elseif why then
         ns.Print(why)
@@ -1111,8 +1246,8 @@ function View:ClearSuggestions()
 end
 
 function View:UpdateSuggestions()
-    if not (self.box and self.mode == "add" and self.box:IsShown()) then return self:ClearSuggestions() end
-    local text = self.box.edit:GetText() or ""
+    if not (self.addBox and self:Adding() and self.addRow) then return self:ClearSuggestions() end
+    local text = self.addBox.edit:GetText() or ""
     local name = View.SplitCount(text)
     if name == "" or name:find("|H", 1, true) or name:match("^%d+$") then return self:ClearSuggestions() end
 
@@ -1147,17 +1282,18 @@ end
 --- Put a suggestion on the open list, keeping a count typed with the name.
 function View:TakeSuggestion(entry)
     if not (entry and self:Adding()) then return end
-    local _, count = View.SplitCount(self.box.edit:GetText() or "")
-    local ok, why = Lists():Add(self.modeKey, entry.id, count)
-    if ok then self.box.edit:SetText("") elseif why then ns.Print(why) end
+    local _, count = View.SplitCount(self.addBox.edit:GetText() or "")
+    local ok, why = Lists():Add(self.open, entry.id, count)
+    if ok then self.addBox.edit:SetText("") elseif why then ns.Print(why) end
     self:ClearSuggestions()
     self:Refresh(true)
 end
 
 local function BuildSuggest(body, box)
     local pop = Theme.CreatePanel(body, "glass", "accent")
-    pop:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 2)
-    pop:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", 0, 2)
+    -- Under the box, over the rows below it.
+    pop:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -2)
+    pop:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
     pop:SetHeight(SUGGEST_ROW)
     if pop.SetFrameLevel and body.GetFrameLevel then pop:SetFrameLevel((body:GetFrameLevel() or 0) + 30) end
     pop:Hide()
@@ -1197,48 +1333,9 @@ end
 -- Building and drawing
 --------------------------------------------------------------------------------
 
---- Make the view inside the drawer. topAnchor is the frame the list hangs
---- under; the foot sits in the drawer's foot.
-function View:Build(body, frame, topAnchor, opts)
-    if self.list then return self:Place(body, frame, topAnchor, opts) end
-    opts = opts or {}
-
-    local list = Widgets.CreateScrollList(body, {
-        rowHeight = ROW_HEIGHT,
-        createRow = CreateRow,
-        updateRow = UpdateRow,
-        onEnter = ShowTooltip,
-        onLeave = function() GameTooltip:Hide() end,
-        isSelected = function(entry) return (entry.kind == "list" and entry.open) or entry.active == true end,
-        onClick = function(entry)
-            if entry.kind ~= "list" then return end
-            View.open = (View.open ~= entry.key) and entry.key or nil
-            View.armed = nil
-            View:SetMode(View:RestingMode())
-            View:Refresh(true)
-        end,
-    })
-    list:Hide()
-    self.list = list
-
-    local newList = Widgets.CreateButton(body, L["New List"], function()
-        View:SetMode("new")
-    end, { width = 86, height = 22, primary = true })
-    self.newList = newList
-
-    -- Wide enough for either word it shows (German runs longer).
-    local saveWidth = 50
-    if Theme.MeasureText then
-        for _, word in ipairs({ L["Save"], L["Add"] }) do
-            local ok, width = pcall(Theme.MeasureText, "small", word)
-            if ok and type(width) == "number" then saveWidth = math.max(saveWidth, math.ceil(width) + 20) end
-        end
-    end
-    local save = Widgets.CreateButton(body, L["Save"], function() View:Submit() end, { width = saveWidth, height = 22 })
-    save:SetPoint("RIGHT", newList, "LEFT", -6, 0)
-    self.save = save
-
-    local box = Theme.CreatePanel(body, "row")
+--- A box to type in, with a dim hint while it is empty.
+local function MakeBox(parent)
+    local box = Theme.CreatePanel(parent, "row") -- house-ok: a typing well, not a list row (as before)
     box:SetHeight(22)
     if Theme.Recess then Theme.Recess(box) end
     local edit = CreateFrame("EditBox", nil, box)
@@ -1253,16 +1350,57 @@ function View:Build(body, frame, topAnchor, opts)
     hint:SetPoint("RIGHT", -6, 0)
     hint:SetWordWrap(false)
     box.edit, box.hint = edit, hint
+    return box
+end
+
+--- The List Name: row's parts: the label, the box, Make List (or Save) and
+--- Cancel. They sit on whichever list row shows it (View:Attach).
+function View:BuildNameRow(body)
+    local holder = CreateFrame("Frame", nil, body)
+    holder:Hide()
+    -- Nearer the edge than the rows under it: German and French need the room.
+    local label = Theme.CreateLabel(holder, "small", "accent")
+    label:SetPoint("LEFT", holder, "LEFT", NAME_LEFT, 0)
+    label:SetText(L["List Name:"])
+    local cancel = Widgets.CreateButton(holder, L["Cancel"], function() View:SetMode(nil) end,
+        { width = FitWidth({ L["Cancel"] }, 56, 16), height = 22 })
+    cancel:SetPoint("RIGHT", holder, "RIGHT", -6, 0)
+    local make = Widgets.CreateButton(holder, L["Make List"], function() View:SubmitName() end,
+        { width = FitWidth({ L["Make List"] }, 50), height = 22 })
+    make:SetPoint("RIGHT", cancel, "LEFT", -6, 0)
+    local box = MakeBox(holder)
+    local edit = box.edit
+    edit:SetScript("OnTextChanged", function(self)
+        box.hint:SetShown(HINTS[View.mode or ""] ~= nil and (self:GetText() or "") == "")
+    end)
+    edit:SetScript("OnEnterPressed", function() View:SubmitName() end)
+    edit:SetScript("OnEscapePressed", function() View:SetMode(nil) end)
+    self.nameHolder, self.nameLabel, self.nameBox = holder, label, box
+    self.make, self.cancel = make, cancel
+end
+
+--- The Add Item: row's parts: the label, the box with names under it, and
+--- Add. They sit on the open list's Add Item: row (View:Attach).
+function View:BuildAddRow(body)
+    local holder = CreateFrame("Frame", nil, body)
+    holder:Hide()
+    local label = Theme.CreateLabel(holder, "small", "accent")
+    label:SetPoint("LEFT", holder, "LEFT", 22, 0)
+    label:SetText(L["Add Item:"])
+    local add = Widgets.CreateButton(holder, L["Add"], function() View:SubmitAdd() end,
+        { width = FitWidth({ L["Add"] }, 50), height = 22 })
+    add:SetPoint("RIGHT", holder, "RIGHT", -6, 0)
+    local box = MakeBox(holder)
+    box:SetPoint("LEFT", label, "RIGHT", 8, 0)
+    box:SetPoint("RIGHT", add, "LEFT", -6, 0)
+    box.hint:SetText(HINTS.add)
+    local edit = box.edit
     edit:SetScript("OnTextChanged", function(self, userInput)
-        hint:SetShown(View.mode ~= nil and (self:GetText() or "") == "")
-        if View.mode == "add" then
-            if userInput then View.pick = nil end
-            View:SuggestSoon()
-        end
+        box.hint:SetShown((self:GetText() or "") == "")
+        if userInput then View.pick = nil end
+        View:SuggestSoon()
     end)
-    edit:SetScript("OnEditFocusGained", function()
-        if View.mode == "add" then Lists():BuildNames() end
-    end)
+    edit:SetScript("OnEditFocusGained", function() Lists():BuildNames() end)
     edit:SetScript("OnEditFocusLost", function()
         -- A click on a name lands after the box lets go of the keyboard.
         if C_Timer and C_Timer.After then
@@ -1282,26 +1420,58 @@ function View:Build(body, frame, topAnchor, opts)
             edit:SetCursorPosition(#(edit:GetText() or ""))
         end
     end)
-    edit:SetScript("OnEnterPressed", function() View:Submit() end)
+    edit:SetScript("OnEnterPressed", function() View:SubmitAdd() end)
     edit:SetScript("OnEscapePressed", function(self)
         if View.suggestions then return View:ClearSuggestions() end
+        self:SetText("")
         self:ClearFocus()
-        View:SetMode(View:RestingMode())
     end)
-    box:Hide()
-    self.box = box
+    holder:SetScript("OnHide", function() View:ClearSuggestions() end)
+    self.addHolder, self.addLabel, self.addBox, self.addButton = holder, label, box, add
     self.suggest = BuildSuggest(body, box)
+end
 
-    local note = Theme.CreateLabel(body, "tiny", "muted")
-    note:SetWordWrap(true)
-    self.note = note
+--- Make the view inside the drawer. topAnchor is the frame the list hangs
+--- under; New List and Paste a List sit above it, at the right.
+function View:Build(body, frame, topAnchor, opts)
+    if self.list then return self:Place(body, frame, topAnchor, opts) end
+    opts = opts or {}
+
+    local list = Widgets.CreateScrollList(body, {
+        rowHeight = ROW_HEIGHT,
+        createRow = CreateRow,
+        updateRow = UpdateRow,
+        onEnter = ShowTooltip,
+        onLeave = function() GameTooltip:Hide() end,
+        isSelected = function(entry)
+            return (entry.kind == "list" and entry.open) or entry.kind == "name" or entry.active == true
+        end,
+        onClick = function(entry)
+            if entry.kind ~= "list" then return end
+            View.open = (View.open ~= entry.key) and entry.key or nil
+            View.armed = nil
+            View:ClearSuggestions()
+            if View.mode then View:SetMode(nil) else View:Refresh(true) end
+        end,
+    })
+    list:Hide()
+    self.list = list
+
+    local newList = Widgets.CreateButton(body, L["New List"], function()
+        View:SetMode("new")
+    end, { width = FitWidth({ L["New List"] }, 80), height = 20 })
+    self.newList = newList
 
     local paste = Widgets.CreateButton(body, L["Paste a List"], function()
         View:SetMode("paste")
-    end, { width = 90, height = 20, tooltip = L["Makes a new list from a line someone copied with Copy."] })
+    end, { width = FitWidth({ L["Paste a List"] }, 90), height = 20,
+        tooltip = L["Makes a new list from a line someone copied with Copy."] })
     self.paste = paste
 
-    self.parts = { list, newList, save, box, note, paste, self.suggest }
+    self:BuildNameRow(body)
+    self:BuildAddRow(body)
+
+    self.parts = { list, newList, paste, self.suggest }
     self:HookShiftClick()
     self:Place(body, frame, topAnchor, opts)
     self:SetShown(false)
@@ -1310,7 +1480,7 @@ end
 --- Put the Lists pieces into `frame`: the drawer at the auction house, or
 --- the Lists window anywhere else. One set of pieces, moved, never two. The
 --- one that held them before is told (`opts.onLeave`) so it can close.
--- @param opts { bottom, edge, footHeight, placePaste(paste), onLeave() }
+-- @param opts { bottom, placePaste(button), onLeave() }
 function View:Place(body, frame, topAnchor, opts)
     if not self.list then return end
     opts = opts or {}
@@ -1325,26 +1495,19 @@ function View:Place(body, frame, topAnchor, opts)
         self.suggest:SetFrameLevel((body:GetFrameLevel() or 0) + 30)
     end
 
-    local pad = opts.edge or 11
-    local footMiddle = pad + (opts.footHeight or 34) / 2
     local list = self.list
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, opts.bottom or 49)
+    -- New List takes the top right spot; Paste a List sits left of it.
     self.newList:ClearAllPoints()
-    self.newList:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -(pad + 6), footMiddle)
-    self.box:ClearAllPoints()
-    self.box:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
-    self.box:SetPoint("RIGHT", self.save, "LEFT", -6, 0)
-    self.note:ClearAllPoints()
-    self.note:SetPoint("LEFT", frame, "BOTTOMLEFT", pad + 8, footMiddle)
-    self.note:SetPoint("RIGHT", self.save, "LEFT", -6, 0)
-    self.paste:ClearAllPoints()
     if opts.placePaste then
-        opts.placePaste(self.paste)
+        opts.placePaste(self.newList)
     else
-        self.paste:SetPoint("BOTTOMRIGHT", topAnchor, "TOPRIGHT", 0, 3)
+        self.newList:SetPoint("BOTTOMRIGHT", topAnchor, "TOPRIGHT", 0, 3)
     end
+    self.paste:ClearAllPoints()
+    self.paste:SetPoint("RIGHT", self.newList, "LEFT", -6, 0)
 end
 
 --- True when `frame` holds the Lists pieces now.
@@ -1354,16 +1517,13 @@ end
 
 function View:SetShown(on)
     for _, part in ipairs(self.parts or {}) do
-        if part == self.box or part == self.save or part == self.note then
-            if not on then part:Hide() end
-        elseif part == self.suggest then
+        if part == self.suggest then
             if not on then self:ClearSuggestions() end
         else
             part:SetShown(on)
         end
     end
     self.shown = on
-    if on then self:UpdateFoot() end
 end
 
 --- Draw the rows again: at once when forced or a list changed, otherwise at
@@ -1378,7 +1538,8 @@ function View:Refresh(force)
         tostring(ns.Inventory and ns.Inventory.changes or 0),
         tostring(ns.Prices and ns.Prices.changes or 0),
         tostring(ns.Queue and ns.Queue.version or 0),
-        tostring(ns.Vendor and ns.Vendor.isMerchantOpen or false) }, ":")
+        tostring(ns.Vendor and ns.Vendor.isMerchantOpen or false),
+        tostring(AtAuctionHouse()), tostring(self.mode) }, ":")
     if not force and self.drawnAt then
         local since = now - self.drawnAt
         if since < REFRESH_SECONDS then return end
@@ -1395,7 +1556,7 @@ function View:Refresh(force)
     local entries = self:Entries()
     self.entries = entries
     self.list:SetData(entries)
-    self:UpdateFoot()
+    self:CheckHolders()
 end
 
 --- Item data arrived: names drawn before it get their rarity colour, the
@@ -1423,7 +1584,9 @@ end
 --- What the drawer's summary line says on Lists.
 function View:Summary()
     local count = #Lists():Readable()
-    if count == 0 then return L["Your own lists of things to buy."] end
+    -- None yet: the list itself says what to do, and the line stays empty
+    -- so it never wraps under New List and Paste a List.
+    if count == 0 then return "" end
     return count == 1 and L["1 list of your own"] or L.Format("%d lists of your own", count)
 end
 
@@ -1506,8 +1669,9 @@ function View:OpenWindow()
         return
     end
     local frame = self:BuildWindow()
-    self:Build(frame, frame, frame.top, { bottom = 49, edge = 11, footHeight = 34,
-        onLeave = function() View:CloseWindow() end })
+    self:Build(frame, frame, frame.top, { bottom = 16, onLeave = function() View:CloseWindow() end })
+    -- The summary stops short of Paste a List and New List.
+    frame.summary:SetPoint("RIGHT", self.paste, "LEFT", -8, 0)
     frame:Show()
     if frame.Raise then pcall(frame.Raise, frame) end
     if ns.Titanforged and ns.Titanforged.Opened then pcall(ns.Titanforged.Opened, ns.Titanforged, frame) end

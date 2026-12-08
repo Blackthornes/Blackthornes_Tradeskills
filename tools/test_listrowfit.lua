@@ -11,6 +11,8 @@
 --   2. Everything stays inside the row.
 --   3. A "Got all you need" too long to sit beside the name shows as a count,
 --      and the words lead the name's hover instead.
+--   4. The Add Item: and List Name: rows fit too, with room left to type
+--      (Russian and German run long).
 
 local function noop() end
 
@@ -293,6 +295,44 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
                 fits or (row.count.text == "1/1" and tostring(rawget(row, "nameNote")):find(words, 1, true)))
         end
     end
+
+    -- 4. The Add Item: and List Name: rows: label, box and buttons side by
+    -- side, inside the row, and the box still wide enough to type in.
+    -- At the Lists window's width, and the auction house drawer's (372 wide,
+    -- 14 in at each side, less a scroll bar), where the box may be narrower.
+    local function Fits(what, parts, box, width, least)
+        local clash, outside
+        for i = 1, #parts do
+            local l, r, t, b = Rect(parts[i][2])
+            if l < -0.5 or r > width + 0.5 or t > 0.5 or b < -30.5 then outside = outside or parts[i][1] end
+            for j = i + 1, #parts do
+                if Overlaps(parts[i][2], parts[j][2]) then
+                    clash = clash or (parts[i][1] .. " covers " .. parts[j][1])
+                end
+            end
+        end
+        check(what .. ": nothing covers anything else" .. (clash and (" (" .. clash .. ")") or ""), clash == nil)
+        check(what .. ": everything stays in the row" .. (outside and (" (" .. outside .. ")") or ""), outside == nil)
+        local l, r = Rect(box)
+        check(what .. ": the box has room to type in (" .. math.floor(r - l) .. ")", r - l >= least)
+    end
+    for _, size in ipairs({ { ROW_WIDTH, 60, "window" }, { 372 - 28 - 10, 45, "drawer" } }) do
+        local width, least, where = size[1], size[2], size[3]
+        local addRow = Frame("frame", { fixed = { 0, width, 0, -30 } })
+        View:Attach("add", addRow)
+        Fits(("%s, %s, Add Item:"):format(code, where), { { "label", View.addLabel }, { "box", View.addBox },
+            { "Add", View.addButton } }, View.addBox, width, least)
+        for _, mode in ipairs({ "new", "rename", "paste" }) do
+            local nameRow = Frame("frame", { fixed = { 0, width, 0, -30 } })
+            View.mode, View.modeKey = mode, 1
+            View:Attach("name", nameRow)
+            View:LayName()
+            local parts = { { "box", View.nameBox }, { "Cancel", View.cancel }, { "Make List", View.make } }
+            if View.nameLabel.shown then table.insert(parts, 1, { "label", View.nameLabel }) end
+            Fits(("%s, %s, List Name: (%s)"):format(code, where, mode), parts, View.nameBox, width, least)
+        end
+    end
+    View.mode = nil
     ns.Theme.CreateLabel = plainLabel
 end
 

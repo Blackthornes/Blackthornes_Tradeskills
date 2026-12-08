@@ -2574,6 +2574,30 @@ auction house and says so. New words: "Make and change your shopping lists
 anywhere." and "open your shopping lists". Tested in part 6 of
 `tools/test_shoppinglistsview.lua`.
 
+### Easier lists (2026-12-08)
+
+Players found the one foot box confusing (it named lists and added items),
+and wanted one button to search a whole list. The owner said yes to the
+mockup. New List sits at the top beside Paste a List (New List takes the
+spot `placePaste` gives; Paste a List sits left of it); the foot box is
+gone. Naming is a `kind = "name"` row: at the top for New List and Paste a
+List, in place of the list's own row for Rename and Copy (List Name:, the
+box, Make List or Save, Cancel). An own open list ends with a `kind = "add"`
+row (Add Item:, the box with names under it, Add); Make List opens the new
+list with the keyboard there. One set of parts per row type
+(`View.nameHolder`, `View.addHolder`) moves onto whichever list row shows it
+(`View:Attach`); a row let go hides them a frame later unless another row
+took them (`View:Release`, `View:CheckHolders`). At the auction house only,
+an open list has one wide bronze Search All (`kind = "searchall"`, the Buy
+tab's words) under its name: Next 2/5 one at a time, Stop while Buy Sets
+runs, greyed with nothing left. List rows lost their small Search; item
+Search shows only at the auction house. Buy Sets and New List are plain.
+`View.mode` is only new, rename, copy or paste now; Shift-click adds to the
+open list of your own (`View.open`) unless a list's name is being typed.
+Tested in `tools/test_shoppinglistsview.lua` (the flow),
+`tools/test_listrowfit.lua` (both rows fit in every language at the window
+and drawer widths) and `tools/test_listsets.lua` (row order).
+
 ## List rules
 
 The owner said build it (2026-10-19, from a mockup; he approved the words):
