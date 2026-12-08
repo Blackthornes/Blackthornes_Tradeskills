@@ -59,6 +59,7 @@ Contribute.RECIPIENTS = {
     "Blackthornes Farmera",
     "Blackthornes Grinder",
     "Blackthornes Fury",
+    "Blackthornes Farm",
 }
 
 -- North America only, as in Farmer: GetCurrentRegion's 1 is the Americas,

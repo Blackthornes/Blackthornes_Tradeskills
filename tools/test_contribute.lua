@@ -125,7 +125,7 @@ ana.ns.db.recipeSkills = { [2406] = { skill = 110, profession = "Leatherworking"
 print("\nchoosing")
 local C = ana.ns.Contribute
 check("off by default", C:On(), false)
-check("the shipped list names seven whole names", #C:Recipients(), 7)
+check("the shipped list names eight whole names", #C:Recipients(), 8)
 do
     local hasFury = false
     for _, entry in ipairs(C:Recipients()) do
