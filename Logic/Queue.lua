@@ -1659,6 +1659,10 @@ function Queue:Notify()
     if ns.UI and ns.UI.OnQueueUpdated then
         ns.UI:OnQueueUpdated()
     end
+    -- Enchant by the Sheet's Next: rows (UI/EnchantSheet.lua).
+    if ns.EnchantSheet and ns.EnchantSheet.QueueChanged then
+        pcall(ns.EnchantSheet.QueueChanged, ns.EnchantSheet)
+    end
     -- Farmer goals made from the queue follow it (Logic/FarmerGoals.lua).
     if ns.FarmerGoals and ns.FarmerGoals.QueueChanged then
         ns.FarmerGoals:QueueChanged()

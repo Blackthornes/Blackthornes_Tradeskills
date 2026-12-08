@@ -388,7 +388,11 @@ function EnchantWindowUI:Update()
     self.seenPick = pick
     local enchant = pick and logic:Find(pick) or nil
 
-    if not EnchantWindowUI.ShouldShow({ on = on, open = open, enchanting = enchanting,
+    -- Enchant by the Sheet (UI/EnchantSheet.lua) stands in for the strip
+    -- while it is up.
+    local sheet = ns.EnchantSheet
+    local bySheet = sheet and sheet.IsUp and sheet:IsUp() or false
+    if bySheet or not EnchantWindowUI.ShouldShow({ on = on, open = open, enchanting = enchanting,
         combat = InCombat(), enchant = enchant }) then
         if self.frame then self.frame:Hide() end
         self.recipeID = enchant and enchant.recipeID or nil
