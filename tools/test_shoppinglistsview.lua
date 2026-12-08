@@ -3,8 +3,14 @@
 -- What must hold:
 --   1. The craft queue's list is first, then the player's, and only the open
 --      one shows its tools and items.
---   2. The foot box makes a list, adds to it, renames it, shows its copy line
---      and takes a pasted one; Enter does each.
+--   2. New List opens a List Name: row at the top; Make List (or Enter)
+--      makes the list and opens it with the keyboard in its Add Item: row,
+--      which sits under the items. Rename and Copy use the same row in place
+--      of the list's name, Paste a List at the top; Cancel puts it away
+--      (the owner's yes on the mockup, 2026-12-08).
+--   2b. At the auction house the open list has one wide Search All under
+--      its name, and it is the only bronze button; the list rows have no
+--      Search of their own. Away from it, no Search All and no item Search.
 --   3. Delete takes a second click, and nothing else deletes.
 --   4. A list's Search steps through its items when the game can only look
 --      for one at a time.
@@ -27,6 +33,9 @@ local printed = {}
 ns.Print = function(text) printed[#printed + 1] = text end
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 ns.COLORS = { accent = "ffc8a44d", muted = "ff7a8089", profit = "ff4fd18b" }
+
+-- Other suites run first in the same Lua and may leave these behind.
+C_Timer, hooksecurefunc = nil, nil
 
 local clock = 100
 GetTime = function() return clock end
@@ -61,6 +70,8 @@ ns.Util = {
     HasFunction = function(path) return functions[path] == true end,
     GetItemLabel = function(id) return "[item " .. id .. "]" end,
     FormatMoney = function(c) return tostring(c) end,
+    GetItemName = function(id) return "Item " .. id end,
+    GetItemQualityColor = function() return 1, 1, 1 end,
 }
 ns.Theme = {
     FONT = "font", sizes = { small = 11, tiny = 10 },
@@ -72,8 +83,10 @@ ns.Theme = {
 }
 local buttons = {}
 ns.Widgets = {
-    CreateButton = function(_, text, onClick)
-        local button = Stub({ text = text, click = onClick })
+    CreateButton = function(_, text, onClick, opts)
+        local button = Stub({ text = text, click = onClick, primary = opts and opts.primary or false })
+        button.enabled = true
+        button.SetEnabledState = function(self, on) self.enabled = on and true or false end
         buttons[text] = button
         return button
     end,
@@ -82,9 +95,27 @@ ns.Widgets = {
         box.SetValue = function(self, v) self.value = v end
         return box
     end,
+    -- Draws a row per entry, as the game's list does.
     CreateScrollList = function(_, opts)
         local list = Stub({ opts = opts, rows = {} })
-        list.SetData = function(self, data) self.data = data end
+        list.SetData = function(self, data)
+            self.data = data
+            for i, entry in ipairs(data) do
+                local row = self.rows[i]
+                if not row then
+                    row = Stub()
+                    opts.createRow(row)
+                    self.rows[i] = row
+                end
+                row.data = entry
+                row:Show()
+                opts.updateRow(row, entry, i)
+            end
+            for i = #data + 1, #self.rows do
+                self.rows[i].data = nil
+                self.rows[i]:Hide()
+            end
+        end
         return list
     end,
     ShowItemTooltip = noop,
@@ -118,39 +149,125 @@ View:Build(Stub(), Stub(), Stub(), {})
 View:SetShown(true)
 View:Refresh(true)
 local data = View.list.data
-check("the craft queue's list comes first", #data == 1 and data[1].kind == "list" and data[1].auto)
-check("the foot says what to do", View.note.shown and not View.box.shown)
+local function Kinds()
+    local kinds = {}
+    for _, e in ipairs(View.list.data) do kinds[#kinds + 1] = e.kind end
+    return table.concat(kinds, ",")
+end
+local function RowOf(kind)
+    for _, row in ipairs(View.list.rows) do
+        if row.shown and row.data and row.data.kind == kind then return row end
+    end
+end
+check("the craft queue's list comes first, then what to do", Kinds() == "list,note" and data[1].auto
+    and RowOf("note").name.text == "Make a list, then add items to it.")
+check("no box at the foot: nothing to type in until asked", not View.nameHolder.shown and not View.addHolder.shown)
 
-local function Type(text)
-    View.box.edit:SetText(text)
-    View.box.edit.scripts.OnEnterPressed(View.box.edit)
+local function TypeName(text)
+    View.nameBox.edit:SetText(text)
+    View.nameBox.edit.scripts.OnEnterPressed(View.nameBox.edit)
+end
+local function TypeAdd(text)
+    View.addBox.edit:SetText(text)
+    View.addBox.edit.scripts.OnEnterPressed(View.addBox.edit)
 end
 
 -- 2. New list, add, rename, copy, paste
 buttons["New List"].click()
-check("New list opens the box to name it", View.mode == "new" and View.box.shown and View.box.edit.focused)
-Type("Potion herbs")
-check("Enter makes the list and opens it to add", Lists:Get(1).name == "Potion herbs" and View.open == 1 and View.mode == "add")
-Type("2447 40")
+check("New List opens the List Name: row at the top", View.mode == "new" and Kinds() == "name,list"
+    and View.nameHolder.shown and View.nameRow == View.list.rows[1])
+check("with the label, Make List and the keyboard in the box", View.nameLabel.shown
+    and View.make.shown and View.make.text == "Make List" and View.nameBox.edit.focused)
+buttons["Cancel"].click()
+check("Cancel puts it away and makes nothing", View.mode == nil and #Lists:Readable() == 0
+    and Kinds() == "list,note" and not View.nameHolder.shown)
+
+buttons["New List"].click()
+View.nameBox.edit:SetText("Potion herbs")
+buttons["Make List"].click()
+check("Make List makes the list and opens it", Lists:Get(1).name == "Potion herbs" and View.open == 1
+    and View.mode == nil and not View.nameHolder.shown)
+check("the open list: Search All, its tools, then Add Item:", Kinds() == "list,list,searchall,tools,add")
+check("the keyboard waits in Add Item:", View.addHolder.shown and View.addRow == RowOf("add")
+    and View.addBox.edit.focused and not View.nameBox.edit.focused)
+check("the box tells what to type", View.addBox.hint.text == "Type a name, or Shift-click an item")
+check("Search All is greyed out with nothing to buy", RowOf("searchall").searchAll.enabled == false)
+
+TypeAdd("2447 40")
 check("adding by item ID and how many", Lists:Get(1).items[1].id == PEACE and Lists:Get(1).items[1].want == 40)
-check("the box is cleared for the next", View.box.edit.text == "")
-Type("765")
+check("the box is cleared for the next and keeps the keyboard", View.addBox.edit.text == ""
+    and View.addBox.edit.focused)
+View.addBox.edit:SetText("765")
+buttons["Add"].click()
 data = View.list.data
-check("the open list shows its tools and items", #data == 5 and data[3].kind == "tools" and data[4].itemID == PEACE
-    and data[5].itemID == SILVER)
-check("an unknown item is said, not added", (function() Type("Nothing here"); return #Lists:Get(1).items == 2 and #printed > 0 end)())
+check("Add puts it on; the items sit above Add Item:", Kinds() == "list,list,searchall,tools,item,item,add"
+    and data[5].itemID == PEACE and data[6].itemID == SILVER)
+check("Add Item: moved down with the list", View.addRow == RowOf("add") and View.addRow == View.list.rows[7]
+    and View.addHolder.shown)
+check("Search All is ready", RowOf("searchall").searchAll.enabled and RowOf("searchall").searchAll.text == "Search All")
+check("an unknown item is said, not added", (function() TypeAdd("Nothing here"); return #Lists:Get(1).items == 2 and #printed > 0 end)())
+
+-- A click on New List leaves an amount box with the keyboard in the game,
+-- and the rows are never redrawn under one: the row still comes.
+RowOf("item").want.editBox:SetFocus()
+buttons["New List"].click()
+check("New List shows its row while an amount box had the keyboard", Kinds():sub(1, 4) == "name"
+    and RowOf("item").want.editBox.focused ~= true and rawget(View.list.rows[5].want.editBox, "focused") == false)
+buttons["Cancel"].click()
 
 View:SetMode("rename", 1)
-check("rename starts with the name", View.box.edit.text == "Potion herbs")
-Type("Herbs")
-check("Enter renames it", Lists:Get(1).name == "Herbs" and View.mode == "add")
+check("Rename shows the row in place of the list's name", Kinds() == "list,name,searchall,tools,item,item,add"
+    and View.nameBox.edit.text == "Potion herbs" and View.make.text == "Save" and View.nameLabel.shown)
+check("Add Item: stays with the open list", View.addHolder.shown)
+TypeName("Herbs")
+check("Enter renames it", Lists:Get(1).name == "Herbs" and View.mode == nil
+    and Kinds() == "list,list,searchall,tools,item,item,add")
 
 View:SetMode("copy", 1)
-local line = View.box.edit.text
-check("copy shows the line to copy", line == "BTSlist1:Herbs:2447x40,765x1" and not View.save.shown)
-View:SetMode("paste")
-Type(line)
+local line = View.nameBox.edit.text
+check("copy shows the line to copy", line == "BTSlist1:Herbs:2447x40,765x1" and not View.make.shown
+    and not View.nameLabel.shown and Kinds():find("name", 1, true))
+View.nameBox.edit.scripts.OnEscapePressed(View.nameBox.edit)
+check("Escape puts it away", View.mode == nil and not Kinds():find("name", 1, true))
+buttons["Paste a List"].click()
+check("Paste a List takes its line at the top", View.mode == "paste" and Kinds():sub(1, 4) == "name"
+    and not View.nameLabel.shown and View.make.text == "Save")
+TypeName(line)
 check("paste makes a new list and opens it", Lists:Get(2) and Lists:Get(2).name == "Herbs 2" and View.open == 2)
+
+-- 2b. Search All and the bronze button
+check("Search All is the one bronze button; New List and Buy Sets are plain", buttons["Search All"].primary
+    and not buttons["New List"].primary and not buttons["Buy Sets"].primary and not buttons["Make List"].primary)
+check("a list's own row has no Search", rawget(RowOf("list"), "listSearch") == nil
+    and not RowOf("list").searchAll.shown)
+check("an item's Search shows at the auction house", RowOf("item").itemSearch.shown)
+ns.Scanner.isAuctionHouseOpen = false
+View:Refresh(true)
+check("away from it: no Search All", not Kinds():find("searchall", 1, true))
+check("and no item Search", not RowOf("item").itemSearch.shown)
+ns.Scanner.isAuctionHouseOpen = true
+View:Refresh(true)
+
+-- In the game a row let go is put away a frame later, so the row that takes
+-- the Add Item: parts in the same redraw keeps them shown and typing.
+do
+    local later = {}
+    C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+    local function Flush() local run = later; later = {}; for _, fn in ipairs(run) do fn() end end
+    View.addBox.edit:SetFocus()
+    TypeAdd("765")
+    Lists:Add(2, PEACE, 3)
+    View:Refresh(true)
+    Flush()
+    check("Add Item: follows its row down and stays shown", View.addHolder.shown and View.addRow == RowOf("add")
+        and View.addBox.edit.focused)
+    View.list.opts.onClick(View.list.data[3])
+    Flush()
+    check("closing the list puts Add Item: away", View.open == nil and not View.addHolder.shown
+        and View.addRow == nil)
+    View.list.opts.onClick(View.list.data[3])
+    C_Timer = nil
+end
 
 -- 3. Delete takes a second click
 View:Refresh(true)
@@ -175,7 +292,19 @@ check("the list row offers its two items", entry.kind == "list" and #entry.searc
 View:SearchList(entry)
 check("first search, then Next", searched[1] == PEACE and View:SearchLabel(entry) == "Next 2/2")
 View:SearchList(entry)
-check("Next looks for the second and ends", searched[2] == SILVER and View:SearchLabel(entry) == "Search")
+check("Next looks for the second and ends", searched[2] == SILVER and View:SearchLabel(entry) == "Search All")
+
+-- The Search All button does the same, reading Next as it goes.
+View.list.opts.onClick(View.list.data[2])
+local all = RowOf("searchall")
+check("an open list's Search All is for that list", all and all.data.list.key == 1)
+all.searchAll.click()
+View:Refresh(true)
+check("Search All reads Next 2/2", searched[3] == PEACE and RowOf("searchall").searchAll.text == "Next 2/2")
+RowOf("searchall").searchAll.click()
+View:Refresh(true)
+check("and Search All again at the end", searched[4] == SILVER and RowOf("searchall").searchAll.text == "Search All")
+View.list.opts.onClick(View.list.data[2])
 
 -- All at once, where the game allows it: each item's need goes with it, so
 -- the buy box fills (the craft queue list's Search left it at 1, 2026-10-14).
@@ -193,9 +322,11 @@ end
 
 -- Opening a list by its row
 View.list.opts.onClick(View.list.data[2])
-check("a click opens it", View.open == 1 and View.mode == "add")
-View.list.opts.onClick(View.list.data[2])
-check("a second click closes it", View.open == nil and View.mode == nil)
+check("a click opens it", View.open == 1 and Kinds():find("add", 1, true))
+View:SetMode("new")
+View.list.opts.onClick(View.list.data[3])
+check("a click on a list puts the List Name: row away", View.mode == nil and View.open == nil
+    and not Kinds():find("name", 1, true) and not Kinds():find("add", 1, true))
 
 -- 5. After a buy, the craft queue's search looks again for what is left
 do
@@ -292,10 +423,10 @@ do
 
     local before = #Lists:All()
     buttons["New List"].click()
-    Type("Made away")
+    TypeName("Made away")
     check("a list made away from the auction house is kept", #Lists:All() == before + 1
         and Lists:Get(before + 1).name == "Made away")
-    Type("2447 5")
+    TypeAdd("2447 5")
     check("and takes an item", Lists:Get(before + 1).items[1].id == PEACE)
     View:Refresh(true)
     check("the window shows it", View.list.data ~= nil and #View.list.data > 0)

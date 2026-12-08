@@ -185,9 +185,11 @@ local clock = 100
 GetTime = function() return clock end
 local focus, chat = false, nil
 ChatEdit_GetActiveWindow = function() return chat end
-View.mode, View.modeKey = "add", herbs
-View.box = { IsShown = function() return true end, edit = { HasFocus = function() return focus end } }
-View.list, View.shown = nil, false
+local naming = false
+View.open = herbs
+View.addBox = { IsShown = function() return true end, edit = { HasFocus = function() return focus end } }
+View.nameBox = { edit = { HasFocus = function() return naming end } }
+View.list, View.shown = nil, true
 chat = {}
 check("not taken while chat is typed in", View:TakeItem(DYE) == false)
 chat = nil
@@ -197,16 +199,20 @@ check("the second hook of the same click adds nothing", View:TakeItem(DYE) == tr
 clock = clock + 1
 check("the addon's own row of an item on the list is left alone", View:TakeItem(DYE, true) == false)
 focus, chat = true, {}
-check("taken while the box types, chat or not", View:TakeItem(DYE) == true and Lists:Lines(herbs)[4].want == 2)
+check("taken while the Add Item box types, chat or not", View:TakeItem(DYE) == true and Lists:Lines(herbs)[4].want == 2)
 focus, chat = false, nil
 clock = clock + 1
-View.mode = "rename"
-check("not taken while renaming", View:TakeItem(DYE) == false)
-View.mode = "add"
-local gone = View.modeKey
-View.modeKey = 999
+naming = true
+check("not taken while a list's name is typed", View:TakeItem(DYE) == false)
+naming = false
+View.shown = false
+check("not taken with the lists put away", View:TakeItem(DYE) == false)
+View.shown = true
+View.open = 999
 check("not taken with no list", View:TakeItem(DYE) == false)
-View.modeKey = gone
+View.open = "queue"
+check("not taken with the craft queue's list open", View:TakeItem(DYE) == false)
+View.open = herbs
 
 -- 9. Part of a name
 local cached = { [2589] = "Linen Cloth", [2996] = "Bolt of Linen Cloth", [2592] = "Wool Cloth",
