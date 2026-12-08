@@ -6108,7 +6108,9 @@ the player's own use.
   Butler reads `Here` in a pcall (`KeepHere.FromTradeskills`), so its
   verdicts hold those copies. `KeepHere:Kept` takes `KeepOnHand:KeptHere`
   (the keep less what the other characters hold), so `Spare` keeps them
-  out of mail for crafts too. On a tie with Butler's number, the Sell list
+  out of mail for crafts too. Butler reads `KeptHere` in a pcall as well
+  (`KeepHere:OnCharacter`), so its restock jobs leave the copies in the
+  bank too. On a tie with Butler's number, the Sell list
   still says "Keep on Hand: 3". Tested in `test_keeponhand.lua` (part 9)
   and Butler's `tools/test_keeponhand.lua`.
 - Craft pane: `UI/KeepOnHandBox.lua`, our own frame on the game's recipe
