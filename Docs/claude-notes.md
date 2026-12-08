@@ -3367,6 +3367,21 @@ pcall) names none of the saved ones (`Recipes.DroppedAll`). A wrong read
 mends itself: the next read with something learned brings them back. No
 new words. Tested in `tools/test_droppedprofession.lua`.
 
+## One profession dropped, old levels still read (2026-12-08)
+
+The owner dropped Leatherworking on a character that kept Skinning, and
+Tradeskills still listed it: Forever went on reporting its old levels,
+so every read saved it again and its crafts stayed on offer. The game's
+"You have unlearned %s." line (`ERR_SPELL_UNLEARNED_S`, matched by
+`Recipes.UnlearnedPattern` in any language, on `CHAT_MSG_SYSTEM`) and a
+hook on `AbandonSkill` (the Unlearn button; a skill line ID) call
+`Recipes:MarkDropped`, which saves `droppedProfessions[English name] =
+{ level, max, at }` on the character (new key, never rename), marks the
+saved profession unlearned and both its lines false. `Recipes.HoldDropped`
+keeps a fresh read with those same levels unlearned; other levels (learned
+again) or an unlearned read once login settled clear the mark. Nothing is
+deleted. No new words. Tested in `tools/test_unlearnedprofession.lua`.
+
 ## Demand within each item's kind
 
 A player asked (2026-11-16) why every potion read High; the owner said build
