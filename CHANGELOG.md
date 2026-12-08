@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.68.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **New.** Enchant by the Sheet. With the character sheet and the Enchanting window open, a small Enchanting panel sits beside the sheet. Pick an enchant, then click a gold ring on a slot to pick the item. Turn it on in Settings, Profession Window.
+- **New.** Each Snipe row has a red x. Click it to stop seeing that item in Snipe. Settings lists them under Ignored in Snipe, with Restore.
+- **Change.** Priced Items in Snipe no longer shows white weapons and armor.
+- **Change.** Prices from a goblin auction house (Booty Bay, Gadgetzan, Everlook) are kept apart from your side's prices. They are used only while that house is open.
+- **Fix.** Deleting a shopping list no longer moves another list's search or Buy Sets run onto the wrong list.
+- **Fix.** An open Butler window shows a new Keep on Hand number right away.
+
 ## 1.67.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
