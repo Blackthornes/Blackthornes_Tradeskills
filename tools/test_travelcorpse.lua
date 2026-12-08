@@ -320,6 +320,20 @@ check("another copy drawing, this one holds back", Shown() == 0, Shown())
 clock = clock + 1
 Trail:Step()
 check("and takes over once it stops", Shown() == 8, Shown())
+-- Polestar picked under "Arrow:": it draws its own minimap line, so ours
+-- stays off, and comes back once another arrow is picked.
+local by = "polestar"
+local savedPolestar = rawget(ns, "Polestar")
+ns.Polestar = { ArrowBy = function() return by end }
+Trail:Step()
+check("Polestar picked, no dots", Shown() == 0, Shown())
+by = "tomtom"
+Trail:Step()
+check("another arrow picked, the dots come back", Shown() == 8, Shown())
+ns.Polestar = { ArrowBy = function() error("broken") end }
+Trail:Step()
+check("a Polestar link that breaks leaves the dots", Shown() == 8, Shown())
+ns.Polestar = savedPolestar
 state = { mode = "trip", trip = {} }
 Trail:Step()
 check("a ride, no dots", Shown() == 0, Shown())
