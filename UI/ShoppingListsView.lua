@@ -968,6 +968,22 @@ function View:SetMode(mode, key)
         box.edit:SetText(Lists():Export(key) or "")
     end
     if not mode then box.edit:ClearFocus() end
+    -- A click on a button leaves an amount box with the keyboard, and the
+    -- rows are never redrawn under one: let it go first (what was typed is
+    -- kept, as when it loses the keyboard any other way).
+    for _, row in ipairs(self.list and self.list.rows or {}) do
+        if Typing(row) then
+            local boxes = { row.want }
+            for _, name in ipairs({ "spend", "maxPay" }) do
+                local set = rawget(row, name)
+                for _, money in ipairs(set and set.boxes or {}) do boxes[#boxes + 1] = money end
+            end
+            for _, b in ipairs(boxes) do
+                local edit = b.editBox
+                if edit and edit.HasFocus and edit:HasFocus() then edit:ClearFocus() end
+            end
+        end
+    end
     -- The row is drawn now, so the box is there to type in.
     self:Refresh(true)
     self:LayName()

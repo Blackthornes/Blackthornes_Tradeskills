@@ -207,6 +207,14 @@ check("Add Item: moved down with the list", View.addRow == RowOf("add") and View
 check("Search All is ready", RowOf("searchall").searchAll.enabled and RowOf("searchall").searchAll.text == "Search All")
 check("an unknown item is said, not added", (function() TypeAdd("Nothing here"); return #Lists:Get(1).items == 2 and #printed > 0 end)())
 
+-- A click on New List leaves an amount box with the keyboard in the game,
+-- and the rows are never redrawn under one: the row still comes.
+RowOf("item").want.editBox:SetFocus()
+buttons["New List"].click()
+check("New List shows its row while an amount box had the keyboard", Kinds():sub(1, 4) == "name"
+    and RowOf("item").want.editBox.focused ~= true and rawget(View.list.rows[5].want.editBox, "focused") == false)
+buttons["Cancel"].click()
+
 View:SetMode("rename", 1)
 check("Rename shows the row in place of the list's name", Kinds() == "list,name,searchall,tools,item,item,add"
     and View.nameBox.edit.text == "Potion herbs" and View.make.text == "Save" and View.nameLabel.shown)
