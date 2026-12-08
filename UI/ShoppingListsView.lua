@@ -349,7 +349,8 @@ local function CreateRow(row)
     row.sub:SetWordWrap(false)
 
     -- An item's have and need, in color on its name line; the price is on
-    -- the name's hover.
+    -- the name's hover. On a row with Most I'll Pay the amount box is on the
+    -- name line too (ItemControls), so the count never drops onto the boxes.
     row.count = Theme.CreateLabel(row, "small", "loss", "RIGHT")
     row.count:SetPoint("TOPRIGHT", row.want, "TOPLEFT", -10, -1)
     row.count:SetWordWrap(false)
@@ -370,7 +371,10 @@ local function CreateRow(row)
     -- the buy box fills with only what costs this or less (BuyQuantity).
     row.payHolder = CreateFrame("Frame", nil, row)
     row.payHolder:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -22)
-    row.payHolder:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
+    -- The whole width: the amount box, Search and x sit on the name line
+    -- above, so nothing shares this line (the owner's screenshot,
+    -- 2026-12-08: the boxes ran under the amount box).
+    row.payHolder:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     row.payHolder:SetHeight(16)
     row.payLabel = Theme.CreateLabel(row.payHolder, "tiny", "muted")
     row.payLabel:SetPoint("LEFT", row.payHolder, "LEFT", 0, 0)
@@ -455,6 +459,38 @@ local function CreateRow(row)
     row.saveQueue:SetPoint("LEFT", row, "LEFT", 22, 0)
 end
 
+-- What sits right of an item's name on a row you can change: the gap before
+-- the amount box, the box, Search, x and the edge.
+local ITEM_RIGHT = 10 + 46 + 4 + 50 + 4 + 18 + 6
+local ITEM_NAME_LEFT = 40
+
+--- Where an item row's amount box, Search and x go. With Most I'll Pay under
+--- the name they go up on the name line, so the boxes below have the whole
+--- width; else they sit in the middle. The craft queue's list has no x, so
+--- its Search sits at the edge.
+local function ItemControls(row, tall, auto)
+    row.remove:ClearAllPoints()
+    row.itemSearch:ClearAllPoints()
+    if tall then
+        row.remove:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -1)
+    else
+        row.remove:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    end
+    if auto then
+        row.itemSearch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    else
+        row.itemSearch:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+    end
+end
+
+--- How wide the count may be beside a name, or nil when it can't be told.
+local function CountRoom(row, name)
+    local width = row.GetWidth and row:GetWidth()
+    if type(width) ~= "number" or width <= 0 then return nil end
+    local nameWidth = Theme.MeasureText and Theme.MeasureText("small", name or "") or 0
+    return width - ITEM_NAME_LEFT - ITEM_RIGHT - 6 - (nameWidth or 0)
+end
+
 local function HideAll(row)
     for _, part in ipairs({ row.chevron, row.icon, row.listSearch, row.total, row.remove,
         row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
@@ -528,6 +564,7 @@ local function UpdateRow(row, entry)
     local line = entry.line
     Theme.SetItemIcon(row.icon, line.itemID)
     row.icon:Show()
+    ItemControls(row, not entry.auto and rawget(row, "maxPay") ~= nil, entry.auto)
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", 40, -3)
     row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
@@ -572,8 +609,13 @@ local function UpdateRow(row, entry)
     row.sub:SetText(have .. "  " .. price)
     row.sub:Hide()
     local done = line.need <= 0 and line.want and line.want > 0
+    local note = haveWords
     if done then
-        row.count:SetText(have)
+        -- The words when they fit beside the name, else the count; the words
+        -- then lead the name's hover (German runs long).
+        local shown = Theme.FitText(row.count, { have, ("%d/%d"):format(line.have or 0, line.want) },
+            CountRoom(row, row.name:GetText()))
+        if shown ~= have then note = have end
     elseif line.want and line.want > 0 then
         row.count:SetText(("%d/%d"):format(line.have or 0, line.want))
     else
@@ -581,7 +623,7 @@ local function UpdateRow(row, entry)
     end
     row.count:SetTextColor(Theme.Unpack(done and "profit" or (line.need > 0 and "loss" or "text")))
     row.count:Show()
-    row.nameNote = Util.Sentences and Util.Sentences(haveWords, price) or (haveWords .. " " .. price)
+    row.nameNote = Util.Sentences and Util.Sentences(note, price) or (note .. " " .. price)
 
     if entry.auto then
         -- The queue's own list: how many it needs, nothing to change here.
@@ -606,13 +648,6 @@ local function UpdateRow(row, entry)
     end
     TallRow(row, not entry.auto and rawget(row, "maxPay") ~= nil)
     row.itemSearch:SetShown(Lists().CanSearch(line))
-    if entry.auto then
-        row.itemSearch:ClearAllPoints()
-        row.itemSearch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-    else
-        row.itemSearch:ClearAllPoints()
-        row.itemSearch:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
-    end
 end
 
 --- The item's own Most I'll Pay in its boxes, or the list's rule beside
