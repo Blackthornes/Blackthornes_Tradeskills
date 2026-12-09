@@ -3471,6 +3471,60 @@ function PostPanel:FitWidth()
     if self.switch and self.switch.SetRoom then self.switch:SetRoom(width - 28) end
 end
 
+-- The Sell line's switches and Hidden button: one line apart, and the
+-- summary's least room beside the last of them before it takes a line of
+-- its own.
+local SELL_LINE = 24
+local SELL_GAP = 10
+local SUMMARY_ROOM = 140
+
+--- Lay the Sell tab's switches and Hidden button from the right, starting
+--- a new line under the first when the next one would pass the left edge
+--- (a player's report, 2026-12-09: on its own the drawer is too narrow for
+--- all four, and Hidden sat outside the window). The summary sits beside
+--- the last line when there is room for its words, else under it. Only
+--- laid again when the room or the Hidden button's width changes.
+function PostPanel:LaySellRow(hiddenCount)
+    local frame = self.frame
+    if not frame or not self.hideLosses or not self.summary then return end
+    local width = self.inOne and frame.GetWidth and frame:GetWidth() or self:Width()
+    if not width or width < PANEL_WIDTH then width = PANEL_WIDTH end
+    local room = width - 28
+
+    local parts = { self.hideLosses, self.overcutBox, self.craftedOnlyBox }
+    if (hiddenCount or 0) > 0 and self.hiddenButton then parts[#parts + 1] = self.hiddenButton end
+    local widths = {}
+    for i, part in ipairs(parts) do widths[i] = math.ceil(part:GetWidth() or 0) end
+
+    local key = "sell:" .. math.floor(room) .. ":" .. table.concat(widths, ",")
+    if self.summaryBeside == key then return end
+    self.summaryBeside = key
+
+    local top = CONTENT_TOP - 28 - 3
+    local line, used = 0, 0
+    for i, part in ipairs(parts) do
+        local need = widths[i] + (used > 0 and SELL_GAP or 0)
+        if used > 0 and used + need > room then
+            line, used = line + 1, 0
+            need = widths[i]
+        end
+        part:ClearAllPoints()
+        part:SetPoint("RIGHT", frame, "TOPRIGHT", -14 - used - (used > 0 and SELL_GAP or 0),
+            top - 9 - line * SELL_LINE)
+        used = used + need
+    end
+
+    local summary = self.summary
+    summary:ClearAllPoints()
+    if room - used - 8 >= SUMMARY_ROOM then
+        summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6 - line * SELL_LINE)
+        summary:SetPoint("RIGHT", frame, "TOPRIGHT", -14 - used - 8, 0)
+    else
+        summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6 - (line + 1) * SELL_LINE)
+        summary:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+    end
+end
+
 function PostPanel:Refresh()
     -- Before the shown check: this is how a panel that stepped aside for the
     -- character window comes back.
@@ -3512,28 +3566,25 @@ function PostPanel:Refresh()
             self.hiddenButton:SetShown(hiddenCount > 0)
         end
         if ns.HiddenItemsWindow and ns.HiddenItemsWindow.Refresh then ns.HiddenItemsWindow:Refresh() end
-        -- What sits at the summary line's right end: Hide losses on Sell
-        -- (Hidden first while there is one), Paste a list on Lists, nothing
-        -- on Buy, where the summary has the whole width rather than
-        -- wrapping beside an empty space.
-        local beside = showBox and (hiddenCount > 0 and "hidden" or "box")
-            or self.view == "lists" and "paste" or "none"
-        if self.summaryBeside ~= beside then
-            if self.summary and self.frame then
+        -- What sits at the summary line's right end: the switches on Sell
+        -- (PostPanel:LaySellRow), Paste a list on Lists, nothing on Buy,
+        -- where the summary has the whole width rather than wrapping beside
+        -- an empty space.
+        if showBox then
+            self:LaySellRow(hiddenCount)
+        else
+            local beside = self.view == "lists" and "paste" or "none"
+            if self.summaryBeside ~= beside and self.summary and self.frame then
                 local View = ns.ShoppingListsView
                 self.summary:ClearAllPoints()
                 self.summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6)
-                if beside == "hidden" then
-                    self.summary:SetPoint("RIGHT", self.hiddenButton, "LEFT", -8, 0)
-                elseif beside == "box" then
-                    self.summary:SetPoint("RIGHT", self.craftedOnlyBox or self.overcutBox or self.hideLosses, "LEFT", -8, 0)
-                elseif beside == "paste" and View and View.paste then
+                if beside == "paste" and View and View.paste then
                     self.summary:SetPoint("RIGHT", View.paste, "LEFT", -8, 0)
                 else
                     self.summary:SetPoint("RIGHT", self.frame, "RIGHT", -14, 0)
                 end
+                self.summaryBeside = beside
             end
-            self.summaryBeside = beside
         end
     end
 
