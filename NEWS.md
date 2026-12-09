@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.69.1
+
+Fixes and changes:
+- On the Sell tab, the switches and the Hidden button stay inside the drawer beside the auction house.
+
 ## 1.69.0
 
 - Hide Camp Crafts on the Profit tab leaves out crafts that need a camp station, like a Loom or an Iron Oven.
