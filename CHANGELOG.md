@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.70.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Prefer TSM Prices on, the tooltip's Auction Value shows the TSM price.
+- **Fix.** Recipes not yet learned show the cheaper materials from the December 8 game update. This covers the recipe book, Road to 300 and learn costs.
+- **Change.** On the Profit tab, a Keep in Stock number learned from your sales shows with a ~, like 0/~3. A number you typed shows as before.
+
 ## 1.70.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
