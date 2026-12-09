@@ -142,6 +142,14 @@ Check: The setting is read where the number is shown, and the fallback stays
   it is told, so the PR says "Not checked: real TSM in game".
 Why: TSM Sold a Day (2026-11-16) passed tests before anyone saw it in game.
 
+## A price read from the scans alone (Tradeskills)
+Lines: GetScanValue
+Check: A number shown as the item's value asks `Prices:PreferredTSM` first,
+  as `Prices:GetValue` does, so "Prefer TSM Prices:" reaches it, and drops
+  the scan's age when TSM's price stands in.
+Why: The tooltip's Auction Value read the scan alone and showed a 9 day old
+  price with Prefer TSM Prices ticked (2026-12-09).
+
 ## Same character (Tradeskills)
 Lines: Characters:(Same|IsPlaying|Canonical)|GetCharacterKey
 Check: Ask Characters:Same, :IsPlaying or :Canonical, never compare by hand
