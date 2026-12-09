@@ -1158,6 +1158,35 @@ only while the list shows (`DealsWrits:Tick`); a mark running out redraws
 the list once. `/bts probe` prints the three calls under "Writs". Tested in
 `tools/test_writs.lua`.
 
+## Writs are one-time quests (2026-12-08 hotfix)
+
+The game's 2026-12-08 hotfix made each writ a one-time quest (it was
+daily), raised the rep to 175, 225 and 300 (was 75, 125 and 200), set
+Expert writs to level 20 and Artisan to 35, and added two one-time quests
+for the same camp: "You're Hired!" (3000 rep, needs a Shipping Label) and
+"Special Deliveries" (4000 rep, needs "You're Hired!"). The owner tapped
+Build all four fixes (2026-12-09). In `Data/CraftsmansWrits.lua`:
+`WRIT_REPUTATION`, `WRIT_MIN_LEVEL`, `WRIT_QUESTS` and
+`WRIT_ONE_TIME_SINCE` (2026-12-08 00:00 UTC).
+
+- A `writRewards` entry with `at` before `WRIT_ONE_TIME_SINCE` is the old
+  reward: `GetReward` passes it over and the next turn-in replaces it.
+  Before this, keeping the smallest seen pinned 75, 125 and 200 for good.
+- `writsDone[guid][questID]` now holds when it was turned in; a mark on or
+  after the cut-off is done for good, an older one is the old daily mark.
+  The clocks, the ticker and `DealsWrits:Tick` are gone; the words are
+  "Done", "Done: N of M", "N done." and "Each order can be done once."
+  `Writs.SecondsToReset` stays only for `/bts probe`.
+- `GetRows` leaves out writs above the character's level
+  (`Writs.LevelAllows`; all show when `UnitLevel` won't read).
+- `GetPlan` counts the camp quests still to do first (`QuestsLeft`), then
+  the cheapest priced writs not done, one of each (`cheapest.writs`,
+  `cost`, `short` when even all of them fall short). "Quickest" is gone.
+  The quests' IDs are not known yet: `Writs:CampQuest` learns them from
+  the title on `QUEST_ACCEPTED` or `QUEST_TURNED_IN` (English only until
+  the ID is known), saved as `merchantsFavor.writQuestIDs[key]`, and
+  `writQuestsDone[guid][key]` marks them done (never rename either).
+
 ## The favor goal
 
 The owner said build it (2026-10-20, from a mockup): a Merchant's Favor

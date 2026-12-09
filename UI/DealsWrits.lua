@@ -66,21 +66,6 @@ local function Round(value)
     return value and math.floor(value + 0.5) or nil
 end
 
---- How long until new orders come in: "6h 12m", "12m", "under 1m".
-function DealsWrits.ClockText(seconds)
-    seconds = math.max(0, math.floor(seconds or 0))
-    local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
-    if hours > 0 then return L.Format("%dh %dm", hours, minutes) end
-    if minutes > 0 then return L.Format("%dm", minutes) end
-    return L["under 1m"]
-end
-
---- The clock to the daily reset, or nil when the game will not say.
-local function ResetClock()
-    local seconds = ns.Writs and ns.Writs.SecondsToReset and ns.Writs.SecondsToReset()
-    return seconds and DealsWrits.ClockText(seconds) or nil
-end
-
 local function TextWidth(label)
     return Theme.TextWidth and Theme.TextWidth(label) or nil
 end
@@ -227,14 +212,14 @@ local function CreateRow(row)
     PlaceRow(row)
 end
 
---- The green Done Today tag beside a writ's name, made the first time a
---- row shows a writ turned in today.
+--- The green Done tag beside a writ's name, made the first time a row
+--- shows a writ turned in.
 local function MakeTag(row)
     if rawget(row, "tag") then return row.tag end
     local tag = CreateFrame("Frame", nil, row)
     tag.label = Theme.CreateLabel(tag, "tiny", "profit")
     tag.label:SetPoint("CENTER", 0, 0)
-    tag.label:SetText(L["Done Today"])
+    tag.label:SetText(L["Done"])
     local r, g, b = Theme.Unpack("profit")
     for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
         local line = tag:CreateTexture(nil, "BORDER")
@@ -332,7 +317,7 @@ end
 local function HeaderInfo(entry)
     local text = HeaderCounts(entry)
     if (entry.done or 0) > 0 then
-        text = text .. " " .. Colored("profit", L.Format("%d done today.", entry.done))
+        text = text .. " " .. Colored("profit", L.Format("%d done.", entry.done))
     end
     return text
 end
@@ -462,10 +447,9 @@ local function ShowRowTooltip(row, entry)
         GameTooltip:AddLine(L.Format("%s for each reputation.", Plain(Round(entry.perRep))), 0.35, 0.85, 0.45, true)
     end
     GameTooltip:AddLine(RewardText(entry), 0.7, 0.7, 0.7, true)
-    local clock = entry.done and ResetClock()
-    if clock then
+    if entry.done then
         local r, g, b = Theme.Unpack("profit")
-        GameTooltip:AddLine(L.Format("Done today. You can do it again in %s.", clock), r, g, b, true)
+        GameTooltip:AddLine(L["You turned this one in."], r, g, b, true)
     end
     if entry.onAHAtPrice then
         GameTooltip:AddLine(L.Format("On the AH at this price: %d", entry.onAHAtPrice), 0.85, 0.85, 0.85)
@@ -650,7 +634,7 @@ local function BuildDetail(parent)
     detail.routeHeading = Theme.CreateHeading(body, L["Buying Writs and Items"])
     detail.routeHeading:SetPoint("TOPLEFT", detail.goal, "BOTTOMLEFT", 0, -12)
 
-    detail.route = Lines(body, 2)
+    detail.route = Lines(body, 3)
     detail.route:SetPoint("TOPLEFT", detail.routeHeading, "BOTTOMLEFT", 0, -8)
     detail.route:SetPoint("RIGHT", body, "RIGHT", inset, 0)
 
@@ -750,22 +734,25 @@ local function UpdateGoal(plan)
         end
     end
 
+    -- The cheapest writs not done yet, one of each, then the camp's one-time
+    -- quests still to do, which count toward the goal first.
     local route = detail.route.lines
-    if plan.cheapest then
-        local cheapest = plan.cheapest
-        SetLine(route[1], L.Format("Cheapest: %d %s, one a day", cheapest.writs,
-            Util.ColorItemName(cheapest.row.itemID, cheapest.row.name)),
-            Plain(Round(cheapest.cost)), "text", "accent")
-        local quickest = plan.quickest
-        local text = quickest.days == 1 and L.Format("Quickest: %d writs over 1 day", quickest.writs)
-            or L.Format("Quickest: %d writs over %d days", quickest.writs, quickest.days)
-        SetLine(route[2], text, Plain(Round(quickest.cost)))
-    elseif plan.need > 0 then
+    local cheapest = plan.cheapest
+    if cheapest and cheapest.short then
+        SetLine(route[1], L.Format("All %d writs left, %d rep short", cheapest.writs, cheapest.short),
+            Plain(Round(cheapest.cost)), "warn", "accent")
+    elseif cheapest then
+        local text = cheapest.writs == 1 and L["Cheapest: 1 writ"]
+            or L.Format("Cheapest: %d writs", cheapest.writs)
+        SetLine(route[1], text, Plain(Round(cheapest.cost)), "text", "accent")
+    elseif plan.need > (plan.questRep or 0) then
         SetLine(route[1], L["No writ is fully priced yet"], "")
-        SetLine(route[2], nil)
     else
         SetLine(route[1], nil)
-        SetLine(route[2], nil)
+    end
+    for index = 1, 2 do
+        local quest = plan.need > 0 and plan.quests and plan.quests[index]
+        SetLine(route[index + 1], quest and quest.name or nil, quest and L.Format("%d rep", quest.rep) or "")
     end
     detail.routeHeading:SetShown(plan.need > 0)
     FitDetail()
@@ -840,20 +827,16 @@ function UpdateWrit(entry)
     DealsWrits:UpdateNote(entry)
 end
 
---- The note's last line: done today and when it comes back, else the old
---- line with the clock. Without a clock the old line alone. Set again once
---- a minute while the list shows; the panel is fitted only when it changed.
+--- The note's last line: done, else that each order can be done once.
+--- The panel is fitted only when it changed.
 function DealsWrits:UpdateNote(entry)
     local detail = widgets.detail
     if not (detail and detail.noteParts) then return end
-    local clock = ResetClock()
     local last
-    if entry and entry.done and clock then
-        last = Colored("profit", L.Format("You turned this one in today. You can do it again in %s.", clock))
-    elseif clock then
-        last = L.Format("Each order can be done once a day. New orders in %s.", clock)
+    if entry and entry.done then
+        last = Colored("profit", L["You turned this one in."])
     else
-        last = L["Each order can be done once a day."]
+        last = L["Each order can be done once."]
     end
     local parts = {}
     for index, part in ipairs(detail.noteParts) do parts[index] = part end
@@ -1001,33 +984,25 @@ function DealsWrits:Refresh()
     UpdateWrit(fresh)
 end
 
---- The line over the list: how many writs are priced, how many of those
---- are done today, and when new orders come in. `rows` is what the list
---- shows; nil keeps the last count and moves only the clock.
+--- The line over the list: how many writs are priced and how many of
+--- those are done. `rows` is what the list shows; nil keeps the last count.
 function DealsWrits:UpdateSummary(rows)
     if not widgets.countLabel then return end
     if rows then
-        local priced, done, nextBack = 0, 0, nil
+        local priced, done = 0, 0
         for _, row in ipairs(rows) do
             if row.perRep then
                 priced = priced + 1
                 if row.done then done = done + 1 end
             end
-            if row.done and row.doneUntil and (not nextBack or row.doneUntil < nextBack) then
-                nextBack = row.doneUntil
-            end
         end
         state.countTexts = CountText(rows)
         state.priced, state.done = priced, done
-        -- The first time a done mark runs out: the list redraws once then.
-        local resetAt = ns.Writs.ResetAt and ns.Writs.ResetAt()
-        if resetAt and (not nextBack or resetAt < nextBack) then nextBack = resetAt end
-        state.redrawAt = nextBack
     end
 
     local doneText = ""
     if (state.priced or 0) > 0 then
-        local text = L.Format("Done Today: %d of %d", state.done or 0, state.priced)
+        local text = L.Format("Done: %d of %d", state.done or 0, state.priced)
         -- The label muted, the count green, as in the mockup.
         local head, tail = text:match("^(.-[:：]%s*)(.+)$")
         doneText = head and (head .. Colored("profit", tail)) or Colored("profit", text)
@@ -1035,15 +1010,11 @@ function DealsWrits:UpdateSummary(rows)
     widgets.doneLabel:SetText(doneText)
     widgets.doneLabel:SetShown(doneText ~= "")
 
-    local clock = ResetClock()
-    widgets.clockLabel:SetText(clock and L.Format("New Orders In: %s", Colored("accent", clock)) or "")
-    widgets.clockLabel:SetShown(clock ~= nil)
-
-    -- The priced count takes the room the other two leave, saying less
-    -- rather than running into them.
+    -- The priced count takes the room the done count leaves, saying less
+    -- rather than running into it.
     local gap = 14
     local used = 0
-    for _, label in ipairs({ widgets.doneLabel, widgets.clockLabel }) do
+    for _, label in ipairs({ widgets.doneLabel }) do
         if label:IsShown() then used = used + (TextWidth(label) or 0) + gap end
     end
     local ok, width = pcall(widgets.summary.GetWidth, widgets.summary)
@@ -1053,20 +1024,6 @@ function DealsWrits:UpdateSummary(rows)
     if Theme.FitText then Theme.FitText(widgets.countLabel, texts, room) else widgets.countLabel:SetText(texts[1]) end
     local textWidth = TextWidth(widgets.countLabel)
     if textWidth and room and room > 0 then widgets.countLabel:SetWidth(math.min(room, math.ceil(textWidth) + 1)) end
-end
-
---- Once a minute while the list shows: the clocks move, and nothing else
---- unless a done mark ran out, which redraws the list once.
-function DealsWrits:Tick()
-    if not (widgets.list and widgets.list:IsVisible()) then return end
-    local now = time and time() or 0
-    if state.redrawAt and now >= state.redrawAt then
-        state.redrawAt = nil
-        self:Refresh()
-        return
-    end
-    self:UpdateSummary(nil)
-    self:UpdateNote(state.selected)
 end
 
 function DealsWrits:SetGroupBy(key)
@@ -1159,24 +1116,11 @@ function DealsWrits:Build(view, toolbar)
     doneLabel:SetWordWrap(false)
     widgets.doneLabel = doneLabel
 
-    local clockLabel = Theme.CreateLabel(summary, "tiny", "muted")
-    clockLabel:SetPoint("LEFT", doneLabel, "RIGHT", 14, 0)
-    clockLabel:SetWordWrap(false)
-    widgets.clockLabel = clockLabel
-
-    -- The clocks move once a minute, only while the list shows.
+    -- Writs turned in with the addon off, each time the list shows.
     local function Shown()
         pcall(ns.Writs.ReadFlagged, ns.Writs)
-        if widgets.ticker then widgets.ticker:Cancel() end
-        if C_Timer and C_Timer.NewTicker then
-            widgets.ticker = C_Timer.NewTicker(60, function() DealsWrits:Tick() end)
-        end
     end
     summary:SetScript("OnShow", Shown)
-    summary:SetScript("OnHide", function()
-        if widgets.ticker then widgets.ticker:Cancel() end
-        widgets.ticker = nil
-    end)
     if summary:IsVisible() then Shown() end
 
     local headings = CreateFrame("Frame", nil, view)

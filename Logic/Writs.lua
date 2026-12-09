@@ -89,7 +89,12 @@ Writs.DEFAULT_GOAL = "honored"
 --   coinBags[itemID]          = { opens, copper (in all), at }
 --   writCustomers[itemID]     = { name, zone, mapID, x, y, at, fromLog }
 --   writSkipZones[zone]       = true
---   writsDone[guid][questID]  = resetAt (the daily reset after the turn-in)
+--   writsDone[guid][questID]  = when it was turned in (a one-time quest
+--                               since 2026-12-08; before then, the daily
+--                               reset after the turn-in)
+--   writQuestIDs[key]         = quest ID of a WRIT_QUESTS entry, learned
+--                               from its title
+--   writQuestsDone[guid][key] = when that quest was turned in
 local function Store()
     local db = ns.db
     if not db then return nil end
@@ -104,6 +109,8 @@ local function Store()
     store.writCustomers = store.writCustomers or {}
     store.writSkipZones = store.writSkipZones or {}
     store.writsDone = store.writsDone or {}
+    store.writQuestIDs = store.writQuestIDs or {}
+    store.writQuestsDone = store.writQuestsDone or {}
     return store
 end
 
@@ -524,6 +531,17 @@ end
 --
 -- @return rep, money (copper), source, turnIns
 --   source is "learned" (seen paid, turnIns times) or "reported".
+-- What a writ paid before writs became one-time quests (2026-12-08) is the
+-- old reward, so it is passed over and the reported one stands in again.
+local function OneTimeSince()
+    return ns.WRIT_ONE_TIME_SINCE or 0
+end
+
+local function Current(reward)
+    return type(reward) == "table" and reward.rep
+        and (tonumber(reward.at) or 0) >= OneTimeSince() or false
+end
+
 function Writs:GetReward(tier)
     local store = Store()
     local key = CharacterKey()
@@ -531,7 +549,7 @@ function Writs:GetReward(tier)
     local learned = mine and mine[tier]
 
     local bag = self:BagWorth(tier) or 0
-    if learned and learned.rep then
+    if Current(learned) then
         return learned.rep, (learned.money or 0) + bag, "learned", learned.turnIns or 1
     end
 
@@ -596,7 +614,8 @@ function Writs:IsCoinBag(itemID)
 end
 
 --- Keep one turn-in's reward. The smallest seen is kept, in case a first
---- turn-in or a buff ever pays extra.
+--- turn-in or a buff ever pays extra. One kept from before writs became
+--- one-time quests is the old reward, and the new turn-in takes its place.
 function Writs:Learn(tier, rep, money)
     local store = Store()
     local key = CharacterKey()
@@ -605,6 +624,9 @@ function Writs:Learn(tier, rep, money)
     store.writRewards[key] = store.writRewards[key] or {}
     local reward = store.writRewards[key][tier] or {}
     store.writRewards[key][tier] = reward
+    if reward.rep and not Current(reward) then
+        reward.rep, reward.money, reward.turnIns = nil, nil, 0
+    end
 
     reward.turnIns = (reward.turnIns or 0) + 1
     if not reward.rep or rep < reward.rep then
@@ -658,6 +680,7 @@ end
 
 function Writs:OnTurnIn(questID, _, money)
     pcall(Writs.MarkDone, Writs, questID)
+    pcall(Writs.MarkQuestDone, Writs, questID)
     recent.paid = { amount = type(money) == "number" and money or 0, at = Now() }
     -- The standing may move before or after this; look now and once more.
     self:OnFaction()
@@ -667,17 +690,18 @@ function Writs:OnTurnIn(questID, _, money)
 end
 
 --------------------------------------------------------------------------------
--- Done today: each order can be turned in once a day
+-- Done: each order can be turned in once
 --------------------------------------------------------------------------------
 
 -- A player asked for the list to show which orders were already turned in
--- today, and when new ones come in (2026-11-17, from a mockup the owner said
--- build). merchantsFavor.writsDone[guid][questID] = resetAt, the time of the
--- daily reset after the turn-in; done means time() is before it. No clean-up
--- pass: an old mark just stops counting, and the next turn-in of that writ
--- writes over its own. Written only when the GUID can be read (one key per
--- character). Neither reset call is seen on Forever yet; `/bts probe` shows
--- both (docs/FOREVER_API_FINDINGS.md).
+-- (2026-11-17, from a mockup the owner said build). Writs were daily then;
+-- the game's 2026-12-08 hotfix made each one a one-time quest.
+-- merchantsFavor.writsDone[guid][questID] = when it was turned in, and a
+-- mark from on or after WRIT_ONE_TIME_SINCE is done for good. An older mark
+-- holds the daily reset after its turn-in, and counts only until then, so
+-- every one of those has run out. Written only when the GUID can be read
+-- (one key per character). The reset calls stay for `/bts probe`
+-- (docs/FOREVER_API_FINDINGS.md).
 
 -- One day, the upper bound of a reset count, and the stand-in for a mark
 -- written while the game will not say when the reset is.
@@ -743,30 +767,31 @@ function Writs:MarkDone(questID)
     local guid = ReadableGUID()
     local store = guid and Store()
     if not store then return false end
-    local resetAt = Writs.ResetAt() or math.floor(Clock() + DAY)
     store.writsDone[guid] = store.writsDone[guid] or {}
-    if store.writsDone[guid][questID] == resetAt then return false end
-    store.writsDone[guid][questID] = resetAt
+    local old = tonumber(store.writsDone[guid][questID])
+    if old and old >= OneTimeSince() then return false end
+    store.writsDone[guid][questID] = math.max(math.floor(Clock()), OneTimeSince())
     markedNow[questID] = true
     openAgain[questID] = nil
     Changed()
     return true
 end
 
---- Has the character playing turned this writ in since the last reset?
---- Returns the reset time too, when done.
+--- Has the character playing turned this writ in?
 function Writs:IsDone(writ)
     local quest = type(writ) == "table" and writ.quest or nil
     if not quest or openAgain[quest] then return false end
     local store = Store()
     local key = CharacterKey()
     local mine = store and key and store.writsDone[key]
-    local resetAt = type(mine) == "table" and tonumber(mine[quest]) or nil
-    if resetAt and Clock() < resetAt then return true, resetAt end
-    return false
+    local mark = type(mine) == "table" and tonumber(mine[quest]) or nil
+    if not mark then return false end
+    if mark >= OneTimeSince() then return true end
+    -- A daily mark from before the hotfix: done only until its reset.
+    return Clock() < mark
 end
 
---- The game's own word on whether a quest is done today, or nil.
+--- The game's own word on whether a quest is done, or nil.
 local function Flagged(questID)
     local log = rawget(_G, "C_QuestLog")
     local fn = type(log) == "table" and rawget(log, "IsQuestFlaggedCompleted")
@@ -781,8 +806,9 @@ local function Flagged(questID)
     return nil
 end
 
---- Ask the game which writs are done today: those turned in with the addon
---- off. At login and when the writs list opens.
+--- Ask the game which writs are done: those turned in with the addon off.
+--- At login and when the writs list opens. The game wins over a mark from
+--- an earlier session.
 function Writs:ReadFlagged()
     local changed = false
     for _, writ in ipairs(ns.CRAFTSMANS_WRITS or {}) do
@@ -793,8 +819,7 @@ function Writs:ReadFlagged()
                 openAgain[quest] = nil
                 if self:MarkDone(quest) then changed = true end
             elseif flagged == false and not markedNow[quest] and not openAgain[quest]
-                    and self:IsDone(writ) and not Writs.SecondsToReset() then
-                -- Marked under the one-day stand-in, and the day has turned.
+                    and self:IsDone(writ) then
                 openAgain[quest] = true
                 changed = true
             end
@@ -802,6 +827,88 @@ function Writs:ReadFlagged()
     end
     if changed then Changed() end
     return changed
+end
+
+--------------------------------------------------------------------------------
+-- The trade camp's one-time quests (WRIT_QUESTS)
+--------------------------------------------------------------------------------
+
+-- "You're Hired!" and "Special Deliveries" (the game's 2026-12-08 hotfix)
+-- pay reputation with the same camp, so a goal counts them until they are
+-- done. Their quest IDs are learned from the title the game shows, when the
+-- quest is taken or turned in (account-wide, so the game's own done flag
+-- then answers for every character). A client in another language finds
+-- them once the ID is known.
+
+local function Title(questID)
+    local log = rawget(_G, "C_QuestLog")
+    local fn = type(log) == "table" and rawget(log, "GetTitleForQuestID") or nil
+    if type(fn) ~= "function" then return nil end
+    local ok, text = pcall(function()
+        local v = fn(questID)
+        if type(v) == "string" and v ~= "" then return v .. "" end
+    end)
+    return ok and text or nil
+end
+
+local function TitleKey(text)
+    return (text or ""):lower():gsub("\226\128\153", "'"):gsub("[%s!]+$", "")
+end
+
+--- The WRIT_QUESTS entry a quest ID is, by its learned ID or its title.
+function Writs:CampQuest(questID)
+    questID = tonumber(questID)
+    if not questID then return nil end
+    local store = Store()
+    for _, quest in ipairs(ns.WRIT_QUESTS or {}) do
+        if store and store.writQuestIDs[quest.key] == questID then return quest end
+    end
+    local title = TitleKey(Title(questID))
+    if title == "" then return nil end
+    for _, quest in ipairs(ns.WRIT_QUESTS or {}) do
+        if title == TitleKey(quest.name) then
+            if store then store.writQuestIDs[quest.key] = questID end
+            return quest
+        end
+    end
+    return nil
+end
+
+--- Note one of the camp's quests turned in by the character playing.
+function Writs:MarkQuestDone(questID)
+    local quest = self:CampQuest(questID)
+    local guid = quest and ReadableGUID()
+    local store = guid and Store()
+    if not store then return false end
+    store.writQuestsDone[guid] = store.writQuestsDone[guid] or {}
+    if store.writQuestsDone[guid][quest.key] then return false end
+    store.writQuestsDone[guid][quest.key] = math.floor(Clock())
+    Changed()
+    return true
+end
+
+--- Has the character playing done this camp quest (a WRIT_QUESTS key)?
+function Writs:QuestDone(key)
+    local store = Store()
+    local me = CharacterKey()
+    local mine = store and me and store.writQuestsDone[me]
+    if type(mine) == "table" and mine[key] then return true end
+    local id = store and store.writQuestIDs[key]
+    return id and Flagged(id) == true or false
+end
+
+--- The camp quests the character playing has still to do, with their
+--- names from the game where its ID is known.
+function Writs:QuestsLeft()
+    local left = {}
+    local store = Store()
+    for _, quest in ipairs(ns.WRIT_QUESTS or {}) do
+        if not self:QuestDone(quest.key) then
+            local id = store and store.writQuestIDs[quest.key]
+            left[#left + 1] = { key = quest.key, name = (id and Title(id)) or quest.name, rep = quest.rep }
+        end
+    end
+    return left
 end
 
 --- For `/bts probe`: what each reset call and the done flag answer.
@@ -975,6 +1082,7 @@ function Writs:OnQuestAccepted(questID)
     questID = Number(questID)
     local log = C_QuestLog
     if not questID or type(log) ~= "table" then return end
+    pcall(Writs.CampQuest, Writs, questID)
     local title
     if type(log.GetTitleForQuestID) == "function" then
         local ok, text = pcall(log.GetTitleForQuestID, questID)
@@ -1177,72 +1285,93 @@ local function OwnedCount(itemID)
     return BagCount(itemID)
 end
 
---- Every writ, with what a turn-in costs and what a point of reputation
---- costs. Cheapest reputation first; writs not fully priced come last.
+--- The level of the character playing, or nil when the game will not say.
+local function PlayerLevel()
+    local fn = rawget(_G, "UnitLevel")
+    if type(fn) ~= "function" then return nil end
+    local ok, level = pcall(function()
+        local v = fn("player")
+        if type(v) == "number" and v > 0 then return v + 0 end
+    end)
+    return ok and level or nil
+end
+
+--- Can the character playing take a writ of this level? Yes when the game
+--- will not say its level.
+function Writs.LevelAllows(tier)
+    local need = ns.WRIT_MIN_LEVEL and ns.WRIT_MIN_LEVEL[tier]
+    local level = need and PlayerLevel()
+    return not (level and level < need)
+end
+
+--- Every writ the character playing is high enough to take, with what a
+--- turn-in costs and what a point of reputation costs. Cheapest reputation
+--- first; writs not fully priced come last.
 function Writs:GetRows()
     local rows = {}
 
     for _, writ in ipairs(ns.CRAFTSMANS_WRITS or {}) do
-        local writID = self:GetWritID(writ)
-        -- Only what is listed now: with none on the auction house there is
-        -- no writ to buy, so no price and no total (Prices:ListedNow).
-        local writPrice, noneListed
-        if writID and ns.Prices then writPrice, noneListed = ns.Prices:ListedNow(writID) end
-        -- How many are listed at that price, and in all.
-        local onAHAtPrice, onAHTotal
-        if writID and ns.Prices and ns.Prices.ListedCounts then
-            onAHAtPrice, onAHTotal = ns.Prices:ListedCounts(writID, writPrice)
+        if Writs.LevelAllows(writ.tier) then
+            local writID = self:GetWritID(writ)
+            -- Only what is listed now: with none on the auction house there is
+            -- no writ to buy, so no price and no total (Prices:ListedNow).
+            local writPrice, noneListed
+            if writID and ns.Prices then writPrice, noneListed = ns.Prices:ListedNow(writID) end
+            -- How many are listed at that price, and in all.
+            local onAHAtPrice, onAHTotal
+            if writID and ns.Prices and ns.Prices.ListedCounts then
+                onAHAtPrice, onAHTotal = ns.Prices:ListedCounts(writID, writPrice)
+            end
+
+            local count = writ.count or 1
+            local buy, make, recipeID = ItemCosts(writ.item)
+            local unit, how = buy, buy and "buy" or nil
+            if make and (not unit or make < unit) then unit, how = make, "make" end
+            local itemCost = unit and unit * count or nil
+
+            local rep, money, source, turnIns = self:GetReward(writ.tier)
+
+            local total
+            if writPrice and itemCost then total = writPrice + itemCost - (money or 0) end
+
+            local perRep
+            if total and rep and rep > 0 then perRep = total / rep end
+
+            local done = self:IsDone(writ)
+
+            rows[#rows + 1] = {
+                key = writ.item,
+                writ = writ,
+                -- Turned in by the character playing (Writs:IsDone).
+                done = done or nil,
+                -- The client's own name for the item where it has one; search
+                -- still finds the English name.
+                name = (not EnglishClient() and ItemName(writ.item)) or writ.name,
+                english = writ.name,
+                prof = writ.prof,
+                tier = writ.tier,
+                itemID = writ.item,
+                writID = writID,
+                count = count,
+                writPrice = writPrice,
+                noneListed = noneListed or nil,
+                buy = buy and buy * count or nil,
+                make = make and make * count or nil,
+                how = how,
+                recipeID = recipeID,
+                itemCost = itemCost,
+                rep = rep,
+                money = money,
+                source = source,
+                turnIns = turnIns,
+                total = total,
+                perRep = perRep,
+                haveWrits = OwnedCount(writID),
+                onAHAtPrice = onAHAtPrice,
+                onAHTotal = onAHTotal,
+                haveItems = BagCount(writ.item),
+            }
         end
-
-        local count = writ.count or 1
-        local buy, make, recipeID = ItemCosts(writ.item)
-        local unit, how = buy, buy and "buy" or nil
-        if make and (not unit or make < unit) then unit, how = make, "make" end
-        local itemCost = unit and unit * count or nil
-
-        local rep, money, source, turnIns = self:GetReward(writ.tier)
-
-        local total
-        if writPrice and itemCost then total = writPrice + itemCost - (money or 0) end
-
-        local perRep
-        if total and rep and rep > 0 then perRep = total / rep end
-
-        local done, doneUntil = self:IsDone(writ)
-
-        rows[#rows + 1] = {
-            key = writ.item,
-            writ = writ,
-            -- Turned in today by the character playing (Writs:IsDone).
-            done = done or nil,
-            doneUntil = doneUntil,
-            -- The client's own name for the item where it has one; search
-            -- still finds the English name.
-            name = (not EnglishClient() and ItemName(writ.item)) or writ.name,
-            english = writ.name,
-            prof = writ.prof,
-            tier = writ.tier,
-            itemID = writ.item,
-            writID = writID,
-            count = count,
-            writPrice = writPrice,
-            noneListed = noneListed or nil,
-            buy = buy and buy * count or nil,
-            make = make and make * count or nil,
-            how = how,
-            recipeID = recipeID,
-            itemCost = itemCost,
-            rep = rep,
-            money = money,
-            source = source,
-            turnIns = turnIns,
-            total = total,
-            perRep = perRep,
-            haveWrits = OwnedCount(writID),
-            onAHAtPrice = onAHAtPrice,
-            onAHTotal = onAHTotal,
-            haveItems = BagCount(writ.item),
-        }
     end
 
     table.sort(rows, function(a, b)
@@ -1261,15 +1390,16 @@ end
 
 --- How far a goal is and what reaching it costs.
 --
--- Each order can be handed in once a day, so the cheapest way is the
--- cheapest order once a day until the goal is reached, and the quickest is
--- every priced order each day, cheapest first.
+-- Each order can be handed in once, so the cheapest way is the cheapest
+-- priced orders not done yet, one of each, until the goal is reached. The
+-- camp's one-time quests not done yet (WRIT_QUESTS) count first.
 --
 -- @return {
 --   faction, standing, goal, need,
---   perTier = { [tier] = { rep, source, writs } },
---   cheapest = { row, writs, days, cost },
---   quickest = { writs, days, cost },
+--   quests = { { key, name, rep } }, questRep,
+--   perTier = { [tier] = { rep, source, writs, left } },
+--   cheapest = { writs, cost, short },  short is reputation the priced
+--                                        orders left can't reach, or nil
 -- }
 function Writs:GetPlan(goalKey, rows)
     local goal = Writs.GoalFor(goalKey)
@@ -1282,49 +1412,60 @@ function Writs:GetPlan(goalKey, rows)
         goal = goal,
         need = math.max(0, goal.value - (standing or 0)),
         perTier = {},
+        quests = {},
+        questRep = 0,
     }
 
+    if plan.need == 0 then
+        for tier = 1, #(ns.WRIT_TIERS or {}) do
+            local rep, _, source = self:GetReward(tier)
+            plan.perTier[tier] = { rep = rep, source = source }
+        end
+        return plan
+    end
+
+    rows = rows or self:GetRows()
+
+    for _, quest in ipairs(self:QuestsLeft()) do
+        plan.quests[#plan.quests + 1] = quest
+        plan.questRep = plan.questRep + quest.rep
+    end
+    local need = math.max(0, plan.need - plan.questRep)
+
+    local left = {}
+    for _, row in ipairs(rows) do
+        if not row.done and row.tier then left[row.tier] = (left[row.tier] or 0) + 1 end
+    end
     for tier = 1, #(ns.WRIT_TIERS or {}) do
         local rep, _, source = self:GetReward(tier)
+        local writs = (rep and rep > 0) and math.ceil(need / rep) or nil
         plan.perTier[tier] = {
             rep = rep,
             source = source,
-            writs = (rep and rep > 0) and math.ceil(plan.need / rep) or nil,
+            left = left[tier] or 0,
+            writs = writs and math.min(writs, left[tier] or 0) or nil,
         }
     end
 
-    if plan.need == 0 then return plan end
+    if need == 0 then return plan end
 
     local priced = {}
-    for _, row in ipairs(rows or self:GetRows()) do
-        if row.perRep and row.rep and row.rep > 0 then priced[#priced + 1] = row end
+    for _, row in ipairs(rows) do
+        if not row.done and row.perRep and row.rep and row.rep > 0 then priced[#priced + 1] = row end
     end
     if #priced == 0 then return plan end
     table.sort(priced, function(a, b) return a.perRep < b.perRep end)
 
-    local best = priced[1]
-    local writs = math.ceil(plan.need / best.rep)
-    plan.cheapest = { row = best, writs = writs, days = writs, cost = writs * best.total }
-
-    local dayRep, dayCost = 0, 0
+    local cheapest = { writs = 0, cost = 0 }
+    local short = need
     for _, row in ipairs(priced) do
-        dayRep = dayRep + row.rep
-        dayCost = dayCost + row.total
+        cheapest.writs = cheapest.writs + 1
+        cheapest.cost = cheapest.cost + row.total
+        short = short - row.rep
+        if short <= 0 then break end
     end
-
-    local fullDays = math.floor(plan.need / dayRep)
-    local left = plan.need - fullDays * dayRep
-    local quick = { writs = fullDays * #priced, days = fullDays, cost = fullDays * dayCost }
-    if left > 0 then
-        quick.days = quick.days + 1
-        for _, row in ipairs(priced) do
-            quick.writs = quick.writs + 1
-            quick.cost = quick.cost + row.total
-            left = left - row.rep
-            if left <= 0 then break end
-        end
-    end
-    plan.quickest = quick
+    if short > 0 then cheapest.short = short end
+    plan.cheapest = cheapest
 
     return plan
 end

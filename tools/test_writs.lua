@@ -34,11 +34,12 @@ ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 -- Put back at the end: every suite shares one Lua runtime.
 local saved = { C_Item = C_Item, GetTime = GetTime, CreateFrame = CreateFrame, GameTooltip = GameTooltip,
                 C_Timer = C_Timer, C_Reputation = C_Reputation, UnitFactionGroup = UnitFactionGroup,
-                GetFactionInfoByID = GetFactionInfoByID, GetMoney = GetMoney }
+                GetFactionInfoByID = GetFactionInfoByID, GetMoney = GetMoney, UnitLevel = UnitLevel }
+UnitLevel = nil
 
 local clock = 100
 GetTime = function() return clock end
-time = time or os.time
+time = os.time
 
 local later = {}
 C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
@@ -209,9 +210,9 @@ check("every writ is a row", #rows == #ns.CRAFTSMANS_WRITS)
 local rod = Row(rows, ROD)
 check("the writ is priced from the auction house by its typed item ID", rod.writID == ROD_WRIT and rod.writPrice == 300)
 check("the item is made when that is cheaper", rod.how == "make" and rod.itemCost == 250 and rod.buy == 900)
-check("with the reported 75 reputation", rod.rep == 75 and rod.source == "reported")
+check("with the reported 175 reputation", rod.rep == 175 and rod.source == "reported")
 check("total is writ + item", rod.total == 550)
-check("and a point is a 75th of that", math.abs(rod.perRep - 550 / 75) < 1e-9)
+check("and a point is a 175th of that", math.abs(rod.perRep - 550 / 175) < 1e-9)
 
 -- A craft with a cooldown is never Make (Discord, 2026-11-27: 10 Gold Bars
 -- by transmute, one an hour at most). Cost:FindRecipeToMake leaves it out.
@@ -253,7 +254,8 @@ rows = Writs:GetRows()
 wisdom = Row(rows, WISDOM)
 check("found, it is priced", wisdom.writPrice == 500 and wisdom.total == 900)
 local mana = Row(rows, MANA)
-check("an Expert writ pays the reported 125", mana.rep == 125 and mana.total == 3000 and mana.perRep == 24)
+check("an Expert writ pays the reported 225", mana.rep == 225 and mana.total == 3000
+    and math.abs(mana.perRep - 3000 / 225) < 1e-9)
 
 --------------------------------------------------------------------------------
 print("\nthe goal")
@@ -263,16 +265,28 @@ check("the standing is read from the game", plan.standing == 4500
     and plan.faction.name == "Azeroth Commerce Authority")
 check("Friendly now", Writs.StandingText(plan.standing) == "Friendly")
 check("Honored is 4500 away", plan.need == 4500)
-check("60 Journeyman, 36 Expert or 23 Artisan writs", plan.perTier[1].writs == 60
-    and plan.perTier[2].writs == 36 and plan.perTier[3].writs == 23)
-check("cheapest: the Golden Rod, one a day", plan.cheapest.row.key == ROD and plan.cheapest.writs == 60
-    and plan.cheapest.days == 60 and plan.cheapest.cost == 60 * 550)
+check("the camp's two one-time quests count first", #plan.quests == 2 and plan.questRep == 7000
+    and plan.quests[1].name == "You're Hired!" and plan.quests[2].rep == 4000)
+check("and cover Honored alone, so no writ is needed", plan.cheapest == nil
+    and plan.perTier[1].writs == 0)
 
--- Three priced orders pay 75 + 75 + 125 = 275 a day: 16 full days is
--- 4400, and day 17 needs only the Golden Rod's 75 more... and then some.
-check("quickest: every priced order each day", plan.quickest.days == 17
-    and plan.quickest.writs == 16 * 3 + 2
-    and plan.quickest.cost == 16 * (550 + 900 + 3000) + 550 + 900)
+local mine = { hired = 1, deliveries = 1 }
+ns.db.merchantsFavor.writQuestsDone = { ["Player-1-0001"] = mine }
+plan = Writs:GetPlan("honored", rows)
+check("done, they no longer count", #plan.quests == 0 and plan.questRep == 0)
+local left = {}
+for _, writ in ipairs(ns.CRAFTSMANS_WRITS) do left[writ.tier] = (left[writ.tier] or 0) + 1 end
+check("26 Journeyman, 20 Expert or 15 Artisan writs", plan.perTier[1].writs == math.min(26, left[1])
+    and plan.perTier[2].writs == math.min(20, left[2]) and plan.perTier[3].writs == math.min(15, left[3])
+    and plan.perTier[1].left == left[1])
+
+-- Three priced orders, each once: 175 + 175 + 225 = 575 of the 4500.
+check("each priced order once, and the rep still short", plan.cheapest.writs == 3
+    and plan.cheapest.cost == 550 + 900 + 3000 and plan.cheapest.short == 4500 - 575)
+standing = 8700
+plan = Writs:GetPlan("honored", rows)
+check("the cheapest orders until the goal, one of each", plan.cheapest.writs == 2
+    and plan.cheapest.cost == 550 + 900 and plan.cheapest.short == nil)
 
 standing = 9500
 plan = Writs:GetPlan("honored", rows)
@@ -309,11 +323,23 @@ check("the turn-in's reputation is kept for this character", learned and learned
 rod = Row(Writs:GetRows(), ROD)
 check("Journeyman writs now say they were seen paid", rod.rep == 80 and rod.source == "learned")
 mana = Row(Writs:GetRows(), MANA)
-check("Expert writs are still as reported", mana.rep == 125 and mana.source == "reported")
+check("Expert writs are still as reported", mana.rep == 225 and mana.source == "reported")
 
 ns.Config.GetCharacterKey = function() return "Player-1-0002" end
 check("another character still sees the reported figure", Row(Writs:GetRows(), ROD).source == "reported")
 ns.Config.GetCharacterKey = function() return "Player-1-0001" end
+
+-- Learned before writs became one-time quests (2026-12-08): the old 200
+-- was kept as the smallest seen, so it pinned the old figure for good.
+learned[3] = { rep = 200, money = 0, turnIns = 12, at = ns.WRIT_ONE_TIME_SINCE - 86400 }
+local reward, _, source = Writs:GetReward(3)
+check("a reward learned before the hotfix gives way to the reported one", reward == 300 and source == "reported")
+Writs:Learn(3, 330, 0)
+check("and the next turn-in takes its place", learned[3].rep == 330 and learned[3].turnIns == 1
+    and select(3, Writs:GetReward(3)) == "learned")
+Writs:Learn(3, 300, 0)
+check("after that the smallest is kept as before", learned[3].rep == 300 and learned[3].turnIns == 2)
+learned[3] = nil
 
 -- An item sold, with no standing coming in.
 clock = 300
@@ -588,6 +614,8 @@ assert(loadfile(lfs_cwd .. "/UI/DealsWrits.lua"))("Blackthornes_TS", ns)
 ns.DEALS_FLIPS = true  -- the flips, put away for now, are still tested
 assert(loadfile(lfs_cwd .. "/UI/Tab_Deals.lua"))("Blackthornes_TS", ns)
 
+-- "You're Hired!" done, "Special Deliveries" still to do.
+ns.db.merchantsFavor.writQuestsDone = { ["Player-1-0001"] = { hired = 1 } }
 local tab = tabs.deals
 tab.build(Stub())
 
@@ -611,24 +639,26 @@ end
 
 check("the panel names the goal and the camp", Showing("^Honored with Azeroth Commerce Authority$") ~= nil)
 check("and says how far it is", Showing("^Now %(Friendly%)$") ~= nil and Showing("^Still to go$") ~= nil)
-check("and marks reported figures", Showing("^Expert writs %(125 each%*%)$") ~= nil
+check("and marks reported figures", Showing("^Expert writs %(225 each%*%)$") ~= nil
     and Showing("^Journeyman writs %(80 each%)$") ~= nil)
-check("and the cheapest way", Showing("^Cheapest: 57 Golden Rod, one a day$") ~= nil)
+check("and the cheapest way, each priced writ once", Showing("^All %d+ writs left, %d+ rep short$") ~= nil)
+check("and the camp quest still to do", Showing("^Special Deliveries$") ~= nil
+    and Showing("^You're Hired!$") == nil)
 
 local function LabelOf(pattern)
     for _, label in ipairs(labels) do
         if label.text:find(pattern) then return label end
     end
 end
-local cheapest, quickest = LabelOf("^Cheapest: "), LabelOf("^Quickest: ")
-check("a line sits under the one before it", cheapest.top == 0 and quickest.top == -17)
+local cheapest, quest = LabelOf("^All "), LabelOf("^Special Deliveries$")
+check("a line sits under the one before it", cheapest.top == 0 and quest.top == -17)
 local plainName = ns.Theme.SetRowName
 ns.Theme.SetRowName = function(label, text)
     plainName(label, text)
-    if text:find("^Cheapest: ") then label.rowNeed = 28 end
+    if text:find("^All ") then label.rowNeed = 28 end
 end
 ns.DealsWrits:Refresh()
-check("a line that wraps pushes the next one down", LabelOf("^Quickest: ").top <= -31)
+check("a line that wraps pushes the next one down", LabelOf("^Special Deliveries$").top <= -31)
 ns.Theme.SetRowName = plainName
 ns.DealsWrits:Refresh()
 check("the panel scrolls what it holds", #scrolls == 1 and scrolls[1].fitted > 0)
@@ -782,16 +812,16 @@ list.opts.createRow(plainRow)
 list.opts.updateRow(plainRow, list.data[1])
 
 --------------------------------------------------------------------------------
-print("\nwrits done today")
+print("\nwrits done")
 
--- A player asked to see which orders were turned in today, and when new
--- ones come in (from a mockup the owner said build, 2026-11-17).
+-- A player asked to see which orders were turned in (from a mockup the
+-- owner said build, 2026-11-17). Writs were daily then; the game's
+-- 2026-12-08 hotfix made each one a one-time quest.
 local savedDone = { time = time, UnitGUID = UnitGUID, C_DateAndTime = C_DateAndTime,
     C_QuestLog = C_QuestLog, GetQuestResetTime = GetQuestResetTime }
 local now = 1800000000
 time = function() return now end
-local untilReset = 6 * 3600 + 12 * 60 + 30
-C_DateAndTime = { GetSecondsUntilDailyReset = function() return untilReset end }
+C_DateAndTime = { GetSecondsUntilDailyReset = function() return 6 * 3600 end }
 UnitGUID = nil
 local rodQuest = writOf[ROD].quest
 local rewardsBefore = ns.db.merchantsFavor.writRewards
@@ -803,6 +833,11 @@ local function Find(pattern)
 end
 local function Mine() return (ns.db.merchantsFavor.writsDone or {})["Player-1-0001"] end
 
+-- A daily mark from before the hotfix: its reset is long gone.
+ns.db.merchantsFavor.writsDone = { ["Player-1-0001"] = { [rodQuest] = ns.WRIT_ONE_TIME_SINCE - 3600 } }
+check("a daily mark from before writs were one-time is not done", not Row(ns.Writs:GetRows(), ROD).done)
+ns.db.merchantsFavor.writsDone = {}
+
 Fire("QUEST_TURNED_IN", rodQuest, 0, 0)
 check("no GUID to read, nothing is written", Mine() == nil)
 UnitGUID = function() error("secret value") end
@@ -813,95 +848,117 @@ UnitGUID = function() return "Player-1-0001" end
 Fire("QUEST_TURNED_IN", 12345, 0, 0)
 check("a quest that is no writ is not marked", Mine() == nil)
 Fire("QUEST_TURNED_IN", rodQuest, 0, 0)
-check("a writ turned in is marked until the daily reset", Mine() and Mine()[rodQuest] == now + untilReset)
+check("a writ turned in is marked with when", Mine() and Mine()[rodQuest] == now)
 check("the rewards learned are left alone", ns.db.merchantsFavor.writRewards == rewardsBefore)
 Flush()
 local rod = Row(list.data, ROD)
-check("its row says done", rod.done == true and rod.doneUntil == now + untilReset)
+check("its row says done", rod.done == true)
 check("the list keeps its order", list.data[1].key == ROD)
+now = now + 3 * 86400
+check("and it stays done for good", Row(ns.Writs:GetRows(), ROD).done == true)
+ns.DealsWrits:Refresh()
+rod = Row(list.data, ROD)
 
 local doneRow = Stub()
 list.opts.createRow(doneRow)
 doneRow.name.SetAlpha = function(self, value) self.alpha = value end
 list.opts.updateRow(doneRow, rod)
-check("the row gets the Done Today tag", doneRow.tag and doneRow.tag.shown == true
-    and doneRow.tag.label.text == "Done Today")
+check("the row gets the Done tag", doneRow.tag and doneRow.tag.shown == true
+    and doneRow.tag.label.text == "Done")
 check("and fades in place", doneRow.name.alpha == 0.5 and doneRow.name.text == "Golden Rod")
 list.opts.updateRow(doneRow, Row(list.data, WISDOM))
 check("an open writ has no tag and no fade", doneRow.tag.shown == false and doneRow.name.alpha == 1)
 
-check("the line over the list counts the priced writs done today",
-    Find("^Done Today: 1 of %d+$") ~= nil)
-check("and says when new orders come in", Find("^New Orders In: 6h 12m$") ~= nil)
+check("the line over the list counts the priced writs done", Find("^Done: 1 of %d+$") ~= nil)
+check("and no clock", Find("New Orders In") == nil)
 
 GameTooltip.lines = {}
 list.opts.onEnter(doneRow, rod)
 local said = false
 for _, line in ipairs(GameTooltip.lines) do
-    said = said or line == "Done today. You can do it again in 6h 12m."
+    said = said or line == "You turned this one in."
 end
-check("the tooltip says when it can be done again", said)
+check("the tooltip says it was turned in", said)
 
 list.opts.onClick(rod, 1, "LeftButton")
-check("the picked writ's note says it was turned in today",
-    Find("You turned this one in today%. You can do it again in 6h 12m%.$") ~= nil)
+check("the picked writ's note says it was turned in", Find("You turned this one in%.$") ~= nil)
 list.opts.onClick(Row(list.data, WISDOM), 1, "LeftButton")
-check("an open writ's note keeps the old line and adds the clock",
-    Find("Each order can be done once a day%. New orders in 6h 12m%.$") ~= nil)
+check("an open writ's note says each can be done once", Find("Each order can be done once%.$") ~= nil)
+
+local plan = ns.Writs:GetPlan("honored")
+local counted = false
+for _, row in ipairs(ns.Writs:GetRows()) do
+    if row.done and plan.perTier[row.tier] then counted = true end
+end
+check("a done writ is left out of the cheapest plan and the count left",
+    counted and plan.cheapest and plan.cheapest.writs >= 1
+    and plan.perTier[1].left == #(function()
+        local t = {}
+        for _, writ in ipairs(ns.CRAFTSMANS_WRITS) do if writ.tier == 1 then t[#t + 1] = writ end end
+        return t
+    end)() - 1)
 
 groupBy.onSelect("zone")
 local ashDone = Header("Ashenvale")
-check("a zone heading counts its writs done today", ashDone.done == 1)
+check("a zone heading counts its writs done", ashDone.done == 1)
 list.opts.updateRow(headRow, ashDone)
-check("and says so after its counts", Bare(headRow.zoneInfo.text):find("1 done today%.$") ~= nil)
+check("and says so after its counts", Bare(headRow.zoneInfo.text):find("1 done%.$") ~= nil)
 groupBy.onSelect("none")
 
 ns.Config.GetCharacterKey = function() return "Player-1-0002" end
 ns.DealsWrits:Refresh()
-check("another character's day is its own", not Row(list.data, ROD).done)
+check("another character's writs are its own", not Row(list.data, ROD).done)
 ns.Config.GetCharacterKey = function() return "Player-1-0001" end
 ns.DealsWrits:Refresh()
 
-untilReset = 5 * 60 + 10
-ns.DealsWrits:Tick()
-check("once a minute only the clock moves", Find("^New Orders In: 5m$") ~= nil and Row(list.data, ROD).done)
-now = now + 6 * 3600 + 13 * 60
-untilReset = 24 * 3600 - 60
-local before = list.data
-ns.DealsWrits:Tick()
-check("past the reset the list redraws once and the mark stops counting",
-    list.data ~= before and not Row(list.data, ROD).done and Find("^Done Today: 0 of %d+$") ~= nil)
-check("the old mark is kept, not wiped", Mine()[rodQuest] ~= nil)
-untilReset = 30
-ns.DealsWrits:Refresh()
-check("under a minute to go", Find("^New Orders In: under 1m$") ~= nil)
-
 -- Turned in with the addon off: the game's own done flag.
-untilReset = 3600
-local flagged = { [writOf[WISDOM].quest] = true }
+local flagged = { [writOf[WISDOM].quest] = true, [rodQuest] = true }
 C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end }
 ns.Writs:ReadFlagged()
-check("a writ the game says is done today is marked", Mine()[writOf[WISDOM].quest] == now + 3600)
+check("a writ the game says is done is marked", Mine()[writOf[WISDOM].quest] == now)
 Flush()
 check("and its row says done", Row(list.data, WISDOM).done == true)
-
--- The game will not say when the reset is: the clock hides, the tag stays.
-C_DateAndTime = nil
-GetQuestResetTime = nil
-Fire("QUEST_TURNED_IN", rodQuest, 0, 0)
-Flush()
-check("with no reset time a turn-in still counts for a day", Mine()[rodQuest] == now + 86400
-    and Row(list.data, ROD).done == true)
-check("and the clock hides", Find("^New Orders In:") == nil or not Find("^New Orders In:").shown)
-list.opts.onClick(Row(list.data, ROD), 1, "LeftButton")
-check("and the note keeps the old line", Find("Each order can be done once a day%.$") ~= nil)
-flagged = {}
+flagged = { [writOf[WISDOM].quest] = true }
 ns.Writs:ReadFlagged()
-check("a stand-in mark from this session is not cleared by the flag", Row(ns.Writs:GetRows(), ROD).done == true)
-GetQuestResetTime = function() return 7200 end
-check("the older reset call answers too", ns.Writs.SecondsToReset() == 7200)
-GetQuestResetTime = function() error("secret value") end
-check("a reset call that raises is no clock", ns.Writs.SecondsToReset() == nil)
+check("a mark from this session is not cleared by the flag", Row(ns.Writs:GetRows(), ROD).done == true)
+check("the reset call still answers for the probe", ns.Writs.SecondsToReset() == 6 * 3600)
+
+-- The camp's one-time quests, learned by title.
+local titles = { [90001] = "You\226\128\153re Hired!", [90002] = "Special Deliveries", [90003] = "Something Else" }
+C_QuestLog.GetTitleForQuestID = function(id) return titles[id] end
+ns.db.merchantsFavor.writQuestsDone = {}
+ns.db.merchantsFavor.writQuestIDs = {}
+check("both camp quests count at first", #ns.Writs:QuestsLeft() == 2)
+Fire("QUEST_ACCEPTED", 90001)
+check("taking one learns its quest ID", ns.db.merchantsFavor.writQuestIDs.hired == 90001)
+Fire("QUEST_TURNED_IN", 90003, 0, 0)
+check("another quest is not one of them", ns.db.merchantsFavor.writQuestsDone["Player-1-0001"] == nil)
+Fire("QUEST_TURNED_IN", 90001, 0, 0)
+check("turning one in marks it for this character",
+    ns.db.merchantsFavor.writQuestsDone["Player-1-0001"].hired == now)
+local left = ns.Writs:QuestsLeft()
+check("and it stops counting", #left == 1 and left[1].key == "deliveries" and left[1].rep == 4000)
+ns.db.merchantsFavor.writQuestIDs.deliveries = 90002
+flagged[90002] = true
+check("one the game says is done stops counting too", #ns.Writs:QuestsLeft() == 0)
+ns.Config.GetCharacterKey = function() return "Player-1-0002" end
+flagged[90002] = nil
+check("another character still has its own to do", #ns.Writs:QuestsLeft() == 2)
+ns.Config.GetCharacterKey = function() return "Player-1-0001" end
+
+-- Expert writs need level 20 and Artisan 35.
+UnitLevel = function() return 19 end
+local low = ns.Writs:GetRows()
+local tiers = {}
+for _, row in ipairs(low) do tiers[row.tier] = true end
+check("under 20 only Journeyman writs show", tiers[1] and not tiers[2] and not tiers[3])
+UnitLevel = function() return 35 end
+tiers = {}
+for _, row in ipairs(ns.Writs:GetRows()) do tiers[row.tier] = true end
+check("at 35 every level shows", tiers[1] and tiers[2] and tiers[3])
+UnitLevel = function() error("secret value") end
+check("a level the game won't give shows them all", #ns.Writs:GetRows() == #ns.CRAFTSMANS_WRITS)
+UnitLevel = nil
 
 for key, value in pairs(savedDone) do _G[key] = value end
 
@@ -909,7 +966,7 @@ show.onSelect("flips")
 check("back to the flips, the goal menu hides", goal.shown == false and #lists == 2)
 
 for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "GameTooltip", "C_Timer", "C_Reputation",
-        "UnitFactionGroup", "GetFactionInfoByID", "GetMoney" }) do
+        "UnitFactionGroup", "GetFactionInfoByID", "GetMoney", "UnitLevel" }) do
     _G[key] = saved[key]
 end
 
