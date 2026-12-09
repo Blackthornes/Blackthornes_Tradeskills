@@ -657,4 +657,21 @@ do
   C_Container = realContainer
 end
 
+-- "Prefer TSM Prices:" ticked and TSM has a price: the auction value is
+-- TSM's, with no age, though your own scan of it is old (a player's report,
+-- 2026-12-09: the tooltip still showed a 9 day old scan of your own).
+do
+  local prices = ns.Prices
+  prices.GetScanValue = function(_, itemID) return PRICES[itemID] end
+  prices.PreferredTSM = function(_, itemID, which)
+    if which == "market" and itemID == COPPER_BAR then return 1234 end
+  end
+  local got = ItemTooltip:LinesFor(COPPER_BAR, nil)
+  check("Prefer TSM: the auction value is TSM's, with no age", got[1][2], "<1234>")
+  prices.PreferredTSM = function() return nil end
+  got = ItemTooltip:LinesFor(COPPER_BAR, nil)
+  check("no TSM price: your old scan shows with its age", got[1][2], "<1500>  (3h ago)")
+  prices.GetScanValue, prices.PreferredTSM = nil, nil
+end
+
 print("test_itemtooltip: ok")

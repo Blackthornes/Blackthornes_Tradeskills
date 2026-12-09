@@ -553,11 +553,17 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
         value = ns.Prices:GetValue(itemID, "market")
     end
 
+    -- "Prefer TSM Prices:" ticked and TSM has a price: the value is TSM's,
+    -- as Prices:GetValue uses it, with no age from your own scan (a
+    -- player's report, 2026-12-09). The lowest posting stays your scan's.
+    local tsm = ns.Prices.PreferredTSM and ns.Prices:PreferredTSM(itemID, "market")
+    if tsm and tsm > 0 then value = tsm else tsm = nil end
+
     -- Your other account's scan, when it saw the item after this one did:
     -- that is your own play too, and an account that never scans would
     -- otherwise say "not scanned yet" on every item it was sent.
     local linkedAt
-    if ns.Prices.GetLinkedValue then
+    if not tsm and ns.Prices.GetLinkedValue then
         local linked, at = ns.Prices:GetLinkedValue(itemID, "market", value)
         if linked and linked > 0 then value, linkedAt = linked, at end
     end
@@ -566,7 +572,7 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     -- far more than "of the Spirit"): the value and lowest posting are this
     -- suffix's, as the auction house lists it, not every suffix's together.
     local roll = link and ns.Prices.SuffixOf and ns.Prices.SuffixOf(link)
-    local rollValue = roll and ns.Prices.GetSuffixValue and ns.Prices:GetSuffixValue(itemID, roll, "market")
+    local rollValue = not tsm and roll and ns.Prices.GetSuffixValue and ns.Prices:GetSuffixValue(itemID, roll, "market")
     local rollEntry
     if rollValue and rollValue > 0 then
         value = rollValue
@@ -625,7 +631,7 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
         if age > fresh then
             text = L.Format("%s  (%s)", text, Util.FormatAgeAgo(age))
         end
-    elseif ns.Prices.IsStale and ns.Prices:IsStale(itemID) then
+    elseif not tsm and ns.Prices.IsStale and ns.Prices:IsStale(itemID) then
         local age = ns.Prices:GetAge(itemID)
         if age then
             text = L.Format("%s  (%s)", text, Util.FormatAgeAgo(age))
