@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.69.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On the auction house Sell tab, Hide Losses, Overcutting, Crafted Only and Hidden now stay inside the drawer when it sits beside the auction house. They wrap to a second line when they don't fit on one.
+
 ## 1.69.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
