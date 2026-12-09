@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.70.0
+
+Fixes and changes:
+- Craftsman's Writs treat each writ as one-time. A writ you turn in stays done.
+- Writs show the new rep: 175, 225 and 300.
+- Expert writs stay hidden below level 20, and Artisan writs below level 35.
+- The rep goal counts the You're Hired! and Special Deliveries quests.
+
 ## 1.69.1
 
 Fixes and changes:
