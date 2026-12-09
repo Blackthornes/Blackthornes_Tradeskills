@@ -242,19 +242,49 @@ local function Edge(region, method)
     if ok then return Number(at) end
 end
 
+-- The parts of Blizzard's MoneyDisplay, one per coin.
+local COIN_PARTS = { "GoldDisplay", "SilverDisplay", "CopperDisplay" }
+
+--- The first and last coin shown, each as { part, edge }. The MoneyDisplay
+--- frame itself spans the whole cell, so its own left edge is the cell's.
+local function CoinEnds(money)
+    local first, last
+    for _, name in ipairs(COIN_PARTS) do
+        local part = Field(money, name)
+        if type(part) == "table" and Shown(part) then
+            local left, right = Edge(part, "GetLeft"), Edge(part, "GetRight")
+            if left and (not first or left < first[2]) then first = { part, left } end
+            if right and (not last or right > last[2]) then last = { part, right } end
+        end
+    end
+    return first, last
+end
+
 --- Beside the coins: to their right when the cell has room there (as the
---- mockup has it), else to their left, so it never covers them.
+--- mockup has it), else just left of the first coin, else at the cell's
+--- start. Never left of the MoneyDisplay frame, which starts at the cell's
+--- edge: the number went out of sight there and only the "%" showed
+--- (the owner's screenshot, 2026-12-09).
 function PercentOfValue.Place(label, cell, money)
     local width = 4 + ((select(2, Call(label.text, "GetStringWidth"))) or 30)
     pcall(label.SetWidth, label, width)
     pcall(label.ClearAllPoints, label)
-    local cellRight, moneyRight = Edge(cell, "GetRight"), Edge(money, "GetRight")
-    if cellRight and moneyRight and cellRight - moneyRight >= width + 4 then
-        pcall(label.SetPoint, label, "LEFT", money, "RIGHT", 4, 0)
+    local first, last = CoinEnds(money)
+    if not last then
+        local right = Edge(money, "GetRight")
+        if right then last = { money, right } end
+    end
+    local cellLeft, cellRight = Edge(cell, "GetLeft"), Edge(cell, "GetRight")
+    if last and cellRight and cellRight - last[2] >= width + 2 then
+        pcall(label.SetPoint, label, "LEFT", last[1], "RIGHT", 2, 0)
         return "right"
     end
-    pcall(label.SetPoint, label, "RIGHT", money, "LEFT", -4, 0)
-    return "left"
+    if first and cellLeft and first[2] - cellLeft >= width + 4 then
+        pcall(label.SetPoint, label, "RIGHT", first[1], "LEFT", -4, 0)
+        return "left"
+    end
+    pcall(label.SetPoint, label, "LEFT", cell, "LEFT", 4, 0)
+    return "start"
 end
 
 --------------------------------------------------------------------------------

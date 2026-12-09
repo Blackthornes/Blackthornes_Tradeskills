@@ -87,9 +87,31 @@ local function Row(room)
   local row = Region()
   local cell = Region()
   cell.MoneyDisplay = Region()
+  function cell:GetLeft() return 10 end
   function cell:GetRight() return 150 end
   function cell.MoneyDisplay:GetRight() return 150 - room end
   row.cells = { cell, Region() }
+  return row
+end
+
+-- As the game draws a price cell (seen 2026-12-09): the MoneyDisplay
+-- frame spans the whole cell, its left at the cell's left, and the coins
+-- sit at its right end, each in its own part. Gold is hidden for a price
+-- under a gold.
+local function GameRow()
+  local row = Row(2)
+  local money = row.cells[1].MoneyDisplay
+  function money:GetLeft() return 10 end
+  local function Part(left, right, shown)
+    local part = Region()
+    part.shown = shown
+    function part:GetLeft() return left end
+    function part:GetRight() return right end
+    return part
+  end
+  money.GoldDisplay = Part(60, 80, false)
+  money.SilverDisplay = Part(105, 120, true)
+  money.CopperDisplay = Part(124, 146, true)
   return row
 end
 
@@ -105,7 +127,7 @@ local function List(rows)
 end
 
 local browseRows = { Row(60), Row(60), Row(60), Row(60) }
-local commodityRows = { Row(2), Row(2) }
+local commodityRows = { GameRow(), GameRow() }
 local itemRows = { Row(60) }
 local browse, commodity, item = List(browseRows), List(commodityRows), List(itemRows)
 AuctionHouseFrame = {
@@ -228,7 +250,11 @@ commodity:RefreshScrollFrame()
 RunTimers()
 check("first level", Shown(commodityRows[1]), "|cff4fd18b74%|r")
 check("dear level", Shown(commodityRows[2]), "|cffe5604f112%|r")
+-- No room right of these coins: it sits left of the first coin shown, the
+-- silver, never left of the MoneyDisplay frame, which starts at the cell's
+-- edge and put the number out of sight (only the "%" showed in game).
 check("left of the coins", made[commodityRows[1]].points[1][3], "LEFT")
+check("by the first coin shown", made[commodityRows[1]].points[1][2], commodityRows[1].cells[1].MoneyDisplay.SilverDisplay)
 
 -- An item listing: a stack of 5 for 3000c is 600c each, 94% of 635c.
 itemRows[1].rowData = { itemKey = { itemID = 2770 }, buyoutAmount = 3000, quantity = 5 }
