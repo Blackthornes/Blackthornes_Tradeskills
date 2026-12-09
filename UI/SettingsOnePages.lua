@@ -916,6 +916,9 @@ function OnePage.auction(kit)
     kit:Section(L["Buying and Posting"])
     kit:Switch(L["Fill In Buy Amount:"], L["Fills the quantity box with how many the queue still needs."],
         OnKey("fillBuyQuantity"), Writes("fillBuyQuantity"))
+    kit:Switch(L["Show Percent of Value:"], nil, OffKey("percentOfValue"), function(on)
+        if ns.PercentOfValue then ns.PercentOfValue:SetOn(on) else Put("percentOfValue", on) end
+    end)
     kit:Switch(L["Vendor Items at Auction:"], L["When they're cheaper there."], OffKey("vendorItemsOnAuction"),
         Writes("vendorItemsOnAuction", function()
             if ns.Queue and ns.Queue.Notify then ns.Queue:Notify() end

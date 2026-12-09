@@ -6334,3 +6334,22 @@ scan reads the side's record, which must never be written to. Sharing
 guards read `Prices:GetHomeTable()`. The price graph and the Stats tab skip
 goblin readings. Settings' clear prices clears both. Tested in
 `tools/test_neutralprices.lua`.
+
+## Percent of Auction Value on the auction house (2026-12-09)
+
+The owner approved the mockup (ts-ah-percent-of-value) and said build it.
+`UI/PercentOfValue.lua` puts a small percent beside each price in
+Blizzard's Browse Auctions results, the commodity buy list and the item
+buy list: the price (per item) over the item's Auction Value. Green under
+90% (`ns.COLORS.profit`), white 90 to 110%, red over 110%
+(`ns.COLORS.loss`). Hover shows "Auction Value:" and the coins. No value,
+or a grey item, means no number. Off until ticked: "Show Percent of
+Value:" on Settings > Auction House, saved as `percentOfValue` (never
+rename). The value comes from `ItemTooltip:AuctionValue(itemID, link)`,
+pulled out of `AllLinesFor` so the tooltip and the lists always agree.
+Hooks after each list's `RefreshScrollFrame` and `ScrollBox:Update` ask for
+one pass next frame; the pass walks only the rows shown. The number is the
+addon's own frame on the row (clicks pass through to the row), kept in a
+weak table. Tested in `tools/test_percentofvalue.lua`; the row shapes are
+retail's and were not yet seen on Forever (see docs/FOREVER_API_FINDINGS.md
+and the probe's "percent of value" line).

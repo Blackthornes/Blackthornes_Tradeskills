@@ -4476,3 +4476,6 @@ L["Hides this from Snipe. Restore it in Settings."] = "Убирает это и�
 L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s скрыт: больше не показывается в «Охоте». Вернуть можно в настройках, в разделе «Скрытые в Охоте»."
 L["Ignored in Snipe"] = "Скрытые в Охоте"
 L["None. Click the x on a find in Snipe."] = "Нет. Нажми x у находки в «Охоте»."
+
+-- Percent of Auction Value on the auction house (2026-12-09).
+L["Show Percent of Value:"] = "Показывать процент от цены:"

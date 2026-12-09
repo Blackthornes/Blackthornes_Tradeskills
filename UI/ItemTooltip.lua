@@ -526,25 +526,14 @@ function ItemTooltip:BuildLinesFor(itemID, count, link)
     return kept
 end
 
-function ItemTooltip:AllLinesFor(itemID, count, link)
-    local lines = {}
-
-    if not itemID or not ns.Prices then return lines end
-
-    -- Grey (poor) items are worth what a vendor pays, never an auction
-    -- price (a standing rule for both addons), and the game's own tooltip
-    -- already gives the vendor price. So nothing is added for them.
-    -- Read and compared inside the pcall: in a dungeon the game can hand
-    -- back values that raise when compared.
-    local poorOk, poor = pcall(function()
-        local _, _, quality = C_Item.GetItemInfo(itemID)
-        return quality == 0
-    end)
-    if poorOk and poor then return lines end
-
-    local mine = self:MyPriceLine(itemID, link)
-    if mine then lines[#lines + 1] = ValueLine(mine) end
-
+--- The Auction Value the tooltip shows for an item, in copper, or nil when
+--- there is none: your scan, TSM when preferred, your other account's scan,
+--- the random suffix's own price, then the daily price list. The second
+--- return says where it came from, for the tooltip's age tags. The auction
+--- house's percent of value (UI/PercentOfValue.lua) asks this too, so both
+--- show the same number.
+function ItemTooltip:AuctionValue(itemID, link)
+    if not itemID or not ns.Prices then return nil, {} end
     -- The auction house's own figure: the player's price has its own line.
     local value
     if ns.Prices.GetScanValue then
@@ -586,6 +575,33 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     if (not value or value <= 0) and daily and daily.market then
         value, fromDaily = daily.market, true
     end
+    if not value or value <= 0 then value = nil end
+    return value, { tsm = tsm, linkedAt = linkedAt, rollEntry = rollEntry, daily = daily, fromDaily = fromDaily }
+end
+
+function ItemTooltip:AllLinesFor(itemID, count, link)
+    local lines = {}
+
+    if not itemID or not ns.Prices then return lines end
+
+    -- Grey (poor) items are worth what a vendor pays, never an auction
+    -- price (a standing rule for both addons), and the game's own tooltip
+    -- already gives the vendor price. So nothing is added for them.
+    -- Read and compared inside the pcall: in a dungeon the game can hand
+    -- back values that raise when compared.
+    local poorOk, poor = pcall(function()
+        local _, _, quality = C_Item.GetItemInfo(itemID)
+        return quality == 0
+    end)
+    if poorOk and poor then return lines end
+
+    local mine = self:MyPriceLine(itemID, link)
+    if mine then lines[#lines + 1] = ValueLine(mine) end
+
+    -- The auction house's own figure: the player's price has its own line.
+    local value, from = self:AuctionValue(itemID, link)
+    local tsm, linkedAt, rollEntry = from.tsm, from.linkedAt, from.rollEntry
+    local daily, fromDaily = from.daily, from.fromDaily
 
     -- A stored zero is a scan that saw no listings, not an item the market
     -- values at nothing.

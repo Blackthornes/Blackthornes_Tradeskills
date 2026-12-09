@@ -174,6 +174,9 @@ local DEFAULTS = {
         snipeWatch = "priced",
         snipeStripOpen = true,
         snipeWheel = false,
+        -- "Show Percent of Value:" on Blizzard's auction house lists
+        -- (UI/PercentOfValue.lua, 2026-12-09). Off until ticked.
+        percentOfValue = false,
 
         -- Refuse a listing that, after the auction house's cut, brings in
         -- less than what the last craft of it cost (asked 2026-10-05). Off
