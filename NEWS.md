@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.70.1
+
+Fixes and changes:
+- With Prefer TSM Prices on, the tooltip's Auction Value shows the TSM price.
+- Recipes you haven't learned show the cheaper materials from the December 8 game update.
+- On the Profit tab, a Keep in Stock number learned from your sales shows with a ~, like 0/~3.
+
 ## 1.70.0
 
 Fixes and changes:
