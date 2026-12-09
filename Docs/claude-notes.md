@@ -1561,6 +1561,14 @@ alone instead of pinning it back on the ring, where it ended up out of
 sight. Show and Hide still follow "Combine Addon Buttons:". Tested in
 `tools/test_sharedminimap.lua` (and Farmer's `tools/test_minimap.lua`).
 
+Middle-click for Kills & Loot (FILE_VERSION 6, 2026-12-09, the owner said
+yes): with Farmer loaded, a middle-click on the shared button runs Farmer's
+`middle` (brings back its closed panels) and the hover shows Farmer's own
+`middleTip` line ("Middle-click for Kills & Loot.", from Farmer's language
+files). Without Farmer, no line, and a middle-click opens the menu. Farmer's
+close line now says "Kills & Loot is closed. Middle-click the minimap button
+to bring it back."
+
 ## Off, Shift or Always on tooltips
 
 A player asked (2026-10-18, the owner said yes): each tooltip line
