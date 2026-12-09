@@ -859,6 +859,9 @@ local function NewView(opts)
             return
         end
         state.drawnOnce = true
+        -- Hide Camp Crafts (the Profit tab's copy only, 2026-12-09): the
+        -- switch on My Crafts and All Recipes covers this list too.
+        if opts.followsHideCamp then rows = RecipeBookView.WithoutCamp(rows) end
         -- Have Skill and Learn From (the Level Up tab's copy only): the same
         -- test as its LEARN NEXT line, with each way's count in the menu.
         local filteredOut = false
@@ -1293,10 +1296,24 @@ end
 
 RecipeBookView.New = NewView
 
+--- The rows left once Hide Camp Crafts takes out those needing a camp
+--- station; the same rows when it is off.
+function RecipeBookView.WithoutCamp(rows)
+    local Profit = ns.Profit
+    if not (Profit and Profit.HidesCamp and Profit.NeedsCamp and Profit.HidesCamp()) then return rows end
+    local kept = {}
+    for _, entry in ipairs(rows or {}) do
+        local id = entry.recipeID or (entry.record and entry.record.recipeID)
+        local camp = (entry.record and entry.record.station ~= nil) or Profit.NeedsCamp(id)
+        if not camp then kept[#kept + 1] = entry end
+    end
+    return kept
+end
+
 -- The Profit tab's copy, which /bts recipes and the Settings button open.
 -- It shows your skill above the list too, so a recipe's SKILL reads
 -- against it on either tab.
-local main = NewView({ showSkill = true, methodChoice = true, shareProfession = true })
+local main = NewView({ showSkill = true, methodChoice = true, shareProfession = true, followsHideCamp = true })
 RecipeBookView.Build = main.Build
 RecipeBookView.Refresh = main.Refresh
 RecipeBookView.SetProfession = main.SetProfession

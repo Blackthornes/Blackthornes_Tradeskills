@@ -130,7 +130,7 @@ ns.SkillUp = { GetTierColor = function() return 1, 0.5, 0.25 end }
 ns.Recipes = { Count = function() return 6 end, SKILL_LINE_PROFESSIONS = { [197] = "Tailoring", [171] = "Alchemy", [333] = "Enchanting" } }
 
 local config = { maxPostedPerItem = 3 }
-ns.Config = { Get = function(_, key) return config[key] end }
+ns.Config = { Get = function(_, key) return config[key] end, Set = function(_, key, value) config[key] = value end }
 
 local limits = {}
 ns.Auctions = {
@@ -153,11 +153,13 @@ ns.Profit = {
   GetMethod = function() return "best" end,
   IsIgnored = function(_, id) return ignored[id] ~= nil end,
   SetIgnored = function(_, id, on) setIgnored[#setIgnored + 1] = { id = id, on = on } end,
+  -- Hide Camp Crafts (2026-12-09): one saved choice with My Crafts'.
+  HidesCamp = function() return config.profitHideCamp == true end,
   GetRanked = function(_, opts)
     assert(opts.includeIgnored and opts.includeUnpriceable and opts.ignorePostLimit,
       "All Recipes asks for every recipe")
     assert(opts.minProfit == -math.huge, "money-losing recipes are kept")
-    return {
+    local all = {
       { recipeID = 1, name = "Runecloth Bag", outputItemID = 100, skillLineID = 197, priceable = true, profit = 84210,
         posted = 2, onHand = 1, inMail = 2, skillUp = { tier = "optimal" } },
       { recipeID = 2, name = "Major Healing Potion", outputItemID = 200, skillLineID = 171, priceable = true, profit = 10650,
@@ -170,6 +172,9 @@ ns.Profit = {
       { recipeID = 6, name = "Minor Healing Potion", outputItemID = 600, skillLineID = 171, priceable = true, profit = -35,
         posted = 0, onHand = 0, inMail = 0, skillUp = { tier = "trivial" } },
     }
+    -- The Bolt of Silk Cloth stands in for a craft made at a camp's Loom.
+    if opts.hideCamp then table.remove(all, 3) end
+    return all
   end,
 }
 
@@ -242,6 +247,12 @@ check(#list.data == 2, "search matches names")
 state.search = "zzz"; View.Refresh()
 check(widgets.emptyLabel.shown and widgets.emptyLabel.text:find("zzz", 1, true), "a search with no match says so")
 state.search = ""; View.Refresh()
+check(widgets.hideCamp ~= nil and widgets.hideCamp.label == "Hide Camp Crafts:", "Hide Camp Crafts is on the filter row")
+check(widgets.hideCamp.checked == false, "and starts off")
+widgets.hideCamp:Click()
+check(config.profitHideCamp == true and #list.data == 5, "on: saved, and the camp craft leaves")
+config.profitHideCamp = false; View.Refresh()
+check(widgets.hideCamp.checked == false and #list.data == 6, "turned off on My Crafts: the switch here follows")
 
 -- 3. KEEP.
 check(bag.keep.current == 4 and bag.keepClear.shown, "an own number shows, with its x")

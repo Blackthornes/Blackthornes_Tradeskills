@@ -1981,6 +1981,36 @@ function Profit:SetIgnored(recipeID, ignored, name)
     end
 end
 
+--------------------------------------------------------------------------------
+-- Camp crafts
+--------------------------------------------------------------------------------
+
+-- "Hide Camp Crafts:" (a player's ask, 2026-12-09): a craft that needs a
+-- station a camp builds (a Loom, an Iron Oven) can leave the Profit tab's
+-- lists. The station comes from Data/ForeverRecipes.lua (Book.STATIONS); a
+-- town's Anvil, Forge or Cooking Fire is never in it. Only the Profit tab
+-- reads this: the Queue, Butler and Road to 300 are not touched.
+
+--- Does this recipe need a camp station? Only a sure yes counts.
+function Profit.NeedsCamp(recipeID)
+    if recipeID == nil then return false end
+    local book = ns.RECIPE_BOOK
+    local stations = type(book) == "table" and book.STATIONS or nil
+    if stations and stations[recipeID] then return true end
+    -- A recipe the game lists under an ID of its own.
+    local RecipeBook = ns.RecipeBook
+    if RecipeBook and RecipeBook.Get then
+        local ok, record = pcall(RecipeBook.Get, RecipeBook, recipeID)
+        if ok and type(record) == "table" and record.station then return true end
+    end
+    return false
+end
+
+--- Is "Hide Camp Crafts:" on?
+function Profit.HidesCamp()
+    return ns.Config ~= nil and ns.Config:Get("profitHideCamp") == true
+end
+
 --- The ignored crafts, A to Z: { { recipeID, name }, ... }.
 function Profit:GetIgnored()
     local list = {}
@@ -2002,7 +2032,7 @@ end
 
 --- Analyse every cached recipe.
 -- @param opts { craftableOnly, minProfit, minMargin, includeUnpriceable,
---               includeIgnored, skillLineID, sortBy = "profit"|"margin"|"roi",
+--               includeIgnored, hideCamp, skillLineID, sortBy = "profit"|"margin"|"roi",
 --               method = see Analyse }
 function Profit:GetRanked(opts)
     local ranking = self:BeginRanked(opts)
@@ -2067,7 +2097,11 @@ function Profit:RankOne(ranking, item)
     -- An ignored craft is never analysed, so it is gone everywhere this
     -- list is used: the rows, Queue All and the empty-list message.
     local ignored = not opts.includeIgnored and self:IsIgnored(recipeID)
-    local analysis = not dropped and not ignored and self:Analyse(recipeID, nil, opts.method) or nil
+    -- Hide Camp Crafts: left out before it is analysed, so it is gone from
+    -- the rows, the count and Crafts That Pay alike.
+    local camp = opts.hideCamp and Profit.NeedsCamp(recipeID)
+    local analysis = not dropped and not ignored and not camp
+        and self:Analyse(recipeID, nil, opts.method) or nil
 
     if analysis then
         local keep = true
