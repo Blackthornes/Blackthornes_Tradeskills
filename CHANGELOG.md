@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.71.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating, since a file was added.
+
+- **New.** Show Percent of Value, in Settings > Auction House, puts a small percent beside each price in the auction house lists: that price as a percent of the item's Auction Value. Green is under 90%, white is 90 to 110%, red is over 110%. Hover the number to see the Auction Value. It starts off.
+
 ## 1.70.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
