@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.70.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Change.** Craftsman's Writs treat each writ as one-time. A writ you turn in stays done.
+- **Change.** Writs show the new rep: 175, 225 and 300.
+- **Change.** Expert writs stay hidden below level 20, and Artisan writs below level 35.
+- **Change.** The rep goal counts the You're Hired! and Special Deliveries quests.
+
 ## 1.69.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
