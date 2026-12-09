@@ -31,6 +31,12 @@ print("\nchanged amounts")
 check("Rough Weightstone takes one Rough Stone", mats(book.RECIPES[3115]), "2835x1")
 check("Runed Copper Pants takes 3 Copper Bars", mats(book.RECIPES[3324]):find("2320x3") ~= nil, true)
 
+-- Reputation recipes Forever made cheaper in a hotfix (2026-12-08).
+print("\nhotfixed reputation recipes")
+check("Prefect's Boots takes 1 Golden Pearl", mats(book.RECIPES[1252298]):find("13926x1") ~= nil, true)
+check("Officer's Sabatons takes 12 Thorium Bars", mats(book.RECIPES[1252310]):find("12359x12") ~= nil, true)
+check("Skycaller's Mail Belt takes 3 Elemental Water", mats(book.RECIPES[1254984]):find("7070x3") ~= nil, true)
+
 print("\nmoved profession")
 check("Wildthorn Mail sits under Leatherworking", book.RECIPES[16650][1], 165)
 
