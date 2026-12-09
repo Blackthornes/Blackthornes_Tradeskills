@@ -376,6 +376,22 @@ check("a learned one says where it came from",
     StockLine({ stock = 0, learnedLimit = 3 }) == "You have 0. You keep 3 (learned from your sales).")
 check("no number, no line", StockLine({ stock = 2 }) == nil)
 
+print("\nthe STOCK column tells a typed number from a learned one")
+local StockCell = ns.ProfitTab.StockCell
+check("the cell helper is there", type(StockCell) == "function")
+if type(StockCell) == "function" then
+    local text, color = StockCell({ stock = 2, postLimit = 5 })
+    check("a typed number reads 2/5", text == "2/5" and color == "muted")
+    text, color = StockCell({ stock = 4, postLimit = 4, atPostLimit = true })
+    check("a full typed number warns", text == "4/4" and color == "warn")
+    text, color = StockCell({ stock = 0, learnedLimit = 3 })
+    check("a learned one wears the ~ mark", text == "0/~3" and color == "dim")
+    text, color = StockCell({ stock = 0, postLimit = 6, learnedLimit = 3 })
+    check("a typed number wins over a learned one", text == "0/6")
+    check("stock alone is just the count", StockCell({ stock = 3 }) == "3")
+    check("nothing held, nothing shown", StockCell({}) == "")
+end
+
 print("\nthe yield shows when one craft makes more")
 local WithYield = ns.ProfitTab.WithYield
 check("two a craft adds x2", WithYield("10g", 2) == "10g x2")

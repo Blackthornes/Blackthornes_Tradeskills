@@ -539,6 +539,21 @@ local function StockLine(analysis)
     end
 end
 
+--- The STOCK cell's words and colour. A number you typed shows as "2/5".
+--- One learned from your sales shows as "0/~3" in a quieter colour, so the
+--- two kinds read apart (a player asked, the owner said yes, 2026-12-09).
+local function StockCell(analysis)
+    local stock = analysis.stock or 0
+    if analysis.postLimit and analysis.postLimit > 0 then
+        return ("%d/%d"):format(stock, analysis.postLimit), analysis.atPostLimit and "warn" or "muted"
+    elseif analysis.learnedLimit then
+        return ("%d/~%d"):format(stock, analysis.learnedLimit), "dim"
+    elseif stock > 0 then
+        return tostring(stock), "muted"
+    end
+    return ""
+end
+
 local function AddStockLine(analysis)
     local text = StockLine(analysis)
     if not text or not GameTooltip:IsShown() then return end
@@ -656,22 +671,9 @@ local function UpdateRow(row, analysis)
     end
 
     -- Everything you already hold: listed, plus bags and bank.
-    local stock = analysis.stock or 0
-
-    if analysis.postLimit and analysis.postLimit > 0 then
-        cells.posted:SetText(("%d/%d"):format(stock, analysis.postLimit))
-        cells.posted:SetTextColor(Theme.Unpack(analysis.atPostLimit and "warn" or "muted"))
-    elseif analysis.learnedLimit then
-        -- No number set, but Queue All keeps what your sales taught, so
-        -- the column says how many, in a quieter colour than a typed one.
-        cells.posted:SetText(("%d/%d"):format(stock, analysis.learnedLimit))
-        cells.posted:SetTextColor(Theme.Unpack("dim"))
-    elseif stock > 0 then
-        cells.posted:SetText(tostring(stock))
-        cells.posted:SetTextColor(Theme.Unpack("muted"))
-    else
-        cells.posted:SetText("")
-    end
+    local stockText, stockColor = StockCell(analysis)
+    cells.posted:SetText(stockText)
+    if stockColor then cells.posted:SetTextColor(Theme.Unpack(stockColor)) end
 
     -- The time needs no price, so it shows on unpriced rows too.
     UpdateTimeCells(cells, analysis)
@@ -3139,6 +3141,7 @@ ns.ProfitTab = {
     ShowView = ShowView,
     RowMenu = RowMenu,
     StockLine = StockLine,
+    StockCell = StockCell,
     WithYield = WithYield,
     TrendFor = TrendFor,
     UpdateCards = function(data) return UpdateCards(data) end,
