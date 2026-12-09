@@ -436,6 +436,12 @@ dust or shard.
   listings and, since 2026-12-08, for prices kept apart. Not yet seen in
   game (2026-11-17).
 
+**Writs are one-time quests (2026-12-08 hotfix).** The reset clock below no
+longer shows on the writs list; `IsQuestFlaggedCompleted` still marks writs
+turned in with the addon off, and `C_QuestLog.GetTitleForQuestID` names the
+camp's new one-time quests ("You're Hired!", "Special Deliveries") so their
+IDs are learned.
+
 **The daily reset and quest done flags (added 2026-11-17).** The Deals tab's
 Craftsman's Writs mark each order done today and say when new orders come
 in. The reset clock reads `C_DateAndTime.GetSecondsUntilDailyReset()`, then

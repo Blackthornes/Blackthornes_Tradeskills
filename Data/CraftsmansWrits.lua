@@ -5,7 +5,8 @@
 --
 -- A writ drops from mobs as an item, "Craftsman's Writ: <item>", which can
 -- be traded. It starts a quest: deliver that item to the customer for
--- reputation and a pouch of silver. Each order can be done once a day.
+-- reputation and a pouch of silver. Each order can be done once (daily
+-- until the game's 2026-12-08 hotfix).
 -- Logic/Writs.lua works out what reaching a reputation goal costs.
 --
 -- What is typed here (2026-10-09):
@@ -18,14 +19,32 @@
 --               (refreshed writ data, 2026-11-16). A writ the game gives
 --               another ID is still found by its name (Writs:FindWrits).
 --
--- WRIT_REPUTATION is what each level is reported to pay (the refreshed
--- writ data agrees for every writ). Only reputation
+-- WRIT_REPUTATION is what each level is reported to pay (the game's
+-- 2026-12-08 hotfix notes; it was 75, 125 and 200 before). Only reputation
 -- this addon has seen a turn-in pay counts as known; these stand in until
 -- then, marked as reported.
 
 local _, ns = ...
 
-ns.WRIT_REPUTATION = { 75, 125, 200 }
+ns.WRIT_REPUTATION = { 175, 225, 300 }
+
+-- The character level each level of writ needs (the same hotfix).
+ns.WRIT_MIN_LEVEL = { 1, 20, 35 }
+
+-- When writs became one-time quests with the new reputation (2026-12-08,
+-- 00:00 UTC). A reward learned before it, or a daily done mark, is the old
+-- rule's.
+ns.WRIT_ONE_TIME_SINCE = 1796688000
+
+-- The two one-time quests the same hotfix added, which pay reputation with
+-- the trade camp too. Their quest IDs are not known yet: each is learned
+-- the first time the game shows its title (merchantsFavor.writQuestIDs).
+-- "You're Hired!" needs a Shipping Label; "Special Deliveries" needs
+-- "You're Hired!".
+ns.WRIT_QUESTS = {
+    { key = "hired", name = "You're Hired!", rep = 3000 },
+    { key = "deliveries", name = "Special Deliveries", rep = 4000 },
+}
 
 ns.WRIT_TIERS = { "Journeyman", "Expert", "Artisan" }
 
