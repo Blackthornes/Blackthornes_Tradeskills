@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.69.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **New.** Hide Camp Crafts on the Profit tab. Turn it on to leave out crafts that need a camp station, like a Loom or an Iron Oven. It works on My Crafts, All Recipes and Recipes to Learn. Off at first.
+- **Change.** Per Day moved to the top bar of the window, left of Lists. It shows while the Profit tab is open.
+- **Fix.** On the Profit tab, a craft's materials no longer draw over its price lines in a short window.
+
 ## 1.68.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

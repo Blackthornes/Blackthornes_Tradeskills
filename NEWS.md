@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.69.0
+
+- Hide Camp Crafts on the Profit tab leaves out crafts that need a camp station, like a Loom or an Iron Oven.
+
+Fixes and changes:
+- Per Day moved to the top bar, left of Lists.
+- On the Profit tab, a craft's materials no longer draw over its price lines.
+
 ## 1.68.1
 
 Fixes and changes:
