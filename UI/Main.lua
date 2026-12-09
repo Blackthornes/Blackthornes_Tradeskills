@@ -262,6 +262,20 @@ function UI:BuildHeader()
     listsButton:SetPoint("RIGHT", scanButton, "LEFT", -6, 0)
     self.listsButton = listsButton
 
+    -- Per Day, left of Lists, while the Profit tab is up (moved from its
+    -- filter row 2026-12-09, so Hide Camp Crafts could take its place).
+    -- Still the profitShowsPerHour key.
+    local perDay = Widgets.CreateSwitch(header, L["Per Day:"], function(checked)
+        if ns.ProfitTab and ns.ProfitTab.SetPerDay then
+            ns.ProfitTab.SetPerDay(checked)
+        else
+            ns.Config:Set("profitShowsPerHour", checked == true)
+        end
+    end, ns.Config:Get("profitShowsPerHour") == true)
+    perDay:SetPoint("RIGHT", listsButton, "LEFT", -12, 0)
+    perDay:Hide()
+    self.perDaySwitch = perDay
+
     local progress = Widgets.CreateProgressBar(window)
     progress:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
     progress:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
@@ -524,6 +538,7 @@ function UI:SelectTab(key)
     self.activeTab = key
     local strip = self:ActiveStrip()
     strip:Select(key)
+    self:ShowPerDay(key == "profit")
 
     -- The Auction House, Crafting and Mail tabs are only there while docked
     -- at their place, so none is the tab the window opens on next time.
@@ -535,6 +550,17 @@ function UI:SelectTab(key)
     if TSTabs:HoldDraw(key) then return end
     UI.drawHeld = nil
     UI:DrawTab(tab)
+end
+
+--- The top bar's Per Day switch shows on the Profit tab only, set from
+--- the saved choice each time it shows.
+function UI:ShowPerDay(shown)
+    local switch = self.perDaySwitch
+    if not switch then return end
+    if shown and switch.SetChecked then
+        switch:SetChecked(ns.Config:Get("profitShowsPerHour") == true)
+    end
+    switch:SetShown(shown and true or false)
 end
 
 --- Draw a tab that was just picked.

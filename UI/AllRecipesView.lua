@@ -98,6 +98,8 @@ function AllRecipesView.Rows()
     local ranked = Profit:GetRanked({
         accountWide = state.accountWide,
         includeIgnored = true,
+        -- Hide Camp Crafts: the same switch as My Crafts'.
+        hideCamp = Profit.HidesCamp ~= nil and Profit.HidesCamp() or nil,
         includeUnpriceable = true,
         ignorePostLimit = true,
         ignoreStock = true,
@@ -395,6 +397,9 @@ function AllRecipesView.Refresh()
     if not widgets.list then return end
 
     AdoptPickedProfession()
+    if widgets.hideCamp and ns.Profit and ns.Profit.HidesCamp then
+        widgets.hideCamp:SetChecked(ns.Profit.HidesCamp())
+    end
     local rows, ignored, professions = AllRecipesView.Rows()
     widgets.professionEnglish = professions
     RefreshProfessions(professions)
@@ -469,6 +474,22 @@ function AllRecipesView.Build(container)
         AllRecipesView.Refresh()
     end, false)
     hideGrey:SetPoint("LEFT", hideIgnored, "RIGHT", 12, 0)
+
+    -- Hide Camp Crafts (2026-12-09): one saved choice with My Crafts'.
+    if ns.Profit and ns.Profit.HidesCamp then
+        local hideCamp = Widgets.CreateSwitch(toolbar, L["Hide Camp Crafts:"], function(checked)
+            if ns.Config then ns.Config:Set("profitHideCamp", checked == true) end
+            AllRecipesView.Refresh()
+        end, ns.Profit.HidesCamp())
+        hideCamp:SetPoint("LEFT", hideGrey, "RIGHT", 12, 0)
+        hideCamp:HookScript("OnEnter", function(box)
+            GameTooltip:SetOwner(box, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(L["Leaves out crafts that need a camp station, like a Loom or an Iron Oven."], 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hideCamp:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        widgets.hideCamp = hideCamp
+    end
 
     local accountWide = Widgets.CreateSwitch(toolbar, L["All Characters:"], function(checked)
         state.accountWide = checked

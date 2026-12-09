@@ -17,6 +17,9 @@ local UI = ns.UI
 
 local ROW_HEIGHT = 22
 local DETAIL_WIDTH = 300
+-- The narrowest the filter row's search box and Profit: choice get when a
+-- longer language needs the room (FitToolbar).
+local SEARCH_MIN, METHOD_MIN = 90, 140
 -- The guildmates line: its label, then one row of names.
 local CRAFTERS_HEIGHT = 32
 
@@ -2169,6 +2172,23 @@ ApplyHeadingLayout = function()
     if widgets.sorter then widgets.sorter:Sync() end
 end
 
+--- How wide the filter row runs: the profession and Profit: boxes, the
+--- search, then each switch with its gap.
+local function ToolbarWidth(switches, professionWidth, methodWidth, searchWidth)
+    local width = professionWidth + 8 + methodWidth + 8 + searchWidth
+    for _, part in ipairs(switches) do
+        local ok, each = pcall(part.GetWidth, part)
+        width = width + 12 + (ok and tonumber(each) or 0)
+    end
+    return width
+end
+
+--- Is "Hide Camp Crafts:" on? (Logic/Profit.lua; the tests may load
+--- this file without it.)
+local function HidesCamp()
+    return ns.Profit ~= nil and ns.Profit.HidesCamp ~= nil and ns.Profit.HidesCamp() == true
+end
+
 --- What the list's order was worked out for. While it stays the same, rows
 --- keep their places: queueing a craft counts it as stock you will have and
 --- ranks it lower, so a right-click to queue dropped the row from under the
@@ -2179,7 +2199,7 @@ local function OrderKey()
     return table.concat({ tostring(state.accountWide), tostring(state.ignorePostLimit),
         tostring(state.sortBy), tostring(state.craftableOnly),
         tostring(state.includeUnpriceable), tostring(state.profession),
-        tostring(Method()), state.search or "" }, "|")
+        tostring(Method()), tostring(HidesCamp()), state.search or "" }, "|")
 end
 
 --- The empty list's words when some professions have minimums of their
@@ -2224,6 +2244,7 @@ local function RankOptions()
         sortBy = state.sortBy,
         craftableOnly = state.craftableOnly,
         includeUnpriceable = state.includeUnpriceable,
+        hideCamp = HidesCamp(),
         skillLineID = state.profession,
         method = Method(),
         keepOrder = state.heldOrder,
@@ -2262,7 +2283,7 @@ local function RankedFrom()
     return table.concat({ tostring(state.accountWide), tostring(state.ignorePostLimit),
         tostring(state.sortBy), tostring(state.craftableOnly),
         tostring(state.includeUnpriceable), tostring(state.profession), tostring(Method()),
-        tostring(ns.Prices and ns.Prices.changes), tostring(ns.Inventory and ns.Inventory.changes),
+        tostring(HidesCamp()), tostring(ns.Prices and ns.Prices.changes), tostring(ns.Inventory and ns.Inventory.changes),
         tostring(ns.Config and ns.Config.changes) }, "|")
 end
 
@@ -2388,6 +2409,8 @@ local function Refresh()
     if not widgets.list then return end
 
     AdoptPickedProfession()
+    -- All Recipes has the same Hide Camp Crafts switch.
+    if widgets.hideCamp then widgets.hideCamp:SetChecked(HidesCamp()) end
 
     -- Recipes to Learn can change the Profit: choice too. VIA shows only
     -- when more than one way can win, so the headings follow.
@@ -2526,6 +2549,7 @@ function Draw(data)
                 ignorePostLimit = state.ignorePostLimit,
                 craftableOnly = state.craftableOnly,
                 includeUnpriceable = state.includeUnpriceable,
+                hideCamp = HidesCamp(),
                 skillLineID = state.profession,
                 method = Method(),
                 minProfit = 0,
@@ -2751,16 +2775,48 @@ local function BuildCrafts(container)
     end, false)
     showMaxed:SetPoint("LEFT", accountWide, "RIGHT", 12, 0)
 
+    -- Hide Camp Crafts (a player's ask, 2026-12-09): crafts that need a
+    -- camp station leave My Crafts, All Recipes and Recipes to Learn. One
+    -- saved choice for the account, off by default.
+    local hideCamp = Widgets.CreateSwitch(toolbar, L["Hide Camp Crafts:"], function(checked)
+        ns.Config:Set("profitHideCamp", checked == true)
+        Refresh()
+    end, HidesCamp())
+    hideCamp:SetPoint("LEFT", showMaxed, "RIGHT", 12, 0)
+    hideCamp:HookScript("OnEnter", function(box)
+        GameTooltip:SetOwner(box, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L["Leaves out crafts that need a camp station, like a Loom or an Iron Oven."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    hideCamp:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    widgets.hideCamp = hideCamp
+
+    -- The row gives up room in a longer language: the search box first,
+    -- then the Profit: choice, so the last switch stays inside the tab.
+    local rowParts = { craftable, unpriceable, accountWide, showMaxed, hideCamp }
+    local function FitToolbar()
+        local full = Widgets.SEARCH_WIDTH
+        local okWidth, room = pcall(toolbar.GetWidth, toolbar)
+        if type(full) ~= "number" or not okWidth or type(room) ~= "number" or room <= 0 then return end
+        local over = ToolbarWidth(rowParts, 150, 170, full) - room
+        search:SetWidth(full - math.max(0, math.min(over, full - SEARCH_MIN)))
+        over = over - (full - SEARCH_MIN)
+        method:SetWidth(170 - math.max(0, math.min(over, 170 - METHOD_MIN)))
+    end
+    toolbar:SetScript("OnSizeChanged", FitToolbar)
+    FitToolbar()
+    widgets.fitToolbar = FitToolbar
+
     -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
     -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
-    -- craft names keep their room. The craft pane always shows both.
-    local perHour = Widgets.CreateSwitch(toolbar, L["Per Day:"], function(checked)
-        ns.Config:Set("profitShowsPerHour", checked == true)
+    -- craft names keep their room. The craft pane always shows both. Its
+    -- switch sits in the window's top bar, left of Lists, while this tab
+    -- is up (2026-12-09), and redraws the list through here.
+    widgets.perDayChanged = function()
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
         Refresh()
-    end, ns.Config:Get("profitShowsPerHour") == true)
-    perHour:SetPoint("LEFT", showMaxed, "RIGHT", 12, 0)
+    end
 
     -- Three cards over the list (ts-improve-6): the best craft now, how
     -- many pay, and how old the prices are. Filled by Draw (UpdateCards).
@@ -3086,6 +3142,13 @@ ns.ProfitTab = {
     WithYield = WithYield,
     TrendFor = TrendFor,
     UpdateCards = function(data) return UpdateCards(data) end,
+    ToolbarWidth = ToolbarWidth,
+    --- The Per Day switch in the window's top bar (UI/Main.lua) was
+    --- clicked: kept as before, and My Crafts redraws its columns.
+    SetPerDay = function(checked)
+        ns.Config:Set("profitShowsPerHour", checked == true)
+        if widgets.perDayChanged then widgets.perDayChanged() end
+    end,
     ShowRecipesToLearn = function(profession)
         if not (ns.UI and ns.UI.Show) then
             ns.Print(L["the window is not ready yet, try again in a moment"])

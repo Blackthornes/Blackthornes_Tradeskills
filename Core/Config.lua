@@ -716,6 +716,10 @@ local DEFAULTS = {
         -- The Profit tab's TIME and GOLD/HR columns (asked 2026-10-09),
         -- from its "Per hour" tick box.
         profitShowsPerHour = false,
+        -- "Hide Camp Crafts:" on the Profit tab (2026-12-09): leave out
+        -- crafts that need a camp station on My Crafts, All Recipes and
+        -- Recipes to Learn. Off by default. Never rename.
+        profitHideCamp = false,
         -- Gold an hour, buying the parts or making them (Logic/HourPlans.lua).
         profitGoldAnHour = false,
 
