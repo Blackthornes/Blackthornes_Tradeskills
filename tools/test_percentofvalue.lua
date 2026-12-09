@@ -1,0 +1,274 @@
+-- "Show Percent of Value:" on Blizzard's auction house (UI/PercentOfValue.lua).
+--
+-- Acts out the player's steps against a fake auction house: open it with
+-- the switch off (no numbers), tick it, search (browse rows get numbers in
+-- the right colours, an item with no value gets none), scroll (a reused row
+-- shows its new item's number), pick a commodity and an item (each price and
+-- listing gets its own), hover a number, untick (all go away). Checks that
+-- nothing is written into Blizzard's tables and that a burst of updates is
+-- one pass.
+
+local saved = {
+  CreateFrame = CreateFrame, hooksecurefunc = hooksecurefunc, C_Timer = C_Timer,
+  GameTooltip = GameTooltip, AuctionHouseFrame = AuctionHouseFrame, C_Item = C_Item,
+}
+
+-- Item 3300 is grey: priced at vendor only, so no number.
+C_Item = { GetItemInfo = function(id) return "item", nil, id == 3300 and 0 or 1 end }
+
+local function check(label, got, want)
+  if got ~= want then
+    error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
+  end
+end
+
+--------------------------------------------------------------------------------
+-- The fake client
+--------------------------------------------------------------------------------
+
+local timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+local function RunTimers()
+  local due = timers
+  timers = {}
+  for _, fn in ipairs(due) do fn() end
+  return #due
+end
+
+hooksecurefunc = function(t, method, hook)
+  local original = t[method]
+  t[method] = function(...)
+    local a, b = original(...)
+    hook(...)
+    return a, b
+  end
+end
+
+local function Region()
+  local r = { shown = true, points = {} }
+  function r:SetPoint(...) self.points[#self.points + 1] = { ... } end
+  function r:ClearAllPoints() self.points = {} end
+  function r:SetSize() end
+  function r:SetWidth() end
+  function r:Show() self.shown = true end
+  function r:Hide() self.shown = false end
+  function r:IsVisible() return self.shown end
+  return r
+end
+
+CreateFrame = function(_, _, parent)
+  local f = Region()
+  f.parent, f.scripts = parent, {}
+  function f:CreateFontString()
+    local fs = Region()
+    function fs:SetText(t) self.value = t end
+    function fs:GetText() return self.value end
+    function fs:SetJustifyH() end
+    function fs:GetStringWidth() return 26 end
+    return fs
+  end
+  function f:EnableMouse(on) self.mouse = on end
+  function f:SetMouseClickEnabled(on) self.clicks = on end
+  function f:SetScript(name, fn) self.scripts[name] = fn end
+  return f
+end
+
+local tip = {}
+GameTooltip = {
+  SetOwner = function(_, owner) tip = { owner = owner } end,
+  AddDoubleLine = function(_, left, right) tip.left, tip.right = left, right end,
+  Show = function() tip.shown = true end,
+  Hide = function() tip.shown = false end,
+}
+
+-- A Blizzard row: a price cell holding a MoneyDisplay, and its rowData.
+-- `room` is how far the coins sit from the cell's right edge.
+local function Row(room)
+  local row = Region()
+  local cell = Region()
+  cell.MoneyDisplay = Region()
+  function cell:GetRight() return 150 end
+  function cell.MoneyDisplay:GetRight() return 150 - room end
+  row.cells = { cell, Region() }
+  return row
+end
+
+local function List(rows)
+  local list = Region()
+  list.ScrollBox = Region()
+  list.updates = 0
+  function list.ScrollBox:GetFrames() return rows end
+  function list.ScrollBox:Update() list.updates = list.updates + 1 end
+  function list:RefreshScrollFrame() self.ScrollBox:Update() end
+  function list:HookScript() end
+  return list
+end
+
+local browseRows = { Row(60), Row(60), Row(60), Row(60) }
+local commodityRows = { Row(2), Row(2) }
+local itemRows = { Row(60) }
+local browse, commodity, item = List(browseRows), List(commodityRows), List(itemRows)
+AuctionHouseFrame = {
+  BrowseResultsFrame = { ItemList = browse },
+  CommoditiesBuyFrame = { ItemList = commodity },
+  ItemBuyFrame = { ItemList = item },
+}
+
+-- What Blizzard's tables hold before any pass, to see nothing was added.
+local function Keys(t)
+  local n = 0
+  for _ in pairs(t) do n = n + 1 end
+  return n
+end
+
+--------------------------------------------------------------------------------
+-- The addon
+--------------------------------------------------------------------------------
+
+local settings = {}
+local ns = {
+  RegisterEvent = function() end,
+  COLORS = { profit = "ff4fd18b", loss = "ffe5604f" },
+  Config = {
+    Get = function(_, key) return settings[key] end,
+    Set = function(_, key, value) settings[key] = value end,
+  },
+  Util = { FormatMoney = function(c) return c .. "c" end },
+}
+local modules = {}
+ns.NewModule = function(name) local m = {} modules[name] = m ns[name] = m return m end
+
+-- Auction Values: Copper Bar 980c, Copper Ore 635c, Copper Rod 144c,
+-- Rough Copper Bomb none.
+local values = { [3300] = 50, [2840] = 980, [2770] = 635, [6217] = 144 }
+ns.ItemTooltip = { AuctionValue = function(_, itemID) return values[itemID], {} end }
+
+assert(loadfile(lfs_cwd .. "/UI/PercentOfValue.lua"))("Blackthornes_TS", ns)
+local P = ns.PercentOfValue
+
+-- The numbers themselves.
+check("74%", P.Percent(725, 980), 74)
+check("no value, no number", P.Percent(725, nil), nil)
+check("green under 90", P.ColorKey(89), "profit")
+check("white at 90", P.ColorKey(90), nil)
+check("white at 110", P.ColorKey(110), nil)
+check("red over 110", P.ColorKey(111), "loss")
+check("coloured text", P.Text(74), "|cff4fd18b74%|r")
+check("white text", P.Text(104), "104%")
+
+-- The number frame made on each row (the module keeps them itself).
+local made = {}
+local realCreate = CreateFrame
+CreateFrame = function(kind, name, parent)
+  local f = realCreate(kind, name, parent)
+  made[parent] = f
+  return f
+end
+local function Shown(row)
+  local f = made[row]
+  return f and f.shown and f.text:GetText() or nil
+end
+
+-- Browse results: Copper Rod 190c, Rough Copper Bomb 400c, Copper Ore 610c,
+-- Copper Bar 725c.
+browseRows[1].rowData = { itemKey = { itemID = 6217 }, minPrice = 190 }
+browseRows[2].rowData = { itemKey = { itemID = 4360 }, minPrice = 400 }
+browseRows[3].rowData = { itemKey = { itemID = 2770 }, minPrice = 610 }
+browseRows[4].rowData = { itemKey = { itemID = 2840 }, minPrice = 725 }
+
+local rowKeys = Keys(browseRows[1])
+
+-- Open with the switch off: hooked, but nothing drawn.
+P:Hook()
+browse:RefreshScrollFrame()
+check("off: no pass asked", RunTimers(), 0)
+check("off: no number", Shown(browseRows[1]), nil)
+
+-- Tick it.
+P:SetOn(true)
+check("saved on", settings.percentOfValue, true)
+RunTimers()
+check("rod is dear", Shown(browseRows[1]), "|cffe5604f132%|r")
+check("bomb has no value", Shown(browseRows[2]), nil)
+check("ore is about right", Shown(browseRows[3]), "96%")
+check("bar is cheap", Shown(browseRows[4]), "|cff4fd18b74%|r")
+check("nothing written on Blizzard's row", Keys(browseRows[1]), rowKeys)
+check("on the row", made[browseRows[4]].parent, browseRows[4])
+check("click goes to the row", made[browseRows[4]].clicks, false)
+check("hover is its own", made[browseRows[4]].mouse, true)
+-- Room right of the coins: it sits there, as the mockup has it.
+check("right of the coins", made[browseRows[4]].points[1][3], "RIGHT")
+
+-- A burst of updates is one pass.
+browse.ScrollBox:Update()
+browse.ScrollBox:Update()
+browse:RefreshScrollFrame()
+check("one pass for a burst", RunTimers(), 1)
+
+-- Hover the bar's number.
+made[browseRows[4]].scripts.OnEnter(made[browseRows[4]])
+check("hover names the value", tip.left, "Auction Value:")
+check("hover gives the coins", tip.right, "980c")
+made[browseRows[4]].scripts.OnLeave(made[browseRows[4]])
+check("hover gone", tip.shown, false)
+
+-- Scroll: Blizzard reuses the first row for the bomb, the bar's row for ore.
+browseRows[1].rowData = { itemKey = { itemID = 4360 }, minPrice = 400 }
+browseRows[4].rowData = { itemKey = { itemID = 2770 }, minPrice = 700 }
+browse.ScrollBox:Update()
+RunTimers()
+check("reused row loses its number", Shown(browseRows[1]), nil)
+check("reused row shows its new item", Shown(browseRows[4]), "110%")
+
+-- Pick Copper Bar: every price level gets its own number. No room right of
+-- these coins, so it sits to their left.
+commodityRows[1].rowData = { itemID = 2840, unitPrice = 725, quantity = 40 }
+commodityRows[2].rowData = { itemID = 2840, unitPrice = 1100, quantity = 200 }
+commodity:RefreshScrollFrame()
+RunTimers()
+check("first level", Shown(commodityRows[1]), "|cff4fd18b74%|r")
+check("dear level", Shown(commodityRows[2]), "|cffe5604f112%|r")
+check("left of the coins", made[commodityRows[1]].points[1][3], "LEFT")
+
+-- An item listing: a stack of 5 for 3000c is 600c each, 94% of 635c.
+itemRows[1].rowData = { itemKey = { itemID = 2770 }, buyoutAmount = 3000, quantity = 5 }
+item:RefreshScrollFrame()
+RunTimers()
+check("listing per item", Shown(itemRows[1]), "94%")
+-- A bid-only listing has no buyout: no number.
+itemRows[1].rowData = { itemKey = { itemID = 2770 }, bidAmount = 3000, quantity = 1 }
+item:RefreshScrollFrame()
+RunTimers()
+check("bid only, no number", Shown(itemRows[1]), nil)
+
+-- A grey item in the results: no number, though it has a scan price.
+browseRows[3].rowData = { itemKey = { itemID = 3300 }, minPrice = 40 }
+browse:RefreshScrollFrame()
+RunTimers()
+check("grey item, no number", Shown(browseRows[3]), nil)
+
+-- A row the client hands back data that raises on touch: no number, no error.
+browseRows[3].rowData = setmetatable({}, { __index = function() error("secret") end })
+browse:RefreshScrollFrame()
+RunTimers()
+check("raising data, no number", Shown(browseRows[3]), nil)
+
+-- Untick: every number goes away.
+P:SetOn(false)
+RunTimers()
+check("off again", settings.percentOfValue, false)
+check("browse number gone", Shown(browseRows[4]), nil)
+check("commodity number gone", Shown(commodityRows[1]), nil)
+
+-- Hidden auction house: off or on, a hidden list draws nothing.
+P:SetOn(true)
+browse.shown = false
+RunTimers()
+check("hidden list, no number", Shown(browseRows[4]), nil)
+
+-- Before the auction UI exists: nothing to hook.
+AuctionHouseFrame = nil
+check("no auction house", P:Hook(), false)
+
+for key, value in pairs(saved) do _G[key] = value end
+print("test_percentofvalue: all checks passed")

@@ -647,3 +647,14 @@ Read from saved links and saved suffix prices, not from a probe.
   `HIGH`). See "Vendor pop-ups on top" in Docs/claude-notes.md.
 - To check in game at a vendor: `/dump StackSplitFrame:GetFrameStrata()`
   and `/dump MerchantFrame:GetFrameStrata()`.
+
+## Blizzard's auction house rows (2026-12-09, not yet probed)
+
+"Show Percent of Value:" (UI/PercentOfValue.lua) reads Blizzard's own
+lists as retail builds them: `AuctionHouseFrame.BrowseResultsFrame.ItemList`,
+`CommoditiesBuyFrame.ItemList` and `ItemBuyFrame.ItemList`, each with a
+`ScrollBox` whose row frames carry `rowData` (or `GetRowData`, or an index
+for the list's `getEntry`) and a price cell in `cells` holding a
+`MoneyDisplay`. Not yet seen on Forever. `/bts probe` at the auction house,
+after a search and after picking an item, prints a "percent of value" line
+saying for each list whether rows, data and the price cell were found.

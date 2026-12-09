@@ -4474,3 +4474,6 @@ L["Hides this from Snipe. Restore it in Settings."] = "Le cache des Affaires. Re
 L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s ignoré : il ne s'affiche plus dans Affaires. Remets-le sous Ignorés dans Affaires dans les réglages."
 L["Ignored in Snipe"] = "Ignorés dans Affaires"
 L["None. Click the x on a find in Snipe."] = "Aucun. Clique sur le x d'une trouvaille dans Affaires."
+
+-- Percent of Auction Value on the auction house (2026-12-09).
+L["Show Percent of Value:"] = "Afficher le pourcentage de la valeur :"

@@ -4472,3 +4472,6 @@ L["Hides this from Snipe. Restore it in Settings."] = "把它从“捡漏”里�
 L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "已忽略 %s：它不会再出现在“捡漏”里。可以在设置的“捡漏里忽略的物品”中恢复。"
 L["Ignored in Snipe"] = "捡漏里忽略的物品"
 L["None. Click the x on a find in Snipe."] = "没有。在“捡漏”里点击某个发现上的 x。"
+
+-- Percent of Auction Value on the auction house (2026-12-09).
+L["Show Percent of Value:"] = "显示占价值的百分比："

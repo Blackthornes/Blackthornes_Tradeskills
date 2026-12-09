@@ -4475,3 +4475,6 @@ L["Hides this from Snipe. Restore it in Settings."] = "Lo oculta de Gangas. Lo r
 L["ignored %s: it no longer shows in Snipe. Restore it under Ignored in Snipe in Settings."] = "%s ignorado: ya no sale en Gangas. Restáuralo en Ignorados en Gangas en los ajustes."
 L["Ignored in Snipe"] = "Ignorados en Gangas"
 L["None. Click the x on a find in Snipe."] = "Ninguno. Haz clic en la x de un hallazgo en Gangas."
+
+-- Percent of Auction Value on the auction house (2026-12-09).
+L["Show Percent of Value:"] = "Mostrar porcentaje del valor:"

@@ -172,6 +172,7 @@ UI\NeverMakeBox.lua
 UI\TidyUpBox.lua
 UI\ProfitCard.lua
 UI\BuyQuantity.lua
+UI\PercentOfValue.lua
 UI\AuctionsView.lua
 UI\FavorsView.lua
 UI\SnipeView.lua
