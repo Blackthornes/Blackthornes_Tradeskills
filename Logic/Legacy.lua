@@ -236,6 +236,7 @@ function Legacy:Search(done)
             self:Forget()
             if self.configID then NoteCharacter() end
             self:CheckDiscount()
+            self:CheckYield()
             if done then done() end
             return
         end
@@ -267,7 +268,13 @@ function Legacy:Node(nodeID)
     if type(info) ~= "table" then return nil end
     local okSame, same = pcall(function() return info.ID == nodeID end)
     if not (okSame and same) then return nil end
-    local rank = Number(info.ranksPurchased) or Number(info.currentRank) or Number(info.activeRank) or 0
+    -- The most of the three: a rank the game grants rather than sells shows
+    -- in currentRank and activeRank with ranksPurchased at 0, and 0 is a
+    -- number, so taking the first one read hid it (a player's Master Chef
+    -- at 5 ranks counted as none, 2026-12-10).
+    local purchased, current, active = Number(info.ranksPurchased), Number(info.currentRank),
+        Number(info.activeRank)
+    local rank = math.max(purchased or 0, current or 0, active or 0)
     local maxRanks = Number(info.maxRanks) or 0
     local name, spellID
     local entryID = type(info.activeEntry) == "table" and info.activeEntry.entryID
@@ -285,7 +292,7 @@ function Legacy:Node(nodeID)
         end
     end
     return { nodeID = nodeID, name = name, spellID = spellID, entryID = Number(entryID),
-        rank = rank, maxRanks = maxRanks }
+        rank = rank, maxRanks = maxRanks, purchased = purchased, current = current, active = active }
 end
 
 --- Every node of the config, in node ID order.
@@ -355,12 +362,26 @@ function Legacy:PerkNode(key)
     return found
 end
 
+-- How long a read of no ranks is kept before the perk is read again. The
+-- game can hand the config over before its ranks are filled in, and no
+-- trait event follows when they arrive, so a 0 kept for good hid a perk
+-- the player has for the whole session (Master Chef, 2026-12-10).
+Legacy.RECHECK_NONE = 30
+
+local function Now()
+    local now = Call("GetTime")
+    return Number(now) or 0
+end
+
 --- The ranks spent in a perk and its most ranks: 0 when none are spent or
---- nothing can be read. Kept until a trait event or the config is found.
+--- nothing can be read. Ranks found are kept until a trait event or the
+--- config is found; no ranks found is read again after RECHECK_NONE.
 function Legacy:Rank(key)
     self.perkRanks = self.perkRanks or {}
     local kept = self.perkRanks[key]
-    if kept then return kept[1], kept[2] end
+    if kept and (kept[1] > 0 or Now() - (kept[3] or 0) < self.RECHECK_NONE) then
+        return kept[1], kept[2]
+    end
     local rank, most = 0, 0
     local nodeID = key == "masterChef" and self:MasterChefNode() or self:PerkNode(key)
     local node = nodeID and self:Node(nodeID)
@@ -369,7 +390,12 @@ function Legacy:Rank(key)
         if most > 0 then rank = math.min(rank, most) end
     end
     -- A read before the config is found is not kept, so it is read again.
-    if self.configID then self.perkRanks[key] = { rank, most } end
+    if self.configID then self.perkRanks[key] = { rank, most, Now() } end
+    -- Ranks that came in late move what they feed, as a trait event would.
+    if kept and kept[1] ~= rank then
+        if key == "masterChef" then self:CheckYield() end
+        if key == "bartering" then self:CheckDiscount() end
+    end
     return rank, most
 end
 
@@ -516,8 +542,11 @@ function Legacy:ProbeLines()
             Add("legacy node", ("%d %s (spell %s): %d/%d"):format(node.nodeID,
                 tostring(node.name or "?"), tostring(node.spellID), node.rank, node.maxRanks))
         end
-        Add("legacy cooking", ("Master Chef node %s, yield x%.2f"):format(
-            tostring(self:MasterChefNode()), self:CookingYield()))
+        local chefID = self:MasterChefNode()
+        local chef = chefID and self:Node(chefID)
+        Add("legacy cooking", ("Master Chef node %s, yield x%.2f (purchased %s, current %s, active %s)"):format(
+            tostring(chefID), self:CookingYield(), tostring(chef and chef.purchased),
+            tostring(chef and chef.current), tostring(chef and chef.active)))
         Add("legacy skill up", ("Working Overtime node %s, chance +%d%%"):format(
             tostring(self:PerkNode("workingOvertime")), math.floor(self:SkillUpBonus() * 100 + 0.5)))
         Add("legacy favor", ("Performance Bonus node %s, double favor %d%%"):format(
@@ -554,10 +583,40 @@ function Legacy:CheckDiscount()
     if ns.Cost and ns.Cost.InvalidateIndex then pcall(ns.Cost.InvalidateIndex, ns.Cost) end
 end
 
+--- Cooking yields moved: costs are worked out again and the tab showing
+--- them redrawn, a frame later so a list being ranked is not cut short.
+function Legacy:YieldMoved()
+    if self.yieldRedraw then return end
+    self.yieldRedraw = true
+    local function Redraw()
+        self.yieldRedraw = nil
+        if ns.Cost and ns.Cost.InvalidateIndex then pcall(ns.Cost.InvalidateIndex, ns.Cost) end
+        if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
+    end
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0, Redraw)
+    else
+        Redraw()
+    end
+end
+
+--- Master Chef found, changed or taken back: everything showing a cooking
+--- craft's yield follows it.
+function Legacy:CheckYield()
+    if not self.configID then return end
+    local now = self:CookingYield()
+    local first = self.lastYield == nil
+    if now == self.lastYield then return end
+    self.lastYield = now
+    if first and now == 1 then return end
+    self:YieldMoved()
+end
+
 function Legacy:Changed()
     self:Forget()
     if self.configID then NoteCharacter() end
     self:CheckDiscount()
+    self:CheckYield()
     if not self.configID and self.searched and not self.searching then
         self.searched = false
         self:Search()
