@@ -43,7 +43,7 @@ local Theme = ns.Theme
 -- Colors
 --------------------------------------------------------------------------------
 
-local function RGB(r, g, b, a) return { r / 255, g / 255, b / 255, a or 1 } end
+local function Rgb(r, g, b, a) return { r / 255, g / 255, b / 255, a or 1 } end
 local function White(a) return { 1, 1, 1, a } end
 local function Black(a) return { 0, 0, 0, a } end
 local function Gold(a) return { 230 / 255, 188 / 255, 92 / 255, a } end
@@ -64,9 +64,9 @@ end
 
 -- The glass look's own colors, as Blackthornes UI names them.
 Glass.COLORS = {
-    bodyTop = RGB(30, 35, 43),
-    bodyMid = RGB(13, 16, 20),
-    bodyBottom = RGB(9, 11, 14),
+    bodyTop = Rgb(30, 35, 43),
+    bodyMid = Rgb(13, 16, 20),
+    bodyBottom = Rgb(9, 11, 14),
     bodyAlpha = 0.88,
     bodyMidAlpha = 0.86,
     bigAlpha = 0.95,
@@ -76,21 +76,21 @@ Glass.COLORS = {
     edgeDark = Black(0.35),
     sheen = White(0.055),
     shadow = Black(0.55),
-    accent = RGB(230, 188, 92),
-    accentHi = RGB(255, 226, 160),
-    ink = RGB(28, 21, 5),
-    text = RGB(238, 241, 244),
-    muted = RGB(142, 153, 166),
-    buttonText = RGB(232, 236, 239),
+    accent = Rgb(230, 188, 92),
+    accentHi = Rgb(255, 226, 160),
+    ink = Rgb(28, 21, 5),
+    text = Rgb(238, 241, 244),
+    muted = Rgb(142, 153, 166),
+    buttonText = Rgb(232, 236, 239),
     buttonTop = White(0.09),
     buttonBottom = White(0.03),
     buttonEdge = White(0.16),
-    closeFill = RGB(200, 60, 52, 0.85),
-    closeEdge = RGB(255, 120, 110, 0.6),
+    closeFill = Rgb(200, 60, 52, 0.85),
+    closeEdge = Rgb(255, 120, 110, 0.6),
     foldFill = White(0.06),
     foldEdge = White(0.2),
-    gemMark = RGB(255, 255, 255),
-    foldMark = RGB(207, 214, 220),
+    gemMark = Rgb(255, 255, 255),
+    foldMark = Rgb(207, 214, 220),
 }
 local C = Glass.COLORS
 local WHITE, BLACK, GOLD = { 1, 1, 1 }, { 0, 0, 0 }, { 230 / 255, 188 / 255, 92 / 255 }
@@ -98,8 +98,8 @@ local WHITE, BLACK, GOLD = { 1, 1, 1 }, { 0, 0, 0 }, { 230 / 255, 188 / 255, 92 
 -- Laid over the house palette (keys this addon's Theme.colors has). The
 -- fourth number is the color's own alpha.
 Glass.PALETTE = {
-    window = RGB(13, 16, 20, 0.95),
-    panel = RGB(18, 22, 27, 0.90),
+    window = Rgb(13, 16, 20, 0.95),
+    panel = Rgb(18, 22, 27, 0.90),
     header = Tint(WHITE, 0.035),
     row = Tint(WHITE, 0),
     rowAlt = Tint(WHITE, 0.022),
@@ -111,27 +111,27 @@ Glass.PALETTE = {
     glassActive = Tint(GOLD, 0.18),
     border = Tint(WHITE, 0.08),
     borderLit = Tint(WHITE, 0.16),
-    accent = RGB(230, 188, 92),
-    accentHi = RGB(255, 226, 160),
-    gilt = RGB(255, 226, 160),
-    ink = RGB(28, 21, 5),
+    accent = Rgb(230, 188, 92),
+    accentHi = Rgb(255, 226, 160),
+    gilt = Rgb(255, 226, 160),
+    ink = Rgb(28, 21, 5),
     well = Tint(BLACK, 0.38),
     metal = Tint(WHITE, 0.18),
     plateTop = Tint(WHITE, 0.09),
     plateBottom = Tint(WHITE, 0.03),
     plateShadow = Tint(BLACK, 0),
-    bronzeTop = RGB(255, 226, 160),
-    bronzeBottom = RGB(230, 188, 92),
-    bronzeLitTop = RGB(255, 237, 196),
-    bronzeLitBottom = RGB(242, 201, 106),
-    heading = RGB(230, 188, 92),
-    text = RGB(238, 241, 244),
-    muted = RGB(142, 153, 166),
-    mutedSeeThrough = RGB(169, 179, 190),
-    dim = RGB(107, 117, 129),
-    good = RGB(85, 224, 143),
-    profit = RGB(85, 224, 143),
-    loss = RGB(255, 107, 94),
+    bronzeTop = Rgb(255, 226, 160),
+    bronzeBottom = Rgb(230, 188, 92),
+    bronzeLitTop = Rgb(255, 237, 196),
+    bronzeLitBottom = Rgb(242, 201, 106),
+    heading = Rgb(230, 188, 92),
+    text = Rgb(238, 241, 244),
+    muted = Rgb(142, 153, 166),
+    mutedSeeThrough = Rgb(169, 179, 190),
+    dim = Rgb(107, 117, 129),
+    good = Rgb(85, 224, 143),
+    profit = Rgb(85, 224, 143),
+    loss = Rgb(255, 107, 94),
 }
 
 -- Sizes, in game units: Blackthornes UI's mockup pixels at 4K over its
