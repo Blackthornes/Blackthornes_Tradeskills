@@ -6413,9 +6413,9 @@ undo: it lives on its own branch and PR, not on main, until he says.
   to the glass values (each with its own alpha, which `Theme.Unpack`
   multiplies into the caller's) and wraps the house pieces (`Titanforged`
   `Dress`, `Reach`, `Opened`, `StartGlint`; `Theme` `PaintPlate`,
-  `PlateLabel`, `PlateSheen`, `SetHalo`, `HeaderGlow`, `Bevel`,
-  `HouseHeader`, `Recess`, `Fill`; `Widgets` `CreateButton` and
-  `CreateTabStrip`; later `SharedWindow.AddSwap` and `FoldWindow.Add`).
+  `PlateSheen`, `SetHalo`, `HeaderGlow`, `Bevel`, `HouseHeader`, `Recess`,
+  `Fill`; `Widgets` `CreateTabStrip`; later `SharedWindow.AddSwap` and
+  `FoldWindow.Add`).
   Each wrapper asks `Glass.On()` as it runs, so with the look off the house
   function runs as before.
 - A window or panel on its own on the screen (parented to UIParent) gets
@@ -6428,11 +6428,23 @@ undo: it lives on its own branch and PR, not on main, until he says.
   toward the glass body's middle with a raised alpha (`Tint`), so house code
   that paints a key's red, green and blue solid gets a dark grey, never
   solid white.
-- Only a real main button (`CreateButton` with `primary`, which marks its
-  face `glassMain`) is solid gold. Anything else painted "on" through
-  `PaintPlate` (a switch, a picked chip) takes a gold tint so its light
-  words stay easy to read. Picked pick bar segments call
-  `Glass.PaintPicked`.
+- Buttons are Bronze Plate in glass (the owner, 2026-12-10: "I don't like
+  that bright gold button look"; follow the Bronze Plate pattern): a solid
+  face, lighter at the top, smoked glass for plain buttons and bronze for
+  the main one and for anything painted "on" through `PaintPlate` (a
+  switch, a picked chip), lit under the mouse, a step darker held
+  (`Glass.COLORS` `plateTop`, `plateBottom`, `bronze*`, laid over the same
+  palette keys). The house paints the edges and the gold words with their
+  black shadow (`plateShadow`). Never solid gold with dark words. Picked
+  pick bar segments call `Glass.PaintPicked`.
+- Below the bar (2026-12-10: the Your Run card sat over it): a window or
+  panel on its own (any `Theme.Fill` on a frame parented to UIParent, and
+  `Titanforged:Dress`) goes through `Glass.KeepBelowBar`. It adds
+  `Glass.BarDrop(frame)` (how far Blackthornes UI's `BlackthornesUIBar`
+  reaches down, plus `BAR_GAP`, 0 while it is hidden) to the top of the
+  frame's clamp insets, now and on each show, keeping the house's own
+  insets (it wraps the frame's `SetClampRectInsets`). Only frames clamped
+  to the screen are held; anchors and saved spots are untouched.
 - Corner, shadow and gem pictures are read from Blackthornes UI's own
   `Media` folder by path (`corner_fill`, `corner_edge10`, `shadow_corner`,
   `disc`, `ring`, `cross`). Without them the frame falls back to square
@@ -6441,4 +6453,5 @@ undo: it lives on its own branch and PR, not on main, until he says.
 - Tested in `tools/test_glasslook.lua` (the same in all five): without
   Blackthornes UI nothing changes; loaded or loadable turns glass on; off,
   not loadable or missing leaves it off; the Blizzard style wins; the
-  choice is read once.
+  choice is read once; buttons are Bronze Plate; frames on their own keep
+  below the bar.

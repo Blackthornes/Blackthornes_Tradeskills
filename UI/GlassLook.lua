@@ -12,9 +12,13 @@
 --   * frames windows (Titanforged:Dress) in rounded glass with a thin
 --     bright edge, a faint sheen at the top, a soft shadow, the window's name
 --     in gold words inside its top left corner and small round gems;
---   * paints buttons (Theme.PaintPlate) as glass, the main one solid gold
---     with dark words where its words can turn dark (else a gold tint), and
---     puts out the house glows, bevels and headers' gold light;
+--   * paints buttons (Theme.PaintPlate) as Bronze Plate in glass, the
+--     owner's pick for every button (2026-12-04): a solid dark face with
+--     gold words, the main one bronze, never solid gold (the owner,
+--     2026-12-10); and puts out the house glows, bevels and headers' gold
+--     light;
+--   * keeps windows and panels on their own below Blackthornes UI's bar
+--     (Glass.KeepBelowBar), through the game's clamp to the screen;
 --   * gives a window or panel on its own a glass body, and turns the house
 --     gems (panel gems, close gems, fold and swap gems) into glass gems.
 --
@@ -85,6 +89,14 @@ Glass.COLORS = {
     buttonTop = White(0.09),
     buttonBottom = White(0.03),
     buttonEdge = White(0.16),
+    -- Bronze Plate in glass: a solid face, so the gold words read over a
+    -- see-through panel too. The rest smoked glass, the main one bronze.
+    plateTop = Rgb(38, 42, 48, 0.94),
+    plateBottom = Rgb(20, 23, 28, 0.94),
+    bronzeTop = Rgb(74, 62, 37, 0.96),
+    bronzeBottom = Rgb(33, 29, 21, 0.96),
+    bronzeLitTop = Rgb(96, 80, 46, 0.96),
+    bronzeLitBottom = Rgb(44, 38, 26, 0.96),
     closeFill = Rgb(200, 60, 52, 0.85),
     closeEdge = Rgb(255, 120, 110, 0.6),
     foldFill = White(0.06),
@@ -117,13 +129,13 @@ Glass.PALETTE = {
     ink = Rgb(28, 21, 5),
     well = Tint(BLACK, 0.38),
     metal = Tint(WHITE, 0.18),
-    plateTop = Tint(WHITE, 0.09),
-    plateBottom = Tint(WHITE, 0.03),
-    plateShadow = Tint(BLACK, 0),
-    bronzeTop = Rgb(255, 226, 160),
-    bronzeBottom = Rgb(230, 188, 92),
-    bronzeLitTop = Rgb(255, 237, 196),
-    bronzeLitBottom = Rgb(242, 201, 106),
+    plateTop = C.plateTop,
+    plateBottom = C.plateBottom,
+    plateShadow = Black(1),
+    bronzeTop = C.bronzeTop,
+    bronzeBottom = C.bronzeBottom,
+    bronzeLitTop = C.bronzeLitTop,
+    bronzeLitBottom = C.bronzeLitBottom,
     heading = Rgb(230, 188, 92),
     text = Rgb(238, 241, 244),
     muted = Rgb(142, 153, 166),
@@ -767,12 +779,78 @@ function Glass.Dress(frame, opts)
     end
 
     frame.titan = trim
+    Glass.KeepBelowBar(frame)
     return trim
 end
 
 --- How far a glass window's pieces reach past its edges: none.
 function Glass.Reach()
     return 0, 0, 0, 0
+end
+
+--------------------------------------------------------------------------------
+-- Below Blackthornes UI's bar
+--------------------------------------------------------------------------------
+
+-- The bar along the top of the screen is Blackthornes UI's frame by this
+-- name (its UI/Bar.lua). A window or panel on its own keeps below it: the
+-- game's clamp to the screen counts the bar as off the screen, so a card
+-- placed beside a short panel, or a window dragged up, stops under the bar
+-- (the owner, 2026-12-10: the Your Run card sat over it). The bar is read
+-- each time such a frame shows, and nothing moves while the bar is hidden.
+Glass.BAR = "BlackthornesUIBar"
+Glass.BAR_GAP = 4
+
+--- How far down from the screen's top the bar reaches, its gap below
+--- included, in `frame`'s own units (UIParent's without one). 0 while the
+--- bar is hidden or missing.
+function Glass.BarDrop(frame)
+    local bar = rawget(_G, Glass.BAR)
+    local parent = rawget(_G, "UIParent")
+    if type(bar) ~= "table" or type(parent) ~= "table" then return 0 end
+    local function Scale(object)
+        local ok, scale = pcall(object.GetEffectiveScale, object)
+        if ok and type(scale) == "number" and scale > 0 then return scale end
+        return nil
+    end
+    local ok, drop = pcall(function()
+        if not bar:IsShown() then return 0 end
+        local topScale = Scale(parent) or 1
+        local scale = type(frame) == "table" and Scale(frame) or topScale
+        return (parent:GetTop() * topScale - bar:GetBottom() * (Scale(bar) or topScale)) / scale
+    end)
+    if not ok or type(drop) ~= "number" or drop ~= drop or drop <= 0 or drop == math.huge then return 0 end
+    return drop + Glass.BAR_GAP
+end
+
+-- Frames kept below the bar: the clamp insets the house asked for.
+local belowBar = setmetatable({}, { __mode = "k" })
+
+--- Keep `frame` below the bar: its clamp to the screen's top edge counts the
+--- bar too, now and each time it shows. The house's own clamp insets (a
+--- window's rim) still count, set before or after. Only a frame clamped to
+--- the screen is held; nothing else about it changes.
+function Glass.KeepBelowBar(frame)
+    if type(frame) ~= "table" or type(frame.SetClampRectInsets) ~= "function" then return end
+    local state = belowBar[frame]
+    if not state then
+        local ok, l, r, t, b = pcall(frame.GetClampRectInsets, frame)
+        state = {
+            set = frame.SetClampRectInsets,
+            l = ok and tonumber(l) or 0, r = ok and tonumber(r) or 0,
+            t = ok and tonumber(t) or 0, b = ok and tonumber(b) or 0,
+        }
+        belowBar[frame] = state
+        frame.SetClampRectInsets = function(self, left, right, top, bottom)
+            state.l, state.r = tonumber(left) or 0, tonumber(right) or 0
+            state.t, state.b = tonumber(top) or 0, tonumber(bottom) or 0
+            return state.set(self, state.l, state.r, state.t + Glass.BarDrop(self), state.b)
+        end
+        if type(frame.HookScript) == "function" then
+            pcall(frame.HookScript, frame, "OnShow", function(self) Glass.KeepBelowBar(self) end)
+        end
+    end
+    pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
 end
 
 --------------------------------------------------------------------------------
@@ -786,36 +864,24 @@ local function Hidden(frame, layer)
     return texture
 end
 
---- Buttons: a glass face (white 9% to 3%), lighter under the mouse; the
---- main button solid gold. Held, a step darker. Anything else painted "on"
---- through the plate (a switch, a picked chip) takes a gold tint, so its
---- light words stay easy to read.
+--- Buttons, Bronze Plate in glass: a solid smoked glass face, lighter at
+--- the top, and for the main button (or a switch or chip painted "on")
+--- bronze, lit under the mouse. Held, a step darker. The house paints the
+--- edges and the gold words around it.
 local function PaintPlate(texture, primary, p, pressed)
     if not texture then return end
     p = math.max(0, math.min(1, tonumber(p) or 0))
-    local tr, tg, tb, ta, br, bg, bb, ba
-    if primary and not rawget(texture, "glassMain") then
-        tr, tg, tb = Color(Glass.PALETTE.accent)
-        br, bg, bb = tr, tg, tb
-        ta = 0.35 + 0.10 * p
-        ba = 0.12 + 0.06 * p
-        if pressed then ta, ba = ta * 0.6, ba * 0.6 end
-    elseif primary then
-        tr, tg, tb, ta = Color(Glass.PALETTE.bronzeTop)
-        br, bg, bb, ba = Color(Glass.PALETTE.bronzeBottom)
-        local lr, lg, lb = Color(Glass.PALETTE.bronzeLitTop)
-        local dr, dg, db = Color(Glass.PALETTE.bronzeLitBottom)
+    local tr, tg, tb, ta = Color(primary and C.bronzeTop or C.plateTop)
+    local br, bg, bb, ba = Color(primary and C.bronzeBottom or C.plateBottom)
+    if primary and p > 0 then
+        local lr, lg, lb = Color(C.bronzeLitTop)
+        local dr, dg, db = Color(C.bronzeLitBottom)
         tr, tg, tb = tr + (lr - tr) * p, tg + (lg - tg) * p, tb + (lb - tb) * p
         br, bg, bb = br + (dr - br) * p, bg + (dg - bg) * p, bb + (db - bb) * p
-        if pressed then
-            tr, tg, tb, br, bg, bb = tr * 0.8, tg * 0.8, tb * 0.8, br * 0.8, bg * 0.8, bb * 0.8
-        end
-    else
-        tr, tg, tb = 1, 1, 1
-        br, bg, bb = 1, 1, 1
-        ta = 0.09 + 0.05 * p
-        ba = 0.03 + 0.03 * p
-        if pressed then ta, ba = ta * 0.5, ba * 0.5 end
+    end
+    if pressed then
+        local keep = 1 - ((Theme and tonumber(Theme.PLATE_PRESSED)) or 0.3)
+        tr, tg, tb, br, bg, bb = tr * keep, tg * keep, tb * keep, br * keep, bg * keep, bb * keep
     end
     texture:SetColorTexture(1, 1, 1, 1)
     local ok = type(texture.SetGradient) == "function"
@@ -858,6 +924,7 @@ if Theme then
     Wrap(Theme, "Fill", function(house, frame, key, alpha, layer)
         local texture = house(frame, key, alpha, layer)
         if type(texture) == "table" then texture.glassKey = key end
+        if Glass.OnItsOwn(frame) then Glass.KeepBelowBar(frame) end
         if key == "window" and type(texture) == "table" and Glass.OnItsOwn(frame)
             and not rawget(frame, "glassBody") then
             frame.glassBody = Glass.Body(frame, {
@@ -884,16 +951,12 @@ if Theme then
     Wrap(Theme, "PaintPlate", function(_, texture, primary, p, pressed)
         return PaintPlate(texture, primary, p, pressed)
     end)
-    Wrap(Theme, "PlateLabel", function(_, label)
-        if label then pcall(label.SetShadowColor, label, 0, 0, 0, 0) end
-    end)
-    Wrap(Theme, "PlateSheen", function(_, sheen, primary)
+    -- The words keep the house's black shadow; the main button keeps its
+    -- faint gold line inside the top, the rest the glass's inner light.
+    Wrap(Theme, "PlateSheen", function(house, sheen, primary)
         if not sheen then return end
-        if primary then
-            sheen:SetColorTexture(1, 1, 1, 0.35)
-        else
-            sheen:SetColorTexture(Color("edgeInner"))
-        end
+        if primary then return house(sheen, primary) end
+        sheen:SetColorTexture(Color("edgeInner"))
         sheen:Show()
     end)
 
@@ -940,29 +1003,6 @@ if ns.Titanforged then
     end)
     Wrap(ns.Titanforged, "Opened", function() end)
     Wrap(ns.Titanforged, "StartGlint", function() end)
-end
-
--- Buttons: near-white words on glass, dark words on the gold main button.
--- A caller's own label color (an upgrade in green) stays.
-if ns.Widgets then
-    Wrap(ns.Widgets, "CreateButton", function(house, parent, text, onClick, opts, ...)
-        local button = house(parent, text, onClick, opts, ...)
-        opts = type(opts) == "table" and opts or {}
-        if type(button) ~= "table" or opts.baseColor or opts.danger then return button end
-        local rest = opts.primary and C.ink or C.buttonText
-        local face = rawget(button, "background")
-        local set = rawget(button, "SetLabelColor")
-        -- Solid gold only where its words can turn dark; elsewhere the main
-        -- button keeps the gold tint and its bright gold words.
-        if opts.primary and type(face) == "table" and type(set) == "function" then face.glassMain = true end
-        if type(set) == "function" then
-            button.SetLabelColor = function(self, key) return set(self, key or rest) end
-            if not opts.labelKey then pcall(button.SetLabelColor, button, nil) end
-        end
-        -- Paint again now the main button's face is marked.
-        if type(rawget(button, "Light")) == "function" then pcall(button.Light, 0) end
-        return button
-    end)
 end
 
 -- A panel's fold and close gems (Kills & Loot and the like): glass gems,
