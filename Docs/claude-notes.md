@@ -6481,3 +6481,15 @@ undo: it lives on its own branch and PR, not on main, until he says.
   below the bar; the picked hanging tab is solid; `GemRoom` clears all
   three gems. Butler's `tools/test_glassbags.lua` and Equipment's
   `tools/test_glasssettings.lua` check their windows.
+
+## Goblin Gold's round See-Through button (2026-12-10)
+
+The owner asked for the round See-Through button on the panels used out
+in the world (Farmer has it on Grind to 60's mini panel, Kills & Loot and
+the Zone Board). Goblin Gold's sits in its top right corner
+(`GoldGoalUI.MakeRound`, `GoldGoalUI.round`): a dark disc with its left
+half gold, brighter while see-through, hover "See-Through:". A click is
+Off, or back to the last level picked (`goldTrackerSeeThroughLast`, never
+rename; More until one is). `SetSeeThrough` repaints it, so the Settings
+page and `/bts gold transparent` move it too. Tested in
+`tools/test_goldgoalclear.lua`.
