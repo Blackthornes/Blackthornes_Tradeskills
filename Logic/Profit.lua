@@ -787,6 +787,53 @@ function Profit:Overcut(itemID, rival, undercut)
 end
 
 --------------------------------------------------------------------------------
+-- Profit at Average Price
+--------------------------------------------------------------------------------
+
+-- "Profit at Average Price:" (a Discord ask, the owner said yes 2026-12-10):
+-- the Profit tab counts a craft's sale at the week's average price rather
+-- than today's cheapest listing. Saved as `profitAverage`, off by default,
+-- never rename it. Listing prices never change with it.
+Profit.AVERAGE_DAYS = 7
+-- Own scans count once there are this many readings in the week.
+Profit.AVERAGE_READINGS = 3
+
+function Profit:CountsAverage()
+    return ns.Config ~= nil and ns.Config:Get("profitAverage") == true
+end
+
+--- The week's average price for one, in copper, or nil when nothing knows
+--- one (the caller keeps today's price then). The daily price list's week
+--- average first, then the average of your own scans this week.
+-- @return copper, "list" or "scans"
+function Profit:AveragePrice(itemID)
+    if type(itemID) ~= "number" then return nil end
+
+    local daily = ns.DailyPrices
+    if daily and daily.Info and daily.Week and daily.Fresh then
+        local ok, info = pcall(daily.Info, daily, itemID)
+        if ok and type(info) == "table" and daily.Fresh(info) then
+            local week = daily.Week(info)
+            if type(week) == "number" and week > 0 then return math.floor(week), "list" end
+        end
+    end
+
+    local prices = ns.Prices
+    local record = prices and prices.ReadRecord and prices:ReadRecord(itemID)
+    if type(record) == "table" and record.history ~= nil and prices.EachReading then
+        local since = time() - Profit.AVERAGE_DAYS * 86400
+        local sum, count = 0, 0
+        for _, t, m in prices.EachReading(record.history) do
+            if type(t) == "number" and t >= since and type(m) == "number" and m > 0 then
+                sum, count = sum + m, count + 1
+            end
+        end
+        if count >= Profit.AVERAGE_READINGS then return math.floor(sum / count), "scans" end
+    end
+    return nil
+end
+
+--------------------------------------------------------------------------------
 -- Single recipe
 --------------------------------------------------------------------------------
 
@@ -1457,6 +1504,20 @@ function Profit:Analyse(recipeID, characterKey, method)
         end
     end
 
+    -- Profit at Average Price (a Discord ask, 2026-12-10): one odd listing,
+    -- a 75s posting on a 7s item, should not make a craft look like gold.
+    -- On, the Profit tab counts the week's average instead (AveragePrice).
+    -- Off by default. Only for the tab (method given), never for the sale
+    -- the Sell tab would make, and never for what gets listed.
+    if method ~= nil and unitRevenue and self:CountsAverage() then
+        local average, from = self:AveragePrice(recipe.outputItemID)
+        if average then
+            unitRevenue, basis, uncertain = average, "average", nil
+            analysis.listsAt = nil
+            analysis.priceAverage = from
+        end
+    end
+
     -- The listing on its own, kept for analysis.ways before a vendor that
     -- pays more takes its place below.
     local listPrice, listBasis, listUncertain = unitRevenue, basis, uncertain
@@ -1822,6 +1883,7 @@ local function SaleNote(analysis)
     local basis = analysis.priceBasis
     if basis == "uncontested" then return L["What it last sold for"] end
     if basis == "derived" then return L["Materials plus your markup"] end
+    if analysis.priceAverage then return L["Average price this week"] end
     return L["The lowest posting right now"]
 end
 

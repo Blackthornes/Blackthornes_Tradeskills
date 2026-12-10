@@ -723,6 +723,10 @@ local DEFAULTS = {
         -- crafts that need a camp station on My Crafts, All Recipes and
         -- Recipes to Learn. Off by default. Never rename.
         profitHideCamp = false,
+        -- "Profit at Average Price:" (2026-12-10): the Profit tab counts the
+        -- week's average price, not today's cheapest listing. Off by
+        -- default. Never rename.
+        profitAverage = false,
         -- Gold an hour, buying the parts or making them (Logic/HourPlans.lua).
         profitGoldAnHour = false,
 
