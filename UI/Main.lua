@@ -309,8 +309,14 @@ function UI:PlaceScanButton(bare)
     local button, header = self.scanButton, self.header
     if not (button and header) then return end
     local room = bare and EDGE_PAD or math.max(EDGE_PAD, self:GemRoom() + 8)
+    local y = -(TITLE_TOP + TITLE_BAR / 2)
+    -- The glass look (UI/GlassLook.lua) has its gems inside the corner, a
+    -- size of their own: the button keeps its gap from them, in line.
+    local Glass = ns.GlassLook
+    local glass = (not bare and Glass and Glass.GemRoom) and Glass.GemRoom(self.window) or 0
+    if glass > 0 then room, y = math.max(room, glass), Glass.GEM_Y end
     button:ClearAllPoints()
-    button:SetPoint("RIGHT", self.window, "TOPRIGHT", -room, -(TITLE_TOP + TITLE_BAR / 2))
+    button:SetPoint("RIGHT", self.window, "TOPRIGHT", -room, y)
 end
 
 --- The footer along the bottom: empty unless a scan runs (its progress) or

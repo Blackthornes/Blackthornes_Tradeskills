@@ -20,7 +20,13 @@
 --   * keeps windows and panels on their own below Blackthornes UI's bar
 --     (Glass.KeepBelowBar), through the game's clamp to the screen;
 --   * gives a window or panel on its own a glass body, and turns the house
---     gems (panel gems, close gems, fold and swap gems) into glass gems.
+--     gems (panel gems, close gems, fold and swap gems) into glass gems;
+--   * keeps a hanging tab strip's picked tab as solid as the tabs beside it,
+--     with a gold tint (the house paints it see-through).
+--
+-- The gems sit inside the window's top right corner, where the house frame
+-- has them on its rim. A window with a button or tab up there asks
+-- Glass.GemRoom(frame) how far in from its right edge to start it.
 --
 -- The values are Blackthornes UI's own (its UI/Theme.lua, from the mockups'
 -- src/glass.py). The corner and shadow art is Blackthornes UI's too, read
@@ -37,7 +43,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 2
+Glass.FILE_VERSION = 3
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -166,6 +172,11 @@ Glass.EMBLEM = 26
 Glass.EMBLEM_X = 24
 Glass.NAME_X = 14
 Glass.NAME_Y = -11
+-- The gems' middle, down from the window's top.
+Glass.GEM_Y = Glass.NAME_Y - 5
+-- Between a button laid beside the gems and the first gem (mockup 11's Scan
+-- button beside its gems).
+Glass.BESIDE_GAP = 8
 
 --------------------------------------------------------------------------------
 -- Is it on?
@@ -702,8 +713,9 @@ function Glass.RestyleGem(button, beside, kind)
     end
     if beside then
         button:ClearAllPoints()
-        local width = Glass.GEM
+        local width
         pcall(function() width = beside:GetWidth() end)
+        if type(width) ~= "number" then width = Glass.GEM end
         button:SetPoint("CENTER", beside, "CENTER", -(width / 2 + Glass.GEM / 2 + Glass.GEM_GAP), 0)
     end
     return button
@@ -767,7 +779,7 @@ end
 local function CloseGem(trim, onClick)
     local close = CreateFrame("Button", nil, trim)
     Glass.Gem(close, "close")
-    close:SetPoint("CENTER", trim, "TOPRIGHT", -Glass.GEM_X, Glass.NAME_Y - 5)
+    close:SetPoint("CENTER", trim, "TOPRIGHT", -Glass.GEM_X, Glass.GEM_Y)
     local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
     close:SetScript("OnEnter", function(self)
         self.PaintGlass(1)
@@ -829,6 +841,26 @@ end
 --- How far a glass window's pieces reach past its edges: none.
 function Glass.Reach()
     return 0, 0, 0, 0
+end
+
+--- How far in from `frame`'s right edge a button laid beside its glass gems
+--- starts: the close gem, the fold and swap gems left of it, and a gap.
+--- Line it up with the gems at Glass.GEM_Y. 0 when the frame wears no glass
+--- gems (the look is off, or the frame has no close gem).
+function Glass.GemRoom(frame)
+    if type(frame) ~= "table" or not Glass.On() then return 0 end
+    local trim = rawget(frame, "titan")
+    if type(trim) ~= "table" or not rawget(trim, "glass") then return 0 end
+    if type(rawget(trim, "closeButton")) ~= "table" then return 0 end
+    local room = Glass.GEM_X + Glass.GEM / 2
+    local fold = rawget(frame, "blackthornesFold")
+    fold = type(fold) == "table" and rawget(fold, "button") or nil
+    -- Either gem can be missing, so each is asked by name.
+    if type(fold) == "table" then room = room + Glass.GEM_GAP + Glass.GEM end
+    if type(rawget(frame, "blackthornesSwap")) == "table" then
+        room = room + Glass.GEM_GAP + Glass.GEM
+    end
+    return room + Glass.BESIDE_GAP
 end
 
 --------------------------------------------------------------------------------
@@ -1082,16 +1114,48 @@ if ns.Widgets then
     end)
 end
 
--- Tabs: a hanging tab's metal edges turn to the glass edge.
+--- A hanging tab strip's picked tab. The house paints it with `header`,
+--- which in glass is a faint see-through tint made to lie on a window; a
+--- hanging tab is out over the world, so the world showed through it. It
+--- takes the same solid glass as the tabs at rest, with the pick's gold
+--- tint over it, brighter where it joins the window.
+function Glass.PaintTabs(strip)
+    if type(strip) ~= "table" or type(rawget(strip, "tabs")) ~= "table" then return end
+    local picked = rawget(strip, "selected")
+    for _, tab in ipairs(strip.tabs) do
+        if picked and rawget(tab, "key") == picked then
+            local face = rawget(tab, "background")
+            if type(face) == "table" then face:SetColorTexture(Theme.Unpack("window")) end
+            local lit = rawget(tab, "lit")
+            if type(lit) == "table" then
+                local r, g, b = Color("accent")
+                Vertical(lit, { r, g, b, 0.30 }, { r, g, b, 0.10 })
+                lit:Show()
+            end
+        end
+    end
+end
+
+-- Tabs: a hanging tab's metal edges turn to the glass edge, and its picked
+-- tab stays solid.
 if ns.Widgets then
-    Wrap(ns.Widgets, "CreateTabStrip", function(house, ...)
-        local strip = house(...)
+    Wrap(ns.Widgets, "CreateTabStrip", function(house, parent, tabs, onSelect, opts, ...)
+        local strip = house(parent, tabs, onSelect, opts, ...)
         if type(strip) == "table" and type(rawget(strip, "tabs")) == "table" then
             for _, tab in ipairs(strip.tabs) do
                 local edges = rawget(tab, "edges")
                 if type(edges) == "table" then
                     for _, edge in ipairs(edges) do Vertical(edge, "edge", "edge") end
                 end
+            end
+            local select = rawget(strip, "Select")
+            if type(opts) == "table" and opts.hanging and type(select) == "function" then
+                strip.Select = function(self, ...)
+                    local result = select(self, ...)
+                    Glass.PaintTabs(self)
+                    return result
+                end
+                Glass.PaintTabs(strip)
             end
         end
         return strip
