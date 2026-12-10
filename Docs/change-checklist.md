@@ -411,3 +411,14 @@ Check: A scan stopped by closing the house keeps its rows after
   (`Scanner:SnapshotFromElsewhere`). `tools/test_goblinclosed.lua` must pass.
 Why: A goblin house's scan cut short by closing was written into your
   side's prices (a bug pass, 2026-12-10).
+
+## Opening a window at a place
+Lines: _SHOW"|UI:Show\(|OpenWithShop|WindowAt|StaysClosed|DockedHere
+Check: Anything that opens Tradeskills, its drawer, craft pane or mail list
+  at the auction house, a profession or the mailbox asks `UI.WindowAt` for
+  that place first, and Stay Closed means nothing of ours shows there, even
+  with another setting on or the one window docked there on another addon.
+  `tools/test_stayclosed.lua` and `tools/test_queuemaildock.lua` must pass.
+Why: "Open By Itself At:" Vendors opened the window at the auction house
+  past Stay Closed, and the mail list showed beside the one window opened
+  on Butler at the mailbox (a player's report, 2026-12-10).
