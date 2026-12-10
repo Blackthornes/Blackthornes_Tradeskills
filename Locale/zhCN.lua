@@ -4475,3 +4475,6 @@ L["None. Click the x on a find in Snipe."] = "没有。在“捡漏”里点击�
 
 -- Percent of Auction Value on the auction house (2026-12-09).
 L["Show Percent of Value:"] = "显示占价值的百分比："
+L["Profit at Average Price:"] = "按平均价算利润："
+L["Uses the week's average price, not today's cheapest listing."] = "使用本周的平均价格，而不是今天最便宜的挂单。"
+L["Average price this week"] = "本周平均价格"

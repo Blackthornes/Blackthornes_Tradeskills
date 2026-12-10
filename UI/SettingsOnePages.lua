@@ -364,6 +364,8 @@ function OnePage.pricing(kit)
         function(value) Put("minMarginPercent", value); Redraw(); kit:Sync() end)
     kit:Switch(L["Buy or Make:"], L["Compares gold an hour. Only crafting time counts."],
         OffKey("profitGoldAnHour"), function(on) UI:SetGoldAnHour(on == true) end)
+    kit:Switch(L["Profit at Average Price:"], L["Uses the week's average price, not today's cheapest listing."],
+        OffKey("profitAverage"), Writes("profitAverage", Redraw))
 
     kit:Section(L["Other Price Addons"])
     local function PricesChanged()
