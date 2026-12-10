@@ -6396,3 +6396,15 @@ addon's own frame on the row (clicks pass through to the row), kept in a
 weak table. Tested in `tools/test_percentofvalue.lua`; the row shapes are
 retail's and were not yet seen on Forever (see docs/FOREVER_API_FINDINGS.md
 and the probe's "percent of value" line).
+
+## Goblin Gold's round See-Through button (2026-12-10)
+
+The owner asked for the round See-Through button on the panels used out
+in the world (Farmer has it on Grind to 60's mini panel, Kills & Loot and
+the Zone Board). Goblin Gold's sits in its top right corner
+(`GoldGoalUI.MakeRound`, `GoldGoalUI.round`): a dark disc with its left
+half gold, brighter while see-through, hover "See-Through:". A click is
+Off, or back to the last level picked (`goldTrackerSeeThroughLast`, never
+rename; More until one is). `SetSeeThrough` repaints it, so the Settings
+page and `/bts gold transparent` move it too. Tested in
+`tools/test_goldgoalclear.lua`.
