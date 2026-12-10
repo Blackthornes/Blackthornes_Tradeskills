@@ -83,7 +83,12 @@ end
 --- True while the auction house open now is a goblin (neutral) one. Prices
 --- read and write their own goblin table then (Config:GetPriceTable).
 function Auctions:AtNeutralHouse()
-    if not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
+    local scanner = ns.Scanner
+    -- While the house shuts, the rows a scan read there are kept as that
+    -- house's (Scanner:AUCTION_HOUSE_CLOSED).
+    local keeping = scanner and scanner.keepingHouse
+    if keeping then return keeping == "neutral" end
+    if not (scanner and scanner.isAuctionHouseOpen) then return false end
     return self:CurrentHouse() == "neutral"
 end
 

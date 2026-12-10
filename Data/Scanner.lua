@@ -93,6 +93,40 @@ Scanner.isAuctionHouseOpen = false
 Scanner.isScanning = false
 
 --------------------------------------------------------------------------------
+-- Which house a scan belongs to
+--------------------------------------------------------------------------------
+
+-- A goblin auction house keeps its own prices (Config:GetPriceTable). A
+-- scan stopped by closing the house keeps the rows it read, but by then the
+-- house counted as shut, so a goblin scan's rows went into your side's
+-- prices (a bug pass, 2026-12-10). So each scan remembers the house it was
+-- sent at: `scanHouse` for this visit's scan, `replicateHouse` for the
+-- quick scan's snapshot. While the house shuts, `keepingHouse` holds the
+-- scan's house (Auctions:AtNeutralHouse), and a snapshot asked for at
+-- another house is never read here.
+
+--- The house open now, "home" or "neutral", as prices are kept by it.
+function Scanner:HouseNow()
+    local auctions = ns.Auctions
+    if not (auctions and auctions.CurrentHouse) then return "home" end
+    local ok, kind = pcall(auctions.CurrentHouse, auctions)
+    return ok and kind == "neutral" and "neutral" or "home"
+end
+
+--- True when a quick scan's snapshot was asked for at another house than
+--- the one open now. Its rows are not this house's, so they are let go.
+function Scanner:SnapshotFromElsewhere()
+    return self.replicateHouse ~= nil and self.replicateHouse ~= self:HouseNow()
+end
+
+--- Let go of a quick scan's snapshot asked for at another house.
+function Scanner:DropSnapshot()
+    self.awaitingReplicate = false
+    self.stoppedWaiting = nil
+    self.replicateUnread = nil
+end
+
+--------------------------------------------------------------------------------
 -- Identity
 --------------------------------------------------------------------------------
 
@@ -446,6 +480,8 @@ function Scanner:StartFullScan(opts)
             ns.db.lastReplicateAnswered = nil
             ns.db.lastReplicateByOther = nil
             Scanner.awaitingReplicate = true
+            Scanner.replicateHouse = Scanner:HouseNow()
+            Scanner.scanHouse = Scanner.replicateHouse
 
             Scanner.sendingOwnReplicate = true
             local sent = pcall(C_AuctionHouse.ReplicateItems)
@@ -553,6 +589,7 @@ function Scanner:StartBrowseScan()
             Scanner.isScanning = true
             Scanner.isBrowsing = true
             Scanner.browseForeign = false
+            Scanner.scanHouse = Scanner:HouseNow()
         end,
 
         onGiveUp = function()
@@ -1131,6 +1168,13 @@ function Scanner:REPLICATE_ITEM_LIST_UPDATE()
         return
     end
 
+    -- The answer to a scan walked away from at another house: its rows are
+    -- that house's, never this one's.
+    if self.stoppedWaiting and self:SnapshotFromElsewhere() then
+        self:DropSnapshot()
+        return
+    end
+
     local ok, numItems = pcall(C_AuctionHouse.GetNumReplicateItems)
     local answered = ok and type(numItems) == "number" and numItems > 0
 
@@ -1171,6 +1215,7 @@ function Scanner:REPLICATE_ITEM_LIST_UPDATE()
     end
 
     self.awaitingReplicate = false
+    self.scanHouse = self.replicateHouse or self:HouseNow()
 
     -- The answer to a scan that was stopped while it waited (Cancel, or the
     -- auction house shut and opened again). The game has counted the scan
@@ -1202,6 +1247,13 @@ function Scanner:ReadWaitingSnapshot()
         return false
     end
     self.replicateUnread = nil
+
+    -- Asked for at another house: those rows are not this house's.
+    if self:SnapshotFromElsewhere() then
+        self:DropSnapshot()
+        return false
+    end
+    self.scanHouse = self:HouseNow()
 
     local sent = ns.db and ns.db.lastReplicateRequest
     if not sent or time() - sent > Scanner.REREAD_WITHIN then
@@ -2624,6 +2676,8 @@ end
 function Scanner:AUCTION_HOUSE_SHOW()
     self.isAuctionHouseOpen = true
     self.autoScanTried = false
+    -- No scan of this visit yet: the last visit's house is not this one's.
+    self.scanHouse = nil
     -- A new visit: purchases are held to what the list says from now on.
     if ns.Prices.ForgetBeforeLook then ns.Prices:ForgetBeforeLook() end
     self.settledSearchDisplay = false
@@ -2700,7 +2754,11 @@ function Scanner:AUCTION_HOUSE_CLOSED()
     -- Rows still being read are kept as far as they got (CancelScan), and
     -- read to the end on the way back in (ReadWaitingSnapshot).
     if self.isReading then self.replicateUnread = true end
-    self:CancelScan()
+    -- Kept as the house they were read at, a goblin one too.
+    self.keepingHouse = self.scanHouse
+    local ok, err = pcall(self.CancelScan, self)
+    self.keepingHouse = nil
+    if not ok then geterrorhandler()(err) end
 end
 
 function Scanner:OnEnable()

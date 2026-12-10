@@ -6358,6 +6358,17 @@ guards read `Prices:GetHomeTable()`. The price graph and the Stats tab skip
 goblin readings. Settings' clear prices clears both. Tested in
 `tools/test_neutralprices.lua`.
 
+A scan cut short by closing a goblin house (a bug pass, 2026-12-10): the
+rows a stopped scan keeps (`Scanner:CancelScan`) are written after the house
+counts as shut, so they went into your side's prices, and the first goblin
+visit starts a scan by itself (its prices are empty). Each scan now
+remembers the house it was sent at, `Scanner.scanHouse` (the quick scan's
+snapshot also `replicateHouse`), and `Scanner:AUCTION_HOUSE_CLOSED` holds it
+as `keepingHouse` while it stops the scan, which `Auctions:AtNeutralHouse`
+answers first. A snapshot asked for at another house is let go, never read
+(`Scanner:SnapshotFromElsewhere`). Nothing saved is new. Tested in
+`tools/test_goblinclosed.lua`.
+
 ## Percent of Auction Value on the auction house (2026-12-09)
 
 The owner approved the mockup (ts-ah-percent-of-value) and said build it.
