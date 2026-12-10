@@ -373,6 +373,12 @@ local CORNERS = {
 
 --- A rounded glass body on `frame`: a top-to-bottom gradient through a
 --- middle stop, and a 1 pixel bright edge. Square where the art is missing.
+---
+--- Every piece is put down by a paint function that takes how much of the
+--- body shows (1 whole, 0.15 at See-Through's Most). The game ignores
+--- SetAlpha on a shaded texture (one with SetGradient): it keeps drawing
+--- whole. So body:SetAlpha paints each piece again at that strength rather
+--- than setting its alpha, and the whole body fades, not only its rim.
 function Glass.Body(frame, opts)
     opts = opts or {}
     local round = Glass.HasArt("corner_fill") and Glass.HasArt("corner_edge10")
@@ -381,9 +387,28 @@ function Glass.Body(frame, opts)
     local layer, sub = "BACKGROUND", opts.sublevel or -7
     local alpha = opts.alpha or C.bigAlpha
     local midAlpha = opts.midAlpha or C.bigMidAlpha
-    local body = { corners = {}, edges = {}, radius = r }
+    local body = { corners = {}, edges = {}, radius = r, paints = {}, shown = 1 }
 
     local function Tex(lay, sublevel) return frame:CreateTexture(nil, lay, nil, sublevel) end
+    -- Keep how a piece is painted, and paint it whole now.
+    local function Paint(tex, paint)
+        body.paints[#body.paints + 1] = function(k) paint(tex, k) end
+        paint(tex, 1)
+        return tex
+    end
+    local function Tinted(key, full)
+        local cr, cg, cb, ca = Color(key)
+        full = full or ca
+        return function(tex, k) tex:SetVertexColor(cr, cg, cb, full * k) end
+    end
+    local function Flat(key, full)
+        local _, _, _, ca = Color(key)
+        full = full or ca
+        return function(tex, k) Fill(tex, key, full * k) end
+    end
+    local function Shade(top, bottom, topAlpha, bottomAlpha)
+        return function(tex, k) Vertical(tex, top, bottom, topAlpha * k, bottomAlpha * k) end
+    end
 
     if r > 0 then
         for i, corner in ipairs(CORNERS) do
@@ -392,19 +417,16 @@ function Glass.Body(frame, opts)
             tex:SetPoint(corner[1], frame, corner[1], 0, 0)
             tex:SetTexture(Glass.MEDIA .. "corner_fill")
             tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-            local key = i <= 2 and "bodyTop" or "bodyBottom"
-            local cr, cg, cb = Color(key)
-            tex:SetVertexColor(cr, cg, cb, alpha)
-            body.corners[i] = tex
+            body.corners[i] = Paint(tex, Tinted(i <= 2 and "bodyTop" or "bodyBottom", alpha))
         end
         local topStrip = Tex(layer, sub)
         topStrip:SetPoint("TOPLEFT", body.corners[1], "TOPRIGHT")
         topStrip:SetPoint("BOTTOMRIGHT", body.corners[2], "BOTTOMLEFT")
-        Fill(topStrip, "bodyTop", alpha)
+        Paint(topStrip, Flat("bodyTop", alpha))
         local bottomStrip = Tex(layer, sub)
         bottomStrip:SetPoint("TOPLEFT", body.corners[3], "TOPRIGHT")
         bottomStrip:SetPoint("BOTTOMRIGHT", body.corners[4], "BOTTOMLEFT")
-        Fill(bottomStrip, "bodyBottom", alpha)
+        Paint(bottomStrip, Flat("bodyBottom", alpha))
         body.topStrip, body.bottomStrip = topStrip, bottomStrip
     end
 
@@ -413,11 +435,11 @@ function Glass.Body(frame, opts)
     local upper = Tex(layer, sub)
     upper:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -r)
     upper:SetPoint("BOTTOMRIGHT", frame, "RIGHT", 0, 0)
-    Vertical(upper, "bodyTop", "bodyMid", alpha, midAlpha)
+    Paint(upper, Shade("bodyTop", "bodyMid", alpha, midAlpha))
     local lower = Tex(layer, sub)
     lower:SetPoint("TOPLEFT", frame, "LEFT", 0, 0)
     lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, r)
-    Vertical(lower, "bodyMid", "bodyBottom", midAlpha, alpha)
+    Paint(lower, Shade("bodyMid", "bodyBottom", midAlpha, alpha))
     body.upper, body.lower = upper, lower
 
     -- The edge: four lines and a ring piece at each corner.
@@ -428,8 +450,7 @@ function Glass.Body(frame, opts)
             ring:SetPoint(corner[1], frame, corner[1], 0, 0)
             ring:SetTexture(Glass.MEDIA .. "corner_edge10")
             ring:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-            ring:SetVertexColor(Color("edge"))
-            body.edges[#body.edges + 1] = ring
+            body.edges[#body.edges + 1] = Paint(ring, Tinted("edge"))
         end
     end
     local function Line(a1, x1, y1, a2, x2, y2, w, h)
@@ -438,8 +459,7 @@ function Glass.Body(frame, opts)
         line:SetPoint(a2, frame, a2, x2, y2)
         if w then line:SetWidth(w) end
         if h then line:SetHeight(h) end
-        Fill(line, "edge")
-        body.edges[#body.edges + 1] = line
+        body.edges[#body.edges + 1] = Paint(line, Flat("edge"))
         return line
     end
     Line("TOPLEFT", r, 0, "TOPRIGHT", -r, 0, nil, px)
@@ -452,16 +472,15 @@ function Glass.Body(frame, opts)
     inner:SetPoint("TOPLEFT", frame, "TOPLEFT", r, -px)
     inner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -px)
     inner:SetHeight(px)
-    Fill(inner, "edgeInner")
-    body.inner = inner
+    body.inner = Paint(inner, Flat("edgeInner"))
 
     -- The sheen: a little light at the top, fading to nothing.
     local sheen = Tex(layer, sub + 2)
     sheen:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -px)
     sheen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -px, -px)
     sheen:SetHeight(Glass.SHEEN)
-    Vertical(sheen, "sheen", "sheen", nil, 0)
-    body.sheen = sheen
+    local _, _, _, sheenAlpha = Color("sheen")
+    body.sheen = Paint(sheen, Shade("sheen", "sheen", sheenAlpha, 0))
 
     function body:Each(fn)
         for _, list in ipairs({ self.corners, self.edges }) do
@@ -475,10 +494,15 @@ function Glass.Body(frame, opts)
         self:Each(function(tex) tex:SetShown(shown) end)
         if self.shadow then self.shadow:SetShown(shown) end
     end
+    --- How much of the body shows, 0 to 1: every piece painted again at
+    --- that strength, the shadow with it.
     function body:SetAlpha(value)
-        self:Each(function(tex) tex:SetAlpha(value) end)
+        value = math.max(0, math.min(1, tonumber(value) or 1))
+        self.shown = value
+        for _, paint in ipairs(self.paints) do paint(value) end
         if self.shadow then self.shadow:SetAlpha(value) end
     end
+    function body:GetAlpha() return self.shown end
     return body
 end
 
@@ -561,8 +585,11 @@ function Glass.Shadow(frame, sigma, drop)
     function pieces:SetShown(shown)
         for _, tex in ipairs(self) do tex:SetShown(shown) end
     end
+    -- Its tint put down again at `value` of its strength (a texture's own
+    -- alpha may not multiply its tint's in game).
     function pieces:SetAlpha(value)
-        for _, tex in ipairs(self) do tex:SetAlpha(value) end
+        value = math.max(0, math.min(1, tonumber(value) or 1))
+        for _, tex in ipairs(self) do tex:SetVertexColor(r, g, b, a * value) end
     end
     return pieces
 end
@@ -786,11 +813,27 @@ local function Hidden(frame, layer)
     return texture
 end
 
+local PaintPlate
+
+--- A shaded face that a panel fades with SetAlpha (See-Through, Panel
+--- Style's bare look) is painted again at that strength instead: the game
+--- ignores SetAlpha on a shaded texture.
+local function FadeByPaint(texture)
+    if rawget(texture, "glassFades") then return end
+    texture.glassFades = true
+    texture.SetAlpha = function(self, value)
+        self.glassFade = math.max(0, math.min(1, tonumber(value) or 1))
+        local plate = rawget(self, "glassPlate")
+        if plate then PaintPlate(self, plate[1], plate[2], plate[3]) end
+    end
+    texture.GetAlpha = function(self) return rawget(self, "glassFade") or 1 end
+end
+
 --- Buttons: a glass face (white 9% to 3%), lighter under the mouse; the
 --- main button solid gold. Held, a step darker. Anything else painted "on"
 --- through the plate (a switch, a picked chip) takes a gold tint, so its
---- light words stay easy to read.
-local function PaintPlate(texture, primary, p, pressed)
+--- light words stay easy to read. A face its panel faded keeps that fade.
+PaintPlate = function(texture, primary, p, pressed)
     if not texture then return end
     p = math.max(0, math.min(1, tonumber(p) or 0))
     local tr, tg, tb, ta, br, bg, bb, ba
@@ -817,12 +860,16 @@ local function PaintPlate(texture, primary, p, pressed)
         ba = 0.03 + 0.03 * p
         if pressed then ta, ba = ta * 0.5, ba * 0.5 end
     end
+    local fade = tonumber(rawget(texture, "glassFade")) or 1
+    ta, ba = ta * fade, ba * fade
     texture:SetColorTexture(1, 1, 1, 1)
     local ok = type(texture.SetGradient) == "function"
         and pcall(texture.SetGradient, texture, "VERTICAL", MakeColor(br, bg, bb, ba), MakeColor(tr, tg, tb, ta))
     if not ok then texture:SetColorTexture((tr + br) / 2, (tg + bg) / 2, (tb + bb) / 2, (ta + ba) / 2) end
     texture.plateTop, texture.plateBottom = { tr, tg, tb }, { br, bg, bb }
     texture.plateAlpha = { ta, ba }
+    texture.glassPlate = { primary, p, pressed }
+    FadeByPaint(texture)
     return ok
 end
 
