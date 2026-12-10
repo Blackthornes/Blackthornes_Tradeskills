@@ -17,6 +17,10 @@
 --      SetGradient), so a fade must paint each piece again.
 --   7. Buttons are Bronze Plate in glass, never solid gold.
 --   8. Windows and panels on their own keep below Blackthornes UI's bar.
+--   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
+--      with a gold tint (it was see-through over the world).
+--  10. Glass.GemRoom says how far in a button beside the gems starts,
+--      clear of all three.
 
 local ns
 
@@ -401,6 +405,58 @@ do
     check("a face lit under the mouse keeps its fade", math.abs(face:Shows() - lit * 0.2) < 1e-6)
     face:SetAlpha(1)
     check("a face comes back whole", math.abs(face:Shows() - lit) < 1e-6)
+end
+
+print("")
+print("the picked hanging tab")
+do
+    local function Strip()
+        return ns.Widgets.CreateTabStrip(Window(),
+            { { key = "a", text = "A" }, { key = "b", text = "B" } }, nil, { width = 300, hanging = true })
+    end
+    Fresh("loaded")
+    local strip = Strip()
+    strip:Select("a")
+    local picked, rest = strip.tabs[1], strip.tabs[2]
+    local alpha, restAlpha = picked.background.color[4], rest.background.color[4]
+    check("the picked tab is as solid as the tab at rest", alpha >= restAlpha and alpha >= 0.9)
+    local shade = picked.lit.gradient
+    check("with a gold tint over it", picked.lit:IsShown() and shade ~= nil
+        and shade[3].r > 0.85 and shade[3].b < 0.5 and shade[3].a > 0 and shade[3].a < 0.5)
+    strip:Select("b")
+    check("the next tab picked is solid too", strip.tabs[2].background.color[4] >= 0.9)
+
+    Fresh("missing")
+    local plain = Strip()
+    plain:Select("a")
+    local hr, hg, hb, ha = ns.Theme.Unpack("header")
+    local face = plain.tabs[1].background.color
+    check("without glass the house paints it as before",
+        face[1] == hr and face[2] == hg and face[3] == hb and face[4] == ha)
+end
+
+print("")
+print("room beside the gems")
+do
+    Fresh("loaded")
+    local Glass = ns.GlassLook
+    local frame = Window()
+    check("no frame, no room", Glass.GemRoom(nil) == 0 and Glass.GemRoom(frame) == 0)
+    ns.Titanforged:Dress(frame, { title = "Window", close = function() end })
+    local one = Glass.GEM_X + Glass.GEM / 2
+    check("clear of the close gem", math.abs(Glass.GemRoom(frame) - (one + Glass.BESIDE_GAP)) < 1e-6)
+    frame.blackthornesSwap = Region(frame)
+    check("clear of the swap gem with no fold gem",
+        Glass.GemRoom(frame) >= one + Glass.GEM_GAP + Glass.GEM + 4)
+    frame.blackthornesFold = { button = Region(frame) }
+    local three = one + 2 * (Glass.GEM_GAP + Glass.GEM)
+    check("clear of all three gems", Glass.GemRoom(frame) >= three + 4)
+    check("in line with them", Glass.GEM_Y == Glass.NAME_Y - 5)
+
+    Fresh("missing")
+    local plain = Window()
+    ns.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    check("without glass the gems sit on the rim: no room", ns.GlassLook.GemRoom(plain) == 0)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

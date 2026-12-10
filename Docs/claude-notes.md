@@ -6405,7 +6405,7 @@ loadable (it loads after the five), this addon draws in its smoked glass
 look. Without it, nothing changes. The owner asked for this to be easy to
 undo: it lives on its own branch and PR, not on main, until he says.
 
-- `UI/GlassLook.lua` (FILE_VERSION 1, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 2, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6445,6 +6445,23 @@ undo: it lives on its own branch and PR, not on main, until he says.
   frame's clamp insets, now and on each show, keeping the house's own
   insets (it wraps the frame's `SetClampRectInsets`). Only frames clamped
   to the screen are held; anchors and saved spots are untouched.
+- The gems sit inside the window's top right corner (close at `GEM_X` in,
+  middle at `GEM_Y` down; fold and swap left of it), where the house frame
+  has them on its rim (2026-12-10: they sat over Butler's Bags button and
+  Equipment's Settings tab). A window with a button or tab up there asks
+  `Glass.GemRoom(frame)`: how far in from the right edge a button beside
+  the gems starts, clear of all three plus `BESIDE_GAP`; 0 with the look
+  off. Butler's Bags (`UI:PlaceBagsButton`) moves up beside the gems, in
+  line with them, as mockup 11's Scan button sits; inside the one window
+  the gems are put away, so `ButlerTabs` Bare calls `window:OnBare(bare)`
+  and Bags goes back to the header row. Equipment's tab bar (`Gear:Lay`)
+  stops its tabs `GemRoom` short of the right edge.
+- A hanging tab strip's picked tab (2026-12-10: Your Bags looked
+  see-through): the house paints it `header`, a faint tint meant to lie on
+  a window, but a hanging tab is out over the world. `Glass.PaintTabs`
+  runs after each `Select` and gives it the `window` glass the tabs at rest
+  have, with a gold tint brighter at the top. Tabs inside a window keep the
+  house paint.
 - Corner, shadow and gem pictures are read from Blackthornes UI's own
   `Media` folder by path (`corner_fill`, `corner_edge10`, `shadow_corner`,
   `disc`, `ring`, `cross`). Without them the frame falls back to square
@@ -6454,4 +6471,6 @@ undo: it lives on its own branch and PR, not on main, until he says.
   Blackthornes UI nothing changes; loaded or loadable turns glass on; off,
   not loadable or missing leaves it off; the Blizzard style wins; the
   choice is read once; buttons are Bronze Plate; frames on their own keep
-  below the bar.
+  below the bar; the picked hanging tab is solid; `GemRoom` clears all
+  three gems. Butler's `tools/test_glassbags.lua` and Equipment's
+  `tools/test_glasssettings.lua` check their windows.
