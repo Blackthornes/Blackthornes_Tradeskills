@@ -337,6 +337,11 @@ local DEFAULTS = {
         -- UI/ItemTooltip.lua.
         tooltipSalesShift = false,
 
+        -- Demand and the sales lines under it on an item's tooltip. False
+        -- (Sales Details: Off, a Discord ask, 2026-12-10) leaves them all
+        -- off. Never rename it.
+        tooltipSalesDetails = true,
+
         -- The price trend (asked 2026-10-14): market value now against its
         -- average over the last 7 or 14 days, as the Prices tab's TREND
         -- column and a line on the item tooltip. Never rename either.

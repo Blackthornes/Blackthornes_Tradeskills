@@ -155,6 +155,22 @@ ItemTooltip:AddDemandLines(lines, 1)
 check("held: all of them", #lines, 5)
 settings.tooltipSalesShift = nil
 
+-- Sales Details: Off (a Discord ask, 2026-12-10): no Demand, no sales lines,
+-- held or not, and nothing held back for Shift.
+settings.tooltipSalesDetails = false
+lines = {}
+ItemTooltip:AddDemandLines(lines, 1)
+check("Off while Shift is held: nothing", #lines, 0)
+shift = false
+lines = {}
+ItemTooltip:AddDemandLines(lines, 1)
+check("Off: nothing", #lines, 0)
+check("Off holds nothing back", lines.held, nil)
+settings.tooltipSalesDetails = nil
+lines = {}
+ItemTooltip:AddDemandLines(lines, 1)
+check("unset is on, as before", #lines, 5)
+
 -- "TSM Sold a Day:" (2026-11-16): TSM's count when ticked and TSM has one.
 GetTime = function() return 0 end
 local tsmSold = { [1] = 12.6 }
