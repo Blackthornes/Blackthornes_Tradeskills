@@ -13,8 +13,10 @@
 --     bright edge, a faint sheen at the top, a soft shadow, the window's name
 --     in gold words inside its top left corner and small round gems;
 --   * paints buttons (Theme.PaintPlate) as glass, the main one solid gold
---     with dark words, and puts out the house glows, bevels and headers'
---     gold light.
+--     with dark words where its words can turn dark (else a gold tint), and
+--     puts out the house glows, bevels and headers' gold light;
+--   * gives a window or panel on its own a glass body, and turns the house
+--     gems (panel gems, close gems, fold and swap gems) into glass gems.
 --
 -- The values are Blackthornes UI's own (its UI/Theme.lua, from the mockups'
 -- src/glass.py). The corner and shadow art is Blackthornes UI's too, read
@@ -23,8 +25,8 @@
 --
 -- It is read once, the first time it is asked after the saved settings are
 -- in, as the Blizzard window style is: the player's pick of that style wins
--- over glass. The same file is in all five addons (only the first line
--- differs); a fix to it belongs in all five.
+-- over glass. The same file is in all five addons; a fix to it belongs in
+-- all five.
 
 local ADDON, ns = ...
 
@@ -638,6 +640,11 @@ function Glass.RestyleGem(button, beside, kind)
         end
     end
     Glass.Gem(button, kind or "fold")
+    -- The house code lights its own gem art under the mouse; light the glass.
+    if type(button.HookScript) == "function" then
+        pcall(button.HookScript, button, "OnEnter", function(self) self.PaintGlass(1) end)
+        pcall(button.HookScript, button, "OnLeave", function(self) self.PaintGlass(0) end)
+    end
     if beside then
         button:ClearAllPoints()
         local width = Glass.GEM
@@ -927,6 +934,10 @@ if ns.Titanforged then
     end)
     -- The light round the portrait and the glint along the rim belong to
     -- the house frame.
+    -- The close gem other pieces wear on their own (the arrows, the trip card).
+    Wrap(ns.Titanforged, "CloseGem", function(house, ...)
+        return Glass.RestyleGem(house(...), nil, "close")
+    end)
     Wrap(ns.Titanforged, "Opened", function() end)
     Wrap(ns.Titanforged, "StartGlint", function() end)
 end
