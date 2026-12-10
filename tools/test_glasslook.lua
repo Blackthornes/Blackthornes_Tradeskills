@@ -17,6 +17,8 @@
 --      SetGradient), so a fade must paint each piece again.
 --   7. Buttons are Bronze Plate in glass, never solid gold.
 --   8. Windows and panels on their own keep below Blackthornes UI's bar.
+--      The insets a window reads back are the house's own, so reading
+--      them and setting them back never takes the bar twice.
 --   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
 --      with a gold tint (it was see-through over the world).
 --  10. Glass.GemRoom says how far in a button beside the gems starts,
@@ -363,6 +365,54 @@ do
     local inside = Clamped(Region(frame))
     Theme.Fill(inside, "panel")
     check("a piece inside a window is left alone", rawget(inside, "clamp") == nil)
+    _G.BlackthornesUIBar = nil
+    UIParent.GetTop = getTop
+end
+
+print("")
+print("the insets a window reads back are the house's own")
+-- Butler reads the one window's insets, sets them with its tabs' reach and
+-- puts them back as it leaves. Each read gave the bar's room as if the
+-- house had asked for it, so every visit to Butler pushed the window's
+-- highest spot one bar further down the screen (2026-12-10).
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    local getTop = UIParent.GetTop
+    UIParent.GetTop = function() return 768 end
+    local bar = Region()
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    local drop = 31 + Glass.BAR_GAP
+
+    local function Clamped(frame)
+        frame.SetClampRectInsets = function(self, l, r, t, b) self.clamp = { l, r, t, b } end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        return frame
+    end
+    local frame = Clamped(Window())
+    Theme.Fill(frame, "window")
+    frame:SetClampRectInsets(0, 0, 0, 0)
+    local _, _, top = frame:GetClampRectInsets()
+    check("the insets read back are the house's own", top == 0)
+    for _ = 1, 7 do
+        local l, r, t, b = frame:GetClampRectInsets()
+        frame:SetClampRectInsets(l, r, t, -32)
+        frame:SetClampRectInsets(l, r, t, b)
+    end
+    check("read and set back 7 times, the window still goes up to the bar", frame.clamp[3] == drop)
+    check("and its bottom inset is back", frame.clamp[4] == 0)
+
+    -- Two of the five keep the same window: the bar counts once.
+    Fresh("loaded")
+    UIParent.GetTop = function() return 768 end
+    ns.GlassLook.KeepBelowBar(frame)
+    frame:SetClampRectInsets(0, 0, 0, 0)
+    frame:GetScript("OnShow")(frame)
+    check("kept by two addons, the bar counts once", frame.clamp[3] == drop)
     _G.BlackthornesUIBar = nil
     UIParent.GetTop = getTop
 end

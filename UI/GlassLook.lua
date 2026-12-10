@@ -43,7 +43,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 4
+Glass.FILE_VERSION = 5
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -933,28 +933,37 @@ function Glass.BarDrop(frame)
     return drop + Glass.BAR_GAP
 end
 
--- Frames kept below the bar: the clamp insets the house asked for.
-local belowBar = setmetatable({}, { __mode = "k" })
-
 --- Keep `frame` below the bar: its clamp to the screen's top edge counts the
 --- bar too, now and each time it shows. The house's own clamp insets (a
 --- window's rim) still count, set before or after. Only a frame clamped to
 --- the screen is held; nothing else about it changes.
+---
+--- The frame's GetClampRectInsets answers the house's own insets, the ones
+--- SetClampRectInsets takes. It answered the game's, the bar's room
+--- included, so code that read them and set them back added the bar again:
+--- Butler does that each time it comes into the one window and leaves, and
+--- after a few visits the window would not go above a third of the way
+--- down the screen (the owner, 2026-12-10). What the house asked for is
+--- kept on the frame itself, so the five copies of this file share it and
+--- a frame two of them keep counts the bar once.
 function Glass.KeepBelowBar(frame)
     if type(frame) ~= "table" or type(frame.SetClampRectInsets) ~= "function" then return end
-    local state = belowBar[frame]
-    if not state then
+    local state = rawget(frame, "glassBelowBar")
+    if type(state) ~= "table" then
         local ok, l, r, t, b = pcall(frame.GetClampRectInsets, frame)
         state = {
             set = frame.SetClampRectInsets,
             l = ok and tonumber(l) or 0, r = ok and tonumber(r) or 0,
             t = ok and tonumber(t) or 0, b = ok and tonumber(b) or 0,
         }
-        belowBar[frame] = state
+        frame.glassBelowBar = state
         frame.SetClampRectInsets = function(self, left, right, top, bottom)
             state.l, state.r = tonumber(left) or 0, tonumber(right) or 0
             state.t, state.b = tonumber(top) or 0, tonumber(bottom) or 0
             return state.set(self, state.l, state.r, state.t + Glass.BarDrop(self), state.b)
+        end
+        frame.GetClampRectInsets = function()
+            return state.l, state.r, state.t, state.b
         end
         if type(frame.HookScript) == "function" then
             pcall(frame.HookScript, frame, "OnShow", function(self) Glass.KeepBelowBar(self) end)

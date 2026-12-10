@@ -440,3 +440,13 @@ Check: In the glass look `header`, rows and hovers are faint tints made to
   needs a solid key such as `window` under any tint.
 Why: The picked hanging tab was painted `header`, and the world showed
   through Butler's Your Bags tab (2026-12-10).
+
+## A wrapper over a game call
+Lines: \.SetClampRectInsets = |\.Set[A-Z][A-Za-z]+ = function
+Check: Code that wraps a frame's Set call so it changes what the game gets
+  also wraps the matching Get, so the Get answers what the Set was given.
+  Read, changed and set back, the value must stay the same.
+Why: The glass look added the bar's room to every clamp inset set, but
+  the game's GetClampRectInsets answered with the bar in it. Butler reads
+  the insets and sets them back, so each visit to Butler moved the one
+  window's highest spot one bar further down (2026-12-10).

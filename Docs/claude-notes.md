@@ -6419,7 +6419,7 @@ undo: it lives on its own branch and PR, not on main, until he says.
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
   (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
   whose left half is the house gold. A no-op in an addon without one.
-- `UI/GlassLook.lua` (FILE_VERSION 4, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 5, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6459,6 +6459,15 @@ undo: it lives on its own branch and PR, not on main, until he says.
   frame's clamp insets, now and on each show, keeping the house's own
   insets (it wraps the frame's `SetClampRectInsets`). Only frames clamped
   to the screen are held; anchors and saved spots are untouched.
+  The frame's `GetClampRectInsets` answers the house's own insets, the
+  ones `SetClampRectInsets` takes, and what the house asked for is kept on
+  the frame (`frame.glassBelowBar`), shared by the five copies, so a frame
+  two of them keep counts the bar once (FILE_VERSION 5, 2026-12-10).
+  Before, it answered the game's insets with the bar in them, and Butler's
+  tabs (`ButlerTabs:HoldTabsOnScreen` reads the one window's insets,
+  `LetTabsGo` sets them back) added the bar once more on every visit:
+  after seven the one window stopped a third of the way down the screen.
+  Tested in `tools/test_glasslook.lua` (section 8b).
 - The gems sit inside the window's top right corner (close at `GEM_X` in,
   middle at `GEM_Y` down; fold and swap left of it), where the house frame
   has them on its rim (2026-12-10: they sat over Butler's Bags button and
