@@ -402,6 +402,15 @@ local all = Control("tooltips", "All Lines:")
 all.choose(ns.TooltipShift.OFF)
 check("All Lines Off turns every line off", ns.Config:Get("tooltipTrend") == false
     and ns.Config:Get("showValueOnItemTooltips") == false)
+local salesRow = Control("tooltips", "Sales Details:")
+salesRow.choose(ns.TooltipShift.OFF)
+check("Sales Details Off writes tooltipSalesDetails", ns.Config:Get("tooltipSalesDetails") == false)
+salesRow.choose(ns.TooltipShift.SHIFT)
+check("Sales Details Shift turns it back on, on Shift", ns.Config:Get("tooltipSalesDetails") ~= false
+    and ns.TooltipShift.Read("sales") == true)
+salesRow.choose(ns.TooltipShift.ALWAYS)
+check("Sales Details Always", ns.Config:Get("tooltipSalesDetails") ~= false
+    and not ns.TooltipShift.Read("sales"))
 all.choose(ns.TooltipShift.ALWAYS)
 check("All Lines Always turns them on", ns.Config:Get("tooltipTrend") ~= false
     and ns.Config:Get("showRecipeValueOnTooltips") ~= false)

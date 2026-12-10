@@ -238,10 +238,10 @@ end
 --------------------------------------------------------------------------------
 
 -- The tooltip lines, in order: the Shift key, the line's own setting (nil
--- for the sales lines, which have no Off), and what else a change does.
+-- for a line with no Off), and what else a change does.
 local ONE_TOOLTIP_LINES = {
     { "value", "showValueOnItemTooltips", L["Value:"] },
-    { "sales", nil, L["Sales Details:"], L["The sales lines under Demand."] },
+    { "sales", "tooltipSalesDetails", L["Sales Details:"], L["The sales lines under Demand."] },
     { "trend", "tooltipTrend", L["Price Trend:"], L["How much the price moved from its 7 or 14 day average."] },
     { "recipe", "showRecipeValueOnTooltips", L["Recipe Value:"],
         L["On a recipe, shows its cost, what it sells for, and how many crafts pay it back."] },
