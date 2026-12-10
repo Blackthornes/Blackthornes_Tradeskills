@@ -6353,3 +6353,49 @@ addon's own frame on the row (clicks pass through to the row), kept in a
 weak table. Tested in `tools/test_percentofvalue.lua`; the row shapes are
 retail's and were not yet seen on Forever (see docs/FOREVER_API_FINDINGS.md
 and the probe's "percent of value" line).
+
+## The glass look with Blackthornes UI (2026-12-10)
+
+Blackthornes UI is the sixth addon (its own repo): a glass bar along the
+top of the screen and its own auction house. When it is loaded, or on and
+loadable (it loads after the five), this addon draws in its smoked glass
+look. Without it, nothing changes. The owner asked for this to be easy to
+undo: it lives on its own branch and PR, not on main, until he says.
+
+- `UI/GlassLook.lua` (FILE_VERSION 1, the same in all five) loads right
+  after `UI/HouseKit.lua`. `Glass.On()` decides once
+  per session, the first time it is asked after the saved data loads. The
+  player's pick of the Blizzard window style wins over glass.
+- It works like `UI/BlizzardLook.lua`: it changes `Theme.colors` in place
+  to the glass values (each with its own alpha, which `Theme.Unpack`
+  multiplies into the caller's) and wraps the house pieces (`Titanforged`
+  `Dress`, `Reach`, `Opened`, `StartGlint`; `Theme` `PaintPlate`,
+  `PlateLabel`, `PlateSheen`, `SetHalo`, `HeaderGlow`, `Bevel`,
+  `HouseHeader`, `Recess`, `Fill`; `Widgets` `CreateButton` and
+  `CreateTabStrip`; later `SharedWindow.AddSwap` and `FoldWindow.Add`).
+  Each wrapper asks `Glass.On()` as it runs, so with the look off the house
+  function runs as before.
+- A window or panel on its own on the screen (parented to UIParent) gets
+  its glass body when its flat `window` fill is made. The fill stays in the
+  house code but paints nothing; its alpha and shown state go to the body
+  (`Glass.Follow`), so Kills & Loot's See-Through still fades it. Its square
+  `Theme.Border` lines go out. Panel gems (`Widgets.CreatePanelGems`) and
+  Farmer's lock gem turn into glass gems.
+- See-through palette keys (rows, hovers, borders, button faces) are mixed
+  toward the glass body's middle with a raised alpha (`Tint`), so house code
+  that paints a key's red, green and blue solid gets a dark grey, never
+  solid white.
+- Only a real main button (`CreateButton` with `primary`, which marks its
+  face `glassMain`) is solid gold. Anything else painted "on" through
+  `PaintPlate` (a switch, a picked chip) takes a gold tint so its light
+  words stay easy to read. Picked pick bar segments call
+  `Glass.PaintPicked`.
+- Corner, shadow and gem pictures are read from Blackthornes UI's own
+  `Media` folder by path (`corner_fill`, `corner_edge10`, `shadow_corner`,
+  `disc`, `ring`, `cross`). Without them the frame falls back to square
+  corners and no shadow.
+- No new player words. No saved keys.
+- Tested in `tools/test_glasslook.lua` (the same in all five): without
+  Blackthornes UI nothing changes; loaded or loadable turns glass on; off,
+  not loadable or missing leaves it off; the Blizzard style wins; the
+  choice is read once.
