@@ -43,7 +43,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 2
+Glass.FILE_VERSION = 3
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 

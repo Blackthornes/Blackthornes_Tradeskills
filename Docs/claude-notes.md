@@ -6405,7 +6405,7 @@ loadable (it loads after the five), this addon draws in its smoked glass
 look. Without it, nothing changes. The owner asked for this to be easy to
 undo: it lives on its own branch and PR, not on main, until he says.
 
-- `UI/GlassLook.lua` (FILE_VERSION 2, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 3, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
