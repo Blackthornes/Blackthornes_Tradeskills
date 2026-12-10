@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.72.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With "At The Auction House:" set to Stay Closed, Tradeskills stays closed at the auction house, even when "Open By Itself At:" has Vendors on.
+- **Fix.** With "At The Mailbox:" set to Stay Closed, the mail list no longer shows beside the one window when another addon opens it at the mailbox.
+
 ## 1.72.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

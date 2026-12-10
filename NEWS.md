@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.72.2
+
+Fixes and changes:
+- Stay Closed keeps Tradeskills closed at the auction house.
+- Stay Closed keeps the mail list away at the mailbox.
+
 ## 1.72.1
 
 Fixes and changes:
