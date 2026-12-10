@@ -1873,6 +1873,17 @@ Change Goal), the same window with "Your goal now: 500g". No new setting
 or saved key. Tested in `tools/test_goldgoalnewgoal.lua` and
 `tools/test_goalreachedwindow.lua`.
 
+The goal with no realm to be told (a player's report, 2026-12-10). With
+Forever's blank realm name, a character on a server none of the account's
+others are on gets "UnknownRealm-<side>" from `Config:GetRealmKey()`, and
+`GoldGoal:Record` refused it, so Gold Goal: on All Characters saved nothing
+and the bar stayed on "No goal yet". `GoldGoal:RealmGoalKey` now keeps
+Config's key while it reads whole, else builds it from the realm and side
+the character's record names (so a side read blank for a moment is not
+filed under "Neutral"). With no realm at all the total counts only the one
+playing, so the goal goes in `goldGoalCharacters[guid]`. No new saved key.
+Tested in `tools/test_goldgoalrealm.lua`.
+
 The Sales tab's gold chart under This Character (a player's report,
 2026-11-09): its bars and key now follow the pick too. `GoldLog:Record`
 also adds each change under the playing character's GUID in
