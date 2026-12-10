@@ -2947,9 +2947,11 @@ function UI:OnEnable()
     ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function() UI:SellListSoon() end)
     ns.RegisterEvent(self, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() UI:SellListSoon() end)
 
-    -- Settings: Open with the auction house and vendors.
+    -- "At The Auction House:" alone says what opens there (UI.WindowAt).
+    -- "Open By Itself At:" Vendors is for vendors only: it used to open the
+    -- window here too, past Stay Closed (a player's report, 2026-12-10;
+    -- tools/test_stayclosed.lua).
     ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function()
-        UI:OpenWithShop("auction")
         pcall(UI.ArrivedAt, UI, "auction")
     end)
     -- "At The Mailbox:" Full Window or Round Button (UI.WindowAt). A moment
