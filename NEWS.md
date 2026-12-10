@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.72.0
+
+- Profit can count your crafts at the week's average price. It starts off.
+- Sales Details on item tooltips can be turned off.
+
+Fixes and changes:
+- Gold Goal shows on the Gold Tracker when you count gold on all characters.
+- Profit counts Master Chef's extra cooking yield.
+- Farmer goals set from the Gather tab stay while the craft is still queued.
+
 ## 1.71.0
 
 - The auction house lists can show each price as a percent of what the item is worth. Green means a good deal, red means it costs more than usual. It starts off.
