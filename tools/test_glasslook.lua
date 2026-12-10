@@ -12,8 +12,11 @@
 --   3. Blackthornes UI turned off, not loadable or missing: no glass.
 --   4. The player's pick of the Blizzard window style wins over glass.
 --   5. The choice is read once.
---   6. Buttons are Bronze Plate in glass, never solid gold.
---   7. Windows and panels on their own keep below Blackthornes UI's bar.
+--   6. See-Through fades the whole glass body and button faces, not only
+--      the rim. The game ignores SetAlpha on a shaded texture (one with
+--      SetGradient), so a fade must paint each piece again.
+--   7. Buttons are Bronze Plate in glass, never solid gold.
+--   8. Windows and panels on their own keep below Blackthornes UI's bar.
 
 local ns
 
@@ -338,6 +341,66 @@ do
     _G.C_AddOns.IsAddOnLoaded = function(name) return name == "Blackthornes_UI" end
     check("still house after it loads", ns.GlassLook.On() == false)
     check("palette untouched", ns.Theme.colors.window[4] == nil)
+end
+
+print("")
+print("see-through fades the whole body, as the game draws it")
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    -- A texture that draws as the game does: its own alpha counts only
+    -- while it has no gradient.
+    local function GameTexture(parent)
+        local tex = Region(parent)
+        tex.SetColorTexture = function(self, _, _, _, a) self.shade, self.paint = nil, a or 1 end
+        tex.SetTexture = function(self, path) self.texture, self.shade, self.paint = path, nil, 1 end
+        tex.SetGradient = function(self, _, low, high) self.shade = math.max(low.a or 1, high.a or 1) end
+        tex.SetVertexColor = function(self, _, _, _, a) self.tint = a or 1 end
+        tex.Shows = function(self)
+            local own = self.shade and 1 or (self.alpha or 1)
+            return own * (self.shade or self.paint or 1) * (self.tint or 1)
+        end
+        return tex
+    end
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local made = {}
+    local frame = Window()
+    frame.CreateTexture = function(self)
+        local tex = GameTexture(self)
+        made[#made + 1] = tex
+        return tex
+    end
+    local back = Theme.Fill(frame, "window", 0.88)
+    Glass.HasArt = hasArt
+    local body = rawget(frame, "glassBody")
+    check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
+    local base = {}
+    for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local function Worst(want)
+        local worst = 0
+        for i, tex in ipairs(made) do worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        return worst
+    end
+    back:SetAlpha(0.15)
+    check("at Most every piece fades, the shaded middle too", Worst(0.15) < 1e-6)
+    check("the middle still shows a little", body.upper:Shows() > 0)
+    check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
+    back:SetAlpha(1)
+    check("solid again, whole", Worst(1) < 1e-6)
+
+    local face = GameTexture()
+    Theme.PaintPlate(face, false, 0, false)
+    local plain = face:Shows()
+    Theme.PaintPlate(face, false, 1, false)
+    local lit = face:Shows()
+    Theme.PaintPlate(face, false, 0, false)
+    face:SetAlpha(0.2)
+    check("a button face fades", math.abs(face:Shows() - plain * 0.2) < 1e-6)
+    Theme.PaintPlate(face, false, 1, false)
+    check("a face lit under the mouse keeps its fade", math.abs(face:Shows() - lit * 0.2) < 1e-6)
+    face:SetAlpha(1)
+    check("a face comes back whole", math.abs(face:Shows() - lit) < 1e-6)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
