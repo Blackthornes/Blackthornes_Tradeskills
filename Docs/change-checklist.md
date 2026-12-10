@@ -400,3 +400,14 @@ Why: Picking a longer list under Your Lists grew the page but not the
 ## One price and many of it (Tradeskills)
 Check: When Prices:GetValue changes whose price wins, the cost of many (Prices:GetCostFor) and the age shown beside it follow the same pick. Test a craft that needs two or more of the material.
 Why: With TSM's or a guildmate's newer price in use, one cost that price and two or more went up your own older book (2026-12-06).
+
+## A price written after the auction house shuts
+Files: ^Data/(Scanner|Auctions)\.lua$
+Lines: AtNeutralHouse|GetPriceTable|GetPriceKey|isAuctionHouseOpen|CancelScan|ReadWaitingSnapshot
+Check: A scan stopped by closing the house keeps its rows after
+  `isAuctionHouseOpen` is false. They go to the house the scan was sent at
+  (`Scanner.scanHouse`, held as `keepingHouse` while the house shuts), and
+  a quick scan's snapshot asked for at another house is never read
+  (`Scanner:SnapshotFromElsewhere`). `tools/test_goblinclosed.lua` must pass.
+Why: A goblin house's scan cut short by closing was written into your
+  side's prices (a bug pass, 2026-12-10).
