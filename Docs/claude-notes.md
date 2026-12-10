@@ -458,6 +458,18 @@ up" and "legacy favor". No new player words. Tested in
 `tools/test_legacy.lua`, `tools/test_roadto300.lua` and
 `tools/test_merchantsfavor.lua`.
 
+Master Chef left out (a player's report, 2026-12-10): Profit: Vendor read
+a 5 rank cook as none. `Legacy:Node` now takes the most of
+`ranksPurchased`, `currentRank` and `activeRank` (0 is a number, so the
+first one read hid the others), and `Legacy:Rank` reads a 0 again after
+`RECHECK_NONE` (30 s), since ranks can arrive after the config with no
+trait event. Ranks found are kept until a trait event. A new cooking yield
+(`CheckYield`, also at search end and on `Changed`) drops the cost index
+and redraws the tab over frames; a late Bartering rank runs
+`CheckDiscount`. The probe's "legacy cooking" line shows the three raw
+fields. The real cause is not proven in game. Tested in
+`tools/test_masterchef.lua` (whole addon).
+
 ## Rested cap with Well Rested
 
 A Discord report, the owner said build it (2026-11-30, mockup
