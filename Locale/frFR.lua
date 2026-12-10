@@ -4477,3 +4477,6 @@ L["None. Click the x on a find in Snipe."] = "Aucun. Clique sur le x d'une trouv
 
 -- Percent of Auction Value on the auction house (2026-12-09).
 L["Show Percent of Value:"] = "Afficher le pourcentage de la valeur :"
+L["Profit at Average Price:"] = "Profit au prix moyen :"
+L["Uses the week's average price, not today's cheapest listing."] = "Utilise le prix moyen de la semaine, pas l'offre la moins chère du jour."
+L["Average price this week"] = "Prix moyen de la semaine"
