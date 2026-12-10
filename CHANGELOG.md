@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.72.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **New.** Profit at Average Price, in Settings > Pricing, counts a craft's sale on the Profit tab at the week's average price. It starts off.
+- **New.** Sales Details on the Tooltips page can be set to Off. Off hides Demand and the sales lines under it on item tooltips.
+- **Fix.** With Count Gold On: All Characters, a goal set in Gold Goal shows on the Gold Tracker.
+- **Fix.** Profit counts Master Chef's extra cooking yield.
+- **Fix.** A Farmer goal set from the Gather tab stays while its craft is still queued.
+
 ## 1.71.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating, since a file was added.
