@@ -103,8 +103,9 @@ end
 
 -- Off, Shift or Always for each line (asked 2026-10-18, UI/TooltipShift.lua).
 -- Tradeskills keeps settings in Config, so each line's Shift choice is a
--- setting of its own (never rename them). The sales lines have no Off: their
--- Shift choice is the tick box they always had, `tooltipSalesShift`.
+-- setting of its own (never rename them). The sales lines' Shift choice is
+-- the tick box they always had, `tooltipSalesShift`; their Off is
+-- `tooltipSalesDetails` (2026-12-10).
 ItemTooltip.SHIFT_SETTINGS = {
     value   = "tooltipValueShift",
     sales   = "tooltipSalesShift",
@@ -1106,6 +1107,12 @@ local BAR_NONE  = { 122, 128, 137 }
 -- The sales lines sit under Demand, a step in.
 local INDENT = "   "
 
+--- Whether Demand and its sales lines are on at all (Sales Details: Off
+--- turns them off, 2026-12-10).
+function ItemTooltip:SalesDetailsOn()
+    return not (ns.Config and ns.Config:Get("tooltipSalesDetails") == false)
+end
+
 --- Whether the sales lines go on the tooltip now.
 function ItemTooltip:ShowsSalesDetails()
     return ItemTooltip.Shows("sales")
@@ -1166,6 +1173,7 @@ end
 
 --- Demand, then (when shown) the four sales lines under it.
 function ItemTooltip:AddDemandLines(lines, itemID)
+    if not self:SalesDetailsOn() then return end
     local details = self:ShowsSalesDetails()
 
     local demand = self:DemandLine(itemID, details)
