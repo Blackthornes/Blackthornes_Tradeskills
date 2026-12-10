@@ -2,7 +2,8 @@
 -- tooltip line.
 --
 --   1. Each record keeps one market value a day, the last scan's, for
---      fourteen days; an old save with no trend reads as none.
+--      thirty days (fourteen until 2026-12-10); an old save with no trend
+--      reads as none.
 --   2. The trend is the market value now against its average over the last
 --      7 or 14 days, and says nothing until three days were scanned.
 --   3. It reads "+24%" in green, "-12%" in red, "0%" plain.
@@ -46,23 +47,24 @@ local record = {}
 table_[1] = record
 local today = math.floor(NOW / DAY)
 
--- Twenty days at 100, so the oldest drop off.
-for day = 19, 1, -1 do
+-- Thirty-four days at 100, so the oldest drop off.
+for day = 34, 1, -1 do
   record.market = 100
   Prices.NoteTrend(record, NOW - day * DAY)
 end
-check("fourteen days kept", #record.trend, 28)
-check("the oldest kept is thirteen days back", record.trend[1], today - 14)
+check("thirty days kept", #record.trend, 60)
+check("the oldest kept is thirty days back", record.trend[1], today - 30)
 
 record.market = 90
 Prices.NoteTrend(record, NOW - 2 * HOUR)
 record.market = 124
 Prices.NoteTrend(record, NOW - HOUR)
-check("two scans today keep one day", #record.trend, 28)
-check("the later scan stands for the day", record.trend[28], 124)
+check("two scans today keep one day", #record.trend, 60)
+check("a 31st day drops the oldest", record.trend[1], today - 29)
+check("the later scan stands for the day", record.trend[60], 124)
 
-Prices.NoteTrend(record, NOW - 30 * DAY)
-check("an older scan is not written out of order", #record.trend, 28)
+Prices.NoteTrend(record, NOW - 40 * DAY)
+check("an older scan is not written out of order", #record.trend, 60)
 
 --------------------------------------------------------------------------------
 print("\nthe trend")
