@@ -342,9 +342,13 @@ end
 function QueueMailPanel:Draw()
     if self.dismissed or not self.MailboxOpen() then return end
     -- "At The Mailbox:" Stay Closed (UI.WindowAt in UI/Main.lua): nothing
-    -- beside the mailbox. With the one window docked there by hand, the
-    -- list still fills its Mail tab.
-    if not self.inOne and not DockedHere() and QueueMailPanel.StaysClosed() then
+    -- beside the mailbox. With the one window docked there on Tradeskills,
+    -- the list still fills its Mail tab. Docked there on another addon
+    -- (Butler opens it at the mailbox), the list stays shut: it used to
+    -- show beside it (a player's report, 2026-12-10).
+    local tabs = ns.TSTabs
+    local tsDocked = DockedHere() and tabs and tabs.area
+    if not self.inOne and not tsDocked and QueueMailPanel.StaysClosed() then
         if self.frame then self.frame:Hide() end
         return
     end

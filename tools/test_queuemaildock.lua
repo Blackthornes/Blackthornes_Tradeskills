@@ -81,9 +81,21 @@ Panel.inOne = true
 Panel:Draw()
 assert(asked == 1, "in the one window it still draws")
 Panel.inOne = false
+-- The one window docked at the mailbox on another addon (Butler opens it
+-- there; a player's report, 2026-12-10): Tradeskills' list stayed beside
+-- it, past Stay Closed. Only with Tradeskills in the one window does it draw.
+local dockedOne = {}
+ns.SharedWindow = { Place = function() return "mail" end, DockedFrame = function() return dockedOne end }
+ns.TSTabs = { area = nil }
+Panel:Draw()
+assert(asked == 1, "Stay Closed: no list beside the one window on another addon")
+ns.TSTabs.area = {}
+Panel:Draw()
+assert(asked == 2, "Tradeskills in the one window there: the list fills its Mail tab")
+ns.SharedWindow, ns.TSTabs = nil, nil
 choice = "slim"
 Panel:Draw()
-assert(asked == 2, "Slim Panel: it draws as before")
+assert(asked == 3, "Slim Panel: it draws as before")
 ns.UI = nil
 
 _G.MailFrame, _G.OpenMailFrame = oldMail, oldOpen
