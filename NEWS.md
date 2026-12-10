@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.72.1
+
+Fixes and changes:
+- Closing a goblin auction house during a scan no longer mixes goblin prices into your side's prices.
+- Trips keep the right spot for where your Hearthstone lands.
+
 ## 1.72.0
 
 - Profit can count your crafts at the week's average price. It starts off.
