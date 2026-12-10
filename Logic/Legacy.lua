@@ -584,14 +584,16 @@ function Legacy:CheckDiscount()
 end
 
 --- Cooking yields moved: costs are worked out again and the tab showing
---- them redrawn, a frame later so a list being ranked is not cut short.
+--- them redrawn over frames (nobody clicked), a frame later so a list
+--- being ranked is not cut short.
 function Legacy:YieldMoved()
     if self.yieldRedraw then return end
     self.yieldRedraw = true
     local function Redraw()
         self.yieldRedraw = nil
         if ns.Cost and ns.Cost.InvalidateIndex then pcall(ns.Cost.InvalidateIndex, ns.Cost) end
-        if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
+        local redraw = ns.UI and (ns.UI.RefreshActiveTabOverFrames or ns.UI.RefreshActiveTab)
+        if redraw then pcall(redraw, ns.UI) end
     end
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(0, Redraw)

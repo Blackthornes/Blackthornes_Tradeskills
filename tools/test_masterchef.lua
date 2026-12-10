@@ -93,7 +93,7 @@ do
     check("before the ranks are in: as before", VendorAnalysis(game).revenue, game.vendor)
     ranks = 5
     local redraws = 0
-    game.ns.UI.RefreshActiveTab = function() redraws = redraws + 1 end
+    game.ns.UI.RefreshActiveTabOverFrames = function() redraws = redraws + 1 end
     game:Frames(20 * 40, 0.05)
     check("read again later: Profit: Vendor sells 1.5", VendorAnalysis(game).revenue, game.vendor * 1.5)
     game:Frames(2, 0.05)
