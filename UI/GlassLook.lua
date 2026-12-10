@@ -43,7 +43,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 3
+Glass.FILE_VERSION = 4
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -721,6 +721,41 @@ function Glass.RestyleGem(button, beside, kind)
     return button
 end
 
+--- Turn a round See-Through button (Farmer's SeeThrough.Round, Tradeskills'
+--- GoldGoalUI.MakeRound) into a glass gem beside the others: a grey glass
+--- disc in a thin ring, with a small ring inside whose left half is the
+--- house button's gold (it still brightens while see-through). Under the
+--- mouse the disc lights, as the fold gem's does.
+function Glass.RestyleRound(button)
+    if type(button) ~= "table" or rawget(button, "glassGem") then return button end
+    if not (Glass.HasArt("disc") and Glass.HasArt("ring")) then return button end
+    button.glassGem = true
+    Quiet(rawget(button, "back"))
+    Quiet(rawget(button, "face"))
+    Glass.Gem(button, "fold")
+    local size = Glass.GEM * 0.5
+    local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
+    mark:SetPoint("CENTER")
+    mark:SetSize(size, size)
+    mark:SetTexture(Glass.MEDIA .. "ring")
+    mark:SetVertexColor(Color("foldMark"))
+    button.seeMark = mark
+    local half = rawget(button, "half")
+    if half then
+        half:ClearAllPoints()
+        half:SetPoint("RIGHT", button, "CENTER", 0, 0)
+        half:SetSize(size / 2, size)
+        half:SetTexture(Glass.MEDIA .. "disc")
+        half:SetTexCoord(0, 0.5, 0, 1)
+        pcall(half.SetDrawLayer, half, "OVERLAY", 3)
+    end
+    if type(button.HookScript) == "function" then
+        pcall(button.HookScript, button, "OnEnter", function(self) self.PaintGlass(1) end)
+        pcall(button.HookScript, button, "OnLeave", function(self) self.PaintGlass(0) end)
+    end
+    return button
+end
+
 --------------------------------------------------------------------------------
 -- Picked
 --------------------------------------------------------------------------------
@@ -1183,6 +1218,19 @@ function Glass.Late()
     if type(ns.PanelLock) == "table" then
         Wrap(ns.PanelLock, "Gem", function(house, ...)
             return Glass.RestyleGem(house(...))
+        end)
+    end
+    -- The round See-Through button on the panels used out in the world:
+    -- Farmer's Kills & Loot, Zone Board and Grind to 60, Tradeskills'
+    -- Goblin Gold.
+    if type(ns.SeeThrough) == "table" then
+        Wrap(ns.SeeThrough, "Round", function(house, ...)
+            return Glass.RestyleRound(house(...))
+        end)
+    end
+    if type(ns.GoldGoalUI) == "table" then
+        Wrap(ns.GoldGoalUI, "MakeRound", function(house, ...)
+            return Glass.RestyleRound(house(...))
         end)
     end
 end
