@@ -87,7 +87,12 @@ end
 --- when nil) inside the window. Each point is marked `market`.
 function PriceGraph.DailyBefore(record, before, now, seconds)
     local firstDay = before and math.floor(before / 86400) or math.huge
-    local trend = type(record) == "table" and type(record.trend) == "table" and record.trend or {}
+    -- Through Prices.Trend: the list is saved packed (2026-12-10).
+    local P = ns.Prices
+    local trend = P and P.Trend and P.Trend(record)
+    if type(trend) ~= "table" then
+        trend = type(record) == "table" and type(record.trend) == "table" and record.trend or {}
+    end
     local line = {}
     for index = 1, #trend - 1, 2 do
         local day, value = trend[index], trend[index + 1]
@@ -99,15 +104,24 @@ function PriceGraph.DailyBefore(record, before, now, seconds)
     return line
 end
 
---- The points to draw for an item over a window, and what they are.
+--- The points to draw for an item over one of the graph's windows, and
+--- what they are. SeriesFor, below, does the work for any span.
 -- @return points { t, p }, kind ("hourly", "market" or nil when there is
---   nothing to draw), tracked
+--   nothing to draw), tracked, prices (how many prices the span holds)
 -- With `suffix`, that random suffix's own prices: hourly when its item is
 -- kept, else its own last scans, never the item's (a player's report,
 -- 2026-11-21).
 function PriceGraph.Series(itemID, windowKey, now, suffix)
-    now = now or time()
     local window = PriceGraph.WINDOWS[windowKey] or PriceGraph.WINDOWS.day
+    return PriceGraph.SeriesFor(itemID, window.seconds, now, suffix)
+end
+
+--- Series for the last `seconds` (2026-12-10: Blackthornes UI's graph asks
+--- for up to 30 days). Hourly prices reach back fourteen days at most and
+--- the daily prices thirty, so a 30 Day span draws the daily prices first.
+function PriceGraph.SeriesFor(itemID, seconds, now, suffix)
+    now = now or time()
+    local window = { seconds = seconds or PriceGraph.WINDOWS.day.seconds }
     local history = ns.PriceHistory
     local tracked = history and history:IsTracked(itemID) or false
     suffix = tonumber(suffix)
@@ -143,7 +157,7 @@ function PriceGraph.Series(itemID, windowKey, now, suffix)
             end
         end
         if #market >= 2 then return market, "market", tracked end
-        return points, nil, tracked
+        return points, nil, tracked, math.max(#points, #market)
     end
 
     -- An item with no hourly prices still has the price table's last few
@@ -167,9 +181,57 @@ function PriceGraph.Series(itemID, windowKey, now, suffix)
         local line = PriceGraph.DailyBefore(record, market[1] and market[1].t, now, window.seconds)
         for _, point in ipairs(market) do line[#line + 1] = point end
         if #line >= 2 then return line, "market", tracked end
+        return points, nil, tracked, math.max(#points, #line)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- What Blackthornes UI reads (the price graph on its auction house's Sell
+-- tab, 2026-12-10). Keep it stable: it is called inside a pcall from that
+-- addon's Read/Tradeskills.lua, and a change here goes there too.
+--------------------------------------------------------------------------------
+
+-- The longest span it may ask for: as long as the daily prices are kept.
+PriceGraph.MAX_SECONDS = 30 * 86400
+
+--- The points to draw for an item over the last `seconds` (up to thirty
+--- days): hourly for an item whose prices are kept every hour, with the
+--- daily prices before them, else the daily prices and the last scans.
+--- With `link`, a random suffix in it draws that suffix's own prices, as
+--- Tradeskills' own graph does.
+-- @return a new table: points { { t =, p =, market = true for a daily
+--   price }, ... } oldest first; kind "hourly", "market" or nil (nothing to
+--   draw); tracked; prices (how many prices the span holds, 1 for "one
+--   price so far"); listed { { t =, q = }, ... } how many were up each hour
+--   a scan saw it (hourly only); seconds and now as used. nil for no item.
+function PriceGraph:Window(itemID, seconds, now, link)
+    if type(itemID) ~= "number" then return nil end
+    seconds = tonumber(seconds) or PriceGraph.WINDOWS.week.seconds
+    seconds = math.max(3600, math.min(PriceGraph.MAX_SECONDS, seconds))
+    now = tonumber(now) or time()
+    local suffix
+    if type(link) == "string" and Util and type(Util.LinkSuffix) == "function" then
+        local ok, found = pcall(Util.LinkSuffix, link)
+        if ok then suffix = tonumber(found) end
     end
 
-    return points, nil, tracked
+    local points, kind, tracked, prices = PriceGraph.SeriesFor(itemID, seconds, now, suffix)
+    local out = {
+        kind = kind, tracked = tracked and true or false, seconds = seconds, now = now,
+        points = {}, listed = {},
+    }
+    for index, point in ipairs(points or {}) do
+        out.points[index] = { t = point.t, p = point.p, market = point.market and true or nil }
+    end
+    out.prices = kind and #out.points or (tonumber(prices) or #out.points)
+
+    local history = ns.PriceHistory
+    if kind == "hourly" and history and history.GetListed then
+        for index, entry in ipairs(history:GetListed(itemID, seconds, now, suffix) or {}) do
+            out.listed[index] = { t = entry.t, q = entry.q }
+        end
+    end
+    return out
 end
 
 --- Where each point sits in a plot of this size: x by time across the
