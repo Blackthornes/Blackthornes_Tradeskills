@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.72.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Closing a goblin auction house during a scan no longer puts goblin prices in with your own side's prices.
+- **Fix.** Trips keep the right spot for where your Hearthstone lands, even after a Hearthstone into the zone you were already in.
+
 ## 1.72.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

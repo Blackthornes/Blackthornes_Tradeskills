@@ -5451,6 +5451,15 @@ file in all five, with `Data/Travel.lua`, `UI/TravelCard.lua` and
 
 Tested in `tools/test_travelways.lua`, the same file in all five.
 
+Where a Hearthstone or teleport lands (bug pass, 2026-12-10,
+`Logic/Travel.lua` FILE_VERSION 9): the next zone change within
+`LAND_WAIT` (15 s) of the cast, or of the end of the loading screen it
+brought (`Travel:LoadingDone` on PLAYER_ENTERING_WORLD, for a screen up to
+`LOAD_LONGEST`, 60 s, after the cast). A Hearthstone into the zone it was
+cast in brings no zone change; before, the next one (a ride into the next
+zone up to a minute later) was kept as where it lands. Tested in
+`tools/test_travelhearth.lua`, the same file in all five.
+
 ## Walking around danger (2026-12-01)
 
 Guided travel step 3 (the owner said build it, 2026-12-01, from the guided
@@ -6357,6 +6366,17 @@ scan reads the side's record, which must never be written to. Sharing
 guards read `Prices:GetHomeTable()`. The price graph and the Stats tab skip
 goblin readings. Settings' clear prices clears both. Tested in
 `tools/test_neutralprices.lua`.
+
+A scan cut short by closing a goblin house (a bug pass, 2026-12-10): the
+rows a stopped scan keeps (`Scanner:CancelScan`) are written after the house
+counts as shut, so they went into your side's prices, and the first goblin
+visit starts a scan by itself (its prices are empty). Each scan now
+remembers the house it was sent at, `Scanner.scanHouse` (the quick scan's
+snapshot also `replicateHouse`), and `Scanner:AUCTION_HOUSE_CLOSED` holds it
+as `keepingHouse` while it stops the scan, which `Auctions:AtNeutralHouse`
+answers first. A snapshot asked for at another house is let go, never read
+(`Scanner:SnapshotFromElsewhere`). Nothing saved is new. Tested in
+`tools/test_goblinclosed.lua`.
 
 ## Percent of Auction Value on the auction house (2026-12-09)
 
