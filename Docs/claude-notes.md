@@ -6464,8 +6464,14 @@ undo: it lives on its own branch and PR, not on main, until he says.
   house paint.
 - Corner, shadow and gem pictures are read from Blackthornes UI's own
   `Media` folder by path (`corner_fill`, `corner_edge10`, `shadow_corner`,
-  `disc`, `ring`, `cross`). Without them the frame falls back to square
-  corners and no shadow.
+  `disc`, `ring`, `close_x`, `cross`). Without them the frame falls back to
+  square corners and no shadow.
+- The close gem (the owner's pick, 2026-12-10): a bold X from Blackthornes
+  UI's `close_x` picture, drawn at `Glass.CLOSE_MARK` (0.66) of the gem so
+  it spans 46% of it, on a calm red (`closeFill` 168, 62, 54 at 0.92) with
+  no edge at rest and a gold edge under the mouse. With an older
+  Blackthornes UI that has no `close_x`, its `cross` is drawn at 1.05 of
+  the gem instead. Blackthornes UI's own close gem matches.
 - No new player words. No saved keys.
 - Tested in `tools/test_glasslook.lua` (the same in all five): without
   Blackthornes UI nothing changes; loaded or loadable turns glass on; off,

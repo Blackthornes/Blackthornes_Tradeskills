@@ -257,6 +257,55 @@ do
     check("a close gem", close ~= nil)
     if close then close:GetScript("OnClick")(close) end
     check("the close gem closes", closed)
+    -- The close gem (the owner's pick, 2026-12-10): a bold X on a calm red,
+    -- no edge at rest, a gold edge under the mouse.
+    do
+        local G = ns.GlassLook
+        -- A button and textures that keep what is set on them, the same in
+        -- every addon's fake game.
+        local function Keeper()
+            return setmetatable({}, { __index = function() return function() end end })
+        end
+        local function Texture()
+            local t = Keeper()
+            function t:SetTexture(path) self._tex = path end
+            function t:GetTexture() return self._tex end
+            function t:SetSize(w, h) self._w, self._h = w, h end
+            function t:GetWidth() return self._w end
+            function t:SetVertexColor(r, g, b2, a2) self._vc = { r, g, b2, a2 == nil and 1 or a2 } end
+            function t:GetVertexColor() return unpack(self._vc or { 1, 1, 1, 1 }) end
+            return t
+        end
+        local function Gem(art)
+            local button = Keeper()
+            function button:SetSize(w, h) self._w, self._h = w, h end
+            function button:GetWidth() return self._w end
+            function button:CreateTexture() return Texture() end
+            local had = G.HasArt
+            G.HasArt = art
+            G.Gem(button, "close")
+            G.HasArt = had
+            return button
+        end
+        local gem = Gem(function() return true end)
+        local tex = gem.cross:GetTexture()
+        check("the close gem's X is the bold one", type(tex) == "string" and tex:find("close_x") ~= nil, tex)
+        local share = gem.cross:GetWidth() / gem:GetWidth()
+        check("drawn two thirds of the gem's width", math.abs(share - 0.66) < 0.01, share)
+        local fr, fg, _, fa = gem.disc:GetVertexColor()
+        check("a calm red", math.abs(fr - 168 / 255) < 0.01 and math.abs(fg - 62 / 255) < 0.01 and fa > 0.9, fr)
+        check("no edge of its own", select(4, gem.ring:GetVertexColor()) == 0)
+        gem.PaintGlass(1)
+        local er, eg, eb, ea = gem.ring:GetVertexColor()
+        check("a gold edge under the mouse", ea == 1 and er > eb and math.abs(eg - 226 / 255) < 0.01, eg)
+        gem.PaintGlass(0)
+        check("and none after", select(4, gem.ring:GetVertexColor()) == 0)
+        local old = Gem(function(name) return name ~= "close_x" end)
+        local oldTex = old.cross:GetTexture()
+        local oldShare = old.cross:GetWidth() / old:GetWidth()
+        check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
+            and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
+    end
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
     local slim = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true })
     check("a slim window is glass too", rawget(slim, "glass") == true)

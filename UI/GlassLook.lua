@@ -103,11 +103,12 @@ Glass.COLORS = {
     bronzeBottom = Rgb(33, 29, 21, 0.96),
     bronzeLitTop = Rgb(96, 80, 46, 0.96),
     bronzeLitBottom = Rgb(44, 38, 26, 0.96),
-    closeFill = Rgb(200, 60, 52, 0.85),
-    closeEdge = Rgb(255, 120, 110, 0.6),
+    -- A calm red close gem with no edge of its own; gold under the mouse.
+    closeFill = Rgb(168, 62, 54, 0.92),
+    closeEdge = Rgb(168, 62, 54, 0),
     foldFill = White(0.06),
     foldEdge = White(0.2),
-    gemMark = Rgb(255, 255, 255),
+    gemMark = Rgb(238, 241, 244),
     foldMark = Rgb(207, 214, 220),
 }
 local C = Glass.COLORS
@@ -160,6 +161,9 @@ Glass.SHEEN = S(120)
 Glass.SHADOW_SIGMA = S(30)
 Glass.SHADOW_DROP = S(22)
 Glass.GEM = S(40)
+-- How much of the close gem's width its X is drawn: Blackthornes UI's
+-- close_x picture then spans 46% of the gem (its CLOSE_MARK).
+Glass.CLOSE_MARK = 0.66
 Glass.GEM_GAP = S(7)
 -- The close gem's middle, in from the right edge: the house frame's gems take
 -- the same room, so a title bar laid out beside them still fits.
@@ -621,9 +625,10 @@ end
 -- Gems
 --------------------------------------------------------------------------------
 
---- A small round glass gem on `button`: the red close gem (a white cross)
+--- A small round glass gem on `button`: the red close gem (a bold white X)
 --- or a grey one (fold, swap) whose own mark stays. Under the mouse it
---- brightens. Returns the button with .Light.
+--- brightens, and the close gem takes a gold edge. Returns the button with
+--- .Light.
 function Glass.Gem(button, kind)
     local size = Glass.GEM
     button:SetSize(size, size)
@@ -644,7 +649,12 @@ function Glass.Gem(button, kind)
         local lift = kind == "close" and 0.15 or 0.08
         if round then
             disc:SetVertexColor(r, g, b, math.min(1, a + lift * p))
-            ring:SetVertexColor(Color(edgeKey))
+            if kind == "close" and p > 0 then
+                local gr, gg, gb = Color("accentHi")
+                ring:SetVertexColor(gr, gg, gb, math.min(1, p))
+            else
+                ring:SetVertexColor(Color(edgeKey))
+            end
         else
             disc:SetColorTexture(r, g, b, math.min(1, a + lift * p))
             ring:SetColorTexture(0, 0, 0, 0)
@@ -655,8 +665,14 @@ function Glass.Gem(button, kind)
     if kind == "close" then
         local cross = button:CreateTexture(nil, "OVERLAY", nil, 3)
         cross:SetPoint("CENTER")
-        cross:SetSize(size * 0.42, size * 0.42)
-        if Glass.HasArt("cross") then
+        if Glass.HasArt("close_x") then
+            cross:SetSize(size * Glass.CLOSE_MARK, size * Glass.CLOSE_MARK)
+            cross:SetTexture(Glass.MEDIA .. "close_x")
+            cross:SetVertexColor(Color("gemMark"))
+        elseif Glass.HasArt("cross") then
+            -- A Blackthornes UI from before close_x: its thinner X, drawn
+            -- big enough to span about as much of the gem.
+            cross:SetSize(size * 1.05, size * 1.05)
             cross:SetTexture(Glass.MEDIA .. "cross")
             cross:SetVertexColor(Color("gemMark"))
         else
