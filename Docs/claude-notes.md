@@ -5451,6 +5451,15 @@ file in all five, with `Data/Travel.lua`, `UI/TravelCard.lua` and
 
 Tested in `tools/test_travelways.lua`, the same file in all five.
 
+Where a Hearthstone or teleport lands (bug pass, 2026-12-10,
+`Logic/Travel.lua` FILE_VERSION 9): the next zone change within
+`LAND_WAIT` (15 s) of the cast, or of the end of the loading screen it
+brought (`Travel:LoadingDone` on PLAYER_ENTERING_WORLD, for a screen up to
+`LOAD_LONGEST`, 60 s, after the cast). A Hearthstone into the zone it was
+cast in brings no zone change; before, the next one (a ride into the next
+zone up to a minute later) was kept as where it lands. Tested in
+`tools/test_travelhearth.lua`, the same file in all five.
+
 ## Walking around danger (2026-12-01)
 
 Guided travel step 3 (the owner said build it, 2026-12-01, from the guided
