@@ -508,6 +508,40 @@ do
     check("without glass the gems sit on the rim: no room", ns.GlassLook.GemRoom(plain) == 0)
 end
 
+print("")
+print("the round See-Through button")
+do
+    -- Goblin Gold's round button (the owner, 2026-12-10), as
+    -- GoldGoalUI.MakeRound draws it, turns into a glass gem.
+    Fresh("loaded")
+    ns.GoldGoalUI = { MakeRound = function(parent)
+        local round = CreateFrame("Button", nil, parent)
+        round.back = round:CreateTexture(nil, "ARTWORK")
+        round.face = round:CreateTexture(nil, "ARTWORK", nil, 1)
+        round.half = round:CreateTexture(nil, "ARTWORK", nil, 2)
+        return round
+    end }
+    local Glass = ns.GlassLook
+    check("glass with Blackthornes UI loaded", Glass.On() == true)
+    local round = ns.GoldGoalUI.MakeRound(Window())
+    check("Goblin Gold's round button is a glass gem", rawget(round, "glassGem") == true
+        and round.disc ~= nil and round.ring ~= nil)
+    check("the gems' size", round:GetWidth() == Glass.GEM)
+    check("the house disc goes out", round.back:GetAlpha() == 0 and round.face:GetAlpha() == 0)
+    check("a small ring round its middle", round.seeMark ~= nil)
+    check("the gold half kept", round.half:IsShown() and round.half:GetAlpha() ~= 0)
+
+    Fresh("missing")
+    ns.GoldGoalUI = { MakeRound = function(parent)
+        local plain = CreateFrame("Button", nil, parent)
+        plain.back = plain:CreateTexture(nil, "ARTWORK")
+        return plain
+    end }
+    ns.GlassLook.On()
+    local plain = ns.GoldGoalUI.MakeRound(Window())
+    check("without glass the house button stays", not rawget(plain, "glassGem"))
+end
+
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
 for key in pairs(saved) do _G[key] = saved[key] end
 
