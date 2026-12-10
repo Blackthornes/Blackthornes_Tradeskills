@@ -856,3 +856,28 @@ what the character playing owes to what it still owns (bags, bank and
 mailbox), for the items a bag read moved; `Data/Inventory.lua` calls it
 after each snapshot that read the bags. Tested in
 `tools/test_butlerclearjob.lua`.
+
+## What Blackthornes UI calls here (the Sell tab's price graph, 2026-12-10)
+
+Blackthornes UI (its own repo, the sixth addon) reads Tradeskills through
+its `Read/Tradeskills.lua`, every call inside a pcall. Most of what it
+reads (the drawer's Sell rows, Posting, AHQueue, the scan) is listed at the
+top of that file. For the price graph under Total on its auction house's
+Sell tab (the owner said build it, 2026-12-10) it calls:
+
+- `PriceGraph:Window(itemID, seconds, now, link)` (UI/PriceGraph.lua):
+  the points to draw over the last `seconds`, up to thirty days
+  (`PriceGraph.MAX_SECONDS`). Returns a new table: `points` ({ t, p,
+  market } oldest first, hourly for a kept item with the daily prices
+  before them, else the daily prices and the last scans, as
+  `PriceGraph.SeriesFor` gives), `kind` ("hourly", "market" or nil),
+  `tracked`, `prices` (how many prices the span holds: 1 means "one price
+  so far"), `listed` ({ t, q } by hour, hourly only), `seconds`, `now`. A
+  random suffix in `link` draws that suffix's own prices.
+- Words through `L`: "7 Day", "14 Day", the short day names ("Mon" to
+  "Sun"), "One price so far. Scan again later to draw the line." and the
+  "No scans in the last 7 days/14 days..." lines.
+
+Keep `Window` and its fields stable; a change goes to both repos. It needs
+the daily prices kept thirty days (`Prices.TREND_KEEP`, see "A lighter
+save" in Docs/claude-notes.md).

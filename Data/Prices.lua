@@ -227,17 +227,20 @@ function Prices.History(record)
     return type(record.history) == "table" and record.history or nil
 end
 
---- Pack every history in the save, every realm's, items and suffixes. Run
---- at logout, so the game writes the short form. Returns how many.
+--- Pack every history in the save, every realm's, items and suffixes, and
+--- every item's trend (Prices.PackTrend, further down). Run at logout, so
+--- the game writes the short form. Returns how many histories, then how
+--- many trends.
 function Prices:PackAll()
     local db = ns.db
-    if type(db) ~= "table" or type(db.prices) ~= "table" then return 0 end
-    local packed = 0
+    if type(db) ~= "table" or type(db.prices) ~= "table" then return 0, 0 end
+    local packed, trends = 0, 0
     for _, realm in pairs(db.prices) do
         if type(realm) == "table" then
             for _, record in pairs(realm) do
                 if type(record) == "table" then
                     if Prices.PackRecord(record) then packed = packed + 1 end
+                    if Prices.PackTrendRecord(record) then trends = trends + 1 end
                     if type(record.suffixes) == "table" then
                         for _, entry in pairs(record.suffixes) do
                             if Prices.PackRecord(entry) then packed = packed + 1 end
@@ -247,7 +250,7 @@ function Prices:PackAll()
             end
         end
     end
-    return packed
+    return packed, trends
 end
 
 --- How many readings a history holds, in any layout.
@@ -2240,16 +2243,82 @@ end
 -- (never rename it): flat day, copper pairs (day = time() / 86400, rounded
 -- down), the market value as the last scan of that day left it, for up to
 -- TREND_KEEP days. One pair a day, so it stays small for every item.
-Prices.TREND_KEEP = 14
+-- Thirty days since 2026-12-10 (the owner said build it, from the mockup of
+-- Blackthornes UI's price graph, which has a 30 Day view), packed at logout
+-- (below). The trend itself and Tradeskills' own graph still read 7 or 14.
+Prices.TREND_KEEP = 30
 -- Fewer days scanned than this in the period says nothing yet.
 Prices.TREND_MIN_DAYS = 3
 -- The periods a player can pick, in days.
 Prices.TREND_PERIODS = { 7, 14 }
 
+--------------------------------------------------------------------------------
+-- The trend packed at logout (2026-12-10). Thirty days of `trend` for every
+-- item scanned would have doubled its part of the save, which the game reads
+-- at every login and /reload. So at logout each list is saved as one string,
+-- "day,copper;dd,copper;..." (dd is the days since the pair before), the way
+-- price history is. A list is packed only when unpacking it gives back
+-- exactly what it held, and it is unpacked into a table the first time it is
+-- read or added to (Prices.Trend), so nothing that reads it sees the string.
+-- A save from before keeps its table and reads as it did.
+--------------------------------------------------------------------------------
+
+--- A trend list as one string, or nil when it holds anything that can't be
+--- packed and read back the same (it then stays a table).
+function Prices.PackTrend(list)
+    if type(list) ~= "table" or #list % 2 ~= 0 then return nil end
+    local parts, lastDay = {}, nil
+    for index = 1, #list - 1, 2 do
+        local day, value = list[index], list[index + 1]
+        if type(day) ~= "number" or type(value) ~= "number" then return nil end
+        local a, b = PackNumber(lastDay and day - lastDay or day), PackNumber(value)
+        if not (a and b) then return nil end
+        parts[#parts + 1] = a .. "," .. b
+        lastDay = day
+    end
+    return table.concat(parts, ";")
+end
+
+--- A packed trend back as a new flat table of day, copper pairs.
+function Prices.UnpackTrend(text)
+    local list, lastDay = {}, nil
+    if type(text) ~= "string" or text == "" then return list end
+    for a, b in (text .. ";"):gmatch("([^,;]*),([^,;]*);") do
+        local day, value = tonumber(a), tonumber(b)
+        if day and value then
+            if lastDay then day = day + lastDay end
+            lastDay = day
+            list[#list + 1] = day
+            list[#list + 1] = value
+        end
+    end
+    return list
+end
+
+--- A record's trend as a table, unpacked in place the first time. Read and
+--- add to the trend through this, never record.trend itself.
+function Prices.Trend(record)
+    if type(record) ~= "table" then return nil end
+    if type(record.trend) == "string" then
+        record.trend = Prices.UnpackTrend(record.trend)
+    end
+    return type(record.trend) == "table" and record.trend or nil
+end
+
+--- Pack one record's trend in place. True when it was packed; a list that
+--- would not read back the same is left as it is.
+function Prices.PackTrendRecord(record)
+    if type(record) ~= "table" or type(record.trend) ~= "table" then return false end
+    local text = Prices.PackTrend(record.trend)
+    if not text or not SameFlat(Prices.UnpackTrend(text), record.trend) then return false end
+    record.trend = text
+    return true
+end
+
 function Prices.NoteTrend(record, at)
     if type(record) ~= "table" or type(at) ~= "number" or type(record.market) ~= "number" then return end
 
-    local list = record.trend
+    local list = Prices.Trend(record)
     if type(list) ~= "table" then
         list = {}
         record.trend = list
@@ -2285,7 +2354,7 @@ end
 function Prices:GetTrend(itemID, days, now)
     local record = itemID and self:GetTable()[itemID]
     if type(record) ~= "table" or type(record.market) ~= "number" or record.market <= 0 then return nil, 0 end
-    local list = record.trend
+    local list = Prices.Trend(record)
     if type(list) ~= "table" then return nil, 0 end
 
     days = days or self:TrendDays()

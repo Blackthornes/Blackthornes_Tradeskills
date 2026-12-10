@@ -72,11 +72,14 @@ local function WorthBefore(itemID, record, now, suffix)
     local isRecord = type(record) == "table"
     local market = isRecord and Number(record.market) or nil
 
-    if market and type(record.trend) == "table" then
+    -- Through Prices.Trend: the list is saved packed (2026-12-10).
+    local trend = isRecord and ns.Prices and ns.Prices.Trend and ns.Prices.Trend(record)
+    if type(trend) ~= "table" then trend = isRecord and type(record.trend) == "table" and record.trend or nil end
+    if market and trend then
         local today = math.floor(now / DAY)
         local sum, count = 0, 0
-        for index = 1, #record.trend - 1, 2 do
-            local day, value = record.trend[index], record.trend[index + 1]
+        for index = 1, #trend - 1, 2 do
+            local day, value = trend[index], trend[index + 1]
             if Number(day) and Number(value) and value > 0 and day >= today - 7 and day <= today - 5 then
                 sum, count = sum + value, count + 1
             end

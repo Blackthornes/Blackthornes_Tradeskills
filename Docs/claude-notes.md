@@ -4829,6 +4829,16 @@ those, never by index or with `type(record.history) == "table"`. A version
 from before reads a packed history as none and starts it again (only the
 twelve kept readings). Tested in `tools/test_packedhistory.lua`.
 
+The daily prices (`trend`, one market value a day per item scanned) are
+kept thirty days since 2026-12-10 (`Prices.TREND_KEEP`, was 14; the owner
+said build it with Blackthornes UI's 30 Day price graph) and packed at
+logout the same way (`Prices.PackTrend`: `day,copper;dd,copper;...`, dd
+the days since the pair before), unpacked in place on first read
+(`Prices.Trend(record)`). Read the trend only through `Prices.Trend`
+(GetTrend, NoteTrend, PriceGraph.DailyBefore and ItemStats do), never
+`record.trend`. The trend itself and Tradeskills' own graph still read 7
+or 14 days. Tested in `tools/test_trendpack.lua`.
+
 Step two (the owner picked "build it as the mockup", 2026-11-26), on the
 Data page under Remove Old Prices: "Saved Data:" shows about how big the
 save is (`TidyUp:Measure`, added up over frames, measured again after ten
