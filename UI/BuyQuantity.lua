@@ -59,6 +59,9 @@ BuyQuantity.want = nil
 BuyQuantity.wants = nil
 -- What the last fill did, for the probe: "filled 12", "no quantity box", ...
 BuyQuantity.lastResult = nil
+-- True once the player typed in the box or bought, until the next item is
+-- picked: the list's redraws then leave the box alone.
+BuyQuantity.hold = nil
 
 -- Blizzard re-sets the box as its results arrive; look again this soon after.
 local SETTLE = 0.4
@@ -289,6 +292,18 @@ function BuyQuantity:Fill(itemID)
     return false
 end
 
+--- Fill again after the list of listings redrew, unless the player typed
+--- in the box or bought since the item was picked.
+function BuyQuantity:Refill()
+    if self.hold then return false end
+    return self:Fill()
+end
+
+--- A buy went through: Blizzard puts 1 in the box, and it stays.
+function BuyQuantity:Bought()
+    self.hold = true
+end
+
 --- Fill now, and once more after Blizzard has had its results in.
 function BuyQuantity:FillSoon(itemID)
     self:Fill(itemID)
@@ -314,6 +329,7 @@ function BuyQuantity:Hook()
     if type(Field(frame, "SetItemIDAndPrice")) == "function" then
         pcall(hooksecurefunc, frame, "SetItemIDAndPrice", function(_, itemID)
             BuyQuantity.quoted = nil
+            BuyQuantity.hold = nil
             BuyQuantity:FillSoon(type(itemID) == "number" and itemID or nil)
             BuyQuantity:CheckCostSoon()
         end)
@@ -333,6 +349,8 @@ function BuyQuantity:Hook()
     if type(box) == "table" and not hooked[box] and type(Field(box, "HookScript")) == "function" then
         hooked[box] = true
         pcall(box.HookScript, box, "OnTextChanged", function() BuyQuantity:CheckCostSoon() end)
+        -- The player's own typing: that number is theirs.
+        pcall(box.HookScript, box, "OnChar", function() BuyQuantity.hold = true end)
     end
 
     -- The list of listings only hears the quantity message while it shows,
@@ -340,6 +358,15 @@ function BuyQuantity:Hook()
     local list = Field(frame, "ItemList")
     if type(Field(list, "HookScript")) == "function" then
         pcall(list.HookScript, list, "OnShow", function() BuyQuantity:Fill() end)
+    end
+
+    -- Fixed 2026-12-11: the window is still hidden when its item is set, so
+    -- the number went in the box alone, and the list kept its 1. For a
+    -- material with a great many listings (Wool Cloth, Medium Leather) they
+    -- arrive after the second look, and the list's redraw put its 1 back.
+    -- Each redraw now fills again, unless the player typed or bought.
+    if type(Field(list, "RefreshScrollFrame")) == "function" then
+        pcall(hooksecurefunc, list, "RefreshScrollFrame", function() BuyQuantity:Refill() end)
     end
 
     return true
@@ -592,8 +619,11 @@ function BuyQuantity:OnEnable()
         BuyQuantity.want = nil
         BuyQuantity.wants = nil
         BuyQuantity.quoted = nil
+        BuyQuantity.hold = nil
         BuyQuantity:HideWarning()
     end)
+
+    ns.RegisterEvent(self, "COMMODITY_PURCHASE_SUCCEEDED", function() BuyQuantity:Bought() end)
 
     -- The listings for the item in the buy window arrived or changed.
     ns.RegisterEvent(self, "COMMODITY_SEARCH_RESULTS_UPDATED", function(_, _, itemID)

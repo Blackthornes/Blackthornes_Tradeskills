@@ -285,6 +285,95 @@ do
     ns.MerchantsFavor, ns.PostPanel = nil, nil
 end
 
+-- The bug seen in game (2026-12-11): Search all, then picking Wool Cloth or
+-- Medium Leather, opened at 1 every time. Modelled the way retail orders
+-- it: the buy window is still hidden when its item is set, so neither half
+-- hears the quantity message and the number goes in the box alone. The
+-- listings of a material with a great many of them arrive after the second
+-- look, and the list's redraw puts its own 1 back in the box.
+do
+    local savedMixin = AuctionHouseFrameMixin
+    AuctionHouseFrameMixin = { Event = { CommoditiesQuantitySelectionChanged = "QtyChanged" } }
+
+    local listeners = {}
+    local house = {}
+    function house:TriggerEvent(event, ...)
+        for _, fn in pairs(listeners[event] or {}) do fn(...) end
+    end
+
+    local typing = {}
+    local box = { HookScript = function(_, script, fn) typing[script] = fn end }
+    local display = { quantity = 1, QuantityInput = { InputBox = box } }
+    function display:GetItemID() return self.itemID end
+    function display:GetQuantitySelected() return self.quantity end
+    function display:SetQuantitySelected(n) self.quantity = n end
+
+    local list = { quantitySelected = 1 }
+    function list:SetItemID(itemID) self.itemID = itemID; self.quantitySelected = 1 end
+    function list:RefreshScrollFrame()
+        house:TriggerEvent("QtyChanged", self.quantitySelected)
+    end
+    function list:HookScript() end
+
+    local frame = { BuyDisplay = display, ItemList = list, shown = false, onShow = {} }
+    function frame:SetItemIDAndPrice(itemID)
+        display.itemID, display.quantity = itemID, 1
+        list:SetItemID(itemID)
+    end
+    function frame:HookScript(script, fn) if script == "OnShow" then self.onShow[#self.onShow + 1] = fn end end
+    -- Shown: both halves start to listen. Hidden: they stop.
+    function frame:Show()
+        self.shown = true
+        listeners.QtyChanged = {
+            function(n) display:SetQuantitySelected(n) end,
+            function(n) list.quantitySelected = n end,
+        }
+        for _, fn in ipairs(self.onShow) do fn(self) end
+    end
+    function frame:Hide() self.shown = false; listeners.QtyChanged = nil end
+    house.CommoditiesBuyFrame = frame
+    AuctionHouseFrame = house
+
+    assert(BQ:Hook() == true)
+    shortfalls[2592] = 25
+    BQ:WantMany({ [2592] = 25, [2318] = 10 })
+
+    -- Picked in the results: item set while hidden, then shown.
+    frame:SetItemIDAndPrice(2592, 100)
+    frame:Show()
+    RunTimers()
+    -- The listings arrive late; the list redraws with its 1.
+    list:RefreshScrollFrame()
+    assert(display.quantity == 25, "the list put the box back to " .. tostring(display.quantity))
+    assert(list.quantitySelected == 25)
+    list:RefreshScrollFrame()
+    assert(display.quantity == 25)
+
+    -- The player types 1 themselves: it stays 1 as the list redraws.
+    if typing.OnChar then typing.OnChar(box) end
+    house:TriggerEvent("QtyChanged", 1)
+    list:RefreshScrollFrame()
+    assert(display.quantity == 1, "never write over the player's number, got " .. tostring(display.quantity))
+
+    -- Back to the results and Medium Leather picked: filled again.
+    frame:Hide()
+    shortfalls[2318] = 10
+    frame:SetItemIDAndPrice(2318, 100)
+    frame:Show()
+    RunTimers()
+    list:RefreshScrollFrame()
+    assert(display.quantity == 10, "the next pick, got " .. tostring(display.quantity))
+
+    -- Bought: Blizzard puts 1 back and the list redraws; that 1 stays.
+    BQ:Bought()
+    house:TriggerEvent("QtyChanged", 1)
+    list:RefreshScrollFrame()
+    assert(display.quantity == 1, "not filled again after a buy, got " .. tostring(display.quantity))
+
+    shortfalls[2592], shortfalls[2318] = nil, nil
+    AuctionHouseFrameMixin = savedMixin
+end
+
 -- A frame whose parts raise when touched: still no error.
 AuctionHouseFrame = setmetatable({}, { __index = function() error("secret") end })
 assert(BQ:Fill(2589) == false)
