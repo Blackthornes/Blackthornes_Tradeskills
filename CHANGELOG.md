@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Items you keep no longer show on the Disenchanting tab's bag list. With Keep on This Character, only the copies past the number you keep show.
+- **Fix.** The Material Finder no longer suggests breaking items you keep.
+- **Fix.** The mouse wheel no longer scrolls a window that is hidden from view.
+
 ## 1.73.2
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
