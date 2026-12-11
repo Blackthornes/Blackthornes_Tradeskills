@@ -260,12 +260,37 @@ local function CoinEnds(money)
     return first, last
 end
 
---- Beside the coins: to their right when the cell has room there (as the
+--- Where the price column really ends. In the buy window the price cell is
+--- wider than its column and reaches under the next one, so the number
+--- placed by the cell's own edge sat over the next column (the owner's
+--- screenshot, 2026-12-11). The next cell's left and the row's right both
+--- cut it short.
+local function ColumnRight(cell, row)
+    local right = Edge(cell, "GetRight")
+    if not right then return nil end
+    local left = Edge(cell, "GetLeft")
+    local cells = Field(row, "cells")
+    if type(cells) == "table" then
+        for i = 1, 8 do
+            local other = Field(cells, i)
+            if other == nil then break end
+            if other ~= cell and Shown(other) then
+                local at = Edge(other, "GetLeft")
+                if at and at < right and (not left or at > left) then right = at end
+            end
+        end
+    end
+    local rowRight = Edge(row, "GetRight")
+    if rowRight and rowRight < right then right = rowRight end
+    return right
+end
+
+--- Beside the coins: to their right when the column has room there (as the
 --- mockup has it), else just left of the first coin, else at the cell's
 --- start. Never left of the MoneyDisplay frame, which starts at the cell's
 --- edge: the number went out of sight there and only the "%" showed
 --- (the owner's screenshot, 2026-12-09).
-function PercentOfValue.Place(label, cell, money)
+function PercentOfValue.Place(label, cell, money, row)
     local width = 4 + ((select(2, Call(label.text, "GetStringWidth"))) or 30)
     pcall(label.SetWidth, label, width)
     pcall(label.ClearAllPoints, label)
@@ -274,7 +299,7 @@ function PercentOfValue.Place(label, cell, money)
         local right = Edge(money, "GetRight")
         if right then last = { money, right } end
     end
-    local cellLeft, cellRight = Edge(cell, "GetLeft"), Edge(cell, "GetRight")
+    local cellLeft, cellRight = Edge(cell, "GetLeft"), ColumnRight(cell, row)
     if last and cellRight and cellRight - last[2] >= width + 2 then
         pcall(label.SetPoint, label, "LEFT", last[1], "RIGHT", 2, 0)
         return "right"
@@ -322,7 +347,7 @@ function PercentOfValue:Refresh()
                 if label then
                     label.value = value
                     label.text:SetText(self.Text(percent))
-                    self.Place(label, cell, money)
+                    self.Place(label, cell, money, row)
                     label:Show()
                     numbers = numbers + 1
                 end

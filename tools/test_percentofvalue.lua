@@ -256,6 +256,32 @@ check("dear level", Shown(commodityRows[2]), "|cffe5604f112%|r")
 check("left of the coins", made[commodityRows[1]].points[1][3], "LEFT")
 check("by the first coin shown", made[commodityRows[1]].points[1][2], commodityRows[1].cells[1].MoneyDisplay.SilverDisplay)
 
+-- The buy window (the owner's screenshot, 2026-12-11): the price cell is
+-- wider than its column and reaches under the next one, so the space past
+-- the coins is not the cell's own. The number must stay inside the price
+-- column, left of the coins, and never sit over the next column.
+do
+  local row = GameRow()
+  local cell, next = row.cells[1], row.cells[2]
+  function cell:GetRight() return 190 end
+  function next:GetLeft() return 150 end
+  function next:GetRight() return 220 end
+  local label = P:LabelFor(row)
+  label.text:SetText("74%")
+  local spot = P.Place(label, cell, cell.MoneyDisplay, row)
+  check("buy window: not over the next column", spot, "left")
+  check("buy window: by the first coin", label.points[1][2], cell.MoneyDisplay.SilverDisplay)
+  -- And the row's own right edge holds too, with no next column.
+  local row2 = GameRow()
+  local cell2 = row2.cells[1]
+  row2.cells[2] = nil
+  function cell2:GetRight() return 190 end
+  function row2:GetRight() return 150 end
+  local label2 = P:LabelFor(row2)
+  label2.text:SetText("74%")
+  check("buy window: inside the row", P.Place(label2, cell2, cell2.MoneyDisplay, row2), "left")
+end
+
 -- An item listing: a stack of 5 for 3000c is 600c each, 94% of 635c.
 itemRows[1].rowData = { itemKey = { itemID = 2770 }, buyoutAmount = 3000, quantity = 5 }
 item:RefreshScrollFrame()
