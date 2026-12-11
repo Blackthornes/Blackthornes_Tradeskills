@@ -6413,7 +6413,8 @@ Blackthornes UI is the sixth addon (its own repo): a glass bar along the
 top of the screen and its own auction house. When it is loaded, or on and
 loadable (it loads after the five), this addon draws in its smoked glass
 look. Without it, nothing changes. The owner asked for this to be easy to
-undo: it lives on its own branch and PR, not on main, until he says.
+undo. It merged to main on his word (2026-12-11); to take it out, revert
+that merge in each of the five.
 
 - Round See-Through buttons (Farmer's `SeeThrough.Round`, Tradeskills'
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
