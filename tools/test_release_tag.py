@@ -84,5 +84,64 @@ check("the clear-to-post check is still in front of the upload",
 check("the tests are still in front of the upload",
       0 < release.find("tools/runtests.py") < release.find("args: -c -o"))
 
+# A quiet release: [no-announce] in the tagged commit's message skips the
+# Discord post. A run started by tag-release.yml is a workflow_dispatch run,
+# which has no github.event.head_commit, so the message has to come from git.
+check("the quiet check does not lean on the pushed commit",
+      "github.event.head_commit" not in release)
+
+
+def announce_script(text):
+    """The run block of the Announce on Discord step, as bash text."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines)
+                 if line.strip() == "- name: Announce on Discord")
+    run = next(i for i in range(start, len(lines))
+               if lines[i].strip() == "run: |")
+    indent = len(lines[run]) - len(lines[run].lstrip()) + 2
+    body = []
+    for line in lines[run + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) < indent:
+            break
+        body.append(line[indent:])
+    return "\n".join(body) + "\n"
+
+
+def run_announce(message):
+    """Runs the step's script in a scratch repo whose last commit has this
+    message (None: not a repo at all). True when it would have posted."""
+    import shutil
+    import subprocess
+    import tempfile
+    folder = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(folder, "tools"))
+        with open(os.path.join(folder, "tools", "announce_discord.py"), "w") as handle:
+            handle.write("open('posted', 'w').write('yes')\n")
+        quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        env = dict(os.environ, TAG="v1.0.0", GIT_CEILING_DIRECTORIES=folder,
+                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@t")
+        if message is not None:
+            subprocess.run(["git", "init", "-q", folder], check=True, env=env, **quiet)
+            subprocess.run(["git", "-C", folder, "commit", "-q", "--allow-empty",
+                            "-m", message], check=True, env=env, **quiet)
+        script = announce_script(release).replace("python ", sys.executable + " ")
+        code = subprocess.run(["bash", "-c", script], cwd=folder, env=env, **quiet).returncode
+        return os.path.exists(os.path.join(folder, "posted")), code
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+if os.name != "nt":
+    posted, code = run_announce("Merge pull request #1\n\nChangelog for 1.0.0")
+    check("a plain release posts", posted and code == 0)
+    posted, code = run_announce("Merge pull request #1\n\nChangelog for 1.0.0 [no-announce]")
+    check("a quiet release posts nothing", not posted and code == 0)
+    posted, code = run_announce("[no-announce] Changelog for 1.0.0")
+    check("a quiet mark at the start counts", not posted and code == 0)
+    posted, code = run_announce(None)
+    check("an unreadable message posts nothing", not posted and code != 0)
+
 print("%d failed" % len(failures) if failures else "release_tag: all passed")
 sys.exit(1 if failures else 0)
