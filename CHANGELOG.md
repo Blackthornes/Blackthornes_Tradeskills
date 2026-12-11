@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Show Percent of Value on, the percent stays inside the price column in the buy window.
+- **Fix.** After Search All on the Buy tab, picking an item with many listings fills the amount you still need again, in place of 1.
+
 ## 1.73.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
