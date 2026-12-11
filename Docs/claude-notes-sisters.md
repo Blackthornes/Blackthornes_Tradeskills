@@ -881,3 +881,19 @@ Sell tab (the owner said build it, 2026-12-10) it calls:
 Keep `Window` and its fields stable; a change goes to both repos. It needs
 the daily prices kept thirty days (`Prices.TREND_KEEP`, see "A lighter
 save" in Docs/claude-notes.md).
+
+The mouse wheel (2026-12-11, the owner picked it): with "Mouse Wheel" on,
+Blackthornes UI's Sell tab posts the item picked in its own form with a
+turn. Tradeskills still holds the wheel there (the drawer stays on its Sell
+view behind theirs), so they put a wrapper, once, around
+`AuctionWheel:Turn(up)` (`TS:WheelFirst` in their Read/Tradeskills.lua):
+their check is asked first, and when it answers true the turn is theirs and
+`Turn` does nothing more; false or an error runs ours as always. Both wheel
+buttons must keep calling `AuctionWheel:Turn` through the module table
+(`AuctionWheel:List()` and `:Cancel()` as now), and `Turn` keeps its
+`(self, up)` shape. Renaming it only loses their picked-item post; the
+wheel then lists the next stack, as before. They also read
+`AuctionWheel.GAP`. Their faded drawer takes no turn of the wheel: their
+UI/Veil.lua turns the wheel off on its pieces, and covers it again after
+each `PostPanel:SetView`, since `AuctionWheel:PassLists(false)` turns the
+lists' wheel back on.
