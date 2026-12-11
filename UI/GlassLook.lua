@@ -1,0 +1,1259 @@
+-- Blackthornes -- UI/GlassLook.lua
+-- The glass look: Blackthornes UI's smoked glass with a gold accent, worn by
+-- this addon's windows while Blackthornes UI is loaded (the owner,
+-- 2026-12-10, step two of the Blackthornes UI design). Without Blackthornes
+-- UI nothing here changes anything, and every window looks as before.
+--
+-- Picked, the look:
+--   * lays glass colors over the palette: dark see-through smoked glass,
+--     near-white values, grey-blue second words and one gold accent; colors
+--     here carry their own alpha, which Theme.Unpack folds into the alpha a
+--     caller asks for, so panels let the world show through;
+--   * frames windows (Titanforged:Dress) in rounded glass with a thin
+--     bright edge, a faint sheen at the top, a soft shadow, the window's name
+--     in gold words inside its top left corner and small round gems;
+--   * paints buttons (Theme.PaintPlate) as Bronze Plate in glass, the
+--     owner's pick for every button (2026-12-04): a solid dark face with
+--     gold words, the main one bronze, never solid gold (the owner,
+--     2026-12-10); and puts out the house glows, bevels and headers' gold
+--     light;
+--   * keeps windows and panels on their own below Blackthornes UI's bar
+--     (Glass.KeepBelowBar), through the game's clamp to the screen;
+--   * gives a window or panel on its own a glass body, and turns the house
+--     gems (panel gems, close gems, fold and swap gems) into glass gems;
+--   * keeps a hanging tab strip's picked tab as solid as the tabs beside it,
+--     with a gold tint (the house paints it see-through).
+--
+-- The gems sit inside the window's top right corner, where the house frame
+-- has them on its rim. A window with a button or tab up there asks
+-- Glass.GemRoom(frame) how far in from its right edge to start it.
+--
+-- The values are Blackthornes UI's own (its UI/Theme.lua, from the mockups'
+-- src/glass.py). The corner and shadow art is Blackthornes UI's too, read
+-- from its folder, which is there whenever this look is on. A piece of art
+-- the client cannot find leaves square corners or no shadow, never a blank.
+--
+-- It is read once, the first time it is asked after the saved settings are
+-- in, as the Blizzard window style is: the player's pick of that style wins
+-- over glass. The same file is in all five addons; a fix to it belongs in
+-- all five.
+
+local ADDON, ns = ...
+
+local Glass = {}
+ns.GlassLook = Glass
+
+Glass.FILE_VERSION = 5
+Glass.ADDON = "Blackthornes_UI"
+Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
+
+local Theme = ns.Theme
+
+--------------------------------------------------------------------------------
+-- Colors
+--------------------------------------------------------------------------------
+
+local function Rgb(r, g, b, a) return { r / 255, g / 255, b / 255, a or 1 } end
+local function White(a) return { 1, 1, 1, a } end
+local function Black(a) return { 0, 0, 0, a } end
+local function Gold(a) return { 230 / 255, 188 / 255, 92 / 255, a } end
+
+-- A see-through tint for the palette: `base` at alpha `a` over the glass
+-- body. Some house code takes only a key's red, green and blue and paints
+-- them solid; white at 6% would then turn solid white. So the color is
+-- mixed toward the body's middle and the alpha raised to match: over the
+-- body it looks the same, and painted solid it is a dark grey, not white.
+local MID = { 13 / 255, 16 / 255, 20 / 255 }
+local function Tint(base, a)
+    local f = math.min(1, a * 3)
+    local mix = {}
+    for i = 1, 3 do mix[i] = MID[i] + (base[i] - MID[i]) * f end
+    mix[4] = f > 0 and a / f or 0
+    return mix
+end
+
+-- The glass look's own colors, as Blackthornes UI names them.
+Glass.COLORS = {
+    bodyTop = Rgb(30, 35, 43),
+    bodyMid = Rgb(13, 16, 20),
+    bodyBottom = Rgb(9, 11, 14),
+    bodyAlpha = 0.88,
+    bodyMidAlpha = 0.86,
+    bigAlpha = 0.95,
+    bigMidAlpha = 0.94,
+    edge = White(0.13),
+    edgeInner = White(0.12),
+    edgeDark = Black(0.35),
+    sheen = White(0.055),
+    shadow = Black(0.55),
+    accent = Rgb(230, 188, 92),
+    accentHi = Rgb(255, 226, 160),
+    ink = Rgb(28, 21, 5),
+    text = Rgb(238, 241, 244),
+    muted = Rgb(142, 153, 166),
+    buttonText = Rgb(232, 236, 239),
+    buttonTop = White(0.09),
+    buttonBottom = White(0.03),
+    buttonEdge = White(0.16),
+    -- Bronze Plate in glass: a solid face, so the gold words read over a
+    -- see-through panel too. The rest smoked glass, the main one bronze.
+    plateTop = Rgb(38, 42, 48, 0.94),
+    plateBottom = Rgb(20, 23, 28, 0.94),
+    bronzeTop = Rgb(74, 62, 37, 0.96),
+    bronzeBottom = Rgb(33, 29, 21, 0.96),
+    bronzeLitTop = Rgb(96, 80, 46, 0.96),
+    bronzeLitBottom = Rgb(44, 38, 26, 0.96),
+    -- A calm red close gem with no edge of its own; gold under the mouse.
+    closeFill = Rgb(168, 62, 54, 0.92),
+    closeEdge = Rgb(168, 62, 54, 0),
+    foldFill = White(0.06),
+    foldEdge = White(0.2),
+    gemMark = Rgb(238, 241, 244),
+    foldMark = Rgb(207, 214, 220),
+}
+local C = Glass.COLORS
+local WHITE, BLACK, GOLD = { 1, 1, 1 }, { 0, 0, 0 }, { 230 / 255, 188 / 255, 92 / 255 }
+
+-- Laid over the house palette (keys this addon's Theme.colors has). The
+-- fourth number is the color's own alpha.
+Glass.PALETTE = {
+    window = Rgb(13, 16, 20, 0.95),
+    panel = Rgb(18, 22, 27, 0.90),
+    header = Tint(WHITE, 0.035),
+    row = Tint(WHITE, 0),
+    rowAlt = Tint(WHITE, 0.022),
+    rowHover = Tint(WHITE, 0.06),
+    rowActive = Tint(GOLD, 0.16),
+    glass = Tint(WHITE, 0),
+    glassAlt = Tint(WHITE, 0.022),
+    glassHover = Tint(WHITE, 0.06),
+    glassActive = Tint(GOLD, 0.18),
+    border = Tint(WHITE, 0.08),
+    borderLit = Tint(WHITE, 0.16),
+    accent = Rgb(230, 188, 92),
+    accentHi = Rgb(255, 226, 160),
+    gilt = Rgb(255, 226, 160),
+    ink = Rgb(28, 21, 5),
+    well = Tint(BLACK, 0.38),
+    metal = Tint(WHITE, 0.18),
+    plateTop = C.plateTop,
+    plateBottom = C.plateBottom,
+    plateShadow = Black(1),
+    bronzeTop = C.bronzeTop,
+    bronzeBottom = C.bronzeBottom,
+    bronzeLitTop = C.bronzeLitTop,
+    bronzeLitBottom = C.bronzeLitBottom,
+    heading = Rgb(230, 188, 92),
+    text = Rgb(238, 241, 244),
+    muted = Rgb(142, 153, 166),
+    mutedSeeThrough = Rgb(169, 179, 190),
+    dim = Rgb(107, 117, 129),
+    good = Rgb(85, 224, 143),
+    profit = Rgb(85, 224, 143),
+    loss = Rgb(255, 107, 94),
+}
+
+-- Sizes, in game units: Blackthornes UI's mockup pixels at 4K over its
+-- PIXELS_PER_UNIT (2.456).
+local function S(px) return px / 2.456 end
+Glass.RADIUS = S(10)
+Glass.SHEEN = S(120)
+Glass.SHADOW_SIGMA = S(30)
+Glass.SHADOW_DROP = S(22)
+Glass.GEM = S(40)
+-- How much of the close gem's width its X is drawn: Blackthornes UI's
+-- close_x picture then spans 46% of the gem (its CLOSE_MARK).
+Glass.CLOSE_MARK = 0.66
+Glass.GEM_GAP = S(7)
+-- The close gem's middle, in from the right edge: the house frame's gems take
+-- the same room, so a title bar laid out beside them still fits.
+Glass.GEM_X = 12
+Glass.EMBLEM = 26
+Glass.EMBLEM_X = 24
+Glass.NAME_X = 14
+Glass.NAME_Y = -11
+-- The gems' middle, down from the window's top.
+Glass.GEM_Y = Glass.NAME_Y - 5
+-- Between a button laid beside the gems and the first gem (mockup 11's Scan
+-- button beside its gems).
+Glass.BESIDE_GAP = 8
+
+--------------------------------------------------------------------------------
+-- Is it on?
+--------------------------------------------------------------------------------
+
+local function Call(api, method, ...)
+    if type(api) ~= "table" or type(api[method]) ~= "function" then return false, nil end
+    return pcall(api[method], ...)
+end
+
+--- Is Blackthornes UI in the game? True once it has loaded, and before that
+--- when the game will load it (it is on for this character and loadable):
+--- its name sorts after the five addons', so it loads after this one.
+function Glass.Loaded()
+    local api = rawget(_G, "C_AddOns")
+    local ok, loaded = Call(api, "IsAddOnLoaded", Glass.ADDON)
+    if not (ok and loaded ~= nil) then
+        local old = rawget(_G, "IsAddOnLoaded")
+        if type(old) == "function" then ok, loaded = pcall(old, Glass.ADDON) end
+    end
+    if ok and loaded == true then return true end
+
+    local who
+    pcall(function() who = UnitName("player") end)
+    local done, state = Call(api, "GetAddOnEnableState", Glass.ADDON, who)
+    if not (done and type(state) == "number") then
+        local old = rawget(_G, "GetAddOnEnableState")
+        if type(old) == "function" then done, state = pcall(old, who, Glass.ADDON) end
+    end
+    if not (done and type(state) == "number" and state > 0) then return false end
+
+    local can, loadable = Call(api, "IsAddOnLoadable", Glass.ADDON)
+    if can and loadable == false then return false end
+    local lod, onDemand = Call(api, "IsAddOnLoadOnDemand", Glass.ADDON)
+    if lod and onDemand == true then return false end
+    return true
+end
+
+local decided
+
+--- Is the glass look on? Read once, after the saved settings are in, so
+--- what is drawn never mixes the two looks.
+function Glass.On()
+    if decided ~= nil then return decided end
+    if not ns.db then return false end
+    local Look = ns.BlizzardLook
+    local blizzard = false
+    if Look and type(Look.On) == "function" then
+        local ok, on = pcall(Look.On)
+        blizzard = ok and on == true
+    end
+    decided = (not blizzard) and Glass.Loaded() or false
+    if decided then
+        Glass.Apply()
+        Glass.Late()
+    end
+    return decided
+end
+
+-- Read as the saved settings arrive, before any window is built, so every
+-- color drawn is the look's. The addon's own loader and the Blizzard
+-- style's watcher run first: they registered for the event before this
+-- file loaded.
+do
+    local ok, watcher = pcall(CreateFrame, "Frame")
+    if ok and watcher and watcher.RegisterEvent then
+        pcall(watcher.RegisterEvent, watcher, "ADDON_LOADED")
+        watcher:SetScript("OnEvent", function(self, _, name)
+            if name ~= ADDON then return end
+            Glass.On()
+            pcall(self.UnregisterEvent, self, "ADDON_LOADED")
+        end)
+    end
+end
+
+--- For tests: forget the decision.
+function Glass.Reset()
+    decided = nil
+end
+
+--------------------------------------------------------------------------------
+-- Small helpers
+--------------------------------------------------------------------------------
+
+local function Color(key)
+    local color = type(key) == "table" and key or C[key]
+    if type(color) ~= "table" then return 1, 1, 1, 1 end
+    return color[1], color[2], color[3], color[4] or 1
+end
+Glass.Color = Color
+
+local function MakeColor(r, g, b, a)
+    local maker = rawget(_G, "CreateColor")
+    if type(maker) == "function" then return maker(r, g, b, a) end
+    return { r = r, g = g, b = b, a = a }
+end
+
+--- A vertical gradient from `top` to `bottom` (colors or Glass.COLORS keys).
+local function Vertical(texture, top, bottom, topAlpha, bottomAlpha)
+    local tr, tg, tb, ta = Color(top)
+    local br, bg, bb, ba = Color(bottom)
+    ta, ba = topAlpha or ta, bottomAlpha or ba
+    texture:SetColorTexture(1, 1, 1, 1)
+    local ok = type(texture.SetGradient) == "function"
+        and pcall(texture.SetGradient, texture, "VERTICAL", MakeColor(br, bg, bb, ba), MakeColor(tr, tg, tb, ta))
+    if not ok then texture:SetColorTexture((tr + br) / 2, (tg + bg) / 2, (tb + bb) / 2, (ta + ba) / 2) end
+    return texture
+end
+Glass.Vertical = Vertical
+
+local function Fill(texture, key, alpha)
+    local r, g, b, a = Color(key)
+    texture:SetColorTexture(r, g, b, alpha or a)
+    return texture
+end
+
+--- One screen pixel in the region's units, so a 1 pixel line stays sharp.
+function Glass.Pixel(region)
+    local ok, _, height = pcall(function() return GetPhysicalScreenSize() end)
+    if not ok or type(height) ~= "number" or height <= 0 then return 1 end
+    local scale
+    if type(region) == "table" and type(region.GetEffectiveScale) == "function" then
+        local done, value = pcall(region.GetEffectiveScale, region)
+        if done then scale = value end
+    end
+    if type(scale) ~= "number" or scale <= 0 then
+        local done, value = pcall(function() return UIParent:GetEffectiveScale() end)
+        scale = done and value or 1
+    end
+    if type(scale) ~= "number" or scale <= 0 then return 1 end
+    return 768 / height / scale
+end
+
+-- Does the client have this file? Asked once per file; a client that
+-- cannot say is taken at its word.
+local known = {}
+local tester
+function Glass.HasArt(name)
+    local path = Glass.MEDIA .. name
+    if known[path] ~= nil then return known[path] end
+    local found = true
+    pcall(function()
+        tester = tester or CreateFrame("Frame")
+        local texture = tester:CreateTexture()
+        if texture:SetTexture(path) == false then found = false return end
+        if type(texture.GetTextureFileID) == "function" then
+            local id = texture:GetTextureFileID()
+            if id == nil or id == 0 then found = false end
+        end
+        texture:SetTexture(nil)
+    end)
+    known[path] = found
+    return found
+end
+
+--- Put a piece of the house look out for good: the house code shows and
+--- fades these again (hover, a tab picked), so it is hidden and kept hidden.
+local function Stay() end
+local function Quiet(texture)
+    if not (type(texture) == "table" and type(texture.SetAlpha) == "function") then return end
+    texture:SetAlpha(0)
+    if type(texture.Hide) == "function" then texture:Hide() end
+    texture.SetAlpha = Stay
+    texture.Show = Stay
+    texture.SetShown = Stay
+end
+Glass.Quiet = Quiet
+
+local function Regions(frame)
+    local list = {}
+    if type(frame) == "table" and type(frame.GetRegions) == "function" then
+        local ok = pcall(function() list = { frame:GetRegions() } end)
+        if not ok then list = {} end
+    end
+    return list
+end
+
+--------------------------------------------------------------------------------
+-- The palette
+--------------------------------------------------------------------------------
+
+--- Lay the glass colors over the palette, in place, so tables other files
+--- kept see them too. Runs once.
+function Glass.Apply()
+    Theme = Theme or ns.Theme
+    if not Theme or Glass.applied then return end
+    Glass.applied = true
+
+    local colors = Theme.colors
+    if type(colors) == "table" then
+        -- Colors (Warm, Darker or Blue) belong to the house look.
+        local Shared = ns.SharedChoices
+        if Shared and type(Shared.recolored) == "table" then Shared.recolored[colors] = true end
+        local done = {}
+        for key, value in pairs(Glass.PALETTE) do
+            local color = colors[key]
+            if type(color) == "table" then
+                if done[color] then
+                    color = {}
+                    colors[key] = color
+                end
+                color[1], color[2], color[3], color[4] = value[1], value[2], value[3], value[4]
+                done[color] = true
+            end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Rounded glass
+--------------------------------------------------------------------------------
+
+-- Each corner: point, x and y signs, and the part of the corner art it shows
+-- (the art is a quarter circle in its top left).
+local CORNERS = {
+    { "TOPLEFT", 1, -1, 0, 1, 0, 1 },
+    { "TOPRIGHT", -1, -1, 1, 0, 0, 1 },
+    { "BOTTOMLEFT", 1, 1, 0, 1, 1, 0 },
+    { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0 },
+}
+
+--- A rounded glass body on `frame`: a top-to-bottom gradient through a
+--- middle stop, and a 1 pixel bright edge. Square where the art is missing.
+---
+--- Every piece is put down by a paint function that takes how much of the
+--- body shows (1 whole, 0.15 at See-Through's Most). The game ignores
+--- SetAlpha on a shaded texture (one with SetGradient): it keeps drawing
+--- whole. So body:SetAlpha paints each piece again at that strength rather
+--- than setting its alpha, and the whole body fades, not only its rim.
+function Glass.Body(frame, opts)
+    opts = opts or {}
+    local round = Glass.HasArt("corner_fill") and Glass.HasArt("corner_edge10")
+    local r = round and (opts.radius or Glass.RADIUS) or 0
+    local px = Glass.Pixel(frame)
+    local layer, sub = "BACKGROUND", opts.sublevel or -7
+    local alpha = opts.alpha or C.bigAlpha
+    local midAlpha = opts.midAlpha or C.bigMidAlpha
+    local body = { corners = {}, edges = {}, radius = r, paints = {}, shown = 1 }
+
+    local function Tex(lay, sublevel) return frame:CreateTexture(nil, lay, nil, sublevel) end
+    -- Keep how a piece is painted, and paint it whole now.
+    local function Paint(tex, paint)
+        body.paints[#body.paints + 1] = function(k) paint(tex, k) end
+        paint(tex, 1)
+        return tex
+    end
+    local function Tinted(key, full)
+        local cr, cg, cb, ca = Color(key)
+        full = full or ca
+        return function(tex, k) tex:SetVertexColor(cr, cg, cb, full * k) end
+    end
+    local function Flat(key, full)
+        local _, _, _, ca = Color(key)
+        full = full or ca
+        return function(tex, k) Fill(tex, key, full * k) end
+    end
+    local function Shade(top, bottom, topAlpha, bottomAlpha)
+        return function(tex, k) Vertical(tex, top, bottom, topAlpha * k, bottomAlpha * k) end
+    end
+
+    if r > 0 then
+        for i, corner in ipairs(CORNERS) do
+            local tex = Tex(layer, sub)
+            tex:SetSize(r, r)
+            tex:SetPoint(corner[1], frame, corner[1], 0, 0)
+            tex:SetTexture(Glass.MEDIA .. "corner_fill")
+            tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
+            body.corners[i] = Paint(tex, Tinted(i <= 2 and "bodyTop" or "bodyBottom", alpha))
+        end
+        local topStrip = Tex(layer, sub)
+        topStrip:SetPoint("TOPLEFT", body.corners[1], "TOPRIGHT")
+        topStrip:SetPoint("BOTTOMRIGHT", body.corners[2], "BOTTOMLEFT")
+        Paint(topStrip, Flat("bodyTop", alpha))
+        local bottomStrip = Tex(layer, sub)
+        bottomStrip:SetPoint("TOPLEFT", body.corners[3], "TOPRIGHT")
+        bottomStrip:SetPoint("BOTTOMRIGHT", body.corners[4], "BOTTOMLEFT")
+        Paint(bottomStrip, Flat("bodyBottom", alpha))
+        body.topStrip, body.bottomStrip = topStrip, bottomStrip
+    end
+
+    -- Lighter at the top, darkest at the foot, meeting at the middle. Held
+    -- by anchors alone, so it fits any size with no work on a resize.
+    local upper = Tex(layer, sub)
+    upper:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -r)
+    upper:SetPoint("BOTTOMRIGHT", frame, "RIGHT", 0, 0)
+    Paint(upper, Shade("bodyTop", "bodyMid", alpha, midAlpha))
+    local lower = Tex(layer, sub)
+    lower:SetPoint("TOPLEFT", frame, "LEFT", 0, 0)
+    lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, r)
+    Paint(lower, Shade("bodyMid", "bodyBottom", midAlpha, alpha))
+    body.upper, body.lower = upper, lower
+
+    -- The edge: four lines and a ring piece at each corner.
+    if r > 0 then
+        for _, corner in ipairs(CORNERS) do
+            local ring = Tex("BORDER", -6)
+            ring:SetSize(r, r)
+            ring:SetPoint(corner[1], frame, corner[1], 0, 0)
+            ring:SetTexture(Glass.MEDIA .. "corner_edge10")
+            ring:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
+            body.edges[#body.edges + 1] = Paint(ring, Tinted("edge"))
+        end
+    end
+    local function Line(a1, x1, y1, a2, x2, y2, w, h)
+        local line = Tex("BORDER", -6)
+        line:SetPoint(a1, frame, a1, x1, y1)
+        line:SetPoint(a2, frame, a2, x2, y2)
+        if w then line:SetWidth(w) end
+        if h then line:SetHeight(h) end
+        body.edges[#body.edges + 1] = Paint(line, Flat("edge"))
+        return line
+    end
+    Line("TOPLEFT", r, 0, "TOPRIGHT", -r, 0, nil, px)
+    Line("BOTTOMLEFT", r, 0, "BOTTOMRIGHT", -r, 0, nil, px)
+    Line("TOPLEFT", 0, -r, "BOTTOMLEFT", 0, r, px, nil)
+    Line("TOPRIGHT", 0, -r, "BOTTOMRIGHT", 0, r, px, nil)
+
+    -- A light line just inside the top edge, a dark one inside the sides.
+    local inner = Tex("BORDER", -5)
+    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", r, -px)
+    inner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -px)
+    inner:SetHeight(px)
+    body.inner = Paint(inner, Flat("edgeInner"))
+
+    -- The sheen: a little light at the top, fading to nothing.
+    local sheen = Tex(layer, sub + 2)
+    sheen:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -px)
+    sheen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -px, -px)
+    sheen:SetHeight(Glass.SHEEN)
+    local _, _, _, sheenAlpha = Color("sheen")
+    body.sheen = Paint(sheen, Shade("sheen", "sheen", sheenAlpha, 0))
+
+    function body:Each(fn)
+        for _, list in ipairs({ self.corners, self.edges }) do
+            for _, tex in ipairs(list) do fn(tex) end
+        end
+        for _, tex in ipairs({ self.topStrip, self.bottomStrip, self.upper, self.lower, self.inner, self.sheen }) do
+            if tex then fn(tex) end
+        end
+    end
+    function body:SetShown(shown)
+        self:Each(function(tex) tex:SetShown(shown) end)
+        if self.shadow then self.shadow:SetShown(shown) end
+    end
+    --- How much of the body shows, 0 to 1: every piece painted again at
+    --- that strength, the shadow with it.
+    function body:SetAlpha(value)
+        value = math.max(0, math.min(1, tonumber(value) or 1))
+        self.shown = value
+        for _, paint in ipairs(self.paints) do paint(value) end
+        if self.shadow then self.shadow:SetAlpha(value) end
+    end
+    function body:GetAlpha() return self.shown end
+    return body
+end
+
+--- A window or panel that stands on its own on the screen (not a piece
+--- inside another window): its flat fill becomes a glass body.
+function Glass.OnItsOwn(frame)
+    if type(frame) ~= "table" or type(frame.GetParent) ~= "function" then return false end
+    local ok, parent = pcall(frame.GetParent, frame)
+    if not ok then return false end
+    return parent == nil or parent == rawget(_G, "UIParent")
+end
+
+--- The flat fill under a glass body keeps its place in the house code, so
+--- a panel that fades its glass (Kills & Loot's See-Through) still can: the
+--- fill paints nothing, and its alpha and shown state go to the body.
+function Glass.Follow(texture, body)
+    if type(texture) ~= "table" or type(body) ~= "table" or rawget(texture, "glassFollow") then return end
+    texture.glassFollow = body
+    local setColor, setAlpha = texture.SetColorTexture, texture.SetAlpha
+    local show, hide, setShown = texture.Show, texture.Hide, texture.SetShown
+    pcall(setColor, texture, 0, 0, 0, 0)
+    texture.SetColorTexture = function(self) return setColor(self, 0, 0, 0, 0) end
+    texture.SetGradient = function() end
+    texture.SetAlpha = function(self, value)
+        setAlpha(self, value)
+        body:SetAlpha(value)
+    end
+    texture.Show = function(self) show(self); body:SetShown(true) end
+    texture.Hide = function(self) hide(self); body:SetShown(false) end
+    texture.SetShown = function(self, shown) setShown(self, shown); body:SetShown(shown and true or false) end
+end
+
+--- A soft shadow round `frame`, drawn behind it and never under it, so the
+--- world seen through the glass is not darkened. Blackthornes UI's blurred
+--- box art, cut into cells anchored to the frame's edges.
+function Glass.Shadow(frame, sigma, drop)
+    if not Glass.HasArt("shadow_corner") then return nil end
+    sigma = sigma or Glass.SHADOW_SIGMA / 2
+    drop = drop or Glass.SHADOW_DROP
+    local reach = 2 * sigma
+    local r, g, b, a = Color("shadow")
+    local pieces = {}
+
+    local function U(inside)
+        inside = math.max(-reach, math.min(reach, inside))
+        return (inside / sigma + 2) / 4
+    end
+    local across = {
+        { "LEFT", -reach, "LEFT", 0, -reach, 0, false },
+        { "LEFT", 0, "LEFT", reach, 0, reach, true },
+        { "LEFT", reach, "RIGHT", -reach, reach, reach, true },
+        { "RIGHT", -reach, "RIGHT", 0, reach, 0, true },
+        { "RIGHT", 0, "RIGHT", reach, 0, -reach, false },
+    }
+    local tall = {
+        { "TOP", reach - drop, "TOP", 0, -reach, -drop, false },
+        { "TOP", 0, "TOP", -drop, -drop, 0, true },
+        { "TOP", -drop, "TOP", -drop - reach, 0, reach, true },
+        { "TOP", -drop - reach, "BOTTOM", reach - drop, reach, reach, true },
+        { "BOTTOM", reach - drop, "BOTTOM", 0, reach, drop, true },
+        { "BOTTOM", 0, "BOTTOM", -drop, drop, 0, false },
+        { "BOTTOM", -drop, "BOTTOM", -drop - reach, 0, -reach, false },
+    }
+    for _, x in ipairs(across) do
+        for _, y in ipairs(tall) do
+            local under = x[7] and y[7]
+            local width = (x[3] == x[1]) and (x[4] - x[2]) or nil
+            local height = (y[3] == y[1]) and (y[2] - y[4]) or nil
+            if not under and (width == nil or width > 0) and (height == nil or height > 0) then
+                local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+                tex:SetTexture(Glass.MEDIA .. "shadow_corner")
+                tex:SetPoint("TOPLEFT", frame, y[1] .. x[1], x[2], y[2])
+                tex:SetPoint("BOTTOMRIGHT", frame, y[3] .. x[3], x[4], y[4])
+                tex:SetTexCoord(U(x[5]), U(x[6]), U(y[5]), U(y[6]))
+                tex:SetVertexColor(r, g, b, a)
+                pieces[#pieces + 1] = tex
+            end
+        end
+    end
+    function pieces:SetShown(shown)
+        for _, tex in ipairs(self) do tex:SetShown(shown) end
+    end
+    -- Its tint put down again at `value` of its strength (a texture's own
+    -- alpha may not multiply its tint's in game).
+    function pieces:SetAlpha(value)
+        value = math.max(0, math.min(1, tonumber(value) or 1))
+        for _, tex in ipairs(self) do tex:SetVertexColor(r, g, b, a * value) end
+    end
+    return pieces
+end
+
+--------------------------------------------------------------------------------
+-- Gems
+--------------------------------------------------------------------------------
+
+--- A small round glass gem on `button`: the red close gem (a bold white X)
+--- or a grey one (fold, swap) whose own mark stays. Under the mouse it
+--- brightens, and the close gem takes a gold edge. Returns the button with
+--- .Light.
+function Glass.Gem(button, kind)
+    local size = Glass.GEM
+    button:SetSize(size, size)
+    local round = Glass.HasArt("disc") and Glass.HasArt("ring")
+    local fillKey = kind == "close" and "closeFill" or "foldFill"
+    local edgeKey = kind == "close" and "closeEdge" or "foldEdge"
+
+    local disc = button:CreateTexture(nil, "ARTWORK", nil, 3)
+    disc:SetAllPoints(button)
+    local ring = button:CreateTexture(nil, "ARTWORK", nil, 4)
+    ring:SetAllPoints(button)
+    if round then
+        disc:SetTexture(Glass.MEDIA .. "disc")
+        ring:SetTexture(Glass.MEDIA .. "ring")
+    end
+    local function Paint(p)
+        local r, g, b, a = Color(fillKey)
+        local lift = kind == "close" and 0.15 or 0.08
+        if round then
+            disc:SetVertexColor(r, g, b, math.min(1, a + lift * p))
+            if kind == "close" and p > 0 then
+                local gr, gg, gb = Color("accentHi")
+                ring:SetVertexColor(gr, gg, gb, math.min(1, p))
+            else
+                ring:SetVertexColor(Color(edgeKey))
+            end
+        else
+            disc:SetColorTexture(r, g, b, math.min(1, a + lift * p))
+            ring:SetColorTexture(0, 0, 0, 0)
+        end
+    end
+    Paint(0)
+
+    if kind == "close" then
+        local cross = button:CreateTexture(nil, "OVERLAY", nil, 3)
+        cross:SetPoint("CENTER")
+        if Glass.HasArt("close_x") then
+            cross:SetSize(size * Glass.CLOSE_MARK, size * Glass.CLOSE_MARK)
+            cross:SetTexture(Glass.MEDIA .. "close_x")
+            cross:SetVertexColor(Color("gemMark"))
+        elseif Glass.HasArt("cross") then
+            -- A Blackthornes UI from before close_x: its thinner X, drawn
+            -- big enough to span about as much of the gem.
+            cross:SetSize(size * 1.05, size * 1.05)
+            cross:SetTexture(Glass.MEDIA .. "cross")
+            cross:SetVertexColor(Color("gemMark"))
+        else
+            cross:SetColorTexture(Color("gemMark"))
+            cross:SetSize(size * 0.4, Glass.Pixel(button) * 2)
+        end
+        button.cross = cross
+    end
+
+    button.disc, button.ring, button.PaintGlass = disc, ring, Paint
+    button.Light = Paint
+    return button
+end
+
+--- Turn a house gem the fold or swap code drew into a glass one: its glow
+--- and metal go out, its mark stays, recolored, on a grey glass disc.
+function Glass.RestyleGem(button, beside, kind)
+    if type(button) ~= "table" or rawget(button, "glassGem") then return button end
+    button.glassGem = true
+    for _, region in ipairs(Regions(button)) do
+        local layer = type(region.GetDrawLayer) == "function" and region:GetDrawLayer()
+        if layer == "OVERLAY" then
+            if type(region.SetColorTexture) == "function" and type(region.GetTexture) == "function"
+                and not region:GetTexture() then
+                region:SetColorTexture(Color("foldMark"))
+            elseif type(region.SetVertexColor) == "function" then
+                region:SetVertexColor(Color("foldMark"))
+            end
+        else
+            Quiet(region)
+        end
+    end
+    Glass.Gem(button, kind or "fold")
+    -- The house code lights its own gem art under the mouse; light the glass.
+    if type(button.HookScript) == "function" then
+        pcall(button.HookScript, button, "OnEnter", function(self) self.PaintGlass(1) end)
+        pcall(button.HookScript, button, "OnLeave", function(self) self.PaintGlass(0) end)
+    end
+    if beside then
+        button:ClearAllPoints()
+        local width
+        pcall(function() width = beside:GetWidth() end)
+        if type(width) ~= "number" then width = Glass.GEM end
+        button:SetPoint("CENTER", beside, "CENTER", -(width / 2 + Glass.GEM / 2 + Glass.GEM_GAP), 0)
+    end
+    return button
+end
+
+--- Turn a round See-Through button (Farmer's SeeThrough.Round, Tradeskills'
+--- GoldGoalUI.MakeRound) into a glass gem beside the others: a grey glass
+--- disc in a thin ring, with a small ring inside whose left half is the
+--- house button's gold (it still brightens while see-through). Under the
+--- mouse the disc lights, as the fold gem's does.
+function Glass.RestyleRound(button)
+    if type(button) ~= "table" or rawget(button, "glassGem") then return button end
+    if not (Glass.HasArt("disc") and Glass.HasArt("ring")) then return button end
+    button.glassGem = true
+    Quiet(rawget(button, "back"))
+    Quiet(rawget(button, "face"))
+    Glass.Gem(button, "fold")
+    local size = Glass.GEM * 0.5
+    local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
+    mark:SetPoint("CENTER")
+    mark:SetSize(size, size)
+    mark:SetTexture(Glass.MEDIA .. "ring")
+    mark:SetVertexColor(Color("foldMark"))
+    button.seeMark = mark
+    local half = rawget(button, "half")
+    if half then
+        half:ClearAllPoints()
+        half:SetPoint("RIGHT", button, "CENTER", 0, 0)
+        half:SetSize(size / 2, size)
+        half:SetTexture(Glass.MEDIA .. "disc")
+        half:SetTexCoord(0, 0.5, 0, 1)
+        pcall(half.SetDrawLayer, half, "OVERLAY", 3)
+    end
+    if type(button.HookScript) == "function" then
+        pcall(button.HookScript, button, "OnEnter", function(self) self.PaintGlass(1) end)
+        pcall(button.HookScript, button, "OnLeave", function(self) self.PaintGlass(0) end)
+    end
+    return button
+end
+
+--------------------------------------------------------------------------------
+-- Picked
+--------------------------------------------------------------------------------
+
+--- The choice picked on a pick bar or a set of view tabs: a gold tint,
+--- brighter at the top, with near-white words (mockup 10's Farm and Loot).
+--- Greyed, the tint is faint.
+function Glass.PaintPicked(fill, label, greyed)
+    if fill then
+        fill:Show()
+        local r, g, b = Color("accent")
+        local top, bottom = greyed and 0.12 or 0.35, greyed and 0.04 or 0.12
+        Vertical(fill, { r, g, b, top }, { r, g, b, bottom })
+    end
+    if label then label:SetTextColor(Color(greyed and "muted" or "text")) end
+end
+
+--------------------------------------------------------------------------------
+-- The window frame
+--------------------------------------------------------------------------------
+
+--- The window's name, in plain gold words inside its top left corner. Kept
+--- as `trim.plate` (with `.label` and `:SetTitle`), as the house frame does.
+local function Plate(trim, title, unseen)
+    local plate = CreateFrame("Frame", nil, trim)
+    plate:SetPoint("TOPLEFT", trim, "TOPLEFT", Glass.NAME_X, Glass.NAME_Y)
+    plate:SetSize(1, 1)
+    if unseen then plate:Hide() end
+
+    local label = Theme.CreateLabel(plate, "normal", "accent", "LEFT")
+    label:SetPoint("TOPLEFT", plate, "TOPLEFT", 0, 0)
+    pcall(label.SetWordWrap, label, false)
+    pcall(label.SetShadowColor, label, 0, 0, 0, 0)
+    plate.label = label
+
+    function plate:SetTitle(text)
+        text = text or ""
+        local size = Theme.sizes and Theme.sizes.normal or 12
+        pcall(label.SetFont, label, Theme.Font(), size + 1, "")
+        label:SetText(text)
+        local room
+        pcall(function()
+            local close = rawget(trim, "closeButton")
+            room = trim:GetParent():GetWidth() - Glass.NAME_X - (close and Glass.GEM * 2 or Glass.NAME_X)
+        end)
+        local ok, width = pcall(label.GetStringWidth, label)
+        if room and room > 0 and ok and type(width) == "number" and width > room then
+            pcall(label.SetFont, label, Theme.Font(), Theme.sizes and Theme.sizes.small or 11, "")
+        end
+    end
+
+    plate:SetTitle(title)
+    return plate
+end
+
+local function CloseGem(trim, onClick)
+    local close = CreateFrame("Button", nil, trim)
+    Glass.Gem(close, "close")
+    close:SetPoint("CENTER", trim, "TOPRIGHT", -Glass.GEM_X, Glass.GEM_Y)
+    local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
+    close:SetScript("OnEnter", function(self)
+        self.PaintGlass(1)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(L["Close"], 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    close:SetScript("OnLeave", function(self)
+        self.PaintGlass(0)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    close:SetScript("OnClick", function() if onClick then onClick() end end)
+    return close
+end
+
+--- Frame `frame` in glass: the same options and the same trim as
+--- Titanforged:Dress, so a window built for one wears the other.
+function Glass.Dress(frame, opts)
+    opts = opts or {}
+
+    -- The window's own flat fill gives way to the glass body (made already
+    -- when the fill was, for a window on its own; see Glass.Follow).
+    for _, region in ipairs(Regions(frame)) do
+        if rawget(region, "glassKey") == "window" and not rawget(region, "glassFollow") then Quiet(region) end
+    end
+    frame.glassBody = rawget(frame, "glassBody") or Glass.Body(frame)
+    frame.glassShadow = rawget(frame, "glassShadow") or Glass.Shadow(frame)
+
+    local trim = CreateFrame("Frame", nil, frame)
+    trim:SetAllPoints(frame)
+    local ok, level = pcall(frame.GetFrameLevel, frame)
+    if ok and type(level) == "number" then trim:SetFrameLevel(level + (opts.level or 20)) end
+    pcall(trim.EnableMouse, trim, false)
+    trim.corners = {}
+    trim.glass = true
+
+    if opts.close then trim.closeButton = CloseGem(trim, opts.close) end
+    -- No portrait: where a window wore one, its own contents start beside
+    -- that corner, so the name stays unseen, as the house frame keeps it,
+    -- and the addon's emblem sits there small instead.
+    if opts.title then trim.plate = Plate(trim, opts.title, opts.portrait or opts.unnamed) end
+    if opts.portrait then
+        local media = ns.Titanforged and ns.Titanforged.MEDIA
+            or ([[Interface\AddOns\%s\Media\Frame\]]):format(ADDON)
+        local emblem = trim:CreateTexture(nil, "ARTWORK")
+        emblem:SetSize(Glass.EMBLEM, Glass.EMBLEM)
+        emblem:SetPoint("CENTER", trim, "TOPLEFT", Glass.EMBLEM_X, -Glass.EMBLEM_X)
+        emblem:SetTexture(media .. "Emblem")
+        trim.emblem = emblem
+    end
+
+    frame.titan = trim
+    Glass.KeepBelowBar(frame)
+    return trim
+end
+
+--- How far a glass window's pieces reach past its edges: none.
+function Glass.Reach()
+    return 0, 0, 0, 0
+end
+
+--- How far in from `frame`'s right edge a button laid beside its glass gems
+--- starts: the close gem, the fold and swap gems left of it, and a gap.
+--- Line it up with the gems at Glass.GEM_Y. 0 when the frame wears no glass
+--- gems (the look is off, or the frame has no close gem).
+function Glass.GemRoom(frame)
+    if type(frame) ~= "table" or not Glass.On() then return 0 end
+    local trim = rawget(frame, "titan")
+    if type(trim) ~= "table" or not rawget(trim, "glass") then return 0 end
+    if type(rawget(trim, "closeButton")) ~= "table" then return 0 end
+    local room = Glass.GEM_X + Glass.GEM / 2
+    local fold = rawget(frame, "blackthornesFold")
+    fold = type(fold) == "table" and rawget(fold, "button") or nil
+    -- Either gem can be missing, so each is asked by name.
+    if type(fold) == "table" then room = room + Glass.GEM_GAP + Glass.GEM end
+    if type(rawget(frame, "blackthornesSwap")) == "table" then
+        room = room + Glass.GEM_GAP + Glass.GEM
+    end
+    return room + Glass.BESIDE_GAP
+end
+
+--------------------------------------------------------------------------------
+-- Below Blackthornes UI's bar
+--------------------------------------------------------------------------------
+
+-- The bar along the top of the screen is Blackthornes UI's frame by this
+-- name (its UI/Bar.lua). A window or panel on its own keeps below it: the
+-- game's clamp to the screen counts the bar as off the screen, so a card
+-- placed beside a short panel, or a window dragged up, stops under the bar
+-- (the owner, 2026-12-10: the Your Run card sat over it). The bar is read
+-- each time such a frame shows, and nothing moves while the bar is hidden.
+Glass.BAR = "BlackthornesUIBar"
+Glass.BAR_GAP = 4
+
+--- How far down from the screen's top the bar reaches, its gap below
+--- included, in `frame`'s own units (UIParent's without one). 0 while the
+--- bar is hidden or missing.
+function Glass.BarDrop(frame)
+    local bar = rawget(_G, Glass.BAR)
+    local parent = rawget(_G, "UIParent")
+    if type(bar) ~= "table" or type(parent) ~= "table" then return 0 end
+    local function Scale(object)
+        local ok, scale = pcall(object.GetEffectiveScale, object)
+        if ok and type(scale) == "number" and scale > 0 then return scale end
+        return nil
+    end
+    local ok, drop = pcall(function()
+        if not bar:IsShown() then return 0 end
+        local topScale = Scale(parent) or 1
+        local scale = type(frame) == "table" and Scale(frame) or topScale
+        return (parent:GetTop() * topScale - bar:GetBottom() * (Scale(bar) or topScale)) / scale
+    end)
+    if not ok or type(drop) ~= "number" or drop ~= drop or drop <= 0 or drop == math.huge then return 0 end
+    return drop + Glass.BAR_GAP
+end
+
+--- Keep `frame` below the bar: its clamp to the screen's top edge counts the
+--- bar too, now and each time it shows. The house's own clamp insets (a
+--- window's rim) still count, set before or after. Only a frame clamped to
+--- the screen is held; nothing else about it changes.
+---
+--- The frame's GetClampRectInsets answers the house's own insets, the ones
+--- SetClampRectInsets takes. It answered the game's, the bar's room
+--- included, so code that read them and set them back added the bar again:
+--- Butler does that each time it comes into the one window and leaves, and
+--- after a few visits the window would not go above a third of the way
+--- down the screen (the owner, 2026-12-10). What the house asked for is
+--- kept on the frame itself, so the five copies of this file share it and
+--- a frame two of them keep counts the bar once.
+function Glass.KeepBelowBar(frame)
+    if type(frame) ~= "table" or type(frame.SetClampRectInsets) ~= "function" then return end
+    local state = rawget(frame, "glassBelowBar")
+    if type(state) ~= "table" then
+        local ok, l, r, t, b = pcall(frame.GetClampRectInsets, frame)
+        state = {
+            set = frame.SetClampRectInsets,
+            l = ok and tonumber(l) or 0, r = ok and tonumber(r) or 0,
+            t = ok and tonumber(t) or 0, b = ok and tonumber(b) or 0,
+        }
+        frame.glassBelowBar = state
+        frame.SetClampRectInsets = function(self, left, right, top, bottom)
+            state.l, state.r = tonumber(left) or 0, tonumber(right) or 0
+            state.t, state.b = tonumber(top) or 0, tonumber(bottom) or 0
+            return state.set(self, state.l, state.r, state.t + Glass.BarDrop(self), state.b)
+        end
+        frame.GetClampRectInsets = function()
+            return state.l, state.r, state.t, state.b
+        end
+        if type(frame.HookScript) == "function" then
+            pcall(frame.HookScript, frame, "OnShow", function(self) Glass.KeepBelowBar(self) end)
+        end
+    end
+    pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
+end
+
+--------------------------------------------------------------------------------
+-- The house pieces, in glass
+--------------------------------------------------------------------------------
+
+local function Hidden(frame, layer)
+    local texture = frame:CreateTexture(nil, layer or "BACKGROUND")
+    texture:SetColorTexture(0, 0, 0, 0)
+    texture:Hide()
+    return texture
+end
+
+local PaintPlate
+
+--- A shaded face that a panel fades with SetAlpha (See-Through, Panel
+--- Style's bare look) is painted again at that strength instead: the game
+--- ignores SetAlpha on a shaded texture.
+local function FadeByPaint(texture)
+    if rawget(texture, "glassFades") then return end
+    texture.glassFades = true
+    texture.SetAlpha = function(self, value)
+        self.glassFade = math.max(0, math.min(1, tonumber(value) or 1))
+        local plate = rawget(self, "glassPlate")
+        if plate then PaintPlate(self, plate[1], plate[2], plate[3]) end
+    end
+    texture.GetAlpha = function(self) return rawget(self, "glassFade") or 1 end
+end
+
+--- Buttons, Bronze Plate in glass: a solid smoked glass face, lighter at
+--- the top, and for the main button (or a switch or chip painted "on")
+--- bronze, lit under the mouse. Held, a step darker. The house paints the
+--- edges and the gold words around it. A face its panel faded keeps that
+--- fade.
+PaintPlate = function(texture, primary, p, pressed)
+    if not texture then return end
+    p = math.max(0, math.min(1, tonumber(p) or 0))
+    local tr, tg, tb, ta = Color(primary and C.bronzeTop or C.plateTop)
+    local br, bg, bb, ba = Color(primary and C.bronzeBottom or C.plateBottom)
+    if primary and p > 0 then
+        local lr, lg, lb = Color(C.bronzeLitTop)
+        local dr, dg, db = Color(C.bronzeLitBottom)
+        tr, tg, tb = tr + (lr - tr) * p, tg + (lg - tg) * p, tb + (lb - tb) * p
+        br, bg, bb = br + (dr - br) * p, bg + (dg - bg) * p, bb + (db - bb) * p
+    end
+    if pressed then
+        local keep = 1 - ((Theme and tonumber(Theme.PLATE_PRESSED)) or 0.3)
+        tr, tg, tb, br, bg, bb = tr * keep, tg * keep, tb * keep, br * keep, bg * keep, bb * keep
+    end
+    local fade = tonumber(rawget(texture, "glassFade")) or 1
+    ta, ba = ta * fade, ba * fade
+    texture:SetColorTexture(1, 1, 1, 1)
+    local ok = type(texture.SetGradient) == "function"
+        and pcall(texture.SetGradient, texture, "VERTICAL", MakeColor(br, bg, bb, ba), MakeColor(tr, tg, tb, ta))
+    if not ok then texture:SetColorTexture((tr + br) / 2, (tg + bg) / 2, (tb + bb) / 2, (ta + ba) / 2) end
+    texture.plateTop, texture.plateBottom = { tr, tg, tb }, { br, bg, bb }
+    texture.plateAlpha = { ta, ba }
+    texture.glassPlate = { primary, p, pressed }
+    FadeByPaint(texture)
+    return ok
+end
+
+--- Put the house's own pieces into glass. Each wrapper asks Glass.On() as
+--- it runs, so with the look off the house function runs as before.
+local function Wrap(owner, name, glass)
+    if type(owner) ~= "table" then return end
+    local house = owner[name]
+    if type(house) ~= "function" then return end
+    owner[name] = function(...)
+        if Glass.On() then return glass(house, ...) end
+        return house(...)
+    end
+end
+Glass.Wrap = Wrap
+
+if Theme then
+    -- Colors with their own alpha: a caller's alpha is multiplied by it.
+    local houseUnpack = Theme.Unpack
+    if type(houseUnpack) == "function" then
+        Theme.Unpack = function(key, alpha)
+            local r, g, b, a = houseUnpack(key, alpha)
+            if Glass.applied then
+                local color = Theme.colors and Theme.colors[key]
+                local own = type(color) == "table" and color[4]
+                if type(own) == "number" then a = (alpha or 1) * own end
+            end
+            return r, g, b, a
+        end
+    end
+
+    -- The window's flat fill is marked, so the glass frame can put it out.
+    Wrap(Theme, "Fill", function(house, frame, key, alpha, layer)
+        local texture = house(frame, key, alpha, layer)
+        if type(texture) == "table" then texture.glassKey = key end
+        if Glass.OnItsOwn(frame) then Glass.KeepBelowBar(frame) end
+        if key == "window" and type(texture) == "table" and Glass.OnItsOwn(frame)
+            and not rawget(frame, "glassBody") then
+            frame.glassBody = Glass.Body(frame, {
+                alpha = C.bigAlpha * (alpha or 1), midAlpha = C.bigMidAlpha * (alpha or 1),
+            })
+            frame.glassShadow = Glass.Shadow(frame, S(20), S(10))
+            frame.glassBody.shadow = frame.glassShadow
+            Glass.Follow(texture, frame.glassBody)
+        end
+        return texture
+    end)
+
+    -- A window's flat edge gives way to the glass body's rounded one.
+    Wrap(Theme, "Border", function(house, frame, ...)
+        local edges = house(frame, ...)
+        if type(frame) == "table" and rawget(frame, "glassBody") then
+            for _, edge in ipairs(rawget(frame, "borderTextures") or (type(edges) == "table" and edges) or {}) do
+                Quiet(edge)
+            end
+        end
+        return edges
+    end)
+
+    Wrap(Theme, "PaintPlate", function(_, texture, primary, p, pressed)
+        return PaintPlate(texture, primary, p, pressed)
+    end)
+    -- The words keep the house's black shadow; the main button keeps its
+    -- faint gold line inside the top, the rest the glass's inner light.
+    Wrap(Theme, "PlateSheen", function(house, sheen, primary)
+        if not sheen then return end
+        if primary then return house(sheen, primary) end
+        sheen:SetColorTexture(Color("edgeInner"))
+        sheen:Show()
+    end)
+
+    -- No glows round windows, buttons and boxes.
+    Wrap(Theme, "SetHalo", function(house, frame, _, key)
+        return house(frame, 0, key)
+    end)
+    Wrap(Theme, "HeaderGlow", function(_, frame)
+        return Hidden(frame)
+    end)
+    Wrap(Theme, "Bevel", function(_, frame)
+        return Hidden(frame, "BORDER"), Hidden(frame, "BORDER")
+    end)
+    -- A header: a thin gold line along its foot, no stripe or glow.
+    Wrap(Theme, "HouseHeader", function(_, header)
+        local line = header:CreateTexture(nil, "BORDER")
+        line:SetPoint("BOTTOMLEFT")
+        line:SetPoint("BOTTOMRIGHT")
+        line:SetHeight(Glass.Pixel(header))
+        line:SetColorTexture(Color(Gold(0.30)))
+        return Hidden(header, "ARTWORK")
+    end)
+    -- A sunk panel: the dark input glass in a thin edge, no inner shadow.
+    Wrap(Theme, "Recess", function(_, frame)
+        if rawget(frame, "background") then frame.background:SetColorTexture(Theme.Unpack("well")) end
+        if rawget(frame, "borderTextures") then Theme.SetBorderColor(frame, "border") end
+        return Hidden(frame)
+    end)
+end
+
+-- The house frame, in glass.
+if ns.Titanforged then
+    Wrap(ns.Titanforged, "Dress", function(_, _, frame, opts)
+        return Glass.Dress(frame, opts)
+    end)
+    Wrap(ns.Titanforged, "Reach", function(_, trim)
+        return Glass.Reach(trim)
+    end)
+    -- The light round the portrait and the glint along the rim belong to
+    -- the house frame.
+    -- The close gem other pieces wear on their own (the arrows, the trip card).
+    Wrap(ns.Titanforged, "CloseGem", function(house, ...)
+        return Glass.RestyleGem(house(...), nil, "close")
+    end)
+    Wrap(ns.Titanforged, "Opened", function() end)
+    Wrap(ns.Titanforged, "StartGlint", function() end)
+end
+
+-- A panel's fold and close gems (Kills & Loot and the like): glass gems,
+-- the close one red.
+if ns.Widgets then
+    Wrap(ns.Widgets, "CreatePanelGems", function(house, ...)
+        local gems = house(...)
+        if type(gems) == "table" then
+            Glass.RestyleGem(rawget(gems, "close"), nil, "close")
+            Glass.RestyleGem(rawget(gems, "fold"))
+        end
+        return gems
+    end)
+end
+
+--- A hanging tab strip's picked tab. The house paints it with `header`,
+--- which in glass is a faint see-through tint made to lie on a window; a
+--- hanging tab is out over the world, so the world showed through it. It
+--- takes the same solid glass as the tabs at rest, with the pick's gold
+--- tint over it, brighter where it joins the window.
+function Glass.PaintTabs(strip)
+    if type(strip) ~= "table" or type(rawget(strip, "tabs")) ~= "table" then return end
+    local picked = rawget(strip, "selected")
+    for _, tab in ipairs(strip.tabs) do
+        if picked and rawget(tab, "key") == picked then
+            local face = rawget(tab, "background")
+            if type(face) == "table" then face:SetColorTexture(Theme.Unpack("window")) end
+            local lit = rawget(tab, "lit")
+            if type(lit) == "table" then
+                local r, g, b = Color("accent")
+                Vertical(lit, { r, g, b, 0.30 }, { r, g, b, 0.10 })
+                lit:Show()
+            end
+        end
+    end
+end
+
+-- Tabs: a hanging tab's metal edges turn to the glass edge, and its picked
+-- tab stays solid.
+if ns.Widgets then
+    Wrap(ns.Widgets, "CreateTabStrip", function(house, parent, tabs, onSelect, opts, ...)
+        local strip = house(parent, tabs, onSelect, opts, ...)
+        if type(strip) == "table" and type(rawget(strip, "tabs")) == "table" then
+            for _, tab in ipairs(strip.tabs) do
+                local edges = rawget(tab, "edges")
+                if type(edges) == "table" then
+                    for _, edge in ipairs(edges) do Vertical(edge, "edge", "edge") end
+                end
+            end
+            local select = rawget(strip, "Select")
+            if type(opts) == "table" and opts.hanging and type(select) == "function" then
+                strip.Select = function(self, ...)
+                    local result = select(self, ...)
+                    Glass.PaintTabs(self)
+                    return result
+                end
+                Glass.PaintTabs(strip)
+            end
+        end
+        return strip
+    end)
+end
+
+--- Pieces that load after this file, put into glass as the look turns on.
+function Glass.Late()
+    if Glass.late then return end
+    Glass.late = true
+    local Shared = ns.SharedWindow
+    if Shared then
+        Wrap(Shared, "AddSwap", function(house, frame, ...)
+            local button = house(frame, ...)
+            local trim = type(frame) == "table" and rawget(frame, "titan")
+            if button and type(trim) == "table" and rawget(trim, "glass") then
+                local beside
+                pcall(function() beside = select(2, button:GetPoint(1)) end)
+                Glass.RestyleGem(button, type(beside) == "table" and beside ~= trim and beside or nil)
+            end
+            return button
+        end)
+    end
+    -- Farmer's lock gem on its panels.
+    if type(ns.PanelLock) == "table" then
+        Wrap(ns.PanelLock, "Gem", function(house, ...)
+            return Glass.RestyleGem(house(...))
+        end)
+    end
+    -- The round See-Through button on the panels used out in the world:
+    -- Farmer's Kills & Loot, Zone Board and Grind to 60, Tradeskills'
+    -- Goblin Gold.
+    if type(ns.SeeThrough) == "table" then
+        Wrap(ns.SeeThrough, "Round", function(house, ...)
+            return Glass.RestyleRound(house(...))
+        end)
+    end
+    if type(ns.GoldGoalUI) == "table" then
+        Wrap(ns.GoldGoalUI, "MakeRound", function(house, ...)
+            return Glass.RestyleRound(house(...))
+        end)
+    end
+end
+
+-- The fold gem, in glass.
+if ns.FoldWindow then
+    Wrap(ns.FoldWindow, "Add", function(house, self, frame, opts)
+        local button = house(self, frame, opts)
+        local trim = type(frame) == "table" and rawget(frame, "titan")
+        if button and type(trim) == "table" and rawget(trim, "glass") then
+            Glass.RestyleGem(button, rawget(trim, "closeButton"))
+        end
+        return button
+    end)
+end
+
+return Glass

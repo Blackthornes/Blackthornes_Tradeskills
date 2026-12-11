@@ -6407,6 +6407,105 @@ weak table. Tested in `tools/test_percentofvalue.lua`; the row shapes are
 retail's and were not yet seen on Forever (see docs/FOREVER_API_FINDINGS.md
 and the probe's "percent of value" line).
 
+## The glass look with Blackthornes UI (2026-12-10)
+
+Blackthornes UI is the sixth addon (its own repo): a glass bar along the
+top of the screen and its own auction house. When it is loaded, or on and
+loadable (it loads after the five), this addon draws in its smoked glass
+look. Without it, nothing changes. The owner asked for this to be easy to
+undo. It merged to main on his word (2026-12-11); to take it out, revert
+that merge in each of the five.
+
+- Round See-Through buttons (Farmer's `SeeThrough.Round`, Tradeskills'
+  `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
+  (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
+  whose left half is the house gold. A no-op in an addon without one.
+- `UI/GlassLook.lua` (FILE_VERSION 5, the same in all five) loads right
+  after `UI/HouseKit.lua`. `Glass.On()` decides once
+  per session, the first time it is asked after the saved data loads. The
+  player's pick of the Blizzard window style wins over glass.
+- It works like `UI/BlizzardLook.lua`: it changes `Theme.colors` in place
+  to the glass values (each with its own alpha, which `Theme.Unpack`
+  multiplies into the caller's) and wraps the house pieces (`Titanforged`
+  `Dress`, `Reach`, `Opened`, `StartGlint`; `Theme` `PaintPlate`,
+  `PlateSheen`, `SetHalo`, `HeaderGlow`, `Bevel`, `HouseHeader`, `Recess`,
+  `Fill`; `Widgets` `CreateTabStrip`; later `SharedWindow.AddSwap` and
+  `FoldWindow.Add`).
+  Each wrapper asks `Glass.On()` as it runs, so with the look off the house
+  function runs as before.
+- A window or panel on its own on the screen (parented to UIParent) gets
+  its glass body when its flat `window` fill is made. The fill stays in the
+  house code but paints nothing; its alpha and shown state go to the body
+  (`Glass.Follow`), so Kills & Loot's See-Through still fades it. Its square
+  `Theme.Border` lines go out. Panel gems (`Widgets.CreatePanelGems`) and
+  Farmer's lock gem turn into glass gems.
+- See-through palette keys (rows, hovers, borders, button faces) are mixed
+  toward the glass body's middle with a raised alpha (`Tint`), so house code
+  that paints a key's red, green and blue solid gets a dark grey, never
+  solid white.
+- Buttons are Bronze Plate in glass (the owner, 2026-12-10: "I don't like
+  that bright gold button look"; follow the Bronze Plate pattern): a solid
+  face, lighter at the top, smoked glass for plain buttons and bronze for
+  the main one and for anything painted "on" through `PaintPlate` (a
+  switch, a picked chip), lit under the mouse, a step darker held
+  (`Glass.COLORS` `plateTop`, `plateBottom`, `bronze*`, laid over the same
+  palette keys). The house paints the edges and the gold words with their
+  black shadow (`plateShadow`). Never solid gold with dark words. Picked
+  pick bar segments call `Glass.PaintPicked`.
+- Below the bar (2026-12-10: the Your Run card sat over it): a window or
+  panel on its own (any `Theme.Fill` on a frame parented to UIParent, and
+  `Titanforged:Dress`) goes through `Glass.KeepBelowBar`. It adds
+  `Glass.BarDrop(frame)` (how far Blackthornes UI's `BlackthornesUIBar`
+  reaches down, plus `BAR_GAP`, 0 while it is hidden) to the top of the
+  frame's clamp insets, now and on each show, keeping the house's own
+  insets (it wraps the frame's `SetClampRectInsets`). Only frames clamped
+  to the screen are held; anchors and saved spots are untouched.
+  The frame's `GetClampRectInsets` answers the house's own insets, the
+  ones `SetClampRectInsets` takes, and what the house asked for is kept on
+  the frame (`frame.glassBelowBar`), shared by the five copies, so a frame
+  two of them keep counts the bar once (FILE_VERSION 5, 2026-12-10).
+  Before, it answered the game's insets with the bar in them, and Butler's
+  tabs (`ButlerTabs:HoldTabsOnScreen` reads the one window's insets,
+  `LetTabsGo` sets them back) added the bar once more on every visit:
+  after seven the one window stopped a third of the way down the screen.
+  Tested in `tools/test_glasslook.lua` (section 8b).
+- The gems sit inside the window's top right corner (close at `GEM_X` in,
+  middle at `GEM_Y` down; fold and swap left of it), where the house frame
+  has them on its rim (2026-12-10: they sat over Butler's Bags button and
+  Equipment's Settings tab). A window with a button or tab up there asks
+  `Glass.GemRoom(frame)`: how far in from the right edge a button beside
+  the gems starts, clear of all three plus `BESIDE_GAP`; 0 with the look
+  off. Butler's Bags (`UI:PlaceBagsButton`) moves up beside the gems, in
+  line with them, as mockup 11's Scan button sits; inside the one window
+  the gems are put away, so `ButlerTabs` Bare calls `window:OnBare(bare)`
+  and Bags goes back to the header row. Equipment's tab bar (`Gear:Lay`)
+  stops its tabs `GemRoom` short of the right edge. Tradeskills' Scan
+  Auctions (`UI:PlaceScanButton`) starts at least `GemRoom` in, at `GEM_Y`.
+- A hanging tab strip's picked tab (2026-12-10: Your Bags looked
+  see-through): the house paints it `header`, a faint tint meant to lie on
+  a window, but a hanging tab is out over the world. `Glass.PaintTabs`
+  runs after each `Select` and gives it the `window` glass the tabs at rest
+  have, with a gold tint brighter at the top. Tabs inside a window keep the
+  house paint.
+- Corner, shadow and gem pictures are read from Blackthornes UI's own
+  `Media` folder by path (`corner_fill`, `corner_edge10`, `shadow_corner`,
+  `disc`, `ring`, `close_x`, `cross`). Without them the frame falls back to
+  square corners and no shadow.
+- The close gem (the owner's pick, 2026-12-10): a bold X from Blackthornes
+  UI's `close_x` picture, drawn at `Glass.CLOSE_MARK` (0.66) of the gem so
+  it spans 46% of it, on a calm red (`closeFill` 168, 62, 54 at 0.92) with
+  no edge at rest and a gold edge under the mouse. With an older
+  Blackthornes UI that has no `close_x`, its `cross` is drawn at 1.05 of
+  the gem instead. Blackthornes UI's own close gem matches.
+- No new player words. No saved keys.
+- Tested in `tools/test_glasslook.lua` (the same in all five): without
+  Blackthornes UI nothing changes; loaded or loadable turns glass on; off,
+  not loadable or missing leaves it off; the Blizzard style wins; the
+  choice is read once; buttons are Bronze Plate; frames on their own keep
+  below the bar; the picked hanging tab is solid; `GemRoom` clears all
+  three gems. Butler's `tools/test_glassbags.lua` and Equipment's
+  `tools/test_glasssettings.lua` check their windows.
+
 ## Goblin Gold's round See-Through button (2026-12-10)
 
 The owner asked for the round See-Through button on the panels used out

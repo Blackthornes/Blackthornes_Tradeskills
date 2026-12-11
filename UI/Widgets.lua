@@ -1004,7 +1004,11 @@ local function NewPickBar(parent, onPick)
                 local picked = segment.value == bar.picked
                 local hover = greyed and 0 or Motion:Value(segment, "hover")
                 segment.fill:SetShown(picked or hover > 0)
-                if picked then
+                local Glass = ns.GlassLook
+                if picked and Glass and Glass.On() then
+                    -- The glass look (UI/GlassLook.lua): a gold tint.
+                    Glass.PaintPicked(segment.fill, segment.label, greyed)
+                elseif picked then
                     segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
                     segment.label:SetTextColor(Theme.Unpack("ink"))
                 else

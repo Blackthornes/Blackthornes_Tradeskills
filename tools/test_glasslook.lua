@@ -1,0 +1,600 @@
+-- The glass look (UI/GlassLook.lua), outside WoW. The same checks as the
+-- other four addons' tools/test_glasslook.lua, on this repo's own fake client.
+--
+-- What must hold:
+--   1. Without Blackthornes UI nothing changes: the palette is the house's,
+--      colors keep the alpha a caller asks for, windows wear the house frame
+--      and buttons the house plate.
+--   2. With Blackthornes UI loaded, or on and loadable (it loads after this
+--      addon), the palette turns to glass, colors carry their own alpha,
+--      windows wear the glass frame with a close gem that closes, and
+--      buttons paint as glass.
+--   3. Blackthornes UI turned off, not loadable or missing: no glass.
+--   4. The player's pick of the Blizzard window style wins over glass.
+--   5. The choice is read once.
+--   6. See-Through fades the whole glass body and button faces, not only
+--      the rim. The game ignores SetAlpha on a shaded texture (one with
+--      SetGradient), so a fade must paint each piece again.
+--   7. Buttons are Bronze Plate in glass, never solid gold.
+--   8. Windows and panels on their own keep below Blackthornes UI's bar.
+--      The insets a window reads back are the house's own, so reading
+--      them and setting them back never takes the bar twice.
+--   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
+--      with a gold tint (it was see-through over the world).
+--  10. Glass.GemRoom says how far in a button beside the gems starts,
+--      clear of all three.
+
+local ns
+
+local saved = {}
+for _, name in ipairs({ "CreateFrame", "UIParent", "CreateColor", "GameTooltip", "C_AddOns",
+    "IsAddOnLoaded", "GetAddOnEnableState", "UnitName", "BlackthornesUIBar" }) do saved[name] = rawget(_G, name) end
+
+-- Art the pretend client lacks.
+local missing = {}
+
+
+-- Whether this client can desaturate a texture (SetDesaturated's answer).
+local desaturates = false
+
+local function Region(parent)
+    local region = { shown = true, parent = parent, scripts = {}, points = {}, alpha = 1,
+        width = 0, height = 0, events = {}, children = {} }
+
+    region.Show = function(self)
+        local was = self.shown
+        self.shown = true
+        if not was and self.scripts.OnShow then self.scripts.OnShow(self) end
+    end
+    region.Hide = function(self)
+        local was = self.shown
+        self.shown = false
+        if was and self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+    region.SetShown = function(self, on) if on then self:Show() else self:Hide() end end
+    region.IsShown = function(self) return self.shown end
+    region.IsVisible = function(self) return self.shown end
+    region.SetAlpha = function(self, a) self.alpha = a end
+    region.GetAlpha = function(self) return self.alpha end
+    region.SetWidth = function(self, w)
+        self.width = w
+        if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, self.height) end
+    end
+    region.SetHeight = function(self, h) self.height = h end
+    region.GetWidth = function(self) return self.width end
+    region.GetHeight = function(self) return self.height end
+    region.SetSize = function(self, w, h)
+        self.width, self.height = w, h
+        if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
+    end
+    region.SetColorTexture = function(self, r, g, b, a) self.color = { r, g, b, a or 1 } end
+    region.SetGradient = function(self, orientation, from, to)
+        self.gradient = { orientation, from, to }
+    end
+    region.SetTextColor = function(self, r, g, b, a) self.textColor = { r, g, b, a } end
+    region.SetText = function(self, text) self.text = text end
+    region.GetText = function(self) return self.text end
+    region.GetStringWidth = function(self) return #(self.text or "") * 6 end
+    region.SetScript = function(self, name, fn) self.scripts[name] = fn end
+    region.GetScript = function(self, name) return self.scripts[name] end
+    region.HookScript = function(self, name, fn)
+        local old = self.scripts[name]
+        self.scripts[name] = function(...)
+            if old then old(...) end
+            fn(...)
+        end
+    end
+
+    -- As the game does: the short forms fill in the parent and the same
+    -- point, and setting a point the region already has moves that one.
+    region.SetPoint = function(self, point, a, b, c, d)
+        local relativeTo, relativePoint, x, y
+        if a == nil or type(a) == "number" then
+            relativeTo, relativePoint, x, y = self.parent, point, a or 0, b or 0
+        elseif type(b) == "string" then
+            relativeTo, relativePoint, x, y = a, b, c or 0, d or 0
+        else
+            relativeTo, relativePoint, x, y = a, point, b or 0, c or 0
+        end
+
+        local anchor = { point, relativeTo, relativePoint, x, y }
+        for index, existing in ipairs(self.points) do
+            if existing[1] == point then
+                self.points[index] = anchor
+                return
+            end
+        end
+        self.points[#self.points + 1] = anchor
+    end
+    region.ClearAllPoints = function(self) self.points = {} end
+    region.GetNumPoints = function(self) return #self.points end
+    region.GetPoint = function(self, index)
+        local p = self.points[index or 1]
+        if not p then return nil end
+        return p[1], p[2], p[3], p[4], p[5]
+    end
+    region.IsMouseOver = function(self) return self.mouseOver == true end
+    region.RegisterEvent = function(self, event) self.events[event] = true end
+    region.UnregisterEvent = function(self, event) self.events[event] = nil end
+    region.regions = {}
+    region.CreateTexture = function(self)
+        local texture = Region(self)
+        self.regions[#self.regions + 1] = texture
+        return texture
+    end
+    region.GetRegions = function(self) return unpack(self.regions) end
+    region.GetTextureFileID = function(self)
+        if self.texture == nil or missing[self.texture] then return nil end
+        return 1
+    end
+    region.SetVertexColor = function(self, r, g, b, a) self.vertex = { r, g, b, a } end
+    region.SetDesaturated = function(self, on) self.desaturated = on return desaturates end
+    region.CreateFontString = function(self) return Region(self) end
+    region.GetParent = function(self) return self.parent end
+    region.GetMinMaxValues = function(self) return self.min or 0, self.max or 0 end
+    region.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
+    region.GetValue = function(self) return self.value or 0 end
+    region.SetValue = function(self, v) self.value = v end
+    region.SetTexture = function(self, path) self.texture = path end
+    region.SetTexCoord = function(self, ...) self.coords = { ... } end
+    region.SetRotation = function(self, radians) self.rotation = radians end
+    region.SetBlendMode = function(self, mode) self.blend = mode end
+    region.SetFrameLevel = function(self, level) self.level = level end
+    region.GetFrameLevel = function(self) return self.level or 1 end
+
+    -- Any other method does nothing. Fields read as nil, as on a real frame,
+    -- so a button no one disabled is not taken for a disabled one.
+    return setmetatable(region, { __index = function(_, key)
+        if type(key) == "string" and key:match("^%u") then return function() end end
+    end })
+end
+
+-- Frames remember their children, so a test can find the ones a widget keeps
+-- to itself (a menu's entries).
+local templates = {}
+CreateFrame = function(_, _, parent, template)
+    local frame = Region(parent)
+    frame.template = template
+    templates[#templates + 1] = template
+    if type(parent) == "table" and rawget(parent, "children") then
+        parent.children[#parent.children + 1] = frame
+    end
+    return frame
+end
+UIParent = Region()
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+GameTooltip = Region()
+
+
+
+
+--- Load the look's files with Blackthornes UI in the state given:
+--- "loaded", "enabled" (on, loads later), "unloadable", "off" or "missing".
+local function Fresh(state, settings)
+    _G.UnitName = function() return "Tester" end
+    _G.IsAddOnLoaded = nil
+    _G.GetAddOnEnableState = nil
+    _G.C_AddOns = {
+        IsAddOnLoaded = function(name) return name == "Blackthornes_UI" and state == "loaded" end,
+        GetAddOnEnableState = function(name)
+            if name ~= "Blackthornes_UI" then return 0 end
+            if state == "loaded" or state == "enabled" or state == "unloadable" then return 2 end
+            return 0
+        end,
+        IsAddOnLoadable = function(name)
+            if name ~= "Blackthornes_UI" then return false end
+            return state ~= "unloadable" and state ~= "missing"
+        end,
+    }
+    ns = {}
+    settings = settings or {}
+    ns.Config = {
+        Get = function(_, key) return settings[key] end,
+        Set = function(_, key, value) settings[key] = value end,
+    }
+    for _, path in ipairs({ "/UI/Theme.lua", "/UI/BlizzardLook.lua", "/UI/Widgets.lua", "/UI/Titanforged.lua",
+        "/UI/HouseKit.lua", "/UI/GlassLook.lua" }) do
+        local chunk = assert(loadfile(lfs_cwd .. path))
+        chunk("Blackthornes_TS", ns)
+    end
+    ns.db = {}
+    return ns
+end
+
+local passed, failed = 0, 0
+local function check(label, ok)
+    ok = ok and true or false
+    if ok then passed = passed + 1 else failed = failed + 1 end
+    print(string.format("  %-66s %s", label, ok and "ok" or "WRONG"))
+end
+
+local function Window()
+    local window = Region()
+    window:SetSize(400, 300)
+    return window
+end
+
+print("")
+print("without Blackthornes UI")
+do
+    Fresh("missing")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("the file loads", Glass ~= nil)
+    check("no glass", Glass.On() == false)
+    check("the window color is the house's", Theme.colors.window[4] == nil)
+    local _, _, _, a = Theme.Unpack("glassAlt", 0.5)
+    check("a caller's alpha stays", a == 0.5)
+    local _, _, _, full = Theme.Unpack("window")
+    check("no alpha asked is whole", full == 1)
+    local trim = ns.Titanforged:Dress(Window(), { title = "Window", close = function() end })
+    check("the house frame", type(trim) == "table" and not rawget(trim, "glass"))
+    local face = Region()
+    Theme.PaintPlate(face, false, 0, false)
+    check("buttons wear the house plate", face.plateTop == nil or face.plateTop[1] < 0.5)
+end
+
+print("")
+print("with Blackthornes UI loaded")
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("glass with Blackthornes UI loaded", Glass.On() == true)
+    check("the window is see-through glass", Theme.colors.window[4] == 0.95)
+    local rr, rg, rb, a = Theme.Unpack("glassAlt", 1)
+    check("a row's own alpha counts", a > 0 and a < 0.5)
+    check("a row painted solid is dark, not white", rr < 0.2 and rg < 0.2 and rb < 0.2)
+    local hr = Theme.Unpack("rowHover")
+    check("a hover painted solid is dark, not white", hr < 0.3)
+    local _, _, _, half = Theme.Unpack("panel", 0.5)
+    check("a caller's alpha is folded in", math.abs(half - 0.45) < 1e-6)
+    local r, g, b, t = Theme.Unpack("text")
+    check("values are near white", r > 0.9 and g > 0.9 and b > 0.9 and t == 1)
+    local closed = false
+    local frame = Window()
+    local trim = ns.Titanforged:Dress(frame, { title = "Window", close = function() closed = true end })
+    check("the glass frame", type(trim) == "table" and rawget(trim, "glass") == true)
+    check("the frame keeps its trim", rawget(frame, "titan") == trim)
+    check("a name in the corner", trim.plate and trim.plate.label ~= nil)
+    local close = trim.closeButton
+    check("a close gem", close ~= nil)
+    if close then close:GetScript("OnClick")(close) end
+    check("the close gem closes", closed)
+    -- The close gem (the owner's pick, 2026-12-10): a bold X on a calm red,
+    -- no edge at rest, a gold edge under the mouse.
+    do
+        local G = ns.GlassLook
+        -- A button and textures that keep what is set on them, the same in
+        -- every addon's fake game.
+        local function Keeper()
+            return setmetatable({}, { __index = function() return function() end end })
+        end
+        local function Texture()
+            local t = Keeper()
+            function t:SetTexture(path) self._tex = path end
+            function t:GetTexture() return self._tex end
+            function t:SetSize(w, h) self._w, self._h = w, h end
+            function t:GetWidth() return self._w end
+            function t:SetVertexColor(r, g, b2, a2) self._vc = { r, g, b2, a2 == nil and 1 or a2 } end
+            function t:GetVertexColor() return unpack(self._vc or { 1, 1, 1, 1 }) end
+            return t
+        end
+        local function Gem(art)
+            local button = Keeper()
+            function button:SetSize(w, h) self._w, self._h = w, h end
+            function button:GetWidth() return self._w end
+            function button:CreateTexture() return Texture() end
+            local had = G.HasArt
+            G.HasArt = art
+            G.Gem(button, "close")
+            G.HasArt = had
+            return button
+        end
+        local gem = Gem(function() return true end)
+        local tex = gem.cross:GetTexture()
+        check("the close gem's X is the bold one", type(tex) == "string" and tex:find("close_x") ~= nil, tex)
+        local share = gem.cross:GetWidth() / gem:GetWidth()
+        check("drawn two thirds of the gem's width", math.abs(share - 0.66) < 0.01, share)
+        local fr, fg, _, fa = gem.disc:GetVertexColor()
+        check("a calm red", math.abs(fr - 168 / 255) < 0.01 and math.abs(fg - 62 / 255) < 0.01 and fa > 0.9, fr)
+        check("no edge of its own", select(4, gem.ring:GetVertexColor()) == 0)
+        gem.PaintGlass(1)
+        local er, eg, eb, ea = gem.ring:GetVertexColor()
+        check("a gold edge under the mouse", ea == 1 and er > eb and math.abs(eg - 226 / 255) < 0.01, eg)
+        gem.PaintGlass(0)
+        check("and none after", select(4, gem.ring:GetVertexColor()) == 0)
+        local old = Gem(function(name) return name ~= "close_x" end)
+        local oldTex = old.cross:GetTexture()
+        local oldShare = old.cross:GetWidth() / old:GetWidth()
+        check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
+            and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
+    end
+    check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
+    local slim = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true })
+    check("a slim window is glass too", rawget(slim, "glass") == true)
+    -- Bronze Plate in glass: solid dark faces, the main one bronze, never
+    -- the solid gold the owner turned down (2026-12-10).
+    local plain, on, held = Region(), Region(), Region()
+    Theme.PaintPlate(plain, false, 0, false)
+    Theme.PaintPlate(on, true, 0, false)
+    Theme.PaintPlate(held, true, 0, true)
+    check("a plain button is a solid smoked glass face", plain.plateTop and plain.plateTop[1] < 0.3
+        and plain.plateAlpha[1] >= 0.9 and plain.plateAlpha[2] >= 0.9)
+    check("lighter at the top", plain.plateTop and plain.plateTop[1] > plain.plateBottom[1])
+    check("a switch that is on is bronze", on.plateTop and on.plateTop[1] > on.plateTop[3]
+        and on.plateTop[1] < 0.45 and on.plateAlpha[1] >= 0.9)
+    check("held, a step darker", held.plateTop and held.plateTop[1] < on.plateTop[1])
+    local main = ns.Widgets.CreateButton(Window(), "Go", function() end, { primary = true })
+    local face = main and main.background
+    check("the main button is bronze, never solid gold", face and not rawget(face, "glassMain")
+        and face.plateTop and face.plateTop[1] < 0.45 and face.plateTop[1] > face.plateTop[3])
+    local _, _, _, shadow = Theme.Unpack("plateShadow")
+    check("the words keep their black shadow", shadow == 1)
+end
+
+print("")
+print("below Blackthornes UI's bar")
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("glass for the bar checks", Glass.On() == true)
+    local getTop = UIParent.GetTop
+    UIParent.GetTop = function() return 768 end
+    local bar = Region()
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    check("the bar reaches 31 down, with its gap", Glass.BarDrop() == 31 + Glass.BAR_GAP)
+
+    local function Clamped(frame)
+        frame.SetClampRectInsets = function(self, l, r, t, b) self.clamp = { l, r, t, b } end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        return frame
+    end
+    local frame = Clamped(Window())
+    Theme.Fill(frame, "window", 0.94)
+    check("a window on its own keeps below the bar", frame.clamp and frame.clamp[3] == 31 + Glass.BAR_GAP)
+    frame:SetClampRectInsets(-2, 2, 6, -2)
+    check("the house's own insets still count", frame.clamp[1] == -2
+        and frame.clamp[3] == 6 + 31 + Glass.BAR_GAP and frame.clamp[4] == -2)
+    bar:Hide()
+    frame:GetScript("OnShow")(frame)
+    check("the bar hidden: only the house's insets", frame.clamp[3] == 6)
+    bar:Show()
+    local inside = Clamped(Region(frame))
+    Theme.Fill(inside, "panel")
+    check("a piece inside a window is left alone", rawget(inside, "clamp") == nil)
+    _G.BlackthornesUIBar = nil
+    UIParent.GetTop = getTop
+end
+
+print("")
+print("the insets a window reads back are the house's own")
+-- Butler reads the one window's insets, sets them with its tabs' reach and
+-- puts them back as it leaves. Each read gave the bar's room as if the
+-- house had asked for it, so every visit to Butler pushed the window's
+-- highest spot one bar further down the screen (2026-12-10).
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    local getTop = UIParent.GetTop
+    UIParent.GetTop = function() return 768 end
+    local bar = Region()
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    local drop = 31 + Glass.BAR_GAP
+
+    local function Clamped(frame)
+        frame.SetClampRectInsets = function(self, l, r, t, b) self.clamp = { l, r, t, b } end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        return frame
+    end
+    local frame = Clamped(Window())
+    Theme.Fill(frame, "window")
+    frame:SetClampRectInsets(0, 0, 0, 0)
+    local _, _, top = frame:GetClampRectInsets()
+    check("the insets read back are the house's own", top == 0)
+    for _ = 1, 7 do
+        local l, r, t, b = frame:GetClampRectInsets()
+        frame:SetClampRectInsets(l, r, t, -32)
+        frame:SetClampRectInsets(l, r, t, b)
+    end
+    check("read and set back 7 times, the window still goes up to the bar", frame.clamp[3] == drop)
+    check("and its bottom inset is back", frame.clamp[4] == 0)
+
+    -- Two of the five keep the same window: the bar counts once.
+    Fresh("loaded")
+    UIParent.GetTop = function() return 768 end
+    ns.GlassLook.KeepBelowBar(frame)
+    frame:SetClampRectInsets(0, 0, 0, 0)
+    frame:GetScript("OnShow")(frame)
+    check("kept by two addons, the bar counts once", frame.clamp[3] == drop)
+    _G.BlackthornesUIBar = nil
+    UIParent.GetTop = getTop
+end
+
+print("")
+print("loading later, off, not loadable, missing")
+do
+    Fresh("enabled")
+    check("glass when Blackthornes UI loads later", ns.GlassLook.On() == true)
+    for _, state in ipairs({ "off", "unloadable", "missing" }) do
+        Fresh(state)
+        check("no glass when Blackthornes UI is " .. state, ns.GlassLook.On() == false)
+    end
+end
+
+print("")
+print("the Blizzard window style wins")
+do
+    Fresh("loaded", { windowStyle = "blizzard" })
+    check("the Blizzard style wins", ns.GlassLook.On() == false)
+    check("its palette is not glass", ns.Theme.colors.window[4] == nil)
+end
+
+print("")
+print("read once")
+do
+    Fresh("missing")
+    check("house first", ns.GlassLook.On() == false)
+    _G.C_AddOns.IsAddOnLoaded = function(name) return name == "Blackthornes_UI" end
+    check("still house after it loads", ns.GlassLook.On() == false)
+    check("palette untouched", ns.Theme.colors.window[4] == nil)
+end
+
+print("")
+print("see-through fades the whole body, as the game draws it")
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    -- A texture that draws as the game does: its own alpha counts only
+    -- while it has no gradient.
+    local function GameTexture(parent)
+        local tex = Region(parent)
+        tex.SetColorTexture = function(self, _, _, _, a) self.shade, self.paint = nil, a or 1 end
+        tex.SetTexture = function(self, path) self.texture, self.shade, self.paint = path, nil, 1 end
+        tex.SetGradient = function(self, _, low, high) self.shade = math.max(low.a or 1, high.a or 1) end
+        tex.SetVertexColor = function(self, _, _, _, a) self.tint = a or 1 end
+        tex.Shows = function(self)
+            local own = self.shade and 1 or (self.alpha or 1)
+            return own * (self.shade or self.paint or 1) * (self.tint or 1)
+        end
+        return tex
+    end
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local made = {}
+    local frame = Window()
+    frame.CreateTexture = function(self)
+        local tex = GameTexture(self)
+        made[#made + 1] = tex
+        return tex
+    end
+    local back = Theme.Fill(frame, "window", 0.88)
+    Glass.HasArt = hasArt
+    local body = rawget(frame, "glassBody")
+    check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
+    local base = {}
+    for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local function Worst(want)
+        local worst = 0
+        for i, tex in ipairs(made) do worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        return worst
+    end
+    back:SetAlpha(0.15)
+    check("at Most every piece fades, the shaded middle too", Worst(0.15) < 1e-6)
+    check("the middle still shows a little", body.upper:Shows() > 0)
+    check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
+    back:SetAlpha(1)
+    check("solid again, whole", Worst(1) < 1e-6)
+
+    local face = GameTexture()
+    Theme.PaintPlate(face, false, 0, false)
+    local plain = face:Shows()
+    Theme.PaintPlate(face, false, 1, false)
+    local lit = face:Shows()
+    Theme.PaintPlate(face, false, 0, false)
+    face:SetAlpha(0.2)
+    check("a button face fades", math.abs(face:Shows() - plain * 0.2) < 1e-6)
+    Theme.PaintPlate(face, false, 1, false)
+    check("a face lit under the mouse keeps its fade", math.abs(face:Shows() - lit * 0.2) < 1e-6)
+    face:SetAlpha(1)
+    check("a face comes back whole", math.abs(face:Shows() - lit) < 1e-6)
+end
+
+print("")
+print("the picked hanging tab")
+do
+    local function Strip()
+        return ns.Widgets.CreateTabStrip(Window(),
+            { { key = "a", text = "A" }, { key = "b", text = "B" } }, nil, { width = 300, hanging = true })
+    end
+    Fresh("loaded")
+    local strip = Strip()
+    strip:Select("a")
+    local picked, rest = strip.tabs[1], strip.tabs[2]
+    local alpha, restAlpha = picked.background.color[4], rest.background.color[4]
+    check("the picked tab is as solid as the tab at rest", alpha >= restAlpha and alpha >= 0.9)
+    local shade = picked.lit.gradient
+    check("with a gold tint over it", picked.lit:IsShown() and shade ~= nil
+        and shade[3].r > 0.85 and shade[3].b < 0.5 and shade[3].a > 0 and shade[3].a < 0.5)
+    strip:Select("b")
+    check("the next tab picked is solid too", strip.tabs[2].background.color[4] >= 0.9)
+
+    Fresh("missing")
+    local plain = Strip()
+    plain:Select("a")
+    local hr, hg, hb, ha = ns.Theme.Unpack("header")
+    local face = plain.tabs[1].background.color
+    check("without glass the house paints it as before",
+        face[1] == hr and face[2] == hg and face[3] == hb and face[4] == ha)
+end
+
+print("")
+print("room beside the gems")
+do
+    Fresh("loaded")
+    local Glass = ns.GlassLook
+    local frame = Window()
+    check("no frame, no room", Glass.GemRoom(nil) == 0 and Glass.GemRoom(frame) == 0)
+    ns.Titanforged:Dress(frame, { title = "Window", close = function() end })
+    local one = Glass.GEM_X + Glass.GEM / 2
+    check("clear of the close gem", math.abs(Glass.GemRoom(frame) - (one + Glass.BESIDE_GAP)) < 1e-6)
+    frame.blackthornesSwap = Region(frame)
+    check("clear of the swap gem with no fold gem",
+        Glass.GemRoom(frame) >= one + Glass.GEM_GAP + Glass.GEM + 4)
+    frame.blackthornesFold = { button = Region(frame) }
+    local three = one + 2 * (Glass.GEM_GAP + Glass.GEM)
+    check("clear of all three gems", Glass.GemRoom(frame) >= three + 4)
+    check("in line with them", Glass.GEM_Y == Glass.NAME_Y - 5)
+
+    Fresh("missing")
+    local plain = Window()
+    ns.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    check("without glass the gems sit on the rim: no room", ns.GlassLook.GemRoom(plain) == 0)
+end
+
+print("")
+print("the round See-Through button")
+do
+    -- Goblin Gold's round button (the owner, 2026-12-10), as
+    -- GoldGoalUI.MakeRound draws it, turns into a glass gem.
+    Fresh("loaded")
+    ns.GoldGoalUI = { MakeRound = function(parent)
+        local round = CreateFrame("Button", nil, parent)
+        round.back = round:CreateTexture(nil, "ARTWORK")
+        round.face = round:CreateTexture(nil, "ARTWORK", nil, 1)
+        round.half = round:CreateTexture(nil, "ARTWORK", nil, 2)
+        return round
+    end }
+    local Glass = ns.GlassLook
+    check("glass with Blackthornes UI loaded", Glass.On() == true)
+    local round = ns.GoldGoalUI.MakeRound(Window())
+    check("Goblin Gold's round button is a glass gem", rawget(round, "glassGem") == true
+        and round.disc ~= nil and round.ring ~= nil)
+    check("the gems' size", round:GetWidth() == Glass.GEM)
+    check("the house disc goes out", round.back:GetAlpha() == 0 and round.face:GetAlpha() == 0)
+    check("a small ring round its middle", round.seeMark ~= nil)
+    check("the gold half kept", round.half:IsShown() and round.half:GetAlpha() ~= 0)
+
+    Fresh("missing")
+    ns.GoldGoalUI = { MakeRound = function(parent)
+        local plain = CreateFrame("Button", nil, parent)
+        plain.back = plain:CreateTexture(nil, "ARTWORK")
+        return plain
+    end }
+    ns.GlassLook.On()
+    local plain = ns.GoldGoalUI.MakeRound(Window())
+    check("without glass the house button stays", not rawget(plain, "glassGem"))
+end
+
+if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
+for key in pairs(saved) do _G[key] = saved[key] end
+
+print("")
+print(string.format("%d passed, %d failed", passed, failed))
+assert(failed == 0, "glass look tests failed")

@@ -145,6 +145,7 @@ UI\Titanforged.lua
 UI\FoldWindow.lua
 UI\Plaque.lua
 UI\HouseKit.lua
+UI\GlassLook.lua
 UI\RowMenu.lua
 UI\Notice.lua
 UI\SharedChoices.lua
