@@ -85,9 +85,24 @@ jobs:
       # #announcements. Needs the DISCORD_WEBHOOK_URL repository secret, which
       # the owner sets himself; without it this step does nothing. A failure
       # here shows as a warning and never undoes the upload above.
+      # A quiet release skips it: [no-announce] in the message of the commit
+      # the tag points at (the merge commit of a release PR). The message is
+      # read from git, because a run started by tag-release.yml has no pushed
+      # commit in its event. If the message can't be read, nothing is posted.
       - name: Announce on Discord
-        if: ${{ !contains(github.event.head_commit.message, '[no-announce]') }}
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python tools/announce_discord.py "${{ github.ref_name }}"
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! message="$(git log -1 --format=%B HEAD)"; then
+            echo "Could not read the release commit's message. Nothing was posted." >&2
+            exit 1
+          fi
+          case "$message" in
+            *"[no-announce]"*)
+              echo "Quiet release: nothing was posted on Discord."
+              exit 0
+              ;;
+          esac
+          python tools/announce_discord.py "$TAG"
