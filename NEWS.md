@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.1
+
+Fixes and changes:
+- The percent of value stays inside the price column in the buy window.
+- Search All on the Buy tab fills the amount you still need again.
+
 ## 1.73.0
 
 - Goblin Gold has a round See-Through button to turn it off and on.
