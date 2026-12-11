@@ -8,9 +8,15 @@
 -- update (a reload, a loading screen) reads auras as this addon and stops
 -- with "Auras cannot be accessed when secret while tainted by
 -- 'Blackthornes_TS'". So a game frame is never hidden here. It is made
--- see-through (SetAlpha) and stops taking the mouse (EnableMouse), which run
--- no game code, and both are put back as they were. Nothing is written to the
--- game's frames: what was changed is kept in this file's own table.
+-- see-through (SetAlpha) and stops taking the mouse (EnableMouse) and the
+-- mouse wheel (EnableMouseWheel), which run no game code, and all are put
+-- back as they were. Nothing is written to the game's frames: what was
+-- changed is kept in this file's own table.
+--
+-- The wheel is its own switch: a list with its clicks off still takes a turn
+-- of the wheel. Left on, a faded list took the turn and scrolled out of
+-- sight. The same file is in Tradeskills, Butler, Equipment and Blackthornes
+-- UI; a fix to one belongs in all.
 
 local _, ns = ...
 
@@ -20,7 +26,8 @@ local Veil = ns.NewModule("Veil")
 local MOST_DEPTH = 8
 local MOST_FRAMES = 600
 
--- [frame] = { alpha = what it was, mouse = { [frame] = { click, motion } } }
+-- [frame] = { alpha = what it was, mouse = { [frame] = { click, motion } },
+--             wheel = { [frame] = true } (the pieces that took the wheel) }
 local covered = setmetatable({}, { __mode = "k" })
 
 local function InCombat()
@@ -50,6 +57,15 @@ local function Mouse(frame)
         motion = click
     end
     return click, motion
+end
+
+local function Wheel(frame)
+    return Ask(frame, "IsMouseWheelEnabled") == true
+end
+
+local function SetWheel(frame, on)
+    local enable = frame.EnableMouseWheel
+    return type(enable) == "function" and pcall(enable, frame, on)
 end
 
 local function SetMouse(frame, click, motion)
@@ -84,14 +100,18 @@ function Veil:Covers(frame)
 end
 
 --- Make the frame see-through and stop it and what is inside it taking the
---- mouse. Safe to call again: it then catches pieces the game added since.
---- True when all of it is done; false when a protected piece has to wait for
---- combat to end (call again then).
+--- mouse and the wheel. Safe to call again: it then catches pieces the game
+--- added since. True when all of it is done; false when a protected piece
+--- has to wait for combat to end (call again then).
 function Veil:Cover(frame)
     if type(frame) ~= "table" then return false end
     local state = covered[frame]
     if not state then
-        state = { alpha = tonumber(Ask(frame, "GetAlpha")) or 1, mouse = setmetatable({}, { __mode = "k" }) }
+        state = {
+            alpha = tonumber(Ask(frame, "GetAlpha")) or 1,
+            mouse = setmetatable({}, { __mode = "k" }),
+            wheel = setmetatable({}, { __mode = "k" }),
+        }
         covered[frame] = state
     end
     if type(frame.SetAlpha) == "function" then pcall(frame.SetAlpha, frame, 0) end
@@ -99,14 +119,17 @@ function Veil:Cover(frame)
     local waiting = false
     local fighting = InCombat()
     Each(frame, function(piece)
-        if state.mouse[piece] then return end
-        local click, motion = Mouse(piece)
-        if not (click or motion) then return end
+        local click, motion = false, false
+        if not state.mouse[piece] then click, motion = Mouse(piece) end
+        -- Asked every time: the game may turn a list's wheel on again.
+        local wheel = Wheel(piece)
+        if not (click or motion or wheel) then return end
         if fighting and Ask(piece, "IsProtected") then
             waiting = true
             return
         end
-        if SetMouse(piece, false, false) then state.mouse[piece] = { click, motion } end
+        if (click or motion) and SetMouse(piece, false, false) then state.mouse[piece] = { click, motion } end
+        if wheel and SetWheel(piece, false) then state.wheel[piece] = true end
     end)
     return not waiting
 end
@@ -124,6 +147,14 @@ function Veil:Uncover(frame)
         else
             SetMouse(piece, was[1], was[2])
             state.mouse[piece] = nil
+        end
+    end
+    for piece in pairs(state.wheel) do
+        if fighting and Ask(piece, "IsProtected") then
+            waiting = true
+        else
+            SetWheel(piece, true)
+            state.wheel[piece] = nil
         end
     end
     if type(frame.SetAlpha) == "function" then pcall(frame.SetAlpha, frame, state.alpha) end
