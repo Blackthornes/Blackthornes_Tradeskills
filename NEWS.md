@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.3
+
+Fixes and changes:
+- Items you keep stay off the Disenchanting tab's bag list.
+- The Material Finder no longer suggests breaking items you keep.
+- The mouse wheel no longer scrolls a window that is hidden from view.
+
 ## 1.73.2
 
 Fixes and changes:
