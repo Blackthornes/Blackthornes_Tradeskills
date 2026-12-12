@@ -197,6 +197,21 @@ function Cost:IsCooldownCraft(recipeID, recipe)
     return false
 end
 
+--- Does a recipe take the very item it makes? "The Mortar: Reloaded"
+--- makes a Goblin Mortar out of a Goblin Mortar. It is no way to make one:
+--- picked as the item's recipe, its cost was a bought mortar plus the rest,
+--- and the tooltip's Profit Now showed a loss the Profit tab didn't (a
+--- player's report, 2026-12-12). So no index below names it for its item.
+local function TakesItsOwnItem(recipe)
+    local made = recipe and recipe.outputItemID
+    if not made then return false end
+    for _, reagent in ipairs(recipe.reagents or {}) do
+        if type(reagent) == "table" and reagent.itemID == made then return true end
+    end
+    return false
+end
+Cost.TakesItsOwnItem = TakesItsOwnItem
+
 function Cost:RebuildOutputIndex()
     local index = {}
 
@@ -212,7 +227,7 @@ function Cost:RebuildOutputIndex()
         local cooldown = recipe.outputItemID and self:IsCooldownCraft(recipeID, recipe)
             and not self:IsAlwaysSubCraft(recipeID)
         if recipe.outputItemID and not dropped and not cooldown
-            and not self:IsNeverSubCraft(recipeID) then
+            and not self:IsNeverSubCraft(recipeID) and not TakesItsOwnItem(recipe) then
             index[recipe.outputItemID] = recipeID
         end
     end
@@ -224,7 +239,7 @@ function Cost:RebuildOutputIndex()
 
     if ns.Recipes.GetAccountWide then
         for recipeID, recipe in pairs(ns.Recipes:GetAccountWide(true)) do
-            if recipe.outputItemID then
+            if recipe.outputItemID and not TakesItsOwnItem(recipe) then
                 anywhere[recipe.outputItemID] = recipeID
                 if not self:IsCooldownCraft(recipeID, recipe) or self:IsAlwaysSubCraft(recipeID) then
                     make[recipe.outputItemID] = recipeID
@@ -281,7 +296,7 @@ function Cost:BuildAltIndex()
                     and ns.Recipes:IsDropped(recipe, characterKey)
                 local cooldown = itemID and self:IsCooldownCraft(recipeID, recipe)
                 if itemID and not list[itemID] and not dropped and not cooldown
-                    and not self:IsNeverSubCraft(recipeID) then
+                    and not self:IsNeverSubCraft(recipeID) and not TakesItsOwnItem(recipe) then
                     list[itemID] = { recipeID = recipeID, characterKey = characterKey }
                 end
             end

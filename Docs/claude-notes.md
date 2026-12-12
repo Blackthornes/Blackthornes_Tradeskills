@@ -4698,6 +4698,13 @@ shows the current amount.
 
 Tested in `tools/test_craftedcost.lua` and `tools/test_queuecrafttime.lua`.
 
+A recipe that takes the item it makes ("The Mortar: Reloaded" makes a
+Goblin Mortar from a Goblin Mortar) is named by no index in `Logic/Cost.lua`
+(`Cost.TakesItsOwnItem`). Named last for the mortar, it made Costs Now a
+bought mortar plus the rest, and Profit Now a loss while the Profit tab's
+Goblin Mortar row showed a profit (a player's report, 2026-12-12). It keeps
+its own row on the Profit tab. Tested in `tools/test_owniteminrecipe.lua`.
+
 ## Look choices (Font, Colors, Fold Gem, 2026-11-26)
 
 The owner said build it (Equipment improvement idea 9, words from its
