@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The tooltip's Profit Now for a Goblin Mortar matches the Profit tab.
+- **Fix.** Using a scroll or other item from your bags no longer shows a "tried to call a protected function" error.
+- **Fix.** A list's Search All results stay on the Buy tab the first time you open the auction house.
+
 ## 1.73.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
