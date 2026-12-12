@@ -6445,7 +6445,7 @@ that merge in each of the five.
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
   (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
   whose left half is the house gold. A no-op in an addon without one.
-- `UI/GlassLook.lua` (FILE_VERSION 5, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 6, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6494,6 +6494,18 @@ that merge in each of the five.
   `LetTabsGo` sets them back) added the bar once more on every visit:
   after seven the one window stopped a third of the way down the screen.
   Tested in `tools/test_glasslook.lua` (section 8b).
+- The bar built after a panel (FILE_VERSION 6, 2026-12-12): a panel open
+  at login (Kills & Loot, Goblin Gold) is built and shown before
+  Blackthornes UI builds its bar, because that addon loads after the
+  five. Read only as a frame showed, the bar was never counted for such a
+  panel until it was closed and opened again. Each copy now keeps its
+  frames in a weak list. `Glass.BarCame` runs once on
+  `PLAYER_ENTERING_WORLD` (`Glass.barWatcher`): it hooks the bar's OnShow,
+  OnHide and OnSizeChanged (`Glass.WatchBar`) and holds every kept frame
+  again (`Glass.BarMoved`, which does nothing while the bar is where it
+  was). Nothing is hooked without the glass look. The watcher is its own
+  frame, as the file's `ADDON_LOADED` one is, because `ns.RegisterEvent`
+  takes different arguments in the five addons.
 - The gems sit inside the window's top right corner (close at `GEM_X` in,
   middle at `GEM_Y` down; fold and swap left of it), where the house frame
   has them on its rim (2026-12-10: they sat over Butler's Bags button and
