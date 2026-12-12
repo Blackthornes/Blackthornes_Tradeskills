@@ -25,6 +25,8 @@
 --     one set of search results, and the whole-list search took over the
 --     player's: a list's Search All showed nothing on the Buy tab until
 --     the auction house was opened again (a player's report, 2026-12-12).
+--     The favourites the Buy tab shows as the auction house opens are kept
+--     the same way, until another search replaces them.
 --   * It never lists anything and never asks anything. A check marks the
 --     price checked (Posting:NoteChecked, by the scanner), and only the row
 --     it was for is drawn again.
@@ -101,7 +103,7 @@ end
 function CheckAhead:Stop()
     Drop(self)
     self.tried, self.allAt, self.holdUntil, self.nextLook, self.since = nil, nil, nil, nil, nil
-    self.playerSearched = nil
+    self.playerSearched, self.favourites = nil, nil
 end
 
 --- Has the player sent a search of their own this visit? Its results are
@@ -110,9 +112,31 @@ function CheckAhead:PlayerSearched()
     return rawget(self, "playerSearched") == true
 end
 
+--- Are the player's favourites the results on show? The Buy tab searches
+--- for them by itself as the auction house opens, and again on a click on
+--- its star.
+function CheckAhead:FavouritesOnShow()
+    return rawget(self, "favourites") == true
+end
+
+--- Would the search for the whole list replace results the player is
+--- looking at?
+function CheckAhead:KeepsResults()
+    return self:PlayerSearched() or self:FavouritesOnShow()
+end
+
+--- The favourites search went out. The game sends it before the addon
+--- hears that the auction house opened, so that is not asked here. Leaving
+--- the auction house forgets it (Stop).
+function CheckAhead:NoteFavourites()
+    self.favourites = true
+end
+
 --- A search went out that fills the game's one set of results. Ours (the
 --- whole-list check, a scan's pages) do not count; anyone else's does.
 function CheckAhead:NoteSearch()
+    -- Whoever sent it, it replaced the favourites.
+    self.favourites = nil
     local scanner, posting = ns.Scanner, ns.Posting
     if not (scanner and scanner.isAuctionHouseOpen) then return end
     if posting and rawget(posting, "sendingCheckAll") then return end
@@ -122,9 +146,13 @@ end
 
 function CheckAhead:OnEnable()
     -- hooksecurefunc runs after the game's call and changes nothing. The
-    -- favourites search the Buy tab sends by itself on opening is left out:
-    -- it is nobody's click.
+    -- favourites search the Buy tab sends by itself on opening is nobody's
+    -- click, so it is kept apart: a scan or a check the player asked for
+    -- replaces it, and the whole list is checked at once again.
     if type(hooksecurefunc) ~= "function" or type(C_AuctionHouse) ~= "table" then return end
+    if type(C_AuctionHouse.SearchForFavorites) == "function" then
+        pcall(hooksecurefunc, C_AuctionHouse, "SearchForFavorites", function() CheckAhead:NoteFavourites() end)
+    end
     for _, name in ipairs({ "SendBrowseQuery", "SearchForItemKeys" }) do
         if type(C_AuctionHouse[name]) == "function" then
             pcall(hooksecurefunc, C_AuctionHouse, name, function() CheckAhead:NoteSearch() end)
@@ -178,7 +206,7 @@ end
 --- One search for every plain item on the list not asked about yet. True
 --- when it went into the queue.
 function CheckAhead:CheckList(lines)
-    if self:PlayerSearched() then return false end
+    if self:KeepsResults() then return false end
     local posting = ns.Posting
     local fresh = 0
     for _, line in ipairs(lines or {}) do

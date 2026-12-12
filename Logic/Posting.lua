@@ -3017,10 +3017,11 @@ function Posting:CheckAll(lines, opts)
         expires = 8,
         send = function()
             if rawget(Posting, "checkAll") ~= check then return true end
-            -- The player searched while this waited: their results stay on
-            -- show, and the rows are checked one at a time instead.
-            if quiet and ns.CheckAhead and ns.CheckAhead.PlayerSearched
-                    and ns.CheckAhead:PlayerSearched() then
+            -- The player searched while this waited, or their favourites
+            -- came up: those results stay on show, and the rows are checked
+            -- one at a time instead.
+            if quiet and ns.CheckAhead and ns.CheckAhead.KeepsResults
+                    and ns.CheckAhead:KeepsResults() then
                 Posting.checkAll = nil
                 return true
             end
