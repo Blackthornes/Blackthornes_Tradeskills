@@ -195,6 +195,21 @@ check("Auction is counted as the sale", Profit:CountedMethod(), nil)
 check("a vendor that pays more still counts", Profit:Counted(RECIPE).via, "vendor")
 settings.profitBy = nil
 
+-- On Discord (2026-12-12): with Profit: DE picked, every craft that can't
+-- be disenchanted showed "cannot be disenchanted" in the craft queue in
+-- place of its profit. The Queue and the pane count such a craft by its sale.
+settings.profitBy = "disenchant"
+disenchantable = false
+local noDE = Profit:Counted(RECIPE)
+check("DE picked, a craft DE can't price still has a profit", noDE.priceable, true)
+check("counted the best other way", noDE.via, "vendor")
+check("with no DE reason", noDE.reason, nil)
+check("the Profit tab still ranks it by DE alone",
+    Profit:Analyse(RECIPE, nil, "disenchant").reason, "cannot be disenchanted")
+disenchantable = true
+check("one that disenchants counts by DE", Profit:Counted(RECIPE).via, "disenchant")
+settings.profitBy = nil
+
 print("")
 print("the profession window shows the same number")
 
