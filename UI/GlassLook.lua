@@ -43,7 +43,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 5
+Glass.FILE_VERSION = 6
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -933,6 +933,73 @@ function Glass.BarDrop(frame)
     return drop + Glass.BAR_GAP
 end
 
+-- The frames this copy keeps below the bar, so each can be held again when
+-- the bar comes, goes or changes size. A panel open at login (Kills & Loot,
+-- Goblin Gold) is built and shown before Blackthornes UI builds its bar,
+-- because that addon loads after this one: read only as the panel showed,
+-- the bar was never counted until the panel was closed and opened again.
+local kept = setmetatable({}, { __mode = "k" })
+
+-- Where the bar is now, in a few letters: nothing is set again while it is
+-- the same.
+local function BarAt()
+    local bar = rawget(_G, Glass.BAR)
+    if type(bar) ~= "table" then return "none" end
+    local function Ask(method)
+        local ok, value = pcall(function() return bar[method](bar) end)
+        return ok and value or nil
+    end
+    if not Ask("IsShown") then return "hidden" end
+    return tostring(Ask("GetBottom")) .. " " .. tostring(Ask("GetEffectiveScale"))
+end
+
+--- The bar showed, hid or changed size: every kept frame is held below
+--- where it is now. Nothing is done while the bar is where it was.
+function Glass.BarMoved()
+    local at = BarAt()
+    if at == Glass.barAt then return end
+    Glass.barAt = at
+    for frame in pairs(kept) do
+        local state = rawget(frame, "glassBelowBar")
+        if type(state) == "table" then
+            pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
+        end
+    end
+end
+
+--- Hears the bar show, hide and change size, once it is built. True when
+--- it is heard.
+function Glass.WatchBar()
+    local bar = rawget(_G, Glass.BAR)
+    if type(bar) ~= "table" or type(bar.HookScript) ~= "function" then return false end
+    if Glass.barWatched == bar then return true end
+    Glass.barWatched = bar
+    for _, script in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do
+        pcall(bar.HookScript, bar, script, function() Glass.BarMoved() end)
+    end
+    return true
+end
+
+--- Every addon has logged in, so the bar is built: hear it from here on,
+--- and hold the frames that were built before it.
+function Glass.BarCame()
+    if not Glass.On() then return end
+    Glass.WatchBar()
+    Glass.BarMoved()
+end
+
+do
+    local ok, watcher = pcall(CreateFrame, "Frame")
+    if ok and watcher and watcher.RegisterEvent then
+        pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
+        watcher:SetScript("OnEvent", function(self)
+            pcall(self.UnregisterEvent, self, "PLAYER_ENTERING_WORLD")
+            Glass.BarCame()
+        end)
+        Glass.barWatcher = watcher
+    end
+end
+
 --- Keep `frame` below the bar: its clamp to the screen's top edge counts the
 --- bar too, now and each time it shows. The house's own clamp insets (a
 --- window's rim) still count, set before or after. Only a frame clamped to
@@ -969,6 +1036,8 @@ function Glass.KeepBelowBar(frame)
             pcall(frame.HookScript, frame, "OnShow", function(self) Glass.KeepBelowBar(self) end)
         end
     end
+    kept[frame] = true
+    Glass.WatchBar()
     pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
 end
 

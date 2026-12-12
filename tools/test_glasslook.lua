@@ -418,6 +418,86 @@ do
 end
 
 print("")
+print("a panel built before the bar")
+-- A panel open at login (Goblin Gold) is built and shown before Blackthornes
+-- UI builds its bar: that addon loads after this one. The bar was read only
+-- as a frame showed, so it was never counted for such a panel until it was
+-- closed and opened again. It is read again once the world comes in, and
+-- each time the bar shows, hides or changes size.
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    local getTop = UIParent.GetTop
+    UIParent.GetTop = function() return 768 end
+    _G.BlackthornesUIBar = nil
+    local drop = 31 + Glass.BAR_GAP
+
+    local function Clamped(frame)
+        frame.sets = 0
+        frame.SetClampRectInsets = function(self, l, r, t, b)
+            self.clamp = { l, r, t, b }
+            self.sets = self.sets + 1
+        end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        return frame
+    end
+    local panel = Clamped(Window())
+    Theme.Fill(panel, "window")
+    panel:SetClampRectInsets(0, 0, 6, 0)
+    check("no bar yet: only the house's insets", panel.clamp[3] == 6)
+
+    -- Blackthornes UI logs in and builds its bar; then the world comes in.
+    local bar = Region()
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    local watcher = Glass.barWatcher
+    local heard = watcher and watcher:GetScript("OnEvent")
+    check("the look waits for the world to come in", heard ~= nil)
+    if heard then heard(watcher, "PLAYER_ENTERING_WORLD") end
+    check("the bar built after the panel: held below it", panel.clamp[3] == 6 + drop)
+
+    -- The bar hidden (Show the Bar: off, or no room) and shown again.
+    bar:Hide()
+    check("the bar hidden: only the house's insets again", panel.clamp[3] == 6)
+    bar:Show()
+    check("the bar shown again: held below it again", panel.clamp[3] == 6 + drop)
+
+    -- A taller bar.
+    bar.GetBottom = function() return 768 - 40 end
+    bar:GetScript("OnSizeChanged")(bar)
+    check("a taller bar: held below its new foot", panel.clamp[3] == 6 + 40 + Glass.BAR_GAP)
+
+    -- The bar where it was: nothing is set again.
+    local sets = panel.sets
+    bar:GetScript("OnSizeChanged")(bar)
+    bar:GetScript("OnShow")(bar)
+    check("the bar where it was: nothing set again", panel.sets == sets)
+
+    -- A panel built later is held at once, and follows the bar too.
+    local later = Clamped(Window())
+    Theme.Fill(later, "window")
+    check("a panel built later is held below the bar", later.clamp and later.clamp[3] == 40 + Glass.BAR_GAP)
+    bar:Hide()
+    check("and lets go with the bar", later.clamp[3] == 0 and panel.clamp[3] == 6)
+
+    -- Without Blackthornes UI the bar is not listened to.
+    Fresh("missing")
+    local other = Region()
+    other.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = other
+    watcher = ns.GlassLook.barWatcher
+    heard = watcher and watcher:GetScript("OnEvent")
+    if heard then heard(watcher, "PLAYER_ENTERING_WORLD") end
+    check("no glass: the bar is not listened to", other:GetScript("OnShow") == nil
+        and other:GetScript("OnHide") == nil)
+    _G.BlackthornesUIBar = nil
+    UIParent.GetTop = getTop
+end
+
+print("")
 print("loading later, off, not loadable, missing")
 do
     Fresh("enabled")
