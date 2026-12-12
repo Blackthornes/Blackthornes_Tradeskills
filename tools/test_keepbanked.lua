@@ -231,6 +231,35 @@ do
     check("the switch off: the kept cores cover it again", Queued(CORE_RECIPE), 0)
 end
 
+print("")
+print("every keep at once, the switch off: all 12 in the bags count")
+do
+    -- A player again saw Have 0 for 12 Elemental Fire in the bags and was
+    -- told to buy 4 (2026-12-12). Every way a keep can be set, together:
+    -- Tradeskills' Keep All, Butler's, and Keep on Hand (2026-12-08).
+    Reset()
+    bags[FIRE] = 12
+    KeepHere:Set(FIRE, KeepHere.MOST)
+    _G.BlackthornesButler = { KeepHere = {
+        Count = function(_, id) return id == FIRE and KeepHere.MOST or nil end,
+        OutOfCraftsSaved = function() return false, 0 end,
+    } }
+    ns.KeepOnHand = { KeptHere = function(_, id) return id == FIRE and 20 or 0 end }
+    Queue:Add(CLOAK_RECIPE, 1)
+    check("switch off in both addons", KeepHere:OutOfCrafts(), false)
+    local line = Line(FIRE)
+    check("the Have column shows 12", line and line.have, 12)
+    check("the bags show 12", line and line.inBags, 12)
+    check("nothing to buy", line and line.shortfall, 0)
+    check("held for the craft", Queue:HeldBy(nil, FIRE), 12)
+    local picked = Queue:GetAll()[1]
+    local one = picked and Queue:ShoppingListFor(picked)
+    local mine
+    for _, row in ipairs(one or {}) do if row.itemID == FIRE then mine = row end end
+    check("the picked craft's list shows 12 too", mine and mine.have, 12)
+    ns.KeepOnHand = nil
+end
+
 _G.BlackthornesButler = nil
 ns.db.keepOnCharacter = nil
 
