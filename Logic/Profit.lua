@@ -1842,9 +1842,23 @@ function Profit:CountedMethod()
     return method
 end
 
+--- One craft's profit, counted one way, as the Queue and the craft pane
+--- show it. With Profit: DE picked, a craft that can't be disenchanted is
+--- counted the best other way (on Discord, 2026-12-12: every such craft in
+--- the queue said "cannot be disenchanted" in place of its profit). The
+--- Profit tab still ranks by DE alone.
+function Profit:AnalyseCounted(recipeID, characterKey, method)
+    local analysis = self:Analyse(recipeID, characterKey, method)
+    if method == "disenchant" and analysis and not analysis.via
+        and analysis.reason == NO_WAY_REASON.disenchant then
+        return self:Analyse(recipeID, characterKey, "best")
+    end
+    return analysis
+end
+
 --- One craft's profit as the Queue and the craft pane show it.
 function Profit:Counted(recipeID, characterKey)
-    return self:Analyse(recipeID, characterKey, self:CountedMethod())
+    return self:AnalyseCounted(recipeID, characterKey, self:CountedMethod())
 end
 
 --- What a material line's note says about where it comes from.
