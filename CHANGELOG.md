@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.5
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Disenchant button stops offering an item the game won't let you disenchant.
+- **Fix.** An item you moved, sold or mailed is no longer marked as one you can't disenchant.
+- **Fix.** Your favorites stay on the Buy tab after the auction house opens.
+
 ## 1.73.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
