@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.6
+
+Fixes and changes:
+- Recipes show the new materials from the December 11 game update. This covers 17 potion and elixir recipes, and 4 Alchemy recipes that now need a new material.
+
 ## 1.73.5
 
 Fixes and changes:
