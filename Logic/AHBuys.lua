@@ -256,9 +256,20 @@ end
 -- Buying
 --------------------------------------------------------------------------------
 
--- The purchase the client was asked for and has not answered yet.
--- { itemID, quantity, at, auctionID }
+-- The purchases the client was asked for and has not answered yet, oldest
+-- first: { {itemID, quantity, at, auctionID, money, price, quoted, spent}, ... }.
+-- A list, not one: a buyout clicked while a commodity's answer is still on
+-- its way overwrote the commodity, and the commodity's answer then wrote the
+-- buyout's item at the commodity's gold (a player's report 2026-12-12).
 AHBuys.awaiting = nil
+
+-- Purchases the client confirmed before their gold left, oldest first:
+-- { {entry, at, spent, ledgerBuy}, ... }. Each is priced by the gold that
+-- leaves for it, or keeps the buyout or quote when none is seen in time.
+AHBuys.settling = nil
+
+-- The gold last seen, to tell how much left at each change.
+AHBuys.moneySeen = nil
 
 --- What the shopping list would have said these units cost, before the
 --- player looked them up (Prices:CostBeforeLook): the vendor's price for
@@ -296,6 +307,38 @@ function AHBuys:OnPriceUpdated(unitPrice, totalPrice)
     if quote and Now() - quote.at <= self.CONFIRM_WINDOW then quote.total = tonumber(totalPrice) end
 end
 
+--- Drop asks the client never answered, and price what was confirmed but
+--- saw no gold leave in time at its buyout or quote.
+function AHBuys:DropStale()
+    local now = Now()
+    local waits = self.awaiting
+    if type(waits) == "table" then
+        for i = #waits, 1, -1 do
+            if now - (waits[i].at or 0) > self.CONFIRM_WINDOW then table.remove(waits, i) end
+        end
+        if #waits == 0 then self.awaiting = nil end
+    else
+        self.awaiting = nil
+    end
+    local settling = self.settling
+    if type(settling) == "table" then
+        for i = #settling, 1, -1 do
+            local s = settling[i]
+            if now - (s.at or 0) > self.SETTLE_WINDOW then
+                table.remove(settling, i)
+                self:NoteCost(s.entry)
+            end
+        end
+        if #settling == 0 then self.settling = nil end
+    else
+        self.settling = nil
+    end
+end
+
+local function Open(self)
+    return (self.awaiting and #self.awaiting or 0) + (self.settling and #self.settling or 0)
+end
+
 function AHBuys:Await(itemID, quantity, auctionID, price)
     itemID, quantity = tonumber(itemID), tonumber(quantity)
     if not itemID or not quantity or quantity <= 0 then return end
@@ -308,16 +351,22 @@ function AHBuys:Await(itemID, quantity, auctionID, price)
         quoted = quote.total
     end
 
-    -- The last purchase's gold has left by now, or its price stays as given.
-    self.settling = nil
-    self.awaiting = { itemID = itemID, quantity = quantity, at = Now(),
-        auctionID = auctionID, money = self:Money(), price = tonumber(price),
-        quoted = quoted, estimate = self:Estimate(itemID, quantity) }
+    -- Gold that left before this ask belongs to the ones before it.
+    self:TakeMoney()
+    self:DropStale()
+    local money = self:Money()
+    if Open(self) == 0 then self.moneySeen = money end
+
+    self.awaiting = self.awaiting or {}
+    local waits = self.awaiting
+    waits[#waits + 1] = { itemID = itemID, quantity = quantity, at = Now(),
+        auctionID = auctionID, money = money, price = tonumber(price),
+        quoted = quoted, spent = 0, estimate = self:Estimate(itemID, quantity) }
 end
 
---- Write down what a purchase cost. The gold that left is the surest
---- figure; the buyout or the quote stand in until it does, and a purchase
---- confirmed before the gold leaves is settled when it does (OnMoney).
+--- Write down what a purchase cost. The gold that left for it is the
+--- surest figure; the buyout or the quote stand in until it does, and a
+--- purchase confirmed before its gold leaves is settled when it does.
 function AHBuys:NotePaid(wait)
     local list = self:GetPaidList(true)
     if not list then return end
@@ -325,18 +374,18 @@ function AHBuys:NotePaid(wait)
         estimate = wait.estimate, paid = wait.price or wait.quoted }
     list[#list + 1] = entry
 
-    local money = wait.money and self:Money()
-    if money and wait.money - money > 0 then
-        entry.paid = wait.money - money
+    if (wait.spent or 0) > 0 then
+        entry.paid = wait.spent
     elseif wait.money then
-        self.settling = { entry = entry, money = wait.money, at = Now() }
+        self.settling = self.settling or {}
+        local settling = { entry = entry, at = Now(), spent = 0 }
+        self.settling[#self.settling + 1] = settling
+        return entry, settling
     end
 
     -- A cost to measure a later sale or disenchant against. One still
     -- waiting for the gold to leave is written down when it does.
-    if not self.settling or self.settling.entry ~= entry then
-        self:NoteCost(entry)
-    end
+    self:NoteCost(entry)
     return entry
 end
 
@@ -351,15 +400,36 @@ function AHBuys:Money()
     return ok and tonumber(money) or nil
 end
 
---- The client said the purchase went through.
+local function Remove(list, item)
+    if type(list) ~= "table" then return false end
+    for i = 1, #list do
+        if list[i] == item then table.remove(list, i) return true end
+    end
+    return false
+end
+
+--- The client said a purchase went through. An item's answer names its
+--- auction; a commodity's names none and is the oldest commodity asked for.
 function AHBuys:Confirm(auctionID)
-    local wait = self.awaiting
-    if not wait then return end
-    if Now() - wait.at > self.CONFIRM_WINDOW then self.awaiting = nil; return end
-    -- An item purchase names its auction; another one's answer is not ours.
-    if auctionID and wait.auctionID and auctionID ~= wait.auctionID then return end
-    self.awaiting = nil
-    local paidEntry = self:NotePaid(wait)
+    -- Gold that left before the answer is the purchase's price.
+    self:TakeMoney()
+    self:DropStale()
+    local waits = self.awaiting
+    if not waits then return end
+    for _, wait in ipairs(waits) do
+        if (auctionID == nil and wait.auctionID == nil)
+            or (auctionID ~= nil and wait.auctionID == auctionID) then
+            self:Settle(wait)
+            return
+        end
+    end
+end
+
+--- A purchase went through: count it, and price it.
+function AHBuys:Settle(wait)
+    Remove(self.awaiting, wait)
+    if self.awaiting and #self.awaiting == 0 then self.awaiting = nil end
+    local paidEntry, settling = self:NotePaid(wait)
     -- What was bought is off the auction house now, so the lists that offer
     -- it (Disenchanting, Deals) stop offering it at that price. Before
     -- Record, whose redraw then shows it. An item's buyout names its unit
@@ -380,46 +450,109 @@ function AHBuys:Confirm(auctionID)
     -- Bought after a search from the Disenchanting tab: marked to disenchant.
     local buys = ns.DisenchantBuys
     -- With what it cost, for Bought and Broken. When the gold leaves later,
-    -- OnMoney sets the real price on that record too.
+    -- its own settling sets the real price on that record too.
     if buys and buys.OnBought then
         local ok, record = pcall(buys.OnBought, buys, wait.itemID, wait.quantity, paidEntry and paidEntry.paid)
-        local settling = self.settling
-        if ok and record and settling and paidEntry and settling.entry == paidEntry then
-            settling.ledgerBuy = record
-        end
+        if ok and record and settling then settling.ledgerBuy = record end
     end
     -- Bought from a shopping list's search: its results look again.
     local lists = ns.ShoppingListsView
     if lists and lists.OnBought then pcall(lists.OnBought, lists, wait.itemID, wait.quantity) end
 end
 
-function AHBuys:Fail()
-    self.awaiting = nil
+--- A purchase failed. A commodity's failure is the oldest commodity asked
+--- for; an error from the auction house is the newest ask.
+function AHBuys:Fail(kind)
+    local waits = self.awaiting
+    if type(waits) ~= "table" then self.awaiting = nil return end
+    if kind == "commodity" then
+        for i = 1, #waits do
+            if waits[i].auctionID == nil then table.remove(waits, i) break end
+        end
+    else
+        table.remove(waits)
+    end
+    if #waits == 0 then self.awaiting = nil end
+end
+
+--- A settled purchase's gold left: its price is the gold, not the quote.
+function AHBuys:Repriced(settling)
+    Remove(self.settling, settling)
+    if self.settling and #self.settling == 0 then self.settling = nil end
+    settling.entry.paid = settling.spent
+    Changed()
+    local ledger = ns.DisenchantLedger
+    if settling.ledgerBuy and ledger and ledger.Repriced then
+        pcall(ledger.Repriced, ledger, settling.ledgerBuy, settling.spent)
+    end
+    self:NoteCost(settling.entry)
+end
+
+--- Hand gold that left to the purchases it paid for. The one whose price
+--- it is takes it; else the oldest ask, each up to its own price while
+--- more are open. Less than a buyout leaving (a deposit, a repair) does not
+--- confirm it, and gold that left with nothing open is not a purchase.
+function AHBuys:TakeMoney()
+    local money = self:Money()
+    if not money then return end
+    local seen = self.moneySeen
+    self.moneySeen = money
+    if not seen or seen - money <= 0 then return end
+    local left = seen - money
+
+    local open = {}
+    for _, s in ipairs(self.settling or {}) do
+        open[#open + 1] = { at = s.at, n = #open, settling = s, price = s.entry.paid }
+    end
+    for _, w in ipairs(self.awaiting or {}) do
+        if w.money then
+            open[#open + 1] = { at = w.at, n = #open, wait = w, price = w.price or w.quoted }
+        end
+    end
+    if #open == 0 then return end
+    -- Asks not yet answered first: they need the gold to count, and one
+    -- answered already has a price to keep.
+    table.sort(open, function(a, b)
+        if (a.wait ~= nil) ~= (b.wait ~= nil) then return a.wait ~= nil end
+        if a.at ~= b.at then return a.at < b.at end
+        return a.n < b.n
+    end)
+
+    local takes = {}
+    for _, o in ipairs(open) do
+        if o.price == left then takes[1] = { o, left } break end
+    end
+    if #takes == 0 then
+        for i, o in ipairs(open) do
+            local due = o.price and math.max(o.price - ((o.settling or o.wait).spent or 0), 0)
+            if i < #open and due and due > 0 and left > due then
+                takes[#takes + 1] = { o, due }
+                left = left - due
+            else
+                takes[#takes + 1] = { o, left }
+                break
+            end
+        end
+    end
+
+    for _, take in ipairs(takes) do
+        local o, amount = take[1], take[2]
+        if o.settling then
+            o.settling.spent = (o.settling.spent or 0) + amount
+            self:Repriced(o.settling)
+        else
+            local wait = o.wait
+            wait.spent = (wait.spent or 0) + amount
+            if wait.spent >= (wait.price or 1) then self:Settle(wait) end
+        end
+    end
 end
 
 --- Gold leaving right after a purchase was asked for is the purchase: a
 --- client that sends no purchase event still pays.
 function AHBuys:OnMoney()
-    local settling = self.settling
-    if settling then
-        self.settling = nil
-        local money = self:Money()
-        if money and settling.money - money > 0 and Now() - settling.at <= self.SETTLE_WINDOW then
-            settling.entry.paid = settling.money - money
-            Changed()
-            local ledger = ns.DisenchantLedger
-            if settling.ledgerBuy and ledger and ledger.Repriced then
-                pcall(ledger.Repriced, ledger, settling.ledgerBuy, settling.entry.paid)
-            end
-        end
-        self:NoteCost(settling.entry)
-    end
-
-    local wait = self.awaiting
-    if not wait or not wait.money then return end
-    local money = self:Money()
-    -- Less than the buyout leaving (a deposit, a repair) is not the buy.
-    if money and wait.money - money >= (wait.price or 1) then self:Confirm(wait.auctionID) end
+    self:DropStale()
+    self:TakeMoney()
 end
 
 --- A commodity: the item and how many are named in the call itself.
@@ -603,7 +736,7 @@ function AHBuys:OnEnable()
         AHBuys:OnItemResults(itemKey)
     end)
     ns.RegisterEvent(self, "COMMODITY_PURCHASE_SUCCEEDED", function() AHBuys:Confirm() end)
-    ns.RegisterEvent(self, "COMMODITY_PURCHASE_FAILED", function() AHBuys:Fail() end)
+    ns.RegisterEvent(self, "COMMODITY_PURCHASE_FAILED", function() AHBuys:Fail("commodity") end)
     -- A buyout that fails because the listing just sold says so only here;
     -- without it the ask lived on, and the next gold leaving confirmed it.
     ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW_ERROR", function() AHBuys:Fail() end)
