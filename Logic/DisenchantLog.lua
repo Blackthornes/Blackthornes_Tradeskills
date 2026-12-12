@@ -15,7 +15,8 @@
 --
 --   * the loot window's source, which on a modern client names the item the
 --     loot came from;
---   * the bag slot you clicked while the spell was waiting for a target;
+--   * the bag item the game locks for the spell (or, when the game turns it
+--     down, the bag button under the mouse);
 --   * the item name the game passes with the cast, matched against the bags.
 --
 -- Each record notes which one found the item, and `/bts delog` shows it, so
@@ -790,8 +791,9 @@ local function ItemAt(bag, slot)
     return nil
 end
 
---- A bag slot was clicked. If a spell was waiting for a target, that slot's
---- item is what it was pointed at.
+--- A bag slot was picked while a spell waited for a target: that slot's
+--- item is what it was pointed at. In game the item lock tells this
+--- (OnItemLock); the tests call it straight.
 function DisenchantLog:OnBagClick(bag, slot)
     if type(SpellIsTargeting) ~= "function" then return end
 
@@ -803,6 +805,46 @@ function DisenchantLog:OnBagClick(bag, slot)
         aimed = { itemID = itemID, from = "click", at = Now() }
     end
 end
+
+--- The game locked or freed a bag slot. A slot locked with nothing on the
+--- cursor is the item a spell was just pointed at.
+function DisenchantLog:OnItemLock(_, bag, slot)
+    if type(bag) ~= "number" or type(slot) ~= "number" then return end
+    if type(GetCursorInfo) == "function" then
+        local ok, held = pcall(GetCursorInfo)
+        if not ok or held then return end
+    end
+    if not Util.HasFunction("C_Container.GetContainerItemInfo") then return end
+    local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+    if not ok or type(info) ~= "table" or not info.isLocked then return end
+    local itemID = ItemAt(bag, slot)
+    if itemID then
+        aimed = { itemID = itemID, from = "click", at = Now() }
+    end
+end
+
+--- The bag slot under the mouse, read from the button there. Read only:
+--- nothing on the button is changed.
+local function SlotUnderMouse()
+    local focus
+    if type(GetMouseFoci) == "function" then
+        local ok, foci = pcall(GetMouseFoci)
+        focus = ok and type(foci) == "table" and foci[1] or nil
+    elseif type(GetMouseFocus) == "function" then
+        local ok, found = pcall(GetMouseFocus)
+        focus = ok and found or nil
+    end
+    if type(focus) ~= "table" then return nil end
+    local ok, bag, slot = pcall(function()
+        if type(focus.GetBagID) ~= "function" or type(focus.GetID) ~= "function" then return nil end
+        return focus:GetBagID() + 0, focus:GetID() + 0
+    end)
+    if ok and type(bag) == "number" and type(slot) == "number" and slot > 0 then return bag, slot end
+    return nil
+end
+
+--- What the record thinks the spell is pointed at, for the tests.
+function DisenchantLog:_Aimed() return aimed end
 
 -- How soon after a click the game's "cannot be disenchanted" answer still
 -- belongs to that item.
@@ -822,9 +864,17 @@ end
 --- The game said the item just clicked cannot be disenchanted: remember it,
 --- so it is never offered for disenchanting again.
 function DisenchantLog:OnUIError(_, _, message)
-    if not aimed or Now() - aimed.at > REFUSE_WINDOW then return end
     local ok, text = pcall(function() return message .. "" end)
     if not ok or not RefusedWords()[text] then return end
+    -- A refused item is not locked, so the spell still waits for a target
+    -- and the mouse is still on the item the game turned down.
+    local targeting = type(SpellIsTargeting) == "function" and select(2, pcall(SpellIsTargeting))
+    if targeting == true then
+        local bag, slot = SlotUnderMouse()
+        local itemID = bag and ItemAt(bag, slot)
+        if itemID then aimed = { itemID = itemID, from = "click", at = Now() } end
+    end
+    if not aimed or Now() - aimed.at > REFUSE_WINDOW then return end
     local itemID = aimed.itemID
     aimed = nil
     if ns.Disenchant and ns.Disenchant:NoteRefused(itemID) then
@@ -1138,15 +1188,8 @@ function DisenchantLog:OnEnable()
     ns.RegisterEvent(self, "ZONE_CHANGED_NEW_AREA", self.OnZoneChanged)
     ns.RegisterEvent(self, "UI_ERROR_MESSAGE", self.OnUIError)
 
-    -- Watch bag clicks without replacing them: hooksecurefunc runs after
-    -- Blizzard's own call and changes nothing about it.
-    if type(hooksecurefunc) == "function" and type(C_Container) == "table" then
-        for _, name in ipairs({ "UseContainerItem", "PickupContainerItem" }) do
-            if type(C_Container[name]) == "function" then
-                pcall(hooksecurefunc, C_Container, name, function(bag, slot)
-                    DisenchantLog:OnBagClick(bag, slot)
-                end)
-            end
-        end
-    end
+    -- The item a spell is pointed at is locked by the game. Never hook
+    -- C_Container: every bag click runs through it, and a hook there got
+    -- the addon blamed for blocking a Scroll of Spirit (2026-12-12).
+    ns.RegisterEvent(self, "ITEM_LOCK_CHANGED", self.OnItemLock)
 end
