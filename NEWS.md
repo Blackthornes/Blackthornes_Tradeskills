@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.5
+
+Fixes and changes:
+- The Disenchant button stops offering an item the game won't let you disenchant.
+- An item you moved, sold or mailed is no longer marked as one you can't disenchant.
+- Your favorites stay on the Buy tab after the auction house opens.
+
 ## 1.73.4
 
 Fixes and changes:
