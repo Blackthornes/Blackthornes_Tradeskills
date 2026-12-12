@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.4
+
+Fixes and changes:
+- The tooltip's Profit Now for a Goblin Mortar matches the Profit tab.
+- Using a scroll or other item from your bags no longer shows a "tried to call a protected function" error.
+- A list's Search All results stay on the Buy tab the first time you open the auction house.
+
 ## 1.73.3
 
 Fixes and changes:
