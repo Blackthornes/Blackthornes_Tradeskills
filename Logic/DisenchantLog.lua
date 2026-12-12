@@ -44,7 +44,8 @@ local AIM_WINDOW = 30
 -- Recent disenchants kept for /bts delog.
 local RECENT_KEPT = 20
 
-local aimed        -- { itemID, from, at }: the item the spell was pointed at
+local aimed        -- { itemID, from, at, lock, sent }: the item the spell was pointed at
+local sentAt       -- when a Disenchant last went out
 local cast         -- { itemID, from, at }: a Disenchant that just finished
 
 --------------------------------------------------------------------------------
@@ -807,7 +808,10 @@ function DisenchantLog:OnBagClick(bag, slot)
 end
 
 --- The game locked or freed a bag slot. A slot locked with nothing on the
---- cursor is the item a spell was just pointed at.
+--- cursor is the item a spell was just pointed at. The game locks an item
+--- for a move, a sale or a letter too, so a lock alone (`lock` without
+--- `sent`) never says the game refused the item: only a Disenchant that
+--- went out at it does.
 function DisenchantLog:OnItemLock(_, bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" then return end
     if type(GetCursorInfo) == "function" then
@@ -819,7 +823,9 @@ function DisenchantLog:OnItemLock(_, bag, slot)
     if not ok or type(info) ~= "table" or not info.isLocked then return end
     local itemID = ItemAt(bag, slot)
     if itemID then
-        aimed = { itemID = itemID, from = "click", at = Now() }
+        local now = Now()
+        aimed = { itemID = itemID, from = "click", at = now, lock = true,
+                  sent = sentAt ~= nil and now - sentAt <= 1 or nil }
     end
 end
 
@@ -850,32 +856,52 @@ function DisenchantLog:_Aimed() return aimed end
 -- belongs to that item.
 local REFUSE_WINDOW = 5
 
---- The game's own words for an item it will not disenchant, in the
---- client's language.
-local function RefusedWords()
-    local words = {}
-    for _, key in ipairs({ "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED" }) do
-        local text = _G[key]
-        if type(text) == "string" and text ~= "" then words[text] = true end
-    end
-    return words
+-- The answer to a click on the tab's own Disenchant button comes with the
+-- click.
+local OUR_CLICK_WINDOW = 1
+
+--- The item the tab's own Disenchant button (UI/Disenchanter.lua) was just
+--- clicked for. The mouse is on that button then, not on a bag button.
+local function OurButtonItem()
+    local button = ns.Disenchanter
+    if type(button) ~= "table" or type(button.lastClick) ~= "number" then return nil end
+    local since = Now() - button.lastClick
+    if since < 0 or since > OUR_CLICK_WINDOW then return nil end
+    return type(button.lastItem) == "number" and button.lastItem or nil
+end
+
+--- Is this the game's own answer for an item it will not disenchant, in
+--- the client's language? Every error the game shows passes through here,
+--- so nothing is built to tell.
+local function IsRefusal(text)
+    if type(text) ~= "string" or text == "" then return false end
+    return text == _G.SPELL_FAILED_CANT_BE_DISENCHANTED or text == _G.ERR_CANT_BE_DISENCHANTED
 end
 
 --- The game said the item just clicked cannot be disenchanted: remember it,
 --- so it is never offered for disenchanting again.
 function DisenchantLog:OnUIError(_, _, message)
     local ok, text = pcall(function() return message .. "" end)
-    if not ok or not RefusedWords()[text] then return end
+    if not ok or not IsRefusal(text) then return end
+
     -- A refused item is not locked, so the spell still waits for a target
-    -- and the mouse is still on the item the game turned down.
+    -- and the mouse is still on what was clicked: a bag button, or the
+    -- tab's own Disenchant button.
+    local itemID
     local targeting = type(SpellIsTargeting) == "function" and select(2, pcall(SpellIsTargeting))
     if targeting == true then
         local bag, slot = SlotUnderMouse()
-        local itemID = bag and ItemAt(bag, slot)
-        if itemID then aimed = { itemID = itemID, from = "click", at = Now() } end
+        itemID = bag and ItemAt(bag, slot) or nil
     end
-    if not aimed or Now() - aimed.at > REFUSE_WINDOW then return end
-    local itemID = aimed.itemID
+    itemID = itemID or OurButtonItem()
+
+    -- Or the item a Disenchant went out at moments ago. An item the game
+    -- locked for anything else is not it.
+    if not itemID and aimed and Now() - aimed.at <= REFUSE_WINDOW and (aimed.sent or not aimed.lock) then
+        itemID = aimed.itemID
+    end
+    if not itemID then return end
+
     aimed = nil
     if ns.Disenchant and ns.Disenchant:NoteRefused(itemID) then
         if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
@@ -910,16 +936,23 @@ function DisenchantLog:OnCastSent(_, unit, target, _, spellID)
         return
     end
 
+    sentAt = Now()
+
     local ok, name = pcall(function() return target .. "" end)
     local named = ok and self:FindInBags(name) or nil
 
     -- The click is the better witness, unless the name the game sends says
     -- it was some other item.
     local clicked = aimed and Now() - aimed.at < AIM_WINDOW and aimed.itemID or nil
-    if clicked and (not named or named == clicked) then return end
+    if clicked and (not named or named == clicked) then
+        -- The lock was this cast's only when the two came together. An
+        -- older one may be a move.
+        if sentAt - aimed.at <= 1 then aimed.sent = true end
+        return
+    end
 
     if named then
-        aimed = { itemID = named, from = "name", at = Now() }
+        aimed = { itemID = named, from = "name", at = Now(), sent = true }
     end
 end
 

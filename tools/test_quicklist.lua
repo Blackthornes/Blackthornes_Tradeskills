@@ -205,6 +205,7 @@ C_AuctionHouse = {
     PostCommodity = function(_, _, quantity, price) posted[#posted + 1] = { quantity = quantity, price = price } end,
     MakeItemKey = function(itemID) return { itemID = itemID, itemSuffix = 0 } end,
     SearchForItemKeys = function(keys) keysSearched = keys end,
+    SearchForFavorites = function() end,
     GetBrowseResults = function() return browseRows end,
 }
 
@@ -655,6 +656,57 @@ check("the next visit checks the whole list again", (function()
 end)(), true)
 SendQueued()
 check("its own search is not taken for the player's", CheckAhead:PlayerSearched(), false)
+
+--------------------------------------------------------------------------------
+print("")
+print("the Buy tab's favourites stay on show")
+
+-- Found 2026-12-12: the Buy tab searches for the player's favourites by
+-- itself as the auction house opens. A few seconds later the quiet search
+-- for the whole Sell list took over the one set of results the game keeps,
+-- and the favourites on show became the Sell list's items.
+local function FavouritesShow() C_AuctionHouse.SearchForFavorites({}) end
+
+Reset()
+FavouritesShow()
+Tick()
+check("with favourites on show, no search for the whole list", QueuedKey("price-check-all") == nil, true)
+clock = clock + 5
+Tick()
+check("the rows are checked one at a time instead", #searches, 1)
+
+-- The game sends that search before the addon hears the auction house open.
+Reset()
+ns.Scanner.isAuctionHouseOpen = false
+FavouritesShow()
+ns.Scanner.isAuctionHouseOpen = true
+Tick()
+check("favourites sent as the auction house opens count too", QueuedKey("price-check-all") == nil, true)
+
+Reset()
+Tick()
+check("a search for the whole list waits in the queue", QueuedKey("price-check-all") ~= nil, true)
+FavouritesShow()
+SendQueued()
+check("it does not go out after the favourites", keysSearched == nil, true)
+check("and the rows do not wait on it", Posting:CheckPending(POTION), false)
+
+-- A search of ours the player asked for (List Next's check, a scan) has
+-- already replaced the favourites: nothing is left to keep.
+Reset()
+FavouritesShow()
+Posting.sendingCheckAll = true
+C_AuctionHouse.SearchForItemKeys(LIST, {})
+Posting.sendingCheckAll = nil
+Tick()
+check("once another search has replaced them, the whole list is checked again",
+    QueuedKey("price-check-all") ~= nil, true)
+
+Reset()
+FavouritesShow()
+Reset()
+Tick()
+check("the next visit without favourites checks the whole list", QueuedKey("price-check-all") ~= nil, true)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

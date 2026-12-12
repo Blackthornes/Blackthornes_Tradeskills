@@ -11,10 +11,17 @@
 --      taken as the target.
 --   4. The game's "cannot be disenchanted" answer still names the item,
 --      read from the bag button under the mouse.
+--   5. The same answer to a click on the tab's own Disenchant button names
+--      the item that button was aimed at (found 2026-12-12: the mouse is on
+--      our button then, not on a bag button, so the refusal was never
+--      learned and the button kept offering the item).
+--   6. An item the game locked for anything else (a move, a sale, a letter)
+--      is never marked as refused (found 2026-12-12: a refusal a few
+--      seconds after a move marked the moved item for good).
 
 local GLOBALS = { "C_Item", "C_Container", "GetTime", "CreateFrame", "SpellIsTargeting",
   "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED", "time", "hooksecurefunc",
-  "GetCursorInfo", "GetMouseFoci", "GetMouseFocus" }
+  "GetCursorInfo", "GetMouseFoci", "GetMouseFocus", "UIParent", "InCombatLockdown", "IsPlayerSpell" }
 local saved = {}
 for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
 
@@ -174,6 +181,119 @@ mouse = { GetID = function() return 3 end }
 Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
 check("no bag button under the mouse teaches nothing", not ns.db.refusedDisenchant[5003])
 targeting = false
+mouse = nil
+
+-- 5. The tab's own Disenchant button, aimed at a wand the game refuses.
+local function Frame()
+  local frame = { attributes = {}, scripts = {}, shown = false }
+  function frame:SetAttribute(key, value) self.attributes[key] = value end
+  function frame:GetAttribute(key) return self.attributes[key] end
+  function frame:SetScript(name, fn) self.scripts[name] = fn end
+  function frame:HookScript(name, fn) self.scripts[name] = fn end
+  function frame:Show() self.shown = true end
+  function frame:Hide() self.shown = false end
+  function frame:IsShown() return self.shown end
+  function frame:IsVisible() return true end
+  function frame:GetLeft() return 10 end
+  function frame:GetBottom() return 10 end
+  function frame:GetWidth() return 100 end
+  function frame:GetHeight() return 24 end
+  function frame:GetEffectiveScale() return 1 end
+  function frame:GetFrameStrata() return "HIGH" end
+  function frame:GetFrameLevel() return 4 end
+  return setmetatable(frame, { __index = function(self, key)
+    local noop = function() end
+    rawset(self, key, noop)
+    return noop
+  end })
+end
+CreateFrame = function() return Frame() end
+UIParent = Frame()
+InCombatLockdown = function() return false end
+IsPlayerSpell = function() return true end
+C_Container.GetContainerNumSlots = function(id) return id == 0 and 16 or 0 end
+ns.Inventory.GetCarriedBags = function() return { 0 } end
+ns.Theme = {
+  Fill = function() return Frame() end, Border = function() end,
+  CreateLabel = function() return Frame() end, Unpack = function() return 1, 1, 1 end,
+}
+assert(loadfile(lfs_cwd .. "/UI/Disenchanter.lua"))("Blackthornes_TS", ns)
+local Disenchanter = ns.Disenchanter
+
+local BOG_WAND, MOSS_WAND, LEFT_WAND = 5004, 5005, 5006
+for _, itemID in ipairs({ BOG_WAND, MOSS_WAND, LEFT_WAND }) do
+  items[itemID] = { 2, 40, "INVTYPE_RANGEDRIGHT", 2, "Wand " .. itemID }
+end
+local tabButton = Frame()
+local function ClickOurs(itemID, slot)
+  bag[slot] = { itemID = itemID }
+  check("the tab's button takes item " .. itemID, Disenchanter:Arm(tabButton, itemID, 0, slot) == true)
+  mouse = Disenchanter.overlay
+  Disenchanter.overlay.scripts.PreClick(Disenchanter.overlay, "LeftButton", false)
+end
+
+clock = clock + 60
+ClickOurs(BOG_WAND, 4)
+targeting = true
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("a refusal after a click on the tab's own button names its item",
+  ns.db.refusedDisenchant[BOG_WAND] == true)
+check("and the tab's button no longer offers it", Disenchanter:Check(BOG_WAND).ok == false)
+targeting = false
+
+-- The answer comes with the click. One long after it is someone else's.
+clock = clock + 60
+ClickOurs(MOSS_WAND, 5)
+clock = clock + 10
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("a refusal long after our button's click teaches nothing", not ns.db.refusedDisenchant[MOSS_WAND])
+
+-- A click that cast nothing (the item left the bags) aims at nothing.
+clock = clock + 60
+ClickOurs(LEFT_WAND, 6)
+bag[6] = nil
+Disenchanter.overlay.scripts.PreClick(Disenchanter.overlay, "LeftButton", false)
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("a click that cast nothing teaches nothing", not ns.db.refusedDisenchant[LEFT_WAND])
+mouse = nil
+
+-- 6. A chest moved to another slot: locked, nothing on the cursor, no
+-- spell. A refusal three seconds later, with the mouse off the bags, is
+-- about some other item.
+local MOVED, SENT, LATE = 1002, 1003, 1004
+for _, itemID in ipairs({ MOVED, SENT, LATE }) do
+  items[itemID] = { 2, 25, "INVTYPE_CHEST", 4, "Chest " .. itemID }
+end
+clock = clock + 60
+bag[7] = { itemID = MOVED }
+Lock(7, true)
+Lock(7, false)
+clock = clock + 3
+targeting = true
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("an item locked by a move is not marked as refused", not ns.db.refusedDisenchant[MOVED])
+check("and it is still offered", ns.Disenchant:IsDisenchantable(MOVED) == true)
+targeting = false
+
+-- A Disenchant that did go out at the locked item, and was then turned
+-- down, still names it, whichever of the two the game tells first.
+clock = clock + 60
+bag[8] = { itemID = SENT }
+Lock(8, true)
+Log:OnCastSent("UNIT_SPELLCAST_SENT", "player", "", "cast", 13262)
+clock = clock + 1
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("a refusal after the cast went out names the locked item", ns.db.refusedDisenchant[SENT] == true)
+Lock(8, false)
+
+clock = clock + 60
+bag[9] = { itemID = LATE }
+Log:OnCastSent("UNIT_SPELLCAST_SENT", "player", "", "cast", 13262)
+Lock(9, true)
+clock = clock + 1
+Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
+check("and so does one whose lock came after the cast", ns.db.refusedDisenchant[LATE] == true)
+Lock(9, false)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 print(("baguse_notaint: %d checks passed"):format(checks))

@@ -5166,6 +5166,13 @@ and said build it, with the setting on.
   ready or our sends would crowd the player's (`ROOM`). It never lists and
   never asks. "Check Prices Ahead:" on the Auction House page
   (`checkPricesAhead`, on unless unticked, never rename it).
+  The game keeps one set of search results, so the search for the whole
+  list stays home while the player's are on show
+  (`CheckAhead:KeepsResults`): after a search of their own this visit
+  (`PlayerSearched`), or while the favourites the Buy tab searches for as
+  the auction house opens are still there (`FavouritesOnShow`, 2026-12-12;
+  any later search, ours or theirs, replaces them). Rows are then checked
+  one at a time. Tested in `tools/test_quicklist.lua`.
 - **The row says what its listing is doing** (`Posting:RowState`):
   "asking", "listing" (`PendingFor`), "listed" (`listedAt`, for
   `LISTED_FOR` seconds), "checking" (a click's check in `requesting`, or
@@ -5711,6 +5718,17 @@ disenchantable. `Disenchant:IsDisenchantable` now says no to:
 
 Every list, worth and Butler job asks `IsDisenchantable`, so all follow. No
 new player words. Tested in `tools/test_refuseddisenchant.lua`.
+
+Which item the game refused (2026-12-12, after the bag click hooks went):
+the bag button under the mouse while the spell still waits for a target;
+else the item the tab's own Disenchant button was clicked for within a
+second (`Disenchanter.lastClick` and `lastItem`, set in its PreClick,
+because the mouse is on our button then); else the item a Disenchant went
+out at within 5 seconds. An item the game only locked (`aimed.lock`
+without `aimed.sent`) never counts: the game locks an item for a move, a
+sale or a letter too, and a refusal soon after one marked that item for
+good. A lock counts once `UNIT_SPELLCAST_SENT` for Disenchant came within
+a second of it, before or after. Tested in `tools/test_baguse_notaint.lua`.
 
 ## Sub-crafts stay with the character who makes them (2026-12-02)
 

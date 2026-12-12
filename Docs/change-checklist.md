@@ -451,6 +451,27 @@ Why: The glass look added the bar's room to every clamp inset set, but
   the insets and sets them back, so each visit to Butler moved the one
   window's highest spot one bar further down (2026-12-10).
 
+## An event taken as proof of what the player did
+Lines: ITEM_LOCK_CHANGED|GetMouseFoc|UI_ERROR_MESSAGE
+Check: An event the game fires for many things (an item lock, an error
+  line) says one of them happened only with a second witness from the same
+  moment: the spell that went out, the button under the mouse, our own
+  button's click. Where the mouse is read, our own buttons are thought of
+  too: they are not bag buttons.
+Why: An item locked by a move was taken as a Disenchant's target, and a
+  refusal a few seconds later marked it as never disenchantable for good.
+  A refusal after a click on the tab's own Disenchant button was never
+  learned, because the mouse was on our button (2026-12-12).
+
+## A quiet search that fills the browse results
+Lines: SearchForItemKeys|SendBrowseQuery|SearchForFavorites
+Check: The game keeps one set of browse results. A search nobody clicked
+  for stays home while results the player is looking at are on show: a
+  search of their own, or the favourites the Buy tab brings up as the
+  auction house opens (`CheckAhead:KeepsResults`).
+Why: The quiet check of the whole Sell list replaced a list's Search All,
+  and then the favourites on the Buy tab (2026-12-12).
+
 ## Something of Blackthornes UI's read as a frame shows
 Lines: rawget\(_G, Glass\.BAR\)|BlackthornesUIBar
 Check: Blackthornes UI loads after the five, so its bar is not built when
