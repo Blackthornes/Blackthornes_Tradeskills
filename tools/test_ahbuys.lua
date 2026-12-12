@@ -13,6 +13,10 @@
 --   4. Where the list already counts the mailbox, nothing is counted twice.
 --   5. A buyout counts its listing's quantity; a bid below the buyout does not.
 --   6. "Count mail as stock" off leaves it out, like the rest of the mail.
+--   7. Two buys close together each keep their own price: a buyout clicked
+--      before a commodity's answer came, or a commodity bought while the
+--      last buyout's gold had not left yet (a player's report 2026-12-12,
+--      a Salt Shaker read "Bought For:" at the Thick Leather's gold).
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
@@ -119,7 +123,7 @@ end
 
 local function Reset()
     record, bags, bank, mail, inbox = {}, {}, {}, {}, {}
-    AHBuys.awaiting = nil
+    AHBuys.awaiting, AHBuys.settling, AHBuys.quote = nil, nil, nil
     AHBuys:ResetMatcher()
     ns.db.queue = {}
     clock = 100000
@@ -314,6 +318,153 @@ do
     check("another auction's answer is not ours", AHBuys:GetPending(CLOTH), 0)
     AHBuys:Confirm(72)
     check("a buyout counts its listing's quantity", AHBuys:GetPending(CLOTH), 7)
+end
+
+print("")
+print("two buys close together")
+
+do
+    local LEATHER, SHAKER = 4304, 15846
+    local costs, marked, repriced = {}, {}, {}
+    ns.MethodProfit = { NoteBought = function(_, itemID, quantity, paid)
+        costs[#costs + 1] = { itemID = itemID, quantity = quantity, paid = paid }
+    end }
+    ns.DisenchantBuys = { OnBought = function(_, itemID, quantity, paid)
+        local row = { itemID = itemID, quantity = quantity, paid = paid }
+        marked[#marked + 1] = row
+        return row
+    end }
+    ns.DisenchantLedger = { Repriced = function(_, row, paid)
+        row.paid = paid
+        repriced[#repriced + 1] = row
+    end }
+
+    local function CostOf(itemID)
+        local found
+        for _, c in ipairs(costs) do
+            if c.itemID == itemID then
+                if found then return "twice" end
+                found = c.quantity .. " for " .. tostring(c.paid)
+            end
+        end
+        return found or "none"
+    end
+    local function PaidOf(itemID)
+        local paid, units = AHBuys:PaidFor(itemID)
+        return paid and (units .. " for " .. paid) or "none"
+    end
+    local function MarkedOf(itemID)
+        for _, row in ipairs(marked) do
+            if row.itemID == itemID then return row.quantity .. " for " .. tostring(row.paid) end
+        end
+        return "none"
+    end
+    local function Begin()
+        Reset()
+        costs, marked, repriced = {}, {}, {}
+        money = 100000
+        local key = { itemID = SHAKER }
+        C_AuctionHouse = {
+            GetNumItemSearchResults = function() return 1 end,
+            GetItemSearchResultInfo = function()
+                return { auctionID = 91, quantity = 1, buyoutAmount = 20000, itemKey = key }
+            end,
+        }
+        AHBuys:OnItemResults(key)
+    end
+    local function BuyLeather()
+        AHBuys:OnStartCommodities(LEATHER, 6)
+        AHBuys:OnPriceUpdated(79, 474)
+        AHBuys:OnConfirmCommodities(LEATHER, 6)
+    end
+    local function Pay(amount)
+        money = money - amount
+        AHBuys:OnMoney()
+    end
+    local function Both(label)
+        check(label .. ": leather's cost", CostOf(LEATHER), "6 for 474")
+        check(label .. ": shaker's cost", CostOf(SHAKER), "1 for 20000")
+        check(label .. ": leather's paid line", PaidOf(LEATHER), "6 for 474")
+        check(label .. ": shaker's paid line", PaidOf(SHAKER), "1 for 20000")
+        check(label .. ": both wait in the mail", AHBuys:GetPending(LEATHER) + AHBuys:GetPending(SHAKER), 7)
+    end
+
+    -- A: the leather is asked for, then the shaker's buyout clicked before
+    -- the leather's answer came.
+    Begin()
+    BuyLeather()
+    AHBuys:OnPlaceBid(91, 20000)
+    AHBuys:Confirm()                     -- COMMODITY_PURCHASE_SUCCEEDED
+    Pay(474)
+    AHBuys:Confirm(91)                   -- AUCTION_HOUSE_PURCHASE_COMPLETED
+    Pay(20000)
+    Both("shaker clicked before the leather's answer")
+    check("the marked leather carries its own price", MarkedOf(LEATHER), "6 for 474")
+    check("the marked shaker carries its own price", MarkedOf(SHAKER), "1 for 20000")
+
+    -- A again, the gold leaving before either answer.
+    Begin()
+    BuyLeather()
+    AHBuys:OnPlaceBid(91, 20000)
+    Pay(474)
+    Pay(20000)
+    AHBuys:Confirm()
+    AHBuys:Confirm(91)
+    Both("gold before the answers")
+
+    -- A again, the shaker's gold leaving first.
+    Begin()
+    BuyLeather()
+    AHBuys:OnPlaceBid(91, 20000)
+    Pay(20000)
+    AHBuys:Confirm(91)
+    Pay(474)
+    AHBuys:Confirm()
+    Both("the shaker's gold first")
+
+    -- B: the shaker goes through before its gold leaves, then the leather.
+    Begin()
+    AHBuys:OnPlaceBid(91, 20000)
+    AHBuys:Confirm(91)
+    BuyLeather()
+    Pay(20000)
+    AHBuys:Confirm()
+    Pay(474)
+    Both("leather bought while the shaker's gold was on its way")
+    check("the marked shaker is repriced with its own gold", MarkedOf(SHAKER), "1 for 20000")
+
+    -- B again, both prices leaving in one change of gold.
+    Begin()
+    AHBuys:OnPlaceBid(91, 20000)
+    AHBuys:Confirm(91)
+    BuyLeather()
+    AHBuys:Confirm()
+    Pay(20474)
+    Both("both prices leaving at once")
+
+    -- B again, the shaker's gold never seen leaving: its buyout stands.
+    Begin()
+    AHBuys:OnPlaceBid(91, 20000)
+    AHBuys:Confirm(91)
+    clock = clock + AHBuys.SETTLE_WINDOW + 1
+    BuyLeather()
+    AHBuys:Confirm()
+    Pay(474)
+    check("a shaker whose gold was missed keeps its buyout", CostOf(SHAKER), "1 for 20000")
+    check("and the leather its own gold", CostOf(LEATHER), "6 for 474")
+
+    -- A failed leather leaves the shaker waiting.
+    Begin()
+    BuyLeather()
+    AHBuys:OnPlaceBid(91, 20000)
+    AHBuys:Fail("commodity")             -- COMMODITY_PURCHASE_FAILED
+    AHBuys:Confirm(91)
+    Pay(20000)
+    check("a failed leather leaves the shaker's buy", CostOf(SHAKER), "1 for 20000")
+    check("and the leather never counts", AHBuys:GetPending(LEATHER), 0)
+
+    ns.MethodProfit, ns.DisenchantBuys, ns.DisenchantLedger = nil, nil, nil
+    C_AuctionHouse = nil
 end
 
 print("")

@@ -254,6 +254,17 @@ Why: Snipe took any stack buy going through as its own readied buy, and
   wrote its own stack buys down a second time, so My Lists counted twice
   what was on the way (2026-11-26).
 
+## Two buys at once
+Files: Logic/AHBuys\.lua
+Check: A player can click a second buy before the first one's answer or
+  gold comes. Each ask waits on its own: an item's answer names its auction,
+  a commodity's is the oldest commodity asked, and gold that leaves goes to
+  the buy whose price it is. `tools/test_ahbuys.lua` "two buys close
+  together" holds both orders.
+Why: One slot held the ask, so a buyout clicked while a stack's answer was
+  on its way took the stack's gold, and "Bought For:" showed it (a player's
+  report, 2026-12-12).
+
 ## Item data asked for in a big loop
 Lines: GetItemInfo|GetMaxStackSize|GetSellPrice|StackOf\(
 Check: A loop over thousands of items (a scan's rows, the price book) asks
