@@ -170,6 +170,9 @@ function Disenchanter:CreateOverlay()
     -- hidden then).
     overlay:SetScript("PreClick", function(button)
         Disenchanter.lastClick = GetTime()
+        -- The item this click aims at, for the Disenchant record: the game's
+        -- "cannot be disenchanted" answer to this click is about it.
+        Disenchanter.lastItem = nil
 
         -- The key binding reaches this button in combat, when its
         -- attributes may not be written: the write would be refused and
@@ -200,6 +203,7 @@ function Disenchanter:CreateOverlay()
         button:SetAttribute("type", "spell")
         button:SetAttribute("target-bag", bag)
         button:SetAttribute("target-slot", slot)
+        Disenchanter.lastItem = wanted
 
         -- The Queue tab's Disenchant next counts its marks off this.
         local anchor = Disenchanter.anchor
