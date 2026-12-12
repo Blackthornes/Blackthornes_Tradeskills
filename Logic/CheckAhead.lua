@@ -19,6 +19,12 @@
 --   * A scan that just priced everything (Posting:ScannedLately) leaves
 --     nothing to check. With "Auto Scan:" on, the scan the auction house
 --     starts by itself is waited for.
+--   * Once the player has searched this visit (a list's Search All, a
+--     row's search, the game's own search box), the search for the whole
+--     list stays home and rows are checked one at a time. The game keeps
+--     one set of search results, and the whole-list search took over the
+--     player's: a list's Search All showed nothing on the Buy tab until
+--     the auction house was opened again (a player's report, 2026-12-12).
 --   * It never lists anything and never asks anything. A check marks the
 --     price checked (Posting:NoteChecked, by the scanner), and only the row
 --     it was for is drawn again.
@@ -95,6 +101,35 @@ end
 function CheckAhead:Stop()
     Drop(self)
     self.tried, self.allAt, self.holdUntil, self.nextLook, self.since = nil, nil, nil, nil, nil
+    self.playerSearched = nil
+end
+
+--- Has the player sent a search of their own this visit? Its results are
+--- the ones on show, and the search for the whole list would replace them.
+function CheckAhead:PlayerSearched()
+    return rawget(self, "playerSearched") == true
+end
+
+--- A search went out that fills the game's one set of results. Ours (the
+--- whole-list check, a scan's pages) do not count; anyone else's does.
+function CheckAhead:NoteSearch()
+    local scanner, posting = ns.Scanner, ns.Posting
+    if not (scanner and scanner.isAuctionHouseOpen) then return end
+    if posting and rawget(posting, "sendingCheckAll") then return end
+    if scanner.isBrowsing or scanner.sendingOwnBrowse then return end
+    self.playerSearched = true
+end
+
+function CheckAhead:OnEnable()
+    -- hooksecurefunc runs after the game's call and changes nothing. The
+    -- favourites search the Buy tab sends by itself on opening is left out:
+    -- it is nobody's click.
+    if type(hooksecurefunc) ~= "function" or type(C_AuctionHouse) ~= "table" then return end
+    for _, name in ipairs({ "SendBrowseQuery", "SearchForItemKeys" }) do
+        if type(C_AuctionHouse[name]) == "function" then
+            pcall(hooksecurefunc, C_AuctionHouse, name, function() CheckAhead:NoteSearch() end)
+        end
+    end
 end
 
 --- Why nothing may be sent right now, or nil when a search may go out.
@@ -143,6 +178,7 @@ end
 --- One search for every plain item on the list not asked about yet. True
 --- when it went into the queue.
 function CheckAhead:CheckList(lines)
+    if self:PlayerSearched() then return false end
     local posting = ns.Posting
     local fresh = 0
     for _, line in ipairs(lines or {}) do
