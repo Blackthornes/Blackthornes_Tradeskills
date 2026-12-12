@@ -23,7 +23,7 @@
 --   8. A scan marking thousands of prices does not redo rows one by one.
 
 local GLOBALS = { "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
-    "C_AuctionHouse", "IsShiftKeyDown", "GameTooltip" }
+    "C_AuctionHouse", "IsShiftKeyDown", "GameTooltip", "hooksecurefunc" }
 local saved = {}
 for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
 
@@ -208,6 +208,15 @@ C_AuctionHouse = {
     GetBrowseResults = function() return browseRows end,
 }
 
+-- As the game's: the hook runs after the call and changes nothing.
+hooksecurefunc = function(owner, name, fn)
+    local real = owner[name]
+    owner[name] = function(...)
+        real(...)
+        fn(...)
+    end
+end
+
 -- The wait label, as UI/Main.lua puts it on a button.
 ns.UI = {
     RefreshActiveTab = noop, UpdatePostButton = noop,
@@ -245,6 +254,7 @@ assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
 local Posting, CheckAhead, PostPanel = ns.Posting, ns.CheckAhead, ns.PostPanel
 Posting:OnEnable()
+CheckAhead:OnEnable()
 
 local passed, failed = 0, 0
 local function check(label, got, want)
@@ -605,6 +615,46 @@ check("and they count as checked", Posting:IsFresh(POTION), true)
 Posting:NoteChecked(OIL)
 check("one check redoes its row once", redone, 1)
 PostPanel.RedoRow = realRedo
+
+--------------------------------------------------------------------------------
+print("")
+print("a list's Search All keeps its results")
+
+-- A player's report: Lists, Search All showed nothing on the Buy tab on the
+-- first visit, until the auction house was closed and opened again. The
+-- quiet search for the whole Sell list went out after the player's own and
+-- took over the one set of results the game keeps.
+local LIST = { { itemID = 2447, itemSuffix = 0 }, { itemID = 765, itemSuffix = 0 } }
+local function PlayerSearches() C_AuctionHouse.SearchForItemKeys(LIST, {}) end
+local function QueuedKey(key)
+    for _, request in ipairs(queued) do if request.key == key then return request end end
+end
+
+Reset()
+PlayerSearches()
+Tick()
+check("after the player's search, no search for the whole list", QueuedKey("price-check-all") == nil, true)
+SendQueued()
+check("the results stay the list's", keysSearched, LIST)
+
+Reset()
+Tick()
+check("a search for the whole list waits in the queue", QueuedKey("price-check-all") ~= nil, true)
+PlayerSearches()
+SendQueued()
+check("it does not go out after the player's", keysSearched, LIST)
+check("and the rows do not wait on it", Posting:CheckPending(POTION), false)
+clock = clock + 5
+Tick()
+check("they are checked one at a time instead", #searches, 1)
+
+Reset()
+check("the next visit checks the whole list again", (function()
+    Tick()
+    return QueuedKey("price-check-all") ~= nil
+end)(), true)
+SendQueued()
+check("its own search is not taken for the player's", CheckAhead:PlayerSearched(), false)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

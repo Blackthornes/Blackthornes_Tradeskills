@@ -3017,7 +3017,17 @@ function Posting:CheckAll(lines, opts)
         expires = 8,
         send = function()
             if rawget(Posting, "checkAll") ~= check then return true end
-            if not pcall(C_AuctionHouse.SearchForItemKeys, keys, {}) then
+            -- The player searched while this waited: their results stay on
+            -- show, and the rows are checked one at a time instead.
+            if quiet and ns.CheckAhead and ns.CheckAhead.PlayerSearched
+                    and ns.CheckAhead:PlayerSearched() then
+                Posting.checkAll = nil
+                return true
+            end
+            Posting.sendingCheckAll = true
+            local sent = pcall(C_AuctionHouse.SearchForItemKeys, keys, {})
+            Posting.sendingCheckAll = nil
+            if not sent then
                 Posting.checkAll = nil
                 if not quiet then ns.Warn(L["the game refused the search"]) end
                 return false
