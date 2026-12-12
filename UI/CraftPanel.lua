@@ -971,9 +971,12 @@ local function UpdateRow(row, line)
     -- short sentence (2026-12-04): "Can make 4, have 2, 3 listed, queued 2".
     local function Profit(coins)
         if not line.priceable then return "" end
-        local amount = Util.FormatMoney(line.profit, { noColor = true, short = true, parts = coins })
+        -- The numbers in green or red, the g, s and c in their coin colours
+        -- (a player asked, 2026-12-12), as on the Reagents list.
         local color = line.profit > 0 and "profit" or line.profit < 0 and "loss" or "muted"
-        return "|c" .. (ns.COLORS and ns.COLORS[color] or "ffffffff") .. amount .. "|r"
+        local tint = ns.COLORS and ns.COLORS[color] or "ffffffff"
+        local amount = Util.FormatMoney(line.profit, { short = true, parts = coins, tint = tint })
+        return "|c" .. tint .. amount .. "|r"
     end
     row.profit:SetText(Profit(nil))
     if TooWide(row.name) and line.priceable then row.profit:SetText(Profit(2)) end
@@ -2418,7 +2421,8 @@ function CraftPanel:UpdateSummary()
         self.summaryNote = L["Some queued crafts have no price, so this profit leaves them out."]
     end
 
-    -- The profit in its own colour: green when the queue pays, red when not.
+    -- The profit's numbers in green when the queue pays, red when not; the
+    -- coin letters keep their own colours.
     -- Kept short: it shares the bottom line with Clear queue and Queue tab,
     -- and an amount too long for it loses coins rather than its end.
     -- How long the queue takes to cast comes first, and is the first thing
@@ -2431,13 +2435,13 @@ function CraftPanel:UpdateSummary()
         for _, coins in ipairs({ 3, 2, 1 }) do
             texts[#texts + 1] = L.Format("%d queued, about %s. Profit: |c%s%s|r%s", totals.crafts,
                 about, colour,
-                Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
+                Util.FormatMoney(totals.profit, { short = true, parts = coins, tint = colour }),
                 marker)
         end
     end
     for _, coins in ipairs({ 3, 2, 1 }) do
         texts[#texts + 1] = L.Format("%d queued. Profit: |c%s%s|r%s", totals.crafts, colour,
-            Util.FormatMoney(totals.profit, { noColor = true, short = true, parts = coins }),
+            Util.FormatMoney(totals.profit, { short = true, parts = coins, tint = colour }),
             marker)
     end
     SetFirstThatFits(self.summary, texts)

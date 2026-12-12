@@ -128,7 +128,14 @@ do
     check("the profit leads beside the name", Plain(row.profit.text), "12g 34s 56c")
     -- Asked 2026-10-18: a craft that makes money shows its amount
     -- in green, and only the amount.
-    check("the profit is drawn in green", row.profit.text:find("|c" .. ns.COLORS.profit .. "12g 34s 56c|r", 1, true) ~= nil, true)
+    -- A player asked (2026-12-12): the numbers green, the coin letters in
+    -- their own gold, silver and copper, as on the Reagents list.
+    check("the profit's numbers are drawn in green",
+        row.profit.text:find("|c" .. ns.COLORS.profit .. "12|r", 1, true) ~= nil, true)
+    check("the g, s and c keep their coin colours",
+        row.profit.text:find("|cffffd700g|r", 1, true) ~= nil
+        and row.profit.text:find("|cffc7c7cfs|r", 1, true) ~= nil
+        and row.profit.text:find("|cffeda55fc|r", 1, true) ~= nil, true)
 
     row.detail.room = Measure(noQueued)
     CraftPanel._UpdateRow(row, line)
@@ -153,7 +160,9 @@ do
     check("a disenchant leaves the row alone", Plain(row.detail.text), "Can make 3")
     CraftPanel._UpdateRow(row, CraftLine({ via = "vendor", profit = -300 }))
     check("a loss shows in red beside the name",
-        row.profit.text:find("|c" .. ns.COLORS.loss, 1, true) ~= nil, true)
+        row.profit.text:find("|c" .. ns.COLORS.loss .. "3|r", 1, true) ~= nil, true)
+    check("its s keeps the silver colour",
+        row.profit.text:find("|cffc7c7cfs|r", 1, true) ~= nil, true)
     ns.Profit = savedProfit
 end
 
@@ -168,19 +177,23 @@ do
 
     CraftPanel:UpdateSummary()
     check("some crafts unpriced: a * after the profit",
-        CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 34s 56c|r|cffe8c25a*|r")
+        Plain(CraftPanel.summary.text), "4 queued. Profit: 12g 34s 56c*")
     check("and the hover says what it means", CraftPanel.summaryNote,
         "Some queued crafts have no price, so this profit leaves them out.")
 
     CraftPanel.summary.room = Measure("4 queued. Profit: 12g 35s*")
     CraftPanel:UpdateSummary()
     check("too long for the line: coins go, the * stays",
-        CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 35s|r|cffe8c25a*|r")
+        Plain(CraftPanel.summary.text), "4 queued. Profit: 12g 35s*")
 
     totals.priceable = true
     CraftPanel.summary.room = 1000
     CraftPanel:UpdateSummary()
-    check("every craft priced: no *", CraftPanel.summary.text, "4 queued. Profit: |cffffffff12g 34s 56c|r")
+    check("every craft priced: no *", Plain(CraftPanel.summary.text), "4 queued. Profit: 12g 34s 56c")
+    check("the total's g, s and c keep their coin colours",
+        CraftPanel.summary.text:find("|cffffd700g|r", 1, true) ~= nil
+        and CraftPanel.summary.text:find("|cffc7c7cfs|r", 1, true) ~= nil
+        and CraftPanel.summary.text:find("|cffeda55fc|r", 1, true) ~= nil, true)
     check("and nothing on the hover", CraftPanel.summaryNote, nil)
 end
 
