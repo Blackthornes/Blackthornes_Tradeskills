@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.7
+
+Fixes and changes:
+- With DE picked on the Profit tab, a craft that can't be disenchanted shows its auction house or vendor profit in the Queue and the craft pane.
+
 ## 1.73.6
 
 Fixes and changes:
