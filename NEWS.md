@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.8
+
+Fixes and changes:
+- In the Craft Queue, profits show the g, s and c in gold, silver and copper. The numbers stay green or red.
+
 ## 1.73.7
 
 Fixes and changes:
