@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.8
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Change.** In the Craft Queue, profits show the g, s and c in gold, silver and copper. The numbers stay green or red.
+
 ## 1.73.7
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
