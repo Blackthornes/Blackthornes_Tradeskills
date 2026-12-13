@@ -500,3 +500,15 @@ Check: A search the player clicks waits only for a scan it would cut short
 Why: A list's Search All was refused all through the quiet quick scan,
   with a chat line only, so the Buy tab stayed empty on the first visit of
   a session (2026-12-13).
+
+## A search the player clicked for
+Lines: SearchForItemKeys|SendBrowseQuery|key = "ui-search"|SEARCH_WAIT|ANSWER_WAIT
+Check: A search sent for a click waits its turn longer than the pause after
+  the game drops a request (10 s), and is watched until its answer comes
+  (`ShoppingLists.awaiting`): sent again, a few times at most, when the game
+  drops a request, another search goes out first or nothing answers. A
+  search that goes out later is the player's own and stays.
+  Blackthornes UI's `AuctionSearch.LIST_CLAIM_WAIT` stays over
+  `ShoppingLists.SEARCH_WAIT`.
+Why: A list's Search All was sent once and never looked at again, and
+  showed nothing until the auction house was opened again (2026-12-13).

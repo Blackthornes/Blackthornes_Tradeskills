@@ -2600,9 +2600,11 @@ function UI:SearchAuctionHouse(itemID, quantity)
         name = ("search the auction house for %s"):format(name),
         key = "ui-search",
         -- The player clicked this and is watching the auction house for it, so
-        -- it ranks with their other clicks.
+        -- it ranks with their other clicks. It waits as long as a list's
+        -- Search All does (ShoppingLists.SEARCH_WAIT): 8 seconds was shorter
+        -- than the pause after the game drops a request.
         priority = ns.AHQueue.PRIORITY.urgent,
-        expires = 8,
+        expires = ns.ShoppingLists and ns.ShoppingLists.SEARCH_WAIT or 30,
 
         send = function()
             -- An answer without the item then says nobody is selling one.

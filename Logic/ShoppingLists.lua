@@ -751,6 +751,77 @@ end
 -- Searching
 --------------------------------------------------------------------------------
 
+-- A search the player clicked for is watched until its answer comes. The
+-- game keeps one set of search results and one channel for every request,
+-- shared with its own window and every other addon, and says nothing when
+-- a request is lost. Sent once and never looked at again, a list's Search
+-- All showed nothing until the auction house was opened again (a player's
+-- report, 2026-12-12 and again 2026-12-13).
+
+-- Seconds a search may wait for its turn. Longer than the pause after the
+-- game drops a request (10 s) and than the quick scan's answer (17 s seen).
+-- Blackthornes UI takes a list's search as the player's for a little longer
+-- (its AuctionSearch.LIST_CLAIM_WAIT): change both together.
+ShoppingLists.SEARCH_WAIT = 30
+
+-- Seconds a search that went out is given to answer before it is sent again.
+ShoppingLists.ANSWER_WAIT = 6
+
+-- How many times one click's search is sent again.
+ShoppingLists.SEND_AGAIN_MOST = 2
+
+-- Another search sent within this long of ours raced it: ours asks again.
+-- One sent later is most likely the player's own next search, so ours is
+-- let go and theirs stays.
+ShoppingLists.RACED_WITHIN = 2
+
+-- The search that went out and has not answered yet:
+-- { keys, ids, counts, owner, tries, taken, timer }.
+ShoppingLists.awaiting = nil
+
+--- Stop waiting for the answer.
+function ShoppingLists:StopAwaiting()
+    local wait = self.awaiting
+    self.awaiting = nil
+    if wait and wait.timer then wait.timer:Cancel() end
+    return wait
+end
+
+--- The search that is out did not answer, or its answer was taken: send it
+--- once more, through SearchMany, so whoever listens there hears it again.
+function ShoppingLists:SendAgain()
+    local wait = self:StopAwaiting()
+    if not wait or wait.tries >= self.SEND_AGAIN_MOST then return false end
+    if not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
+    self.sendingAgain = wait.tries + 1
+    local ok, sent = pcall(self.SearchMany, self, wait.ids, wait.counts, wait.owner)
+    self.sendingAgain = nil
+    return ok and sent == true
+end
+
+--- Browse results came. They are the answer, unless another search went
+--- out after ours: then its answer may come last, so ours asks again.
+function ShoppingLists:OnSearchAnswered()
+    local wait = self.awaiting
+    if not wait then return end
+    if wait.taken then return self:SendAgain() end
+    self:StopAwaiting()
+end
+
+--- Is this search, sent through the game's `name` call, for the same items
+--- as the one waited for? (Blackthornes UI sends a copy of ours again.)
+local function SameSearch(wait, name, query)
+    if name ~= "SearchForItemKeys" or type(query) ~= "table" then return false end
+    if query == wait.keys then return true end
+    if #query ~= #wait.keys then return false end
+    local wanted = {}
+    for _, key in ipairs(wait.keys) do wanted[key.itemID] = true end
+    for _, key in ipairs(query) do
+        if type(key) ~= "table" or not wanted[key.itemID] then return false end
+    end
+    return true
+end
+
 --- Look up several items at once in the game's own results, where the
 --- client offers it; through the same throttled queue as every other search,
 --- so it never costs the player a listing.
@@ -786,13 +857,18 @@ function ShoppingLists:SearchMany(itemIDs, counts, owner)
 
     if ns.BuyQuantity then ns.BuyQuantity:WantMany(counts) end
 
+    -- A new click starts over; a search sent again keeps its count.
+    local tries = rawget(self, "sendingAgain") or 0
+    self:StopAwaiting()
+
     ns.AHQueue:Request({
         name = ("search the auction house for %d items"):format(#keys),
         key = "ui-search",
         priority = ns.AHQueue.PRIORITY.urgent,
-        expires = 8,
+        expires = self.SEARCH_WAIT,
         send = function()
             ShoppingLists:WatchSearches()
+            ShoppingLists:StopAwaiting()
             -- Set first: the hook below sees these keys and keeps it.
             -- Buys from the same list's last search stay counted.
             local prev = ShoppingLists.lastSearch
@@ -804,6 +880,16 @@ function ShoppingLists:SearchMany(itemIDs, counts, owner)
             if not ok then
                 ns.Warn(L["the game refused that search"])
                 return false
+            end
+            -- Watched from here until browse results come.
+            local wait = { keys = keys, ids = itemIDs, counts = counts, owner = owner, tries = tries,
+                sentAt = GetTime() }
+            ShoppingLists.awaiting = wait
+            if type(C_Timer) == "table" and type(C_Timer.NewTimer) == "function" then
+                wait.timer = C_Timer.NewTimer(ShoppingLists.ANSWER_WAIT, function()
+                    wait.timer = nil
+                    if ShoppingLists.awaiting == wait then ShoppingLists:SendAgain() end
+                end)
             end
             return true
         end,
@@ -826,13 +912,29 @@ ShoppingLists.lastSearch = nil
 function ShoppingLists:WatchSearches()
     if self.watching then return end
     self.watching = true
-    ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() ShoppingLists.lastSearch = nil end)
+    ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function()
+        ShoppingLists.lastSearch = nil
+        ShoppingLists:StopAwaiting()
+    end)
+    -- The answer, or word that the game let a request go.
+    ns.RegisterEvent(self, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() ShoppingLists:OnSearchAnswered() end)
+    ns.RegisterEvent(self, "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() ShoppingLists:SendAgain() end)
+    ns.RegisterEvent(self, "AUCTION_HOUSE_BROWSE_FAILURE", function() ShoppingLists:SendAgain() end)
     if type(hooksecurefunc) ~= "function" or type(C_AuctionHouse) ~= "table" then return end
     for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites", "SearchForItemKeys" }) do
         if type(C_AuctionHouse[name]) == "function" then
             pcall(hooksecurefunc, C_AuctionHouse, name, function(query)
                 local last = ShoppingLists.lastSearch
                 if last and query ~= last.keys then ShoppingLists.lastSearch = nil end
+                -- Another search went out before ours answered.
+                local wait = ShoppingLists.awaiting
+                if wait and not SameSearch(wait, name, query) then
+                    if GetTime() - wait.sentAt <= ShoppingLists.RACED_WITHIN then
+                        wait.taken = true
+                    else
+                        ShoppingLists:StopAwaiting()
+                    end
+                end
             end)
         end
     end

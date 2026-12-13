@@ -882,6 +882,14 @@ Keep `Window` and its fields stable; a change goes to both repos. It needs
 the daily prices kept thirty days (`Prices.TREND_KEEP`, see "A lighter
 save" in Docs/claude-notes.md).
 
+A list's search (2026-12-13): Blackthornes UI wraps
+`ShoppingLists:SearchMany` to hear which search is the player's, and takes
+that search as its own for its `AuctionSearch.LIST_CLAIM_WAIT` (35 s), a
+little over `ShoppingLists.SEARCH_WAIT` (30 s, how long the search may wait
+its turn here). Change both together. A search sent again
+(`ShoppingLists:SendAgain`) goes through `SearchMany`, so they hear it
+again; keep it that way.
+
 The mouse wheel (2026-12-11, the owner picked it): with "Mouse Wheel" on,
 Blackthornes UI's Sell tab posts the item picked in its own form with a
 turn. Tradeskills still holds the wheel there (the drawer stays on its Sell
