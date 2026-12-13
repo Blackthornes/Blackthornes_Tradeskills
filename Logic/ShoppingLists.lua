@@ -767,7 +767,7 @@ function ShoppingLists:SearchMany(itemIDs, counts, owner)
     if not (scanner and scanner.isAuctionHouseOpen) then
         return false, L["open the auction house first"]
     end
-    if scanner.isScanning then
+    if scanner:SearchWouldCutShort() then
         return false, L["a scan is running; search again once it finishes"]
     end
 

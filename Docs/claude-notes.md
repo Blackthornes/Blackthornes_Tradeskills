@@ -2620,6 +2620,13 @@ takes a second click. `Logic/ShoppingLists.lua` keeps them account wide in
 Tested in `tools/test_shoppinglists.lua` and
 `tools/test_shoppinglistsview.lua`.
 
+Search All and an item's Search wait only for a scan they would cut short
+(`Scanner:SearchWouldCutShort`: a page-by-page sweep, or the Scan button's
+scan). The auto scan's quiet quick scan reads its own rows, so they go out
+beside it. Refusing them then (a chat line only) left the Buy tab empty on
+the first visit of a session (a player's report, 2026-12-13; tested in
+`tools/test_autoquickscan.lua`).
+
 Away from the auction house (a player's report, 2026-11-28: lists could
 only be changed with it open): a quiet **Lists** button left of Scan
 Auctions in the main window's header, and `/bts lists`, open the Lists

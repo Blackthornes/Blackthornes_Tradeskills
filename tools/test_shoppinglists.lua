@@ -161,7 +161,7 @@ check("an unknown name", View.ParseAdd("Nothing at all") == nil)
 -- 7. Searching a list
 local sent
 ns.AHQueue = { PRIORITY = { urgent = 1 }, Request = function(_, request) sent = request; return true end }
-ns.Scanner = { isAuctionHouseOpen = false }
+ns.Scanner = { isAuctionHouseOpen = false, SearchWouldCutShort = function(self) return self.isScanning == true end }
 check("needs the auction house", Lists:SearchMany({ PEACE, SILVER }) == false)
 ns.Scanner.isAuctionHouseOpen = true
 local ok, why = Lists:SearchMany({ PEACE, SILVER })

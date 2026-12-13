@@ -15,7 +15,7 @@ ns.NewModule = function(name) local m = {} ns[name] = m return m end
 
 local many, single = {}, {}
 local manyAnswer = { true }
-ns.Scanner = { isAuctionHouseOpen = false, isScanning = false }
+ns.Scanner = { isAuctionHouseOpen = false, isScanning = false, SearchWouldCutShort = function(self) return self.isScanning == true end }
 ns.ShoppingLists = { SearchMany = function(_, ids)
   many[#many + 1] = ids
   return manyAnswer[1], manyAnswer[2]
