@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.11
+
+Fixes and changes:
+- Vendor prices saved before a game update are checked again. Golem Heart and Maker's Spark now show 50s.
+- Items a vendor won't buy, like Blinding Powder, no longer show up as vendor deals.
+
 ## 1.73.10
 
 Fixes and changes:
