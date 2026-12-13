@@ -2627,6 +2627,28 @@ beside it. Refusing them then (a chat line only) left the Buy tab empty on
 the first visit of a session (a player's report, 2026-12-13; tested in
 `tools/test_autoquickscan.lua`).
 
+A search the player clicked for is watched until its answer comes (the
+same player, still seeing an empty Buy tab until the auction house was
+opened again, 2026-12-13). It used to be sent once and never looked at
+again: it waited 8 seconds for its turn (less than the 10 second pause
+after the game drops a request, and less than the quick scan's answer, 17
+seconds on the owner's realm), a request the game dropped was gone for
+good, and another search sent before its answer took the one set of
+results. Now `ShoppingLists:SearchMany` waits `SEARCH_WAIT` (30 s) for its
+turn, and one item's Search (`UI:SearchAuctionHouse`) the same. Once sent
+it is kept as `ShoppingLists.awaiting` until
+`AUCTION_HOUSE_BROWSE_RESULTS_UPDATED`, and sent again
+(`ShoppingLists:SendAgain`, `SEND_AGAIN_MOST` 2 times at most, through
+`SearchMany` so Blackthornes UI hears it again) when the game drops a
+request, a search for other items goes out first (`taken`, set by the
+watch in `WatchSearches`, only within `RACED_WITHIN`, 2 s, of ours), or
+nothing answers for `ANSWER_WAIT` (6 s). A search after the answer, or
+later than that while ours is still unanswered, is the player's own and
+stays. Not known: whether
+the game counts the quick scan as a request that keeps the auction house
+busy until it answers. Tested in `tools/test_searchallwaits.lua`, in the
+whole addon.
+
 Away from the auction house (a player's report, 2026-11-28: lists could
 only be changed with it open): a quiet **Lists** button left of Scan
 Auctions in the main window's header, and `/bts lists`, open the Lists
