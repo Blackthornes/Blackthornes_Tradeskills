@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.11
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Vendor prices saved before a game update are checked again. Golem Heart and Maker's Spark now show the 50s a vendor pays.
+- **Fix.** Items a vendor won't buy, like Blinding Powder, are worth 0 at the vendor and leave the Deals tab and Snipe.
+
 ## 1.73.10
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
