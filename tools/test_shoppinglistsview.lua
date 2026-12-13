@@ -130,7 +130,7 @@ ns.db = {}
 
 local searched = {}
 ns.UI = { SearchAuctionHouse = function(_, id) searched[#searched + 1] = id; return true end }
-ns.Scanner = { isAuctionHouseOpen = true }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function(self) return self.isScanning == true end }
 
 assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/ShoppingListsView.lua"))("Blackthornes_TS", ns)

@@ -490,3 +490,13 @@ Check: Blackthornes UI loads after the five, so its bar is not built when
   the world comes in, and when the bar shows, hides or changes size.
 Why: Panels open at login were built before the bar, so nothing held them
   below it until they were closed and opened again (2026-12-12).
+
+## A player's search refused for a scan
+Lines: isScanning|SearchWouldCutShort
+Check: A search the player clicks waits only for a scan it would cut short
+  (`Scanner:SearchWouldCutShort`): a page-by-page sweep, or the Scan
+  button's scan, which can turn into one. The auto scan's quiet quick scan
+  reads its own rows, so a search goes out beside it.
+Why: A list's Search All was refused all through the quiet quick scan,
+  with a chat line only, so the Buy tab stayed empty on the first visit of
+  a session (2026-12-13).

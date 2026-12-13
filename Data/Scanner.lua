@@ -545,6 +545,18 @@ end
 -- but it is not rate limited, so it always works. Exact rival prices come from
 -- the targeted search done before posting anyway.
 
+--- Would a search the player clicks now cut a scan short? A page-by-page
+--- sweep reads the game's one set of search results, so a search sent
+--- under it ends it early. The auto scan's quiet quick scan reads its own
+--- rows and never turns into a sweep, so a search may go out beside it:
+--- refusing it left a list's Search All showing nothing on the first visit
+--- of a session (a player's report, 2026-12-13). The Scan button's quick
+--- scan can still turn into a sweep, so it waits.
+function Scanner:SearchWouldCutShort()
+    if self.isBrowsing or self.browseQueued then return true end
+    return self.isScanning == true and not self.quickOnly
+end
+
 function Scanner:StartBrowseScan()
     if self.isBrowsing or self.browseQueued then return false end
 

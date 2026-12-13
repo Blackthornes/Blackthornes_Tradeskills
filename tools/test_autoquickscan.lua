@@ -302,5 +302,61 @@ Scanner:StartFullScan()
 check("the Scan button still talks", said("asking for a quick full scan..."))
 check("and is not quick only", Scanner.quickOnly == false)
 
+-- A list's Search All while the auto scan's quick scan is out. The quick
+-- scan reads its own rows and leaves the game's search results alone, so the
+-- search goes out. It used to be refused as "a scan is running", in chat
+-- only: the first visit of a session showed nothing on the Buy tab, and the
+-- next visit, with the quick scan cooling down, worked (a player's report,
+-- 2026-12-13).
+print("\na list's Search All during the quiet quick scan")
+ns.L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
+assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
+local Lists = ns.ShoppingLists
+local savedHas = ns.Util.HasFunction
+ns.Util.HasFunction = function(path)
+    return path == "C_AuctionHouse.SearchForItemKeys" or path == "C_AuctionHouse.MakeItemKey"
+        or savedHas(path)
+end
+local keysSent
+C_AuctionHouse.MakeItemKey = function(itemID) return { itemID = itemID } end
+C_AuctionHouse.SearchForItemKeys = function(keys) keysSent = keys end
+local function listSearch() return Lists:SearchMany({ SWORD, AXE }, nil, 1) end
+local function lastQueued(key)
+    for i = #queue, 1, -1 do if queue[i].key == key then return queue[i] end end
+end
+
+reset()
+count, lastScan = 50, time() - 20 * 60
+Scanner:ConsiderAutoScan()
+sendNext()
+check("the quick scan is out", Scanner.isScanning == true and Scanner.quickOnly == true)
+local ok, why = listSearch()
+check("Search All is not refused", ok == true and why == nil)
+keysSent = nil
+local search = lastQueued("ui-search")
+check("its search goes out", search ~= nil and search.send() == true and keysSent and #keysSent == 2)
+replicateCount = #rows
+Scanner:REPLICATE_ITEM_LIST_UPDATE()
+check("the quick scan still reads its rows", Prices:Get(AXE) ~= nil and not Scanner.isScanning)
+
+-- Waiting its turn in the queue: the same.
+reset()
+Scanner:ConsiderAutoScan()
+check("the quick scan waits its turn", Scanner.scanQueued == true)
+check("Search All goes out before it", (listSearch()))
+
+-- The Scan button's quick scan can turn into a page-by-page sweep, which
+-- the search would cut short: still refused.
+reset()
+Scanner:StartFullScan()
+sendNext()
+check("the Scan button's quick scan: refused", select(2, listSearch()) ~= nil and not listSearch())
+reset()
+Scanner:StartBrowseScan()
+sendNext()
+check("a page-by-page sweep: refused", not listSearch())
+Scanner.isBrowsing, Scanner.isScanning = false, false
+ns.Util.HasFunction = savedHas
+
 InCombatLockdown = savedCombat
 print(("\n%d checks passed"):format(checks))

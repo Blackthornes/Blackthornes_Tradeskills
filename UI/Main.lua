@@ -2566,9 +2566,9 @@ function UI:SearchAuctionHouse(itemID, quantity)
         return false
     end
 
-    -- A search sent mid-scan takes over the scan's shared results, which
-    -- ends the scan early. Wait for it instead.
-    if ns.Scanner.isScanning then
+    -- A search sent mid-sweep takes over the sweep's shared results, which
+    -- ends it early. Wait for it instead. The quiet quick scan is not one.
+    if ns.Scanner:SearchWouldCutShort() then
         ns.Print(L["a scan is running; search again once it finishes"])
         return false
     end
