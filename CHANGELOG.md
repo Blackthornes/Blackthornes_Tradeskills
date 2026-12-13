@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.9
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The "Bought For:" price in item tooltips is right after two quick auction house buys in a row.
+
 ## 1.73.8
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
