@@ -129,6 +129,8 @@ end
 -- on Forever stands in, in copper for one.
 ns.FOREVER_SELL_PRICES = {
     [20744] = 100, -- Minor Wizard Oil (item data says 5s)
+    [273127] = 5000, -- Golem Heart (item data said 2g 50c before build 71346)
+    [273128] = 5000, -- Maker's Spark (the same)
 }
 
 -- Account wide, like the shop prices: [itemID] = { pay = copper for one, at = time() }.
