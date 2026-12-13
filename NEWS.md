@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.10
+
+Fixes and changes:
+- Search All on a shopping list fills the Buy tab on your first auction house visit, too.
+
 ## 1.73.9
 
 Fixes and changes:
