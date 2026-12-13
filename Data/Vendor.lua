@@ -264,7 +264,7 @@ end
 
 local function IsRefusal(message)
     local ok, same = pcall(function()
-        return type(ERR_VENDOR_DOESNT_BUY) == "string" and message == ERR_VENDOR_DOESNT_BUY
+        return type(_G.ERR_VENDOR_DOESNT_BUY) == "string" and message == _G.ERR_VENDOR_DOESNT_BUY
     end)
     return ok and same
 end
