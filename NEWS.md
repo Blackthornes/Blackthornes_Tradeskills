@@ -23,6 +23,23 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.73.13
+
+Fixes and changes:
+- The Alchemy Level Up road no longer lists potions you can't learn yet, like Mageblood Potion and Major Troll's Blood.
+- Poisons and other crafts the game makes without a reagent no longer say "need materials".
+- A vendor sale from before a game update no longer shows a losing vendor flip on the Deals tab.
+- When a vendor won't buy an item, only that item is marked as worth 0 at the vendor.
+- A new listing no longer matches a cheaper auction of yours that already sold or was cancelled.
+- A buyout is counted in the mail and on the paid list, even when another search answers just before your click.
+- When the auction house turns down one buy and takes the next, the right item is written down.
+- A row's search right after Search All goes out as it should.
+- A buy from your own list's Search All is counted once, so the list keeps what you still need.
+- The buy box counts down with each buy.
+- A single item's search is asked again when it gets no answer.
+- With the drawer folded, the mouse wheel moves the camera again.
+- Faded auction house windows take no clicks.
+
 ## 1.73.12
 
 Fixes and changes:

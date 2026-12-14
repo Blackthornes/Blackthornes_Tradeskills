@@ -4,6 +4,24 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.73.13
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Alchemy Level Up road no longer lists potions you can't learn yet, like Mageblood Potion and Major Troll's Blood.
+- **Fix.** Poisons and other crafts the game makes without a reagent no longer say "need materials".
+- **Fix.** A vendor sale from before a game update no longer shows a losing vendor flip on the Deals tab.
+- **Fix.** When a vendor won't buy an item, only that item is marked as worth 0 at the vendor.
+- **Fix.** A new listing no longer matches a cheaper auction of yours that already sold or was cancelled.
+- **Fix.** A buyout is counted in the mail and on the paid list, even when another search answers just before your click.
+- **Fix.** When the auction house turns down one buy and takes the next, the right item is written down.
+- **Fix.** A row's search right after Search All goes out as it should.
+- **Fix.** A buy from your own list's Search All is counted once, so the list keeps what you still need.
+- **Fix.** The buy box counts down with each buy.
+- **Fix.** A single item's search is asked again when it gets no answer.
+- **Fix.** With the drawer folded, the mouse wheel moves the camera again.
+- **Fix.** Faded auction house windows take no clicks.
+
 ## 1.73.12
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
