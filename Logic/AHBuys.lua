@@ -461,7 +461,10 @@ function AHBuys:Settle(wait)
 end
 
 --- A purchase failed. A commodity's failure is the oldest commodity asked
---- for; an error from the auction house is the newest ask.
+--- for; an error from the auction house is the oldest ask, since the game
+--- answers in order. (It was the newest: a refused buyout and then a good
+--- one wrote down the refused item at the good one's price, a bug pass,
+--- 2026-12-14.)
 function AHBuys:Fail(kind)
     local waits = self.awaiting
     if type(waits) ~= "table" then self.awaiting = nil return end
@@ -470,7 +473,7 @@ function AHBuys:Fail(kind)
             if waits[i].auctionID == nil then table.remove(waits, i) break end
         end
     else
-        table.remove(waits)
+        table.remove(waits, 1)
     end
     if #waits == 0 then self.awaiting = nil end
 end
@@ -560,25 +563,54 @@ function AHBuys:OnConfirmCommodities(itemID, quantity)
     self:Await(itemID, quantity)
 end
 
--- The last item search shown, so a buyout can be matched to its listing.
-AHBuys.lastItemKey = nil
+-- The item searches answered this visit, newest first, so a buyout can be
+-- matched to its listing whichever search showed it. Only the last one was
+-- kept, and a buyout went uncounted when another item's search answered
+-- between opening its listings and the click (Check Prices Ahead, a page
+-- scan's follow-up, Snipe, Buy One; a bug pass, 2026-12-14).
+AHBuys.itemKeys = nil
+AHBuys.KEYS_KEPT = 20
+
+local function SameKey(a, b)
+    return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
+        and a.battlePetSpeciesID == b.battlePetSpeciesID
+end
 
 function AHBuys:OnItemResults(itemKey)
-    if type(itemKey) == "table" and itemKey.itemID then self.lastItemKey = itemKey end
+    if type(itemKey) ~= "table" or not itemKey.itemID then return end
+    local keys = self.itemKeys or {}
+    for i = #keys, 1, -1 do
+        if SameKey(keys[i], itemKey) then table.remove(keys, i) end
+    end
+    table.insert(keys, 1, itemKey)
+    while #keys > self.KEYS_KEPT do table.remove(keys) end
+    self.itemKeys = keys
+end
+
+function AHBuys:OnAuctionHouseClosed()
+    self.itemKeys = nil
+end
+
+--- The listing of an auction among one search's results, or nil.
+local function FindListing(auctions, key, auctionID)
+    local ok, count = pcall(auctions.GetNumItemSearchResults, key)
+    if not ok or not tonumber(count) then return nil end
+    for i = 1, count do
+        local infoOk, info = pcall(auctions.GetItemSearchResultInfo, key, i)
+        if infoOk and type(info) == "table" and info.auctionID == auctionID then return info end
+    end
+    return nil
 end
 
 --- An item auction: PlaceBid names only the auction, so its listing is found
---- among the results shown. A bid below the buyout is not a purchase yet,
---- and only a buyout is counted.
+--- among the results shown this visit. A bid below the buyout is not a
+--- purchase yet, and only a buyout is counted.
 function AHBuys:OnPlaceBid(auctionID, bidAmount)
-    local key = self.lastItemKey
     local auctions = _G.C_AuctionHouse
-    if not key or not auctionID or type(auctions) ~= "table" then return end
-    local ok, count = pcall(auctions.GetNumItemSearchResults, key)
-    if not ok or not tonumber(count) then return end
-    for i = 1, count do
-        local infoOk, info = pcall(auctions.GetItemSearchResultInfo, key, i)
-        if infoOk and type(info) == "table" and info.auctionID == auctionID then
+    if not self.itemKeys or not auctionID or type(auctions) ~= "table" then return end
+    for _, key in ipairs(self.itemKeys) do
+        local info = FindListing(auctions, key, auctionID)
+        if info then
             local buyout = tonumber(info.buyoutAmount)
             if buyout and buyout > 0 and (tonumber(bidAmount) or 0) >= buyout then
                 local itemID = (type(info.itemKey) == "table" and info.itemKey.itemID) or key.itemID
@@ -735,6 +767,7 @@ function AHBuys:OnEnable()
     ns.RegisterEvent(self, "ITEM_SEARCH_RESULTS_UPDATED", function(_, _, itemKey)
         AHBuys:OnItemResults(itemKey)
     end)
+    ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() AHBuys:OnAuctionHouseClosed() end)
     ns.RegisterEvent(self, "COMMODITY_PURCHASE_SUCCEEDED", function() AHBuys:Confirm() end)
     ns.RegisterEvent(self, "COMMODITY_PURCHASE_FAILED", function() AHBuys:Fail("commodity") end)
     -- A buyout that fails because the listing just sold says so only here;

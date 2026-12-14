@@ -320,6 +320,66 @@ do
     check("a buyout counts its listing's quantity", AHBuys:GetPending(CLOTH), 7)
 end
 
+-- A bug pass (2026-12-14): only the last item search answered was looked
+-- in, so a buyout from one item's listings went uncounted when another
+-- item's search answered first (Check Prices Ahead, a page scan's follow-up,
+-- Snipe, Buy One). And an auction house error dropped the newest buy asked
+-- for, though the game answers in order: a refused buyout then a good one
+-- wrote down the refused item at the good one's price.
+print("")
+print("a buyout after another item's search answered")
+
+do
+    Reset()
+    local SWORD, RING = 2489, 1462
+    local swordKey, ringKey, herbKey = { itemID = SWORD }, { itemID = RING }, { itemID = CLOTH }
+    local results = {
+        [SWORD] = { { auctionID = 81, quantity = 1, buyoutAmount = 50000, itemKey = swordKey } },
+        [RING] = { { auctionID = 82, quantity = 1, buyoutAmount = 60000, itemKey = ringKey } },
+        [CLOTH] = { { auctionID = 83, quantity = 5, buyoutAmount = 500, itemKey = herbKey } },
+    }
+    C_AuctionHouse = {
+        GetNumItemSearchResults = function(key) return #(results[key.itemID] or {}) end,
+        GetItemSearchResultInfo = function(key, i) return (results[key.itemID] or {})[i] end,
+    }
+    AHBuys:OnItemResults(swordKey)       -- the sword's listings, on show
+    AHBuys:OnItemResults(herbKey)        -- a price check for another item answers
+    AHBuys:OnPlaceBid(81, 50000)         -- Buyout on the sword
+    AHBuys:Confirm(81)
+    check("the sword is counted though another search answered after", AHBuys:GetPending(SWORD), 1)
+
+    AHBuys:OnAuctionHouseClosed()
+    AHBuys:OnPlaceBid(81, 50000)
+    AHBuys:Confirm(81)
+    check("a closed auction house forgets the searches", AHBuys:GetPending(SWORD), 1)
+end
+
+print("")
+print("a refused buyout, then a good one")
+
+do
+    Reset()
+    local SWORD, RING = 2490, 1463
+    local swordKey, ringKey = { itemID = SWORD }, { itemID = RING }
+    local results = {
+        [SWORD] = { { auctionID = 91, quantity = 1, buyoutAmount = 50000, itemKey = swordKey } },
+        [RING] = { { auctionID = 92, quantity = 1, buyoutAmount = 60000, itemKey = ringKey } },
+    }
+    C_AuctionHouse = {
+        GetNumItemSearchResults = function(key) return #(results[key.itemID] or {}) end,
+        GetItemSearchResultInfo = function(key, i) return (results[key.itemID] or {})[i] end,
+    }
+    AHBuys:OnItemResults(swordKey)
+    AHBuys:OnPlaceBid(91, 50000)         -- the sword was just sold to someone else
+    AHBuys:OnItemResults(ringKey)
+    AHBuys:OnPlaceBid(92, 60000)
+    AHBuys:Fail()                        -- the sword's error comes first
+    money = money - 60000                -- then the ring's gold leaves
+    AHBuys:OnMoney()
+    check("the refused sword is not counted", AHBuys:GetPending(SWORD), 0)
+    check("the ring that was bought is", AHBuys:GetPending(RING), 1)
+end
+
 print("")
 print("two buys close together")
 
