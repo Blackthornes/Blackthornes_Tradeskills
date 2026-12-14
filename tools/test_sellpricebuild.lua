@@ -19,7 +19,8 @@ ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
-local GLOBALS = { "C_Item", "GetTime", "C_TooltipInfo", "GetBuildInfo" }
+local GLOBALS = { "C_Item", "GetTime", "C_TooltipInfo", "GetBuildInfo", "GetNumBuybackItems", "GetBuybackItemInfo",
+                  "GetBuybackItemLink" }
 local saved = {}
 for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
 
@@ -131,13 +132,40 @@ records[CHUNK].rivalMin = 4000
 local flip = Find(VendorFlips:GetAuctionRows(), CHUNK)
 check("under 50s it is a flip again", flip and flip.gain == 1000)
 
+-- A bug pass (2026-12-14): what a vendor paid in one of your own sales
+-- (vendorPaid) beats the item data and kept no build, so a 2g 50c sale
+-- from before build 71346 still made a losing flip on the Deals tab.
+print("\na vendor's payout seen under an older build stays out")
+
+records[CHUNK].rivalMin = 10000
+ns.db.vendorPaid = {
+    [CHUNK] = { pay = 25000, at = 1, b = "71309" },
+    [STONE] = { pay = 25000, at = 1 },
+}
+check("an old build's payout is not used", ns.Vendor:GetPaid(CHUNK) == nil)
+check("nor one saved with no build", ns.Vendor:GetPaid(STONE) == nil)
+check("the Deals tab reads this build's 50s", Disenchant:GetSellPrice(CHUNK) == 5000)
+check("so does the shared vendor price", ns.Util.GetVendorSellPrice(CHUNK) == 5000)
+check("no flip to sell for 2g 50c", Find(VendorFlips:GetAuctionRows(), CHUNK) == nil)
+
+GetNumBuybackItems = function() return 1 end
+GetBuybackItemInfo = function() return "item", 1, 15000, 3, -1, true end
+GetBuybackItemLink = function() return ("|Hitem:%d::::|h[x]|h"):format(CHUNK) end
+check("a sale under this build is read", ns.Vendor:ReadBuyback() == 1)
+GetNumBuybackItems, GetBuybackItemInfo, GetBuybackItemLink = nil, nil, nil
+check("and kept with the build", ns.db.vendorPaid[CHUNK].b == "71346")
+check("then it is used", ns.Vendor:GetPaid(CHUNK) == 5000 and select(2, ns.Vendor:GetPaid(CHUNK)) == "sold")
+
 print("\nan unreadable build changes nothing")
 
 GetBuildInfo = function() error("secret") end
 ns.db.itemFacts[CHUNK].b = "71309"
--- The build is read once a session, so this load starts fresh.
+ns.db.vendorPaid[STONE] = { pay = 7000, at = 1 }
+-- The build is read once a session, so these loads start fresh.
+assert(loadfile(lfs_cwd .. "/Data/Vendor.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 check("the saved price stands", ns.Disenchant:GetSellPrice(CHUNK) == 5000)
+check("and so does a saved payout", ns.Vendor:GetPaid(STONE) == 7000)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
