@@ -119,16 +119,18 @@ function Veil:Cover(frame)
     local waiting = false
     local fighting = InCombat()
     Each(frame, function(piece)
-        local click, motion = false, false
-        if not state.mouse[piece] then click, motion = Mouse(piece) end
-        -- Asked every time: the game may turn a list's wheel on again.
+        -- Asked every time: the game or an addon may turn a piece's mouse
+        -- or a list's wheel on again. The first answer is what goes back.
+        local click, motion = Mouse(piece)
         local wheel = Wheel(piece)
         if not (click or motion or wheel) then return end
         if fighting and Ask(piece, "IsProtected") then
             waiting = true
             return
         end
-        if (click or motion) and SetMouse(piece, false, false) then state.mouse[piece] = { click, motion } end
+        if (click or motion) and SetMouse(piece, false, false) and not state.mouse[piece] then
+            state.mouse[piece] = { click, motion }
+        end
         if wheel and SetWheel(piece, false) then state.wheel[piece] = true end
     end)
     return not waiting
