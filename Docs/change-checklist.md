@@ -472,7 +472,10 @@ Check: An event the game fires for many things (an item lock, an error
 Why: An item locked by a move was taken as a Disenchant's target, and a
   refusal a few seconds later marked it as never disenchantable for good.
   A refusal after a click on the tab's own Disenchant button was never
-  learned, because the mouse was on our button (2026-12-12).
+  learned, because the mouse was on our button (2026-12-12). A vendor's
+  "doesn't want that item" saved the slot under the mouse when the answer
+  came, after the mouse moved or during Sell Marked's run; now the item is
+  noted at the click (`Vendor:NoteOffered`, 2026-12-14).
 
 ## A quiet search that fills the browse results
 Lines: SearchForItemKeys|SendBrowseQuery|SearchForFavorites
@@ -509,6 +512,51 @@ Check: A search sent for a click waits its turn longer than the pause after
   drops a request, another search goes out first or nothing answers. A
   search that goes out later is the player's own and stays.
   Blackthornes UI's `AuctionSearch.LIST_CLAIM_WAIT` stays over
-  `ShoppingLists.SEARCH_WAIT`.
+  `ShoppingLists.SEARCH_WAIT`. A row's search stops the wait for a list's
+  answer (`ShoppingLists:StopAwaiting`): both queue as "ui-search", so a
+  list's search sent again took the player's newer click's place.
 Why: A list's Search All was sent once and never looked at again, and
   showed nothing until the auction house was opened again (2026-12-13).
+  Sent again, it replaced a row's search clicked after it (2026-12-14).
+
+## An auction house answer that names no request
+Lines: ITEM_SEARCH_RESULTS_(UPDATED|ADDED)|COMMODITY_SEARCH_RESULTS_(UPDATED|ADDED)|AUCTION_HOUSE_BROWSE_(RESULTS_UPDATED|RESULTS_ADDED|FAILURE)|AUCTION_HOUSE_SHOW_ERROR|AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED|lastItemKey
+Check: These answer every addon's and the game's own requests. Ask what
+  happens when the answer is someone else's, comes late, twice or never.
+  Results are read under the key they came for (AHBuys keeps every item
+  search of the visit); an error is for the oldest ask still open.
+  `tools/test_guard_ahanswers.lua` fails for a new listener until it is
+  on its list with a test.
+Why: A buyout went uncounted when another item's search answered between
+  opening its listings and the click, and an error dropped the newest buy
+  instead of the refused one (2026-12-14). The same kind as PRs 1781,
+  1790, 1792 and 1797.
+
+## What the game says about an item, saved
+Files: Data/Vendor\.lua|Logic/Disenchant\.lua
+Lines: vendorPaid|itemFacts|GetBuildInfo|ClientBuild
+Check: A value the game gave (a sell price, what a vendor paid) keeps the
+  build it came under (`b`), and one from another build is not used until
+  it is seen again. Only its own file reads the saved table.
+  `tools/test_guard_buildstamp.lua` holds both.
+Why: Vendor prices from before build 71346 kept making losing vendor
+  flips: the item facts first (PR 1794), then what a vendor paid in your
+  own sales (2026-12-14).
+
+## Your own auctions up now
+Lines: ownMin|GetOwnMinPrice|GetOwnCheapest|YourCheapest
+Check: What is up now comes from this character's last reading of its
+  auctions at this house (`Auctions:GetOwnCheapest`), not the scan's
+  `ownMin` and not another character's reading (`GetOwnMinPrice`).
+Why: A new listing was held to a cheaper one of yours that had sold or
+  was cancelled while a dearer one stayed up (2026-12-14).
+
+## A buy counted toward a list
+Lines: OwnedWithBuys|last\.bought|BuyQuantity[.:]OnBought|View:OnBought
+Check: A buy is counted once. Your own lists and the craft queue count a
+  buy on its way to the mail (`AHBuys.OwnedWithBuys`); only the other
+  account's lists add it in the view. What the buy box remembers from a
+  search goes down with each buy (`BuyQuantity:OnBought`).
+Why: Buying 12 of 20 from a list's Search All dropped the item while 8 were
+  still needed, and Blackthornes UI's Buy tab offered 20 more after all 20
+  were bought (2026-12-14).
