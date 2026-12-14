@@ -364,6 +364,7 @@ RoadPlan.STANDINGS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", 
 local needsRead = {}  -- [itemID] = { faction, standing, red } or false, this session
 local specRead = {}   -- [itemID] = the specialty its tooltip asks for, or false
 local loading = {}    -- [itemID] = true while the client fetches it
+local missing = {}    -- [itemID] = true when the client said it has no such item
 local sawNeed = false -- a recipe on a road needed a standing this session
 
 local function PlainText(value)
@@ -508,18 +509,25 @@ end
 
 --- Does a recipe item need a standing the character doesn't have? true or
 --- false, or nil while the client fetches the item.
+--- An item the client has no record of can't say what it needs, so it is
+--- read as not learnable until a vendor is seen selling it (a player's
+--- report, 2026-12-14: a troll trader's potions the book lists as a plain
+--- vendor's, which need a standing and can't be bought yet).
 function RoadPlan.NeedsStanding(itemID)
     local need = RoadPlan.ItemNeeds(itemID)
     if not need then
         local pins = ns.VendorPins
         local ok, sellers = false, nil
         if pins and pins.RecipeSellers then ok, sellers = pcall(pins.RecipeSellers, pins, itemID) end
+        local seen = false
         for _, seller in ipairs(ok and type(sellers) == "table" and sellers or {}) do
+            seen = true
             if seller.faction and seller.standing then
                 need = { faction = seller.faction, standing = seller.standing }
                 break
             end
         end
+        if need == false and missing[itemID] and not seen then return true end
     end
     if need == nil then return nil end
     if not need then return false end
@@ -548,6 +556,7 @@ function RoadPlan.OnItemInfo(itemID, success)
     loading[itemID] = nil
     needsRead[itemID] = nil
     specRead[itemID] = nil
+    missing[itemID] = success == false or nil
     if success == false then needsRead[itemID] = false end
     StandingsMoved()
 end
