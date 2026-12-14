@@ -311,6 +311,20 @@ UI.OneSettingsParts = {
                     ApplyLine(spec, mode)
                     kit:Sync()
                 end)
+            -- Under Disenchant Results, set in a little (a player asked, 2026-12-13).
+            if spec[1] == "disenchant" then
+                local every = kit:Switch(L["On Every Character:"],
+                    L["Shows disenchant results on characters without Enchanting too."],
+                    function() return ns.Config:Get("tooltipDisenchantAllCharacters") == true end,
+                    function(on)
+                        ns.Config:Set("tooltipDisenchantAllCharacters", on)
+                        if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
+                    end)
+                if every and every.label then
+                    every.label:ClearAllPoints()
+                    every.label:SetPoint("LEFT", 32, 0)
+                end
+            end
         end
         -- Under Worth More As, set in a little (a Discord ask, 2026-12-06).
         local minimums = kit:Switch(L["Use My Minimums:"],

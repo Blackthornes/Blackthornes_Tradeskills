@@ -6610,3 +6610,14 @@ Guards for the kinds that kept coming back: `tools/test_guard_ahanswers.lua`
 (every listener of an auction house answer that names no request is on its
 list with a test) and `tools/test_guard_buildstamp.lua` (saved game facts
 keep the build and are read only by their own file).
+
+## Disenchant Results on every character (2026-12-14)
+
+A player asked to see Disenchant Results on characters without Enchanting.
+"On Every Character:" is a switch under Disenchant Results on the Tooltips
+page, set in like Use My Minimums. Saved as `tooltipDisenchantAllCharacters`
+(off by default, never rename). When on, `ItemTooltip:AddDisenchantResults`
+skips the `CanDisenchant` check; the line's Off, Shift or Always still
+holds. Results don't depend on who disenchants on Forever (any enchanter
+breaks any item), so no enchanter's data is read. Tested in
+`tools/test_disenchantresults.lua`.
