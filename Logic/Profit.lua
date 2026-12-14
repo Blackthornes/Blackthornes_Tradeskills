@@ -850,11 +850,51 @@ end
 --
 -- Bags only, deliberately. The crafting UI cannot pull from the bank, so
 -- counting bank stock here would claim you can craft things you cannot.
+--
+-- The game is asked too, for the character playing while its profession
+-- window is open, and the larger count wins. Forever's Reagent Economy legacy
+-- perk drops the vendor reagents from class crafts such as poisons, while the
+-- saved recipe still lists them, so the bags alone said "need materials" for
+-- a craft the game made (Discord 2026-12-14). A reagent the game showed it
+-- does not need is left out of the count for the rest of the session, so the
+-- queue agrees after the window closes. The game's answer never lowers the
+-- count: a recipe outside the open window can read 0.
+
+-- [characterKey][recipeID][itemID] = true: reagents the game crafted without,
+-- and [characterKey][recipeID].game: its last count. Kept for the session
+-- only, never saved.
+Profit.notNeeded = nil
+
+local function IsPlaying(characterKey)
+    if not (characterKey and ns.Characters and ns.Characters.IsPlaying) then return false end
+    local ok, playing = pcall(ns.Characters.IsPlaying, ns.Characters, characterKey)
+    return ok and playing == true
+end
+
+--- The game's own count of crafts, or nil when it can't say.
+function Profit.GameCraftableCount(recipeID)
+    if not (ns.Crafting and ns.Crafting.isTradeSkillOpen) then return nil end
+    local api = _G.C_TradeSkillUI
+    if type(api) ~= "table" or type(api.GetRecipeInfo) ~= "function" then return nil end
+    local ok, count = pcall(function()
+        local info = api.GetRecipeInfo(recipeID)
+        local n = type(info) == "table" and info.numAvailable
+        if type(n) ~= "number" or n < 0 then return nil end
+        return math.floor(n)
+    end)
+    if ok then return count end
+    return nil
+end
+
 function Profit:GetCraftableCount(recipeID, characterKey)
     local recipe, owner = ns.Recipes:GetAny(recipeID)
     if not recipe or not recipe.reagents or #recipe.reagents == 0 then return 0 end
 
     characterKey = characterKey or owner
+
+    local game = IsPlaying(characterKey) and Profit.GameCraftableCount(recipeID) or nil
+    local skipped = self.notNeeded and self.notNeeded[characterKey]
+    skipped = skipped and skipped[recipeID]
 
     local possible = math.huge
 
@@ -863,11 +903,24 @@ function Profit:GetCraftableCount(recipeID, characterKey)
         local have = ns.Inventory:GetCharacterBagCount(characterKey, reagent.itemID)
         local canMake = math.floor(have / reagent.quantity)
 
-        if canMake < possible then possible = canMake end
-        if possible == 0 then break end
+        -- The game made more than this reagent allows: it isn't needed.
+        if game and game > canMake then
+            self.notNeeded = self.notNeeded or {}
+            self.notNeeded[characterKey] = self.notNeeded[characterKey] or {}
+            skipped = self.notNeeded[characterKey][recipeID] or {}
+            self.notNeeded[characterKey][recipeID] = skipped
+            skipped[reagent.itemID] = true
+        elseif not (skipped and skipped[reagent.itemID]) then
+            if canMake < possible then possible = canMake end
+        end
     end
 
-    return possible == math.huge and 0 or possible
+    if skipped and game and game > 0 then skipped.game = game end
+
+    -- Every reagent left out: the game's last count is all there is.
+    if possible == math.huge then possible = (skipped and skipped.game) or 0 end
+    if game and game > possible then possible = game end
+    return possible
 end
 
 --- How much having some already drags a craft down the ranking.
