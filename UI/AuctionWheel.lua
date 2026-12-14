@@ -83,6 +83,13 @@ function AuctionWheel:Wanted()
     -- Shown but inside a closed window (One Window hidden) is not on screen.
     local frame = panel.frame
     if frame and frame.IsVisible and frame:IsVisible() ~= true then return false end
+    -- Folded, no row shows what a turn would list or buy: the wheel is the
+    -- player's. Faded under Blackthornes UI's auction house, the drawer
+    -- still does the wheel's job for that window, folded or not.
+    if panel.IsCollapsed and panel:IsCollapsed() == true
+            and not (frame and frame.GetAlpha and frame:GetAlpha() == 0) then
+        return false
+    end
     -- The Snipe view has its own switch: wheel up buys the best find.
     if panel.view == "snipe" then
         return ns.Config ~= nil and ns.Config:Get("snipeWheel") == true
