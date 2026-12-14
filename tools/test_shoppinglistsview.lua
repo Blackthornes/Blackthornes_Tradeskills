@@ -388,8 +388,10 @@ do
     check("the last one bought says so and searches nothing", #sent == 3 and Lists.lastSearch == nil
         and printed[#printed] == "That's everything on the list.")
 
-    -- A list of the player's own only counts a buy once the mail is read,
-    -- so the buys since its search count instead.
+    -- A list of the player's own counts a buy on its way to the mail
+    -- (AHBuys.OwnedWithBuys, written down before the view hears of it), so
+    -- the view must not count it again (a bug pass, 2026-12-14: buying some
+    -- of what it needed dropped the item while more were still needed).
     View:Refresh(true)
     local own = View.list.data[2]
     View:SearchList(own)
@@ -397,10 +399,19 @@ do
     check("a list of your own searches its items", #sent[before] == 2 and Lists.lastSearch.owner == own.key)
     local peaceNeed
     for _, l in ipairs(own.lines) do if l.itemID == PEACE then peaceNeed = l.need end end
-    View:OnBought(PEACE, peaceNeed)
+    local inMail = {}
+    ns.AHBuys = { OwnedWithBuys = function(id) return inMail[id] or 0 end }
+    inMail[PEACE] = peaceNeed - 1
+    View:OnBought(PEACE, peaceNeed - 1)
     timer.fn()
-    check("its bought item drops out though the mail is unread", #sent == before + 1 and #sent[#sent] == 1
+    check("one short of all: its item stays", #sent == before and Lists.lastSearch ~= nil
+        and Lists.lastSearch.owner == own.key)
+    inMail[PEACE] = peaceNeed
+    View:OnBought(PEACE, 1)
+    timer.fn()
+    check("all bought: its item drops out though the mail is unread", #sent == before + 1 and #sent[#sent] == 1
         and sent[#sent][1].itemID == SILVER)
+    ns.AHBuys = nil
 end
 
 -- 6. Away from the auction house

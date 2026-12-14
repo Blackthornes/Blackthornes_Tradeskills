@@ -197,9 +197,12 @@ local AFTER_BUY = 1.5
 function View:OnBought(itemID, quantity)
     local last = Lists().lastSearch
     if not last then return end
-    -- A list's own counts only see a buy once the mail is read; the craft
-    -- queue's already count it.
-    if last.owner ~= QUEUE_KEY and itemID and quantity then
+    -- The other account's list takes the count it was sent, so it sees a
+    -- buy only through this. Your own lists and the craft queue count a buy
+    -- on its way to the mail already (AHBuys): counted here too, buying 12
+    -- of 20 dropped the item while 8 were still needed (a bug pass,
+    -- 2026-12-14).
+    if Lists().IsLinkedKey(last.owner) and itemID and quantity then
         last.bought[itemID] = (last.bought[itemID] or 0) + quantity
     end
     if self.afterBuy then self.afterBuy:Cancel() end

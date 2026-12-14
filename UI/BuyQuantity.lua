@@ -190,6 +190,24 @@ function BuyQuantity:WantMany(counts)
     self.wants = wants
 end
 
+--- Something was bought on the auction house: what a search remembered for
+--- the item goes down by as many. StillNeeded falls back on that count for
+--- a list the craft queue doesn't hold, and it never went down: Blackthornes
+--- UI's Buy tab offered 20 more after a list's 20 were bought (a bug pass,
+--- 2026-12-14).
+function BuyQuantity:OnBought(itemID, quantity)
+    quantity = tonumber(quantity)
+    if type(itemID) ~= "number" or not quantity or quantity <= 0 then return end
+    local want = self.want
+    if want and want.itemID == itemID then
+        want.quantity = math.max(0, want.quantity - math.floor(quantity))
+    end
+    local wants = self.wants
+    if wants and wants[itemID] then
+        wants[itemID] = math.max(0, wants[itemID] - math.floor(quantity))
+    end
+end
+
 --- What a search remembered for this item: { itemID, quantity }, or nil.
 function BuyQuantity:WantFor(itemID)
     local want = self.want

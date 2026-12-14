@@ -455,6 +455,11 @@ function AHBuys:Settle(wait)
         local ok, record = pcall(buys.OnBought, buys, wait.itemID, wait.quantity, paidEntry and paidEntry.paid)
         if ok and record and settling then settling.ledgerBuy = record end
     end
+    -- What the buy box remembers from a list's search goes down.
+    local quantityBox = ns.BuyQuantity
+    if quantityBox and quantityBox.OnBought then
+        pcall(quantityBox.OnBought, quantityBox, wait.itemID, wait.quantity)
+    end
     -- Bought from a shopping list's search: its results look again.
     local lists = ns.ShoppingListsView
     if lists and lists.OnBought then pcall(lists.OnBought, lists, wait.itemID, wait.quantity) end
