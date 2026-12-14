@@ -510,14 +510,16 @@ Check: A search sent for a click waits its turn longer than the pause after
   the game drops a request (10 s), and is watched until its answer comes
   (`ShoppingLists.awaiting`): sent again, a few times at most, when the game
   drops a request, another search goes out first or nothing answers. A
-  search that goes out later is the player's own and stays.
-  Blackthornes UI's `AuctionSearch.LIST_CLAIM_WAIT` stays over
+  search that goes out later is the player's own and stays. One item's
+  search (a row's Search, an Alt-click) is watched the same way
+  (`ShoppingLists:Await`). Blackthornes UI's `AuctionSearch.LIST_CLAIM_WAIT` stays over
   `ShoppingLists.SEARCH_WAIT`. A row's search stops the wait for a list's
   answer (`ShoppingLists:StopAwaiting`): both queue as "ui-search", so a
   list's search sent again took the player's newer click's place.
 Why: A list's Search All was sent once and never looked at again, and
   showed nothing until the auction house was opened again (2026-12-13).
   Sent again, it replaced a row's search clicked after it (2026-12-14).
+  One item's search was still sent once and never looked at (2026-12-14).
 
 ## An auction house answer that names no request
 Lines: ITEM_SEARCH_RESULTS_(UPDATED|ADDED)|COMMODITY_SEARCH_RESULTS_(UPDATED|ADDED)|AUCTION_HOUSE_BROWSE_(RESULTS_UPDATED|RESULTS_ADDED|FAILURE)|AUCTION_HOUSE_SHOW_ERROR|AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED|lastItemKey

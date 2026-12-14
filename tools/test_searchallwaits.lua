@@ -299,8 +299,59 @@ do
     game:Wait(2)
     game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
     game:Wait(20)
-    check("the player's row search goes out", RowSearches(ah) == 1, RowSearches(ah))
+    -- Its answer takes 8 seconds here, past ShoppingLists.ANSWER_WAIT, so
+    -- it is asked once more, as a list's search is, and only once.
+    check("the player's row search goes out, then once more", RowSearches(ah) == 2, RowSearches(ah))
     check("the results show what was clicked last", ah.shown == "browse Thing 250", ah.shown)
+end
+
+-- A bug pass (2026-12-14): one item's search (a row's Search, an Alt-click)
+-- was sent once and never looked at again, so a request the game dropped
+-- showed nothing, as a list's Search All did before.
+print("13. One item's search the game drops without a word")
+do
+    local game, ns, ah = Visit()
+    ah.lose = true
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    game:Wait(ns.ShoppingLists.ANSWER_WAIT + 3)
+    check("it is sent again", RowSearches(ah) == 2, RowSearches(ah))
+    check("the results show it", ah.shown == "browse Thing 250", ah.shown)
+    game:Wait(30)
+    check("answered, it is not sent again", RowSearches(ah) == 2, RowSearches(ah))
+end
+
+print("14. One item's search the game says it dropped")
+do
+    local game, ns, ah = Visit()
+    ah.answer = 3
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    game:Wait(0.2)
+    ah.lose = true
+    game:Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+    game:Wait(20)
+    check("it is sent again", RowSearches(ah) >= 2, RowSearches(ah))
+    check("the results show it", ah.shown == "browse Thing 250", ah.shown)
+end
+
+print("15. One item's search lost every time is sent again at most twice")
+do
+    local game, ns, ah = Visit()
+    ah.lose = true
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    for _ = 1, 40 * 20 do ah.lose = true; game:Frames(1, 0.05) end
+    check("three sends in all", RowSearches(ah) == 1 + ns.ShoppingLists.SEND_AGAIN_MOST, RowSearches(ah))
+end
+
+print("16. The player's own next search is not undone")
+do
+    local game, ns, ah = Visit()
+    ah.answer = 3
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    game:Wait(2.5)
+    game:Do(function() ns.UI:SearchAuctionHouse(1251, 5) end)
+    game:Wait(20)
+    check("the first row is not searched again", RowSearches(ah) == 1, RowSearches(ah))
+    check("the results show the newer click", ah.shown == "browse Thing 251", ah.shown)
 end
 
 print(string.format("\n%d passed, %d failed", passed, failed))

@@ -776,7 +776,9 @@ ShoppingLists.SEND_AGAIN_MOST = 2
 ShoppingLists.RACED_WITHIN = 2
 
 -- The search that went out and has not answered yet:
--- { keys, ids, counts, owner, tries, taken, timer }.
+-- { keys, ids, counts, owner, tries, taken, timer }, or for one item's
+-- search by name { browse = the name, again = sends it once more, tries,
+-- taken, timer }.
 ShoppingLists.awaiting = nil
 
 --- Stop waiting for the answer.
@@ -794,9 +796,29 @@ function ShoppingLists:SendAgain()
     if not wait or wait.tries >= self.SEND_AGAIN_MOST then return false end
     if not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
     self.sendingAgain = wait.tries + 1
-    local ok, sent = pcall(self.SearchMany, self, wait.ids, wait.counts, wait.owner)
+    local ok, sent
+    if wait.again then
+        ok, sent = pcall(wait.again)
+    else
+        ok, sent = pcall(self.SearchMany, self, wait.ids, wait.counts, wait.owner)
+    end
     self.sendingAgain = nil
     return ok and sent == true
+end
+
+--- Watch a search that just went out until its answer comes. Call
+--- WatchSearches and StopAwaiting before sending it, so its own send isn't
+--- taken for another search.
+function ShoppingLists:Await(wait)
+    wait.sentAt = GetTime()
+    self.awaiting = wait
+    if type(C_Timer) == "table" and type(C_Timer.NewTimer) == "function" then
+        wait.timer = C_Timer.NewTimer(self.ANSWER_WAIT, function()
+            wait.timer = nil
+            if ShoppingLists.awaiting == wait then ShoppingLists:SendAgain() end
+        end)
+    end
+    return wait
 end
 
 --- Browse results came. They are the answer, unless another search went
@@ -811,6 +833,9 @@ end
 --- Is this search, sent through the game's `name` call, for the same items
 --- as the one waited for? (Blackthornes UI sends a copy of ours again.)
 local function SameSearch(wait, name, query)
+    if wait.browse then
+        return name == "SendBrowseQuery" and type(query) == "table" and query.searchString == wait.browse
+    end
     if name ~= "SearchForItemKeys" or type(query) ~= "table" then return false end
     if query == wait.keys then return true end
     if #query ~= #wait.keys then return false end
@@ -882,15 +907,7 @@ function ShoppingLists:SearchMany(itemIDs, counts, owner)
                 return false
             end
             -- Watched from here until browse results come.
-            local wait = { keys = keys, ids = itemIDs, counts = counts, owner = owner, tries = tries,
-                sentAt = GetTime() }
-            ShoppingLists.awaiting = wait
-            if type(C_Timer) == "table" and type(C_Timer.NewTimer) == "function" then
-                wait.timer = C_Timer.NewTimer(ShoppingLists.ANSWER_WAIT, function()
-                    wait.timer = nil
-                    if ShoppingLists.awaiting == wait then ShoppingLists:SendAgain() end
-                end)
-            end
+            ShoppingLists:Await({ keys = keys, ids = itemIDs, counts = counts, owner = owner, tries = tries })
             return true
         end,
         onGiveUp = function()
