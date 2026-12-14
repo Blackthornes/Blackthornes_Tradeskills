@@ -6474,7 +6474,7 @@ that merge in each of the five.
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
   (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
   whose left half is the house gold. A no-op in an addon without one.
-- `UI/GlassLook.lua` (FILE_VERSION 6, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 7, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6535,6 +6535,14 @@ that merge in each of the five.
   was). Nothing is hooked without the glass look. The watcher is its own
   frame, as the file's `ADDON_LOADED` one is, because `ns.RegisterEvent`
   takes different arguments in the five addons.
+- The bar moved (FILE_VERSION 7, 2026-12-14): Blackthornes UI's Unlock
+  Bar lets the player drag the bar anywhere and leave it there. Only a bar
+  whose top is at the screen's top (within `Glass.BAR_TOP_SLACK`, 2 units)
+  counts in `Glass.BarDrop`: one left lower down holds no window under it.
+  A drag fires no OnSizeChanged, so `Glass.WatchBar` also hears the bar's
+  SetPoint (`hooksecurefunc`; Blackthornes UI sets it again at each drop),
+  reads it then and once more on the next frame, and `BarAt` counts the
+  bar's top too. Tested in `tools/test_glasslook.lua` (Unlock Bar section).
 - The gems sit inside the window's top right corner (close at `GEM_X` in,
   middle at `GEM_Y` down; fold and swap left of it), where the house frame
   has them on its rim (2026-12-10: they sat over Butler's Bags button and

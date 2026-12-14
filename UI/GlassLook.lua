@@ -18,7 +18,9 @@
 --     2026-12-10); and puts out the house glows, bevels and headers' gold
 --     light;
 --   * keeps windows and panels on their own below Blackthornes UI's bar
---     (Glass.KeepBelowBar), through the game's clamp to the screen;
+--     while the bar sits along the screen's top (Glass.KeepBelowBar),
+--     through the game's clamp to the screen, and follows it when the
+--     player moves it;
 --   * gives a window or panel on its own a glass body, and turns the house
 --     gems (panel gems, close gems, fold and swap gems) into glass gems;
 --   * keeps a hanging tab strip's picked tab as solid as the tabs beside it,
@@ -43,7 +45,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 6
+Glass.FILE_VERSION = 7
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -908,12 +910,20 @@ end
 -- placed beside a short panel, or a window dragged up, stops under the bar
 -- (the owner, 2026-12-10: the Your Run card sat over it). The bar is read
 -- each time such a frame shows, and nothing moves while the bar is hidden.
+--
+-- The player can unlock the bar and leave it anywhere (Blackthornes UI's
+-- Unlock Bar, 2026-12-14). Only a bar whose top is at the screen's top
+-- counts: one left lower down holds nothing under it. The bar is heard each
+-- time it is set in a new place (its SetPoint: a drag ends with one), so
+-- the windows follow it.
 Glass.BAR = "BlackthornesUIBar"
 Glass.BAR_GAP = 4
+-- How far under the screen's top the bar's top may sit and still count.
+Glass.BAR_TOP_SLACK = 2
 
 --- How far down from the screen's top the bar reaches, its gap below
 --- included, in `frame`'s own units (UIParent's without one). 0 while the
---- bar is hidden or missing.
+--- bar is hidden or missing, or left away from the screen's top.
 function Glass.BarDrop(frame)
     local bar = rawget(_G, Glass.BAR)
     local parent = rawget(_G, "UIParent")
@@ -926,8 +936,14 @@ function Glass.BarDrop(frame)
     local ok, drop = pcall(function()
         if not bar:IsShown() then return 0 end
         local topScale = Scale(parent) or 1
+        local barScale = Scale(bar) or topScale
+        local screenTop = parent:GetTop() * topScale
+        local barTop = bar:GetTop()
+        if type(barTop) == "number" and barTop * barScale < screenTop - Glass.BAR_TOP_SLACK * topScale then
+            return 0
+        end
         local scale = type(frame) == "table" and Scale(frame) or topScale
-        return (parent:GetTop() * topScale - bar:GetBottom() * (Scale(bar) or topScale)) / scale
+        return (screenTop - bar:GetBottom() * barScale) / scale
     end)
     if not ok or type(drop) ~= "number" or drop ~= drop or drop <= 0 or drop == math.huge then return 0 end
     return drop + Glass.BAR_GAP
@@ -950,11 +966,11 @@ local function BarAt()
         return ok and value or nil
     end
     if not Ask("IsShown") then return "hidden" end
-    return tostring(Ask("GetBottom")) .. " " .. tostring(Ask("GetEffectiveScale"))
+    return tostring(Ask("GetTop")) .. " " .. tostring(Ask("GetBottom")) .. " " .. tostring(Ask("GetEffectiveScale"))
 end
 
---- The bar showed, hid or changed size: every kept frame is held below
---- where it is now. Nothing is done while the bar is where it was.
+--- The bar showed, hid, changed size or moved: every kept frame is held
+--- below where it is now. Nothing is done while the bar is where it was.
 function Glass.BarMoved()
     local at = BarAt()
     if at == Glass.barAt then return end
@@ -967,8 +983,8 @@ function Glass.BarMoved()
     end
 end
 
---- Hears the bar show, hide and change size, once it is built. True when
---- it is heard.
+--- Hears the bar show, hide, change size and move, once it is built. True
+--- when it is heard.
 function Glass.WatchBar()
     local bar = rawget(_G, Glass.BAR)
     if type(bar) ~= "table" or type(bar.HookScript) ~= "function" then return false end
@@ -976,6 +992,17 @@ function Glass.WatchBar()
     Glass.barWatched = bar
     for _, script in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do
         pcall(bar.HookScript, bar, script, function() Glass.BarMoved() end)
+    end
+    -- Set in a new place: read now, and again once the game has laid it out.
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) == "function" then
+        pcall(hook, bar, "SetPoint", function()
+            Glass.BarMoved()
+            local timer = rawget(_G, "C_Timer")
+            if type(timer) == "table" and type(timer.After) == "function" then
+                pcall(timer.After, 0, function() Glass.BarMoved() end)
+            end
+        end)
     end
     return true
 end
