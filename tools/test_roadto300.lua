@@ -1303,6 +1303,33 @@ Road.OnItemInfo(waitItem, true)
 check("the road is worked out again", Road.standingVersion > version, true)
 check("on the road once it arrives", HasCandidate(64), true)
 
+-- A player's report (2026-12-14): the Alchemy road listed a troll trader's
+-- potions (Mageblood Potion) that can't be learned yet. The book lists him
+-- as a plain vendor, but the client has no such item, so its tooltip can't
+-- say it needs a standing, and no vendor was ever seen selling it. A recipe
+-- like that stays off; once a vendor is seen selling it, it comes back.
+local MISSING = 7005
+local missingSeller = nil
+local pinsBefore = ns.VendorPins
+ns.VendorPins = { RecipeSellers = function(_, id)
+  if id == MISSING and missingSeller then return { missingSeller } end
+  return pinsBefore.RecipeSellers(pinsBefore, id)
+end }
+ns.RECIPE_BOOK.RECIPES[65] = { 164, 40, 8005, 1, 1, { BAR, 2 }, "Missing Trader Pattern" }
+ns.LEARN_SPOTS.SKILLS[65] = { 40, 60, 80 }
+ns.RECIPE_BOOK.ITEMS[MISSING] = { 65, 500, v = { "Troll Trader", "Redridge Mountains", "" } }
+ns.RecipeBook.merged = nil
+check("left off while the client fetches it", HasCandidate(65), false)
+Road.OnItemInfo(MISSING, false)
+check("the client has no such item: off, as no vendor was seen selling it", HasCandidate(65), false)
+check("read as not learnable, not as needing no standing", Road.NeedsStanding(MISSING), true)
+missingSeller = { name = "Troll Trader", mapID = 1433, x = 30, y = 40, gold = 100 }
+check("back once a vendor is seen selling it", HasCandidate(65), true)
+missingSeller = { name = "Troll Trader", mapID = 1433, x = 30, y = 40, gold = 100,
+  faction = "Zandalar Tribe", standing = "Friendly" }
+check("off while the vendor asks a standing you don't have", HasCandidate(65), false)
+ns.VendorPins = pinsBefore
+
 print("\nno recipes for a specialty you don't have")
 -- Players' reports (2026-11-25): the Blacksmithing road mixed Armorsmith and
 -- Weaponsmith recipes, and Learn Next listed recipes the specialty can't
