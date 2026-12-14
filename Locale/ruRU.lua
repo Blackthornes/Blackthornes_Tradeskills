@@ -3693,6 +3693,8 @@ L["took %d new price(s) and %d newer price(s), kept %d you already had newer"] =
 L["(part %d of %d)"] = "(часть %d из %d)"
 
 L["Disenchant Results:"] = "Итоги распыления:"
+L["On Every Character:"] = "На всех персонажах:"
+L["Shows disenchant results on characters without Enchanting too."] = "Показывает итоги распыления и на персонажах без Наложения чар."
 L["Says in chat what each disenchant gave."] = "Пишет в чат, что дало каждое распыление."
 L["Craft Messages:"] = "Сообщения о создании:"
 L["Says in chat each time you make something from your queue."] = "Пишет в чат каждый раз, когда ты создаёшь что-то из очереди."

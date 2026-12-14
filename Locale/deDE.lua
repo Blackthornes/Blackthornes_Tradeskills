@@ -3691,6 +3691,8 @@ L["took %d new price(s) and %d newer price(s), kept %d you already had newer"] =
 L["(part %d of %d)"] = "(Teil %d von %d)"
 
 L["Disenchant Results:"] = "Entzauberungsergebnisse:"
+L["On Every Character:"] = "Auf jedem Charakter:"
+L["Shows disenchant results on characters without Enchanting too."] = "Zeigt Entzauberungsergebnisse auch auf Charakteren ohne Verzauberkunst."
 L["Says in chat what each disenchant gave."] = "Sagt im Chat, was jede Entzauberung gebracht hat."
 L["Craft Messages:"] = "Handwerksmeldungen:"
 L["Says in chat each time you make something from your queue."] = "Sagt im Chat jedes Mal, wenn du etwas von deiner Liste herstellst."

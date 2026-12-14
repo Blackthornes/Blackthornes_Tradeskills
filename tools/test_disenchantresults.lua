@@ -112,6 +112,26 @@ check("picked Off", #Lines(1), 0)
 settings.tooltipDisenchantResults = nil
 
 --------------------------------------------------------------------------------
+print("\non every character (a player asked, 2026-12-13)")
+--------------------------------------------------------------------------------
+
+knows = false
+check("off by default: none without Enchanting", #Lines(1), 0)
+settings.tooltipDisenchantAllCharacters = true
+check("on: shown without Enchanting", #Lines(1), 3)
+knows = nil
+check("on: shown when the client won't say", #Lines(1), 3)
+check("on: still none for an item that can't be broken", #Lines(2), 0)
+settings.tooltipDisenchantResults = false
+check("on, but the line picked Off", #Lines(1), 0)
+settings.tooltipDisenchantResults = nil
+settings.tooltipDisenchantAllCharacters = nil
+knows = true
+local configFile = io.open(lfs_cwd .. "/Core/Config.lua"):read("*a")
+check("off by default in the save",
+  configFile:find("tooltipDisenchantAllCharacters = false,", 1, true) ~= nil, true)
+
+--------------------------------------------------------------------------------
 print("\non Shift")
 --------------------------------------------------------------------------------
 

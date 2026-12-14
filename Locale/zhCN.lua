@@ -3689,6 +3689,8 @@ L["took %d new price(s) and %d newer price(s), kept %d you already had newer"] =
 L["(part %d of %d)"] = "（第 %d 部分，共 %d 部分）"
 
 L["Disenchant Results:"] = "分解结果："
+L["On Every Character:"] = "所有角色："
+L["Shows disenchant results on characters without Enchanting too."] = "没有附魔的角色也显示分解结果。"
 L["Says in chat what each disenchant gave."] = "在聊天中显示每次分解得到了什么。"
 L["Craft Messages:"] = "制作消息："
 L["Says in chat each time you make something from your queue."] = "每次制作队列中的物品时在聊天中显示。"

@@ -1313,12 +1313,17 @@ end
 
 --- What the item can break into, the chance of each and what one is worth,
 --- most likely first, under the disenchant value (2026-10-29). Only for a character that
---- disenchants, and only for an item that can be broken.
+--- disenchants, unless On Every Character is on (a player asked, 2026-12-13: the
+--- results are the same for every enchanter on Forever), and only for an item
+--- that can be broken.
 function ItemTooltip:AddDisenchantResults(lines, itemID)
     if ns.Config and ns.Config:Get("tooltipDisenchantResults") == false then return end
     if not (ns.Disenchant and ns.Disenchant.GetOutcomes) then return end
-    local okKnows, knows = pcall(ItemTooltip.CanDisenchant)
-    if not okKnows or not knows then return end
+    local everyone = ns.Config and ns.Config:Get("tooltipDisenchantAllCharacters") == true
+    if not everyone then
+        local okKnows, knows = pcall(ItemTooltip.CanDisenchant)
+        if not okKnows or not knows then return end
+    end
     local ok, outcomes = pcall(ns.Disenchant.GetOutcomes, ns.Disenchant, itemID)
     if not ok or type(outcomes) ~= "table" or #outcomes == 0 then return end
     if not ItemTooltip.Shows("disenchant") then
