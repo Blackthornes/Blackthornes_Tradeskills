@@ -2598,6 +2598,10 @@ function UI:SearchAuctionHouse(itemID, quantity)
 
     if ns.BuyQuantity then ns.BuyQuantity:Want(itemID, quantity) end
 
+    -- A new click starts over; a search sent again keeps its count.
+    local Lists = ns.ShoppingLists
+    local tries = Lists and rawget(Lists, "sendingAgain") or 0
+
     -- Queued rather than sent directly. This shares one throttled channel with
     -- the player's own posting, and a search fired the instant a row is clicked
     -- is a search that can cost them a listing.
@@ -2614,6 +2618,13 @@ function UI:SearchAuctionHouse(itemID, quantity)
         send = function()
             -- An answer without the item then says nobody is selling one.
             if ns.Scanner.ExpectSearch then ns.Scanner:ExpectSearch(itemID, name) end
+            -- Watched until its answer comes, as a list's Search All is: the
+            -- game drops a request without a word (a bug pass, 2026-12-14).
+            local watch = Lists and Lists.Await and Lists.WatchSearches
+            if watch then
+                Lists:WatchSearches()
+                Lists:StopAwaiting()
+            end
             local ok = pcall(C_AuctionHouse.SendBrowseQuery, {
                 searchString = name,
                 sorts = {},
@@ -2628,6 +2639,10 @@ function UI:SearchAuctionHouse(itemID, quantity)
                 return false
             end
 
+            if watch then
+                Lists:Await({ browse = name, tries = tries,
+                    again = function() return UI:SearchAuctionHouse(itemID, quantity) end })
+            end
             return true
         end,
 
