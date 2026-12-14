@@ -2591,6 +2591,11 @@ function UI:SearchAuctionHouse(itemID, quantity)
         return false
     end
 
+    -- The player's newer click wins over a list's search still waiting for
+    -- its answer, which would otherwise be sent again in this one's place
+    -- (both queue as "ui-search"; a bug pass, 2026-12-14).
+    if ns.ShoppingLists and ns.ShoppingLists.StopAwaiting then ns.ShoppingLists:StopAwaiting() end
+
     if ns.BuyQuantity then ns.BuyQuantity:Want(itemID, quantity) end
 
     -- Queued rather than sent directly. This shares one throttled channel with

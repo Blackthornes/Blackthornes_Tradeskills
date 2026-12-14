@@ -266,5 +266,42 @@ do
     check("the search was not let go", not game:Said("that search was not sent"))
 end
 
+-- A bug pass (2026-12-14): a list's search sent again went through the
+-- queue under the same name as a row's search, so it took the place of the
+-- player's newer click, which was let go with "that search was not sent".
+local function RowSearches(ah)
+    local count = 0
+    for _, what in ipairs(ah.sent) do if what == "browse Thing 250" then count = count + 1 end end
+    return count
+end
+
+print("12. A row's search clicked while the list's search waits for its answer")
+do
+    local game, ns, ah = Visit()
+    ah.answer = 3
+    game:SearchAll()
+    game:Wait(1)
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    game:Wait(0.2)
+    game:Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+    game:Wait(20)
+    check("the player's row search goes out", RowSearches(ah) == 1, RowSearches(ah))
+    check("the results show what was clicked last", ah.shown == "browse Thing 250", ah.shown)
+    check("the click was not let go", not game:Said("that search was not sent"))
+    check("the list's search is not sent again", game:Searches() == 1, game:Searches())
+end
+
+print("12b. The same, with the list's answer slow")
+do
+    local game, ns, ah = Visit()
+    ah.answer = 8
+    game:SearchAll()
+    game:Wait(2)
+    game:Do(function() ns.UI:SearchAuctionHouse(1250, 5) end)
+    game:Wait(20)
+    check("the player's row search goes out", RowSearches(ah) == 1, RowSearches(ah))
+    check("the results show what was clicked last", ah.shown == "browse Thing 250", ah.shown)
+end
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then error(failed .. " check(s) failed") end

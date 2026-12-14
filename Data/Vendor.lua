@@ -134,7 +134,33 @@ ns.FOREVER_SELL_PRICES = {
     [5530] = 0, -- Blinding Powder: item data has a price, vendors won't take it (2026-12-13)
 }
 
--- Account wide, like the shop prices: [itemID] = { pay = copper for one, at = time() }.
+-- The game build, read once a session. Forever changes what vendors pay
+-- between builds (Golem Heart went from 2g 50c to 50s in build 71346), so
+-- each payout keeps the build it was seen under (b), and one from another
+-- build is not used until a vendor pays again. When the build can't be read,
+-- the saved payout stands.
+local clientBuild
+
+local function ClientBuild()
+    if clientBuild == nil then
+        clientBuild = false
+        if type(GetBuildInfo) == "function" then
+            local ok, _, build = pcall(GetBuildInfo)
+            if ok and (type(build) == "string" or type(build) == "number") then
+                clientBuild = tostring(build)
+            end
+        end
+    end
+    return clientBuild or nil
+end
+
+local function OldBuild(record)
+    local now = ClientBuild()
+    return now ~= nil and record.b ~= now
+end
+
+-- Account wide, like the shop prices:
+-- [itemID] = { pay = copper for one, at = time(), b = game build }.
 function Vendor:GetPaidTable()
     if not ns.db then return {} end
 
@@ -143,13 +169,13 @@ function Vendor:GetPaidTable()
 end
 
 --- What a vendor pays for one, as seen on Forever, or nil when nobody has
---- seen one sold.
+--- seen one sold. A sale of yours from another game build is not used.
 -- @return copper, and "sold" (a sale of yours) or "reported" (the list above)
 function Vendor:GetPaid(itemID)
     if not itemID then return nil end
 
     local record = self:GetPaidTable()[itemID]
-    if type(record) == "table" and type(record.pay) == "number" then
+    if type(record) == "table" and type(record.pay) == "number" and not OldBuild(record) then
         return record.pay, "sold"
     end
 
@@ -202,10 +228,10 @@ function Vendor:ReadBuyback()
 
         if fine and pay then
             local record = paid[itemID]
-            if type(record) ~= "table" or record.pay ~= pay then
+            if type(record) ~= "table" or record.pay ~= pay or OldBuild(record) then
                 changed = changed + 1
             end
-            paid[itemID] = { pay = pay, at = time() }
+            paid[itemID] = { pay = pay, at = time(), b = ClientBuild() }
             sales[#sales + 1] = { itemID = itemID, quantity = quantity, price = price }
         end
     end
@@ -230,10 +256,17 @@ end
 -- it off the auction house to sell and the vendor said no (a player's
 -- report, 2026-12-13). So the game's "doesn't want that item" error at a
 -- merchant saves a payout of 0 for the item it was about: the one on the
--- cursor (dragged onto the merchant), else the one in the bag slot under
--- the mouse (right-clicked). Nothing hooks the bag calls, which would
--- block using items (see tools/test_baguse_notaint.lua). A real sale later
--- puts the price back (ReadBuyback).
+-- cursor (dragged onto the merchant), else the one offered just before:
+-- the bag slot under the mouse when the right button went down, or a stack
+-- Sell Marked sold (NoteOffered). Never the slot under the mouse when the
+-- answer comes: the mouse has often moved on by then, and a sell run from
+-- addon code sells while it rests anywhere (a bug pass, 2026-12-14: that
+-- saved the wrong item at 0 for good). Nothing hooks the bag calls, which
+-- would block using items (see tools/test_baguse_notaint.lua). A real sale
+-- later puts the price back (ReadBuyback).
+
+-- How long after an offer the vendor's answer still names it.
+Vendor.OFFER_WAIT = 2
 
 local function BagItemID(bag, slot)
     if Util.HasFunction("C_Container.GetContainerItemID") then
@@ -276,13 +309,41 @@ local function CursorItemID()
     return nil
 end
 
+--- Note the item in a bag slot as just offered to the vendor: sold from
+--- addon code, or right-clicked. A refusal names only this item.
+function Vendor:NoteOffered(bag, slot, itemID)
+    itemID = itemID or BagItemID(bag, slot)
+    if not itemID or type(GetTime) ~= "function" then return end
+    self.offered = { itemID = itemID, bag = bag, slot = slot, at = GetTime() }
+end
+
+--- A button went down anywhere. At a merchant, a right-click on a bag slot
+--- sells what is in it: note it now, while the mouse is still on it.
+function Vendor:OnMouseDown(_, button)
+    if not self.isMerchantOpen or button ~= "RightButton" then return end
+    local bag, slot = SlotUnderMouse()
+    if bag then self:NoteOffered(bag, slot) end
+end
+
+local function OfferedItem()
+    local offered = Vendor.offered
+    Vendor.offered = nil
+    if not offered or type(GetTime) ~= "function" then return nil end
+    if GetTime() - offered.at > Vendor.OFFER_WAIT then return nil end
+    -- A refused item stays in its slot. Something else there now was sold
+    -- or moved, so the answer is not about it.
+    if offered.bag and BagItemID(offered.bag, offered.slot) ~= offered.itemID then return nil end
+    return offered.itemID
+end
+
 --- The item a vendor just said no to, or nil when it can't be told.
 function Vendor.RefusedItem()
     local itemID = CursorItemID()
-    if itemID then return itemID end
-    local bag, slot = SlotUnderMouse()
-    if bag then return BagItemID(bag, slot) end
-    return nil
+    if itemID then
+        Vendor.offered = nil
+        return itemID
+    end
+    return OfferedItem()
 end
 
 --- The game's error line: a vendor that won't buy the item offered.
@@ -294,8 +355,8 @@ function Vendor:OnUIError(_, _, message)
 
     local paid = self:GetPaidTable()
     local record = paid[itemID]
-    if type(record) == "table" and record.pay == 0 then return end
-    paid[itemID] = { pay = 0, at = time() }
+    if type(record) == "table" and record.pay == 0 and not OldBuild(record) then return end
+    paid[itemID] = { pay = 0, at = time(), b = ClientBuild() }
 
     ns.Debug(("a vendor won't buy item %d"):format(itemID))
     if ns.Disenchant then
@@ -938,6 +999,7 @@ end
 
 function Vendor:OnEnable()
     ns.RegisterEvent(self, "UI_ERROR_MESSAGE", self.OnUIError)
+    ns.RegisterEvent(self, "GLOBAL_MOUSE_DOWN", self.OnMouseDown)
 
     ns.RegisterEvent(self, "MERCHANT_SHOW", function()
         Vendor.isMerchantOpen = true
@@ -984,6 +1046,7 @@ function Vendor:OnEnable()
     ns.RegisterEvent(self, "MERCHANT_CLOSED", function()
         Vendor.isMerchantOpen = false
         Vendor.merchantItems = nil
+        Vendor.offered = nil
 
         -- Walking away mid-purchase must not leave a timer buying things.
         if Vendor.buying then Vendor:FinishBuying() end

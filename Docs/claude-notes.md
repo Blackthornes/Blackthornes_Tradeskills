@@ -6583,3 +6583,30 @@ Off, or back to the last level picked (`goldTrackerSeeThroughLast`, never
 rename; More until one is). `SetSeeThrough` repaints it, so the Settings
 page and `/bts gold transparent` move it too. Tested in
 `tools/test_goldgoalclear.lua`.
+
+## Bug pass with a review panel (2026-12-14)
+
+Two reviewers read the auction house, price, vendor and posting code apart
+from each other, and each finding was proven in the fake game first. Fixed:
+
+- What a vendor paid in your own sales (`vendorPaid`) keeps the game build
+  (`b`); one from another build is not used until a vendor pays again, as
+  the item facts since PR 1794.
+- A vendor's refusal names only the item offered: the bag slot under the
+  mouse when the right button went down (`GLOBAL_MOUSE_DOWN`), or the stack
+  Sell Marked sold (`Vendor:NoteOffered`), within `Vendor.OFFER_WAIT`.
+  Never the slot under the mouse when the answer comes.
+- `Profit:YourCheapest` holds to this character's cheapest one up
+  (`Auctions:GetOwnCheapest`) once its auctions are read.
+- `AHBuys` keeps every item search answered this visit (`itemKeys`), so a
+  buyout is counted whichever search showed it; an auction house error
+  drops the oldest ask.
+- A row's search stops the wait for a list's Search All answer.
+- A buy from your own list's search is counted once (only the other
+  account's lists add `last.bought`); `BuyQuantity:OnBought` lowers what a
+  search remembered, which Blackthornes UI's Buy tab reads.
+
+Guards for the kinds that kept coming back: `tools/test_guard_ahanswers.lua`
+(every listener of an auction house answer that names no request is on its
+list with a test) and `tools/test_guard_buildstamp.lua` (saved game facts
+keep the build and are read only by their own file).

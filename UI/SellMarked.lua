@@ -173,6 +173,10 @@ function SellMarked:Create()
         -- not counted twice. A sale the game refused only loses the mark,
         -- which leaves the item alone rather than selling something else.
         if pending then
+            -- A vendor's refusal names the item offered (Data/Vendor.lua).
+            if ns.Vendor and ns.Vendor.NoteOffered then
+                ns.Vendor:NoteOffered(pending.bag, pending.slot, pending.itemID)
+            end
             SellMarked.soldThisVisit = (SellMarked.soldThisVisit or 0) + 1
             ns.QueueActions:Used(pending.itemID, pending.count)
             if SellMarked:TestResult() == nil then
@@ -210,6 +214,8 @@ function SellMarked:SellAll()
         -- The slot must still hold what it held when the list was made.
         local ok, id = pcall(C_Container.GetContainerItemID, item.bag, item.slot)
         if ok and id == item.itemID then
+            -- A vendor's refusal names the item offered (Data/Vendor.lua).
+            if ns.Vendor and ns.Vendor.NoteOffered then ns.Vendor:NoteOffered(item.bag, item.slot, item.itemID) end
             local sold = pcall(C_Container.UseContainerItem, item.bag, item.slot)
             if sold then
                 SellMarked.soldThisVisit = (SellMarked.soldThisVisit or 0) + 1
@@ -347,6 +353,7 @@ function SellMarked:Test()
     ns.Print(L.Format("trying to sell %s (%s) from addon code", Util.GetItemLabel(grey.itemID),
         Util.FormatMoney(grey.worth)))
 
+    if ns.Vendor and ns.Vendor.NoteOffered then ns.Vendor:NoteOffered(grey.bag, grey.slot, grey.itemID) end
     local called, err = pcall(C_Container.UseContainerItem, grey.bag, grey.slot)
 
     C_Timer.After(1, function()
@@ -387,6 +394,7 @@ function SellMarked:QuietTest(clicked)
     if not item then return end
 
     local moneyBefore = GetMoney and GetMoney() or 0
+    if ns.Vendor and ns.Vendor.NoteOffered then ns.Vendor:NoteOffered(item.bag, item.slot, item.itemID) end
     local called, err = pcall(C_Container.UseContainerItem, item.bag, item.slot)
 
     C_Timer.After(1, function()

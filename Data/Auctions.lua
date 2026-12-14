@@ -355,6 +355,23 @@ function Auctions:HasOwnReading()
     return type(record.byCharacter) == "table" and record.byCharacter[CharacterKey()] ~= nil
 end
 
+--- The cheapest unit price this character has an item listed at, as its
+--- auctions at this house were last read, or nil when they were never read
+--- here or hold none of it with a price. (GetOwnMinPrice is the last read
+--- of any character.)
+function Auctions:GetOwnCheapest(itemID)
+    if not itemID then return nil end
+    local record = self:HouseTable(self:CurrentHouse())
+    local reading = type(record.byCharacter) == "table" and record.byCharacter[CharacterKey()]
+    if type(reading) ~= "table" or type(reading.listings) ~= "table" then return nil end
+    local cheapest
+    for _, listing in ipairs(reading.listings) do
+        local unit = listing.itemID == itemID and tonumber(listing.unit)
+        if unit and unit > 0 and (not cheapest or unit < cheapest) then cheapest = unit end
+    end
+    return cheapest
+end
+
 --- The auction IDs of an item you had listed at the last read this session,
 --- as a set, or nil when nothing has been read since login.
 function Auctions:GetOwnedIDs(itemID)
