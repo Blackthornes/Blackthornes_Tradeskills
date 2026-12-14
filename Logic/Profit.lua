@@ -281,18 +281,27 @@ function Profit:YourCheapest(itemID, link, price, basis)
     if link and ns.Prices.SuffixOf and ns.Prices.SuffixOf(link) then return nil end
     local record = ns.Prices.Get and ns.Prices:Get(itemID)
     local own = type(record) == "table" and tonumber(record.ownMin)
-    if not own or own <= 0 or own >= price then return nil end
     -- Only while that listing is still up. The scan's own price stays on
     -- record until the next scan of the item, so one that sold, ran out or
-    -- was cancelled held new listings at its price (the audit, 2026-12-07).
-    -- Your auctions as last read say whether any is up; before they are
-    -- read for this character, the scan's word stands.
+    -- was cancelled held new listings at its price (the audit, 2026-12-07),
+    -- and so did a cheaper one gone while a dearer one stayed up (a bug
+    -- pass, 2026-12-14). Your auctions as last read say what is up and at
+    -- what price; before they are read for this character, the scan's word
+    -- stands.
     local auctions = ns.Auctions
     if auctions and auctions.HasOwnReading and auctions.GetOwnPostedCount then
         local ok, read = pcall(auctions.HasOwnReading, auctions)
         local okCount, up = pcall(auctions.GetOwnPostedCount, auctions, itemID)
-        if ok and read and okCount and (tonumber(up) or 0) <= 0 then return nil end
+        if ok and read and okCount then
+            if (tonumber(up) or 0) <= 0 then return nil end
+            local okCheapest, cheapest = false, nil
+            if auctions.GetOwnCheapest then
+                okCheapest, cheapest = pcall(auctions.GetOwnCheapest, auctions, itemID)
+            end
+            if okCheapest and tonumber(cheapest) then own = tonumber(cheapest) end
+        end
     end
+    if not own or own <= 0 or own >= price then return nil end
     return math.max(1, math.floor(own))
 end
 
