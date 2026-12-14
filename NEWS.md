@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.74.1
+
+Fixes and changes:
+- The Sell list no longer risks closing the game on a Mac when you have a saved gear set.
+
 ## 1.74.0
 
 - Disenchant Results can show on every character, not just the ones with Enchanting. Turn on On Every Character: under Disenchant Results on the Tooltips page.
