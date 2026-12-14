@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.74.0
+
+- Disenchant Results can show on every character, not just the ones with Enchanting. Turn on On Every Character: under Disenchant Results on the Tooltips page.
+
+Fixes and changes:
+- With Blackthornes UI, windows stay below its bar only while the bar is along the top of the screen.
+
 ## 1.73.13
 
 Fixes and changes:

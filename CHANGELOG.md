@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.74.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **On Every Character:** a new switch under Disenchant Results on the Tooltips page, off to start. Turn it on to see what an item breaks into on every character, not just the ones with Enchanting.
+- **Fix.** With Blackthornes UI, windows stay below its bar only while the bar is along the top of the screen.
+
 ## 1.73.13
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
