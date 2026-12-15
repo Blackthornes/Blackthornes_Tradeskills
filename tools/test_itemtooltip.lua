@@ -377,6 +377,31 @@ do
   ns.Disenchant = disenchant
 end
 
+-- Made For, Costs Now and Profit Now are prices, so they follow Value on
+-- Tooltips too (a player's report, 2026-12-15: every tooltip line off, and
+-- Costs Now and Profit Now still showed on items they had crafted).
+do
+  local crafted = ns.CraftedCost
+  ns.CraftedCost = { Lines = function()
+    return { { "Made for", "<500>" }, { "Costs now", "<450>" }, { "Profit now", "+<300> at <900>" } }
+  end }
+  local shift = ns.TooltipShift
+  ns.TooltipShift = { Shows = function() return false end, ShiftDown = function() return false end }
+  local function Labels(itemID)
+    local out = {}
+    for _, l in ipairs(ItemTooltip:BuildLinesFor(itemID, nil)) do out[#out + 1] = l[1] end
+    return table.concat(out, ",")
+  end
+  check("every line off hides the crafted lines (no price)", Labels(SILK_CLOTH), "")
+  check("every line off hides the crafted lines (priced)", Labels(LINEN_CLOTH), "")
+  ns.TooltipShift = nil
+  check("value off alone hides them too", Labels(LINEN_CLOTH), "")
+  ns.settings.showValueOnItemTooltips = true
+  check("value on shows them", Labels(LINEN_CLOTH):find("Costs now,Profit now", 1, true) ~= nil, true)
+  ns.settings.showValueOnItemTooltips = false
+  ns.TooltipShift, ns.CraftedCost = shift, crafted
+end
+
 ns.settings.showValueOnItemTooltips = true
 check("on when switched on", ItemTooltip:IsEnabled(), true)
 
