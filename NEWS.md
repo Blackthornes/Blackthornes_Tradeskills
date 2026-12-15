@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.74.2
+
+Fixes and changes:
+- With the queue shared across characters, it no longer plans transmutes or Mooncloth for the bars and cloth a craft needs. It buys them, unless the craft is set to Make on the Level Up tab.
+
 ## 1.74.1
 
 Fixes and changes:

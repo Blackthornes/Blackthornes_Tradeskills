@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.74.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With the queue shared across characters, it no longer plans transmutes or Mooncloth for the bars and cloth a craft needs. It buys them, unless the craft is set to Make on the Level Up tab.
+
 ## 1.74.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
