@@ -20,7 +20,7 @@
 --   * keeps windows and panels on their own below Blackthornes UI's bar
 --     while the bar sits along the screen's top (Glass.KeepBelowBar),
 --     through the game's clamp to the screen, and follows it when the
---     player moves it;
+--     player moves it (a protected window in a fight once the fight ends);
 --   * gives a window or panel on its own a glass body, and turns the house
 --     gems (panel gems, close gems, fold and swap gems) into glass gems;
 --   * keeps a hanging tab strip's picked tab as solid as the tabs beside it,
@@ -45,7 +45,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 7
+Glass.FILE_VERSION = 8
 Glass.ADDON = "Blackthornes_UI"
 Glass.MEDIA = [[Interface\AddOns\Blackthornes_UI\Media\]]
 
@@ -969,6 +969,67 @@ local function BarAt()
     return tostring(Ask("GetTop")) .. " " .. tostring(Ask("GetBottom")) .. " " .. tostring(Ask("GetEffectiveScale"))
 end
 
+-- In a fight the game blocks an addon changing a protected frame: one
+-- holding a secure button (Pets' Feed button, Butler's Bags, Farmer's
+-- fishing bars). The bar can move in a fight, as Blackthornes UI fits it
+-- again when buffs come and go, so such a frame waits for the fight to end
+-- and is held then. One that isn't protected follows at once.
+local waiting = setmetatable({}, { __mode = "k" })
+
+local function InFight()
+    local fn = rawget(_G, "InCombatLockdown")
+    if type(fn) ~= "function" then return false end
+    local ok, value = pcall(fn)
+    return ok and value == true
+end
+
+local function Protected(frame)
+    if type(frame.IsProtected) ~= "function" then return false end
+    local ok, value = pcall(frame.IsProtected, frame)
+    return ok and value == true
+end
+
+--- May the frame's clamp change now? Not on a protected frame in a fight:
+--- it is set once the fight ends.
+local function MayChange(frame)
+    if InFight() and Protected(frame) then
+        waiting[frame] = true
+        local watcher = Glass.fightWatcher
+        if watcher then pcall(watcher.RegisterEvent, watcher, "PLAYER_REGEN_ENABLED") end
+        return false
+    end
+    waiting[frame] = nil
+    return true
+end
+
+-- The house's insets and the bar's room, on the frame.
+local function Hold(frame, state)
+    if not MayChange(frame) then return end
+    pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
+end
+
+--- The fight is over: each frame that waited is held below the bar as it
+--- is now.
+function Glass.FightOver()
+    local watcher = Glass.fightWatcher
+    if watcher then pcall(watcher.UnregisterEvent, watcher, "PLAYER_REGEN_ENABLED") end
+    local frames = {}
+    for frame in pairs(waiting) do frames[#frames + 1] = frame end
+    for _, frame in ipairs(frames) do
+        waiting[frame] = nil
+        local state = rawget(frame, "glassBelowBar")
+        if type(state) == "table" then Hold(frame, state) end
+    end
+end
+
+do
+    local ok, watcher = pcall(CreateFrame, "Frame")
+    if ok and watcher and watcher.SetScript then
+        watcher:SetScript("OnEvent", function() Glass.FightOver() end)
+        Glass.fightWatcher = watcher
+    end
+end
+
 --- The bar showed, hid, changed size or moved: every kept frame is held
 --- below where it is now. Nothing is done while the bar is where it was.
 function Glass.BarMoved()
@@ -977,9 +1038,7 @@ function Glass.BarMoved()
     Glass.barAt = at
     for frame in pairs(kept) do
         local state = rawget(frame, "glassBelowBar")
-        if type(state) == "table" then
-            pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
-        end
+        if type(state) == "table" then Hold(frame, state) end
     end
 end
 
@@ -1030,7 +1089,8 @@ end
 --- Keep `frame` below the bar: its clamp to the screen's top edge counts the
 --- bar too, now and each time it shows. The house's own clamp insets (a
 --- window's rim) still count, set before or after. Only a frame clamped to
---- the screen is held; nothing else about it changes.
+--- the screen is held; nothing else about it changes. A protected frame
+--- in a fight is held once the fight ends.
 ---
 --- The frame's GetClampRectInsets answers the house's own insets, the ones
 --- SetClampRectInsets takes. It answered the game's, the bar's room
@@ -1054,6 +1114,7 @@ function Glass.KeepBelowBar(frame)
         frame.SetClampRectInsets = function(self, left, right, top, bottom)
             state.l, state.r = tonumber(left) or 0, tonumber(right) or 0
             state.t, state.b = tonumber(top) or 0, tonumber(bottom) or 0
+            if not MayChange(self) then return end
             return state.set(self, state.l, state.r, state.t + Glass.BarDrop(self), state.b)
         end
         frame.GetClampRectInsets = function()
@@ -1065,7 +1126,7 @@ function Glass.KeepBelowBar(frame)
     end
     kept[frame] = true
     Glass.WatchBar()
-    pcall(state.set, frame, state.l, state.r, state.t + Glass.BarDrop(frame), state.b)
+    Hold(frame, state)
 end
 
 --------------------------------------------------------------------------------

@@ -20,7 +20,8 @@
 --      The insets a window reads back are the house's own, so reading
 --      them and setting them back never takes the bar twice. A bar the
 --      player unlocked and left lower down holds nothing under it, and
---      windows follow the bar each time it is set in a new place.
+--      windows follow the bar each time it is set in a new place. In a
+--      fight a protected window is left as it is until the fight ends.
 --   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
 --      with a gold tint (it was see-through over the world).
 --  10. Glass.GemRoom says how far in a button beside the gems starts,
@@ -553,6 +554,80 @@ do
     bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
     check("back along the top, the window is held below it again", panel.clamp[3] == 6 + drop)
     _G.hooksecurefunc = hook
+    _G.BlackthornesUIBar = nil
+    UIParent.GetTop = getTop
+end
+
+print("")
+print("in a fight")
+-- In a fight (2026-12-15). A window holding a secure button (Pets' Feed
+-- button, Butler's Bags, Farmer's fishing bars) is protected, and the game
+-- blocks an addon changing it in a fight. The bar can move in a fight
+-- (Blackthornes UI fits it again as buffs come and go), and held each kept
+-- window at once. A protected window now waits for the fight to end; one
+-- that isn't follows the bar at once.
+do
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    local getTop = UIParent.GetTop
+    UIParent.GetTop = function() return 768 end
+    local bar = Region()
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    local drop = 31 + Glass.BAR_GAP
+    local fighting = false
+    local lockdown = rawget(_G, "InCombatLockdown")
+    _G.InCombatLockdown = function() return fighting end
+
+    -- As the game's: a protected frame refuses a change in a fight.
+    local function Kept(protected)
+        local frame = Window()
+        frame.blocked = 0
+        frame.IsProtected = function() return protected end
+        frame.SetClampRectInsets = function(self, l, r, t, b)
+            if protected and fighting then
+                self.blocked = self.blocked + 1
+                return
+            end
+            self.clamp = { l, r, t, b }
+        end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        Theme.Fill(frame, "window")
+        return frame
+    end
+    local secure, plain = Kept(true), Kept(false)
+    Glass.BarMoved()
+    check("out of a fight both keep below the bar", secure.clamp[3] == drop and plain.clamp[3] == drop)
+
+    -- A fight starts; the bar hides.
+    fighting = true
+    bar.shown = false
+    Glass.BarMoved()
+    check("in a fight a protected window is not changed", secure.blocked == 0)
+    check("in a fight a plain window follows the bar at once", plain.clamp[3] == 0)
+    secure:GetScript("OnShow")(secure)   -- shown by a secure click in the fight
+    check("shown in a fight, a protected window is not changed", secure.blocked == 0)
+    secure:SetClampRectInsets(0, 0, 6, 0)   -- the house sets its own insets
+    check("the house's insets in a fight wait too", secure.blocked == 0)
+    check("and read back as the house set them", select(3, secure:GetClampRectInsets()) == 6)
+
+    -- The fight ends: the protected window is held where the bar is now.
+    fighting = false
+    local watcher = Glass.fightWatcher
+    check("a watcher hears the fight end", watcher and watcher.events.PLAYER_REGEN_ENABLED == true)
+    if watcher then watcher:GetScript("OnEvent")(watcher, "PLAYER_REGEN_ENABLED") end
+    check("after the fight the protected window follows the bar", secure.clamp[3] == 6)
+    check("the watcher stops listening once nothing waits", watcher and not watcher.events.PLAYER_REGEN_ENABLED)
+
+    -- Out of a fight a protected window follows at once.
+    bar.shown = true
+    Glass.BarMoved()
+    check("out of a fight a protected window follows at once", secure.clamp[3] == 6 + drop)
+
+    _G.InCombatLockdown = lockdown
     _G.BlackthornesUIBar = nil
     UIParent.GetTop = getTop
 end
