@@ -6483,7 +6483,7 @@ that merge in each of the five.
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
   (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
   whose left half is the house gold. A no-op in an addon without one.
-- `UI/GlassLook.lua` (FILE_VERSION 7, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 8, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6552,6 +6552,19 @@ that merge in each of the five.
   SetPoint (`hooksecurefunc`; Blackthornes UI sets it again at each drop),
   reads it then and once more on the next frame, and `BarAt` counts the
   bar's top too. Tested in `tools/test_glasslook.lua` (Unlock Bar section).
+- In a fight (FILE_VERSION 8, 2026-12-15, from the speed and save
+  check): a window holding a secure button (Pets' Feed button and Pet
+  Strip, Butler's Bags, Farmer's fishing bars) is protected, and the game
+  blocks an addon changing it in a fight. The bar can move in a fight
+  (Blackthornes UI fits it again on UNIT_AURA), so `Glass.BarMoved`, a
+  kept frame's OnShow and the house's own `SetClampRectInsets` skip a
+  frame whose `IsProtected` answers true while `InCombatLockdown` does,
+  and keep it in a weak list. `Glass.fightWatcher` (its own frame)
+  listens for PLAYER_REGEN_ENABLED only while something waits;
+  `Glass.FightOver` then holds each one below the bar as it is. A frame
+  that isn't protected follows at once, as before. Tested in
+  `tools/test_glasslook.lua` (in a fight). Not seen in game: whether
+  Forever blocks SetClampRectInsets on a protected frame at all.
 - The gems sit inside the window's top right corner (close at `GEM_X` in,
   middle at `GEM_Y` down; fold and swap left of it), where the house frame
   has them on its rim (2026-12-10: they sat over Butler's Bags button and
