@@ -89,6 +89,11 @@ function UI:ResetSettings()
     for _, key in ipairs(UI.RESET_ALSO) do
         ns.Config:Set(key, nil)
     end
+    -- Switches saved outside DEFAULTS.settings: Keep on Hand starts on,
+    -- Don't Craft With Kept Items off. The second is shared with Butler, so
+    -- it is only written when it is on.
+    ns.Config:Set("keepOnHandOn", ns.Config.DEFAULTS.keepOnHandOn ~= false)
+    if ns.KeepHere and ns.KeepHere:OutOfCrafts() then ns.KeepHere:SetOutOfCrafts(false) end
 
     -- What each control does on a change, done for the reset too. Only the
     -- values moved before: queued sub-crafts stayed as they were, the

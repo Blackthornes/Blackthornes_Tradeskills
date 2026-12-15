@@ -792,6 +792,33 @@ check("and offers Show Again", headRow.showAgain.shown == true and headRow.showW
     and headRow.zoneInfo.text:find("Skipped") ~= nil)
 ns.DealsWrits:SkipZone("Ashenvale", false)
 check("Show Again brings it back", not Header("Ashenvale").skipped)
+-- Another language's client: a shipped spot names the zone in English, one
+-- learned in play by the client's name. One heading, in the client's words.
+do
+    local savedMap, savedShipped = C_Map, ns.WRIT_CUSTOMERS
+    C_Map = { GetMapInfo = function(mapID) if mapID == 1431 then return { name = "D\195\164mmerwald" } end end }
+    local one, two
+    for _, entry in ipairs(ns.CRAFTSMANS_WRITS) do
+        if entry.item ~= ROD and entry.item ~= WISDOM and not ns.Writs:GetCustomer(entry) then
+            if not one then one = entry elseif not two then two = entry break end
+        end
+    end
+    ns.WRIT_CUSTOMERS = { [one.item] = { name = "Shipped", zone = "Duskwood", mapID = 1431, x = 1, y = 1 } }
+    ns.Writs:NoteCustomer(two, { name = "Learned", zone = ns.Writs.MapName(1431), mapID = 1431, x = 2, y = 2 })
+    local rows = ns.DealsWrits.GroupByZone({ { writ = one, rep = 1 }, { writ = two, rep = 1 } })
+    local heads = {}
+    for _, row in ipairs(rows) do if row.header and row.zone ~= nil then heads[#heads + 1] = row end end
+    check("one heading for one map, in the client's words", #heads == 1
+        and heads[1].title == "D\195\164mmerwald" and heads[1].count == 2)
+    ns.Writs:SetZoneSkipped("Duskwood", true)
+    rows = ns.DealsWrits.GroupByZone({ { writ = one, rep = 1 }, { writ = two, rep = 1 } })
+    check("a zone skipped by its English name stays skipped", rows[1].header and rows[1].skipped == true)
+    ns.DealsWrits:SkipZone(rows[1].zone, false, rows[1].zones)
+    rows = ns.DealsWrits.GroupByZone({ { writ = one, rep = 1 }, { writ = two, rep = 1 } })
+    check("Show Again brings it back under either name", rows[1].header and not rows[1].skipped)
+    C_Map, ns.WRIT_CUSTOMERS = savedMap, savedShipped
+    ns.db.merchantsFavor.writCustomers[two.item] = nil
+end
 -- A spot learned while the list shows (a writ taken, a hand-in window)
 -- redraws it after the burst settles, with no other event.
 local fresh

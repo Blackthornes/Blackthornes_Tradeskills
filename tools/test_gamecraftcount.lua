@@ -125,6 +125,43 @@ check("no answer: bags say 0", Profit:GetCraftableCount(POISON), 0)
 C_TradeSkillUI = { GetRecipeInfo = function() error("secret") end }
 check("an error: bags say 0", Profit:GetCraftableCount(POISON), 0)
 
+print("")
+print("one read where the game ran ahead of the bags does not stick")
+C_TradeSkillUI = {
+    GetRecipeInfo = function(id)
+        if id ~= POISON then return nil end
+        return { recipeID = id, learned = true, numAvailable = gameCount }
+    end,
+}
+Profit.notNeeded = nil
+Crafting.isTradeSkillOpen = true
+bags[ME][DUST], bags[ME][VIAL] = 4, 10
+gameCount = 5
+Profit:GetCraftableCount(POISON)
+bags[ME][DUST] = 0
+gameCount = 0
+check("the dust is used up: 0", Profit:GetCraftableCount(POISON), 0)
+check("not ready, needs materials", (Crafting:GetReadiness(POISON)), false)
+Crafting.isTradeSkillOpen = false
+check("window closed: still 0", Profit:GetCraftableCount(POISON), 0)
+
+print("")
+print("the game catching up brings the reagent back")
+Profit.notNeeded = nil
+Crafting.isTradeSkillOpen = true
+bags[ME][DUST], bags[ME][VIAL] = 2, 20
+gameCount = 2
+check("2 dust, game 2", Profit:GetCraftableCount(POISON), 2)
+bags[ME][DUST], bags[ME][VIAL] = 1, 19
+Profit:GetCraftableCount(POISON)
+gameCount = 1
+check("game caught up: 1", Profit:GetCraftableCount(POISON), 1)
+bags[ME][DUST], bags[ME][VIAL] = 0, 18
+gameCount = 0
+check("no dust, game 0: 0", Profit:GetCraftableCount(POISON), 0)
+Crafting.isTradeSkillOpen = false
+check("window closed, no dust: 0", Profit:GetCraftableCount(POISON), 0)
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")
