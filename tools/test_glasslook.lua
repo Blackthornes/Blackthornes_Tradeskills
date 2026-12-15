@@ -77,6 +77,7 @@ local function Region(parent)
         self.gradient = { orientation, from, to }
     end
     region.SetTextColor = function(self, r, g, b, a) self.textColor = { r, g, b, a } end
+    region.GetTextColor = function(self) return unpack(self.textColor or { 1, 1, 1, 1 }) end
     region.SetText = function(self, text) self.text = text end
     region.GetText = function(self) return self.text end
     region.GetStringWidth = function(self) return #(self.text or "") * 6 end
@@ -304,7 +305,14 @@ do
         local share = gem.cross:GetWidth() / gem:GetWidth()
         check("drawn two thirds of the gem's width", math.abs(share - 0.66) < 0.01, share)
         local fr, fg, _, fa = gem.disc:GetVertexColor()
-        check("a calm red", math.abs(fr - 168 / 255) < 0.01 and math.abs(fg - 62 / 255) < 0.01 and fa > 0.9, fr)
+        check("a dark red at its rim", math.abs(fr - 142 / 255) < 0.01 and math.abs(fg - 51 / 255) < 0.01
+            and fa > 0.9, fr)
+        local lr, lg = gem.glassLight:GetVertexColor()
+        check("lit a calm red in its body", gem.glassLight:GetTexture():find("gem_light") ~= nil
+            and math.abs(lr - 194 / 255) < 0.01 and math.abs(lg - 88 / 255) < 0.01, lr)
+        check("a light inside its top", gem.glassShine:GetTexture():find("gem_shine") ~= nil)
+        check("a thin dark ring round it", gem.glassOutline:GetTexture():find("disc") ~= nil
+            and select(4, gem.glassOutline:GetVertexColor()) > 0.5)
         check("no edge of its own", select(4, gem.ring:GetVertexColor()) == 0)
         gem.PaintGlass(1)
         local er, eg, eb, ea = gem.ring:GetVertexColor()
@@ -316,6 +324,10 @@ do
         local oldShare = old.cross:GetWidth() / old:GetWidth()
         check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
             and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
+        local flat = Gem(function(name) return name ~= "gem_light" end)
+        local flatRed = flat.disc:GetVertexColor()
+        check("without the light's art, one calm red", math.abs(flatRed - 168 / 255) < 0.01
+            and rawget(flat, "glassLight") == nil and rawget(flat, "glassOutline") == nil, flatRed)
     end
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
     local slim = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true })
@@ -367,6 +379,30 @@ do
     local off = Glass.EdgeColor(button)
     button.disabled = nil
     check("faded on a button that can't be pressed", off[4] < 0.2)
+    -- A button that can't be pressed fades its face, edge and gold words
+    -- together, as Blackthornes UI's own; the house would grey the words.
+    local dim = ns.Widgets.CreateButton(Window(), "Post", function() end, { primary = true })
+    dim:SetEnabledState(false)
+    local words = dim.label.textColor
+    check("dimmed, the words stay gold, faded", words and math.abs(words[1] - 1) < 0.01
+        and math.abs(words[2] - 226 / 255) < 0.01 and math.abs(words[4] - Glass.DIM) < 0.01)
+    check("the main face stays bronze, faded", dim.background.plateTop
+        and dim.background.plateTop[1] > dim.background.plateTop[3]
+        and math.abs(dim.background.plateAlpha[1] - Glass.DIM) < 0.01)
+    check("and so does its edge", math.abs(dim.borderTextures[2].color[4] - 0.85 * Glass.DIM) < 0.01)
+    dim:SetEnabledState(true)
+    check("pressable again, all at full strength", dim.label.textColor[4] ~= Glass.DIM
+        and dim.background.plateAlpha[1] > 0.9)
+    -- The game's own Disable leaves the house's paint: the glass paints again.
+    local game = ns.Widgets.CreateButton(Window(), "Go", function() end)
+    game.IsEnabled = function() return false end
+    game.scripts.OnDisable(game)
+    check("the game's Disable fades it too", math.abs(game.background.plateAlpha[1] - 0.97 * Glass.DIM) < 0.01
+        and math.abs(game.label.textColor[4] - Glass.DIM) < 0.01)
+    game.IsEnabled = function() return true end
+    game.scripts.OnEnable(game)
+    check("and Enable brings it back", game.background.plateAlpha[1] > 0.9
+        and (game.label.textColor[4] or 1) > 0.9)
     local mainEdge = main.borderTextures[3].color
     check("the main button wears bronze's own edge", mainEdge and mainEdge[4] > 0.8)
     local danger = ns.Widgets.CreateButton(Window(), "Ignore", function() end, { danger = true })
@@ -391,6 +427,12 @@ do
     check("the knob sits where the round one was, centred", point == "CENTER"
         and x == 3 + (ns.Widgets.SWITCH_WIDTH - 12 - 6) + 6)
     check("its colors are the art's", switch.knob.vertex and switch.knob.vertex[1] == 1)
+    -- Blackthornes UI's proportions: groove a third of the height, the gold
+    -- in it a fifth, the diamond's art four thirds.
+    local tall = switch.box.height
+    check("the groove a third of the switch's height", math.abs(switch.glassGroove.height - tall / 3) < 0.01)
+    check("the gold in it a fifth", math.abs(switch.glassFill.height - tall / 5) < 0.01)
+    check("the diamond's art four thirds", math.abs(switch.knob.width - tall * 4 / 3) < 0.01)
 end
 
 print("")

@@ -6623,6 +6623,19 @@ that merge in each of the five.
   knob (Blackthornes UI's `knob_off` and `knob_on`), gold up to the knob
   when on; the house still moves the knob and says when it changes. With
   an older Blackthornes UI that has no knob art the house switch stays.
+  The switch keeps Blackthornes UI's proportions: the groove a third of
+  the track's height (a shade fading down inside its top), the gold a
+  fifth, the diamond's art four thirds.
+- A button that can't be pressed (the house's `disabled` or the game's
+  `IsEnabled`, `Glass.Off`) fades its face, edge and gold words together
+  to `Glass.DIM` (0.42), as Blackthornes UI's: `PaintPlate` keeps the
+  main one bronze (`glassBronze` on the face), `Glass.DimWords` takes
+  over the label's `SetTextColor` (the house would grey it), and the
+  game's own Disable and Enable repaint through `Glass.Repaint`.
+- The gems, with Blackthornes UI's `gem_light` and `gem_shine` art: a
+  disc in the rim's color with the light in its body over it, a light
+  inside the top, and round the red one a thin dark ring two pixels out.
+  Without that art the disc is one flat color, as before.
 - No new player words. No saved keys.
 - Tested in `tools/test_glasslook.lua` (the same in all five): without
   Blackthornes UI nothing changes; loaded or loadable turns glass on; off,

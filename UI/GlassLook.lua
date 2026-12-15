@@ -129,10 +129,20 @@ Glass.COLORS = {
     switchFillFrom = Rgb(166, 128, 56, 0.55),
     switchFillTo = Rgb(242, 212, 140, 0.95),
     -- A calm red close gem with no edge of its own; gold under the mouse.
+    -- With Blackthornes UI's gem_light art each gem is a disc in its rim's
+    -- color with the light in its body over it, a dark ring round the red
+    -- one and a light inside the top, as Blackthornes UI's own gems.
     closeFill = Rgb(168, 62, 54, 0.92),
+    closeRim = Rgb(142, 51, 41),
+    closeLight = Rgb(194, 88, 76),
     closeEdge = Rgb(168, 62, 54, 0),
+    closeOutline = Black(0.55),
+    closeShine = Rgb(255, 220, 200, 0.25),
     foldFill = White(0.06),
+    foldRim = White(0.03),
+    foldLight = White(0.07),
     foldEdge = White(0.2),
+    foldShine = White(0.10),
     gemMark = Rgb(238, 241, 244),
     foldMark = Rgb(207, 214, 220),
 }
@@ -658,23 +668,50 @@ function Glass.Gem(button, kind)
     local size = Glass.GEM
     button:SetSize(size, size)
     local round = Glass.HasArt("disc") and Glass.HasArt("ring")
-    local fillKey = kind == "close" and "closeFill" or "foldFill"
-    local edgeKey = kind == "close" and "closeEdge" or "foldEdge"
+    local close = kind == "close"
+    -- Lit as Blackthornes UI's gems: a disc in the rim's color with the
+    -- light in its body over it. An older Blackthornes UI has no such art:
+    -- the disc is then one flat color.
+    local lit = round and Glass.HasArt("gem_light") and Glass.HasArt("gem_shine")
+    local fillKey = lit and (close and "closeRim" or "foldRim") or (close and "closeFill" or "foldFill")
+    local edgeKey = close and "closeEdge" or "foldEdge"
 
     local disc = button:CreateTexture(nil, "ARTWORK", nil, 3)
     disc:SetAllPoints(button)
-    local ring = button:CreateTexture(nil, "ARTWORK", nil, 4)
+    local ring = button:CreateTexture(nil, "ARTWORK", nil, 5)
     ring:SetAllPoints(button)
     if round then
         disc:SetTexture(Glass.MEDIA .. "disc")
         ring:SetTexture(Glass.MEDIA .. "ring")
     end
+    if lit then
+        local light = button:CreateTexture(nil, "ARTWORK", nil, 4)
+        light:SetAllPoints(button)
+        light:SetTexture(Glass.MEDIA .. "gem_light")
+        light:SetVertexColor(Color(close and "closeLight" or "foldLight"))
+        local shine = button:CreateTexture(nil, "ARTWORK", nil, 6)
+        shine:SetAllPoints(button)
+        shine:SetTexture(Glass.MEDIA .. "gem_shine")
+        shine:SetVertexColor(Color(close and "closeShine" or "foldShine"))
+        button.glassLight, button.glassShine = light, shine
+        if close then
+            -- A thin dark ring round the red gem, two pixels out.
+            local out = 2 * Glass.Pixel(button)
+            local outline = button:CreateTexture(nil, "ARTWORK", nil, 2)
+            outline:SetPoint("TOPLEFT", button, "TOPLEFT", -out, out)
+            outline:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", out, -out)
+            outline:SetTexture(Glass.MEDIA .. "disc")
+            outline:SetVertexColor(Color("closeOutline"))
+            button.glassOutline = outline
+        end
+    end
     local function Paint(p)
         local r, g, b, a = Color(fillKey)
-        local lift = kind == "close" and 0.15 or 0.08
+        -- The lit red gem keeps its body; only its edge turns gold.
+        local lift = (close and lit) and 0 or close and 0.15 or 0.08
         if round then
             disc:SetVertexColor(r, g, b, math.min(1, a + lift * p))
-            if kind == "close" and p > 0 then
+            if close and p > 0 then
                 local gr, gg, gb = Color("accentHi")
                 ring:SetVertexColor(gr, gg, gb, math.min(1, p))
             else
@@ -687,7 +724,7 @@ function Glass.Gem(button, kind)
     end
     Paint(0)
 
-    if kind == "close" then
+    if close then
         local cross = button:CreateTexture(nil, "OVERLAY", nil, 3)
         cross:SetPoint("CENTER")
         if Glass.HasArt("close_x") then
@@ -1165,6 +1202,22 @@ end
 
 local PaintPlate
 
+--- How strong a button that can't be pressed is drawn: its face, edge and
+--- words fade together, as Blackthornes UI's buttons (the mockups' 42%).
+Glass.DIM = 0.42
+
+--- Whether a button can't be pressed: the house's own mark or the game's.
+local function Off(button)
+    if type(button) ~= "table" then return false end
+    if rawget(button, "disabled") then return true end
+    if type(button.IsEnabled) == "function" then
+        local ok, enabled = pcall(button.IsEnabled, button)
+        if ok and enabled == false then return true end
+    end
+    return false
+end
+Glass.Off = Off
+
 --- A shaded face that a panel fades with SetAlpha (See-Through, Panel
 --- Style's bare look) is painted again at that strength instead: the game
 --- ignores SetAlpha on a shaded texture.
@@ -1185,9 +1238,13 @@ end
 --- top than the foot) and a bronze one goes a step darker. The house paints
 --- the edges and the gold words around it; the glass picks the edges'
 --- color (Glass.OwnEdges). A face its panel faded keeps that fade, and so
---- does the dark line along the button's foot.
+--- does the dark line along the button's foot. A button that can't be
+--- pressed keeps its own face (bronze for the main one), faded to DIM.
 PaintPlate = function(texture, primary, p, pressed)
     if not texture then return end
+    texture.glassAsked = { primary, p, pressed }
+    local off = Off(rawget(texture, "glassButton"))
+    if off then primary, p, pressed = rawget(texture, "glassBronze") and true or false, 0, false end
     p = math.max(0, math.min(1, tonumber(p) or 0))
     local tr, tg, tb, ta, br, bg, bb, ba
     if pressed and not primary then
@@ -1207,7 +1264,7 @@ PaintPlate = function(texture, primary, p, pressed)
             tr, tg, tb, br, bg, bb = tr * keep, tg * keep, tb * keep, br * keep, bg * keep, bb * keep
         end
     end
-    local fade = tonumber(rawget(texture, "glassFade")) or 1
+    local fade = (tonumber(rawget(texture, "glassFade")) or 1) * (off and Glass.DIM or 1)
     ta, ba = ta * fade, ba * fade
     local bevel = rawget(texture, "glassBevel")
     if type(bevel) == "table" then
@@ -1401,16 +1458,11 @@ end
 --- The color of a button's edge in glass: gold at rest, brighter under the
 --- mouse (as far as the house's own hover has got), bronze's own round a
 --- bronze face, faded on a button that can't be pressed.
-Glass.DIM = 0.42
 function Glass.EdgeColor(button)
     local face = rawget(button, "background")
     local plate = type(face) == "table" and rawget(face, "glassPlate")
     local bronze = type(plate) == "table" and plate[1] and true or false
-    local off = rawget(button, "disabled") and true or false
-    if not off and type(button.IsEnabled) == "function" then
-        local ok, enabled = pcall(button.IsEnabled, button)
-        if ok and enabled == false then off = true end
-    end
+    local off = Off(button)
     local p = 0
     local motion = ns.Motion
     if not off and type(motion) == "table" and type(motion.Value) == "function" then
@@ -1450,6 +1502,51 @@ function Glass.OwnEdges(button, danger)
     end
 end
 
+--- A button that can't be pressed keeps its gold words, faded with its
+--- face and edge (the house greys them). A danger button's words and
+--- those of one waiting for its second click stay the house's.
+function Glass.DimWords(button, primary, danger)
+    local label = rawget(button, "label")
+    if danger or type(label) ~= "table" or rawget(label, "glassDim") then return end
+    local paint = label.SetTextColor
+    if type(paint) ~= "function" then return end
+    label.glassDim = true
+    -- The words' own color until the house paints them again: read back
+    -- where the game can, else the house's gold.
+    label.glassGold = primary and "accentHi" or "accent"
+    if type(label.GetTextColor) == "function" then
+        local ok, r, g, b, a = pcall(label.GetTextColor, label)
+        if ok and type(r) == "number" then label.glassAsked = { r, g, b, a } end
+    end
+    label.SetTextColor = function(self, r, g, b, a)
+        self.glassAsked = { r, g, b, a }
+        if Glass.On() and Off(button) and not rawget(button, "confirming") then
+            local wr, wg, wb, wa = Color(primary and "accentHi" or "accent")
+            return paint(self, wr, wg, wb, (wa or 1) * Glass.DIM)
+        end
+        return paint(self, r, g, b, a)
+    end
+end
+
+--- Paint a button's face, edge and words again, as the house last asked,
+--- after the game turned it on or off.
+function Glass.Repaint(button)
+    if type(button) ~= "table" or not Glass.On() then return end
+    local face = rawget(button, "background")
+    local asked = type(face) == "table" and rawget(face, "glassAsked")
+    if asked then PaintPlate(face, asked[1], asked[2], asked[3]) end
+    if not (rawget(button, "confirming") or rawget(button, "outline")) then
+        for _, edge in ipairs(rawget(button, "borderTextures") or {}) do
+            if type(edge) == "table" and rawget(edge, "glassEdge") then edge:SetColorTexture(0, 0, 0, 0) end
+        end
+    end
+    local label = rawget(button, "label")
+    if type(label) == "table" and rawget(label, "glassDim") then
+        local said = rawget(label, "glassAsked") or { Color(rawget(label, "glassGold")) }
+        label:SetTextColor(said[1], said[2], said[3], said[4])
+    end
+end
+
 -- Buttons: square Bronze Plate with a bevel lit from above, in a thin gold
 -- edge (the new look, 2026-12-15). A button with a face of its own (over
 -- the game world) stays as the house drew it.
@@ -1461,6 +1558,8 @@ if ns.Widgets then
         if opts.baseColor or rawget(button, "baseColor") then return button end
         local face = rawget(button, "background")
         if type(face) == "table" and type(button.CreateTexture) == "function" then
+            face.glassButton = button
+            face.glassBronze = opts.primary and true or false
             local bevel = button:CreateTexture(nil, "BORDER")
             bevel:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 1, 1)
             bevel:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
@@ -1476,6 +1575,13 @@ if ns.Widgets then
             end
         end
         Glass.OwnEdges(button, opts.danger)
+        Glass.DimWords(button, opts.primary, opts.danger)
+        -- The game's own Disable and Enable leave the house's paint as it
+        -- was: paint the face, edge and words again.
+        if type(button.HookScript) == "function" then
+            pcall(button.HookScript, button, "OnDisable", Glass.Repaint)
+            pcall(button.HookScript, button, "OnEnable", Glass.Repaint)
+        end
         return button
     end)
 end
@@ -1499,8 +1605,11 @@ function Glass.Switch(switch)
     if not (type(height) == "number" and height > 0) then height = 18 end
     if not (type(width) == "number" and width > 0) then width = 36 end
 
-    -- The groove, a shade inside its top and a faint lip under it.
-    local grooveHeight = math.max(1, math.floor(height * 0.22 + 0.5))
+    -- Blackthornes UI's proportions: the groove a third of the switch's
+    -- height, the gold in it a fifth, the diamond's art four thirds.
+    -- The groove has a shade fading down inside its top and a faint lip
+    -- under it.
+    local grooveHeight = height / 3
     local groove = track:CreateTexture(nil, "BACKGROUND", nil, 1)
     groove:SetPoint("LEFT", track, "LEFT", 0, 0)
     groove:SetPoint("RIGHT", track, "RIGHT", 0, 0)
@@ -1509,8 +1618,8 @@ function Glass.Switch(switch)
     local shade = track:CreateTexture(nil, "BACKGROUND", nil, 2)
     shade:SetPoint("TOPLEFT", groove, "TOPLEFT")
     shade:SetPoint("TOPRIGHT", groove, "TOPRIGHT")
-    shade:SetHeight(1)
-    Fill(shade, "grooveShade")
+    shade:SetHeight(height / 10)
+    Vertical(shade, "grooveShade", "grooveShade", nil, 0)
     local lip = track:CreateTexture(nil, "BACKGROUND", nil, 2)
     lip:SetPoint("TOPLEFT", groove, "BOTTOMLEFT")
     lip:SetPoint("TOPRIGHT", groove, "BOTTOMRIGHT")
@@ -1521,7 +1630,7 @@ function Glass.Switch(switch)
     local fill = track:CreateTexture(nil, "BORDER", nil, 1)
     fill:SetPoint("LEFT", track, "LEFT", 0, 0)
     fill:SetPoint("RIGHT", knob, "CENTER", 0, 0)
-    fill:SetHeight(math.max(1, grooveHeight - 2))
+    fill:SetHeight(height / 5)
     -- Painted again at a fade: the game ignores SetAlpha on a shaded texture.
     local function PaintFill(fade)
         local fr, fg, fb, fa = Color(C.switchFillFrom)
@@ -1535,8 +1644,8 @@ function Glass.Switch(switch)
     PaintFill(1)
     switch.glassGroove, switch.glassFill = groove, fill
 
-    -- The knob: the diamond, as tall as the track, centred where the
-    -- house's round knob was. Its colors are in the art; the house's tint
+    -- The knob: the diamond, its art four thirds the track's height,
+    -- centred where the house's round knob was. Its colors are in the art; the house's tint
     -- keeps only its fade (a switch that can't be used).
     local houseKnob = (type(knob.GetWidth) == "function" and knob:GetWidth()) or 12
     if not (type(houseKnob) == "number" and houseKnob > 0) then houseKnob = 12 end
@@ -1562,7 +1671,7 @@ function Glass.Switch(switch)
         groove:SetColorTexture(gr, gg, gb, ga + 0.07 * hover)
         return tint(self, 1, 1, 1, type(a) == "number" and a or 1)
     end
-    knob:SetSize(height, height)
+    knob:SetSize(height * 4 / 3, height * 4 / 3)
     if type(knob.GetPoint) == "function" then
         local ok, point, relativeTo, relativePoint, x, y = pcall(knob.GetPoint, knob, 1)
         if ok and point then
