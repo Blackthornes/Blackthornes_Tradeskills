@@ -990,6 +990,12 @@ function Writs.MapName(mapID)
     return okName and Plain(name) or nil
 end
 
+--- A zone's name as this client shows it: the map's own name when the spot
+--- has a map, so a shipped spot (English) and one learned in play share it.
+function Writs.ShownZone(zone, mapID)
+    return (mapID and Writs.MapName(mapID)) or zone
+end
+
 local function Round(value)
     return value and math.floor(value * 10 + 0.5) / 10 or nil
 end

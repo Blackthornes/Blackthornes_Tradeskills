@@ -289,7 +289,7 @@ local function MakeHeader(row)
     end, { primary = true, height = 18, width = 100 })
     row.showWay:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     row.showAgain = Widgets.CreateButton(row, L["Show Again"], function()
-        if row.entry then DealsWrits:SkipZone(row.entry.zone, false) end
+        if row.entry then DealsWrits:SkipZone(row.entry.zone, false, row.entry.zones) end
     end, { height = 18, width = 100 })
     row.showAgain:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     -- Wide enough for the words in any language, never cut.
@@ -903,15 +903,22 @@ function DealsWrits.GroupByZone(rows)
         local customer = CustomerOf(row)
         local zone = customer and customer.zone
         if zone then
+            -- One heading per map, in the client's language.
+            local saved = zone
+            zone = ns.Writs.ShownZone and ns.Writs.ShownZone(saved, customer.mapID) or saved
             local group = zones[zone]
             if not group then
-                group = { zone = zone, rows = {} }
+                group = { zone = zone, rows = {}, names = { zone }, seen = { [zone] = true } }
                 zones[zone] = group
                 order[#order + 1] = group
             end
+            if not group.seen[saved] then
+                group.seen[saved] = true
+                group.names[#group.names + 1] = saved
+            end
             group.rows[#group.rows + 1] = row
             if not group.place and customer.x and customer.y then
-                group.place = { zone = zone, mapID = customer.mapID, x = customer.x, y = customer.y,
+                group.place = { zone = saved, mapID = customer.mapID, x = customer.x, y = customer.y,
                     name = customer.name }
                 group.writName = row.name
             end
@@ -927,11 +934,16 @@ function DealsWrits.GroupByZone(rows)
             rep = rep + (row.rep or 0)
             if row.done then done = done + 1 end
         end
+        -- A zone skipped under a name it was saved by before still counts.
+        local skippedZone = false
+        for _, name in ipairs(group.names) do
+            if ns.Writs:IsZoneSkipped(name) then skippedZone = true end
+        end
         local header = {
-            header = true, key = "zone:" .. group.zone, zone = group.zone,
-            title = ns.Writs.ShownZone and ns.Writs.ShownZone(group.zone) or group.zone,
+            header = true, key = "zone:" .. group.zone, zone = group.zone, zones = group.names,
+            title = group.zone,
             count = #group.rows, rep = rep, done = done, place = group.place, writName = group.writName,
-            skipped = ns.Writs:IsZoneSkipped(group.zone),
+            skipped = skippedZone,
         }
         if header.skipped then
             skipped[#skipped + 1] = header
@@ -1043,9 +1055,15 @@ function DealsWrits:ShowTheWay(header)
     return ns.LearnNext:ShowTheWay({ place = header.place, name = header.writName or header.title })
 end
 
-function DealsWrits:SkipZone(zone, skipped)
+function DealsWrits:SkipZone(zone, skipped, names)
     if not zone then return end
     ns.Writs:SetZoneSkipped(zone, skipped)
+    -- Show Again clears every name the zone was skipped by.
+    if not skipped and type(names) == "table" then
+        for _, name in ipairs(names) do
+            if name ~= zone then ns.Writs:SetZoneSkipped(name, false) end
+        end
+    end
     self:Refresh()
 end
 
@@ -1057,7 +1075,7 @@ function DealsWrits:HeaderMenu(header)
             run = function() DealsWrits:ShowTheWay(header) end },
     }
     if header.skipped then
-        lines[#lines + 1] = { text = L["Show Again"], run = function() DealsWrits:SkipZone(header.zone, false) end }
+        lines[#lines + 1] = { text = L["Show Again"], run = function() DealsWrits:SkipZone(header.zone, false, header.zones) end }
     else
         lines[#lines + 1] = { text = L["Skip This Zone"], run = function() DealsWrits:SkipZone(header.zone, true) end }
     end
