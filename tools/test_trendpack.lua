@@ -153,7 +153,7 @@ P.PackTrendRecord(prices[B])
 local ta, ca = P:GetTrend(A, 14)
 local tb, cb = P:GetTrend(B, 14)
 check("the trend reads the same", ta == tb and ca == cb and ta ~= nil, true)
-check("read through a table again", type(prices[B].trend), "table")
+check("read where it lies, left packed", type(prices[B].trend), "string")
 
 P.PackTrendRecord(prices[B])
 local da = G.DailyBefore(prices[A], nil, now, 30 * DAY)

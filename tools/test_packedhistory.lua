@@ -67,7 +67,7 @@ ns.db = {
             [2592] = { market = 500, seen = now - HOUR, scans = 3, history = Flat(3) },
             [2593] = { market = 5, seen = now - HOUR, history = { { t = now - HOUR, m = 5, q = 1 } } },
         },
-        [other] = { [774] = { market = 70, history = Flat(5) } },
+        [other] = { [774] = { market = 70, seen = now, history = Flat(5) } },
     },
     favouritePrices = {}, myPrices = {}, characters = {},
 }

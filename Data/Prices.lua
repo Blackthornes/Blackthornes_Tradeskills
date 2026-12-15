@@ -143,6 +143,39 @@ local function IsFlat(history)
     return type(history[1]) ~= "table"
 end
 
+-- The saved price tables: `prices` and the goblin houses' `neutralPrices`
+-- (Config:GetPriceTable), one table per realm key. Maintenance (Prune,
+-- Scrub, PackAll, Keep Price History For) walks all of them, so a goblin
+-- house or another realm's prices never pile up unpacked and untrimmed
+-- (speed and save check, 2026-12-15). A stranded "UnknownRealm-<side>"
+-- bucket not folded back in yet (Config:FoldBlankRealm) is left out unless
+-- `all` is given, so nothing is taken from it before it comes home.
+-- Tables given after `all` (the ones in use now) are walked too, once.
+-- Iterate with `for _, tbl in Prices.EachPriceTable(all, ...) do`.
+function Prices.EachPriceTable(all, ...)
+    local list, seen = {}, {}
+    local function Add(tbl)
+        if type(tbl) == "table" and not seen[tbl] then
+            seen[tbl] = true
+            list[#list + 1] = tbl
+        end
+    end
+    for i = 1, select("#", ...) do Add((select(i, ...))) end
+    local db = ns.db
+    if type(db) ~= "table" then return ipairs(list) end
+    local folded = type(db.blankRealmFolded) == "table" and db.blankRealmFolded or {}
+    for _, root in ipairs({ "prices", "neutralPrices" }) do
+        local realms = db[root]
+        if type(realms) == "table" then
+            for key, tbl in pairs(realms) do
+                local strandedKey = type(key) == "string" and key:find("^UnknownRealm%-") and folded[key] == nil
+                if all or not strandedKey then Add(tbl) end
+            end
+        end
+    end
+    return ipairs(list)
+end
+
 --------------------------------------------------------------------------------
 -- The packed layout (2026-11-26, a lighter save). The game reads the whole
 -- save at every login and /reload, and price readings were a third of it:
@@ -154,28 +187,39 @@ end
 -- (Prices.History), so nothing that reads it sees the string.
 --------------------------------------------------------------------------------
 
+-- The second value is true when the text reads back exactly: false, or a
+-- whole number small enough for "%d" (2026-12-15, so the logout pass can
+-- skip reading back what can't come out different).
 local function PackNumber(v)
-    if v == false then return "" end
+    if v == false then return "", true end
     if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
-    if v == math.floor(v) and v > -1e15 and v < 1e15 then return ("%d"):format(v) end
-    return ("%.17g"):format(v)
+    if v == math.floor(v) and v > -1e15 and v < 1e15 then return ("%d"):format(v), true end
+    return ("%.17g"):format(v), false
 end
 
 --- A flat history as one string, or nil when it holds anything that can't
---- be packed and read back the same (it then stays a table).
+--- be packed and read back the same (it then stays a table). The second
+--- value is true when every value was whole or missing, so the string
+--- reads back exactly without checking.
 function Prices.PackHistory(flat)
     if type(flat) ~= "table" or type(flat[1]) == "table" or #flat % 3 ~= 0 then return nil end
-    local parts, lastT = {}, nil
+    local parts, lastT, whole = {}, nil, true
     for base = 0, #flat - 3, 3 do
         local t, m, q = flat[base + 1], flat[base + 2], flat[base + 3]
         local tt = t
         if type(t) == "number" and lastT then tt = t - lastT end
-        local a, b, c = PackNumber(tt), PackNumber(m), PackNumber(q)
+        local a, wa = PackNumber(tt)
+        local b, wb = PackNumber(m)
+        local c, wc = PackNumber(q)
         if not (a and b and c) then return nil end
+        -- A time that is whole but far off can't be trusted to add back.
+        if not (wa and wb and wc) or (type(t) == "number" and (t <= -1e15 or t >= 1e15)) then
+            whole = false
+        end
         parts[#parts + 1] = a .. "," .. b .. "," .. c
         if type(t) == "number" then lastT = t end
     end
-    return table.concat(parts, ";")
+    return table.concat(parts, ";"), whole
 end
 
 local function UnpackNumber(text)
@@ -211,8 +255,9 @@ end
 function Prices.PackRecord(record)
     if type(record) ~= "table" or type(record.history) ~= "table" then return false end
     if type(record.history[1]) == "table" then Prices.FlattenHistory(record) end
-    local text = Prices.PackHistory(record.history)
-    if not text or not SameFlat(Prices.UnpackHistory(text), record.history) then return false end
+    local text, whole = Prices.PackHistory(record.history)
+    if not text then return false end
+    if not whole and not SameFlat(Prices.UnpackHistory(text), record.history) then return false end
     record.history = text
     return true
 end
@@ -232,19 +277,15 @@ end
 --- the game writes the short form. Returns how many histories, then how
 --- many trends.
 function Prices:PackAll()
-    local db = ns.db
-    if type(db) ~= "table" or type(db.prices) ~= "table" then return 0, 0 end
     local packed, trends = 0, 0
-    for _, realm in pairs(db.prices) do
-        if type(realm) == "table" then
-            for _, record in pairs(realm) do
-                if type(record) == "table" then
-                    if Prices.PackRecord(record) then packed = packed + 1 end
-                    if Prices.PackTrendRecord(record) then trends = trends + 1 end
-                    if type(record.suffixes) == "table" then
-                        for _, entry in pairs(record.suffixes) do
-                            if Prices.PackRecord(entry) then packed = packed + 1 end
-                        end
+    for _, realm in Prices.EachPriceTable(true) do
+        for _, record in pairs(realm) do
+            if type(record) == "table" then
+                if Prices.PackRecord(record) then packed = packed + 1 end
+                if Prices.PackTrendRecord(record) then trends = trends + 1 end
+                if type(record.suffixes) == "table" then
+                    for _, entry in pairs(record.suffixes) do
+                        if Prices.PackRecord(entry) then packed = packed + 1 end
                     end
                 end
             end
@@ -2267,16 +2308,18 @@ Prices.TREND_PERIODS = { 7, 14 }
 --- packed and read back the same (it then stays a table).
 function Prices.PackTrend(list)
     if type(list) ~= "table" or #list % 2 ~= 0 then return nil end
-    local parts, lastDay = {}, nil
+    local parts, lastDay, whole = {}, nil, true
     for index = 1, #list - 1, 2 do
         local day, value = list[index], list[index + 1]
         if type(day) ~= "number" or type(value) ~= "number" then return nil end
-        local a, b = PackNumber(lastDay and day - lastDay or day), PackNumber(value)
+        local a, wa = PackNumber(lastDay and day - lastDay or day)
+        local b, wb = PackNumber(value)
         if not (a and b) then return nil end
+        if not (wa and wb) or day <= -1e15 or day >= 1e15 then whole = false end
         parts[#parts + 1] = a .. "," .. b
         lastDay = day
     end
-    return table.concat(parts, ";")
+    return table.concat(parts, ";"), whole
 end
 
 --- A packed trend back as a new flat table of day, copper pairs.
@@ -2309,8 +2352,11 @@ end
 --- would not read back the same is left as it is.
 function Prices.PackTrendRecord(record)
     if type(record) ~= "table" or type(record.trend) ~= "table" then return false end
-    local text = Prices.PackTrend(record.trend)
-    if not text or not SameFlat(Prices.UnpackTrend(text), record.trend) then return false end
+    local text, whole = Prices.PackTrend(record.trend)
+    if not text then return false end
+    -- Whole numbers always read back the same, so only the rest is checked
+    -- (the check was most of the logout pass after a full scan).
+    if not whole and not SameFlat(Prices.UnpackTrend(text), record.trend) then return false end
     record.trend = text
     return true
 end
@@ -2354,18 +2400,37 @@ end
 function Prices:GetTrend(itemID, days, now)
     local record = itemID and self:GetTable()[itemID]
     if type(record) ~= "table" or type(record.market) ~= "number" or record.market <= 0 then return nil, 0 end
-    local list = Prices.Trend(record)
-    if type(list) ~= "table" then return nil, 0 end
-
     days = days or self:TrendDays()
     local from = math.floor((now or time()) / DAY) - days + 1
     local sum, count = 0, 0
-    for index = 1, #list - 1, 2 do
-        local day, value = list[index], list[index + 1]
-        if type(day) == "number" and type(value) == "number" and day >= from and value > 0 then
-            sum = sum + value
-            count = count + 1
+    local list = record.trend
+    if type(list) == "string" then
+        -- Read where it lies: a sort on Trend asks this for every item, and
+        -- unpacking them all made a long frame and a long logout after
+        -- (2026-12-15). The same walk as UnpackTrend, with nothing kept.
+        local lastDay
+        for a, b in list:gmatch("([^,;]*),([^;]*)") do
+            local day = tonumber(a)
+            local value = day and tonumber(b)
+            if value then
+                if lastDay then day = day + lastDay end
+                lastDay = day
+                if day >= from and value > 0 then
+                    sum = sum + value
+                    count = count + 1
+                end
+            end
         end
+    elseif type(list) == "table" then
+        for index = 1, #list - 1, 2 do
+            local day, value = list[index], list[index + 1]
+            if type(day) == "number" and type(value) == "number" and day >= from and value > 0 then
+                sum = sum + value
+                count = count + 1
+            end
+        end
+    else
+        return nil, 0
     end
 
     if count < self.TREND_MIN_DAYS then return nil, count end
@@ -2700,15 +2765,19 @@ end
 --------------------------------------------------------------------------------
 
 --- Drop items nobody has listed in weeks, so the database does not grow forever.
+--- Every realm's table and the goblin houses' too, by the same rule: what
+--- goes from another realm is what that realm's own login would drop before
+--- anything read it. A stranded bucket not folded back in is left alone.
 function Prices:Prune()
-    local prices = self:GetTable()
     local cutoff = time() - PRUNE_AFTER_SECONDS
 
     local removed = 0
-    for itemID, record in pairs(prices) do
-        if (record.seen or 0) < cutoff then
-            prices[itemID] = nil
-            removed = removed + 1
+    for _, prices in Prices.EachPriceTable(false, self:GetTable(), self:GetHomeTable()) do
+        for itemID, record in pairs(prices) do
+            if type(record) == "table" and (tonumber(record.seen) or 0) < cutoff then
+                prices[itemID] = nil
+                removed = removed + 1
+            end
         end
     end
 
@@ -2731,25 +2800,28 @@ end
 --- time; only a record whose market value itself is impossible is dropped.
 -- @return recordsDropped, fieldsCleared
 function Prices:Scrub()
-    local prices = self:GetTable()
     local dropped, cleared = 0, 0
 
-    for itemID, record in pairs(prices) do
-        if not Prices.IsCredible(record.market) then
-            prices[itemID] = nil
-            dropped = dropped + 1
-        else
-            for _, field in ipairs({ "min", "rivalMin", "ownMin" }) do
-                if not Prices.IsCredible(record[field]) then
-                    record[field] = nil
-                    cleared = cleared + 1
-                end
-            end
-            if type(record.suffixes) == "table" then
-                for suffix, entry in pairs(record.suffixes) do
-                    if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
-                        record.suffixes[suffix] = nil
+    for _, prices in Prices.EachPriceTable(true, self:GetTable(), self:GetHomeTable()) do
+        for itemID, record in pairs(prices) do
+            if type(record) ~= "table" then
+                -- Not a price record: left as it is.
+            elseif not Prices.IsCredible(record.market) then
+                prices[itemID] = nil
+                dropped = dropped + 1
+            else
+                for _, field in ipairs({ "min", "rivalMin", "ownMin" }) do
+                    if not Prices.IsCredible(record[field]) then
+                        record[field] = nil
                         cleared = cleared + 1
+                    end
+                end
+                if type(record.suffixes) == "table" then
+                    for suffix, entry in pairs(record.suffixes) do
+                        if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
+                            record.suffixes[suffix] = nil
+                            cleared = cleared + 1
+                        end
                     end
                 end
             end

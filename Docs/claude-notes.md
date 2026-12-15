@@ -6451,6 +6451,19 @@ answers first. A snapshot asked for at another house is let go, never read
 (`Scanner:SnapshotFromElsewhere`). Nothing saved is new. Tested in
 `tools/test_goblinclosed.lua`.
 
+Trimmed and packed like your own (speed and save check, 2026-12-15): goblin
+prices and other realms' tables were never pruned, scrubbed or packed, so
+they piled up as plain lists. `Prices.EachPriceTable(all, ...)` walks every
+realm in `prices` and `neutralPrices`; `Prune` (login and Remove Old
+Prices), `Scrub`, `PackAll` (logout) and Keep Price History For
+(`TidyUp`'s `Others`) use it. Prune drops on another realm only what that
+realm's own login would drop before anything read it, and leaves a stranded
+`UnknownRealm-<side>` bucket alone until `Config:FoldBlankRealm` has folded
+it. `Prices:GetTrend` reads a packed trend where it lies, so a sort on Trend
+no longer unpacks every item and the logout pass no longer packs them all
+again; whole-number lists pack without the read-back check. Nothing saved
+is new or renamed. Tested in `tools/test_savetrim.lua`.
+
 ## Percent of Auction Value on the auction house (2026-12-09)
 
 The owner approved the mockup (ts-ah-percent-of-value) and said build it.

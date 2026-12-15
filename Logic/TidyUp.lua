@@ -185,17 +185,16 @@ local function OldReadings(entry, cutoff)
     return old, kept
 end
 
--- Every price record on every realm that is not yours.
+-- Every price record on every realm that is not yours, the goblin houses'
+-- too (Prices.EachPriceTable).
 local function Others(yours)
     local list = {}
-    local db = ns.db
-    if type(db) ~= "table" or type(db.prices) ~= "table" then return list end
-    for _, realm in pairs(db.prices) do
-        if type(realm) == "table" then
-            for itemID, record in pairs(realm) do
-                if type(record) == "table" and not yours[tonumber(itemID) or itemID] then
-                    list[#list + 1] = record
-                end
+    local P = ns.Prices
+    if not (P and P.EachPriceTable) then return list end
+    for _, realm in P.EachPriceTable(true) do
+        for itemID, record in pairs(realm) do
+            if type(record) == "table" and not yours[tonumber(itemID) or itemID] then
+                list[#list + 1] = record
             end
         end
     end
