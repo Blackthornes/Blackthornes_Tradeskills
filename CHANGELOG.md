@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.75.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Other Farmed:** On the Sales tab's Profit by method, Farmed opens into Skinning, Mining and Herbalism rows. Loot, fish and everything else stay together in a new Other Farmed row.
+- **Fix.** Goblin prices and other realms' prices are trimmed and packed like your own, which keeps your save smaller.
+- **Fix.** Sorting by Trend and logging out take less time.
+- **Fix.** Windows with buttons the game guards in a fight wait for the fight to end before they move below Blackthornes UI's bar.
+
 ## 1.74.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

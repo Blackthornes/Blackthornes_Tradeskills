@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.75.0
+
+- Farmed on the Sales tab's Profit by method opens into Skinning, Mining and Herbalism. Loot, fish and the rest stay together in Other Farmed.
+
+Fixes and changes:
+- Goblin prices and other realms' prices are trimmed and packed like your own, which keeps your save smaller.
+- Sorting by Trend and logging out take less time.
+- Windows with buttons the game guards in a fight wait for the fight to end before they move below Blackthornes UI's bar.
+
 ## 1.74.2
 
 Fixes and changes:
