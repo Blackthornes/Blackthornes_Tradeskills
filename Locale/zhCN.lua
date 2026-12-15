@@ -2148,6 +2148,7 @@ L["sold at auction, cost not known"] = "在拍卖行卖出，成本未知"
 L["Not Counted"] = "不计入"
 L["Character:"] = "角色："
 L["Other Crafts"] = "其他制作"
+L["Other Farmed"] = "其他自己刷的"
 L["Sold by your characters on this realm."] = "你在这个服务器上的角色卖出的物品。"
 L["Sold, no cost known"] = "已卖出，成本未知"
 
