@@ -324,6 +324,17 @@ do
         local oldShare = old.cross:GetWidth() / old:GetWidth()
         check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
             and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
+        local fold = Region()
+        do
+            local had = G.HasArt
+            G.HasArt = function() return true end
+            G.Gem(fold, "fold")
+            G.HasArt = had
+        end
+        local ringOut = fold.ring.points[1] and fold.ring.points[1][4]
+        local innerOut = fold.glassInnerRing and fold.glassInnerRing.points[1][4]
+        check("a glass gem's ring lies outside it, two pixels wide", ringOut and innerOut
+            and ringOut < innerOut and innerOut < 0, ringOut)
         local flat = Gem(function(name) return name ~= "gem_light" end)
         local flatRed = flat.disc:GetVertexColor()
         check("without the light's art, one calm red", math.abs(flatRed - 168 / 255) < 0.01
@@ -390,9 +401,11 @@ do
         and dim.background.plateTop[1] > dim.background.plateTop[3]
         and math.abs(dim.background.plateAlpha[1] - Glass.DIM) < 0.01)
     check("and so does its edge", math.abs(dim.borderTextures[2].color[4] - 0.85 * Glass.DIM) < 0.01)
+    check("and the light line inside its top", dim.sheen.color
+        and math.abs(dim.sheen.color[4] - 0.55 * Glass.DIM) < 0.01)
     dim:SetEnabledState(true)
     check("pressable again, all at full strength", dim.label.textColor[4] ~= Glass.DIM
-        and dim.background.plateAlpha[1] > 0.9)
+        and dim.background.plateAlpha[1] > 0.9 and math.abs(dim.sheen.color[4] - 0.55) < 0.01)
     -- The game's own Disable leaves the house's paint: the glass paints again.
     local game = ns.Widgets.CreateButton(Window(), "Go", function() end)
     game.IsEnabled = function() return false end

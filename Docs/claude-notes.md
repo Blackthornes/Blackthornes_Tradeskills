@@ -6627,14 +6627,17 @@ that merge in each of the five.
   the track's height (a shade fading down inside its top), the gold a
   fifth, the diamond's art four thirds.
 - A button that can't be pressed (the house's `disabled` or the game's
-  `IsEnabled`, `Glass.Off`) fades its face, edge and gold words together
-  to `Glass.DIM` (0.42), as Blackthornes UI's: `PaintPlate` keeps the
+  `IsEnabled`, `Glass.Off`) fades its face, edge, top light line and gold
+  words together to `Glass.DIM` (0.42), as Blackthornes UI's: `PaintPlate` keeps the
   main one bronze (`glassBronze` on the face), `Glass.DimWords` takes
   over the label's `SetTextColor` (the house would grey it), and the
   game's own Disable and Enable repaint through `Glass.Repaint`.
 - The gems, with Blackthornes UI's `gem_light` and `gem_shine` art: a
   disc in the rim's color with the light in its body over it, a light
-  inside the top, and round the red one a thin dark ring two pixels out.
+  inside the top, round the red one a thin dark ring two pixels out, and
+  round a glass one its ring, two pixels wide, just outside it. Gems sit
+  `Glass.GEM_GAP` (S(16)) apart, as the mockups', and `Glass.GemRoom`
+  follows it.
   Without that art the disc is one flat color, as before.
 - No new player words. No saved keys.
 - Tested in `tools/test_glasslook.lua` (the same in all five): without

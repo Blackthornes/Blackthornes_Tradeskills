@@ -199,7 +199,8 @@ Glass.GEM = S(40)
 -- How much of the close gem's width its X is drawn: Blackthornes UI's
 -- close_x picture then spans 46% of the gem (its CLOSE_MARK).
 Glass.CLOSE_MARK = 0.66
-Glass.GEM_GAP = S(7)
+-- The space between two gems, as the mockups' (their rings lie just outside them).
+Glass.GEM_GAP = S(16)
 -- The close gem's middle, in from the right edge: the house frame's gems take
 -- the same room, so a title bar laid out beside them still fits.
 Glass.GEM_X = 12
@@ -684,6 +685,20 @@ function Glass.Gem(button, kind)
         disc:SetTexture(Glass.MEDIA .. "disc")
         ring:SetTexture(Glass.MEDIA .. "ring")
     end
+    local inner
+    if lit and not close then
+        -- A glass gem's ring lies outside it, two pixels wide, as the red
+        -- gem's dark ring does: the ring's art twice, a pixel apart.
+        inner = button:CreateTexture(nil, "ARTWORK", nil, 5)
+        inner:SetTexture(Glass.MEDIA .. "ring")
+        local px = Glass.Pixel(button)
+        ring:ClearAllPoints()
+        ring:SetPoint("TOPLEFT", button, "TOPLEFT", -2 * px, 2 * px)
+        ring:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2 * px, -2 * px)
+        inner:SetPoint("TOPLEFT", button, "TOPLEFT", -px, px)
+        inner:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", px, -px)
+        button.glassInnerRing = inner
+    end
     if lit then
         local light = button:CreateTexture(nil, "ARTWORK", nil, 4)
         light:SetAllPoints(button)
@@ -717,6 +732,7 @@ function Glass.Gem(button, kind)
             else
                 ring:SetVertexColor(Color(edgeKey))
             end
+            if inner then inner:SetVertexColor(Color(edgeKey)) end
         else
             disc:SetColorTexture(r, g, b, math.min(1, a + lift * p))
             ring:SetColorTexture(0, 0, 0, 0)
@@ -1270,6 +1286,14 @@ PaintPlate = function(texture, primary, p, pressed)
     if type(bevel) == "table" then
         local r, g, b, a = Color(C.bevelDark)
         bevel:SetColorTexture(r, g, b, a * fade)
+    end
+    -- The light line inside a button's top fades with it when it can't be
+    -- pressed. A panel's own fade already reaches this flat line.
+    local owner = rawget(texture, "glassButton")
+    local sheen = type(owner) == "table" and rawget(owner, "sheen")
+    if type(sheen) == "table" and type(sheen.SetColorTexture) == "function" then
+        local r, g, b, a = Color(rawget(texture, "glassBronze") and C.bronzeShine or C.bevelLight)
+        sheen:SetColorTexture(r, g, b, a * (off and Glass.DIM or 1))
     end
     texture:SetColorTexture(1, 1, 1, 1)
     local ok = type(texture.SetGradient) == "function"
