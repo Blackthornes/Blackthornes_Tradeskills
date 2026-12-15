@@ -601,6 +601,23 @@ do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     check("with none worn, the bag copy is held", LineFor(lines, SET).held, "In your Tank equipment set")
 end
+
+print("\ntwo sets share an item: each keeps its own copy (bug hunt 2026-12-15)")
+C_EquipmentSet.GetEquipmentSetIDs = function() return { 1, 2 } end
+worn = { [10] = SET }
+Reset()
+do
+    local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
+    check("one worn, the other set's copy in the bags is held", LineFor(lines, SET).held,
+        "In your Tank equipment set")
+end
+Reset()
+bags[0][#bags[0] + 1] = { itemID = SET, stackCount = 1 }
+do
+    local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
+    check("a third copy, beyond both sets, can go", LineFor(lines, SET).count, 1)
+end
+C_EquipmentSet.GetEquipmentSetIDs = function() return { 1 } end
 check("it never asks where set pieces are", asked, 0)
 do
     local handle = io.open("Logic/SisterKeeps.lua", "r")
