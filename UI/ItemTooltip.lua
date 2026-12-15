@@ -955,14 +955,19 @@ end
 
 --- What it cost the last time you made one, what it last went up at, and
 --- what listing it now makes over that cost (Logic/CraftedCost.lua, asked
---- 2026-10-05). Nothing for an item you have not crafted.
+--- 2026-10-05). Nothing for an item you have not crafted. They are prices,
+--- so they follow Value on Tooltips and its Off/Shift/Always (a player's
+--- report, 2026-12-15: every line off, and Costs Now still showed).
 function ItemTooltip:AddCraftedLines(lines, itemID)
     if not (ns.CraftedCost and ns.CraftedCost.Lines) then return end
 
     local ok, crafted = pcall(ns.CraftedCost.Lines, ns.CraftedCost, itemID)
     if not ok or type(crafted) ~= "table" then return end
 
-    for _, line in ipairs(crafted) do lines[#lines + 1] = line end
+    for _, line in ipairs(crafted) do
+        if type(line) == "table" then line.value = true end
+        lines[#lines + 1] = line
+    end
 end
 
 --- What you paid for it on the auction house (a player asked, 2026-11-12):
