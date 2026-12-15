@@ -2150,6 +2150,7 @@ L["sold at auction, cost not known"] = "vendu aux enchères, coût inconnu"
 L["Not Counted"] = "Non compté"
 L["Character:"] = "Personnage :"
 L["Other Crafts"] = "Autres artisanats"
+L["Other Farmed"] = "Autres farmés"
 L["Sold by your characters on this realm."] = "Vendu par tes personnages sur ce royaume."
 L["Sold, no cost known"] = "Vendu, coût inconnu"
 

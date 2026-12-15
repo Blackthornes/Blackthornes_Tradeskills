@@ -1703,6 +1703,15 @@ rename it; `t, id, nm, n, net, dep, c, b, w`), at most `MAX_OLDER_SALES`
 before the ledger. History trimmed before this fix is gone. Tested in
 `tools/test_methodprofit.lua` and `tools/test_mail.lua`.
 
+Farmed by profession (a player's ask, 2026-12-15): Farmed opens into
+Skinning, Mining and Herbalism rows the way Crafted opens into its
+professions, with "Other Farmed" (loot, fish, anything else) last.
+`MethodProfit:GatherProfession(itemID)` reads the item's own kind with
+`GetItemInfoInstant` (Trade Goods class 7: Leather 6, Metal & Stone 7,
+Herb 9), so it needs nothing new from Farmer. All loot and nothing
+gathered stays one plain list. Nothing saved changed. Tested in
+`tools/test_methodprofit.lua` and `tools/test_sales.lua`.
+
 ## What the other addons want kept (the Sell list)
 
 The owner said build it (2026-10-16): the auction house drawer's Sell list
