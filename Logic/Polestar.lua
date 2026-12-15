@@ -2,7 +2,7 @@
 -- Polestar's guide panel (the owner said build it, 2026-12-05).
 --
 -- The same file in all five Blackthornes addons (Farmer, Tradeskills,
--- Equipment, Pets, Butler): a fix to one belongs in all. FILE_VERSION 1.
+-- Equipment, Pets, Butler): a fix to one belongs in all. FILE_VERSION 2.
 --
 -- When the player picks Polestar under "Arrow:" (`arrowBy` = "polestar",
 -- never by default), each addon's arrow hands its place to one shared
@@ -37,7 +37,7 @@
 
 local ADDON, ns = ...
 
-local FILE_VERSION = 1
+local FILE_VERSION = 2
 
 local KIND, ID = "blackthornes", "1"
 local GUIDE = "lookup/" .. KIND .. "/" .. ID
@@ -64,6 +64,11 @@ local function Now()
     return ok and tonumber(now) or 0
 end
 
+local function Clock()
+    local ok, now = pcall(function() return time() end)
+    return ok and tonumber(now) or 0
+end
+
 --- Polestar's global, when it has every call used here at the version known.
 function Board.Polestar()
     local polestar = rawget(_G, "Polestar")
@@ -86,9 +91,14 @@ function Board.Steps()
     for _, source in ipairs(list) do
         local x = math.max(0, math.min(100, source.x * 100))
         local y = math.max(0, math.min(100, source.y * 100))
+        -- Polestar knows a step by its verbs and ids, a goto's by its
+        -- `location`, else its map. Two places in one zone would be one step
+        -- to it, and a place reached would leave the next one there checked
+        -- off at once (2026-12-15). So each place offered gets its own.
+        local location = source.place or ("Blackthornes " .. tostring(source.key) .. " " .. tostring(source.at))
         steps[#steps + 1] = {
             title = source.title,
-            goals = { { t = "goto", map = source.map, x = x, y = y, text = source.title } },
+            goals = { { t = "goto", map = source.map, x = x, y = y, text = source.title, location = location } },
         }
     end
     return steps
@@ -195,6 +205,9 @@ function Board.Offer(name, source)
     end
     board.count = board.count + 1
     source.at = board.count
+    -- Polestar keeps a step's check mark in its save, so the name is new
+    -- each time a place is offered, in this session and the next.
+    source.place = ("Blackthornes %s %d.%d"):format(tostring(source.key), Clock(), board.count)
     board.sources[name] = source
     board.fresh = true
     board.api.Sync()
