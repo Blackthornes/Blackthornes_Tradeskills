@@ -856,12 +856,12 @@ end
 -- perk drops the vendor reagents from class crafts such as poisons, while the
 -- saved recipe still lists them, so the bags alone said "need materials" for
 -- a craft the game made (Discord 2026-12-14). A reagent the game showed it
--- does not need is left out of the count for the rest of the session, so the
--- queue agrees after the window closes. The game's answer never lowers the
+-- does not need is left out of the count, so the queue agrees after the
+-- window closes, until it shows it is needed after all. The game's answer never lowers the
 -- count: a recipe outside the open window can read 0.
 
--- [characterKey][recipeID][itemID] = true: reagents the game crafted without,
--- and [characterKey][recipeID].game: its last count. Kept for the session
+-- [characterKey][recipeID][itemID] = the bag count when the game crafted
+-- without that reagent, and [characterKey][recipeID].game: its last count. Kept for the session
 -- only, never saved.
 Profit.notNeeded = nil
 
@@ -903,14 +903,23 @@ function Profit:GetCraftableCount(recipeID, characterKey)
         local have = ns.Inventory:GetCharacterBagCount(characterKey, reagent.itemID)
         local canMake = math.floor(have / reagent.quantity)
 
+        -- A reagent left out comes back once it shows it is needed: the
+        -- game's count fits inside it again, or crafting used some up. One
+        -- read where the game ran ahead of the bags no longer sticks.
+        local markedAt = skipped and skipped[reagent.itemID]
+        if markedAt and ((game and game > 0 and game <= canMake) or have < markedAt) then
+            skipped[reagent.itemID] = nil
+            markedAt = nil
+        end
+
         -- The game made more than this reagent allows: it isn't needed.
         if game and game > canMake then
             self.notNeeded = self.notNeeded or {}
             self.notNeeded[characterKey] = self.notNeeded[characterKey] or {}
             skipped = self.notNeeded[characterKey][recipeID] or {}
             self.notNeeded[characterKey][recipeID] = skipped
-            skipped[reagent.itemID] = true
-        elseif not (skipped and skipped[reagent.itemID]) then
+            skipped[reagent.itemID] = have
+        elseif not markedAt then
             if canMake < possible then possible = canMake end
         end
     end
