@@ -6496,7 +6496,7 @@ that merge in each of the five.
   `GoldGoalUI.MakeRound`; the owner, 2026-12-10) turn into glass gems
   (`Glass.RestyleRound`): a grey disc in a thin ring, with a small ring
   whose left half is the house gold. A no-op in an addon without one.
-- `UI/GlassLook.lua` (FILE_VERSION 8, the same in all five) loads right
+- `UI/GlassLook.lua` (FILE_VERSION 9, the same in all five) loads right
   after `UI/HouseKit.lua`. `Glass.On()` decides once
   per session, the first time it is asked after the saved data loads. The
   player's pick of the Blizzard window style wins over glass.
@@ -6606,6 +6606,23 @@ that merge in each of the five.
   no edge at rest and a gold edge under the mouse. With an older
   Blackthornes UI that has no `close_x`, its `cross` is drawn at 1.05 of
   the gem instead. Blackthornes UI's own close gem matches.
+- The new look (2026-12-15, FILE_VERSION 9, with Blackthornes UI's new
+  kit): buttons are square Bronze Plate in a thin gold edge with a bevel
+  lit from above. `PaintPlate` gives a plain face a step lighter under the
+  mouse and sinks it while held (darker at the top); the `PlateSheen` is
+  the bevel's light line (warm on the main button); the
+  `Widgets.CreateButton` wrap adds a dark line along the foot
+  (`glassBevel`, faded with the face) and `Glass.OwnEdges` takes over the
+  edges' `SetColorTexture`, so whenever the house paints them they come
+  out gold at rest, brighter under the mouse (as far as the house's
+  hover has got, `Motion:Value`), bronze's own round a bronze face and
+  faded on a button that can't be pressed. A danger button, one waiting
+  for its second click, one with an outline and one with a face of its
+  own keep the house's edges. The `Widgets.CreateSwitch` wrap
+  (`Glass.Switch`) puts out the pill and draws a groove with a diamond
+  knob (Blackthornes UI's `knob_off` and `knob_on`), gold up to the knob
+  when on; the house still moves the knob and says when it changes. With
+  an older Blackthornes UI that has no knob art the house switch stays.
 - No new player words. No saved keys.
 - Tested in `tools/test_glasslook.lua` (the same in all five): without
   Blackthornes UI nothing changes; loaded or loadable turns glass on; off,

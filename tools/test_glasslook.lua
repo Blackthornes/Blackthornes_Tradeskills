@@ -15,7 +15,9 @@
 --   6. See-Through fades the whole glass body and button faces, not only
 --      the rim. The game ignores SetAlpha on a shaded texture (one with
 --      SetGradient), so a fade must paint each piece again.
---   7. Buttons are Bronze Plate in glass, never solid gold.
+--   7. Buttons are Bronze Plate in glass, never solid gold: square, in a
+--      thin gold edge, with a bevel lit from above; switches a groove with
+--      a diamond knob (the new look, 2026-12-15).
 --   8. Windows and panels on their own keep below Blackthornes UI's bar.
 --      The insets a window reads back are the house's own, so reading
 --      them and setting them back never takes the bar twice. A bar the
@@ -231,6 +233,10 @@ do
     check("no alpha asked is whole", full == 1)
     local trim = ns.Titanforged:Dress(Window(), { title = "Window", close = function() end })
     check("the house frame", type(trim) == "table" and not rawget(trim, "glass"))
+    local houseSwitch = ns.Widgets.CreateSwitch(Window(), "Test:", function() end, false)
+    check("the house switch", rawget(houseSwitch, "glassSwitch") == nil)
+    local houseButton = ns.Widgets.CreateButton(Window(), "Go", function() end)
+    check("the house button", rawget(houseButton, "glassBevel") == nil)
     local face = Region()
     Theme.PaintPlate(face, false, 0, false)
     check("buttons wear the house plate", face.plateTop == nil or face.plateTop[1] < 0.5)
@@ -324,14 +330,67 @@ do
         and plain.plateAlpha[1] >= 0.9 and plain.plateAlpha[2] >= 0.9)
     check("lighter at the top", plain.plateTop and plain.plateTop[1] > plain.plateBottom[1])
     check("a switch that is on is bronze", on.plateTop and on.plateTop[1] > on.plateTop[3]
-        and on.plateTop[1] < 0.45 and on.plateAlpha[1] >= 0.9)
+        and on.plateTop[1] < 0.6 and on.plateAlpha[1] >= 0.9)
     check("held, a step darker", held.plateTop and held.plateTop[1] < on.plateTop[1])
     local main = ns.Widgets.CreateButton(Window(), "Go", function() end, { primary = true })
     local face = main and main.background
     check("the main button is bronze, never solid gold", face and not rawget(face, "glassMain")
-        and face.plateTop and face.plateTop[1] < 0.45 and face.plateTop[1] > face.plateTop[3])
+        and face.plateTop and face.plateTop[1] < 0.6 and face.plateTop[1] > face.plateTop[3])
     local _, _, _, shadow = Theme.Unpack("plateShadow")
     check("the words keep their black shadow", shadow == 1)
+
+    -- Square Bronze Plate with a bevel lit from above, in a thin gold edge,
+    -- and switches as a groove with a diamond knob (the new look,
+    -- 2026-12-15).
+    local Glass = ns.GlassLook
+    local lit, down = Region(), Region()
+    Theme.PaintPlate(lit, false, 1, false)
+    Theme.PaintPlate(down, false, 0, true)
+    check("under the mouse a plain face lightens a step", lit.plateTop[1] > plain.plateTop[1])
+    check("held, a plain face sinks: darker at the top", down.plateTop[1] < down.plateBottom[1])
+    local button = ns.Widgets.CreateButton(Window(), "Go", function() end)
+    local edge = button.borderTextures and button.borderTextures[2] and button.borderTextures[2].color
+    check("a button's edge is thin gold", edge and math.abs(edge[1] - 230 / 255) < 0.01
+        and math.abs(edge[4] - 0.38) < 0.01)
+    local topEdge = button.borderTextures[1].color
+    check("all round, the top too", topEdge and math.abs(topEdge[4] - 0.38) < 0.01)
+    local bevel = rawget(button, "glassBevel")
+    check("a dark line along its foot", bevel and bevel.color and bevel.color[1] == 0 and bevel.color[4] > 0.5)
+    check("and a light one inside its top", button.sheen and button.sheen.color and button.sheen.color[1] == 1
+        and button.sheen.shown)
+    local value = ns.Motion.Value
+    ns.Motion.Value = function() return 1 end
+    local hot = Glass.EdgeColor(button)
+    ns.Motion.Value = value
+    check("under the mouse the edge brightens", hot[4] > 0.7)
+    button.disabled = true
+    local off = Glass.EdgeColor(button)
+    button.disabled = nil
+    check("faded on a button that can't be pressed", off[4] < 0.2)
+    local mainEdge = main.borderTextures[3].color
+    check("the main button wears bronze's own edge", mainEdge and mainEdge[4] > 0.8)
+    local danger = ns.Widgets.CreateButton(Window(), "Ignore", function() end, { danger = true })
+    local red = danger.borderTextures[2].color
+    check("a danger button keeps its red edge", red and red[1] > red[2] + 0.2)
+    local switch = ns.Widgets.CreateSwitch(Window(), "Test:", function() end, false)
+    check("a switch is a groove with a diamond knob", rawget(switch, "glassSwitch") == true
+        and type(switch.knob.texture) == "string" and switch.knob.texture:find("knob_off") ~= nil)
+    local pill = 0
+    for _, region in ipairs(switch.box.regions) do
+        if region ~= switch.knob and region ~= switch.glassGroove and region ~= switch.glassFill
+            and region.shown and region.alpha ~= 0 and region.texture then
+            pill = pill + 1
+        end
+    end
+    check("its round pill is out", pill == 0)
+    check("no gold in the groove while off", not switch.glassFill.shown)
+    switch:SetChecked(true)
+    check("on, the knob turns gold", switch.knob.texture:find("knob_on") ~= nil)
+    check("and the groove lights up to it", switch.glassFill.shown == true)
+    local point, _, _, x = switch.knob:GetPoint(1)
+    check("the knob sits where the round one was, centred", point == "CENTER"
+        and x == 3 + (ns.Widgets.SWITCH_WIDTH - 12 - 6) + 6)
+    check("its colors are the art's", switch.knob.vertex and switch.knob.vertex[1] == 1)
 end
 
 print("")
