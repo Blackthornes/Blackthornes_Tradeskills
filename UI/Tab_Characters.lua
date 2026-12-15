@@ -315,7 +315,7 @@ local function BuildCard(row)
         if not key then return end
 
         if button.armed and button.armed == key then
-            ns.Recipes:ForgetCharacter(key)
+            if ns.Recipes:ForgetCharacter(key) then ns.Recipes:TellButlerForgot(key) end
             Disarm(button)
             state.open = nil
             UI:RefreshActiveTab()
