@@ -35,6 +35,20 @@ local function check(label, ok)
     end
 end
 
+-- Polestar's own key for a step: its goals' verbs and ids, the first of
+-- quest, npc, item, spell, object, faction, achievement, level, location
+-- or map. Two steps with one key are one step to it: a place reached keeps
+-- its check mark on the next place with the same key (found 2026-12-15:
+-- Take Me There to a place in the zone already reached showed done at once).
+local function Key(step)
+    local ids = {}
+    for i, goal in ipairs(step.goals) do
+        ids[i] = goal.t .. ":" .. tostring(goal.quest or goal.npc or goal.item or goal.spell or goal.object
+            or goal.faction or goal.achievement or goal.level or goal.location or goal.map or "")
+    end
+    return table.concat(ids, ",")
+end
+
 local function State(x, y)
     return {
         mode = "point", name = "Copper Ore", goal = { item = "Copper Ore" },
@@ -109,11 +123,14 @@ local goal = steps and steps[1] and steps[1].goals[1]
 check("one goto step at the place, in Polestar's 0 to 100",
     #steps == 1 and goal.t == "goto" and goal.map == 37 and math.abs(goal.x - 55) < 0.01 and goal.y == 50)
 check("the step is named", type(steps[1].title) == "string" and steps[1].title ~= "")
+local firstKey = Key(steps[1])
 
 -- The same place again changes nothing; a moved place swaps the steps only.
 check("same place: still shown", Link:Take(State(0.55, 0.5)) == true and opened == 1 and replaced == 0)
 check("moved place: still shown", Link:Take(State(0.6, 0.5)) == true)
 check("its steps swapped, no new tab", opened == 1 and replaced == 1 and math.abs(steps[1].goals[1].x - 60) < 0.01)
+local movedKey = Key(steps[1])
+check("a new place in the same zone is a new step to Polestar", movedKey ~= firstKey)
 
 -- A trip state, a dungeon or no place: Polestar takes nothing.
 local trip = State(0.6, 0.5)
@@ -125,6 +142,8 @@ check("no map, no hand-over", not Link.Wants({ zone = "Elwynn Forest" }))
 -- Two addons share the one tab, the newest first.
 board.api.Offer("Blackthornes_Other", { key = "other", title = "Other", map = 52, x = 0.3, y = 0.4 })
 check("two places, one tab", opened == 1 and #steps == 2 and steps[1].title == "Other")
+check("our place keeps its key while it stays", Key(steps[2]) == movedKey)
+check("the two places are two steps to Polestar", Key(steps[1]) ~= Key(steps[2]))
 
 -- Our arrow put away (the X, arrival, a newer arrow): its step goes out.
 Link:Clear()
@@ -134,6 +153,13 @@ check("the last step out closes the tab", tabs[GUIDE] == nil)
 
 -- A new place opens the tab again.
 check("a new place opens it again", Link:Take(State(0.7, 0.5)) == true and opened == 2)
+local spot = { key = "spot", title = "Spot", map = 52, x = 0.3, y = 0.4 }
+board.api.Offer("Blackthornes_Other", spot)
+local spotKey = Key(steps[1])
+board.api.Offer("Blackthornes_Other", nil)
+board.api.Offer("Blackthornes_Other", { key = "spot", title = "Spot", map = 52, x = 0.3, y = 0.4 })
+check("the same place offered again later is a new step", Key(steps[1]) ~= spotKey)
+board.api.Offer("Blackthornes_Other", nil)
 
 -- The player closes our tab in Polestar: the arrow is put away.
 tabs[GUIDE] = nil

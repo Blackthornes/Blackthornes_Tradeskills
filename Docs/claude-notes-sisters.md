@@ -266,7 +266,11 @@ Butler keeps each answer until told something moved, so Tradeskills calls
 `_G.BlackthornesButler.Verdicts:Changed()` (in a pcall) when the craft
 queue changes (`Queue:Notify` through `Queue:TellButlerSoon`, once per
 burst, since 2026-12-06; tested in `tools/test_queuetellsbutler.lua`),
-when the alts' roads move and when a craft is ignored.
+when the alts' roads move and when a craft is ignored. Forget Character on
+the Characters tab calls `_G.BlackthornesButler.Jobs:ForgetCharacter(key)`
+(in a pcall, `Recipes:TellButlerForgot`, once ours is forgotten, since
+2026-12-15), so Butler lets go of what it keeps under that GUID; tested in
+`tools/test_forgetbutler.lua`.
 
 A link (2026-10-15; `Butler.TAKES_LINK` says it can) prices a random suffix ("of the Monkey") as that
 suffix sells: `auction` and `auctionNow` read `Prices:GetLinkValue`, which

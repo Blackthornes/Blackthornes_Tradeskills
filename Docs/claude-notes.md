@@ -6347,6 +6347,15 @@ in all.
   name, `putAway`, `open`); the highest FILE_VERSION's functions run it.
 - Read against Polestar 0.4.3.1. Tested with a fake Polestar in
   `tools/test_polestar.lua` (the same file in all five).
+- Each place gets its own step key (FILE_VERSION 2, 2026-12-15). Polestar
+  knows a step by its goals' verbs and ids: a goto's `location`, else its
+  map. With the map alone, every place in one zone was the same step, so a
+  place reached left the next one there checked off at once (Take Me There
+  showed Polestar's check mark and 100%). `Board.Offer` names each new
+  place (`source.place`: key, `time()`, count) and `Board.Steps` passes it
+  as the goal's `location`. Read against Polestar 0.5.0.2
+  (`Own.stepParts`, `Engine.ReplaceSteps` in Core/Engine.lua). Farmer's own
+  Goals, Grind and Route tabs still key their gotos by map.
 
 No doubled minimap line (the owner, 2026-12-08): while `arrowBy` is "polestar", `UI/TravelTrail.lua` (shared) lays no trail dots (`TravelTrail.PolestarGuides`), since Polestar draws its own minimap line. Another pick brings them back. Tested in `tools/test_travelcorpse.lua`.
 
