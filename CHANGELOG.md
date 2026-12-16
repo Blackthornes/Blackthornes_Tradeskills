@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.76.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Blackthornes UI look:** With Blackthornes UI, buttons, switches and gems take its new look.
+- **Fix.** With Polestar picked under Arrow:, Take Me There no longer opens a place already checked off.
+- **Fix.** Made For, Last Posted, Costs Now and Profit Now on tooltips follow Value on Tooltips.
+- **Fix.** Forget Character also clears what Butler keeps for that character.
+- **Fix.** A material the game's count once ran ahead of comes back into your craft counts.
+- **Fix.** Set Default turns Keep on Hand back on and Keep Kept Items Out of Crafts back off.
+- **Fix.** Writs show one zone heading per map, in your game's language.
+- **Fix.** When two equipment sets share an item, the Sell list keeps a copy for each set.
+
 ## 1.75.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

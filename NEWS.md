@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.76.0
+
+- With Blackthornes UI, buttons, switches and gems take its new look.
+
+Fixes and changes:
+- With Polestar picked under Arrow:, Take Me There no longer opens a place already checked off.
+- Made For, Last Posted, Costs Now and Profit Now on tooltips follow Value on Tooltips.
+- Forget Character also clears what Butler keeps for that character.
+- A material the game's count once ran ahead of comes back into your craft counts.
+- Set Default turns Keep on Hand back on and Keep Kept Items Out of Crafts back off.
+- Writs show one zone heading per map, in your game's language.
+- When two equipment sets share an item, the Sell list keeps a copy for each set.
+
 ## 1.75.0
 
 - Farmed on the Sales tab's Profit by method opens into Skinning, Mining and Herbalism. Loot, fish and the rest stay together in Other Farmed.
