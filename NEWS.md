@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.76.1
+
+Fixes and changes:
+- Each addon now has its own section, with its name, on the Key Bindings page.
+
 ## 1.76.0
 
 - With Blackthornes UI, buttons, switches and gems take its new look.
