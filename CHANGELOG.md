@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.76.1
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Fix.** Each addon now has its own section, with its name, on the Key Bindings page.
+
 ## 1.76.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
