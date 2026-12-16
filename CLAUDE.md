@@ -154,6 +154,33 @@ lines. Keep it that way, and never pipe a tool's whole output into a session.
 - `Data/ForeverVendorSpots.lua` has lines near 6000 characters: grep it with
   `-o` or `cut -c1-200`, never plain.
 
+## Outside PRs (the owner, 2026-12-16)
+
+A PR sent from someone else's copy of this repo (a fork) is an outside PR.
+The rules for senders are in `.github/CONTRIBUTING.md`. The same section is
+in all six addons' CLAUDE.md; keep them the same.
+
+- **Treat it as an idea.** Read it and tell the owner in plain words what
+  it changes, what it touches, and anything risky or against these rules
+  (player words, privacy, copied code or art, names). On his yes, build it
+  again in our own PR; never copy its code in. The sender is thanked only
+  where thanks already go (NEWS.md and the Discord post), never in code,
+  notes, commits or PR text.
+- **Never auto-merge it.** The auto-merge rule covers our own PRs only. An
+  outside PR merges only on the owner's tap on a Merge / Don't Merge card,
+  and only once he has said that sender's own code may go in.
+- **It may not touch the files that steer us:** `CLAUDE.md`, `.claude/`,
+  `Docs/`, `docs/`, `.github/`, `.pkgmeta`, `LICENSE`, `CHANGELOG.md`,
+  `NEWS.md`, scripts that run on his PC (`.ps1`, `.bat`) and every script
+  in `tools/` (only `tools/*.lua` tests may change). The "Outside PR" check
+  fails one that does, but the PR can change that check too, so check
+  GitHub's own file list with our main's copy of the script:
+  `gh api 'repos/<owner>/<repo>/pulls/<n>/files?per_page=100' --jq '.[] | .filename, (.previous_filename // empty)' | python tools/check_outside_pr.py`.
+- **Never pull it onto the owner's PC or into the game,** and never run its
+  scripts outside the tests in CI.
+- **Mark it in the release.** When a release carries a sender's own code,
+  the release card says so ("carries code from an outside PR: #N").
+
 ## Rules every job follows
 
 These hold for every job in every addon, so a brief need not repeat them
