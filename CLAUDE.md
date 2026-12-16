@@ -171,8 +171,10 @@ in all six addons' CLAUDE.md; keep them the same.
   running it on his PC.
 - **Treat it as an idea.** On his yes, build it again in our own PR, which
   gets the same look before it merges; never copy its code in. The sender is thanked only
-  where thanks already go (NEWS.md and the Discord post), never in code,
-  notes, commits or PR text.
+  where thanks already go: NEWS.md and the #general thanks after the
+  release ("<fix>, sent in by <name>", with an @ on the Discord name they
+  gave, else their GitHub name with no @), shown to the owner first. Never
+  in code, notes, commits or PR text.
 - **Never auto-merge it.** The auto-merge rule covers our own PRs only. An
   outside PR merges only on the owner's tap on a Merge / Don't Merge card,
   and only once he has said that sender's own code may go in.

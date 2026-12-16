@@ -10,6 +10,7 @@ Tell us on Discord: https://discord.gg/f2geDecrw2. Bugs and ideas both go there,
 
 - We read every pull request. We take it as an idea, not as code to paste in.
 - If we like it, we build it ourselves and thank you in the release notes. Then we close your pull request.
+- If you'd like a thank you on our Discord too, put your Discord name in the pull request.
 - When you send one, you let us use it however we like. See `LICENSE`.
 - Keep it small: one fix or one idea.
 - Say what it fixes or adds, and how to see it in the game.
