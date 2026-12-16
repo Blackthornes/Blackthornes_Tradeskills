@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.76.2
+
+Fixes and changes:
+- Enchanting materials show by their name in your game's language.
+- Some Chinese words on the Sell list, the trainer line and the disenchant chat line are fixed.
+
 ## 1.76.1
 
 Fixes and changes:
