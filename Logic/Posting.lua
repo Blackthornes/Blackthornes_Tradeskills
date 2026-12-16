@@ -2317,8 +2317,7 @@ function Posting:GetPriceFloor(itemID, byHand)
 end
 
 --- Is this price held back only by the fifth-of-market guard? Then the
---- player is asked rather than refused (the owner, 2026-10-31: "if I click
---- list, it should ask if I want to post anyways, then allow me to do it").
+--- player is asked rather than refused (the owner, 2026-10-31).
 --- The usual price is a running average, so it can sit well above today's
 --- after prices fall. The vendor floor still refuses. With "Bypass
 --- Disallowed Postings" ticked nothing asks: it lists as it would.
@@ -2815,8 +2814,7 @@ end
 --- 2026-11-14) every price counts as checked, also for an item the scan did
 --- not see (nobody is selling it) and for a copy with a random suffix, so
 --- a click or wheel turn lists with no second search first (the owner,
---- 2026-11-12: "I do not want double scans before posting if I've had a
---- scan in the last 5 minutes"). Before, only the items the scan priced
+--- 2026-11-12). Before, only the items the scan priced
 --- were marked, so one nobody else sold cost a search of the list, a
 --- search of its own and a "Click again". Kept through closing the auction
 --- house: coming back inside fifteen minutes is still inside them.
@@ -2903,8 +2901,7 @@ end
 --- price the check found, or the player skipped it in the box. Without this
 --- the same stack stayed next on the list, so every List Next click and
 --- wheel turn refused or asked about it again and nothing after it was ever
---- listed (the owner's report, 2026-11-08: the wheel "still breaks and
---- stops working"). Closing the auction house or setting the item's price
+--- listed (the owner's report, 2026-11-08). Closing the auction house or setting the item's price
 --- by hand gives it another go.
 function Posting:PassOver(itemID)
     if not itemID then return end

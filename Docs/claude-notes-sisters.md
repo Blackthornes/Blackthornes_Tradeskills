@@ -70,8 +70,7 @@ _G.BlackthornesFarmer.Goals:Remove(name)          -- the queue no longer needs i
 ```
 
 `name` is the item's plain name and `amount` the row's NEED. A goal made
-with Set goal follows the queue (the owner, 2026-10-11, "work for the user
-almost like magic"): `FarmerGoals:Remember` keeps it in
+with Set goal follows the queue (the owner, 2026-10-11): `FarmerGoals:Remember` keeps it in
 `farmerGoalsFromQueue[characterKey][itemID] = { name, target }` (never
 rename it), and a second after a burst of `Queue:Notify` calls
 `FarmerGoals:Follow` sets it to the shopping list's new `needed`, or
@@ -309,8 +308,7 @@ answers the suffix's own price when one is recent, else the item's.
   no upgrade for the character playing; the owner asked 2026-10-11 for
   Butler to follow that setting, for "disenchantable, non-crafted items").
   With the box empty it is the one picked for the player
-  (`QueueMail:GuessDisenchanter`, 2026-10-11, "do the work for the
-  player"): the alt on this account, same realm and side (`Queue:CanMail`,
+  (`QueueMail:GuessDisenchanter`, 2026-10-11): the alt on this account, same realm and side (`Queue:CanMail`,
   not `linkedFrom`), with the most Enchanting, if more than the character
   playing; "Pick one for me" on the Mail page (`disenchanterGuess`, on
   unless unticked, never rename it) turns that off, and then it is nil.
@@ -501,9 +499,7 @@ on, 2026-10-11). `Craft`
 runs the playing character's queued craft of that recipe from Butler's
 click: `Crafting:Start` when the profession window shows it, else
 `Queue:ShowQueue()` so the Open button opens the profession. Mail
-waiting for a character (the owner, 2026-10-13: "if a character needs to
-visit the mail for something sent to it, butler should move that up the
-priority list") is a `pickup` step put first on its line (`items`,
+waiting for a character (the owner, 2026-10-13) is a `pickup` step put first on its line (`items`,
 `forCraft`): materials its crafts count on (`Queue:HeldBy`) that are not in
 its bags or bank, so sit in its mailbox or are on their way, and anything
 else mailed to it and not yet seen arrive (`QueueMail:InFlightItems`).

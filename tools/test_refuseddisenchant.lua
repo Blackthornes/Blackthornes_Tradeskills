@@ -1,5 +1,4 @@
--- Items the game will not disenchant (the owner, 2026-12-02: "Dreambough
--- Wands cannot be Disenchanted"). Forever added the Dreambough Wand as an
+-- Items the game will not disenchant (the owner, 2026-12-02). Forever added the Dreambough Wand as an
 -- Enchanting craft; it looks like any green wand, so it was taken for
 -- disenchantable. What must hold:
 --   1. Gear an Enchanting recipe makes, the Dreambough Wand among them,

@@ -1,8 +1,7 @@
 -- Blackthornes Tradeskills -- Logic/CheckAhead.lua
 -- Prices on the Sell list, checked before the player clicks.
 --
--- Asked 2026-11-29 (the owner, after a player's report): "Make it easier to
--- post items, needs to be much more responsive as well". A listing took two
+-- Asked 2026-11-29 (the owner, after a player's report): posting should be easier and answer faster. A listing took two
 -- clicks: the first searched for the item's price, the second listed it.
 -- Now, while the Sell list shows at the auction house, the prices of its
 -- rows are checked in the background, so the first click on a row lists it.

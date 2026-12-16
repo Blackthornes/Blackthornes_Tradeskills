@@ -81,8 +81,7 @@ AccountLink.MAX_LIST_ITEMS = 1000
 -- Share Prices (the owner, 2026-11-07): this account's own auction scan
 -- prices (market value, cheapest listing and when each was seen) for its
 -- realm and side, so the other account's prices stay as fresh as the
--- newest scan on either. No tick box of its own (the owner, 2026-11-07:
--- "If they are sharing accounts thats enough already"): it runs whenever
+-- newest scan on either. No tick box of its own (the owner, 2026-11-07): it runs whenever
 -- the two accounts name each other. Only prices this account scanned
 -- itself go out, never ones taken from a partner, the guild or the realm,
 -- so nothing is passed on. The receiver keeps them apart in

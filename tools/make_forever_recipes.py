@@ -1,7 +1,7 @@
 """Writes Data/ForeverRecipes.lua: the recipes WoW: Forever added, which the
 Classic book in Data/RecipeBook.lua does not have, so they show among the
 recipes to learn before anyone has opened a profession window (the owner,
-2026-10-17: "always add new recipe finds to tradeskills").
+2026-10-17).
 
 Run from the repository root:
 

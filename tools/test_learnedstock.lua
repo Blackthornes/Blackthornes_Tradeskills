@@ -1,6 +1,6 @@
 -- Keep in stock learned from your sales, and restocking what sells.
 --
--- The owner, 2026-10-11: the addons should work "almost like magic". With no
+-- The owner, 2026-10-11: the addons should do the work for the player. With no
 -- Keep in stock number set, Queue All keeps about two days of what sold for
 -- you this week, and a sale queues another while there is room. A typed
 -- number always wins. Drives the real Auctions:GetRoom, Queue.lua and the

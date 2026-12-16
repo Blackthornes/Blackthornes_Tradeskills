@@ -5,8 +5,7 @@
 -- Trait Config"), the same C_Traits system class talents use. Points are
 -- spent by the player in the game's own window; this file only reads what
 -- is spent. It never buys a rank, never commits a config and never
--- suggests a build (the owner, 2026-10-22: "we just read what they have
--- set").
+-- suggests a build (the owner, 2026-10-22).
 --
 -- Used for four perks, each only for the ranks the player has spent
 -- (none spent means no change anywhere):

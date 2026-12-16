@@ -1,5 +1,4 @@
--- Goblin auction house prices kept apart (the owner, 2026-12-08: "just keep
--- the data separate", no new tooltip line).
+-- Goblin auction house prices kept apart (the owner, 2026-12-08, no new tooltip line).
 --
 -- What must hold:
 --   1. A scan at a goblin (neutral) auction house never changes your side's
