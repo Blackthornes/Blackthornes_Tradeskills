@@ -1,0 +1,39 @@
+name: Outside PR
+
+# A PR sent from someone else's copy of this repo (a fork) may not change
+# the files that steer us: CLAUDE.md, .claude, Docs, docs, .github, the
+# release files and the scripts in tools (tools/check_outside_pr.py). Our
+# own PRs skip this. The check runs our main's copy of the script, but the
+# PR could change this file too, so whoever reviews it runs the script
+# against GitHub's own file list as well ("Outside PRs" in CLAUDE.md).
+#
+# Plain pull_request, never pull_request_target: a fork's run gets no
+# secrets and a read-only token.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  steering:
+    name: Outside PRs leave our steering files alone
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: No steering files changed
+        # HEAD is GitHub's trial merge of the PR; its first parent is main.
+        run: |
+          git show "HEAD^1:tools/check_outside_pr.py" > "$RUNNER_TEMP/check_outside_pr.py"
+          git diff --name-only --no-renames HEAD^1 HEAD | python "$RUNNER_TEMP/check_outside_pr.py"
