@@ -160,9 +160,9 @@ A PR sent from someone else's copy of this repo (a fork) is an outside PR.
 The rules for senders are in `.github/CONTRIBUTING.md`. The same section is
 in all six addons' CLAUDE.md; keep them the same.
 
-- **Nothing from outside reaches main until we have both looked at it**
-  (the owner, 2026-12-16). Every outside PR, from any sender, new or known,
-  gets a deep dive: read every line it changes and everything that code
+- **Nothing from outside reaches main without a full review and the
+  owner's yes.** Every outside PR, from any sender, new or known, gets a
+  deep dive: read every line it changes and everything that code
   calls or touches. Then show the owner all of it in plain words: every
   file and change, what a player would notice, and anything risky or
   against these rules (player words, privacy, saved data, copied code or
@@ -195,7 +195,10 @@ These hold for every job in every addon, so a brief need not repeat them
 
 - **These repos are public.** Code, notes, commits and PR titles, bodies
   and comments never name the owner, a player or a data site. Write "the
-  owner". A PR has no "Requested by" line. The only other addons named are
+  owner". A PR has no "Requested by" line.
+  The owner's chat stays private: never copy or retell his words in code,
+  notes, commits, PRs or issues. Write only what the work needs to stay
+  right and follow the rules. The only other addons named are
   TomTom, TradeSkillMaster and Auctionator.
 - **A bug fix ships with a test that fails without the fix,** and the test
   stays as a guard (the owner, 2026-11-27).
