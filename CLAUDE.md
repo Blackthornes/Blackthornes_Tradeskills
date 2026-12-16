@@ -160,10 +160,17 @@ A PR sent from someone else's copy of this repo (a fork) is an outside PR.
 The rules for senders are in `.github/CONTRIBUTING.md`. The same section is
 in all six addons' CLAUDE.md; keep them the same.
 
-- **Treat it as an idea.** Read it and tell the owner in plain words what
-  it changes, what it touches, and anything risky or against these rules
-  (player words, privacy, copied code or art, names). On his yes, build it
-  again in our own PR; never copy its code in. The sender is thanked only
+- **Nothing from outside reaches main until we have both looked at it**
+  (the owner, 2026-12-16). Every outside PR, from any sender, new or known,
+  gets a deep dive: read every line it changes and everything that code
+  calls or touches. Then show the owner all of it in plain words: every
+  file and change, what a player would notice, and anything risky or
+  against these rules (player words, privacy, saved data, copied code or
+  art, names, chat or addon messages it sends). Anything a player would see
+  gets before and after pictures from the fake game or a mockup, never by
+  running it on his PC.
+- **Treat it as an idea.** On his yes, build it again in our own PR, which
+  gets the same look before it merges; never copy its code in. The sender is thanked only
   where thanks already go (NEWS.md and the Discord post), never in code,
   notes, commits or PR text.
 - **Never auto-merge it.** The auto-merge rule covers our own PRs only. An
