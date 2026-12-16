@@ -904,9 +904,11 @@ function Disenchant:IsMaterial(itemID)
     return MATERIAL_NAME[itemID] ~= nil
 end
 
---- A material's name, whether or not the client has it cached.
+--- A material's name as the game gives it in the player's language, or the
+--- English name while the client hasn't loaded it. nil for other items.
 function Disenchant:MaterialName(itemID)
-    return MATERIAL_NAME[itemID]
+    if not MATERIAL_NAME[itemID] then return nil end
+    return self:ItemName(itemID)
 end
 
 --- An item's plain name from the saved facts alone, never asking the client:

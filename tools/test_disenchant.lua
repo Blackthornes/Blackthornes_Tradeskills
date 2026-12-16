@@ -297,6 +297,14 @@ check("every enchanting material is listed", #materials == #Disenchant.MATERIALS
 check("with its price and what you carry", materials[1].itemID == STRANGE_DUST
     and materials[1].price == 160 and materials[1].have == 7)
 
+-- A Chinese client names the dust in Chinese: the material keeps the game's
+-- own name, not the English one it was listed under (an outside report,
+-- 2026-11-09). An item that isn't a material still has no material name.
+items[STRANGE_DUST] = { 1, 1, "", 1, 0, 0, "\229\165\135\229\188\130\228\185\139\229\176\152" }
+check("a material is named the way the game names it",
+    Disenchant:MaterialName(STRANGE_DUST) == "\229\165\135\229\188\130\228\185\139\229\176\152")
+check("an item that isn't a material has no material name", Disenchant:MaterialName(1001) == nil)
+
 C_Item, GetTime, CreateFrame = saved.C_Item, saved.GetTime, saved.CreateFrame
 
 print(("\n%d check(s) passed\n"):format(checks))
