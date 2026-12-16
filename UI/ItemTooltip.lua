@@ -1358,8 +1358,7 @@ end
 --- The cheapest listing the last scan saw, beside the smoothed value
 --- (2026-09-26: "items should show the lowest seller value in addition to
 --- auction value"). Marked when the cheapest one is your own. A lone
---- listing far below the rest is shown too (the owner, 2026-11-25:
---- "lowest posting should just be the lowest posting"), though the value,
+--- listing far below the rest is shown too (the owner, 2026-11-25), though the value,
 --- the undercut and the Enchanting pane still leave it out. A lone one
 --- bought since is gone from ignoredLow, so it is not shown again from min.
 function ItemTooltip:LowestLine(itemID)

@@ -122,7 +122,7 @@ Theme.BASE_SIZES = {
     title = 16,
 }
 
--- Text size (asked 2026-10-07: "I'm getting old"): Large and Larger add a
+-- Text size (asked 2026-10-07): Large and Larger add a
 -- point or two to every size this addon draws, inside a window of the same
 -- size. Window size scales the whole window instead; the two stack.
 Theme.TEXT_STEPS = { normal = 0, large = 1, larger = 2 }

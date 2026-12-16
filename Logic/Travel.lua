@@ -1,6 +1,5 @@
 -- Blackthornes -- Logic/Travel.lua
--- Trips for the arrows (the owner, 2026-10-21: "guide players outside of
--- current zones and across continents"). A place in another zone or on the
+-- Trips for the arrows (the owner, 2026-10-21). A place in another zone or on the
 -- other continent gets a way there, step by step, and the arrow points at
 -- the next stop instead of straight over mountains and sea.
 --

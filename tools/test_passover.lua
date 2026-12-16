@@ -1,8 +1,7 @@
 -- A stack whose listing is refused, or skipped in the box, is passed over
 -- for the rest of the visit, so List Next and the mouse wheel move on.
 --
--- The owner's report (2026-11-08): wheel up "still breaks and stops
--- working". The stack on top of the Sell list was refused at the price the
+-- The owner's report (2026-11-08): wheel up still broke. The stack on top of the Sell list was refused at the price the
 -- check found (or asked about, far under its usual price), and it stayed on
 -- top: every click and every wheel turn hit it again and nothing after it
 -- was ever listed.

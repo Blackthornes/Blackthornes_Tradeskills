@@ -2,9 +2,7 @@
 -- owner said build it, 2026-10-28, from a mockup; on unless unticked; moved
 -- into the header 2026-10-29, from a mockup whose words he approved).
 --
--- Since 2026-11-10 (the owner: "show the potential sale value of all items
--- that are in the current list that can be posted. It does not change as you
--- post items") it shows, from the moment the drawer opens, what everything on
+-- Since 2026-11-10 (the owner) it shows, from the moment the drawer opens, what everything on
 -- the Sell list should bring in: each line's own total as its row shows it
 -- (`postTotal`, "12 @ 12s16c = 1g45s92c"), leaving out lines held for the
 -- other addons and lines with a note, so it follows the list's filters

@@ -1806,9 +1806,7 @@ local function Jobs()
         end
     end
 
-    -- Mail waiting for a character (the owner, 2026-10-13: "if a character
-    -- needs to visit the mail for something sent to it, butler should move
-    -- that up the priority list"): materials its crafts count on that sit
+    -- Mail waiting for a character (the owner, 2026-10-13): materials its crafts count on that sit
     -- in its mailbox or are still on their way, and anything else mailed
     -- to it and not yet seen arrive. One "pickup" step, first on its line.
     local waiting = {}

@@ -1,5 +1,4 @@
--- Item names show in their rarity colour (the owner asked: "Item names
--- should show their rarity color always").
+-- Item names show in their rarity colour (the owner asked).
 --
 --   1. The chat line after a craft ("made 1 of [Bolt of Silk Cloth]...")
 --      names the craft by the item's own link, else its name coloured, and

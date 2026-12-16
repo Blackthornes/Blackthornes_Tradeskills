@@ -16,7 +16,7 @@
 --
 -- Profit follows the Profit: choice (Logic/Profit.lua's analysis.profit, the
 -- sale price picked by profitBy), changed only by what the parts cost. Time
--- is casting only (the owner, 2026-11-12: "cast time only"): the final cast,
+-- is casting only (the owner, 2026-11-12): the final cast,
 -- each part's casts, and a disenchant cast an item when sold that way.
 -- Clicking, buying and selling are not counted. Nothing is saved.
 --

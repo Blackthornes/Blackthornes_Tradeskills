@@ -1,4 +1,4 @@
--- Text size, outside WoW (a player's request, 2026-10-07: "I'm getting old").
+-- Text size, outside WoW (a player's request, 2026-10-07).
 --
 -- What must hold:
 --   1. Before the saved settings are in, every size is the normal one.

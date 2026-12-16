@@ -32,8 +32,7 @@
 -- list groups by them (Group By: Zone), and a zone can be skipped
 -- (merchantsFavor.writSkipZones[zone] = true).
 --
--- Sealed writs (the owner, 2026-10-19: "we need our addons to learn how
--- these work"): mobs drop a Sealed Journeyman's or Expert's Writ, and
+-- Sealed writs (the owner, 2026-10-19): mobs drop a Sealed Journeyman's or Expert's Writ, and
 -- tearing it open gives one Craftsman's Writ. When a sealed writ leaves the
 -- bags and a Craftsman's Writ comes in within a few seconds, that opening
 -- is counted, account wide, in merchantsFavor.sealedWrits[sealedID] =

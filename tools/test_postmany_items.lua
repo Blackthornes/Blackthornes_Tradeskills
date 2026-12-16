@@ -1,6 +1,6 @@
 -- Different items listed back to back, each confirmed on its own.
 --
--- Asked 2026-10-13: "Do we still need the 5 second wait between listings?"
+-- Asked 2026-10-13: whether the 5 second wait between listings was still needed
 -- Each listing used to be read back from the auction house before any other
 -- item could go up, about five seconds a listing. The auction house itself
 -- only asks for about a second between requests, so now a different item

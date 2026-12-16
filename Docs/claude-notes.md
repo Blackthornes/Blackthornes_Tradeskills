@@ -22,8 +22,7 @@ is gone, its locale key kept), and an auction house row drawn with
 (`ItemTooltip.KeySuffix`), since that link names none. Trend and the
 Demand lines stay by item. And Butler's `Advise` takes
 the bag link. `GetValue(itemID)` is unchanged, so Farmer and Equipment read
-as before. The screens that follow a copy's suffix (the owner, 2026-10-15:
-"people want Tradeskills to respect suffixes on greens"): Post's suggested
+as before. The screens that follow a copy's suffix (the owner, 2026-10-15): Post's suggested
 price, worth and confirm box (`Posting:ListedCopy`, the bag copy's link,
 kept until `Inventory.changes` moves; `Profit:ChoosePostPrice` takes it),
 Your auctions' undercut (`MyAuctions:Judge` by the auction's link), the
@@ -414,8 +413,7 @@ named Legacy or holding a node in `NODE_RANGES`: 110284 to 110319 and
 113506 to 113513, trees 1187 to 1189 in the Forever client's game tables,
 2026-10-28), and reads each node's rank through
 `C_Traits.GetNodeInfo`, every call in a pcall. It never buys a rank,
-commits a config or suggests a build (the owner: "we just read what they
-have set"). Master Chef (found by its English name, or
+commits a config or suggests a build (the owner). Master Chef (found by its English name, or
 `MASTER_CHEF_NODE` once a probe shows its ID) raises a cooking recipe's
 yield in `Cost:GetCraftCost` by up to `MASTER_CHEF_MOST` (50% at its last
 rank), only for a recipe the character playing knows, so the Profit tab
@@ -807,8 +805,7 @@ to buy (the shop row tells you how many to gather). Every crafting road
 gets this, not only Alchemy; fishing does not. Tested in
 `tools/test_roadto300.lua` and `tools/test_queuebuys.lua`.
 
-The shop row is gone (the owner, 2026-11-19: "get rid of this gather
-before you start"; each step lists what it needs and has Queue Step).
+The shop row is gone (the owner, 2026-11-19; each step lists what it needs and has Queue Step).
 `RoadPlan.Shopping`, `plan.shopping`, `plan.shopCost` and the `kind =
 "shop"` row were taken out, with their two locale lines; `RoadPlan.Listed`
 is `Shown`'s list. The paragraph above is kept as history.
@@ -1227,7 +1224,7 @@ bought without the player's click. Tested in `tools/test_favorgoal.lua`.
 
 ## Recipes Forever added
 
-The owner (2026-10-17): "always add new recipe finds to tradeskills".
+The owner (2026-10-17): new recipe finds always go into Tradeskills.
 `Data/ForeverRecipes.lua` is written by `tools/make_forever_recipes.py
 <tables folder> --build <build>` from the Forever client's game tables
 (SkillLineAbility, SpellName, SpellEffect, SpellReagents, Item,
@@ -2064,8 +2061,7 @@ messages (`Core/Comm.lua`, prefix `BTSshare`):
   or `Queue:Notify` calls `AccountLink:ListsChanged`, which uses
   `SendSoon(LISTS_KEY)`, so it goes in about 5 s. Tested in
   `tools/test_linklists.lua`.
-  Prices across the link (the owner, 2026-11-07: "If they are sharing
-  accounts thats enough already"): no tick box; whenever the accounts name
+  Prices across the link (the owner, 2026-11-07): no tick box; whenever the accounts name
   each other (`AccountLink:PricesOn`, `linkNames` set) each one's own scan
   prices for its realm and side (market, cheapest listing, when seen, up
   to `PRICES_USE_FOR` old) go across. The manifest carries `prices`
@@ -2478,8 +2474,7 @@ thing (`AuctionWheel.GAP`). A list under the mouse still scrolls; the
 camera does not zoom while it is bound. Tested in
 `tools/test_auctionwheel.lua`.
 
-Kept working (the owner's report, 2026-11-07: it "keeps breaking and
-stops working randomly"). It used to bind once and trust a flag, so
+Kept working (the owner's report, 2026-11-07). It used to bind once and trust a flag, so
 anything that bound the wheel after it (another addon, the game) took it
 until the drawer closed. `AuctionWheel:Holds` asks the game what each
 wheel key really does (`GetBindingAction(key, true)` against
@@ -2525,8 +2520,7 @@ relog inside the fifteen minutes still lists on the click. A stamp ahead
 of the clock is not trusted. Snipe and the other tabs are unchanged.
 Tested in `tools/test_fastlisting.lua`.
 
-Passed over (the owner, 2026-11-08: wheel up "still breaks and stops
-working"): the Sell list's next stack was picked at the price it was
+Passed over (the owner, 2026-11-08): the Sell list's next stack was picked at the price it was
 drawn with, then refused at the checked price (`RefusesEarly`: under the
 floor or its cost) or asked about in the box, and it stayed next, so
 every click and turn hit it again. Now a refused stack, one the game
@@ -3125,7 +3119,7 @@ The cap filters the list (a player's report, 2026-11-19: a 1g cap listed 8g to 2
 My Lists (the owner said build it, 2026-11-06, from a mockup whose words he saw): a fourth Watch, `snipeWatch` "lists", watches the items on the player's shopping lists. "List:" (only in that mode) picks All Lists or one list, saved account wide as `snipeList` (the list id, nil for All Lists; a gone list reads as All Lists; never rename it). Each item's limit is its own Most I'll Pay (a list item's optional `maxPay`, copper, `ShoppingLists:SetMaxPay`, `MaxPayOf`), else its list's `ListRules` maxPay, else worth times Snipe Below (`Snipe:LimitFor`); an item on two lists follows the first that holds it (`Snipe.ListItems`). The limit stands in for worth, so buying, the cap, Confirm and the bell are unchanged. An item drops out once the player has what the list wants (`Snipe.Need`, `DropMet`), and a buy takes no more than that (`UnitsFor`). Heads read Item, Price, Most I'll Pay, Deal. The Lists view gives each item on a list you can change a "Most I'll Pay:" money box on a third line (`View:ShowMaxPay`, the row grown through the name's `rowNeed`), "List rule, X" beside it when the list's rule applies, and "Got all you need" dimmed. The strip's labels share one column measured in the client's words and Watch: and List: one width (`SnipeView.LabelColumn`, `ChoiceWidth`, `LayStrip`); a cell head's sort arrow has its own room (`ARROW_ROOM`). Tested in `tools/test_snipe.lua` (15) and `tools/test_snipelayout.lua`.
 
 
-Instant buys (the owner said build it, 2026-11-12: "snipe buys must be instant", after a player found Buy stuck on Checking): the top find's price check goes ahead of searching. `Snipe:WantsReady` holds the next search (`Busy`, `Next`) while the top find has no price ready, and that check waits only when the auction requests are nearly used up (`CrowdsBuy`, `BUY_ROOM` 1 left of `AHQueue.BUDGET_MAX`), not at the searches' `HEADROOM`. A ready price that got old (`KeepFresh`, `READY_KEEP`) is asked again in place (`Snipe:Refresh`): the find stays ready, a stack's Buy reads "Checking..." only while its total is asked again (`Repricing`, `Pay` answers "checking"), and it is let go only when the new price is gone, over the cap or higher than before. A check the game gave up on backs off (`find.retryAt`, `RETRY_AFTER`) so searching goes on. Pay still only ever runs from the player's click. No new words. Tested in `tools/test_snipeinstant.lua`. If the game refuses to quote a stack's total again while one is already quoted, the find is readied again from the start.
+Instant buys (the owner said build it, 2026-11-12, after a player found Buy stuck on Checking): the top find's price check goes ahead of searching. `Snipe:WantsReady` holds the next search (`Busy`, `Next`) while the top find has no price ready, and that check waits only when the auction requests are nearly used up (`CrowdsBuy`, `BUY_ROOM` 1 left of `AHQueue.BUDGET_MAX`), not at the searches' `HEADROOM`. A ready price that got old (`KeepFresh`, `READY_KEEP`) is asked again in place (`Snipe:Refresh`): the find stays ready, a stack's Buy reads "Checking..." only while its total is asked again (`Repricing`, `Pay` answers "checking"), and it is let go only when the new price is gone, over the cap or higher than before. A check the game gave up on backs off (`find.retryAt`, `RETRY_AFTER`) so searching goes on. Pay still only ever runs from the player's click. No new words. Tested in `tools/test_snipeinstant.lua`. If the game refuses to quote a stack's total again while one is already quoted, the find is readied again from the start.
 
 Finds hold still (the owner's report, 2026-11-21: rows left and came back
 while the auction house was searched). Each search made every find in its
@@ -3499,9 +3493,7 @@ form of each. Nothing was dropped. The headings are one level down.
 
 ### No red gems on a rim's ends
 
-The owner (2026-11-22, on the Farmer unlock placard mockup): "Get rid of
-the red circles on the left and right of the windows. Never use them again
-in any addon." The gold plaque (`UI/Plaque.lua`, the same file in Farmer,
+The owner (2026-11-22, on the Farmer unlock placard mockup): no red circles on a window's left and right ends, in any addon. The gold plaque (`UI/Plaque.lua`, the same file in Farmer,
 Pets, Equipment and Tradeskills) lost its two end gems that day; its
 `button.gems` stays as an empty list. The red close gem (the X) and the
 house frame's corner gems are not end gems and stay. Tested in
@@ -3510,10 +3502,7 @@ the same.
 
 ### No title plate across a window's top
 
-The owner (2026-12-02, on the Zone Board): "I don't like the title bar
-... that diamond shaped title. I'm not even sure that is needed. The kills
-and loot panel doesn't have it and looks better. ... it just makes the
-windows look bigger with no real value", and the same for every window
+The owner (2026-12-02, on the Zone Board): the diamond title plate was not needed; the Kills & Loot panel looks better without one, and the same for every window
 with that bar. He picked "Take it off everywhere". `Titanforged:Dress`
 (`UI/Titanforged.lua`) no longer draws the pointed plate: `title` is now
 plain gold words in the top left corner, as Kills & Loot names itself,
@@ -3580,8 +3569,7 @@ same.
 
 ### The owner's standing rules (all the addons)
 
-- **Every list is dark glass** (the owner, 2026-10-12: "keep this as the
-  standard across all Blackthornes addons", after Farmer's Kills & Loot
+- **Every list is dark glass** (the owner, 2026-10-12, after Farmer's Kills & Loot
   panel was given the look of Tradeskills' queue). Rows or lines take
   `glass` and `glassAlt` in turn, by place, with a 1 px `border` line
   (alpha 0.6) under each; under the mouse `glassHover` and a gold edge,
@@ -3590,7 +3578,7 @@ same.
   list, a panel's lines or cards. A gradient fades through
   `Theme.LightGradient` or is hidden, never with SetAlpha alone (it stayed
   lit on Forever). This rule is in every addon's notes; keep them the same.
-- **"Always check that it's clear to post."** Anything that goes public (a
+- **Check that it's clear to post.** Anything that goes public (a
   release, a CurseForge page, a post) is checked for private or unexpected
   content first, and nothing is published or uploaded without the owner's
   go-ahead. He tags releases himself.
@@ -3637,8 +3625,7 @@ same.
   re-read mid-run and `CraftPanel:RefreshInSlices` spreads the pane over
   frames). Visuals and usability are never traded away for speed. This
   rule is in every addon's notes; keep them the same.
-- **Never shorten a character's last name** (the owner, 2026-10-11:
-  "they must be included in WoW Forever"). Forever names are first and
+- **Never shorten a character's last name** (the owner, 2026-10-11). Forever names are first and
   last together, so every place a character is named shows the whole name,
   made to fit by growing or wrapping (`Theme.SetRowName`, `FitText` with a
   wording that drops words, never the surname), never "Bob B." or the
@@ -5183,8 +5170,7 @@ corners), unless the game saw the spot. Tested in
 
 ## Quick List on the Sell list (2026-11-29)
 
-The owner, after a player's report: "Make it easier to post items, needs
-to be much more responsive as well". He approved the mockup and its words
+The owner, after a player's report: posting should be easier and answer faster. He approved the mockup and its words
 and said build it, with the setting on.
 
 - **Prices checked ahead** (`Logic/CheckAhead.lua`). While the Sell list
@@ -6528,8 +6514,7 @@ that merge in each of the five.
   toward the glass body's middle with a raised alpha (`Tint`), so house code
   that paints a key's red, green and blue solid gets a dark grey, never
   solid white.
-- Buttons are Bronze Plate in glass (the owner, 2026-12-10: "I don't like
-  that bright gold button look"; follow the Bronze Plate pattern): a solid
+- Buttons are Bronze Plate in glass (the owner, 2026-12-10; follow the Bronze Plate pattern): a solid
   face, lighter at the top, smoked glass for plain buttons and bronze for
   the main one and for anything painted "on" through `PaintPlate` (a
   switch, a picked chip), lit under the mouse, a step darker held

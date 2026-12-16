@@ -1,7 +1,6 @@
 -- Quick List on the Sell list (the owner said build it, 2026-11-29).
 --
--- Asked after a player's report: "Make it easier to post items, needs to be
--- much more responsive as well". The real Posting, CheckAhead and PostPanel
+-- Asked after a player's report: posting should be easier and answer faster. The real Posting, CheckAhead and PostPanel
 -- together, with rows made the way the drawer makes them.
 --
 -- What must hold:
