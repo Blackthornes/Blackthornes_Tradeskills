@@ -323,6 +323,18 @@ local function CreateRow(row)
     row.icon = Theme.CreateItemIcon(row, 14)
     row.icon:SetPoint("TOPLEFT", 20, -4)
 
+    -- A click on an item's icon opens its Price History, up to where its
+    -- name starts (40, ITEM_NAME_LEFT below; Widgets.PriceHistorySpot).
+    if Widgets.PriceHistorySpot then
+        Widgets.PriceHistorySpot(row, {
+            right = 40,
+            item = function(entry)
+                if entry.kind ~= "item" then return nil end
+                return entry.itemID
+            end,
+        })
+    end
+
     -- Search All: the one bronze button, the width of the open list.
     row.searchAll = Widgets.CreateButton(row, L["Search All"], function()
         local data = row.data
@@ -1459,7 +1471,11 @@ function View:Build(body, frame, topAnchor, opts)
     local list = Widgets.CreateScrollList(body, {
         rowHeight = ROW_HEIGHT,
         createRow = CreateRow,
-        updateRow = UpdateRow,
+        updateRow = function(row, entry, index)
+            UpdateRow(row, entry, index)
+            local spot = rawget(row, "priceSpot")
+            if spot then spot:Follow() end
+        end,
         onEnter = ShowTooltip,
         onLeave = function() GameTooltip:Hide() end,
         isSelected = function(entry)
