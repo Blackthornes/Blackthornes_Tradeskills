@@ -142,6 +142,9 @@ function TravelCard:Build()
     self.lit:SetPoint("BOTTOMLEFT", 1, 1)
     self.lit:SetWidth(2)
     self.lit:SetColorTexture(Theme.Unpack("accentHi"))
+    -- In the glass look the box wears a glass body: its thin `glass` fill
+    -- under the look's clear glass color left its words on the bare world.
+    self.glassBody = TravelCard.GlassBody(frame, frame.fill, frame.edge, self.lit)
 
     frame:SetScript("OnDragStart", function(self)
         if TravelCard.hung then return end
@@ -213,6 +216,12 @@ function TravelCard:Build()
         close:SetSize(16, 16)
         close:ClearAllPoints()
         close:SetPoint("CENTER", frame, "TOPRIGHT", -2, -2)
+        -- In glass the gem sits inside the top right corner, and the dial
+        -- moves left of it (TravelCard:Fit).
+        if self.glassBody then
+            close:ClearAllPoints()
+            close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -TravelCard.GEM_IN, -TravelCard.GEM_IN)
+        end
         close:SetFrameLevel(frame:GetFrameLevel() + 5)
         close:HookScript("OnLeave", function() TravelCard:Left() end)
         self.close = close
@@ -231,6 +240,7 @@ function TravelCard:SetSolid(solid)
     self.solid = solid
     self.glass = solid and TravelCard.GLASS_SOLID or TravelCard.GLASS_CLEAR
     frame.fill:SetAlpha(self.glass)
+    if self.glassBody and self.glassBody.SetAlpha then self.glassBody:SetAlpha(solid and 1 or 0.9) end
     self.stop:SetShown(solid)
     self.show:SetShown(solid)
     self:Fit()
@@ -255,11 +265,55 @@ function TravelCard:Left()
     end)
 end
 
+-- In glass the close gem sits this far inside the box's top right corner,
+-- and the dial keeps GEM_ROOM clear for it.
+TravelCard.GEM_IN = 6
+TravelCard.GEM_ROOM = 16 + 6
+
+--- The glass look's body on the box (UI/GlassLook.lua), a little lighter
+--- than a window, with a shadow sized to it; its own fill and edges are put
+--- out. nil outside glass.
+function TravelCard.GlassBody(frame, ...)
+    local Glass = ns.GlassLook
+    if not (Glass and type(Glass.On) == "function" and Glass.On() == true and type(Glass.Body) == "function") then
+        return nil
+    end
+    for i = 1, select("#", ...) do
+        local piece = select(i, ...)
+        if type(piece) == "table" then
+            local list = type(piece.GetObjectType) == "function" and { piece } or piece
+            for _, tex in ipairs(list) do
+                if Glass.Quiet then Glass.Quiet(tex) elseif tex.Hide then tex:Hide() end
+            end
+        end
+    end
+    local ok, body = pcall(Glass.Body, frame, { alpha = 0.92, midAlpha = 0.9 })
+    if not ok or type(body) ~= "table" then return nil end
+    if type(Glass.Shadow) == "function" then
+        local okShadow, shadow = pcall(Glass.Shadow, frame, 6.5, 5.7)
+        if okShadow then body.shadow = shadow end
+    end
+    frame.glassBody = body
+    return body
+end
+
+--- Room kept for the close gem inside the box: in glass, while it shows.
+function TravelCard:GemRoom()
+    if not (self.glassBody and self.close) then return 0 end
+    local ok, shown = pcall(self.close.IsShown, self.close)
+    return (ok and shown) and TravelCard.GEM_ROOM or 0
+end
+
 --- Sizes the box to its words, and the buttons when they show.
 function TravelCard:Fit()
     local frame = self.frame
     if not frame then return end
-    local inner = (self.width or TravelCard.WIDTH) - PAD * 2 - 4 - DIAL - 6
+    local room = self:GemRoom()
+    if self.dial and self.glassBody then
+        self.dial:ClearAllPoints()
+        self.dial:SetPoint("TOPRIGHT", -PAD - room, -PAD)
+    end
+    local inner = (self.width or TravelCard.WIDTH) - PAD * 2 - 4 - DIAL - 6 - room
     local tall = PAD + TravelCard.Tall(self.title, "normal", inner)
         + 2 + TravelCard.Tall(self.sub, "small", inner)
         + 2 + TravelCard.Tall(self.count, "small", inner) + PAD
@@ -372,8 +426,16 @@ function TravelCard.TimeText(plan)
     return L.Format("About %d minutes", minutes)
 end
 
+--- "about 6 minutes", for after the step's count.
+function TravelCard.LaterText(plan)
+    local minutes = ns.Travel.Minutes(plan)
+    if minutes == 1 then return L["about 1 minute"] end
+    return L.Format("about %d minutes", minutes)
+end
+
 --- The box's lines for the dial's state: the step, its small line (with
---- how far, from the arrow), "Step 2 of 4 · About 10 minutes", and the
+--- how far, from the arrow), "Step 2 of 4, about 10 minutes" in glass
+--- ("Step 2 of 4 · About 10 minutes" in the other looks), and the
 --- grey line of what the walk goes round ("" when nothing).
 function TravelCard.Lines(state)
     local trip = state.trip
@@ -386,7 +448,13 @@ function TravelCard.Lines(state)
     if type(sub) ~= "string" or sub == "" then sub = TravelCard.SubLine(step) end
     local index = trip.index or ((plan.done or 0) + 1)
     local count = trip.count or ((plan.done or 0) + #(plan.steps or {}))
-    local where = L.Format("Step %d of %d", index, count) .. " · " .. TravelCard.TimeText(plan)
+    local where
+    local Glass = ns.GlassLook
+    if Glass and type(Glass.On) == "function" and Glass.On() == true then
+        where = L.Format("%s, %s", L.Format("Step %d of %d", index, count), TravelCard.LaterText(plan))
+    else
+        where = L.Format("Step %d of %d", index, count) .. " · " .. TravelCard.TimeText(plan)
+    end
     local around = type(trip.around) == "string" and trip.around or ""
     return title, sub or "", where, around
 end

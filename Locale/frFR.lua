@@ -4587,3 +4587,7 @@ ns.TitleWords = {
     ["YOU PUT IN"] = "Tu mets",
     ["ZONE"] = "Zone",
 }
+
+-- The step line in the glass look (2026-12-17)
+L["about 1 minute"] = "environ 1 minute"
+L["about %d minutes"] = "environ %d minutes"
