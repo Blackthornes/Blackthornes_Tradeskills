@@ -194,6 +194,9 @@ local function Fresh(state, settings)
     }
     ns = {}
     settings = settings or {}
+    -- An old save: Gold Frame. A new save draws Glass (checked below,
+    -- "Glass as the default").
+    if settings.windowStyle == nil then settings.windowStyle = "titanforged" end
     ns.Config = {
         Get = function(_, key) return settings[key] end,
         Set = function(_, key, value) settings[key] = value end,
@@ -258,7 +261,7 @@ do
     local _, _, _, half = Theme.Unpack("panel", 0.5)
     check("a caller's alpha is folded in", math.abs(half - 0.45) < 1e-6)
     local r, g, b, t = Theme.Unpack("text")
-    check("values are near white", r > 0.9 and g > 0.9 and b > 0.9 and t == 1)
+    check("values are a warm near white", r > 0.9 and g > 0.88 and b > 0.85 and r >= b and t == 1)
     local closed = false
     local frame = Window()
     local trim = ns.Titanforged:Dress(frame, { title = "Window", close = function() closed = true end })
@@ -919,6 +922,23 @@ do
     ns.GlassLook.On()
     local plain = ns.GoldGoalUI.MakeRound(Window())
     check("without glass the house button stays", not rawget(plain, "glassGem"))
+end
+
+print("")
+print("Glass as the default (2026-12-17)")
+do
+    Fresh("missing", { windowStyle = "glass" })
+    check("a new save draws glass without Blackthornes UI", ns.GlassLook.On() == true)
+    check("Theme.Glass says so", ns.Theme.Glass() == true)
+    local file = io.open(lfs_cwd .. "/Core/Config.lua", "r")
+    local text = file and file:read("*a") or ""
+    if file then file:close() end
+    check("a new save's Window Style is glass", text:find('windowStyle = "glass"', 1, true) ~= nil)
+    Fresh("missing", { windowStyle = "titanforged" })
+    check("a saved Gold Frame pick keeps the gold frame", ns.GlassLook.On() == false)
+    check("and Theme.Glass says no", ns.Theme.Glass() == false)
+    Fresh("loaded", { windowStyle = "blizzard" })
+    check("a saved Game pick keeps the game's style", ns.GlassLook.On() == false)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

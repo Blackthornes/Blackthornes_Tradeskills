@@ -430,10 +430,12 @@ local DEFAULTS = {
         -- /reload. See Theme.TextStep in UI/Theme.lua.
         textSize = "normal",
 
-        -- Window style: "titanforged" (the house look) or "blizzard" (the
-        -- game's own frames, buttons and tabs, asked 2026-10-10). Read at
-        -- login, so a change waits for /reload. See UI/BlizzardLook.lua.
-        windowStyle = "titanforged",
+        -- Window style: "glass" (UI/GlassLook.lua), "titanforged" (the
+        -- house look, Gold Frame) or "blizzard" (the game's own frames,
+        -- buttons and tabs, asked 2026-10-10). Read at login, so a change
+        -- waits for /reload. See UI/BlizzardLook.lua. Glass for a new save
+        -- (2026-12-17); a saved pick is never changed.
+        windowStyle = "glass",
 
         -- Row Size: "roomy" (the lists as they have always been) or
         -- "compact" (the game's tighter rows, the owner said build it,

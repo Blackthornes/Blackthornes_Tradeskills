@@ -17,7 +17,7 @@
 --   ns.SharedChoices:Changed(choice, value)
 --
 -- Choices and values: textSize ("normal", "large", "larger"), windowStyle
--- ("titanforged", "blizzard"), effects ("full", "subtle", "off"),
+-- ("glass", "titanforged", "blizzard"), effects ("full", "subtle", "off"),
 -- useTomTom, arrowBy ("ours", "tomtom" or "polestar"), arrowRoute, arrowTeleports, arrowDanger, arrowTrail and arrowCorpse (true or false), arrowSize (50, 75 or 100),
 -- muteSounds (true or false).
 --
@@ -40,7 +40,7 @@
 -- (house, game or clear), Colors (warm or darker) and Fold Gem (round or
 -- bar), for every addon at once. Each starts on what players had before,
 -- so nothing changes until someone picks. They are kept in every loaded
--- addon's own save as `lookChoices = { font, colors, fold, at }` (never
+-- addon's own save as `lookChoices = { font, colors, fold, glass, at }` (never
 -- rename it), the newest `at` winning, as One Window is. The font and
 -- colors are read once, the first time an addon draws after its save is
 -- in, so a change to them waits for /reload; the fold gem's pick counts
@@ -160,6 +160,9 @@ Shared.LOOKS = {
     font = { "house", "game", "clear" },
     colors = { "warm", "darker", "blue" },
     fold = { "round", "bar" },
+    -- The one-time card about the glass look (UI/GlassLook.lua): not asked
+    -- yet, kept their look, or tried glass.
+    glass = { "ask", "kept", "tried" },
 }
 
 Shared.CLEAR_FONT = ([[Interface\AddOns\%s\Media\Fonts\LiberationSans-Regular.ttf]]):format(ADDON or "")

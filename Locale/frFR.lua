@@ -4484,6 +4484,15 @@ L["Profit at Average Price:"] = "Profit au prix moyen :"
 L["Uses the week's average price, not today's cheapest listing."] = "Utilise le prix moyen de la semaine, pas l'offre la moins chère du jour."
 L["Average price this week"] = "Prix moyen de la semaine"
 
+-- The glass look as a Window Style, and its one-time card (2026-12-17)
+L["Glass"] = "Verre"
+L["Gold Frame"] = "Cadre doré"
+L["A New Look"] = "Un nouveau style"
+L["Blackthornes windows have a new glass look. We kept the look you picked."] = "Les fenêtres Blackthornes ont un nouveau style en verre. On a gardé le style que tu as choisi."
+L["Try Glass"] = "Essayer le verre"
+L["Keep My Look"] = "Garder mon style"
+L["This reloads your screen."] = "Cela recharge ton écran."
+
 -- Headings and tab words as the glass look writes them, keyed by the
 -- English key (Util.Titled in Core/Util.lua). A key left out keeps the
 -- word above.

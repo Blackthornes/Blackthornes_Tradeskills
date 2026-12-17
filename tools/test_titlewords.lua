@@ -75,4 +75,17 @@ for _, locale in ipairs({ "deDE", "frFR", "esES", "ruRU" }) do
   check(locale .. " has every heading word", table.concat(missing, ", "), "")
 end
 
+-- Money: coin pictures in the glass look, coin letters in every other look,
+-- and letters always for plain text.
+ns = Load("enUS", true)
+ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
+ns.GlassLook.Coin = function(kind) return "|Tcoin_" .. kind .. "|t" end
+local money = ns.Util.FormatMoney(12345)
+check("glass: gold is a picture", money:find("|Tcoin_gold|t", 1, true) ~= nil, true)
+check("glass: plain text keeps letters", ns.Util.FormatMoney(12345, { noColor = true }):find("coin_", 1, true), nil)
+ns = Load("enUS", false)
+ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
+ns.GlassLook.Coin = function(kind) return "|Tcoin_" .. kind .. "|t" end
+check("off: gold is a letter", ns.Util.FormatMoney(12345):find("coin_", 1, true), nil)
+
 if failures > 0 then error(failures .. " check(s) failed") end

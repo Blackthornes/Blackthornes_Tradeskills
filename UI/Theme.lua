@@ -240,9 +240,12 @@ end
 --- there is no box inside a box. Its words and rows stay as they are.
 function Theme.Bare(panel)
     if not panel then return panel end
-    if panel.background then
-        panel.background:SetColorTexture(0, 0, 0, 0)
-        panel.background:Hide()
+    -- A fill the glass body follows (Glass.Follow) is left alone: hiding
+    -- it would hide the whole body.
+    local fill = panel.background
+    if fill and not rawget(fill, "glassFollow") then
+        fill:SetColorTexture(0, 0, 0, 0)
+        fill:Hide()
     end
     for _, edge in ipairs(panel.borderTextures or {}) do edge:Hide() end
     return panel

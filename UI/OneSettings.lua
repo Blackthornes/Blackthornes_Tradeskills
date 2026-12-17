@@ -51,12 +51,15 @@
 -- FILE_VERSION 4 (2026-12-05): "Use TomTom:" became "Arrow:", a pick of
 -- Blackthornes and whichever of TomTom and Polestar are installed (hidden
 -- when neither is), saved as `arrowBy` (Logic/Polestar.lua).
+--
+-- FILE_VERSION 5 (2026-12-17): Window Style picks Glass, Gold Frame or
+-- Game (UI/GlassLook.lua), and Colors shows only with Gold Frame.
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 4
+local FILE_VERSION = 5
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -535,17 +538,27 @@ local function BuildVisual(kit)
     local Theme = ns.Theme
     local Look = ns.BlizzardLook
 
-    local _, style = kit:Pick(L["Window Style:"], nil, {
-        { text = L["Blackthornes"], value = "titanforged" },
-        { text = L["Game"], value = "blizzard" },
-    }, function()
+    local Glass = ns.GlassLook
+    local hasGlass = Glass and type(Glass.Wanted) == "function"
+    local function Wanted()
+        if hasGlass then return Glass.Wanted() end
         return Look and Look.Wanted and Look.Wanted() or OneSettings.Read("windowStyle", "titanforged")
-    end, function(value)
+    end
+    local styles = {}
+    if hasGlass then styles[#styles + 1] = { text = L["Glass"], value = "glass" } end
+    styles[#styles + 1] = { text = hasGlass and L["Gold Frame"] or L["Blackthornes"], value = "titanforged" }
+    styles[#styles + 1] = { text = L["Game"], value = "blizzard" }
+    local _, style = kit:Pick(L["Window Style:"], nil, styles, Wanted, function(value)
         OneSettings.WriteAll("windowStyle", value)
+        -- A pick here answers the one-time card about the glass look.
+        if hasGlass and type(Glass.Answered) == "function" then
+            Glass.Answered(value == "glass" and "tried" or "kept")
+        end
         kit:Sync()
     end)
     local styleRow = kit.rows[#kit.rows].frame
     kit:Reload(styleRow, function()
+        if hasGlass and type(Glass.Drawn) == "function" then return Wanted() ~= Glass.Drawn() end
         local drawn = Look and Look.Style and Look.Style() or "titanforged"
         return OneSettings.Read("windowStyle", "titanforged") ~= drawn
     end)
@@ -578,10 +591,15 @@ local function BuildVisual(kit)
         local colorNames = { warm = L["Warm"], darker = L["Dark"], blue = L["Blue"] }
         local choices = {}
         for _, value in ipairs(S.LOOKS.colors) do choices[#choices + 1] = { text = colorNames[value] or value, value = value } end
-        kit:Pick(L["Colors:"], nil, choices,
+        local colorsRow = kit:Pick(L["Colors:"], nil, choices,
             function() return S:Look("colors") end,
             function(value) S:SetLook("colors", value) kit:Sync() end)
         kit:Reload(kit.rows[#kit.rows].frame, function() return S:NeedsReload("colors") end)
+        -- Colors belong to Gold Frame: the row shows only while it is picked.
+        -- It is the page's last row, so nothing below it moves.
+        if hasGlass then
+            kit:OnSync(function() colorsRow:SetShown(Wanted() == "titanforged") end)
+        end
     end
     return style
 end

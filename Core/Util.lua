@@ -57,6 +57,12 @@ function Util.FormatMoney(copper, opts)
     local g, s, c = GOLD_SUFFIX, SILVER_SUFFIX, COPPER_SUFFIX
     if opts.noColor then
         g, s, c = "g", "s", "c"
+    else
+        -- In the glass look the coins are pictures (UI/GlassLook.lua).
+        local glass = ns.GlassLook
+        if glass and glass.Coin and glass.On and glass.On() == true then
+            g, s, c = glass.Coin("gold"), glass.Coin("silver"), glass.Coin("copper")
+        end
     end
 
     local tint = not opts.noColor and opts.tint or nil

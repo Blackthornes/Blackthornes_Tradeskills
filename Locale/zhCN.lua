@@ -4482,6 +4482,15 @@ L["Profit at Average Price:"] = "按平均价算利润："
 L["Uses the week's average price, not today's cheapest listing."] = "使用本周的平均价格，而不是今天最便宜的挂单。"
 L["Average price this week"] = "本周平均价格"
 
+-- The glass look as a Window Style, and its one-time card (2026-12-17)
+L["Glass"] = "玻璃"
+L["Gold Frame"] = "金框"
+L["A New Look"] = "全新外观"
+L["Blackthornes windows have a new glass look. We kept the look you picked."] = "Blackthornes 窗口有了新的玻璃外观。我们保留了你选的外观。"
+L["Try Glass"] = "试试玻璃"
+L["Keep My Look"] = "保留我的外观"
+L["This reloads your screen."] = "这会重新载入界面。"
+
 -- Headings and tab words as the glass look writes them, keyed by the
 -- English key (Util.Titled in Core/Util.lua). A key left out keeps the
 -- word above.
