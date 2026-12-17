@@ -146,15 +146,9 @@ local function Method()
     return ns.Profit.GetMethod and ns.Profit:GetMethod() or nil
 end
 
--- With every column on (Per day ticked, All characters, disenchants) the
--- columns can take more room than the list has and run over the craft names
--- and each other. Then the ones read least are set aside for as long as it
--- lasts, least needed first, so the name keeps NAME_MIN. Nothing saved: they
--- come back once there is room. COST, SELLS, PROFIT, TIME and A DAY stay.
+-- Keep the craft visible while scrolling by whole columns.
 local NAME_MIN = 160
-local SQUEEZE_ORDER = { "trend", "age", "via", "make", "posted", "demand", "margin", "disenchant", "who" }
-local squeezed = {}
-local squeezedKey = ""
+local pan = { first = 1, lastStart = 1, visible = {}, inset = 0 }
 
 --- The list's own rules for a column, before any is set aside for room.
 local function ColumnWanted(column)
@@ -170,14 +164,12 @@ local function ColumnWanted(column)
 end
 
 local function IsColumnVisible(column)
-    if not ns.Columns:Shown("profit", column) then return false end
-    if squeezed[column.key] then return false end
-    return ColumnWanted(column)
+    return pan.visible[column.key]
 end
 
 --- Position the numeric columns and give the craft name whatever is left.
 local function ApplyRowLayout(row)
-    local offset = -8
+    local offset = -8 - pan.inset
 
     for _, column in ipairs(COLUMNS) do
         local cell = row.cells[column.key]
@@ -2129,35 +2121,108 @@ end
 -- Filtering
 --------------------------------------------------------------------------------
 
---- Mirror the row layout onto the column headings.
---- Work out which columns fit the headings' width (the list's); a width
---- not known yet sets nothing aside. A change moves layoutVersion, so the
---- rows lay themselves out again on their next draw.
-local function Squeeze()
-    local frame = widgets.headingFrame
-    local ok, room = pcall(function() return frame and frame:GetWidth() end)
-    squeezed = {}
-    for key in pairs(ns.Columns:Squeeze("profit", COLUMNS, ok and room or nil, {
-        order = SQUEEZE_ORDER, nameMin = NAME_MIN,
-        left = 8 + MARK_GUTTER + ICON_GUTTER + 4, visible = ColumnWanted })) do
-        squeezed[key] = true
+-- COLUMNS is stored right to left. Find the earliest starting column
+-- that fits the rightmost page, so the slider cannot overscroll.
+local function FitProfitColumns()
+    local room = widgets.headingFrame:GetWidth() or 0
+    local available = room - (8 + MARK_GUTTER + ICON_GUTTER + NAME_MIN + 4 + 8)
+    local active = {}
+    for i = #COLUMNS, 1, -1 do
+        local c = COLUMNS[i]
+        if ns.Columns:Shown("profit", c) and ColumnWanted(c) then
+            active[#active + 1] = c
+        end
     end
+
+    local start, space = #active + 1, available
+    while start > 1 do
+        local width = active[start - 1].width + 6
+        if width > space and start <= #active then break end
+        space, start = space - width, start - 1
+    end
+    pan.lastStart = math.max(1, start)
+    pan.first = math.min(pan.first, pan.lastStart)
+    pan.visible = {}
     local keys = {}
-    for _, key in ipairs(SQUEEZE_ORDER) do
-        if squeezed[key] then keys[#keys + 1] = key end
+    space = available
+    for i = pan.first, #active do
+        local c = active[i]
+        local width = c.width + 6
+        if width > space and i > pan.first then break end
+        pan.visible[c.key] = true
+        keys[#keys + 1] = c.key
+        space = space - width
     end
-    local key = table.concat(keys, ",")
-    if key ~= squeezedKey then
-        squeezedKey = key
+    local inset = pan.lastStart > 1 and math.max(0, space) or 0
+    local signature = table.concat(keys, ",")
+    if signature ~= pan.signature or inset ~= pan.inset then
+        pan.signature, pan.inset = signature, inset
         layoutVersion = layoutVersion + 1
     end
+    if pan.bar then
+        pan.syncing = true
+        pan.bar:SetShown(pan.lastStart > 1)
+        pan.slider:SetMinMaxValues(1, math.max(2, pan.lastStart))
+        pan.slider:SetValue(pan.first)
+        if pan.left.SetEnabled then pan.left:SetEnabled(pan.first > 1) end
+        if pan.right.SetEnabled then pan.right:SetEnabled(pan.first < pan.lastStart) end
+        pan.syncing = false
+    end
+end
+
+local function BuildColumnScroll(container, list, queueAll)
+    local function move(first)
+        if pan.syncing then return end
+        first = math.max(1, math.min(pan.lastStart, math.floor(first + 0.5)))
+        if first == pan.first then return end
+        pan.first = first
+        ApplyHeadingLayout()
+        list:Refresh()
+    end
+
+    local bar = CreateFrame("Frame", nil, container)
+    bar:SetPoint("BOTTOMLEFT", list, "BOTTOM", -60, -22)
+    bar:SetPoint("BOTTOMRIGHT", queueAll, "BOTTOMLEFT", -12, 0)
+    bar:SetHeight(20)
+    pan.bar = bar
+    pan.left = Widgets.CreateButton(bar, "<", function() move(pan.first - 1) end, { width = 24, height = 20 })
+    pan.right = Widgets.CreateButton(bar, ">", function() move(pan.first + 1) end, { width = 24, height = 20 })
+    pan.left:SetPoint("LEFT")
+    pan.right:SetPoint("RIGHT")
+    local slider = CreateFrame("Slider", nil, bar)
+    pan.slider = slider
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetPoint("LEFT", pan.left, "RIGHT", 6, 0)
+    slider:SetPoint("RIGHT", pan.right, "LEFT", -6, 0)
+    slider:SetHeight(18)
+    slider:SetValueStep(1)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT")
+    track:SetPoint("RIGHT")
+    track:SetHeight(6)
+    track:SetColorTexture(0.29, 0.23, 0.12, 1)
+    local thumb = slider:CreateTexture(nil, "ARTWORK")
+    thumb:SetSize(30, 10)
+    thumb:SetColorTexture(0.78, 0.62, 0.29, 1)
+    slider:SetThumbTexture(thumb)
+    slider:SetScript("OnValueChanged", function(_, value) move(value) end)
+    local vertical = list:GetScript("OnMouseWheel")
+    list:SetScript("OnMouseWheel", function(self, delta)
+        if pan.lastStart > 1 and IsShiftKeyDown() then
+            move(pan.first - delta)
+        else
+            vertical(self, delta)
+        end
+    end)
+    ApplyHeadingLayout()
 end
 
 ApplyHeadingLayout = function()
     if not widgets.headings then return end
-    Squeeze()
+    FitProfitColumns()
 
-    local offset = -8
+    local offset = -8 - pan.inset
     for _, column in ipairs(COLUMNS) do
         local heading = widgets.headings[column.key]
 
@@ -2171,7 +2236,25 @@ ApplyHeadingLayout = function()
         end
     end
 
-    if widgets.sorter then widgets.sorter:Sync() end
+    -- Sync clears sorting for hidden headings. Keep an offscreen sort
+    -- active until its column is actually unchecked or filtered out.
+    local sorter = widgets.sorter
+    if sorter then
+        local key = sorter.key
+        local heading = widgets.headings[key]
+        if heading and not heading:IsShown() then
+            for _, c in ipairs(COLUMNS) do
+                if c.key == key and ns.Columns:Shown("profit", c) and ColumnWanted(c) then
+                    heading:Show()
+                    sorter:Sync()
+                    heading:Hide()
+                    sorter.buttons[key]:Hide()
+                    return
+                end
+            end
+        end
+        sorter:Sync()
+    end
 end
 
 --- How wide the filter row runs: the profession and Profit: boxes, the
@@ -2899,9 +2982,9 @@ local function BuildCrafts(container)
     -- The width is known only once the window is laid out, and Text size
     -- or a scale change can move it: fit the columns again then.
     headings:SetScript("OnSizeChanged", function()
-        local before = squeezedKey
+        local before = layoutVersion
         ApplyHeadingLayout()
-        if squeezedKey ~= before and widgets.list then widgets.list:Refresh() end
+        if layoutVersion ~= before and widgets.list then widgets.list:Refresh() end
     end)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
@@ -3044,6 +3127,7 @@ local function BuildCrafts(container)
     GrowToFit(queueAll)
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 2)
     widgets.queueAll = queueAll
+    BuildColumnScroll(container, list, queueAll)
 
     -- Detail panel
     local detail = BuildDetail(container)
