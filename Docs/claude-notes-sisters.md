@@ -890,6 +890,15 @@ its turn here). Change both together. A search sent again
 (`ShoppingLists:SendAgain`) goes through `SearchMany`, so they hear it
 again; keep it that way.
 
+Upgrades Only (2026-12-17): the Buy tab's Filter menu in Blackthornes UI
+has an "Upgrades Only" switch while Equipment is loaded. For a random suffix
+row it asks Equipment about that suffix's own copy, with the link
+`Prices.SuffixLink(itemID, suffix)` builds (Data/Prices.lua; a plain
+function called with a dot, not a method). Nil while no bonus is known for
+that suffix: they leave the row out until the next search results come.
+Keep the name, the `(itemID, suffix)` shape and the string it returns;
+a change goes to both repos.
+
 The mouse wheel (2026-12-11, the owner picked it): with "Mouse Wheel" on,
 Blackthornes UI's Sell tab posts the item picked in its own form with a
 turn. Tradeskills still holds the wheel there (the drawer stays on its Sell
