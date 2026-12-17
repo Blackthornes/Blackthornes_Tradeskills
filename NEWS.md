@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.78.1
+
+Fixes and changes:
+- The game's enchanting window no longer stays invisible after you close Enchant by the Sheet.
+
 ## 1.78.0
 
 - On Profit's My Crafts, a bar under the list slides the columns sideways when they don't all fit. Shift and the mouse wheel move it too.
