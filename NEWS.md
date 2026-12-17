@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.77.0
+
+- On the auction house drawer's Sell, Buy and Lists rows, click an item's icon to open its Price History.
+
+Click the icon for Price History, idea from asamahy. Thanks!
+
 ## 1.76.2
 
 Fixes and changes:

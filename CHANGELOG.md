@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.77.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Price History from a row:** On the auction house drawer's Sell, Buy and Lists rows, click an item's icon to open its Price History.
+
 ## 1.76.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
