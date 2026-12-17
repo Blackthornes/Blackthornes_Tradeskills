@@ -1723,23 +1723,25 @@ end
 Glass.Wrap = Wrap
 
 -- A pick bar marks its picked choice with a gold line (Glass.MarkPicked).
-if ns.Widgets and ns.Widgets.CreatePickDropdown then
-    Wrap(ns.Widgets, "CreatePickDropdown", function(house, ...)
-        local bar = house(...)
-        if type(bar) ~= "table" or not rawget(bar, "isPickBar") then return bar end
-        for _, name in ipairs({ "ShowPick", "SetChoices", "SetEnabled" }) do
-            local own = rawget(bar, name)
-            if type(own) == "function" then
-                bar[name] = function(self, ...)
-                    local result = own(self, ...)
-                    Glass.MarkPicked(self)
-                    return result
-                end
+local function MarkedBar(house, ...)
+    local bar = house(...)
+    if type(bar) ~= "table" or not rawget(bar, "isPickBar") then return bar end
+    for _, name in ipairs({ "ShowPick", "SetChoices", "SetEnabled" }) do
+        local own = rawget(bar, name)
+        if type(own) == "function" then
+            bar[name] = function(self, ...)
+                local result = own(self, ...)
+                Glass.MarkPicked(self)
+                return result
             end
         end
-        Glass.MarkPicked(bar)
-        return bar
-    end)
+    end
+    Glass.MarkPicked(bar)
+    return bar
+end
+if ns.Widgets then
+    Wrap(ns.Widgets, "CreatePickDropdown", MarkedBar)
+    Wrap(ns.Widgets, "CreatePickBar", MarkedBar)
 end
 
 if Theme then
@@ -2170,18 +2172,61 @@ function Glass.ShortLine(strip)
     local line = type(strip) == "table" and rawget(strip, "line") or nil
     if type(line) ~= "table" or rawget(line, "glassShort") then return line end
     line.glassShort = true
-    local inset = 0
+    -- The strip slides its line from where it was to the tab picked, each
+    -- frame setting a point on that tab and then a width. The gap taken off
+    -- each side is blended from the gap it showed to the new tab's, as far
+    -- as the slide has gone, so the line never jumps when a slide starts.
     local setWidth, setPoint = line.SetWidth, line.SetPoint
-    line.SetPoint = function(self, point, relative, relativePoint, x, y)
-        inset = 0
-        if type(relative) == "table" and rawget(relative, "label") then
-            local span = tonumber(rawget(relative, "span")) or 0
-            if span > 0 then inset = math.max(0, (span - Glass.LineUnder(relative, span)) / 2) end
+    local to, fromInset, fromX, fromWidth = nil, 0, nil, nil
+    local shown, lastX, lastWidth = 0, nil, nil
+    local held -- the point last asked for: { point, relative, relativePoint, x, y }
+
+    local function InsetOf(tab)
+        local span = tonumber(rawget(tab, "span")) or 0
+        if span <= 0 then return 0 end
+        return math.max(0, (span - Glass.LineUnder(tab, span)) / 2)
+    end
+    -- How far the slide has gone, from the line's left (x, the tab's own
+    -- frame) or, when the left does not move, its width.
+    local function Progress(x, width)
+        local left, span = tonumber(rawget(to, "left")), tonumber(rawget(to, "span"))
+        if left and fromX and x and math.abs(left - fromX) > 1e-6 then
+            return math.max(0, math.min(1, (x + left - fromX) / (left - fromX)))
         end
-        return setPoint(self, point, relative, relativePoint, (x or 0) + inset, y or 0)
+        if span and fromWidth and width and math.abs(span - fromWidth) > 1e-6 then
+            return math.max(0, math.min(1, (width - fromWidth) / (span - fromWidth)))
+        end
+        return 1
+    end
+    local function Inset(x, width)
+        if not to then return 0 end
+        return fromInset + (InsetOf(to) - fromInset) * Progress(x, width)
+    end
+
+    line.SetPoint = function(self, point, relative, relativePoint, x, y)
+        if not (type(relative) == "table" and rawget(relative, "label")) then
+            held = nil
+            return setPoint(self, point, relative, relativePoint, x, y)
+        end
+        if relative ~= to then
+            -- A new slide: it starts from the line as it was last shown.
+            fromInset, fromX, fromWidth = to and shown or InsetOf(relative), lastX, lastWidth
+            to = relative
+        end
+        x = x or 0
+        held = { point, relative, relativePoint, x, y or 0 }
+        shown = Inset(x, nil)
+        lastX = x + (tonumber(rawget(relative, "left")) or 0)
+        return setPoint(self, point, relative, relativePoint, x + shown, y or 0)
     end
     line.SetWidth = function(self, width)
-        return setWidth(self, math.max(1, (width or 0) - 2 * inset))
+        width = width or 0
+        if held then
+            shown = Inset(held[4], width)
+            setPoint(self, held[1], held[2], held[3], held[4] + shown, held[5])
+        end
+        lastWidth = width
+        return setWidth(self, math.max(1, width - 2 * shown))
     end
     return line
 end

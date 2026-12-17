@@ -1077,6 +1077,24 @@ do
     check("and centred under them", math.abs((x or 0) - (tab.span - line:GetWidth()) / 2) < 1)
     check("never wider than the tab", Glass.LineUnder(tab, 10) == 10)
 
+    -- A slide to another tab starts where the line was shown: the first
+    -- frame (the old tab's place and width, on the new tab) does not jump.
+    local shownWidth = line:GetWidth()
+    local _, _, _, shownX = line:GetPoint(1)
+    local shownLeft = tab.left + shownX
+    local first = strip.tabs[1]
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", first, "BOTTOMLEFT", tab.left - first.left, 0)
+    line:SetWidth(tab.span)
+    local _, _, _, startX = line:GetPoint(1)
+    check("a slide starts with the width shown", math.abs(line:GetWidth() - shownWidth) < 0.5)
+    check("and where it was shown", math.abs(first.left + startX - shownLeft) < 0.5)
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", first, "BOTTOMLEFT", 0, 0)
+    line:SetWidth(first.span)
+    check("and ends under the new tab's words",
+        math.abs(line:GetWidth() - (first.label:GetStringWidth() + 2 * Glass.TAB_LINE_PAD)) < 1)
+
     -- A top strip (not hanging) shortens its line too.
     local top = Widgets.CreateTabStrip(window, {
         { key = "a", text = "Profit" }, { key = "b", text = "Queue" },
@@ -1112,6 +1130,19 @@ do
         check("a value no choice has shows no line", #Lines() == 0)
     else
         check("the pick bar fits (test set up)", false)
+    end
+
+    -- A pick bar of numbers (CreatePickBar) is marked the same way.
+    local numbers = Widgets.CreatePickBar(window, { min = 1, max = 3, value = 2 })
+    if rawget(numbers, "isPickBar") then
+        local marked
+        for _, segment in ipairs(numbers.segments) do
+            local under = rawget(segment, "glassUnder")
+            if under and under.shown then marked = segment.value end
+        end
+        check("a pick bar of numbers marks its pick too", marked == 2, marked)
+    else
+        check("the number bar fits (test set up)", false)
     end
 
     -- The grip keeps its dots only: its faint top line went with the box.

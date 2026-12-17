@@ -1094,7 +1094,7 @@ function Window:Build()
         mark:SetTexture(([[Interface\AddOns\%s\Media\OneSettings\Center]]):format(ADDON or ""))
         mark:SetTexCoord(60 / 256, 197 / 256, 60 / 256, 197 / 256)
         mark:SetSize(MARK_SIZE, MARK_SIZE)
-        mark:SetPoint("CENTER", self.trim, "TOPLEFT", Glass.NAME_X + MARK_SIZE / 2, Glass.GEM_Y or (Glass.NAME_Y - 5))
+        mark:SetPoint("CENTER", self.trim, "TOPLEFT", Glass.NAME_X + MARK_SIZE / 2, Glass.NAME_Y - 7)
         self.mark = mark
         plate:ClearAllPoints()
         plate:SetPoint("TOPLEFT", self.trim, "TOPLEFT", Glass.NAME_X + MARK_SIZE + 6, Glass.NAME_Y)
