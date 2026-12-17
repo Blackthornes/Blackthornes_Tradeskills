@@ -228,7 +228,7 @@ local function Well(parent, cut)
             light:SetWidth(1)
             light:SetPoint("TOPLEFT", dark, "TOPRIGHT")
             light:SetPoint("BOTTOMLEFT", dark, "BOTTOMRIGHT")
-            light:SetColorTexture(1, 0.96, 0.88, 0.07)
+            light:SetColorTexture(1, 0.96, 0.88, 0.07) -- house-ok: the etched light, as Blackthornes UI draws it
         end
         return well
     end

@@ -346,6 +346,10 @@ do
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
     local slim = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true })
     check("a slim window is glass too", rawget(slim, "glass") == true)
+    local beside = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true, nameBeside = true })
+    local besideX = beside.plate and select(4, beside.plate:GetPoint(1))
+    check("a window that asks shows its name beside the emblem", beside.emblem ~= nil and beside.plate ~= nil
+        and beside.plate:IsShown() and type(besideX) == "number" and besideX > ns.GlassLook.EMBLEM_X, besideX)
     -- Bronze Plate in glass: solid dark faces, the main one bronze, never
     -- the solid gold the owner turned down (2026-12-10).
     local plain, on, held = Region(), Region(), Region()
@@ -812,17 +816,31 @@ do
     check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
     local base = {}
     for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local edge = {}
+    for _, tex in ipairs(body.edges) do edge[tex] = true end
     local function Worst(want)
         local worst = 0
-        for i, tex in ipairs(made) do worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        for i, tex in ipairs(made) do
+            if not edge[tex] then worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        end
         return worst
     end
     back:SetAlpha(0.15)
     check("at Most every piece fades, the shaded middle too", Worst(0.15) < 1e-6)
+    -- The edge turns to a thin gold line that still reads over the world.
+    local held = #body.edges > 0
+    for _, tex in ipairs(body.edges) do
+        if math.abs(tex:Shows() - 0.70 * Glass.SEE_EDGE) > 1e-6 then held = false end
+    end
+    check("the edge stays as a gold line, so the panel keeps its outline", held)
     check("the middle still shows a little", body.upper:Shows() > 0)
     check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
     back:SetAlpha(1)
-    check("solid again, whole", Worst(1) < 1e-6)
+    local whole = Worst(1) < 1e-6
+    for i, tex in ipairs(made) do
+        if edge[tex] and math.abs(tex:Shows() - base[i]) > 1e-6 then whole = false end
+    end
+    check("solid again, whole", whole)
 
     local face = GameTexture()
     Theme.PaintPlate(face, false, 0, false)
@@ -992,6 +1010,34 @@ do
         { width = 300, hanging = true })
     ns.GlassLook.TabsInside(plain, houseStrip, 28)
     check("without glass nothing changes", rawget(houseStrip, "glassInside") == nil)
+end
+
+print("")
+print("side panes sit on the glass (Tradeskills)")
+do
+    local function Panes(style)
+        Fresh("missing", { windowStyle = style })
+        local Theme = ns.Theme
+        local window = Window()
+        local pane = Theme.CreatePanel(window, "window")
+        local stripe = Theme.AccentStripe(pane, 2, 0.6)
+        local row = Region(window)
+        local mark = Theme.AccentStripe(row, 3)
+        local popup = Theme.CreatePanel(UIParent, "window", "metal")
+        local menu = Theme.CreatePanel(window, "panel", "borderLit")
+        return pane, stripe, mark, popup, menu
+    end
+    local function Hidden(tex) return tex.shown == false end
+    local pane, stripe, mark, popup, menu = Panes("glass")
+    check("a side pane has no fill in glass", Hidden(pane.background))
+    check("and no edge", pane.borderTextures and Hidden(pane.borderTextures[1]))
+    check("its gold stripe is a dark cut line", stripe.color and stripe.color[1] == 0 and stripe.color[4] > 0.5)
+    check("a row's gold mark keeps its gold", mark.color and mark.color[1] > 0.5)
+    check("a pop-up on its own keeps its fill", not Hidden(popup.background))
+    check("a menu keeps its fill", not Hidden(menu.background))
+    local housePane, houseStripe = Panes("titanforged")
+    check("the gold frame keeps its pane box", not Hidden(housePane.background))
+    check("and its gold stripe", houseStripe.color and houseStripe.color[1] > 0.5)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

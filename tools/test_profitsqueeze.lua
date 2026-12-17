@@ -226,7 +226,7 @@ local cardTitle = Label("Best Right Now")
 check("a card title is held at its top right", cardTitle.points.TOPRIGHT ~= nil, true)
 check("and not by its middle", cardTitle.points.RIGHT, nil)
 local cardNote = Label("Crafts That Pay").parent.note
-check("a card note is held only beside its value", cardNote.points.RIGHT, nil)
+check("outside glass a card note keeps the card's right edge", cardNote.points.RIGHT ~= nil, true)
 
 -- The glass look: the same tab, with the headings in Title Case, the count
 -- beside Queue All and the cards with no box. Every other look as before.
@@ -247,6 +247,8 @@ for _, label in ipairs(labels) do
     if label.points.RIGHT and label.points.RIGHT[2] == "LEFT" then count = label end
 end
 check("glass: the count moves up beside Queue All", count ~= nil, true)
+local glassNote = Label("Crafts That Pay").parent.note
+check("glass: a card note is held only beside its value", glassNote.points.RIGHT, nil)
 ns.Theme.Glass, ns.GlassLook, ns.Util.Titled, ns.Theme.Bare = nil, nil, nil, nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end

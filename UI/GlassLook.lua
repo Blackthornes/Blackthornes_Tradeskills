@@ -111,6 +111,9 @@ Glass.COLORS = {
     edge = White(0.13),
     edgeInner = White(0.12),
     edgeDark = Black(0.35),
+    -- The edge while See-Through fades the glass: a thin gold line that
+    -- still reads over a bright world (FILE_VERSION 11).
+    seeEdge = Rgb(214, 172, 86, 0.70),
     sheen = White(0.055),
     shadow = Black(0.55),
     accent = Rgb(230, 188, 92),
@@ -228,6 +231,8 @@ Glass.GEM_GAP = S(16)
 -- the same room, so a title bar laid out beside them still fits.
 Glass.GEM_X = 12
 Glass.EMBLEM = 26
+-- How strong the gold edge (seeEdge) shows while See-Through fades the rest.
+Glass.SEE_EDGE = 0.8
 Glass.EMBLEM_X = 24
 Glass.NAME_X = 14
 Glass.NAME_Y = -11
@@ -606,7 +611,15 @@ function Glass.Body(frame, opts)
     Paint(lower, Shade("bodyMid", "bodyBottom", midAlpha, alpha))
     body.upper, body.lower = upper, lower
 
-    -- The edge: four lines and a ring piece at each corner.
+    -- The edge: four lines and a ring piece at each corner. It stays when
+    -- See-Through fades the glass, so a panel keeps its edge against the
+    -- world (FILE_VERSION 11).
+    local function Kept(paint, faded)
+        return function(tex, k)
+            if k > 0 and k < 1 then return faded(tex, Glass.SEE_EDGE) end
+            paint(tex, k)
+        end
+    end
     if r > 0 then
         for _, corner in ipairs(CORNERS) do
             local ring = Tex("BORDER", -6)
@@ -614,7 +627,7 @@ function Glass.Body(frame, opts)
             ring:SetPoint(corner[1], frame, corner[1], 0, 0)
             ring:SetTexture(Glass.MEDIA .. "corner_edge10")
             ring:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-            body.edges[#body.edges + 1] = Paint(ring, Tinted("edge"))
+            body.edges[#body.edges + 1] = Paint(ring, Kept(Tinted("edge"), Tinted("seeEdge")))
         end
     end
     local function Line(a1, x1, y1, a2, x2, y2, w, h)
@@ -623,7 +636,7 @@ function Glass.Body(frame, opts)
         line:SetPoint(a2, frame, a2, x2, y2)
         if w then line:SetWidth(w) end
         if h then line:SetHeight(h) end
-        body.edges[#body.edges + 1] = Paint(line, Flat("edge"))
+        body.edges[#body.edges + 1] = Paint(line, Kept(Flat("edge"), Flat("seeEdge")))
         return line
     end
     Line("TOPLEFT", r, 0, "TOPRIGHT", -r, 0, nil, px)
@@ -1045,6 +1058,12 @@ function Glass.Dress(frame, opts)
         trim.plate:ClearAllPoints()
         trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", at[1] or Glass.NAME_X, at[2] or Glass.NAME_Y)
         trim.cornerName = true
+    elseif opts.title and opts.portrait and opts.nameBeside then
+        -- A window that asks for it (`opts.nameBeside`) keeps the emblem
+        -- and shows its name in gold just right of it (FILE_VERSION 11).
+        trim.plate = Plate(trim, opts.title, opts.unnamed)
+        trim.plate:ClearAllPoints()
+        trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", Glass.EMBLEM_X + Glass.EMBLEM / 2 + 8, Glass.NAME_Y)
     elseif opts.title then
         trim.plate = Plate(trim, opts.title, opts.portrait or opts.unnamed)
     end
@@ -2289,7 +2308,7 @@ function Glass.TabsInside(frame, strip, hang)
         light:SetPoint("TOPLEFT", cut, "BOTTOMLEFT")
         light:SetPoint("TOPRIGHT", cut, "BOTTOMRIGHT")
         light:SetHeight(1)
-        light:SetColorTexture(1, 0.96, 0.88, 0.07)
+        light:SetColorTexture(1, 0.96, 0.88, 0.07) -- house-ok: the etched light, as Blackthornes UI draws it
         frame.glassTabCut = cut
     end
 

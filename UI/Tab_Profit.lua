@@ -2630,6 +2630,8 @@ local function StopRanking()
 end
 
 local Draw
+-- Set in the glass look when the cards are made (see PlaceCards).
+local FitGlassCard
 
 --- Rank across frames, then draw. False when it must be done at once.
 local function RankInSlices()
@@ -2800,6 +2802,9 @@ local function UpdateCards(data)
     local stale = not last or time() - last > (ns.Config:Get("staleAfterSeconds") or 172800)
     third.value:SetTextColor(Theme.Unpack(stale and "warn" or "text"))
     third.note:SetText("")
+    if FitGlassCard then
+        for _, panel in ipairs(panels) do FitGlassCard(panel) end
+    end
 end
 
 function Draw(data)
@@ -3181,6 +3186,7 @@ local function BuildCrafts(container)
         panel.value:SetJustifyH("LEFT")
         panel.note = Theme.CreateLabel(panel, "small", "muted")
         panel.note:SetPoint("LEFT", panel.value, "RIGHT", 6, 0)
+        if not glass then panel.note:SetPoint("RIGHT", panel, "RIGHT", -8, 0) end
         panel.note:SetJustifyH("LEFT")
         widgets.cardPanels[index] = panel
         -- In the glass look the cards lose their boxes: their titles go
@@ -3190,6 +3196,20 @@ local function BuildCrafts(container)
             panel.title:SetTextColor(Theme.Unpack("muted"))
             if index < 3 then Theme.CutLine(panel, "RIGHT", 4, CARD_GAP / 2) end
         end
+    end
+    -- In the glass look a note follows its value, as in "Flask of Supreme
+    -- Power  +7g 50s each": the note keeps its own width, and the value
+    -- takes the rest of the card and no more than it needs.
+    function FitGlassCard(panel)
+        local room = panel.cardRoom
+        if type(room) ~= "number" or room <= 0 then return end
+        local function Wide(label)
+            local ok, w = pcall(label.GetStringWidth, label)
+            return (ok and type(w) == "number") and math.ceil(w) or 0
+        end
+        local noteWidth = math.min(Wide(panel.note) + 2, math.max(20, room - 40))
+        panel.note:SetWidth(math.max(1, noteWidth))
+        panel.value:SetWidth(math.max(12, math.min(Wide(panel.value) + 2, room - noteWidth)))
     end
     local function PlaceCards()
         local width = cards:GetWidth()
@@ -3201,12 +3221,11 @@ local function BuildCrafts(container)
             panel:SetWidth(each)
             -- "14 of 14" reads as one in the glass look: the count keeps
             -- its own width and the note follows it.
-            if glass and index == 2 then
-                panel.note:SetWidth(math.max(20, each - 16 - 6 - 40))
+            if glass then
+                panel.cardRoom = each - 16 - 6
+                FitGlassCard(panel)
             else
-                local valueWidth = math.max(40, each - 16 - 60)
-                panel.value:SetWidth(valueWidth)
-                panel.note:SetWidth(math.max(20, each - 16 - valueWidth - 6))
+                panel.value:SetWidth(math.max(40, each - 16 - 60))
             end
         end
     end

@@ -163,6 +163,8 @@ function UI:Build()
         local trim = ns.Titanforged:Dress(window, {
             title = "Blackthornes Tradeskills",
             portrait = true,
+            -- In the glass look the name shows beside the emblem.
+            nameBeside = true,
             slim = true,
             close = function() UI:Hide() end,
         })
