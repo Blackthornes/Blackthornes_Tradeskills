@@ -50,7 +50,7 @@ local ADDON, ns = ...
 local SharedWindow = {}
 ns.SharedWindow = SharedWindow
 
-local FILE_VERSION = 19
+local FILE_VERSION = 20
 SharedWindow.FILE_VERSION = FILE_VERSION
 
 local PLATE = "Blackthornes"
@@ -726,6 +726,11 @@ function SharedWindow.Build()
             hub.back = nil
             hub.prior = nil
         end
+        -- Any close but an addon's own on leaving counts, after the game's
+        -- window has gone too: Tradeskills closing what it opened at a
+        -- vendor brought Butler back a moment later (a player's video,
+        -- 2026-12-17). SharedWindow.Left's go-back looks at this.
+        if not hub.byItself then hub.closes = (hub.closes or 0) + 1 end
         if hub.current and type(hub.current.host) == "table" and type(hub.current.host.leave) == "function" then
             pcall(hub.current.host.leave)
         end
@@ -1532,8 +1537,11 @@ function SharedWindow.Left(key)
     hub.back = nil
     if hub.docked then SharedWindow.Undock() end
     if not (back and back.open and back.key and SharedWindow.On()) then return end
+    local closes = hub.closes
     local function Return()
         if hub.place then return end
+        -- Closed since (not by an addon leaving): it stays closed.
+        if hub.closes ~= closes then return end
         local frame = hub.frame
         if frame and frame:IsShown() then
             if not (hub.current and hub.current.key == back.key) then SharedWindow.Pick(back.key) end

@@ -6725,3 +6725,16 @@ while the mouse is on the icon (`Widgets.OnPriceHistorySpot`). Blackthornes
 UI's auction house puts the drawer away with its mouse off (its Veil walks
 the children), so nothing changes there. Tested in
 `tools/test_iconpricehistory.lua`.
+
+## Stays shut after a close on leaving (2026-12-17)
+
+A player's video: the one window up on Butler, a vendor opened, Tradeskills
+("Open By Itself At: Vendors") turned the window to itself, and when the
+vendor closed the window came back on Butler. `SharedWindow.Left` kept
+"go back to Butler" and Tradeskills' close came after it, so the go-back
+ran anyway. Now any close that is not an addon's own close on leaving
+(`Close(true)`) counts up `hub.closes`, and the go-back does nothing when
+the count moved since `Left`. `UI/SharedWindow.lua` FILE_VERSION 20, the
+same in all five; section 19 of `tools/test_sharedwindow.lua`. In
+Tradeskills, `UI:OpenWithShop` also leaves the one window alone when it is
+already up (`tools/test_stayclosed.lua`).
