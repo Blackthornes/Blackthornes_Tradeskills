@@ -989,6 +989,8 @@ function UI:BuildSizeGrip()
     grip:SetFrameLevel((window:GetFrameLevel() or 0) + 20)
     grip:EnableMouse(true)
     Theme.TopSheen(grip)
+    -- In the glass look the grip is bare gold dots, with no box.
+    if Theme.Glass and Theme.Glass() == true then Theme.Bare(grip) end
     self.sizeGrip = grip
 
     -- Six gold dots in a stair down to the bottom right corner, the shape
