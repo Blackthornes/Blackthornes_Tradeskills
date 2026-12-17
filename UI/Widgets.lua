@@ -3175,6 +3175,8 @@ end
 function Widgets.AddPriceHistoryHint(row)
     if not Widgets.OnPriceHistorySpot(row) then return end
     if not (GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(row)) then return end
+    -- A blank line first, so it stands apart from the row's own hints.
+    GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Click to see its price history"], 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end

@@ -104,6 +104,7 @@ Enter(spot)
 check("under the mouse the icon has its gold edge", EdgeShown(spot))
 check("the row's own hover shows, owned by the row", tip.owner == row and Has("In bags"))
 check("its last line says a click opens its price history", LastLine() == HINT, LastLine())
+check("with a blank line before it", tip.lines[#tip.lines - 1] == " ", tip.lines[#tip.lines - 1])
 check("the row stays lit", row.hoverEdge:IsShown())
 
 Leave(spot)
