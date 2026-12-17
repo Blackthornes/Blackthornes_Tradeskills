@@ -341,7 +341,7 @@ end
 
 local One = ns.OneSettings
 check("Tradeskills joined", One and One.hub.entries.tradeskills ~= nil)
-check("the shared file is version 6", One and One.FILE_VERSION == 6)
+check("the shared file is version 7", One and One.FILE_VERSION == 7)
 local Window = One.Window
 One:Open()
 check("it opens on All Addons", Window.addon == "all")
@@ -778,6 +778,48 @@ Window:ShowPage("all", "sharing")
 Type(Control("sharing", "Your Other Account:"), "Mira, Tobin")
 check("Your Other Account saves the names typed", linked == "Mira, Tobin", linked)
 ns.AccountLink = nil
+
+-- The glass look (FILE_VERSION 7, the approved glass mockups): each column
+-- is a well of its own, a picked row has a warm gold fill, and a small B
+-- sits before the window's name.
+do
+    local oldGlass, oldTitan = ns.GlassLook, ns.Titanforged
+    ns.GlassLook = { On = function() return true end, NAME_X = 14, NAME_Y = -11, GEM_Y = -16 }
+    ns.Titanforged = { Dress = function(_, frame)
+        local trim = CreateFrame("Frame", nil, frame)
+        trim.plate = CreateFrame("Frame", nil, trim)
+        trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", 14, -11)
+        return trim
+    end }
+    Window:Hide()
+    Window.frame = nil
+    Window:Build()
+    local wells = { Window.addonsWell, Window.pagesWell, Window.rowsWell }
+    local filled, edged = 0, 0
+    for _, well in ipairs(wells) do
+        local count = 0
+        for _, tex in ipairs(well.textures or {}) do if tex.color then count = count + 1 end end
+        if count == 1 then filled = filled + 1 end
+        if count > 1 then edged = edged + 1 end
+    end
+    check("in glass each column is a filled well", filled == 3, filled)
+    check("with no edge lines round it", edged == 0, edged)
+    local mark = Window.mark
+    check("a small B sits before the name", mark ~= nil and tostring(mark.texture or ""):find("OneSettings\\Center") ~= nil)
+    local _, _, _, x = Window.trim.plate:GetPoint(1)
+    check("and the name moves right of it", type(x) == "number" and x > 14 + 16)
+    Window:FillAddons()
+    local item = Window.addonItems[1]
+    item.picked = true
+    item:Paint()
+    local active = item.activeFill
+    check("a picked row has a warm fill", active.shown and active.color and (active.color[4] or 0) > 0)
+    item.picked = false
+    item:Paint()
+    check("not picked, the fill goes", not active.shown)
+    Window.frame = nil
+    ns.GlassLook, ns.Titanforged = oldGlass, oldTitan
+end
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesOneSettings = nil
