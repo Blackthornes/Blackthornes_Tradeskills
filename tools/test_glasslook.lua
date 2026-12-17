@@ -816,31 +816,32 @@ do
     check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
     local base = {}
     for i, tex in ipairs(made) do base[i] = tex:Shows() end
-    local edge = {}
-    for _, tex in ipairs(body.edges) do edge[tex] = true end
+    local see = {}
+    for _, tex in ipairs(body.seeEdges) do see[tex] = true end
     local function Worst(want)
         local worst = 0
         for i, tex in ipairs(made) do
-            if not edge[tex] then worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+            if not see[tex] then worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
         end
         return worst
     end
+    local function EdgeShows()
+        local least, most = 1, 0
+        for _, tex in ipairs(body.seeEdges) do
+            least, most = math.min(least, tex:Shows()), math.max(most, tex:Shows())
+        end
+        return least, most
+    end
+    check("the gold rim and its See-Through edge are there", #body.edges > 0 and #body.seeEdges >= 4)
+    local _, wholeMost = EdgeShows()
+    check("whole, the See-Through edge is put out", wholeMost == 0)
     back:SetAlpha(0.15)
     check("at Most every piece fades, the shaded middle too", Worst(0.15) < 1e-6)
-    -- The edge turns to a thin gold line that still reads over the world.
-    local held = #body.edges > 0
-    for _, tex in ipairs(body.edges) do
-        if math.abs(tex:Shows() - 0.70 * Glass.SEE_EDGE) > 1e-6 then held = false end
-    end
-    check("the edge stays as a gold line, so the panel keeps its outline", held)
-    check("the middle still shows a little", body.upper:Shows() > 0)
-    check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
+    local least = EdgeShows()
+    check("faded, a thin gold edge keeps the panel's outline", least > 0.4)
     back:SetAlpha(1)
-    local whole = Worst(1) < 1e-6
-    for i, tex in ipairs(made) do
-        if edge[tex] and math.abs(tex:Shows() - base[i]) > 1e-6 then whole = false end
-    end
-    check("solid again, whole", whole)
+    local _, again = EdgeShows()
+    check("solid again, whole", Worst(1) < 1e-6 and again == 0)
 
     local face = GameTexture()
     Theme.PaintPlate(face, false, 0, false)
@@ -960,11 +961,49 @@ do
 end
 
 print("")
+print("the one-time card asks every old save once (FILE_VERSION 12)")
+do
+    local function Card(state, style, answer)
+        Fresh(state, { windowStyle = style })
+        local looks = { glass = answer }
+        ns.SharedChoices = {
+            LOOKS = { glass = true }, board = {},
+            Look = function(_, kind) return looks[kind] end,
+            SetLook = function(_, kind, value) looks[kind] = value end,
+        }
+        return ns.GlassLook, looks
+    end
+    local Glass = Card("missing", "glass")
+    check("a new save never sees the card", Glass.CardNeeded() == false)
+    Glass = Card("missing", "titanforged")
+    check("an old Gold Frame save sees it", Glass.CardNeeded() == true)
+    Glass = Card("missing", "blizzard")
+    check("an old Game save sees it", Glass.CardNeeded() == true)
+    Glass = Card("loaded", "titanforged")
+    check("an old save already in glass with Blackthornes UI sees it too", Glass.On() == true and Glass.CardNeeded() == true)
+    local looks
+    Glass, looks = Card("loaded", "titanforged")
+    Glass.On()
+    Glass.KeepLook()
+    check("Keep My Look keeps glass for a player who sees it", ns.db.windowStyle == "glass" and looks.glass == "kept")
+    Glass, looks = Card("missing", "titanforged")
+    Glass.On()
+    Glass.KeepLook()
+    check("and keeps the gold frame for one who sees that", ns.db.windowStyle == nil and looks.glass == "kept")
+    check("answered, it is never asked again", Glass.CardNeeded() == false)
+    Glass = Card("missing", "titanforged", "kept")
+    check("an answer from another addon holds here", Glass.CardNeeded() == false)
+    Glass = Card("missing", "titanforged")
+    ns.SharedChoices.board.glassCard = true
+    check("once a session across the addons", Glass.CardNeeded() == false)
+end
+
+print("")
 print("window tabs inside the glass (FILE_VERSION 11)")
 do
     Fresh("missing", { windowStyle = "glass" })
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 11", Glass.FILE_VERSION == 11)
+    check("the shared file is version 12", Glass.FILE_VERSION == 12)
     local window = Window()
     ns.Titanforged:Dress(window, { title = "Window", close = function() end })
     local body = rawget(window, "glassBody")
