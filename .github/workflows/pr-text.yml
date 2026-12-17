@@ -1,8 +1,9 @@
 name: PR text
 
 # A pull request names no person: tools/check_pr_text.py fails when the
-# title or body holds the owner's name or a "Requested by" line. It runs
-# again when the title or body is edited.
+# title or body holds the owner's name or a "Requested by" line, and when
+# our own PR's body has no "Reviewed:" line (step 5 of the verify skill).
+# It runs again when the title or body is edited.
 
 on:
   pull_request:
