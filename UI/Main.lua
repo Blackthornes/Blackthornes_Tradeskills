@@ -388,7 +388,13 @@ function UI:BuildTabs()
     local content = Theme.CreatePanel(window, "panel")
     content:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", 0, -4)
     content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -EDGE_PAD, FOOTER_BOTTOM + FOOTER_HEIGHT + 2)
-    Theme.Recess(content)
+    -- In the glass look the tabs sit on the window's own glass, with no
+    -- sunk box round them.
+    if Theme.Glass and Theme.Glass() == true then
+        Theme.Bare(content)
+    else
+        Theme.Recess(content)
+    end
     self.content = content
 
     for _, tab in ipairs(self.tabOrder) do

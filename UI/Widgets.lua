@@ -797,6 +797,15 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
         switch:SetWidth(SWITCH_WIDTH)
     end
 
+    -- In the glass look the name comes first, then the switch, the way
+    -- Blackthornes UI's switches read. The switch's width stays the same.
+    if label and Theme.Glass and Theme.Glass() == true then
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", switch, "LEFT", 0, 0)
+        track:ClearAllPoints()
+        track:SetPoint("RIGHT", switch, "RIGHT", 0, 0)
+    end
+
     switch.label = label
     switch.box = track
     switch.knob = knob
@@ -2205,6 +2214,15 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
     pcall(glow.SetBlendMode, glow, "ADD")
     glow:Hide()
     strip.lineGlow = glow
+
+    -- opts.quiet: a second row of tabs under the first. In the glass look
+    -- its line is thinner and dimmer, with no glow, so the first row leads.
+    if opts.quiet and Theme.Glass and Theme.Glass() == true then
+        line:SetHeight(1)
+        line:SetAlpha(0.55)
+        glow:SetAlpha(0)
+        strip.quiet = true
+    end
     if blizzard and hanging then Look.TabStrip(strip) end
 
     --- Put the line under `button`, sliding there from wherever it is now,

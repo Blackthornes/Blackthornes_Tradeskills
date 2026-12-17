@@ -2198,7 +2198,9 @@ local function Build(container)
         -- The detail's switch opens on the list's pick.
         if PriceBy() == "salvager" then state.salvagerView = "salvager" end
 
-        local priceByLabel = Theme.CreateLabel(toolbar, "small", "accent", "RIGHT")
+        -- Plain words in the glass look, like the other names on the bar.
+        local glass = Theme.Glass and Theme.Glass() == true
+        local priceByLabel = Theme.CreateLabel(toolbar, "small", glass and "text" or "accent", "RIGHT")
         priceByLabel:SetPoint("RIGHT", priceBy, "LEFT", -6, 0)
         priceByLabel:SetText(L["Price By:"])
         widgets.priceByLabel = priceByLabel

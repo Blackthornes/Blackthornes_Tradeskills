@@ -216,6 +216,39 @@ check("and TIME is gone", Shown("TIME"), false)
 Resize(0)
 check("a width not known yet sets nothing aside", Shown("AGE"), true)
 
+print("")
+print("the cards over the list")
+
+-- A RIGHT point beside TOPLEFT also set the title's middle to the card's,
+-- so the title ran the card's full height and the value under it fell
+-- past the card's foot.
+local cardTitle = Label("Best Right Now")
+check("a card title is held at its top right", cardTitle.points.TOPRIGHT ~= nil, true)
+check("and not by its middle", cardTitle.points.RIGHT, nil)
+local cardNote = Label("Crafts That Pay").parent.note
+check("a card note is held only beside its value", cardNote.points.RIGHT, nil)
+
+-- The glass look: the same tab, with the headings in Title Case, the count
+-- beside Queue All and the cards with no box. Every other look as before.
+print("")
+print("the glass look")
+check("outside glass the headings are capitals", Label("CRAFT") ~= nil, true)
+labels = {}
+ns.Theme.Glass = function() return true end
+ns.GlassLook = { On = function() return true end }
+ns.Util.Titled = function(text) return text == "CRAFT" and "Craft" or text end
+local bared = 0
+ns.Theme.Bare = function(panel) bared = bared + 1; return panel end
+tabs.profit.build(NewFrame())
+check("glass: the name heading in Title Case", Label("Craft") ~= nil, true)
+check("glass: the cards and the side pane lose their boxes", bared >= 4, true)
+local count
+for _, label in ipairs(labels) do
+    if label.points.RIGHT and label.points.RIGHT[2] == "LEFT" then count = label end
+end
+check("glass: the count moves up beside Queue All", count ~= nil, true)
+ns.Theme.Glass, ns.GlassLook, ns.Util.Titled, ns.Theme.Bare = nil, nil, nil, nil
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")

@@ -1038,7 +1038,14 @@ local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
     detail:SetWidth(DETAIL_WIDTH)
 
-    Theme.AccentStripe(detail, 2, 0.6)
+    -- In the glass look the pane sits on the window's glass, parted from
+    -- the list by a line cut into it.
+    if Theme.Glass and Theme.Glass() == true then
+        Theme.Bare(detail)
+        Theme.CutLine(detail, "LEFT", 4)
+    else
+        Theme.AccentStripe(detail, 2, 0.6)
+    end
 
     local icon = Theme.CreateItemIcon(detail, 30)
     icon:SetPoint("TOPLEFT", 12, -12)
@@ -3157,12 +3164,16 @@ local function BuildCrafts(container)
     cards:SetHeight(CARDS_HEIGHT)
     widgets.cards = cards
     widgets.cardPanels = {}
+    local glass = Theme.Glass and Theme.Glass() == true
     for index, title in ipairs({ L["Best Right Now"], L["Crafts That Pay"], L["Prices Read"] }) do
         local panel = Theme.CreatePanel(cards, "glass", "border")
         panel:SetHeight(CARDS_HEIGHT)
         panel.title = Theme.CreateLabel(panel, "tiny", "accent")
         panel.title:SetPoint("TOPLEFT", 8, -6)
-        panel.title:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
+        -- TOPRIGHT, not RIGHT: a RIGHT point also set the title's middle to
+        -- the card's, so the title ran the card's full height and pushed
+        -- the value down past the card.
+        panel.title:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -6)
         panel.title:SetJustifyH("LEFT")
         panel.title:SetText(title)
         panel.value = Theme.CreateLabel(panel, "normal", "text")
@@ -3170,9 +3181,15 @@ local function BuildCrafts(container)
         panel.value:SetJustifyH("LEFT")
         panel.note = Theme.CreateLabel(panel, "small", "muted")
         panel.note:SetPoint("LEFT", panel.value, "RIGHT", 6, 0)
-        panel.note:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
         panel.note:SetJustifyH("LEFT")
         widgets.cardPanels[index] = panel
+        -- In the glass look the cards lose their boxes: their titles go
+        -- quiet and a line cut into the glass parts each from the next.
+        if glass then
+            Theme.Bare(panel)
+            panel.title:SetTextColor(Theme.Unpack("muted"))
+            if index < 3 then Theme.CutLine(panel, "RIGHT", 4, CARD_GAP / 2) end
+        end
     end
     local function PlaceCards()
         local width = cards:GetWidth()
@@ -3182,7 +3199,15 @@ local function BuildCrafts(container)
             panel:ClearAllPoints()
             panel:SetPoint("TOPLEFT", cards, "TOPLEFT", (index - 1) * (each + CARD_GAP), 0)
             panel:SetWidth(each)
-            panel.value:SetWidth(math.max(40, each - 16 - 60))
+            -- "14 of 14" reads as one in the glass look: the count keeps
+            -- its own width and the note follows it.
+            if glass and index == 2 then
+                panel.note:SetWidth(math.max(20, each - 16 - 6 - 40))
+            else
+                local valueWidth = math.max(40, each - 16 - 60)
+                panel.value:SetWidth(valueWidth)
+                panel.note:SetWidth(math.max(20, each - 16 - valueWidth - 6))
+            end
         end
     end
     cards:SetScript("OnSizeChanged", PlaceCards)
@@ -3353,6 +3378,12 @@ local function BuildCrafts(container)
     GrowToFit(queueAll)
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 2)
     widgets.queueAll = queueAll
+    -- In the glass look the window's tabs sit where the count was, so it
+    -- moves up beside Queue All.
+    if Theme.Glass and Theme.Glass() == true then
+        countLabel:ClearAllPoints()
+        countLabel:SetPoint("RIGHT", queueAll, "LEFT", -10, 0)
+    end
 
     -- Detail panel
     local detail = BuildDetail(container)

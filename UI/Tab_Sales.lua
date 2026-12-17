@@ -1727,7 +1727,7 @@ local function Build(container)
             state.period = value
         end
         Refresh()
-    end, { width = 560 })
+    end, { width = 560, quiet = true })
     period:SetPoint("LEFT", 0, 0)
     period:Select(CurrentPeriod())
     widgets.period = period
@@ -1754,7 +1754,7 @@ local function Build(container)
     local who = Widgets.CreateTabStrip(toolbar, WHO, function(value)
         state.who = value
         Refresh()
-    end, { width = DETAIL_WIDTH })
+    end, { width = DETAIL_WIDTH, quiet = true })
     who:SetPoint("RIGHT", 0, 0)
     who:Select(state.who)
     widgets.who = who

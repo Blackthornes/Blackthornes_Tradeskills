@@ -230,6 +230,42 @@ function Theme.CreatePanel(parent, backgroundKey, borderKey)
     return panel
 end
 
+--- True while the glass look is on (UI/GlassLook.lua).
+function Theme.Glass()
+    local glass = ns.GlassLook
+    return glass and glass.On and glass.On() and true or false
+end
+
+--- A panel that sits on the window's own glass: no fill and no edge, so
+--- there is no box inside a box. Its words and rows stay as they are.
+function Theme.Bare(panel)
+    if not panel then return panel end
+    if panel.background then
+        panel.background:SetColorTexture(0, 0, 0, 0)
+        panel.background:Hide()
+    end
+    for _, edge in ipairs(panel.borderTextures or {}) do edge:Hide() end
+    return panel
+end
+
+--- A line cut into the glass along one side of `frame` ("LEFT" or
+--- "RIGHT"): a dark line and a faint light one beside it, inset `inset`
+--- from the top and bottom. It parts two panes with no box round either.
+function Theme.CutLine(frame, side, inset, offset)
+    inset, offset = inset or 0, offset or 0
+    local dark = frame:CreateTexture(nil, "ARTWORK")
+    dark:SetWidth(1)
+    dark:SetColorTexture(0, 0, 0, 0.62)
+    dark:SetPoint("TOP" .. side, frame, "TOP" .. side, offset, -inset)
+    dark:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, offset, inset)
+    local light = frame:CreateTexture(nil, "ARTWORK")
+    light:SetWidth(1)
+    light:SetColorTexture(1, 0.96, 0.88, 0.07)
+    light:SetPoint("TOPLEFT", dark, "TOPRIGHT")
+    light:SetPoint("BOTTOMLEFT", dark, "BOTTOMRIGHT")
+    return dark, light
+end
+
 --- A text label.
 function Theme.CreateLabel(parent, size, colorKey, justify)
     local label = parent:CreateFontString(nil, "OVERLAY")
