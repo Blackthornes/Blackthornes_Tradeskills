@@ -6788,3 +6788,25 @@ Over 1000 lines, same rule: `UI/SettingsOnePages.lua` (Tradeskills' pages in the
 Over 800 lines: `UI/ShoppingListsView.lua`, `UI/SharedWindow.lua`, `UI/Theme.lua`, `UI/DealsWrits.lua`, `UI/RecipeBookView.lua`, `Logic/Travel.lua`, `Logic/MailHaul.lua`, `Logic/MerchantsFavor.lua`, `Logic/Writs.lua`, `Logic/GoldLog.lua`, `Core/Util.lua`, `tools/test_craftpane.lua`, `tools/test_mail.lua`.
 
 The same file lives in several addons: `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `Logic/Travel.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
+## Settings polish in glass (2026-12-17)
+
+GlassLook FILE_VERSION 14 and OneSettings FILE_VERSION 7, the same in all
+five addons, from the approved glass mockups:
+
+- The Settings window's three columns are wells of their own (`wellDeep`,
+  a color only the glass look has, added by `Glass.Apply`). Rows are a
+  shade lighter than the well; a picked row has the warm `glassActive`
+  fill and its gold edge. A small B (the emblem's `Center` art) sits
+  before "Settings", level with the name.
+- A pick bar's picked choice has a thin gold line along its foot
+  (`Glass.MarkPicked`, wrapped over `CreatePickDropdown` and
+  `CreatePickBar`). Hidden when greyed out or when nothing is picked.
+- The gold line under an open tab is as wide as its words plus
+  `Glass.TAB_LINE_PAD` each side (`Glass.LineUnder`). A strip's gliding
+  line (`Glass.ShortLine`) blends the gap it takes off from the old tab's
+  to the new one's as the slide goes, so a slide never jumps at its start.
+- `Glass.EMBLEM` is 20 (was 26), centred on `Glass.GEM_Y`.
+- `Glass.TuckGrip` hides every BACKGROUND and BORDER region of a grip, so
+  only its dots stay (the grip's `Theme.TopSheen` line read as a dash).
+  Words at a window's foot keep `Glass.GripRoom()` clear of the right
+  edge (Pets' version text).
