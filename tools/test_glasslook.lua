@@ -1141,6 +1141,9 @@ do
     oneGrip.SetFrameStrata = function(_, value) strata = value end
     pageTrim:SetShown(false)
     check("the one window's grip sits over a page inside it", strata == "DIALOG" and oneGrip.level > 40)
+    one.GetFrameStrata = function() return "HIGH" end
+    pageTrim:SetShown(true)
+    check("and back to the one window's strata when the page leaves", strata == "HIGH" and oneGrip.level < 40 + 200)
     _G.BlackthornesOneWindow = nil
 
     Fresh("missing", { windowStyle = "titanforged" })

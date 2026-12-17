@@ -1200,7 +1200,11 @@ function Glass.Dress(frame, opts)
     local body = rawget(frame, "glassBody")
     if type(body) == "table" and type(body.SetHosted) == "function" then
         local show, hide, setShown = trim.Show, trim.Hide, trim.SetShown
-        trim.Show = function(self, ...) body:SetHosted(false); return show(self, ...) end
+        trim.Show = function(self, ...)
+            body:SetHosted(false)
+            Glass.GripOver(frame, true)
+            return show(self, ...)
+        end
         trim.Hide = function(self, ...)
             body:SetHosted(true)
             Glass.GripOver(frame)
@@ -1208,7 +1212,7 @@ function Glass.Dress(frame, opts)
         end
         trim.SetShown = function(self, shown, ...)
             body:SetHosted(not shown)
-            if not shown then Glass.GripOver(frame) end
+            Glass.GripOver(frame, shown)
             return setShown(self, shown, ...)
         end
     end
@@ -1251,15 +1255,17 @@ function Glass.FindGrip(frame)
 end
 
 --- A window put inside the one window may sit in a higher strata than the
---- one window itself, over its corner: the one window's grip goes over it.
+--- one window itself, over its corner: the one window's grip goes over it,
+--- and back to the one window's own strata when the page leaves (`left`).
 Glass.ONE_WINDOW = "BlackthornesOneWindow"
-function Glass.GripOver(page)
+function Glass.GripOver(page, left)
     local one = rawget(_G, Glass.ONE_WINDOW)
     local grip = type(one) == "table" and rawget(one, "glassGrip") or nil
     if type(grip) ~= "table" or one == page then return end
+    local over = left and one or page
     pcall(function()
-        grip:SetFrameStrata(page:GetFrameStrata())
-        grip:SetFrameLevel(page:GetFrameLevel() + Glass.GRIP_LEVEL)
+        grip:SetFrameStrata(over:GetFrameStrata())
+        grip:SetFrameLevel(over:GetFrameLevel() + Glass.GRIP_LEVEL)
     end)
 end
 
