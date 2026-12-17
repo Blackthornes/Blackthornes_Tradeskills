@@ -10,6 +10,9 @@ the fix's PR: an id, what goes wrong in plain words, the fix that found it,
 a line that must be flagged (bad) and a line that must not (good).
 tools/test_check_bug_patterns.py runs every entry's two lines.
 
+It reads one line at a time: a call split over lines is not checked, and
+it sees a shape only where it is written out, not through a local name.
+
 A line the check gets wrong can carry `-- bug-pattern-ok: <id>` with the
 reason, so the next reader sees why it is safe.
 
@@ -24,8 +27,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Folders that are not shipped code, or are written by a tool.
-SKIP_DIRS = ("tools/", "Data/", "Locale/", "Libs/", "libs/", ".github/", "Docs/", "docs/")
+# Folders that are not shipped code. Data/ is read too: in some addons it
+# holds hand-written code beside the generated tables.
+SKIP_DIRS = ("tools/", "Locale/", "Libs/", "libs/", ".github/", "Docs/", "docs/")
 
 WAIVER = re.compile(r"--\s*bug-pattern-ok:\s*([\w-]+)")
 
@@ -76,22 +80,47 @@ def calls(code, name_regex):
             yield args
 
 
-MANY_VALUES = re.compile(r"^(select\s*\(|(string\.)?(gsub|find)\s*\(|[\w.\]\[\"']+\s*:\s*(gsub|find)\s*\()")
+MANY_VALUES = re.compile(r"^(select|strsplit|(string\.)?(gsub|find)|[\w.\]\[\"']+\s*:\s*(gsub|find))\s*\(")
+
+
+def one_call(arg, head):
+    """True when arg is that one call and nothing after it."""
+    m = head.match(arg)
+    if not m:
+        return False
+    depth, quote = 0, None
+    for i in range(m.end() - 1, len(arg)):
+        ch = arg[i]
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return arg[i + 1:].strip() == ""
+    return False
 
 
 def tonumber_many(code):
     # tonumber(x, base): every value after the first becomes the base.
     for args in calls(code, r"(?<![\w.:])tonumber"):
-        if len(args) == 1 and MANY_VALUES.match(args[0]) and args[0].endswith(")"):
+        if len(args) == 1 and one_call(args[0], MANY_VALUES):
             return True
     return False
+
+
+GSUB = re.compile(r"^((string\.)?gsub|[\w.\]\[\"']+\s*:\s*gsub)\s*\(")
 
 
 def insert_gsub(code):
     # table.insert(t, s:gsub(...)) passes the count too, so it becomes
     # insert(t, position, count) or raises.
     for args in calls(code, r"(?<![\w.:])(table\.insert|tinsert)"):
-        if len(args) == 2 and re.match(r"^((string\.)?gsub\s*\(|[\w.\]\[\"']+\s*:\s*gsub\s*\()", args[1]):
+        if len(args) == 2 and one_call(args[1], GSUB):
             return True
     return False
 
@@ -159,9 +188,9 @@ PATTERNS = [
     },
     {
         "id": "game-frame-call",
-        "why": "Hiding, showing or moving the game's own frames from addon code taints them (Edit Mode broke).",
-        "found": "Equipment quest tracker and bag button hide (Edit Mode taint)",
-        "regex": GAME_FRAME + r"\s*:\s*(Hide|Show|SetShown|SetPoint|ClearAllPoints|SetParent|SetAlpha)\s*\(",
+        "why": "Hiding, showing or moving the game's own frames from addon code taints them (Edit Mode broke). Fade one with ns.Veil instead.",
+        "found": "Equipment quest tracker and bag button hide (Edit Mode taint); catches named frames ending in Frame, Tracker or Cluster, or read from _G",
+        "regex": GAME_FRAME + r"\s*:\s*(Hide|Show|SetShown|SetPoint|ClearAllPoints|SetParent)\s*\(",
         "bad": "ObjectiveTrackerFrame:Hide()",
         "good": "BlackthornesFarmerFrame:Hide()",
     },
@@ -169,7 +198,7 @@ PATTERNS = [
         "id": "game-frame-write",
         "why": "Writing a field on the game's own frames taints them (chat frames broke in battlegrounds).",
         "found": "Tradeskills Hide Sale Messages chat swap (PvP taint)",
-        "regex": r"(_G\.(?!Blackthornes|SlashCmdList)[A-Z]\w*|_G\[\s*[\"'](?!Blackthornes)[^\"']+[\"']\s*\])\.\w+\s*=(?!=)|\.AddMessage\s*=(?!=)",
+        "regex": r"(_G\.(?!Blackthornes|SlashCmdList|StaticPopupDialogs)[A-Z]\w*|_G\[\s*[\"'](?!Blackthornes)[^\"']+[\"']\s*\])\.\w+\s*=(?!=)|\.AddMessage\s*=(?!=)",
         "bad": "frame.AddMessage = function(self, text, ...) end",
         "good": "hooksecurefunc(frame, \"AddMessage\", Note)",
     },
@@ -177,22 +206,29 @@ PATTERNS = [
         "id": "name-compare",
         "why": "A character is its GUID, never a name; names are the same across realms and accounts.",
         "found": "one key per character rule",
-        "regex": r"UnitName\(\s*[\"']player[\"']\s*\)\s*[=~]=|[=~]=\s*UnitName\(",
+        "regex": r"UnitName\(\s*[\"']player[\"']\s*\)\s*[=~]=|[=~]=\s*UnitName\(\s*[\"']player[\"']\s*\)",
         "bad": "if UnitName(\"player\") == owner then",
         "good": "if Characters:IsPlaying(owner) then",
     },
 ]
 
 
+LONG_OPEN = re.compile(r"\[(=*)\[")
+
+
 def strip(line, in_long):
-    """Drop comments from a line. Returns (code, in_long_comment)."""
+    """Drop comments and long [[ ]] strings from a line.
+
+    in_long is False, or the "]]" (or "]==]") that ends the long comment or
+    string the line starts in. Returns (code, in_long after the line).
+    """
     out, i, quote = [], 0, None
     while i < len(line):
         if in_long:
-            end = line.find("]]", i)
+            end = line.find(in_long, i)
             if end < 0:
-                return "".join(out), True
-            i, in_long = end + 2, False
+                return "".join(out), in_long
+            i, in_long = end + len(in_long), False
             continue
         ch = line[i]
         if quote:
@@ -203,19 +239,27 @@ def strip(line, in_long):
                 continue
             if ch == quote:
                 quote = None
-        elif ch in "\"'":
+            i += 1
+            continue
+        if ch in "\"'":
             quote = ch
             out.append(ch)
-        elif line.startswith("--", i):
-            if re.match(r"--\[=*\[", line[i:]):
-                in_long = True
-                i = line.index("[", i + 3) + 1
-                continue
-            break
-        else:
-            out.append(ch)
+            i += 1
+            continue
+        if line.startswith("--", i):
+            m = LONG_OPEN.match(line, i + 2)
+            if not m:
+                break
+            in_long, i = "]" + m.group(1) + "]", m.end()
+            continue
+        m = LONG_OPEN.match(line, i) if ch == "[" else None
+        if m:
+            out.append('""')
+            in_long, i = "]" + m.group(1) + "]", m.end()
+            continue
+        out.append(ch)
         i += 1
-    return "".join(out), False
+    return "".join(out), in_long
 
 
 def hits(code, pattern):

@@ -32,7 +32,7 @@ def main():
     code, inside = cbp.strip("x = 1 --[[ TargetUnit(\"target\")", False)
     if not inside or "TargetUnit" in code:
         failures.append("a long comment's first line was read as code")
-    code, inside = cbp.strip("TargetUnit(\"target\") ]] y = 2", True)
+    code, inside = cbp.strip("TargetUnit(\"target\") ]] y = 2", "]]")
     if inside or "TargetUnit" in code or "y = 2" not in code:
         failures.append("a long comment's last line was read wrong")
     # "--" inside a string is not a comment.
