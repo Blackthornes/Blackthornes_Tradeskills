@@ -2125,7 +2125,8 @@ end
 -- that fits the rightmost page, so the slider cannot overscroll.
 local function FitProfitColumns()
     local room = widgets.headingFrame:GetWidth() or 0
-    local available = room - (8 + MARK_GUTTER + ICON_GUTTER + NAME_MIN + 4 + 8)
+    -- Before the first layout there is no measured width to constrain.
+    local available = room <= 0 and math.huge or room - (8 + MARK_GUTTER + ICON_GUTTER + NAME_MIN + 4 + 8)
     local active = {}
     for i = #COLUMNS, 1, -1 do
         local c = COLUMNS[i]
@@ -2198,14 +2199,16 @@ local function BuildColumnScroll(container, list, queueAll)
     slider:SetValueStep(1)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
     local track = slider:CreateTexture(nil, "BACKGROUND")
-    track:SetPoint("LEFT")
-    track:SetPoint("RIGHT")
-    track:SetHeight(6)
-    track:SetColorTexture(0.29, 0.23, 0.12, 1)
-    local thumb = slider:CreateTexture(nil, "ARTWORK")
-    thumb:SetSize(30, 10)
-    thumb:SetColorTexture(0.78, 0.62, 0.29, 1)
-    slider:SetThumbTexture(thumb)
+    if track then
+        track:SetPoint("LEFT")
+        track:SetPoint("RIGHT")
+        track:SetHeight(6)
+        track:SetColorTexture(0.29, 0.23, 0.12, 1)
+        local thumb = slider:CreateTexture(nil, "ARTWORK")
+        thumb:SetSize(30, 10)
+        thumb:SetColorTexture(0.78, 0.62, 0.29, 1)
+        slider:SetThumbTexture(thumb)
+    end
     slider:SetScript("OnValueChanged", function(_, value) move(value) end)
     local vertical = list:GetScript("OnMouseWheel")
     list:SetScript("OnMouseWheel", function(self, delta)
