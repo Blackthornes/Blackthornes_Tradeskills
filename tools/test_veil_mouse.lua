@@ -63,5 +63,16 @@ check("the frame takes clicks again", game.click and game.motion)
 check("the later piece gets back what it had", label.click and not label.motion)
 check("alpha back", game.alpha == 1)
 
+-- A window caught as it fades in (another addon sets it to 0 as it shows,
+-- then fades it up) comes back drawn in full, not at what was found then.
+-- It stayed see-through until a reload.
+for _, found in ipairs({ 0, 0.4 }) do
+    local fading = New()
+    fading.alpha = found
+    check("covering a window at " .. found .. " says done", Veil:Cover(fading) == true)
+    check("uncovering it says done", Veil:Uncover(fading) == true)
+    check("a window found at " .. found .. " comes back in full", fading.alpha == 1)
+end
+
 _G.InCombatLockdown = savedCombat
 print(("veil mouse: %d checks passed"):format(checks))
