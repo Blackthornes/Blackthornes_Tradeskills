@@ -4,6 +4,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -1031,7 +1038,14 @@ local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
     detail:SetWidth(DETAIL_WIDTH)
 
-    Theme.AccentStripe(detail, 2, 0.6)
+    -- In the glass look the pane sits on the window's glass, parted from
+    -- the list by a line cut into it.
+    if Theme.Glass and Theme.Glass() == true then
+        Theme.Bare(detail)
+        Theme.CutLine(detail, "LEFT", 4)
+    else
+        Theme.AccentStripe(detail, 2, 0.6)
+    end
 
     local icon = Theme.CreateItemIcon(detail, 30)
     icon:SetPoint("TOPLEFT", 12, -12)
@@ -2616,6 +2630,8 @@ local function StopRanking()
 end
 
 local Draw
+-- Set in the glass look when the cards are made (see PlaceCards).
+local FitGlassCard
 
 --- Rank across frames, then draw. False when it must be done at once.
 local function RankInSlices()
@@ -2786,6 +2802,9 @@ local function UpdateCards(data)
     local stale = not last or time() - last > (ns.Config:Get("staleAfterSeconds") or 172800)
     third.value:SetTextColor(Theme.Unpack(stale and "warn" or "text"))
     third.note:SetText("")
+    if FitGlassCard then
+        for _, panel in ipairs(panels) do FitGlassCard(panel) end
+    end
 end
 
 function Draw(data)
@@ -3150,12 +3169,16 @@ local function BuildCrafts(container)
     cards:SetHeight(CARDS_HEIGHT)
     widgets.cards = cards
     widgets.cardPanels = {}
+    local glass = Theme.Glass and Theme.Glass() == true
     for index, title in ipairs({ L["Best Right Now"], L["Crafts That Pay"], L["Prices Read"] }) do
         local panel = Theme.CreatePanel(cards, "glass", "border")
         panel:SetHeight(CARDS_HEIGHT)
         panel.title = Theme.CreateLabel(panel, "tiny", "accent")
         panel.title:SetPoint("TOPLEFT", 8, -6)
-        panel.title:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
+        -- TOPRIGHT, not RIGHT: a RIGHT point also set the title's middle to
+        -- the card's, so the title ran the card's full height and pushed
+        -- the value down past the card.
+        panel.title:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -6)
         panel.title:SetJustifyH("LEFT")
         panel.title:SetText(title)
         panel.value = Theme.CreateLabel(panel, "normal", "text")
@@ -3163,9 +3186,30 @@ local function BuildCrafts(container)
         panel.value:SetJustifyH("LEFT")
         panel.note = Theme.CreateLabel(panel, "small", "muted")
         panel.note:SetPoint("LEFT", panel.value, "RIGHT", 6, 0)
-        panel.note:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
+        if not glass then panel.note:SetPoint("RIGHT", panel, "RIGHT", -8, 0) end
         panel.note:SetJustifyH("LEFT")
         widgets.cardPanels[index] = panel
+        -- In the glass look the cards lose their boxes: their titles go
+        -- quiet and a line cut into the glass parts each from the next.
+        if glass then
+            Theme.Bare(panel)
+            panel.title:SetTextColor(Theme.Unpack("muted"))
+            if index < 3 then Theme.CutLine(panel, "RIGHT", 4, CARD_GAP / 2) end
+        end
+    end
+    -- In the glass look a note follows its value, as in "Flask of Supreme
+    -- Power  +7g 50s each": the note keeps its own width, and the value
+    -- takes the rest of the card and no more than it needs.
+    function FitGlassCard(panel)
+        local room = panel.cardRoom
+        if type(room) ~= "number" or room <= 0 then return end
+        local function Wide(label)
+            local ok, w = pcall(label.GetStringWidth, label)
+            return (ok and type(w) == "number") and math.ceil(w) or 0
+        end
+        local noteWidth = math.min(Wide(panel.note) + 2, math.max(20, room - 40))
+        panel.note:SetWidth(math.max(1, noteWidth))
+        panel.value:SetWidth(math.max(12, math.min(Wide(panel.value) + 2, room - noteWidth)))
     end
     local function PlaceCards()
         local width = cards:GetWidth()
@@ -3175,7 +3219,14 @@ local function BuildCrafts(container)
             panel:ClearAllPoints()
             panel:SetPoint("TOPLEFT", cards, "TOPLEFT", (index - 1) * (each + CARD_GAP), 0)
             panel:SetWidth(each)
-            panel.value:SetWidth(math.max(40, each - 16 - 60))
+            -- "14 of 14" reads as one in the glass look: the count keeps
+            -- its own width and the note follows it.
+            if glass then
+                panel.cardRoom = each - 16 - 6
+                FitGlassCard(panel)
+            else
+                panel.value:SetWidth(math.max(40, each - 16 - 60))
+            end
         end
     end
     cards:SetScript("OnSizeChanged", PlaceCards)
@@ -3198,12 +3249,12 @@ local function BuildCrafts(container)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 8 + MARK_GUTTER + ICON_GUTTER, 0)
-    nameHeading:SetText(L["CRAFT"])
+    nameHeading:SetText(Titled(L["CRAFT"]))
 
     widgets.headings = {}
     for _, column in ipairs(COLUMNS) do
         local heading = Theme.CreateLabel(headings, "tiny", "muted", column.justify or "RIGHT")
-        heading:SetText(column.label)
+        heading:SetText(Titled(column.label))
         widgets.headings[column.key] = heading
     end
 
@@ -3346,6 +3397,12 @@ local function BuildCrafts(container)
     GrowToFit(queueAll)
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 2)
     widgets.queueAll = queueAll
+    -- In the glass look the window's tabs sit where the count was, so it
+    -- moves up beside Queue All.
+    if Theme.Glass and Theme.Glass() == true then
+        countLabel:ClearAllPoints()
+        countLabel:SetPoint("RIGHT", queueAll, "LEFT", -10, 0)
+    end
 
     -- Detail panel
     local detail = BuildDetail(container)

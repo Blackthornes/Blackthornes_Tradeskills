@@ -8,6 +8,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -1892,12 +1899,12 @@ local function Build(container)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 28, 0)
-    nameHeading:SetText(L["RECIPE"])
+    nameHeading:SetText(Titled(L["RECIPE"]))
 
     local cells = {}
     for _, column in ipairs(COLUMNS) do
         local heading = Theme.CreateLabel(headings, "tiny", "muted", column.justify or "RIGHT")
-        heading:SetText(column.label)
+        heading:SetText(Titled(column.label))
         cells[column.key] = heading
     end
     widgets.headingCells = cells

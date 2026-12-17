@@ -341,7 +341,7 @@ end
 
 local One = ns.OneSettings
 check("Tradeskills joined", One and One.hub.entries.tradeskills ~= nil)
-check("the shared file is version 4", One and One.FILE_VERSION == 4)
+check("the shared file is version 6", One and One.FILE_VERSION == 6)
 local Window = One.Window
 One:Open()
 check("it opens on All Addons", Window.addon == "all")

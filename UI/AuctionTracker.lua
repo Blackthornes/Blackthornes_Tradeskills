@@ -30,6 +30,13 @@
 local ADDON, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Util = ns.Util
 
@@ -493,15 +500,15 @@ function AuctionTrackerUI:Build()
     headings:SetHeight(14)
     local item = Theme.CreateLabel(headings, "tiny", "accent", "LEFT")
     item:SetPoint("LEFT", 4, 0)
-    item:SetText(L["ITEM"])
+    item:SetText(Titled(L["ITEM"]))
     local price = Theme.CreateLabel(headings, "tiny", "accent", "RIGHT")
     price:SetPoint("RIGHT", -4, 0)
     price:SetWidth(PRICE_W)
-    price:SetText(L["PRICE"])
+    price:SetText(Titled(L["PRICE"]))
     local left = Theme.CreateLabel(headings, "tiny", "accent", "RIGHT")
     left:SetPoint("RIGHT", price, "LEFT", -6, 0)
     left:SetWidth(LEFT_W)
-    left:SetText(L["LEFT"])
+    left:SetText(Titled(L["LEFT"]))
     self.headings = headings
 
     local empty = Theme.CreateLabel(body, "small", "dim", "CENTER")
@@ -883,7 +890,7 @@ local function Stamp(self, going, timing)
     local word = Theme.CreateLabel(stamp, 15, "gilt", "CENTER")
     pcall(word.SetFont, word, Theme.FONT, 15, "OUTLINE")
     word:SetPoint("CENTER", 0, 0)
-    word:SetText(L["SOLD"])
+    word:SetText(Titled(L["SOLD"]))
     pcall(stamp.SetRotation, stamp, math.rad(-8))
     stamp:SetAlpha(0)
     going.stamp = stamp

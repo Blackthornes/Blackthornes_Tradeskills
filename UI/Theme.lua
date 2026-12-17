@@ -227,7 +227,53 @@ function Theme.CreatePanel(parent, backgroundKey, borderKey)
         Theme.Border(panel, borderKey or "border")
     end
 
+    -- In the glass look a side pane inside a window sits on the window's
+    -- own glass, with no box round it. A window or pop-up on its own keeps
+    -- its fill, and so do menus and grips (they use "panel").
+    if backgroundKey == "window" and parent and parent ~= UIParent and Theme.Glass() == true then
+        Theme.Bare(panel)
+    end
+
     return panel
+end
+
+--- True while the glass look is on (UI/GlassLook.lua).
+function Theme.Glass()
+    local glass = ns.GlassLook
+    return glass and glass.On and glass.On() and true or false
+end
+
+--- A panel that sits on the window's own glass: no fill and no edge, so
+--- there is no box inside a box. Its words and rows stay as they are.
+function Theme.Bare(panel)
+    if not panel then return panel end
+    -- A fill the glass body follows (Glass.Follow) is left alone: hiding
+    -- it would hide the whole body.
+    local fill = panel.background
+    if fill and not rawget(fill, "glassFollow") then
+        fill:SetColorTexture(0, 0, 0, 0)
+        fill:Hide()
+    end
+    for _, edge in ipairs(panel.borderTextures or {}) do edge:Hide() end
+    return panel
+end
+
+--- A line cut into the glass along one side of `frame` ("LEFT" or
+--- "RIGHT"): a dark line and a faint light one beside it, inset `inset`
+--- from the top and bottom. It parts two panes with no box round either.
+function Theme.CutLine(frame, side, inset, offset)
+    inset, offset = inset or 0, offset or 0
+    local dark = frame:CreateTexture(nil, "ARTWORK")
+    dark:SetWidth(1)
+    dark:SetColorTexture(0, 0, 0, 0.62)
+    dark:SetPoint("TOP" .. side, frame, "TOP" .. side, offset, -inset)
+    dark:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, offset, inset)
+    local light = frame:CreateTexture(nil, "ARTWORK")
+    light:SetWidth(1)
+    light:SetColorTexture(1, 0.96, 0.88, 0.07)
+    light:SetPoint("TOPLEFT", dark, "TOPRIGHT")
+    light:SetPoint("BOTTOMLEFT", dark, "BOTTOMRIGHT")
+    return dark, light
 end
 
 --- A text label.
@@ -631,6 +677,13 @@ end
 
 --- A gold stripe down the left edge of a header or band.
 function Theme.AccentStripe(frame, width, alpha)
+    -- In the glass look a side pane's stripe (2 wide at 0.6, as every
+    -- detail pane draws it) becomes a line cut into the glass. Stripes that
+    -- mark a row or a header keep their color.
+    if width == 2 and alpha == 0.6 and Theme.Glass() == true then
+        local dark = Theme.CutLine(frame, "LEFT", 0, 0)
+        return dark
+    end
     local stripe = frame:CreateTexture(nil, "ARTWORK")
     stripe:SetPoint("TOPLEFT")
     stripe:SetPoint("BOTTOMLEFT")
@@ -643,6 +696,9 @@ end
 --- surface rather than a hole.
 function Theme.TopSheen(frame, alpha)
     local sheen = frame:CreateTexture(nil, "BORDER")
+    -- The glass has its own light along the top, which stops at the cut
+    -- corners; a flat line across would run past them.
+    if Theme.Glass() == true then sheen:Hide() end
     sheen:SetPoint("TOPLEFT", 1, -1)
     sheen:SetPoint("TOPRIGHT", -1, -1)
     sheen:SetHeight(1)

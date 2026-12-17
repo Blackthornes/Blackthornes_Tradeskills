@@ -32,6 +32,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -2055,7 +2062,7 @@ local function ApplyView()
         heading:ClearAllPoints()
 
         if column then
-            heading:SetText(column.label)
+            heading:SetText(Titled(column.label))
             heading:SetPoint("RIGHT", offset, 0)
             heading:SetWidth(column.width)
             heading:SetJustifyH(column.justify or "RIGHT")
@@ -2191,7 +2198,9 @@ local function Build(container)
         -- The detail's switch opens on the list's pick.
         if PriceBy() == "salvager" then state.salvagerView = "salvager" end
 
-        local priceByLabel = Theme.CreateLabel(toolbar, "small", "accent", "RIGHT")
+        -- Plain words in the glass look, like the other names on the bar.
+        local glass = Theme.Glass and Theme.Glass() == true
+        local priceByLabel = Theme.CreateLabel(toolbar, "small", glass and "text" or "accent", "RIGHT")
         priceByLabel:SetPoint("RIGHT", priceBy, "LEFT", -6, 0)
         priceByLabel:SetText(L["Price By:"])
         widgets.priceByLabel = priceByLabel
@@ -2228,7 +2237,7 @@ local function Build(container)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 8 + ICON_GUTTER, 0)
-    nameHeading:SetText(L["ITEM"])
+    nameHeading:SetText(Titled(L["ITEM"]))
 
     widgets.headings = {}
     for index = 1, MAX_COLUMNS do

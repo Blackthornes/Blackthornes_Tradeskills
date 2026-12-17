@@ -194,6 +194,9 @@ local function Fresh(state, settings)
     }
     ns = {}
     settings = settings or {}
+    -- An old save: Gold Frame. A new save draws Glass (checked below,
+    -- "Glass as the default").
+    if settings.windowStyle == nil then settings.windowStyle = "titanforged" end
     ns.Config = {
         Get = function(_, key) return settings[key] end,
         Set = function(_, key, value) settings[key] = value end,
@@ -258,7 +261,7 @@ do
     local _, _, _, half = Theme.Unpack("panel", 0.5)
     check("a caller's alpha is folded in", math.abs(half - 0.45) < 1e-6)
     local r, g, b, t = Theme.Unpack("text")
-    check("values are near white", r > 0.9 and g > 0.9 and b > 0.9 and t == 1)
+    check("values are a warm near white", r > 0.9 and g > 0.88 and b > 0.85 and r >= b and t == 1)
     local closed = false
     local frame = Window()
     local trim = ns.Titanforged:Dress(frame, { title = "Window", close = function() closed = true end })
@@ -343,6 +346,10 @@ do
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
     local slim = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true })
     check("a slim window is glass too", rawget(slim, "glass") == true)
+    local beside = ns.Titanforged:Dress(Window(), { title = "Window", slim = true, portrait = true, nameBeside = true })
+    local besideX = beside.plate and select(4, beside.plate:GetPoint(1))
+    check("a window that asks shows its name beside the emblem", beside.emblem ~= nil and beside.plate ~= nil
+        and beside.plate:IsShown() and type(besideX) == "number" and besideX > ns.GlassLook.EMBLEM_X, besideX)
     -- Bronze Plate in glass: solid dark faces, the main one bronze, never
     -- the solid gold the owner turned down (2026-12-10).
     local plain, on, held = Region(), Region(), Region()
@@ -809,17 +816,31 @@ do
     check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
     local base = {}
     for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local edge = {}
+    for _, tex in ipairs(body.edges) do edge[tex] = true end
     local function Worst(want)
         local worst = 0
-        for i, tex in ipairs(made) do worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        for i, tex in ipairs(made) do
+            if not edge[tex] then worst = math.max(worst, math.abs(tex:Shows() - base[i] * want)) end
+        end
         return worst
     end
     back:SetAlpha(0.15)
     check("at Most every piece fades, the shaded middle too", Worst(0.15) < 1e-6)
+    -- The edge turns to a thin gold line that still reads over the world.
+    local held = #body.edges > 0
+    for _, tex in ipairs(body.edges) do
+        if math.abs(tex:Shows() - 0.70 * Glass.SEE_EDGE) > 1e-6 then held = false end
+    end
+    check("the edge stays as a gold line, so the panel keeps its outline", held)
     check("the middle still shows a little", body.upper:Shows() > 0)
     check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
     back:SetAlpha(1)
-    check("solid again, whole", Worst(1) < 1e-6)
+    local whole = Worst(1) < 1e-6
+    for i, tex in ipairs(made) do
+        if edge[tex] and math.abs(tex:Shows() - base[i]) > 1e-6 then whole = false end
+    end
+    check("solid again, whole", whole)
 
     local face = GameTexture()
     Theme.PaintPlate(face, false, 0, false)
@@ -919,6 +940,104 @@ do
     ns.GlassLook.On()
     local plain = ns.GoldGoalUI.MakeRound(Window())
     check("without glass the house button stays", not rawget(plain, "glassGem"))
+end
+
+print("")
+print("Glass as the default (2026-12-17)")
+do
+    Fresh("missing", { windowStyle = "glass" })
+    check("a new save draws glass without Blackthornes UI", ns.GlassLook.On() == true)
+    check("Theme.Glass says so", ns.Theme.Glass() == true)
+    local file = io.open(lfs_cwd .. "/Core/Config.lua", "r")
+    local text = file and file:read("*a") or ""
+    if file then file:close() end
+    check("a new save's Window Style is glass", text:find('windowStyle = "glass"', 1, true) ~= nil)
+    Fresh("missing", { windowStyle = "titanforged" })
+    check("a saved Gold Frame pick keeps the gold frame", ns.GlassLook.On() == false)
+    check("and Theme.Glass says no", ns.Theme.Glass() == false)
+    Fresh("loaded", { windowStyle = "blizzard" })
+    check("a saved Game pick keeps the game's style", ns.GlassLook.On() == false)
+end
+
+print("")
+print("window tabs inside the glass (FILE_VERSION 11)")
+do
+    Fresh("missing", { windowStyle = "glass" })
+    local Glass, Widgets = ns.GlassLook, ns.Widgets
+    check("the shared file is version 11", Glass.FILE_VERSION == 11)
+    local window = Window()
+    ns.Titanforged:Dress(window, { title = "Window", close = function() end })
+    local body = rawget(window, "glassBody")
+    check("the window has a glass body", type(body) == "table")
+    -- The body's pieces held to the window's foot, and how far down.
+    local function Feet()
+        local list = {}
+        body:Each(function(tex)
+            for index = 1, tex:GetNumPoints() do
+                local _, relative, relativePoint, _, y = tex:GetPoint(index)
+                if relative == window and relativePoint:find("BOTTOM") then list[#list + 1] = y end
+            end
+        end)
+        return list
+    end
+    local before = Feet()
+    local strip = Widgets.CreateTabStrip(window, {
+        { key = "a", text = "One" }, { key = "b", text = "Two" },
+    }, function() end, { width = 300, hanging = true })
+    strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 34, 0)
+    strip:Select("a")
+    Glass.TabsInside(window, strip, 28)
+    local after = Feet()
+    local lowered = #before > 0 and #before == #after
+    for index, y in ipairs(before) do
+        if math.abs((after[index] or 0) - (y - 28)) > 1e-6 then lowered = false end
+    end
+    check("the body reaches 28 further down", lowered)
+    Glass.TabsInside(window, strip, 28)
+    local again = Feet()
+    check("asked twice, it reaches down once", again[1] == after[1])
+    strip:Select("b")
+    local open = strip.tabs[2]
+    local _, _, _, _, y = open:GetPoint(1)
+    check("the open tab stays in the row", y == 0)
+    check("its face is put out", open.background.alpha == 0 or open.background.shown == false)
+    check("a cut line parts the contents from the tabs", rawget(window, "glassTabCut") ~= nil)
+
+    Fresh("missing", { windowStyle = "titanforged" })
+    local plain = Window()
+    ns.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    local houseStrip = ns.Widgets.CreateTabStrip(plain, { { key = "a", text = "One" } }, function() end,
+        { width = 300, hanging = true })
+    ns.GlassLook.TabsInside(plain, houseStrip, 28)
+    check("without glass nothing changes", rawget(houseStrip, "glassInside") == nil)
+end
+
+print("")
+print("side panes sit on the glass (Tradeskills)")
+do
+    local function Panes(style)
+        Fresh("missing", { windowStyle = style })
+        local Theme = ns.Theme
+        local window = Window()
+        local pane = Theme.CreatePanel(window, "window")
+        local stripe = Theme.AccentStripe(pane, 2, 0.6)
+        local row = Region(window)
+        local mark = Theme.AccentStripe(row, 3)
+        local popup = Theme.CreatePanel(UIParent, "window", "metal")
+        local menu = Theme.CreatePanel(window, "panel", "borderLit")
+        return pane, stripe, mark, popup, menu
+    end
+    local function Hidden(tex) return tex.shown == false end
+    local pane, stripe, mark, popup, menu = Panes("glass")
+    check("a side pane has no fill in glass", Hidden(pane.background))
+    check("and no edge", pane.borderTextures and Hidden(pane.borderTextures[1]))
+    check("its gold stripe is a dark cut line", stripe.color and stripe.color[1] == 0 and stripe.color[4] > 0.5)
+    check("a row's gold mark keeps its gold", mark.color and mark.color[1] > 0.5)
+    check("a pop-up on its own keeps its fill", not Hidden(popup.background))
+    check("a menu keeps its fill", not Hidden(menu.background))
+    local housePane, houseStripe = Panes("titanforged")
+    check("the gold frame keeps its pane box", not Hidden(housePane.background))
+    check("and its gold stripe", houseStripe.color and houseStripe.color[1] > 0.5)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

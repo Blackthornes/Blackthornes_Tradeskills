@@ -57,6 +57,12 @@ function Util.FormatMoney(copper, opts)
     local g, s, c = GOLD_SUFFIX, SILVER_SUFFIX, COPPER_SUFFIX
     if opts.noColor then
         g, s, c = "g", "s", "c"
+    else
+        -- In the glass look the coins are pictures (UI/GlassLook.lua).
+        local glass = ns.GlassLook
+        if glass and glass.Coin and glass.On and glass.On() == true then
+            g, s, c = glass.Coin("gold"), glass.Coin("silver"), glass.Coin("copper")
+        end
     end
 
     local tint = not opts.noColor and opts.tint or nil
@@ -1015,4 +1021,144 @@ function Util.CostliestFirst(list, key)
         return order[a] < order[b]
     end)
     return copy
+end
+
+
+--------------------------------------------------------------------------------
+-- Title Case headings (the glass look)
+--------------------------------------------------------------------------------
+
+-- The glass look writes column headings and tab words in Title Case, not
+-- ALL CAPS. Each language's own words are ns.TitleWords in its Locale file,
+-- keyed by the English key; this table is the English. A word a language
+-- leaves out keeps its usual translation.
+local TITLE_ENGLISH = {
+    ["30d"] = "30 Days",
+    ["3m"] = "3 Months",
+    ["7 DAYS"] = "7 Days",
+    ["7d"] = "7 Days",
+    ["A DAY"] = "A Day",
+    ["AGE"] = "Age",
+    ["All characters"] = "All Characters",
+    ["BEST"] = "Best",
+    ["BOUGHT"] = "Bought",
+    ["BROKEN"] = "Broken",
+    ["BUNDLE"] = "Bundle",
+    ["BUY"] = "Buy",
+    ["BUY AT"] = "Buy At",
+    ["By item"] = "By Item",
+    ["CHARACTER"] = "Character",
+    ["CHEAPEST"] = "Cheapest",
+    ["COST"] = "Cost",
+    ["COST EACH"] = "Cost Each",
+    ["CRAFT"] = "Craft",
+    ["CRATE"] = "Crate",
+    ["DEMAND"] = "Demand",
+    ["DIFFERENCE"] = "Difference",
+    ["DISENCHANT"] = "Disenchant",
+    ["EACH"] = "Each",
+    ["FAVOR"] = "Favor",
+    ["GAIN"] = "Gain",
+    ["GAVE"] = "Gave",
+    ["GETS"] = "Gets",
+    ["GETS BACK"] = "Gets Back",
+    ["GOLD"] = "Gold",
+    ["GOLD/HR"] = "Gold/Hr",
+    ["GOT"] = "Got",
+    ["Gold in and out"] = "Gold In and Out",
+    ["HAVE"] = "Have",
+    ["HAVE / NEED"] = "Have / Need",
+    ["IGNORE"] = "Ignore",
+    ["ITEM"] = "Item",
+    ["KEEP"] = "Keep",
+    ["LAST SEEN"] = "Last Seen",
+    ["LAST SOLD"] = "Last Sold",
+    ["LEARN"] = "Learn",
+    ["LEARN FROM"] = "Learn From",
+    ["LEFT"] = "Left",
+    ["LEVEL"] = "Level",
+    ["LISTED"] = "Listed",
+    ["MAIL"] = "Mail",
+    ["MAKE"] = "Make",
+    ["MARGIN"] = "Margin",
+    ["MARKET"] = "Market",
+    ["MATERIAL"] = "Material",
+    ["MOVES"] = "Moves",
+    ["Mailbox visits"] = "Mailbox Visits",
+    ["NEED"] = "Need",
+    ["ODDS"] = "Odds",
+    ["ON AH"] = "On AH",
+    ["PAID"] = "Paid",
+    ["PAID EACH"] = "Paid Each",
+    ["PER FAVOR"] = "Per Favor",
+    ["PER REP"] = "Per Rep",
+    ["PLAYED"] = "Played",
+    ["PRICE"] = "Price",
+    ["PROFESSION"] = "Profession",
+    ["PROFESSIONS"] = "Professions",
+    ["PROFIT"] = "Profit",
+    ["Pick dates"] = "Pick Dates",
+    ["Profit by method"] = "Profit by Method",
+    ["QTY"] = "Qty",
+    ["REAL COST"] = "Real Cost",
+    ["RECIPE"] = "Recipe",
+    ["REP"] = "Rep",
+    ["RESTED"] = "Rested",
+    ["Recent sales"] = "Recent Sales",
+    ["Recent, all"] = "Recent, All",
+    ["SALES"] = "Sales",
+    ["SELLS"] = "Sells",
+    ["SKILL"] = "Skill",
+    ["SKILL UP"] = "Skill Up",
+    ["SOLD"] = "Sold",
+    ["SPENT"] = "Spent",
+    ["STEPS"] = "Steps",
+    ["STOCK"] = "Stock",
+    ["SUB-CRAFT"] = "Sub-Craft",
+    ["Still listed"] = "Still Listed",
+    ["TAKEN IN"] = "Taken In",
+    ["TIME"] = "Time",
+    ["TOTAL"] = "Total",
+    ["TREND"] = "Trend",
+    ["This character"] = "This Character",
+    ["Total gold"] = "Total Gold",
+    ["UNDERCUT"] = "Undercut",
+    ["VIA"] = "Via",
+    ["WAY"] = "Way",
+    ["WHEN"] = "When",
+    ["WHERE"] = "Where",
+    ["WHO"] = "Who",
+    ["WORTH"] = "Worth",
+    ["WRIT"] = "Writ",
+    ["YOU GET BACK"] = "You Get Back",
+    ["YOU PUT IN"] = "You Put In",
+    ["ZONE"] = "Zone",
+}
+
+local titled
+
+--- The word as the glass look writes it: Title Case for a heading or tab
+--- word, and the word as it is in every other look.
+-- @param text  the word as shown today (already translated)
+function Util.Titled(text)
+    if type(text) ~= "string" then return text end
+    local glass = ns.GlassLook
+    if not (glass and glass.On and glass.On()) then return text end
+    if not titled then
+        titled = {}
+        local own = ns.TitleWords
+        for key, english in pairs(TITLE_ENGLISH) do
+            local word = (own and own[key]) or (not own and english) or nil
+            if word then titled[L[key]] = word end
+        end
+    end
+    return titled[text] or text
+end
+
+--- A heading that every other look writes in capitals: Title Case in the
+--- glass look, and capitals as before in the rest.
+function Util.Heading(text)
+    local glass = ns.GlassLook
+    if glass and glass.On and glass.On() then return Util.Titled(text) end
+    return tostring(text):upper()
 end

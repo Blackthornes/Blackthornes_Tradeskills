@@ -26,6 +26,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -1720,7 +1727,7 @@ local function Build(container)
             state.period = value
         end
         Refresh()
-    end, { width = 560 })
+    end, { width = 560, quiet = true })
     period:SetPoint("LEFT", 0, 0)
     period:Select(CurrentPeriod())
     widgets.period = period
@@ -1747,7 +1754,7 @@ local function Build(container)
     local who = Widgets.CreateTabStrip(toolbar, WHO, function(value)
         state.who = value
         Refresh()
-    end, { width = DETAIL_WIDTH })
+    end, { width = DETAIL_WIDTH, quiet = true })
     who:SetPoint("RIGHT", 0, 0)
     who:Select(state.who)
     widgets.who = who
@@ -1805,12 +1812,12 @@ local function Build(container)
     rankHeading:SetText("#")
     local itemHeading = Theme.CreateLabel(headings, "tiny", "dim")
     itemHeading:SetPoint("LEFT", NAME_LEFT_RANKED, 0)
-    itemHeading:SetText(L["ITEM"])
+    itemHeading:SetText(Titled(L["ITEM"]))
     headings.cells = {}
     for _, column in ipairs(COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", column.key == "taken" and "heading" or "dim",
             column.justify or "RIGHT")
-        cell:SetText(column.label)
+        cell:SetText(Titled(column.label))
         headings.cells[column.key] = cell
     end
     if ns.Columns then ns.Columns:Place("sales", COLUMNS, headings.cells, { gap = 8 }) end

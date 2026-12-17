@@ -163,6 +163,8 @@ function UI:Build()
         local trim = ns.Titanforged:Dress(window, {
             title = "Blackthornes Tradeskills",
             portrait = true,
+            -- In the glass look the name shows beside the emblem.
+            nameBeside = true,
             slim = true,
             close = function() UI:Hide() end,
         })
@@ -384,11 +386,23 @@ function UI:BuildTabs()
     end, { width = stripWidth, hanging = true })
     strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
     self.tabStrip = strip
+    -- In the glass look the tabs sit inside the window's glass.
+    local Glass = ns.GlassLook
+    local function Inside(row)
+        if Glass and Glass.TabsInside then Glass.TabsInside(window, row, TAB_HANG) end
+    end
+    Inside(strip)
 
     local content = Theme.CreatePanel(window, "panel")
     content:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", 0, -4)
     content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -EDGE_PAD, FOOTER_BOTTOM + FOOTER_HEIGHT + 2)
-    Theme.Recess(content)
+    -- In the glass look the tabs sit on the window's own glass, with no
+    -- sunk box round them.
+    if Theme.Glass and Theme.Glass() == true then
+        Theme.Bare(content)
+    else
+        Theme.Recess(content)
+    end
     self.content = content
 
     for _, tab in ipairs(self.tabOrder) do
@@ -420,6 +434,7 @@ function UI:BuildTabs()
     ahStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
     ahStrip:Hide()
     self.ahTabStrip = ahStrip
+    Inside(ahStrip)
 
     local ahContainer = CreateFrame("Frame", nil, content)
     ahContainer:SetPoint("TOPLEFT", 1, -1)
@@ -445,6 +460,7 @@ function UI:BuildTabs()
         dockStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
         dockStrip:Hide()
         self.dockStrips[place] = dockStrip
+        Inside(dockStrip)
         local holder = CreateFrame("Frame", nil, content)
         holder:SetPoint("TOPLEFT", 1, -1)
         holder:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -973,6 +989,8 @@ function UI:BuildSizeGrip()
     grip:SetFrameLevel((window:GetFrameLevel() or 0) + 20)
     grip:EnableMouse(true)
     Theme.TopSheen(grip)
+    -- In the glass look the grip is bare gold dots, with no box.
+    if Theme.Glass and Theme.Glass() == true then Theme.Bare(grip) end
     self.sizeGrip = grip
 
     -- Six gold dots in a stair down to the bottom right corner, the shape

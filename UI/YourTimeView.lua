@@ -8,6 +8,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -697,12 +704,12 @@ function YourTimeView.Build(view)
 
     local nameHeading = Theme.CreateLabel(headings, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 30, 0)
-    nameHeading:SetText(L["CRAFT"])
+    nameHeading:SetText(Titled(L["CRAFT"]))
 
     headings.cells = {}
     for _, column in ipairs(COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", "muted", column.justify or "RIGHT")
-        cell:SetText(column.label)
+        cell:SetText(Titled(column.label))
         headings.cells[column.key] = cell
     end
     ns.Columns:Place("yourtime", COLUMNS, headings.cells, { gap = 8 })

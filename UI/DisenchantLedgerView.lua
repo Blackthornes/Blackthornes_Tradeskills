@@ -13,6 +13,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -321,11 +328,11 @@ local function BuildDetail(parent)
     headings:SetPoint("RIGHT", detail, "RIGHT", -8, 0)
     local whenHeading = Theme.CreateLabel(headings, "tiny", "dim")
     whenHeading:SetPoint("LEFT", 8, 0)
-    whenHeading:SetText(L["WHEN"])
+    whenHeading:SetText(Titled(L["WHEN"]))
     headings.cells = {}
     for _, column in ipairs(LedgerView.BUY_COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", "dim", "RIGHT")
-        cell:SetText(column.label)
+        cell:SetText(Titled(column.label))
         headings.cells[column.key] = cell
     end
     PlaceCells(headings.cells, LedgerView.BUY_COLUMNS)
@@ -511,11 +518,11 @@ function LedgerView:Build(container, above)
     headings:SetPoint("TOPRIGHT", tiles, "BOTTOMRIGHT", 0, -8)
     local itemHeading = Theme.CreateLabel(headings, "tiny", "muted")
     itemHeading:SetPoint("LEFT", 32, 0)
-    itemHeading:SetText(L["ITEM"])
+    itemHeading:SetText(Titled(L["ITEM"]))
     headings.cells = {}
     for _, column in ipairs(self.COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", "muted", column.money and "RIGHT" or "CENTER")
-        cell:SetText(column.label)
+        cell:SetText(Titled(column.label))
         headings.cells[column.key] = cell
     end
     PlaceCells(headings.cells, self.COLUMNS)

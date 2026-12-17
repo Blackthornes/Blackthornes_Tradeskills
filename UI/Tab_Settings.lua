@@ -196,7 +196,7 @@ local function WriteShared(choice, value)
     if choice == "textSize" then
         if ns.Theme.TEXT_STEPS and ns.Theme.TEXT_STEPS[value] then ns.Config:Set("textSize", value) end
     elseif choice == "windowStyle" then
-        if value == "titanforged" or value == "blizzard" then ns.Config:Set("windowStyle", value) end
+        if value == "glass" or value == "titanforged" or value == "blizzard" then ns.Config:Set("windowStyle", value) end
     elseif choice == "effects" then
         if value == "full" or value == "subtle" or value == "off" then ns.Config:Set("windowEffects", value) end
     elseif choice == "useTomTom" then

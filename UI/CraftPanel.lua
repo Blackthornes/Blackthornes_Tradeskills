@@ -19,6 +19,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local CraftPanel = ns.NewModule("CraftPanel")
 
 local Theme = ns.Theme
@@ -2889,7 +2896,7 @@ function CraftPanel:BuildQueued()
 
     -- A column heading, caps in the game's yellow like Rankings (2026-12-04).
     local columns = Theme.CreateLabel(frame, "tiny", "heading", "RIGHT")
-    columns:SetText(L["HAVE / NEED"])
+    columns:SetText(Titled(L["HAVE / NEED"]))
     columns:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -8)
     heading.rule:SetPoint("RIGHT", columns, "LEFT", -6, 0)
     self.shoppingColumns = columns

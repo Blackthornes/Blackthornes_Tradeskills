@@ -159,7 +159,14 @@ end
 local function BuildGrip(frame)
     local grip = Theme.CreatePanel(frame, "panel", "borderLit")
     grip:SetSize(14, 14)
-    grip:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -4, -3)
+    -- In the glass look the grip sits inside the panel's corner, bare,
+    -- so nothing hangs below the cut edge.
+    if Theme.Glass and Theme.Glass() == true then
+        grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        Theme.Bare(grip)
+    else
+        grip:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -4, -3)
+    end
     grip:EnableMouse(true)
 
     for row = 0, 2 do
@@ -271,6 +278,12 @@ function GoldGoalUI:Build()
     emblem:SetTexture(EMBLEM)
     emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     self.emblem = ring
+    -- In the glass look the coin stands bare, with no box round it.
+    if Theme.Glass and Theme.Glass() == true then
+        Theme.Bare(ring)
+        emblem:ClearAllPoints()
+        emblem:SetAllPoints(ring)
+    end
 
     local glintClip = CreateFrame("Frame", nil, ring)
     glintClip:SetPoint("TOPLEFT", 2, -2)
