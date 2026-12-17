@@ -941,6 +941,59 @@ do
     check("a saved Game pick keeps the game's style", ns.GlassLook.On() == false)
 end
 
+print("")
+print("window tabs inside the glass (FILE_VERSION 11)")
+do
+    Fresh("missing", { windowStyle = "glass" })
+    local Glass, Widgets = ns.GlassLook, ns.Widgets
+    check("the shared file is version 11", Glass.FILE_VERSION == 11)
+    local window = Window()
+    ns.Titanforged:Dress(window, { title = "Window", close = function() end })
+    local body = rawget(window, "glassBody")
+    check("the window has a glass body", type(body) == "table")
+    -- The body's pieces held to the window's foot, and how far down.
+    local function Feet()
+        local list = {}
+        body:Each(function(tex)
+            for index = 1, tex:GetNumPoints() do
+                local _, relative, relativePoint, _, y = tex:GetPoint(index)
+                if relative == window and relativePoint:find("BOTTOM") then list[#list + 1] = y end
+            end
+        end)
+        return list
+    end
+    local before = Feet()
+    local strip = Widgets.CreateTabStrip(window, {
+        { key = "a", text = "One" }, { key = "b", text = "Two" },
+    }, function() end, { width = 300, hanging = true })
+    strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 34, 0)
+    strip:Select("a")
+    Glass.TabsInside(window, strip, 28)
+    local after = Feet()
+    local lowered = #before > 0 and #before == #after
+    for index, y in ipairs(before) do
+        if math.abs((after[index] or 0) - (y - 28)) > 1e-6 then lowered = false end
+    end
+    check("the body reaches 28 further down", lowered)
+    Glass.TabsInside(window, strip, 28)
+    local again = Feet()
+    check("asked twice, it reaches down once", again[1] == after[1])
+    strip:Select("b")
+    local open = strip.tabs[2]
+    local _, _, _, _, y = open:GetPoint(1)
+    check("the open tab stays in the row", y == 0)
+    check("its face is put out", open.background.alpha == 0 or open.background.shown == false)
+    check("a cut line parts the contents from the tabs", rawget(window, "glassTabCut") ~= nil)
+
+    Fresh("missing", { windowStyle = "titanforged" })
+    local plain = Window()
+    ns.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    local houseStrip = ns.Widgets.CreateTabStrip(plain, { { key = "a", text = "One" } }, function() end,
+        { width = 300, hanging = true })
+    ns.GlassLook.TabsInside(plain, houseStrip, 28)
+    check("without glass nothing changes", rawget(houseStrip, "glassInside") == nil)
+end
+
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
 for key in pairs(saved) do _G[key] = saved[key] end
 

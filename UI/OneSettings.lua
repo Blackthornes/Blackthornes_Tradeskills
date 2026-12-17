@@ -54,12 +54,15 @@
 --
 -- FILE_VERSION 5 (2026-12-17): Window Style picks Glass, Gold Frame or
 -- Game (UI/GlassLook.lua), and Colors shows only with Gold Frame.
+-- FILE_VERSION 6 (2026-12-17): in the glass look the columns sit on the
+-- window's glass parted by cut lines, a picked row is a gold edge and gold
+-- words, and the scroll bar is a thin quiet line.
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 5
+local FILE_VERSION = 6
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -203,9 +206,32 @@ local function Line(frame, side, key, alpha, layer)
     return line
 end
 
---- A column well: the dark glass with a 1 px edge.
-local function Well(parent)
+--- True while the glass look is on (UI/GlassLook.lua).
+local function Glassy()
+    local Glass = ns.GlassLook
+    return Glass and type(Glass.On) == "function" and Glass.On() == true or false
+end
+
+--- A column well: the dark glass with a 1 px edge. In the glass look the
+--- columns sit on the window's own glass, parted by a line cut into it
+--- (`cut`: a column with another to its right).
+local function Well(parent, cut)
     local well = CreateFrame("Frame", nil, parent)
+    if Glassy() then
+        if cut then
+            local dark = well:CreateTexture(nil, "BORDER")
+            dark:SetWidth(1)
+            dark:SetPoint("TOPLEFT", well, "TOPRIGHT", 4, 0)
+            dark:SetPoint("BOTTOMLEFT", well, "BOTTOMRIGHT", 4, 0)
+            dark:SetColorTexture(0, 0, 0, 0.6)
+            local light = well:CreateTexture(nil, "BORDER")
+            light:SetWidth(1)
+            light:SetPoint("TOPLEFT", dark, "TOPRIGHT")
+            light:SetPoint("BOTTOMLEFT", dark, "BOTTOMRIGHT")
+            light:SetColorTexture(1, 0.96, 0.88, 0.07)
+        end
+        return well
+    end
     Fill(well, "glassAlt")
     for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Line(well, side, "border", 1, "BORDER") end
     return well
@@ -869,6 +895,12 @@ local function Item(parent, width, onClick)
     item.text:SetPoint("RIGHT", -8, 0)
     item.text:SetJustifyH("LEFT")
     item.text:SetWordWrap(true)
+    -- In the glass look a picked row is its gold edge and gold words, on
+    -- the column's own glass.
+    if Glassy() then
+        item.fill:SetColorTexture(0, 0, 0, 0)
+        item.activeFill:SetColorTexture(0, 0, 0, 0)
+    end
 
     function item:Paint()
         local picked, over = self.picked, self.over
@@ -876,7 +908,8 @@ local function Item(parent, width, onClick)
         self.hoverFill:SetShown(over and not picked)
         self.edge:SetShown(picked or over)
         self.edge:SetVertexColor(1, 1, 1, picked and 1 or 0.6)
-        self.text:SetTextColor(ns.Theme.Unpack(picked and "heading" or (over and "accentHi" or "text")))
+        local pickedKey = Glassy() and "accentHi" or "heading"
+        self.text:SetTextColor(ns.Theme.Unpack(picked and pickedKey or (over and "accentHi" or "text")))
     end
     item:SetScript("OnEnter", function(self) self.over = true self:Paint() end)
     item:SetScript("OnLeave", function(self) self.over = false self:Paint() end)
@@ -959,15 +992,27 @@ local function BuildScroll(parent)
     track:SetPoint("TOPRIGHT", -4, -8)
     track:SetPoint("BOTTOMRIGHT", -4, 8)
     track:SetWidth(BAR_WIDTH)
-    Fill(track, "glassAlt")
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Line(track, side, "border") end
+    -- In the glass look the bar is a thin quiet line with no groove.
+    local glass = Glassy()
+    if not glass then
+        Fill(track, "glassAlt")
+        for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Line(track, side, "border") end
+    end
 
     local thumb = CreateFrame("Frame", nil, track)
     thumb:SetWidth(BAR_WIDTH)
     thumb:SetPoint("TOP", track, "TOP", 0, 0)
     thumb:SetHeight(40)
-    Fill(thumb, "accent", 0.7)
-    Line(thumb, "TOP", "accentHi", 1, "ARTWORK")
+    if glass then
+        local bar = thumb:CreateTexture(nil, "ARTWORK")
+        bar:SetPoint("TOP", thumb, "TOP", 0, 0)
+        bar:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
+        bar:SetWidth(3)
+        bar:SetColorTexture(ns.Theme.Unpack("muted", 0.55))
+    else
+        Fill(thumb, "accent", 0.7)
+        Line(thumb, "TOP", "accentHi", 1, "ARTWORK")
+    end
     thumb:EnableMouse(true)
 
     local scroll = { view = view, child = child, track = track, thumb = thumb, offset = 0, height = 0 }
@@ -1071,13 +1116,13 @@ function Window:Build()
     self.find = find
 
     local top = -TITLE_HEIGHT
-    local addons = Well(frame)
+    local addons = Well(frame, true)
     addons:SetPoint("TOPLEFT", EDGE, top)
     addons:SetPoint("BOTTOMLEFT", EDGE, EDGE)
     addons:SetWidth(ADDONS_WIDTH)
     self.addonsWell = addons
 
-    local pages = Well(frame)
+    local pages = Well(frame, true)
     pages:SetPoint("TOPLEFT", addons, "TOPRIGHT", COLUMN_GAP, 0)
     pages:SetPoint("BOTTOMLEFT", addons, "BOTTOMRIGHT", COLUMN_GAP, 0)
     pages:SetWidth(PAGES_WIDTH)

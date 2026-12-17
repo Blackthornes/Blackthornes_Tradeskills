@@ -384,6 +384,12 @@ function UI:BuildTabs()
     end, { width = stripWidth, hanging = true })
     strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
     self.tabStrip = strip
+    -- In the glass look the tabs sit inside the window's glass.
+    local Glass = ns.GlassLook
+    local function Inside(row)
+        if Glass and Glass.TabsInside then Glass.TabsInside(window, row, TAB_HANG) end
+    end
+    Inside(strip)
 
     local content = Theme.CreatePanel(window, "panel")
     content:SetPoint("TOPLEFT", self.header, "BOTTOMLEFT", 0, -4)
@@ -426,6 +432,7 @@ function UI:BuildTabs()
     ahStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
     ahStrip:Hide()
     self.ahTabStrip = ahStrip
+    Inside(ahStrip)
 
     local ahContainer = CreateFrame("Frame", nil, content)
     ahContainer:SetPoint("TOPLEFT", 1, -1)
@@ -451,6 +458,7 @@ function UI:BuildTabs()
         dockStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
         dockStrip:Hide()
         self.dockStrips[place] = dockStrip
+        Inside(dockStrip)
         local holder = CreateFrame("Frame", nil, content)
         holder:SetPoint("TOPLEFT", 1, -1)
         holder:SetPoint("BOTTOMRIGHT", -1, 1)

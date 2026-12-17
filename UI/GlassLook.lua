@@ -18,6 +18,10 @@
 -- (`opts.smallGems`), and a window may show its short name in the corner
 -- where its emblem was (`opts.cornerName`, `opts.cornerAt`).
 --
+-- FILE_VERSION 11 (2026-12-17): tabs hung below a window can sit inside
+-- its glass (Glass.TabsInside): the body reaches down over the tab row and
+-- the tabs turn to words with a short gold line under the open one.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -62,7 +66,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 10
+Glass.FILE_VERSION = 11
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -2229,6 +2233,104 @@ if ns.FoldWindow then
         end
         return button
     end)
+end
+
+--------------------------------------------------------------------------------
+-- Window tabs inside the glass (FILE_VERSION 11)
+--------------------------------------------------------------------------------
+
+-- A point of `tex` held to `frame`'s foot moves `hang` further down.
+local function Lower(tex, frame, hang)
+    if type(tex) ~= "table" or type(tex.GetNumPoints) ~= "function" then return end
+    local ok, count = pcall(tex.GetNumPoints, tex)
+    if not ok or type(count) ~= "number" or count == 0 then return end
+    local points, moved = {}, false
+    for index = 1, count do
+        local point, relative, relativePoint, x, y = tex:GetPoint(index)
+        if relative == frame and type(relativePoint) == "string" and relativePoint:find("BOTTOM") then
+            y = (y or 0) - hang
+            moved = true
+        end
+        points[index] = { point, relative, relativePoint, x or 0, y or 0 }
+    end
+    if not moved then return end
+    tex:ClearAllPoints()
+    for _, at in ipairs(points) do tex:SetPoint(at[1], at[2], at[3], at[4], at[5]) end
+end
+
+--- Tabs hung below a window drawn inside its glass: the body and its shadow
+--- reach `hang` further down over the tab row, the tabs turn to words on
+--- the glass (no face, edge or glow, and the open one no taller), and a
+--- line cut into the glass parts the window's contents from the tabs. The
+--- gold line under the open tab is short, under its words.
+function Glass.TabsInside(frame, strip, hang)
+    if not Glass.On() or type(frame) ~= "table" or type(strip) ~= "table" then return end
+    if rawget(strip, "glassInside") then return end
+    strip.glassInside = true
+    hang = tonumber(hang) or 28
+
+    -- The body reaches down once, however many tab rows share the place.
+    if not rawget(frame, "glassTabsInside") then
+        frame.glassTabsInside = hang
+        local body = rawget(frame, "glassBody")
+        if type(body) == "table" and type(body.Each) == "function" then
+            body:Each(function(tex) Lower(tex, frame, hang) end)
+        end
+        local shadow = rawget(frame, "glassShadow")
+        if type(shadow) == "table" then
+            for _, tex in ipairs(shadow) do Lower(tex, frame, hang) end
+        end
+        local cut = frame:CreateTexture(nil, "ARTWORK")
+        cut:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 1)
+        cut:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -12, 1)
+        cut:SetHeight(1)
+        cut:SetColorTexture(0, 0, 0, 0.6)
+        local light = frame:CreateTexture(nil, "ARTWORK")
+        light:SetPoint("TOPLEFT", cut, "BOTTOMLEFT")
+        light:SetPoint("TOPRIGHT", cut, "BOTTOMRIGHT")
+        light:SetHeight(1)
+        light:SetColorTexture(1, 0.96, 0.88, 0.07)
+        frame.glassTabCut = cut
+    end
+
+    for _, tab in ipairs(rawget(strip, "tabs") or {}) do
+        for _, key in ipairs({ "background", "lit", "hover" }) do Quiet(rawget(tab, key)) end
+        for _, edge in ipairs(rawget(tab, "edges") or {}) do Quiet(edge) end
+        for _, halo in pairs(rawget(tab, "haloTextures") or {}) do Quiet(halo) end
+        -- The open tab stays in the row, the same height as the rest.
+        local height = type(tab.GetHeight) == "function" and tab:GetHeight() or 26
+        local setHeight, setPoint = tab.SetHeight, tab.SetPoint
+        if type(setHeight) == "function" then
+            tab.SetHeight = function(self) return setHeight(self, height) end
+        end
+        if type(setPoint) == "function" then
+            tab.SetPoint = function(self, point, relative, relativePoint, x, y)
+                if relative == strip then y = 0 end
+                return setPoint(self, point, relative, relativePoint, x, y)
+            end
+        end
+    end
+
+    Quiet(rawget(strip, "lineGlow"))
+    local line = rawget(strip, "line")
+    if type(line) == "table" and not rawget(line, "glassShort") then
+        line.glassShort = true
+        local inset = 14
+        local setWidth, setPoint = line.SetWidth, line.SetPoint
+        line.SetWidth = function(self, width) return setWidth(self, math.max(1, (width or 0) - 2 * inset)) end
+        line.SetPoint = function(self, point, relative, relativePoint, x, y)
+            return setPoint(self, point, relative, relativePoint, (x or 0) + inset, y or 0)
+        end
+        Vertical(line, { 1, 0.91, 0.66, 1 }, { 0.79, 0.63, 0.29, 1 })
+    end
+    local picked = rawget(strip, "selected")
+    if picked and type(strip.Select) == "function" then
+        strip.selected = false
+        strip.lineX, strip.lineWidth = false, false
+        strip:Select(picked)
+    end
+
+    return strip
 end
 
 return Glass
