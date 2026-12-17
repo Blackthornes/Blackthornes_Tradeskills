@@ -57,14 +57,21 @@ def main():
             ("Fix a sort", None, ours, 1),
             ("Fix a sort", "Sorts by name.\nReviewed:", ours, 1),
             ("Fix a sort", "Sorts by name.", None, 1),
+            ("Fix a sort", "Reviewed:\nChecked: tests", ours, 1),
+            ("Fix a sort", "Reviewed:\r\nChecked: tests", ours, 1),
+            ("Fix a sort", "Checked: tests\r\nReviewed: nothing found\r\n", ours, 0),
+            ("Announce 2 fixes", "Sorts by name.", ours, 1),
             # A fork, a release and an announce PR need no Reviewed line.
             ("Fix a sort", "Sorts by name.", fork, 0),
             ("Changelog for 1.2.3", "Notes.", ours, 0),
             ("Announce 1.2.3", None, ours, 0),
+            ("Fix a sort", "Sorts by name.", "deleted", 0),
         ]:
             pull = {"title": title, "body": body,
                     "base": {"repo": ours}}
-            if head is not None:
+            if head == "deleted":
+                pull["head"] = {"repo": None}
+            elif head is not None:
                 pull["head"] = {"repo": head}
             with open(path, "w", encoding="utf-8") as handle:
                 json.dump({"pull_request": pull}, handle)

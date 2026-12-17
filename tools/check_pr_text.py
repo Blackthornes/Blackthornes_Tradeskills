@@ -34,8 +34,8 @@ PHRASES = (
     re.compile(r"requested\s+by", re.I),
 )
 
-REVIEWED = re.compile(r"^\s*Reviewed:\s*\S", re.M)
-NO_REVIEW_TITLE = re.compile(r"^\s*(Changelog for|Announce)\s+\d", re.I)
+REVIEWED = re.compile(r"^[ \t]*Reviewed:[ \t]*[^\s]", re.M)
+NO_REVIEW_TITLE = re.compile(r"^\s*(Changelog for|Announce) \d+\.\d+\.\d+\s*$")
 
 WORD = re.compile(r"[A-Za-z][A-Za-z'\-]*")
 
@@ -62,7 +62,10 @@ def needs_review_line(pr):
     """True for our own PR: not from a fork, not a release or announce PR."""
     if NO_REVIEW_TITLE.search(pr.get("title") or ""):
         return False
-    head = ((pr.get("head") or {}).get("repo") or {}).get("full_name")
+    head = pr.get("head")
+    if isinstance(head, dict) and "repo" in head and not head["repo"]:
+        return False  # a fork that was deleted
+    head = ((head or {}).get("repo") or {}).get("full_name")
     base = ((pr.get("base") or {}).get("repo") or {}).get("full_name")
     if head and base and head != base:
         return False
