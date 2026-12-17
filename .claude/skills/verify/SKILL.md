@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check a change to this addon before committing or opening a PR. Proves a bug with a failing test first, runs the touched tests, the house rules and the change checklist, and says in the PR how it was checked.
+description: Check a change to this addon before committing or opening a PR. Proves a bug with a failing test first, runs the touched tests, the house rules and the change checklist, has a fresh reviewer read the diff, and says in the PR how it was checked.
 ---
 
 # Verify a change to Tradeskills
@@ -67,17 +67,46 @@ fails and what you tried, in plain words. Never skip, delete or loosen a
 test, add a wait, or rerun until it passes to get green. A flaky test gets
 its cause found; if it cannot be, take it out and write down why in the PR.
 
-## 5. Say how it was checked
+## 5. A fresh review
+
+Once the checks pass and before the PR merges, a reviewer that has not
+seen the work reads the diff. The one who wrote the code reads it with the
+plan in mind and misses what the plan missed.
+
+Start it as a subagent with a fresh context (the Agent tool, or the
+`code-review` skill where the session has it). Give it only:
+
+- the diff: `git diff origin/main...HEAD` saved to a file,
+- `.claude/REVIEW.md` (what matters here),
+- one line on what the change is for, in the player's words.
+
+Not your reasoning, the tests you ran or what you think is fine. Ask it to
+read the code each changed line calls or is called from, and to report only
+real problems, each with file, line and how sure it is.
+
+For each finding: fix a real one (a bug fix gets its test, as in step 1)
+and run the checks again; answer a wrong one in one line in the PR. After
+fixes that touch more than a few lines, a new fresh reviewer reads the new
+diff once. One review round per fix round, not a loop until silent; three
+rounds is the same stop as step 4.
+
+A change that only touches notes (Docs/, CLAUDE.md, NEWS.md) or a
+"Refresh shipped data" commit needs no review. A release PR ("Changelog
+for X.Y.Z") and an outside PR have their own steps.
+
+## 6. Say how it was checked
 
 Every PR body ends with these lines:
 
     Checked: tests | fake game | in game | none yet
     Not checked: <what only the real game can show, or "nothing">
+    Reviewed: <N> found, <N> fixed | nothing found | not needed (notes only)
 
-Pick every word that is true on the Checked line. "in game" only when the owner
+Pick every word that is true on the Checked line. The "PR text" check
+fails a PR with no `Reviewed:` line. "in game" only when the owner
 (or a screenshot from his PC) showed it working.
 
-## 6. When something slips through
+## 7. When something slips through
 
 A miss the tests did not catch, that could be spotted from a diff, gets an
 item in Docs/change-checklist.md in the same PR as its fix.

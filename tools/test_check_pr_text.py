@@ -1,8 +1,9 @@
-"""The PR text check finds names and lets plain PRs through.
+"""The PR text check finds names, asks our own PRs for a Reviewed line,
+and lets plain PRs through.
 
     python tools/test_check_pr_text.py
 
-The same file lives in all five addons.
+The same file lives in all six addons.
 """
 
 import contextlib
@@ -44,14 +45,36 @@ def main():
     # Read from a GitHub event file, title and body both.
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "event.json")
-        for title, body, want in [
-            ("Fix a sort", "Sorts by name.", 0),
-            ("Fix a sort for " + NAME, "Sorts by name.", 1),
-            ("Fix a sort", "Asked by " + NAME + ".", 1),
-            ("Fix a sort", None, 0),
+        ours = {"full_name": "Blackthornes/Example"}
+        fork = {"full_name": "someone/Example"}
+        ok = "Sorts by name.\n\nReviewed: nothing found"
+        for title, body, head, want in [
+            ("Fix a sort", ok, ours, 0),
+            ("Fix a sort for " + NAME, ok, ours, 1),
+            ("Fix a sort", "Asked by " + NAME + ".\nReviewed: 1 found, 1 fixed", ours, 1),
+            # Our own PR with no Reviewed line fails, also with no body.
+            ("Fix a sort", "Sorts by name.", ours, 1),
+            ("Fix a sort", None, ours, 1),
+            ("Fix a sort", "Sorts by name.\nReviewed:", ours, 1),
+            ("Fix a sort", "Sorts by name.", None, 1),
+            ("Fix a sort", "Reviewed:\nChecked: tests", ours, 1),
+            ("Fix a sort", "Reviewed:\r\nChecked: tests", ours, 1),
+            ("Fix a sort", "Checked: tests\r\nReviewed: nothing found\r\n", ours, 0),
+            ("Announce 2 fixes", "Sorts by name.", ours, 1),
+            # A fork, a release and an announce PR need no Reviewed line.
+            ("Fix a sort", "Sorts by name.", fork, 0),
+            ("Changelog for 1.2.3", "Notes.", ours, 0),
+            ("Announce 1.2.3", None, ours, 0),
+            ("Fix a sort", "Sorts by name.", "deleted", 0),
         ]:
+            pull = {"title": title, "body": body,
+                    "base": {"repo": ours}}
+            if head == "deleted":
+                pull["head"] = {"repo": None}
+            elif head is not None:
+                pull["head"] = {"repo": head}
             with open(path, "w", encoding="utf-8") as handle:
-                json.dump({"pull_request": {"title": title, "body": body}}, handle)
+                json.dump({"pull_request": pull}, handle)
             os.environ["GITHUB_EVENT_PATH"] = path
             with contextlib.redirect_stdout(io.StringIO()):
                 got = pr.main([])

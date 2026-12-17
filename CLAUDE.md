@@ -21,8 +21,9 @@ with a test that fails the way the game failed; act the steps out in the
 fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
 dark glass, colors, Settings switches, muted sounds and German lines, on
 lines this change adds) and `python tools/checklist_for_change.py`
-(the items in `Docs/change-checklist.md` this change touches). Every PR
-body ends with `Checked:` and `Not checked:` lines. After three failed
+(the items in `Docs/change-checklist.md` this change touches). A fresh reviewer then reads the diff
+(step 5). Every PR body ends with `Checked:`, `Not checked:` and
+`Reviewed:` lines. After three failed
 rounds, stop and ask the owner. A miss a diff could have shown gets a
 checklist item in the fix's PR. Details under "Checking a change" in
 `Docs/claude-notes.md`.
@@ -207,6 +208,13 @@ These hold for every job in every addon, so a brief need not repeat them
 - **Fix and build PRs merge once the work is done and every check passes**
   (the owner, 2026-12-01). A PR titled "Changelog for X.Y.Z" is a release:
   never open or merge one before the owner's word.
+- **A fresh reviewer reads every PR's diff before it merges** (the owner,
+  2026-12-17): a subagent that has not seen the work, given only the
+  diff, `.claude/REVIEW.md` and one line on what the change is for. Fix
+  what it finds and say so in a `Reviewed:` line at the end of the PR
+  body; the "PR text" check fails our own PR without one. Step 5 of
+  `.claude/skills/verify/SKILL.md`. `.claude/REVIEW.md` is in all six
+  addons; keep its shared parts the same.
 - **A new screen starts as a mockup,** drawn over a real game screenshot at
   real size, and is built on the owner's yes. New player words need his
   yes too.
