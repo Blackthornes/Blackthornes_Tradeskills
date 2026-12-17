@@ -2788,6 +2788,14 @@ end
 
 function UI:OpenWithShop(which)
     if ns.Config:Get("openWithShops") ~= true then return end
+    -- The one window already up (Butler opened it at the vendor): leave it
+    -- be. Turning it to Tradeskills and closing it on leaving brought
+    -- Butler back after the vendor closed (a player's video, 2026-12-17).
+    if UI.OneWindowOn() then
+        local One = TSTabs.One()
+        local ok, open = pcall(function() return One and One.IsOpen and One.IsOpen() end)
+        if ok and open then return end
+    end
     self:Build()
     if self.window:IsShown() then return end
     self.openedFor = which

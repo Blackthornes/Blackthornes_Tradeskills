@@ -49,6 +49,9 @@
 --  14. Two game windows at once (the character sheet at a vendor, heard by
 --      HookScript): it docks beside the newest and goes back beside the
 --      other when that one closes.
+--  19. Closed by an addon that is not leaving by itself just after a game
+--      window closes (Tradeskills at the vendor), it does not come back on
+--      the addon open before.
 --  18. At the vendor it takes the vendor window's layer, so the game's
 --      stack split pop-up (HIGH) and other addons' buy pop-ups show on top;
 --      undocked, or beside any other window, it is HIGH. A vendor window
@@ -777,6 +780,45 @@ do
         assert(layer == "HIGH", "and HIGH once it closes (" .. case.what .. ")")
     end
     frame.SetFrameStrata, MerchantFrame.GetFrameStrata = nil, nil
+end
+
+-- 19. Two addons up at the vendor (a player's video, 2026-12-17): Butler
+-- opens the window, Tradeskills turns it to itself, and on leaving
+-- Tradeskills closes what it opened. That close is the last word: the
+-- window must not come back on Butler a moment later. A close by an addon
+-- on leaving (Close(true)) still goes back to the addon open before.
+do
+    local pending = {}
+    C_Timer = { After = function(_, fn) table.insert(pending, fn) end }
+    local function RunTimers()
+        local list = pending
+        pending = {}
+        for _, fn in ipairs(list) do fn() end
+    end
+    -- Up on Butler from the last visit, as in the video.
+    SW.Open("butler")
+    RunTimers()
+    now = now + 5
+    SW.Arrived("vendor")
+    SW.Open("tradeskills")
+    RunTimers()
+    assert(SW.IsOpen() and BlackthornesWindow.current.key == "tradeskills", "Tradeskills up at the vendor")
+    -- The interaction hide comes first, then Tradeskills closes the window.
+    SW.Left("vendor")
+    SW.Close()
+    RunTimers()
+    assert(not SW.IsOpen(), "closed on leaving the vendor, it stays closed")
+    -- An addon's own close on leaving still goes back.
+    SW.Open("gamma")
+    now = now + 5
+    SW.Arrived("vendor")
+    RunTimers()
+    assert(BlackthornesWindow.current.key == "butler", "Butler at the vendor")
+    SW.Left("vendor")
+    SW.Close(true)
+    RunTimers()
+    assert(SW.IsOpen() and BlackthornesWindow.current == c, "Close(true) on leaving: back on gamma")
+    C_Timer = nil
 end
 
 SW.SetOn(false)

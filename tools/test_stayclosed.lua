@@ -173,6 +173,28 @@ Fire("AUCTION_HOUSE_CLOSED")
 check("and closes as the auction house closes", window:IsShown(), false)
 ns.Scanner.isAuctionHouseOpen = false
 
+print("")
+print("One window already up at a vendor (Butler first), Vendors on")
+do
+    local oneOpen = true
+    local api = { Hosts = function() return true end, IsOpen = function() return oneOpen end }
+    ns.SharedWindow = { Drawer = function() return { api = api } end }
+    UI.OneWindowOn = function() return true end
+    Reset()
+    Fire("MERCHANT_SHOW")
+    check("the one window up: Tradeskills leaves it be", window:IsShown(), false)
+    check("and has nothing of its own to close", UI.openedFor, nil)
+    Fire("MERCHANT_CLOSED")
+    oneOpen = false
+    Reset()
+    Fire("MERCHANT_SHOW")
+    check("the one window shut: Vendors still opens it", window:IsShown(), true)
+    Fire("MERCHANT_CLOSED")
+    check("and closes it as the vendor closes", window:IsShown(), false)
+    ns.SharedWindow = nil
+    UI.OneWindowOn = function() return false end
+end
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")
