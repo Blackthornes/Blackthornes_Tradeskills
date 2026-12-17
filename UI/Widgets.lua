@@ -2633,11 +2633,14 @@ function Widgets.SortableHeadings(labels, values, onChange)
         Paint()
     end
 
-    function sorter:Sync()
+    --- Buttons follow their headings. A heading gone takes its sort with
+    --- it, unless `keep(key)` says the column is only out of view.
+    function sorter:Sync(keep)
         for _, button in pairs(self.buttons) do
             button:SetShown(button.label:IsShown())
         end
-        if self.key and self.buttons[self.key] and not self.buttons[self.key]:IsShown() then
+        if self.key and self.buttons[self.key] and not self.buttons[self.key]:IsShown()
+            and not (keep and keep(self.key)) then
             self.key = nil
         end
         Paint()

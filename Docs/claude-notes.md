@@ -6738,3 +6738,21 @@ the count moved since `Left`. `UI/SharedWindow.lua` FILE_VERSION 20, the
 same in all five; section 19 of `tools/test_sharedwindow.lua`. In
 Tradeskills, `UI:OpenWithShop` also leaves the one window alone when it is
 already up (`tools/test_stayclosed.lua`).
+
+## My Crafts sideways bar (2026-12-17)
+
+When the ticked columns on Profit > My Crafts don't all fit, a sideways bar
+shows under the rows (`BuildSideways` in UI/Tab_Profit.lua), so every column
+can be reached. Left alone the list is drawn as before: the squeeze rule
+(`SQUEEZE_ORDER`, tools/test_profitsqueeze.lua) still decides what is set
+aside. Moved to column N of the ticked columns left to right, the columns
+before it are off to the side, column N always shows, and the rest are
+squeezed by the same order. The bar's far right is the first column from
+which every column to its right fits. Back at its start, the list is drawn
+as before. Shift and the wheel move it over the list; the wheel alone
+scrolls the crafts. A sort holds while its column is set aside or off to
+the side (`sorter:Sync(keep)` in UI/Widgets.lua). Nothing is saved; the bar
+starts over when other columns are ticked or Per Day, All Characters or
+Disenchant changes. The arrows are Bronze Plate buttons with the sort arrow
+turned on its side; the thumb is dressed by `Widgets.LightThumb`. Tested in
+tools/test_profitscroll.lua.

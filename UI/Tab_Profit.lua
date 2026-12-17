@@ -156,6 +156,15 @@ local SQUEEZE_ORDER = { "trend", "age", "via", "make", "posted", "demand", "marg
 local squeezed = {}
 local squeezedKey = ""
 
+-- The sideways bar under the list (an outside idea rebuilt, 2026-12-17):
+-- when the ticked columns don't all fit, it steps through them so every one
+-- can be reached. Left alone, the list is drawn as above. Moved, the
+-- columns left of the one it points at are off to the side, that one always
+-- shows, and the rest are set aside by the same order if they still don't
+-- fit. The craft names stay where they are. `at` is nil until it is moved.
+local scrolledOff = {}
+local sideways = { at = nil, home = 1, high = 1, strip = "" }
+
 --- The list's own rules for a column, before any is set aside for room.
 local function ColumnWanted(column)
     if column.accountWideOnly then return state.accountWide end
@@ -171,7 +180,7 @@ end
 
 local function IsColumnVisible(column)
     if not ns.Columns:Shown("profit", column) then return false end
-    if squeezed[column.key] then return false end
+    if squeezed[column.key] or scrolledOff[column.key] then return false end
     return ColumnWanted(column)
 end
 
@@ -2129,28 +2138,117 @@ end
 -- Filtering
 --------------------------------------------------------------------------------
 
---- Mirror the row layout onto the column headings.
---- Work out which columns fit the headings' width (the list's); a width
---- not known yet sets nothing aside. A change moves layoutVersion, so the
---- rows lay themselves out again on their next draw.
-local function Squeeze()
+--- The list's width, or nil while it is not known yet.
+local function ListRoom()
     local frame = widgets.headingFrame
     local ok, room = pcall(function() return frame and frame:GetWidth() end)
-    squeezed = {}
-    for key in pairs(ns.Columns:Squeeze("profit", COLUMNS, ok and room or nil, {
-        order = SQUEEZE_ORDER, nameMin = NAME_MIN,
-        left = 8 + MARK_GUTTER + ICON_GUTTER + 4, visible = ColumnWanted })) do
-        squeezed[key] = true
+    if ok and type(room) == "number" and room > 0 then return room end
+    return nil
+end
+
+-- Room left of the columns: the marks, the icon and the name's least.
+local NAME_LEFT = 8 + MARK_GUTTER + ICON_GUTTER + 4
+
+--- The ticked columns the list wants, left to right as they are drawn.
+local function Strip()
+    local strip = {}
+    for index = #COLUMNS, 1, -1 do
+        local column = COLUMNS[index]
+        if ns.Columns:Shown("profit", column) and ColumnWanted(column) then strip[#strip + 1] = column end
     end
+    return strip
+end
+
+--- Whether the strip's columns from `first` on all fit beside the names.
+local function StripFits(strip, first, room)
+    local used = 8 + NAME_LEFT + NAME_MIN
+    for index = first, #strip do used = used + strip[index].width + 6 end
+    return used <= room
+end
+
+--- The columns set aside for room, leaving out those `off` to the side
+--- and never the `pinned` one.
+local function SqueezeFor(room, off, pinned)
+    local order = SQUEEZE_ORDER
+    if pinned then
+        order = {}
+        for _, key in ipairs(SQUEEZE_ORDER) do
+            if key ~= pinned then order[#order + 1] = key end
+        end
+    end
+    return ns.Columns:Squeeze("profit", COLUMNS, room, {
+        order = order, nameMin = NAME_MIN, left = NAME_LEFT,
+        visible = function(column) return not off[column.key] and ColumnWanted(column) end })
+end
+
+--- Work out which columns fit the headings' width (the list's) and where
+--- the sideways bar is; a width not known yet sets nothing aside. A change
+--- moves layoutVersion, so the rows lay themselves out again on their next
+--- draw.
+local function Squeeze()
+    local room = ListRoom()
+    local strip = Strip()
+
+    -- Other columns ticked, or Per Day, All Characters or Disenchant
+    -- turned: the bar starts over.
+    local stripKeys = {}
+    for index, column in ipairs(strip) do stripKeys[index] = column.key end
+    local stripKey = table.concat(stripKeys, ",")
+    if stripKey ~= sideways.strip then
+        sideways.strip = stripKey
+        sideways.at = nil
+    end
+
+    -- The list as drawn when the bar is left alone, and its first column.
+    local home = SqueezeFor(room, {}, nil)
+    sideways.home = 1
+    for index, column in ipairs(strip) do
+        if not home[column.key] then
+            sideways.home = index
+            break
+        end
+    end
+
+    -- How far right the bar goes: the first column from which every
+    -- column to its right fits.
+    local high = 1
+    if room then
+        while high < #strip and not StripFits(strip, high, room) do high = high + 1 end
+    end
+    sideways.high = math.max(high, sideways.home)
+    if sideways.high <= 1 then
+        sideways.at = nil
+    elseif sideways.at then
+        sideways.at = math.max(1, math.min(sideways.high, sideways.at))
+    end
+
+    scrolledOff = {}
+    squeezed = {}
+    if sideways.at then
+        for index = 1, sideways.at - 1 do scrolledOff[strip[index].key] = true end
+        local pinned = strip[sideways.at] and strip[sideways.at].key
+        for key in pairs(SqueezeFor(room, scrolledOff, pinned)) do squeezed[key] = true end
+    else
+        for key in pairs(home) do squeezed[key] = true end
+    end
+
     local keys = {}
-    for _, key in ipairs(SQUEEZE_ORDER) do
-        if squeezed[key] then keys[#keys + 1] = key end
+    for _, column in ipairs(COLUMNS) do
+        if squeezed[column.key] or scrolledOff[column.key] then keys[#keys + 1] = column.key end
     end
     local key = table.concat(keys, ",")
     if key ~= squeezedKey then
         squeezedKey = key
         layoutVersion = layoutVersion + 1
     end
+end
+
+--- A sort holds while its column is only out of room or off to the side.
+local function SortKept(key)
+    for _, column in ipairs(COLUMNS) do
+        if column.key == key then return ns.Columns:Shown("profit", column) and ColumnWanted(column) end
+    end
+    return false
 end
 
 ApplyHeadingLayout = function()
@@ -2171,7 +2269,201 @@ ApplyHeadingLayout = function()
         end
     end
 
-    if widgets.sorter then widgets.sorter:Sync() end
+    if widgets.sorter then widgets.sorter:Sync(SortKept) end
+    if widgets.sideways then widgets.sideways:Update() end
+end
+
+--------------------------------------------------------------------------------
+-- The sideways bar
+--------------------------------------------------------------------------------
+
+local SIDEWAYS_HEIGHT = 14
+local SIDEWAYS_ARROW = 18
+local SIDEWAYS_THUMB_MIN = 24
+-- Clear of the tabs and Queue All under it, and close under the rows.
+local SIDEWAYS_ABOVE = 32
+local SIDEWAYS_UNDER = 2
+local SORT_ARROW = [[Interface\AddOns\]] .. (ns.ADDON_NAME or "Blackthornes_TS") .. [[\Media\Frame\SortArrow]]
+
+--- Shift held, read safely.
+local function ShiftDown()
+    local ok, down = pcall(function() return IsShiftKeyDown and IsShiftKeyDown() end)
+    return ok and down == true
+end
+
+--- The bar sits under the list, as wide as the columns, with an arrow at
+--- each end. Shown only while the ticked columns don't all fit; then the
+--- list gives it room at its foot. `onMoved` redraws the rows.
+local function BuildSideways(container, list, onMoved)
+    local bar = CreateFrame("Frame", nil, container)
+    bar:SetHeight(SIDEWAYS_HEIGHT)
+    -- Right under the rows, from where the columns start to the list's
+    -- right edge; in from it while the list's own scroll bar shows.
+    function bar:Fit(scrollbarShown)
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", list, "BOTTOMLEFT", NAME_LEFT + NAME_MIN, -SIDEWAYS_UNDER)
+        self:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", scrollbarShown and -10 or 0, -SIDEWAYS_UNDER)
+    end
+    bar:Fit(false)
+    bar:EnableMouseWheel(true)
+    bar:Hide()
+
+    local function Arrow(way)
+        local button = Widgets.CreateButton(bar, "", function()
+            if bar.Step then bar:Step(way == "left" and -1 or 1) end
+        end, { width = SIDEWAYS_ARROW, height = SIDEWAYS_HEIGHT })
+        local tex = button:CreateTexture(nil, "OVERLAY")
+        tex:SetSize(10, 10)
+        tex:SetPoint("CENTER", 0, 0)
+        tex:SetTexture(SORT_ARROW)
+        -- The sort arrow points down; turned on its side (each corner's
+        -- spot on the art: top left, bottom left, top right, bottom right).
+        if way == "left" then
+            tex:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+        else
+            tex:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1)
+        end
+        tex:SetVertexColor(Theme.Unpack("accent"))
+        button.arrow = tex
+        return button
+    end
+
+    bar.left = Arrow("left")
+    bar.left:SetPoint("LEFT", bar, "LEFT", 0, 0)
+    bar.right = Arrow("right")
+    bar.right:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+
+    local track = CreateFrame("Frame", nil, bar)
+    track:SetPoint("TOPLEFT", bar.left, "TOPRIGHT", 3, -3)
+    track:SetPoint("BOTTOMRIGHT", bar.right, "BOTTOMLEFT", -3, 3)
+    track:EnableMouse(true)
+    bar.track = track
+
+    local back = track:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(track)
+    back:SetColorTexture(Theme.Unpack("panel"))
+
+    local thumb = track:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(Theme.Unpack("metal"))
+    thumb:SetPoint("TOP", track, "TOP", 0, 0)
+    thumb:SetPoint("BOTTOM", track, "BOTTOM", 0, 0)
+    bar.thumb = thumb
+    -- Dressed and lit as the list's own scroll bar is, while the mouse is
+    -- on the track (the arrows light themselves). In the Blizzard window
+    -- style that is the game's knob, turned on its side here.
+    Widgets.LightThumb(track, thumb)
+    if rawget(thumb, "blizzard") then
+        pcall(thumb.SetTexCoord, thumb, 0.8, 0.125, 0.2, 0.125, 0.8, 0.875, 0.2, 0.875)
+    end
+
+    bar.min, bar.max, bar.value = 1, 1, 1
+
+    local function TrackWidth()
+        local ok, width = pcall(track.GetWidth, track)
+        return ok and type(width) == "number" and width or 0
+    end
+
+    local function ThumbWidth()
+        local positions = (bar.max - bar.min) + 1
+        return math.max(SIDEWAYS_THUMB_MIN, math.floor(TrackWidth() / math.max(1, positions)))
+    end
+
+    local function Place()
+        local size = ThumbWidth()
+        local room = math.max(0, TrackWidth() - size)
+        local span = bar.max - bar.min
+        local x = span > 0 and room * (bar.value - bar.min) / span or 0
+        thumb:SetWidth(size)
+        bar.thumbX = math.floor(x + 0.5)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPLEFT", track, "TOPLEFT", math.floor(x + 0.5), 0)
+        thumb:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", math.floor(x + 0.5), 0)
+        for _, button in ipairs({ bar.left, bar.right }) do
+            local open = (button == bar.left) and bar.value > bar.min or (button == bar.right and bar.value < bar.max)
+            button:SetEnabled(open)
+            -- At the end it points nowhere: its arrow goes dim.
+            if button.arrow then button.arrow:SetVertexColor(Theme.Unpack(open and "accent" or "dim")) end
+        end
+    end
+    track:SetScript("OnSizeChanged", Place)
+
+    function bar:GetMinMaxValues() return self.min, self.max end
+    function bar:GetValue() return self.value end
+
+    --- Points the bar at a column; the list redraws if that moved anything.
+    function bar:SetValue(value)
+        value = math.floor((tonumber(value) or self.min) + 0.5)
+        value = math.max(self.min, math.min(self.max, value))
+        if value == self.value then return end
+        self.value = value
+        sideways.at = value ~= sideways.home and value or nil
+        local before = squeezedKey
+        ApplyHeadingLayout()
+        if squeezedKey ~= before and onMoved then onMoved() end
+    end
+
+    function bar:Step(by) self:SetValue(self.value + by) end
+
+    --- Follows the list: where the bar is, how far it goes, and whether it
+    --- shows at all.
+    function bar:Update()
+        local shown = sideways.high > 1
+        self.min, self.max = 1, math.max(1, sideways.high)
+        self.value = sideways.at or sideways.home
+        if shown ~= self:IsShown() then
+            self:SetShown(shown)
+            list:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16,
+                shown and (SIDEWAYS_ABOVE + SIDEWAYS_HEIGHT + SIDEWAYS_UNDER) or 24)
+        end
+        Place()
+    end
+
+    -- Drag the thumb, or click the track to jump there.
+    local function CursorAt()
+        local left = track:GetLeft()
+        if type(left) ~= "number" or type(GetCursorPosition) ~= "function" then return nil end
+        local x = GetCursorPosition()
+        if type(x) ~= "number" then return nil end
+        local scale = track:GetEffectiveScale()
+        if type(scale) ~= "number" or scale <= 0 then scale = 1 end
+        return x / scale - left
+    end
+    local function ValueAt(pos)
+        local room = TrackWidth() - ThumbWidth()
+        if room <= 0 then return bar.min end
+        return bar.min + math.max(0, math.min(room, pos)) / room * (bar.max - bar.min)
+    end
+    track:SetScript("OnMouseDown", function(self, button)
+        if button ~= nil and button ~= "LeftButton" then return end
+        local pos = CursorAt()
+        if not pos then return end
+        -- Caught on the thumb, it is held where it was caught; off it, its
+        -- middle jumps under the cursor.
+        local size, at = ThumbWidth(), bar.thumbX or 0
+        local grab = (pos >= at and pos <= at + size) and (pos - at) or size / 2
+        bar:SetValue(ValueAt(pos - grab))
+        self:SetScript("OnUpdate", function()
+            local now = CursorAt()
+            if now then bar:SetValue(ValueAt(now - grab)) end
+        end)
+    end)
+    local function StopDrag(self) self:SetScript("OnUpdate", nil) end
+    track:SetScript("OnMouseUp", StopDrag)
+    track:SetScript("OnHide", StopDrag)
+
+    -- The wheel over the bar moves it; over the list, with Shift held.
+    bar:SetScript("OnMouseWheel", function(_, delta) bar:Step(delta > 0 and -1 or 1) end)
+    local listWheel = list:GetScript("OnMouseWheel")
+    list:SetScript("OnMouseWheel", function(self, delta)
+        if bar:IsShown() and ShiftDown() then
+            bar:Step(delta > 0 and -1 or 1)
+            return
+        end
+        if listWheel then listWheel(self, delta) end
+    end)
+
+    list.sideways = bar
+    return bar
 end
 
 --- How wide the filter row runs: the profession and Profit: boxes, the
@@ -2964,6 +3256,7 @@ local function BuildCrafts(container)
         -- The headings move in with the rows when the scrollbar takes its room.
         onScrollbarShown = function(shown)
             headings:SetPoint("TOPRIGHT", cards, "BOTTOMRIGHT", -(shown and 10 or 0), -8)
+            if widgets.sideways then widgets.sideways:Fit(shown) end
         end,
         rowHeight = ROW_HEIGHT,
         createRow = CreateRow,
@@ -3012,6 +3305,15 @@ local function BuildCrafts(container)
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 24)
     widgets.list = list
+
+    -- The bar is extra: if it can't be made, the list works as before.
+    local madeBar, sidewaysBar = pcall(BuildSideways, container, list, function() list:Refresh() end)
+    if madeBar and sidewaysBar then
+        widgets.sideways = sidewaysBar
+        sidewaysBar:Update()
+    elseif ns.Debug then
+        ns.Debug("profit sideways bar: " .. tostring(sidewaysBar))
+    end
 
     local emptyLabel = Theme.CreateLabel(container, "small", "dim", "CENTER")
     emptyLabel:SetPoint("CENTER", list, "CENTER", 0, 10)
