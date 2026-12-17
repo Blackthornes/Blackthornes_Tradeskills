@@ -31,9 +31,8 @@ checklist item in the fix's PR. Details under "Checking a change" in
 
 ## Calls between addons (keep stable)
 
-Farmer, Equipment, Pets, Butler, Blackthornes UI and the daily price list
-call into Tradeskills, and it calls into them, all read only, inside a
-pcall. Never rename a function another addon calls or change its shape
+Tradeskills and the other addons call each other (and Tradeskills reads
+the daily price list), all read only, inside a pcall. Never rename a function another addon calls or change its shape
 without changing the other repo in the same breath: the other addon
 breaks quietly for players. The full list is under "Calls between addons
 (moved from CLAUDE.md)" in `Docs/claude-notes-sisters.md`; read it before
@@ -250,5 +249,6 @@ Reading a huge file whole runs the session out of room.
 - The old map of big files and their sizes is under "Big files map" in
   `Docs/claude-notes.md`.
 
-The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `Logic/Travel.lua`, `UI/TooltipBlock.lua` (not Pets). Each one's version is the FILE_VERSION at its top; read it there.
+The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `Logic/Travel.lua`, `UI/TooltipBlock.lua` (not Pets). Where one has a FILE_VERSION, read it in the file itself; the number
+changes too often to keep here.
 A fix to one belongs in all.
