@@ -29,6 +29,12 @@
 -- See-Through fades the glass. The one-time card asks every save from
 -- before Glass once; Keep My Look keeps glass for a player who sees it.
 --
+-- FILE_VERSION 13 (2026-12-17): a window inside the one window wears no
+-- gold rim of its own (its trim put out of sight puts the rim out too), the
+-- size grip sits inside the bottom right corner (Glass.TuckGrip), and the
+-- shadow reaches into the corners cut on the slant, where it left a pale
+-- square.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -73,7 +79,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 12
+Glass.FILE_VERSION = 13
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -652,6 +658,10 @@ function Glass.Body(frame, opts)
     -- The gold rim, brightest at the top.
     local rimShape = Shape(0, cut, -8, "rimTop", nil, "rimUpper", nil, "rimMid", nil, "rimBottom", nil, S(24))
     for _, tex in ipairs(body.pieces) do body.edges[#body.edges + 1] = tex end
+    -- The rim and the dark line inside it, put out while the window sits
+    -- inside the one window (body:SetHosted), so its rim is not doubled.
+    body.rimPieces = {}
+    for _, tex in ipairs(body.pieces) do body.rimPieces[#body.rimPieces + 1] = tex end
     -- The See-Through edge: a thin gold line round the whole panel, put
     -- out while the glass is whole and shown while it is faded.
     local function SeeEdge(tex, paint)
@@ -691,7 +701,9 @@ function Glass.Body(frame, opts)
         end
     end
     -- A dark line inside the rim, then the glass.
+    local before = #body.pieces
     Shape(rim, math.max(0, cut - rim / 2), -7, "rimDark", nil, "rimDark", nil, "rimDark", nil, "rimDark", nil)
+    for i = before + 1, #body.pieces do body.rimPieces[#body.rimPieces + 1] = body.pieces[i] end
     local glass = Shape(2 * rim, math.max(0, cut - rim), -6, "bodyTop", alpha, "bodyTop", alpha,
         "bodyMid", midAlpha, "bodyBottom", alpha)
     body.corners, body.upper, body.lower = glass.corners, glass.upper, glass.lower
@@ -714,9 +726,19 @@ function Glass.Body(frame, opts)
     function body:Each(fn)
         for _, tex in ipairs(self.pieces) do fn(tex) end
     end
+    local rimPiece = {}
+    for _, tex in ipairs(body.rimPieces) do rimPiece[tex] = true end
+    body.visible = true
     function body:SetShown(shown)
-        self:Each(function(tex) tex:SetShown(shown) end)
+        self.visible = shown and true or false
+        self:Each(function(tex) tex:SetShown(shown and not (self.hosted and rimPiece[tex])) end)
         if self.shadow then self.shadow:SetShown(shown) end
+    end
+    --- Inside the one window (its trim put out of sight) the window wears
+    --- no gold rim of its own: the one window's rim is round it already.
+    function body:SetHosted(hosted)
+        self.hosted = hosted and true or false
+        for _, tex in ipairs(self.rimPieces) do tex:SetShown(self.visible and not self.hosted) end
     end
     --- How much of the body shows, 0 to 1: every piece painted again at
     --- that strength, the shadow with it. Faded, the gold See-Through edge
@@ -809,6 +831,33 @@ function Glass.Shadow(frame, sigma, drop)
             end
         end
     end
+    -- The cut corners (FILE_VERSION 13). The cells under the frame are left
+    -- out, and with them the small corner the glass leaves cut on the
+    -- slant, which showed as a pale square in the shadow. Each corner gets
+    -- the shadow back outside the slant: the corner art turned round, in
+    -- the shadow's strength at that spot.
+    local body = rawget(frame, "glassBody")
+    local cut = type(body) == "table" and tonumber(body.cut) or 0
+    if cut > 0 and Glass.HasArt("cut_fill") then
+        local function G(inside)
+            inside = math.max(-reach, math.min(reach, inside))
+            return Glass.Phi(inside / sigma)
+        end
+        for i, corner in ipairs(CORNERS) do
+            local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            tex:SetSize(cut, cut)
+            tex:SetPoint(corner[1], frame, corner[1], 0, 0)
+            tex:SetTexture(Glass.MEDIA .. "cut_fill")
+            tex:SetTexCoord(corner[5], corner[4], corner[7], corner[6])
+            -- Taken at the middle of the cut-off corner: a third of the cut
+            -- in from each edge, the shadow's box `drop` lower.
+            local down = i <= 2 and (cut / 3 - drop) or (cut / 3 + drop)
+            tex.glassStrength = G(cut / 3) * G(down)
+            tex:SetVertexColor(r, g, b, a * tex.glassStrength)
+            pieces[#pieces + 1] = tex
+        end
+    end
+
     function pieces:SetShown(shown)
         for _, tex in ipairs(self) do tex:SetShown(shown) end
     end
@@ -816,9 +865,21 @@ function Glass.Shadow(frame, sigma, drop)
     -- alpha may not multiply its tint's in game).
     function pieces:SetAlpha(value)
         value = math.max(0, math.min(1, tonumber(value) or 1))
-        for _, tex in ipairs(self) do tex:SetVertexColor(r, g, b, a * value) end
+        for _, tex in ipairs(self) do
+            tex:SetVertexColor(r, g, b, a * (rawget(tex, "glassStrength") or 1) * value)
+        end
     end
     return pieces
+end
+
+--- The normal curve's share below `t` blur widths (an approximation good
+--- to a millionth), as the shadow art is drawn.
+function Glass.Phi(t)
+    local x = math.abs(t) / math.sqrt(2)
+    local k = 1 / (1 + 0.3275911 * x)
+    local erf = 1 - (((((1.061405429 * k - 1.453152027) * k) + 1.421413741) * k - 0.284496736) * k
+        + 0.254829592) * k * math.exp(-x * x)
+    return t >= 0 and (1 + erf) / 2 or (1 - erf) / 2
 end
 
 --------------------------------------------------------------------------------
@@ -1133,7 +1194,112 @@ function Glass.Dress(frame, opts)
 
     frame.titan = trim
     Glass.KeepBelowBar(frame)
+
+    -- Each addon puts its window's trim out of sight while the window sits
+    -- inside the one window; its gold rim goes with it (FILE_VERSION 13).
+    local body = rawget(frame, "glassBody")
+    if type(body) == "table" and type(body.SetHosted) == "function" then
+        local show, hide, setShown = trim.Show, trim.Hide, trim.SetShown
+        trim.Show = function(self, ...)
+            body:SetHosted(false)
+            Glass.GripOver(frame, true)
+            return show(self, ...)
+        end
+        trim.Hide = function(self, ...)
+            body:SetHosted(true)
+            Glass.GripOver(frame)
+            return hide(self, ...)
+        end
+        trim.SetShown = function(self, shown, ...)
+            body:SetHosted(not shown)
+            Glass.GripOver(frame, shown)
+            return setShown(self, shown, ...)
+        end
+    end
+    -- The size grip, made after the frame, sits inside its bottom right
+    -- corner: found the first time the window shows.
+    if type(frame.HookScript) == "function" then
+        pcall(frame.HookScript, frame, "OnShow", function(self) Glass.TuckGrip(self) end)
+    end
     return trim
+end
+
+--------------------------------------------------------------------------------
+-- The size grip inside the corner (FILE_VERSION 13)
+--------------------------------------------------------------------------------
+
+-- The house hangs a window's size grip under its bottom right corner (or
+-- beside it), on the house frame's wide rim. Glass has a thin rim with the
+-- corner cut on the slant, so there the grip sat out in the world. In glass
+-- it sits inside the corner, its dots clear of the slant, with no box.
+Glass.GRIP_IN = 3
+Glass.GRIP_MOST = 24
+Glass.GRIP_LEVEL = 200
+
+--- The grip hung off `frame`'s bottom right corner: a small child frame
+--- held by one point to that corner. Nil when there is none.
+function Glass.FindGrip(frame)
+    if type(frame) ~= "table" or type(frame.GetChildren) ~= "function" then return nil end
+    local ok, kids = pcall(function() return { frame:GetChildren() } end)
+    for _, kid in ipairs(ok and kids or {}) do
+        local fine, found = pcall(function()
+            if kid:GetNumPoints() ~= 1 then return false end
+            local point, relative, relativePoint = kid:GetPoint(1)
+            if relative ~= frame or relativePoint ~= "BOTTOMRIGHT" then return false end
+            if point ~= "TOPRIGHT" and point ~= "BOTTOMLEFT" then return false end
+            return kid:GetWidth() <= Glass.GRIP_MOST and kid:GetHeight() <= Glass.GRIP_MOST
+        end)
+        if fine and found then return kid end
+    end
+    return nil
+end
+
+--- A window put inside the one window may sit in a higher strata than the
+--- one window itself, over its corner: the one window's grip goes over it,
+--- and back to the one window's own strata when the page leaves (`left`).
+Glass.ONE_WINDOW = "BlackthornesOneWindow"
+function Glass.GripOver(page, left)
+    local one = rawget(_G, Glass.ONE_WINDOW)
+    local grip = type(one) == "table" and rawget(one, "glassGrip") or nil
+    if type(grip) ~= "table" or one == page then return end
+    local over = left and one or page
+    pcall(function()
+        grip:SetFrameStrata(over:GetFrameStrata())
+        grip:SetFrameLevel(over:GetFrameLevel() + Glass.GRIP_LEVEL)
+    end)
+end
+
+--- Put `frame`'s size grip inside its bottom right corner (below the tabs
+--- when they sit inside the glass), and keep it there when the house sets
+--- it again.
+function Glass.TuckGrip(frame, grip)
+    if not Glass.On() or type(frame) ~= "table" then return nil end
+    grip = grip or rawget(frame, "glassGrip") or Glass.FindGrip(frame)
+    if type(grip) ~= "table" then return nil end
+    local function Place(self, setPoint)
+        local hang = tonumber(rawget(frame, "glassTabsInside")) or 0
+        pcall(self.ClearAllPoints, self)
+        return setPoint(self, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -Glass.GRIP_IN, Glass.GRIP_IN - hang)
+    end
+    if not rawget(grip, "glassTucked") then
+        grip.glassTucked = true
+        frame.glassGrip = grip
+        local setPoint = grip.SetPoint
+        grip.glassSetPoint = setPoint
+        grip.SetPoint = function(self, point, relative, ...)
+            if relative == frame then return Place(self, setPoint) end
+            return setPoint(self, point, relative, ...)
+        end
+        -- Above the pages a window holds (the one window's addon pages
+        -- reach into its corner), its dots on the glass with no box.
+        pcall(function() grip:SetFrameLevel(frame:GetFrameLevel() + Glass.GRIP_LEVEL) end)
+        for _, region in ipairs(Regions(grip)) do
+            if rawget(region, "glassKey") and not rawget(region, "glassFollow") then pcall(region.Hide, region) end
+        end
+        for _, edge in ipairs(rawget(grip, "borderTextures") or {}) do pcall(edge.Hide, edge) end
+    end
+    Place(grip, grip.glassSetPoint)
+    return grip
 end
 
 --- How far a glass window's pieces reach past its edges: none.
@@ -2371,6 +2537,7 @@ function Glass.TabsInside(frame, strip, hang)
         light:SetHeight(1)
         light:SetColorTexture(1, 0.96, 0.88, 0.07) -- house-ok: the etched light, as Blackthornes UI draws it
         frame.glassTabCut = cut
+        if rawget(frame, "glassGrip") then Glass.TuckGrip(frame) end
     end
 
     for _, tab in ipairs(rawget(strip, "tabs") or {}) do
