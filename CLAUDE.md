@@ -210,6 +210,10 @@ These hold for every job in every addon, so a brief need not repeat them
   TomTom, TradeSkillMaster and Auctionator.
 - **A bug fix ships with a test that fails without the fix,** and the test
   stays as a guard (the owner, 2026-11-27).
+- **A cause that could be written again becomes a check.** When a fix's
+  cause is a shape of code (a call, an argument order, a frame touched),
+  add it to `tools/check_bug_patterns.py` in the fix's PR, with a bad and
+  a good line. The check runs in Tests; it is the same in all six addons.
 - **Fix and build PRs merge once the work is done and every check passes**
   (the owner, 2026-12-01). A PR titled "Changelog for X.Y.Z" is a release:
   never open or merge one before the owner's word.
