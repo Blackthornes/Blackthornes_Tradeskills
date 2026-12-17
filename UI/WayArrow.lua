@@ -136,6 +136,47 @@ local function Tint(parts, color, alpha)
     end
 end
 
+--- The glass look's body on the pill (UI/GlassLook.lua), with a shadow
+--- sized to it; the pill art is put out. nil outside glass.
+function ArrowUI.GlassBody(frame, ...)
+    local Glass = ns.GlassLook
+    if not (Glass and type(Glass.On) == "function" and Glass.On() == true and type(Glass.Body) == "function") then
+        return nil
+    end
+    for i = 1, select("#", ...) do
+        for _, tex in ipairs(select(i, ...) or {}) do
+            if Glass.Quiet then Glass.Quiet(tex) elseif tex.Hide then tex:Hide() end
+        end
+    end
+    local ok, body = pcall(Glass.Body, frame, { alpha = 0.92, midAlpha = 0.9 })
+    if not ok or type(body) ~= "table" then return nil end
+    -- Kept on the frame first, so the shadow follows its cut corners.
+    frame.glassBody = body
+    if type(Glass.Shadow) == "function" then
+        local okShadow, shadow = pcall(Glass.Shadow, frame, 6.5, 5.7)
+        if okShadow then body.shadow = shadow end
+    end
+    return body
+end
+
+--- Arrived (green) or a faint copy (grey-blue): a line of that color round
+--- the glass pill's rim, on its See-Through edge pieces. nil puts it out.
+function ArrowUI.TintGlassRim(body, color)
+    if type(body) ~= "table" then return end
+    for index, tex in ipairs(rawget(body, "seeEdges") or {}) do
+        if color then
+            if index <= 4 then
+                tex:SetColorTexture(color[1], color[2], color[3], 1)
+            else
+                tex:SetVertexColor(color[1], color[2], color[3], 1)
+            end
+            tex:SetAlpha(1)
+        else
+            tex:SetAlpha(0)
+        end
+    end
+end
+
 --- Outlined words, so they read on any ground through the glass.
 local function Label(frame, size, color)
     local label = Theme.CreateLabel(frame, size, color, "LEFT")
@@ -164,6 +205,9 @@ function ArrowUI:Build()
     Tint(self.glass, COLORS.glass, 0.86)
     self.edge = Slices(frame, ArrowUI.ART .. "PillEdge", "BORDER", 0)
     Tint(self.edge, COLORS.edge, 0.9)
+    -- In the glass look the pill wears the glass body (cut corners in the
+    -- gold rim) in place of the round pill art.
+    self.glassBody = ArrowUI.GlassBody(frame, self.glass, self.edge)
 
     -- The round well at the left end: the chevron and its glow, the check
     -- once you are there, or a soft dot when it can't point.
@@ -508,6 +552,8 @@ function ArrowUI:Draw(force)
     if self.drawnMode ~= look then
         self.drawnMode = look
         Tint(self.edge, arrived and COLORS.edgeThere or (ghost and COLORS.edgeGhost) or COLORS.edge, 0.9)
+        -- The glass body hides that edge: its rim says it instead.
+        ArrowUI.TintGlassRim(self.glassBody, arrived and COLORS.edgeThere or (ghost and COLORS.edgeGhost) or nil)
         Tint(self.rim, arrived and COLORS.rimThere or (ghost and COLORS.rimGhost) or COLORS.rim)
         self.chevron:SetShown(pointing)
         self.glow:SetShown(pointing)

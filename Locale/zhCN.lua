@@ -4499,3 +4499,7 @@ ns.TitleWords = {
     ["3m"] = "3个月",
     ["7d"] = "7天",
 }
+
+-- The step line in the glass look (2026-12-17)
+L["about 1 minute"] = "大约 1 分钟"
+L["about %d minutes"] = "大约 %d 分钟"
