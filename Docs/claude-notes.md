@@ -6704,3 +6704,24 @@ Lua sets `_G.BINDING_CATEGORY_BLACKTHORNESTS` to the addon's name beside
 `BINDING_HEADER_BLACKTHORNESTS` (kept). A new key takes the same category.
 `tools/test_keysections.lua` builds the page as the client does and checks
 it. The same in all five addons; Blackthornes UI has no keys.
+
+## Click the icon for Price History (2026-12-17)
+
+The owner said build it from a mockup. On the drawer's Sell, Buy and Lists
+item rows (and the Lists window away from the auction house), a plain click
+on the item's icon opens the Prices tab on it, by the row's link so a random
+suffix opens as itself (`PricesUI:ShowItem`, as the Sell foot's Price
+History button). `Widgets.PriceHistorySpot(row, opts)` makes the spot: the
+row's full height from its left edge to where the name starts (25 on Sell
+and Buy, 40 on Lists), a 2 px `accentHi` edge round the icon under the
+mouse, and the row's own hover with "Click to see its price history" last
+(`Widgets.AddPriceHistoryHint`, called from the scroll list's OnEnter and
+its tooltip redraw). Each list's updateRow ends with `spot:Follow()`, so the
+spot shows only with an item icon and the Prices tab loaded. Shift, Ctrl and
+right clicks pass to the row's own OnClick. On Sell the click also picks the
+row (never lets it go), and the price box sits a level above the spot so its
+click stays. On Buy, "Click to search the auction house" leaves the hover
+while the mouse is on the icon (`Widgets.OnPriceHistorySpot`). Blackthornes
+UI's auction house puts the drawer away with its mouse off (its Veil walks
+the children), so nothing changes there. Tested in
+`tools/test_iconpricehistory.lua`.

@@ -286,6 +286,19 @@ local function CreateRow(row)
     end)
     row.priceField = field
 
+    -- A click on the icon opens its Price History and picks the row
+    -- (Widgets.PriceHistorySpot). The price box stays on top of it.
+    local spot = Widgets.PriceHistorySpot and Widgets.PriceHistorySpot(row, {
+        right = 25,
+        item = function(line) return line.itemID, line.link end,
+        onClick = function(line, itemID, link)
+            CommitTyping(PostPanel.list)
+            if not PostPanel:IsPicked(line) then PostPanel:Pick(itemID, link) end
+        end,
+    })
+    local level = spot and spot.GetFrameLevel and spot:GetFrameLevel()
+    if type(level) == "number" and field.SetFrameLevel then field:SetFrameLevel(level + 1) end
+
     row.post = Widgets.CreateButton(row, L["List"], function()
         CommitTyping(PostPanel.list)
         if not row.data then return end
@@ -1530,7 +1543,11 @@ function PostPanel:Build()
         scrollbarWidth = 12,
         scrollbarEdge = true,
         createRow = CreateRow,
-        updateRow = UpdateRow,
+        updateRow = function(row, line, index)
+            UpdateRow(row, line, index)
+            local spot = rawget(row, "priceSpot")
+            if spot then spot:Follow() end
+        end,
         onEnter = ShowRowTooltip,
         onLeave = function() GameTooltip:Hide() end,
         -- A click picks the row for Price History (2026-11-26); a click on
@@ -3024,12 +3041,29 @@ function PostPanel.CreateShoppingRow(row)
     row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -4)
     row.tagRight = inset
     row.tag:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -15)
+
+    -- A click on the icon opens its Price History (Widgets.PriceHistorySpot).
+    if Widgets.PriceHistorySpot then
+        Widgets.PriceHistorySpot(row, {
+            right = 25,
+            item = function(line)
+                if type(line) ~= "table" or line.kind == "group" or line.kind == "heading"
+                    or line.kind == "note" then return nil end
+                return line.itemID
+            end,
+        })
+    end
 end
 
 function PostPanel.UpdateShoppingRow(row, line)
-    if PostPanel.UpdateGroupedRow(row, line) then return end
+    local spot = rawget(row, "priceSpot")
+    if PostPanel.UpdateGroupedRow(row, line) then
+        if spot then spot:Follow() end
+        return
+    end
     ns.CraftPanel.UpdateShoppingRow(row, line)
     row.search:SetShown(PostPanel:CanSearch(line))
+    if spot then spot:Follow() end
 end
 
 --- The Queue tab's tooltip, and what a click does.
@@ -3040,7 +3074,8 @@ function PostPanel.ShowShoppingTooltip(row, line)
     elseif ns.UI and ns.UI.ShowMaterialTooltip then
         ns.UI.ShowMaterialTooltip(row, line)
     end
-    if PostPanel:CanSearch(line) then
+    -- On the icon a click opens Price History instead (its own last line).
+    if PostPanel:CanSearch(line) and not (Widgets.OnPriceHistorySpot and Widgets.OnPriceHistorySpot(row)) then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L["Click to search the auction house"], 0.78, 0.64, 0.30)
         GameTooltip:Show()
@@ -3364,7 +3399,8 @@ function PostPanel.ShowCrateTooltip(row, line)
             end
         end
     end
-    if PostPanel:CanSearch(line) then
+    -- On the icon a click opens Price History instead (its own last line).
+    if PostPanel:CanSearch(line) and not (Widgets.OnPriceHistorySpot and Widgets.OnPriceHistorySpot(row)) then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L["Click to search the auction house"], 0.78, 0.64, 0.30)
     end
