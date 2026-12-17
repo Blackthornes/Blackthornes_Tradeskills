@@ -1,8 +1,9 @@
 # Notes for Claude
 
-Read this before working in this repo. It is one of five Blackthornes addons
-(Farmer, Tradeskills, Equipment, Pets, Butler), each in its own repo. What one
-needs to know about another lives in the repos, in this file and in theirs.
+Read this before working in this repo. It is one of six Blackthornes addons
+(Farmer, Tradeskills, Equipment, Pets, Butler and Blackthornes UI), each in
+its own repo. What one needs to know about another lives in the repos, in
+this file and in theirs.
 Keep them current: when a change here leans on something new in a sister, or a
 standing rule from the owner applies to all of them, add it to each file.
 
@@ -12,7 +13,7 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 
 ## Long notes live in Docs/
 
-CLAUDE.md is kept short on purpose (a 144 KB one ran every session out of room). Feature histories and full call details were moved word for word, nothing deleted: `Docs/claude-notes-sisters.md` (what Farmer, Equipment and Butler call here, and what Tradeskills calls there) and `Docs/claude-notes.md` (every other feature, plus the house kit, Discord, What's New, one window, minimap and similar shared notes). Grep a heading there, read about 150 lines at a time. Add new feature notes to those files, not here. Keep here only standing rules, the big files map and the short call lists below.
+CLAUDE.md is kept short on purpose (a 144 KB one ran every session out of room). Feature histories and full call details were moved word for word, nothing deleted: `Docs/claude-notes-sisters.md` (what Farmer, Equipment and Butler call here, and what Tradeskills calls there) and `Docs/claude-notes.md` (every other feature, plus the house kit, Discord, What's New, one window, minimap and similar shared notes). Grep a heading there, read about 150 lines at a time. Add new feature notes to those files, not here. Keep here only standing rules and the short notes below.
 
 ## Checking a change
 
@@ -28,20 +29,18 @@ rounds, stop and ask the owner. A miss a diff could have shown gets a
 checklist item in the fix's PR. Details under "Checking a change" in
 `Docs/claude-notes.md`.
 
-## Calls between addons (keep stable; details in Docs/claude-notes-sisters.md)
+## Calls between addons (keep stable)
 
-All read only, inside a pcall, no TOC dependency unless noted. If one changes, change the other repo in the same breath.
+Tradeskills and the other addons call each other (and Tradeskills reads
+the daily price list), all read only, inside a pcall. Never rename a function another addon calls or change its shape
+without changing the other repo in the same breath: the other addon
+breaks quietly for players. The full list is under "Calls between addons
+(moved from CLAUDE.md)" in `Docs/claude-notes-sisters.md`; read it before
+you rename, move or reshape any function in `Logic/`, `Data/` or `UI/`.
 
-- **Farmer reads here:** `_G.BlackthornesTS.Prices:GetValue(itemID)` (copper or nil), `Prices:WatchScans(fn)`, `CraftOrFarm:ForMaterial(itemID)`.
-- **Tradeskills reads Farmer:** `_G.BlackthornesFarmer` `Goals:Find/Set/Remove(name[, amount])`, `GoalsUI:Show()`, `Pace:ForItem(item)`, `DisenchantFarm:Best/DroppedBy/Show`, `Looted:Has(item)`, `Stats:KillsAndLoot(7)`, `Butler:Advise(itemID)`, `Value:Contents(name)`.
-- **Tradeskills reads Equipment:** `Compare:IsUpgrade(item)`, `Enchants:ForRecipe(recipeID)`, `Butler:Advise(link, bag, slot)`. Equipment calls back `Upgrades:RedrawSoon()`, `Queue:Ensure/EnsureBuy/ForUpgrade/ShowQueue/TripFor` (TripFor since 2026-12-03), `LearnNext:WhereFor/ShowTheWayFor`, and reads `Recipes:GetAccountWide(true)`, `GetShortCharacterName`, `Config:GetCharacterKey()`, `Prices:GetValue`, `RecipeBook:GetSkill`, `Prices:OnSale()` and `Prices:WatchScans` (auction house upgrades, since 2026-11-26), and `Characters:InReach(key)` (crafted upgrades, since 2026-12-05).
-- **Tradeskills reads Pets and Butler:** `_G.BlackthornesPets.Butler:Advise(itemID)`, `_G.BlackthornesButler.Verdicts:Choice/InSet`, `Verdicts:Waiting(itemID, bag, slot)` and `Verdicts:SellAnyway/SoldAnyway` (the drawer's Butler Says Wait, through `SisterKeeps:ButlerWait/SellAnyway`), `Quests:Reason`, `Verdicts:AltLevelUpOn/AltRecipesOn/AltsLeftOut` (Sell list holds), `Verdicts:KeepLevelUpOn()` and `KeepHere:Effective(itemID)` (Sell list holds, since 2026-11-30) and `Verdicts:Changed()` (told when the alts' needs move, since 2026-11-27, when the craft queue changes, since 2026-12-06, and when a Keep on Hand number changes, since 2026-12-08), and `Jobs:ForgetCharacter(guid)` (Forget Character, since 2026-12-15).
-- **Butler reads here (`_G.BlackthornesTS.Butler`):** `Advise(item)`, `SetBoughtToDisenchant`, `FillMail(name, items, money)`, `FromBank()`, `Jobs()`, `Craft(recipeID)`, `Profession(recipeID)`, `Mailbox(covered)`, `Holdings()` (with `mailSoonest`, `mailSoonCount`, `mailReturns`, `mailGone`, `mailCount` since 2026-11-09, `auctions`, `auctionsAt` since 2026-11-26), `LearnCost()`, `VendorOffer()`, `BuyFromVendor()`, `VendorPrice(itemID)`, `SearchAuctions(items)`, `Lists()`, `NextSkillUp()`, `QueueSkillUp(id)`, `LevelUpMaterials()` (since 2026-11-17), `CraftFor(item, carried)` (with `others` since 2026-11-14), `QueueCraft(recipeID, crafts)`, `WishlistHere()` (since 2026-11-17), `Disenchanter()` and `SetDisenchanter(name)` (since 2026-11-26), `MakersOf(itemID)` (since 2026-11-26), `AltLevelUp(leaveOut)` and `RecipeFor(itemID, leaveOut)` (since 2026-11-27, `Logic/AltLevelUp.lua`; Holdings `professions` too); `LearnerFor(itemID, leaveOut)` (since 2026-12-05); `Unqueue(recipeID, crafter)`, `ForgetOwed(fromKey, toKey, items)`, `ForgetInFlight(toKey, items)` and `ClearQueueFor(who)` (the job menu's clear rows, since 2026-12-03; Jobs steps carry `crafter`, `fromKey`, `toKey`); also `_G.BlackthornesTS.KeepHere:Count(itemID)`, `KeepOnHand:Here(itemID)` and `KeepOnHand:KeptHere(itemID)` (since 2026-12-08), `KeepHere.IsAll(count)` and `KeepHere:OutOfCraftsSaved()` (Keep Kept Items Out of Crafts, since 2026-11-30; Tradeskills reads Butler's the same way).
-- **Blackthornes UI reads here** (its auction house, `Read/Tradeskills.lua` there): the drawer's Sell rows, Posting, AHQueue and the scan (listed at the top of that file), and `PriceGraph:Window(itemID, seconds, now, link)` for its Sell tab's price graph (since 2026-12-10, needs `Prices.TREND_KEEP` 30). It also wraps `AuctionWheel:Turn(up)` once, so a turn on its Sell tab posts the item picked in its form (since 2026-12-11): keep `Turn` and its `(self, up)` shape. It wraps `ShoppingLists:SearchMany` too, and takes a list's search as its own for a little over `ShoppingLists.SEARCH_WAIT` (since 2026-12-13): change that wait in both repos. Its Buy tab's Upgrades Only switch reads `Prices.SuffixLink(itemID, suffix)` (a plain function, since 2026-12-17): keep its name and shape. See "What Blackthornes UI calls here" in Docs/claude-notes-sisters.md.
-- **Tradeskills reads the daily price list** (the Blackthornes Prices addon, since 2026-12-03, `Logic/DailyPrices.lua`): `_G.BlackthornesPrices:Get(itemID)` and `:Trends(itemID)` (week, month, soldPerDay, days, at), asked last in `Prices:GetValue` and filling the tooltip and the Sell row's last line. See "The daily price list" in Docs/claude-notes.md.
 - **Public price API for other authors:** `_G.BlackthornesTS_API` (`version`, `GetPrice`, `GetPriceAge`); never rename or change.
 - **Sharing:** `Core/Comm.lua` and `Core/Serialize.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix belongs in both. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
-- **Shared files** the same in all five Forever addons (a fix belongs in all): `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 4, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`, `UI/GlassLook.lua` (FILE_VERSION 9, the glass look when Blackthornes UI is loaded; see "The glass look with Blackthornes UI (2026-12-10)" in Docs/claude-notes.md; this repo has its own `tools/test_glasslook.lua` on its own fake client). `UI/Veil.lua` is the same as Butler's and Equipment's (Enchant by the Sheet, since 2026-12-08).
+- **Shared files** the same in all five Forever addons (a fix belongs in all): `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`, `UI/GlassLook.lua` (the glass look when Blackthornes UI is loaded; see "The glass look with Blackthornes UI (2026-12-10)" in Docs/claude-notes.md; this repo has its own `tools/test_glasslook.lua` on its own fake client). `UI/Veil.lua` is the same as Butler's and Equipment's (Enchant by the Sheet, since 2026-12-08).
 - **Shelves and dock places** (`UI/SharedWindow.lua` FILE_VERSION 20, stays on screen, stays shut after a close on leaving, with the round button (`foldedWindows`, never rename) and the swap gem; nothing places the one window while it is dragged): floating pieces with no saved spot start on `SharedWindow.ShelfPlace`, and the craft pane and mail list become the one window's Crafting and Mail tabs. See "Shelves, dock places and the All Addons page" in Docs/claude-notes.md.
 
 ## Standing rules (short form; full wording in Docs/claude-notes.md, "Standing rules in full")
@@ -56,7 +55,9 @@ They are the same in every addon's notes; keep them the same.
   "Name-Realm" records stay readable and nothing is deleted
   (`formerCharacters`, `retiredInto`, never rename). Ask
   `Characters:Same`, `:IsPlaying` or `:Canonical`, never compare by hand,
-  and every errand refuses the character playing. Tested in
+  and every errand refuses the character playing. Names and realm names
+  change, and on Forever the same realm can show a different name to each
+  account. Tested in
   `tools/test_onecharacter.lua`.
 - **Writing for players.** Every word a player reads is plain, warm and
   human, at a sixth grade level: short sentences, everyday words, what the
@@ -101,6 +102,10 @@ They are the same in every addon's notes; keep them the same.
   corner, never on a pointed plate over the top edge.
 - **Check that it's clear to post.** Nothing is published or uploaded
   without the owner's go-ahead. He tags releases himself.
+- **Keep his data safe.** Never commit saved variables, tokens or anything
+  from his machine (`tools/check_private_files.py` refuses them). Never ask
+  him to paste a key. The repos are public, so anything committed is seen
+  by everyone.
 - **Changelogs come from git history** (`git log vX.Y.Z..origin/main
   --merges`), never from asking the owner. Claude drafts the section in a PR.
 - **A checkout shows the real version.** `ns.RELEASED_VERSION` in
@@ -194,7 +199,7 @@ in all six addons' CLAUDE.md; keep them the same.
 ## Rules every job follows
 
 These hold for every job in every addon, so a brief need not repeat them
-(the owner, 2026-12-06). Keep this section the same in all five files.
+(the owner, 2026-12-06). Keep this section the same in all six files.
 
 - **These repos are public.** Code, notes, commits and PR titles, bodies
   and comments never name the owner, a player or a data site. Write "the
@@ -228,32 +233,22 @@ These hold for every job in every addon, so a brief need not repeat them
 
 ## Big files (read these in pieces)
 
-Reading a huge file whole runs the session out of room. Sizes are
-from 2026-11-03 and only grow. Find more with `find . -name '*.lua' | xargs wc -lc | sort -n`.
+Reading a huge file whole runs the session out of room.
 
-- Never read a file below whole. Use `grep -n` to find the spot, then read
-  about 150 lines at a time (Read with `offset` and `limit`).
+- Check a file's size first: `wc -lc <file>`, or
+  `find . -name '*.lua' | xargs wc -lc | sort -n` for all of them.
+- Never read a file over about 800 lines or 30 KB whole. Use `grep -n`
+  to find the spot, then read about 150 lines at a time (Read with
+  `offset` and `limit`).
 - Never read data tables or locale files whole. Grep them for one key.
-- CLAUDE.md is big too. Grep it for a heading, then read that part only.
+  Some lines run past 1000 characters: cut the output (`| cut -c1-200`).
+- CLAUDE.md and the notes in `Docs/` are big too. Grep a heading, then
+  read that part only.
 - Generated files (`Data/`) are written by their `tools/` script. Never edit
   them by hand, and never open them to see what they hold.
+- The old map of big files and their sizes is under "Big files map" in
+  `Docs/claude-notes.md`.
 
-Data tables (generated, grep only): `Data/RecipeBook.lua` 2113 lines, 206 KB; `Data/ForeverRecipes.lua` 2029 lines, 184 KB; `Data/VendorSpots.lua` 77 KB; `Data/LearnSpots.lua` 69 KB.
-
-Locale (grep one key, never read): `Locale/ruRU` 3348 lines, 321 KB; `frFR`, `esES`, `deDE`, `zhCN` are each about 3345 lines, 235 to 255 KB.
-
-Code over 2000 lines:
-- `Logic/Posting.lua` 3242 lines, 138 KB: listing and pricing posts.
-- `UI/Widgets.lua` 2702 lines, 105 KB: shared widgets.
-- `UI/Main.lua` 2588 lines, 100 KB: main window and tabs.
-- `Data/Scanner.lua` 2479 lines, 104 KB: auction scans.
-- `UI/CraftPanel.lua` 2344 lines, 97 KB: craft pane.
-- `UI/Tab_Profit.lua` 2321 lines, 100 KB: Profit tab.
-- `Logic/Queue.lua` 2103 lines, 85 KB: craft queue.
-- `UI/PostPanel.lua` 2011 lines, 83 KB: auction house drawer.
-- `Logic/Butler.lua` 1969 lines, 90 KB: what Butler asks here.
-
-Over 1000 lines, same rule: `UI/SettingsOnePages.lua` (Tradeskills' pages in the one Settings window; `UI/Tab_Settings.lua` keeps the Settings tab, Set Default, the shared parts and the Join), `Data/Prices.lua`, `Data/Mail.lua`, `Core/Config.lua`, `Logic/Profit.lua`, `Logic/Disenchant.lua`, `Logic/QueueMail.lua`, `UI/Tab_LevelUp.lua`, `UI/Tab_Disenchanting.lua`, `UI/Tab_Sales.lua`, `UI/Tab_Stats.lua`, `UI/Tab_Prices.lua`, `UI/Tab_Queue.lua`, `UI/Tab_Deals.lua`, `UI/Tab_Characters.lua`, `UI/GoldGoal.lua`, `UI/ItemTooltip.lua`, `UI/WhatsNew.lua`, `UI/DealsFavor.lua`, `UI/MailReport.lua`, `UI/RecipeValue.lua`, `Data/Recipes.lua`, `Data/Auctions.lua`, `Logic/RecipeBook.lua`, `tools/test_uifit.lua`, `CHANGELOG.md` (1751 lines).
-Over 800 lines: `UI/ShoppingListsView.lua`, `UI/SharedWindow.lua`, `UI/Theme.lua`, `UI/DealsWrits.lua`, `UI/RecipeBookView.lua`, `Logic/Travel.lua`, `Logic/MailHaul.lua`, `Logic/MerchantsFavor.lua`, `Logic/Writs.lua`, `Logic/GoldLog.lua`, `Core/Util.lua`, `tools/test_craftpane.lua`, `tools/test_mail.lua`.
-
-The same file lives in several addons: `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `Logic/Travel.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
+The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `Logic/Travel.lua`, `UI/TooltipBlock.lua` (not Pets). Where one has a FILE_VERSION, read it in the file itself; the number
+changes too often to keep here.
+A fix to one belongs in all.
