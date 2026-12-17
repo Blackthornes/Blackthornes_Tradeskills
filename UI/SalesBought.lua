@@ -12,6 +12,13 @@
 local _, ns = ...
 local L = ns.L
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
@@ -246,11 +253,11 @@ function SalesBought:Build(container, toolbar, period, onChange)
     headings:SetPoint("TOPRIGHT", tiles, "BOTTOMRIGHT", 0, -6)
     local itemHeading = Theme.CreateLabel(headings, "tiny", "dim")
     itemHeading:SetPoint("LEFT", 40, 0)
-    itemHeading:SetText(L["ITEM"])
+    itemHeading:SetText(Titled(L["ITEM"]))
     headings.cells = {}
     for _, column in ipairs(self.COLUMNS) do
         local cell = Theme.CreateLabel(headings, "tiny", "dim", "RIGHT")
-        cell:SetText(column.label)
+        cell:SetText(Titled(column.label))
         headings.cells[column.key] = cell
     end
     PlaceCells(headings.cells)

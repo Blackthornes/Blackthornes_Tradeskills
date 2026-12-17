@@ -8,6 +8,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 --- A craft's profit as the Profit tab counts it (Profit:Counted); a Profit
 --- without it (an older test stub) gives the plain sale.
 local function CountedProfit(recipeID)
@@ -1634,12 +1641,12 @@ local function Build(container)
 
     local nameHeading = Theme.CreateLabel(columnHeader, "tiny", "muted")
     nameHeading:SetPoint("LEFT", 24, 0)
-    nameHeading:SetText(L["MATERIAL"])
+    nameHeading:SetText(Titled(L["MATERIAL"]))
 
     local sortLabels, cells = { name = nameHeading }, {}
     for _, column in ipairs(MATERIAL_COLUMNS) do
         local heading = Theme.CreateLabel(columnHeader, "tiny", "muted", column.justify or "RIGHT")
-        heading:SetText(column.label)
+        heading:SetText(Titled(column.label))
         sortLabels[column.key] = heading
         cells[column.key] = heading
     end

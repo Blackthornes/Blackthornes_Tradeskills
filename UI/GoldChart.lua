@@ -11,6 +11,18 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+local function HeadingWord(text)
+    local fn = ns.Util and ns.Util.Heading
+    if fn then return fn(text) end
+    return tostring(text):upper()
+end
+
 local Theme = ns.Theme
 local Util = ns.Util
 
@@ -59,12 +71,12 @@ function GoldChart.CreateChart(parent)
 
     chart.lineHeading = Theme.CreateLabel(chart, "tiny", "muted", "LEFT")
     chart.lineHeading:SetPoint("BOTTOMLEFT", linePlot, "TOPLEFT", 0, 4)
-    chart.lineHeading:SetText(L["Total gold"]:upper())
+    chart.lineHeading:SetText(HeadingWord(L["Total gold"]))
     chart.lineHeading:Hide()
 
     chart.barHeading = Theme.CreateLabel(chart, "tiny", "muted", "LEFT")
     chart.barHeading:SetPoint("BOTTOMLEFT", plot, "TOPLEFT", 0, 6)
-    chart.barHeading:SetText(L["Gold in and out"]:upper())
+    chart.barHeading:SetText(HeadingWord(L["Gold in and out"]))
     chart.barHeading:Hide()
 
     chart.lineTop = Theme.CreateLabel(chart, "tiny", "muted", "RIGHT")

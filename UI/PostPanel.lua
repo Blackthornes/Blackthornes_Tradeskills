@@ -17,6 +17,13 @@ local _, ns = ...
 
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local PostPanel = ns.NewModule("PostPanel")
 
 local Theme = ns.Theme
@@ -3263,7 +3270,7 @@ local function GroupParts(row)
         button:SetHeight(16)
         local label = Theme.CreateLabel(button, "tiny", "heading", justify)
         label:SetAllPoints(button)
-        label:SetText(text)
+        label:SetText(Titled(text))
         button.label = label
         button:SetScript("OnClick", function()
             local line = rawget(row, "data")

@@ -21,6 +21,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local View = ns.NewModule("ShoppingListsView")
 
 local Theme = ns.Theme
@@ -835,10 +842,10 @@ function View:CreateSetParts(row)
     -- The result line's column heads, over BUY and COST.
     row.headCost = Theme.CreateLabel(row, "tiny", "muted", "RIGHT")
     row.headCost:SetPoint("BOTTOMRIGHT", row.setCost, "TOPRIGHT", 0, -2)
-    row.headCost:SetText(L["COST"])
+    row.headCost:SetText(Titled(L["COST"]))
     row.headBuy = Theme.CreateLabel(row, "tiny", "muted", "RIGHT")
     row.headBuy:SetPoint("BOTTOMRIGHT", row.setBuy, "TOPRIGHT", 0, -2)
-    row.headBuy:SetText(L["BUY"])
+    row.headBuy:SetText(Titled(L["BUY"]))
     for _, part in ipairs({ row.setActGold, row.setAct, row.setTag, row.setCost, row.setBuy,
         row.headCost, row.headBuy }) do
         part:Hide()

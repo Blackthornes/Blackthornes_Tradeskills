@@ -4481,3 +4481,12 @@ L["Show Percent of Value:"] = "显示占价值的百分比："
 L["Profit at Average Price:"] = "按平均价算利润："
 L["Uses the week's average price, not today's cheapest listing."] = "使用本周的平均价格，而不是今天最便宜的挂单。"
 L["Average price this week"] = "本周平均价格"
+
+-- Headings and tab words as the glass look writes them, keyed by the
+-- English key (Util.Titled in Core/Util.lua). A key left out keeps the
+-- word above.
+ns.TitleWords = {
+    ["30d"] = "30天",
+    ["3m"] = "3个月",
+    ["7d"] = "7天",
+}

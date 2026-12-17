@@ -9,6 +9,13 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
+-- Headings and tab words in Title Case under the glass look (Core/Util.lua).
+local function Titled(text)
+    local fn = ns.Util and ns.Util.Titled
+    if fn then return fn(text) end
+    return text
+end
+
 local Widgets = {}
 ns.Widgets = Widgets
 
@@ -2073,7 +2080,7 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         local labelSize = tab.width and tab.width < 90 and "small" or "normal"
         button.label = Theme.CreateLabel(button, labelSize, restKey, "CENTER")
         button.label:SetPoint("CENTER", 0, 0)
-        button.label:SetText(tab.text)
+        button.label:SetText(Titled(tab.text))
 
         if blizzard and hanging then Look.Tab(button) end
 
