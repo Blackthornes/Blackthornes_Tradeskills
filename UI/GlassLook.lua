@@ -1082,7 +1082,11 @@ function Glass.Dress(frame, opts)
     -- The window's own flat fill gives way to the glass body (made already
     -- when the fill was, for a window on its own; see Glass.Follow).
     for _, region in ipairs(Regions(frame)) do
-        if rawget(region, "glassKey") == "window" and not rawget(region, "glassFollow") then Quiet(region) end
+        -- A window on its own filled with "panel" (the one Settings window)
+        -- gives way too, so its gold rim shows (FILE_VERSION 12).
+        local key = rawget(region, "glassKey")
+        if (key == "window" or (key == "panel" and Glass.OnItsOwn(frame)))
+            and not rawget(region, "glassFollow") then Quiet(region) end
     end
     frame.glassBody = rawget(frame, "glassBody") or Glass.Body(frame)
     frame.glassShadow = rawget(frame, "glassShadow") or Glass.Shadow(frame)
