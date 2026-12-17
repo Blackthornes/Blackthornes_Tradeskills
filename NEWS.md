@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.78.0
+
+- On Profit's My Crafts, a bar under the list slides the columns sideways when they don't all fit. Shift and the mouse wheel move it too.
+
+Fixes and changes:
+- The window no longer opens again on Butler after you leave a vendor.
+
+Sideways bar for My Crafts, idea from Solvely-Colin. Thanks!
+
 ## 1.77.0
 
 - On the auction house drawer's Sell, Buy and Lists rows, click an item's icon to open its Price History.
