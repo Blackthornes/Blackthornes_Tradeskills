@@ -35,6 +35,14 @@
 -- shadow reaches into the corners cut on the slant, where it left a pale
 -- square.
 --
+-- FILE_VERSION 14 (2026-12-17): the gold line under an open tab is as wide
+-- as its words (Glass.LineUnder, Glass.ShortLine), a pick bar's picked
+-- choice has a thin gold line along its foot (Glass.MarkPicked), the
+-- emblem beside a window's name is smaller and level with it, and a
+-- column sunk into a window has its own darker fill (`wellDeep`), and a
+-- size grip in the corner keeps only its dots (its faint top line showed as
+-- a dash); words at a window's foot keep clear of it (Glass.GripRoom).
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -79,7 +87,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 13
+Glass.FILE_VERSION = 14
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -211,6 +219,8 @@ Glass.PALETTE = {
     gilt = Rgb(255, 226, 160),
     ink = Rgb(28, 21, 5),
     well = Tint(BLACK, 0.2),
+    -- A column sunk into a window (the Settings window's columns).
+    wellDeep = Tint(BLACK, 0.45),
     metal = Tint(WHITE, 0.18),
     plateTop = C.plateTop,
     plateBottom = C.plateBottom,
@@ -249,7 +259,9 @@ Glass.GEM_GAP = S(16)
 -- The close gem's middle, in from the right edge: the house frame's gems take
 -- the same room, so a title bar laid out beside them still fits.
 Glass.GEM_X = 12
-Glass.EMBLEM = 26
+-- The emblem beside a window's name: no taller than the name's line and a
+-- half, so the name leads (FILE_VERSION 14; it was 26).
+Glass.EMBLEM = 20
 -- How strong the gold edge shows while See-Through fades the rest.
 Glass.SEE_EDGE = 0.8
 Glass.EMBLEM_X = 24
@@ -541,6 +553,9 @@ function Glass.Apply()
                 end
                 color[1], color[2], color[3], color[4] = value[1], value[2], value[3], value[4]
                 done[color] = true
+            elseif color == nil then
+                -- A color only the glass look has (`wellDeep`).
+                colors[key] = { value[1], value[2], value[3], value[4] }
             end
         end
     end
@@ -1076,6 +1091,29 @@ function Glass.PaintPicked(fill, label, greyed)
     if label then label:SetTextColor(Color(greyed and "muted" or "accentHi")) end
 end
 
+--- A short gold line along the foot of a pick bar's picked choice, as
+--- under an open tab (FILE_VERSION 14). Every other choice's line is put
+--- away, and so is the picked one's while the bar is greyed out.
+function Glass.MarkPicked(bar)
+    if type(bar) ~= "table" or type(rawget(bar, "segments")) ~= "table" then return end
+    local greyed = rawget(bar, "greyed")
+    local picked = rawget(bar, "picked")
+    for _, segment in ipairs(bar.segments) do
+        local line = rawget(segment, "glassUnder")
+        local on = Glass.On() and not greyed and picked ~= nil and segment.value == picked
+            and segment:IsShown()
+        if on and not line then
+            line = segment:CreateTexture(nil, "ARTWORK")
+            line:SetPoint("BOTTOMLEFT", segment, "BOTTOMLEFT", 0, 0)
+            line:SetPoint("BOTTOMRIGHT", segment, "BOTTOMRIGHT", 0, 0)
+            line:SetHeight(1)
+            line:SetColorTexture(Color("accent"))
+            segment.glassUnder = line
+        end
+        if line then line:SetShown(on and true or false) end
+    end
+end
+
 --------------------------------------------------------------------------------
 -- The window frame
 --------------------------------------------------------------------------------
@@ -1187,7 +1225,7 @@ function Glass.Dress(frame, opts)
             or ([[Interface\AddOns\%s\Media\Frame\]]):format(ADDON)
         local emblem = trim:CreateTexture(nil, "ARTWORK")
         emblem:SetSize(Glass.EMBLEM, Glass.EMBLEM)
-        emblem:SetPoint("CENTER", trim, "TOPLEFT", Glass.EMBLEM_X, -Glass.EMBLEM_X)
+        emblem:SetPoint("CENTER", trim, "TOPLEFT", Glass.EMBLEM_X, Glass.GEM_Y)
         emblem:SetTexture(media .. "Emblem")
         trim.emblem = emblem
     end
@@ -1235,6 +1273,16 @@ end
 Glass.GRIP_IN = 3
 Glass.GRIP_MOST = 24
 Glass.GRIP_LEVEL = 200
+
+--- How far in from a window's right edge words at its foot keep clear of
+--- the grip tucked into the corner: the grip, its inset and a gap. 0 while
+--- the look is off.
+function Glass.GripRoom()
+    if not Glass.On() then return 0 end
+    local Widgets = ns.Widgets
+    local size = Widgets and tonumber(Widgets.SIZE_GRIP) or 16
+    return Glass.GRIP_IN + size + 6
+end
 
 --- The grip hung off `frame`'s bottom right corner: a small child frame
 --- held by one point to that corner. Nil when there is none.
@@ -1293,8 +1341,12 @@ function Glass.TuckGrip(frame, grip)
         -- Above the pages a window holds (the one window's addon pages
         -- reach into its corner), its dots on the glass with no box.
         pcall(function() grip:SetFrameLevel(frame:GetFrameLevel() + Glass.GRIP_LEVEL) end)
+        -- Only the dots stay: the box's fill, edges and the faint line of
+        -- light along its top (Theme.TopSheen) read as a dash beside them.
         for _, region in ipairs(Regions(grip)) do
-            if rawget(region, "glassKey") and not rawget(region, "glassFollow") then pcall(region.Hide, region) end
+            local ok, layer = pcall(region.GetDrawLayer, region)
+            local box = ok and (layer == "BACKGROUND" or layer == "BORDER")
+            if (box or rawget(region, "glassKey")) and not rawget(region, "glassFollow") then pcall(region.Hide, region) end
         end
         for _, edge in ipairs(rawget(grip, "borderTextures") or {}) do pcall(edge.Hide, edge) end
     end
@@ -1669,6 +1721,28 @@ local function Wrap(owner, name, glass)
     end
 end
 Glass.Wrap = Wrap
+
+-- A pick bar marks its picked choice with a gold line (Glass.MarkPicked).
+local function MarkedBar(house, ...)
+    local bar = house(...)
+    if type(bar) ~= "table" or not rawget(bar, "isPickBar") then return bar end
+    for _, name in ipairs({ "ShowPick", "SetChoices", "SetEnabled" }) do
+        local own = rawget(bar, name)
+        if type(own) == "function" then
+            bar[name] = function(self, ...)
+                local result = own(self, ...)
+                Glass.MarkPicked(self)
+                return result
+            end
+        end
+    end
+    Glass.MarkPicked(bar)
+    return bar
+end
+if ns.Widgets then
+    Wrap(ns.Widgets, "CreatePickDropdown", MarkedBar)
+    Wrap(ns.Widgets, "CreatePickBar", MarkedBar)
+end
 
 if Theme then
     -- Colors with their own alpha: a caller's alpha is multiplied by it.
@@ -2072,6 +2146,91 @@ end
 -- Words for tabs, and switches for check boxes (FILE_VERSION 10)
 --------------------------------------------------------------------------------
 
+--- How far the gold line under an open tab reaches past its words, each side.
+Glass.TAB_LINE_PAD = 2
+
+--- The width of the gold line under `tab`: its words and a little more,
+--- never wider than `most` (the tab). Words not yet measured get `most`.
+function Glass.LineUnder(tab, most)
+    most = tonumber(most) or 0
+    local label = type(tab) == "table" and rawget(tab, "label") or nil
+    local ok, width = false, nil
+    if type(label) == "table" and type(label.GetStringWidth) == "function" then
+        ok, width = pcall(label.GetStringWidth, label)
+    end
+    width = ok and tonumber(width) or 0
+    if width <= 0 then return math.max(1, most) end
+    width = math.ceil(width) + Glass.TAB_LINE_PAD * 2
+    if most > 0 then width = math.min(width, most) end
+    return math.max(1, width)
+end
+
+--- The gliding gold line of a tab strip (Widgets.CreateTabStrip) kept
+--- under the words of the tab it heads for, not the tab's whole width
+--- (FILE_VERSION 14).
+function Glass.ShortLine(strip)
+    local line = type(strip) == "table" and rawget(strip, "line") or nil
+    if type(line) ~= "table" or rawget(line, "glassShort") then return line end
+    line.glassShort = true
+    -- The strip slides its line from where it was to the tab picked, each
+    -- frame setting a point on that tab and then a width. The gap taken off
+    -- each side is blended from the gap it showed to the new tab's, as far
+    -- as the slide has gone, so the line never jumps when a slide starts.
+    local setWidth, setPoint = line.SetWidth, line.SetPoint
+    local to, fromInset, fromX, fromWidth = nil, 0, nil, nil
+    local shown, lastX, lastWidth = 0, nil, nil
+    local held -- the point last asked for: { point, relative, relativePoint, x, y }
+
+    local function InsetOf(tab)
+        local span = tonumber(rawget(tab, "span")) or 0
+        if span <= 0 then return 0 end
+        return math.max(0, (span - Glass.LineUnder(tab, span)) / 2)
+    end
+    -- How far the slide has gone, from the line's left (x, the tab's own
+    -- frame) or, when the left does not move, its width.
+    local function Progress(x, width)
+        local left, span = tonumber(rawget(to, "left")), tonumber(rawget(to, "span"))
+        if left and fromX and x and math.abs(left - fromX) > 1e-6 then
+            return math.max(0, math.min(1, (x + left - fromX) / (left - fromX)))
+        end
+        if span and fromWidth and width and math.abs(span - fromWidth) > 1e-6 then
+            return math.max(0, math.min(1, (width - fromWidth) / (span - fromWidth)))
+        end
+        return 1
+    end
+    local function Inset(x, width)
+        if not to then return 0 end
+        return fromInset + (InsetOf(to) - fromInset) * Progress(x, width)
+    end
+
+    line.SetPoint = function(self, point, relative, relativePoint, x, y)
+        if not (type(relative) == "table" and rawget(relative, "label")) then
+            held = nil
+            return setPoint(self, point, relative, relativePoint, x, y)
+        end
+        if relative ~= to then
+            -- A new slide: it starts from the line as it was last shown.
+            fromInset, fromX, fromWidth = to and shown or InsetOf(relative), lastX, lastWidth
+            to = relative
+        end
+        x = x or 0
+        held = { point, relative, relativePoint, x, y or 0 }
+        shown = Inset(x, nil)
+        lastX = x + (tonumber(rawget(relative, "left")) or 0)
+        return setPoint(self, point, relative, relativePoint, x + shown, y or 0)
+    end
+    line.SetWidth = function(self, width)
+        width = width or 0
+        if held then
+            shown = Inset(held[4], width)
+            setPoint(self, held[1], held[2], held[3], held[4] + shown, held[5])
+        end
+        lastWidth = width
+        return setWidth(self, math.max(1, width - 2 * shown))
+    end
+    return line
+end
+
 --- A view tab in glass: plain words, with a short gold line under the open
 --- one. A quiet strip (`opts.quiet`) draws the line thinner and dimmer and
 --- keeps the open tab's words white, for a row of small picks.
@@ -2083,8 +2242,8 @@ function Glass.PaintViewTab(tab, picked, hover)
     if type(top) == "table" then
         local r, g, b = Color("accent")
         top:ClearAllPoints()
-        top:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 8, 0)
-        top:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -8, 0)
+        top:SetPoint("BOTTOM", tab, "BOTTOM", 0, 0)
+        top:SetWidth(Glass.LineUnder(tab, tab:GetWidth()))
         top:SetHeight(quiet and 1 or 2)
         top:SetColorTexture(r, g, b, quiet and 0.6 or 1)
         if picked then top:Show() else top:Hide() end
@@ -2130,8 +2289,16 @@ end
 function Glass.FlatTabs(strip)
     if type(strip) ~= "table" or type(rawget(strip, "tabs")) ~= "table" then return end
     Quiet(rawget(strip, "lineGlow"))
-    local line = rawget(strip, "line")
+    local fresh = type(rawget(strip, "line")) == "table" and not rawget(strip.line, "glassShort")
+    local line = Glass.ShortLine(strip)
     if type(line) == "table" then line:SetColorTexture(Color("accent")) end
+    -- A line already under a tab moves in under its words.
+    local picked = rawget(strip, "selected")
+    if fresh and picked and type(strip.Select) == "function" then
+        strip.selected = false
+        strip.lineX, strip.lineWidth = false, false
+        strip:Select(picked)
+    end
     for _, tab in ipairs(strip.tabs) do
         Quiet(rawget(tab, "background"))
         Quiet(rawget(tab, "lit"))
@@ -2561,13 +2728,7 @@ function Glass.TabsInside(frame, strip, hang)
     Quiet(rawget(strip, "lineGlow"))
     local line = rawget(strip, "line")
     if type(line) == "table" and not rawget(line, "glassShort") then
-        line.glassShort = true
-        local inset = 14
-        local setWidth, setPoint = line.SetWidth, line.SetPoint
-        line.SetWidth = function(self, width) return setWidth(self, math.max(1, (width or 0) - 2 * inset)) end
-        line.SetPoint = function(self, point, relative, relativePoint, x, y)
-            return setPoint(self, point, relative, relativePoint, (x or 0) + inset, y or 0)
-        end
+        Glass.ShortLine(strip)
         Vertical(line, { 1, 0.91, 0.66, 1 }, { 0.79, 0.63, 0.29, 1 })
     end
     local picked = rawget(strip, "selected")

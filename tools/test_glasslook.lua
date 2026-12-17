@@ -123,8 +123,9 @@ local function Region(parent)
     region.RegisterEvent = function(self, event) self.events[event] = true end
     region.UnregisterEvent = function(self, event) self.events[event] = nil end
     region.regions = {}
-    region.CreateTexture = function(self)
+    region.CreateTexture = function(self, _, layer)
         local texture = Region(self)
+        texture.layer = layer
         self.regions[#self.regions + 1] = texture
         return texture
     end
@@ -148,6 +149,7 @@ local function Region(parent)
     region.SetBlendMode = function(self, mode) self.blend = mode end
     region.SetFrameLevel = function(self, level) self.level = level end
     region.GetFrameLevel = function(self) return self.level or 1 end
+    region.GetDrawLayer = function(self) return self.layer end
 
     -- Any other method does nothing. Fields read as nil, as on a real frame,
     -- so a button no one disabled is not taken for a disabled one.
@@ -1004,7 +1006,7 @@ print("window tabs inside the glass (FILE_VERSION 11)")
 do
     Fresh("missing", { windowStyle = "glass" })
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 13", Glass.FILE_VERSION == 13)
+    check("the shared file is version 14", Glass.FILE_VERSION == 14)
     local window = Window()
     ns.Titanforged:Dress(window, { title = "Window", close = function() end })
     local body = rawget(window, "glassBody")
@@ -1050,6 +1052,128 @@ do
         { width = 300, hanging = true })
     ns.GlassLook.TabsInside(plain, houseStrip, 28)
     check("without glass nothing changes", rawget(houseStrip, "glassInside") == nil)
+end
+
+print("")
+print("tab lines under the words, picked choices, the grip's dash (FILE_VERSION 14)")
+do
+    Fresh("missing", { windowStyle = "glass" })
+    local Glass, Widgets = ns.GlassLook, ns.Widgets
+    local window = Window()
+    ns.Titanforged:Dress(window, { title = "Window", close = function() end })
+
+    -- A hanging strip inside the glass: the line as wide as the words.
+    local strip = Widgets.CreateTabStrip(window, {
+        { key = "a", text = "One" }, { key = "b", text = "Disenchanting" },
+    }, function() end, { width = 400, hanging = true })
+    Glass.TabsInside(window, strip, 28)
+    strip:Select("b")
+    if ns.Motion and ns.Motion.FinishAll then pcall(ns.Motion.FinishAll, ns.Motion) end
+    local tab = strip.tabs[2]
+    local words = tab.label:GetStringWidth()
+    local line = strip.line
+    local _, _, _, x = line:GetPoint(1)
+    check("the open tab's line is as wide as its words", math.abs(line:GetWidth() - (words + 2 * Glass.TAB_LINE_PAD)) < 1)
+    check("and centred under them", math.abs((x or 0) - (tab.span - line:GetWidth()) / 2) < 1)
+    check("never wider than the tab", Glass.LineUnder(tab, 10) == 10)
+
+    -- A slide to another tab starts where the line was shown: the first
+    -- frame (the old tab's place and width, on the new tab) does not jump.
+    local shownWidth = line:GetWidth()
+    local _, _, _, shownX = line:GetPoint(1)
+    local shownLeft = tab.left + shownX
+    local first = strip.tabs[1]
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", first, "BOTTOMLEFT", tab.left - first.left, 0)
+    line:SetWidth(tab.span)
+    local _, _, _, startX = line:GetPoint(1)
+    check("a slide starts with the width shown", math.abs(line:GetWidth() - shownWidth) < 0.5)
+    check("and where it was shown", math.abs(first.left + startX - shownLeft) < 0.5)
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", first, "BOTTOMLEFT", 0, 0)
+    line:SetWidth(first.span)
+    check("and ends under the new tab's words",
+        math.abs(line:GetWidth() - (first.label:GetStringWidth() + 2 * Glass.TAB_LINE_PAD)) < 1)
+
+    -- A top strip (not hanging) shortens its line too.
+    local top = Widgets.CreateTabStrip(window, {
+        { key = "a", text = "Profit" }, { key = "b", text = "Queue" },
+    }, function() end, { width = 400 })
+    top:Select("a")
+    if ns.Motion and ns.Motion.FinishAll then pcall(ns.Motion.FinishAll, ns.Motion) end
+    check("a top strip's line is as wide as its words",
+        math.abs(top.line:GetWidth() - (top.tabs[1].label:GetStringWidth() + 2 * Glass.TAB_LINE_PAD)) < 1)
+
+    -- A pick bar: a gold line under the picked choice only.
+    local bar = Widgets.CreatePickDropdown(window, {
+        { text = "Glass", value = "glass" }, { text = "Gold Frame", value = "gold" },
+    }, function() end)
+    local function Lines()
+        local on = {}
+        for index, segment in ipairs(bar.segments) do
+            local under = rawget(segment, "glassUnder")
+            if under and under.shown then on[#on + 1] = index end
+        end
+        return on
+    end
+    if rawget(bar, "isPickBar") then
+        bar:SetValue("glass")
+        local on = Lines()
+        check("the picked choice has a gold line under it", #on == 1 and on[1] == 1)
+        bar:SetValue("gold")
+        on = Lines()
+        check("picking another moves the line", #on == 1 and on[1] == 2)
+        bar:SetEnabled(false)
+        check("greyed out, no line shows", #Lines() == 0)
+        bar:SetEnabled(true)
+        bar:SetValue("nothing")
+        check("a value no choice has shows no line", #Lines() == 0)
+    else
+        check("the pick bar fits (test set up)", false)
+    end
+
+    -- A pick bar of numbers (CreatePickBar) is marked the same way.
+    local numbers = Widgets.CreatePickBar(window, { min = 1, max = 3, value = 2 })
+    if rawget(numbers, "isPickBar") then
+        local marked
+        for _, segment in ipairs(numbers.segments) do
+            local under = rawget(segment, "glassUnder")
+            if under and under.shown then marked = segment.value end
+        end
+        check("a pick bar of numbers marks its pick too", marked == 2, marked)
+    else
+        check("the number bar fits (test set up)", false)
+    end
+
+    -- The grip keeps its dots only: its faint top line went with the box.
+    local grip = CreateFrame("Button", nil, window)
+    grip:SetSize(20, 20)
+    grip:SetPoint("TOPRIGHT", window, "BOTTOMRIGHT", -6, -3)
+    ns.Theme.Fill(grip, "panel")
+    ns.Theme.Border(grip, "borderLit")
+    local sheen = grip:CreateTexture(nil, "BORDER")
+    sheen:SetColorTexture(1, 1, 1, 0.05)
+    local dot = grip:CreateTexture(nil, "ARTWORK")
+    window:Hide()
+    window:Show()
+    check("the grip's faint top line is put out", sheen.shown == false)
+    check("its dots stay", dot.shown == true)
+    check("words at the foot keep clear of it", Glass.GripRoom() >= Glass.GRIP_IN + 20)
+
+    -- The emblem beside a name is no taller than about a line and a half.
+    check("the emblem is small beside the name", Glass.EMBLEM <= 20)
+
+    Fresh("missing", { windowStyle = "titanforged" })
+    local plainBar = ns.Widgets.CreatePickDropdown(Window(), {
+        { text = "A", value = "a" }, { text = "B", value = "b" },
+    }, function() end)
+    if rawget(plainBar, "isPickBar") then plainBar:SetValue("a") end
+    local any = false
+    for _, segment in ipairs(rawget(plainBar, "segments") or {}) do
+        if rawget(segment, "glassUnder") then any = true end
+    end
+    check("without glass a pick bar gets no line", not any)
+    check("and nothing keeps clear of a grip", ns.GlassLook.GripRoom() == 0)
 end
 
 print("")

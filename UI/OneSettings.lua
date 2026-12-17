@@ -57,12 +57,15 @@
 -- FILE_VERSION 6 (2026-12-17): in the glass look the columns sit on the
 -- window's glass parted by cut lines, a picked row is a gold edge and gold
 -- words, and the scroll bar is a thin quiet line.
+-- FILE_VERSION 7 (2026-12-17, the approved glass mockups): each column is a
+-- well of its own, darker than the window; a picked row has a warm gold
+-- fill; a small B sits before "Settings".
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 6
+local FILE_VERSION = 7
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -85,6 +88,8 @@ local BAR_WIDTH = 6
 local WHEEL_STEP = 56
 -- The emblem in the left column, and one full turn of its ring.
 local EMBLEM_SIZE = 112
+-- The small B before the window's name in the glass look.
+local MARK_SIZE = 16
 OneSettings.TURN_SECONDS = 50
 
 -- The All Addons pages, in order. A page with nothing on it is left out.
@@ -212,24 +217,13 @@ local function Glassy()
     return Glass and type(Glass.On) == "function" and Glass.On() == true or false
 end
 
---- A column well: the dark glass with a 1 px edge. In the glass look the
---- columns sit on the window's own glass, parted by a line cut into it
---- (`cut`: a column with another to its right).
-local function Well(parent, cut)
+--- A column well: the dark glass with a 1 px edge. In the glass look each
+--- column is a well of its own, sunk darker than the window's glass, with
+--- the window's glass showing in the gap between them (FILE_VERSION 7).
+local function Well(parent)
     local well = CreateFrame("Frame", nil, parent)
     if Glassy() then
-        if cut then
-            local dark = well:CreateTexture(nil, "BORDER")
-            dark:SetWidth(1)
-            dark:SetPoint("TOPLEFT", well, "TOPRIGHT", 4, 0)
-            dark:SetPoint("BOTTOMLEFT", well, "BOTTOMRIGHT", 4, 0)
-            dark:SetColorTexture(0, 0, 0, 0.6)
-            local light = well:CreateTexture(nil, "BORDER")
-            light:SetWidth(1)
-            light:SetPoint("TOPLEFT", dark, "TOPRIGHT")
-            light:SetPoint("BOTTOMLEFT", dark, "BOTTOMRIGHT")
-            light:SetColorTexture(1, 0.96, 0.88, 0.07) -- house-ok: the etched light, as Blackthornes UI draws it
-        end
+        Fill(well, "wellDeep")
         return well
     end
     Fill(well, "glassAlt")
@@ -895,11 +889,10 @@ local function Item(parent, width, onClick)
     item.text:SetPoint("RIGHT", -8, 0)
     item.text:SetJustifyH("LEFT")
     item.text:SetWordWrap(true)
-    -- In the glass look a picked row is its gold edge and gold words, on
-    -- the column's own glass.
+    -- In the glass look a row is a shade lighter than its well, and a
+    -- picked row is a warm gold fill with its gold edge and gold words.
     if Glassy() then
-        item.fill:SetColorTexture(0, 0, 0, 0)
-        item.activeFill:SetColorTexture(0, 0, 0, 0)
+        item.fill:SetColorTexture(ns.Theme.Unpack("glassHover", 0.7))
     end
 
     function item:Paint()
@@ -1093,6 +1086,19 @@ function Window:Build()
     elseif Theme.Border then
         Theme.Border(frame, "borderLit")
     end
+    -- In the glass look a small B, the emblem's own, sits before the name.
+    local plate = self.trim and rawget(self.trim, "plate")
+    local Glass = ns.GlassLook
+    if Glassy() and plate and Glass and Glass.NAME_X then
+        local mark = self.trim:CreateTexture(nil, "ARTWORK")
+        mark:SetTexture(([[Interface\AddOns\%s\Media\OneSettings\Center]]):format(ADDON or ""))
+        mark:SetTexCoord(60 / 256, 197 / 256, 60 / 256, 197 / 256)
+        mark:SetSize(MARK_SIZE, MARK_SIZE)
+        mark:SetPoint("CENTER", self.trim, "TOPLEFT", Glass.NAME_X + MARK_SIZE / 2, Glass.NAME_Y - 7)
+        self.mark = mark
+        plate:ClearAllPoints()
+        plate:SetPoint("TOPLEFT", self.trim, "TOPLEFT", Glass.NAME_X + MARK_SIZE + 6, Glass.NAME_Y)
+    end
     if not (self.trim and rawget(self.trim, "plate")) then
         local title = Theme.CreateLabel(frame, "normal", "accentHi")
         title:SetPoint("TOPLEFT", 16, -12)
@@ -1116,13 +1122,13 @@ function Window:Build()
     self.find = find
 
     local top = -TITLE_HEIGHT
-    local addons = Well(frame, true)
+    local addons = Well(frame)
     addons:SetPoint("TOPLEFT", EDGE, top)
     addons:SetPoint("BOTTOMLEFT", EDGE, EDGE)
     addons:SetWidth(ADDONS_WIDTH)
     self.addonsWell = addons
 
-    local pages = Well(frame, true)
+    local pages = Well(frame)
     pages:SetPoint("TOPLEFT", addons, "TOPRIGHT", COLUMN_GAP, 0)
     pages:SetPoint("BOTTOMLEFT", addons, "BOTTOMRIGHT", COLUMN_GAP, 0)
     pages:SetWidth(PAGES_WIDTH)
