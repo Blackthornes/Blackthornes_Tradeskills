@@ -140,7 +140,8 @@ GAME_FRAME = (r"(_G\.(?!Blackthornes)[A-Z]\w*|_G\[\s*[\"'](?!Blackthornes)[^\"']
 # The files that are the same in every addon. A shape that is wrong only
 # because one addon's call differs is looked for in these alone.
 SHARED_FILES = (r"^(UI/(GlassLook|SharedWindow|OneSettings|WhatsNew|SharedChoices|TravelCard|TooltipBlock"
-                r"|SharedMinimap|About|HouseKit|TooltipShift|FoldWindow|BlizzardLook|Veil)"
+                r"|SharedMinimap|About|HouseKit|TooltipShift|FoldWindow|BlizzardLook|Veil|ItemLook|Notice"
+                r"|RowMenu|TravelMap|TravelTrail|Plaque|SpotMarker)"
                 r"|Logic/(Polestar|Travel|ClassTraining)|Core/SisterNote)\.lua$")
 
 PATTERNS = [
@@ -295,7 +296,12 @@ def hits(code, pattern):
 def applies(pattern, rel):
     """Whether a pattern is looked for in the file at `rel`."""
     files = pattern.get("files")
-    return not files or re.search(files, rel.replace(os.sep, "/")) is not None
+    if not files:
+        return True
+    if os.path.isabs(rel):
+        rel = os.path.relpath(rel, ROOT)
+    rel = os.path.normpath(rel).replace(os.sep, "/")
+    return re.search(files, rel) is not None
 
 
 def check_file(path, rel):

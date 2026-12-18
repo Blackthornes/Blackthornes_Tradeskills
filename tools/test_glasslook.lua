@@ -1326,6 +1326,20 @@ do
     check("the groove starts after the check box's name", type(at) == "number" and words > 0 and at >= words)
 end
 
+print("")
+print("the one-time card's buttons grow for long words")
+do
+    -- Measured as nothing here before, they stayed 120 wide whatever the
+    -- language.
+    Fresh("loaded")
+    local words = { ["Keep My Look"] = "Оставить мой вид", ["Try Glass"] = "Попробовать стекло" }
+    ns.L = setmetatable({}, { __index = function(_, key) return words[key] or key end })
+    local card = ns.GlassLook.ShowCard()
+    local width = card and card.keep and card.keep:GetWidth()
+    check("the card's buttons are wider than 120 for long words", type(width) == "number" and width > 120)
+    if card then card:Hide() end
+end
+
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
 for key in pairs(saved) do _G[key] = saved[key] end
 
