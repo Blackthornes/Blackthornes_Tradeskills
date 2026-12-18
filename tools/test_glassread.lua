@@ -125,6 +125,11 @@ do
     check("no quality keeps what it was given", r == 0.3)
     r, g, b = Glass.LiftColor(0.64, 0.21, 0.93)
     check("the game's purple alone is known and lifted", math.abs(r - 196 / 255) < 1e-6)
+    local real = _G.ITEM_QUALITY_COLORS
+    _G.ITEM_QUALITY_COLORS = { [3] = { r = 1, g = 1, b = 1 } }
+    r = Glass.LiftColor(0, 0.44, 0.87)
+    check("the game's blue is known even when the game's table says otherwise", math.abs(r - 85 / 255) < 1e-6, r)
+    _G.ITEM_QUALITY_COLORS = real
     r = ns.ItemLook.Color(3)
     check("icon rings keep the game's blue", r == 0, r)
     -- Links in Forever's shape: the color by name (|cnIQ3:), an empty old

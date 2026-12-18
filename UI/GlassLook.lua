@@ -439,7 +439,7 @@ local function Number(value)
 end
 
 -- The game's own poor grey, rare blue and epic purple, to know them by
--- their color alone (the game's table, or its numbers when there is none).
+-- their color alone (the game's table, and these numbers too).
 local GAME_QUALITY = {
     [0] = { 0.62, 0.62, 0.62 },
     [3] = { 0.00, 0.44, 0.87 },
@@ -463,13 +463,15 @@ function Glass.LiftColor(r, g, b)
     if not Glass.On() then return r, g, b end
     local nr, ng, nb = Number(r), Number(g), Number(b)
     if not (nr and ng and nb) then return r, g, b end
+    local function Near(cr, cg, cb)
+        return cr and cg and cb and math.abs(nr - cr) < 0.02 and math.abs(ng - cg) < 0.02
+            and math.abs(nb - cb) < 0.02
+    end
     local game = rawget(_G, "ITEM_QUALITY_COLORS")
     for quality, own in pairs(GAME_QUALITY) do
         local color = type(game) == "table" and game[quality]
-        local gr = type(color) == "table" and Number(color.r) or own[1]
-        local gg = type(color) == "table" and Number(color.g) or own[2]
-        local gb = type(color) == "table" and Number(color.b) or own[3]
-        if math.abs(nr - gr) < 0.02 and math.abs(ng - gg) < 0.02 and math.abs(nb - gb) < 0.02 then
+        local known = type(color) == "table" and Near(Number(color.r), Number(color.g), Number(color.b))
+        if known or Near(own[1], own[2], own[3]) then
             local lift = Glass.QUALITY[quality]
             return lift[1], lift[2], lift[3]
         end
