@@ -140,7 +140,7 @@ do
     local row = { name = {}, detail = { SetPoint = function(_, point, _, _, _, y) points[point] = y end } }
     local PlaceDetail = PostPanel._PlaceDetail
     PlaceDetail(row, nil)
-    check("one line: the price line sits in its place", points.TOPLEFT == -18 and points.TOPRIGHT == -18)
+    check("one line: the price line sits in its place", points.TOPLEFT == -19 and points.TOPRIGHT == -19)
     check("and the row keeps its height", row.name.rowNeed == nil)
     row.name.rowNeed = 24
     PlaceDetail(row, 24)

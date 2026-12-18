@@ -37,7 +37,7 @@ local unpack = unpack or table.unpack
 -- (LayMetrics), so a row keeps the room it has at Normal.
 local PANEL_BASE = 372
 local PANEL_WIDTH = PANEL_BASE
-local ROW_HEIGHT = 32
+local ROW_HEIGHT = 34
 
 -- Inside the gold rim: the header strip starts below the plate across the
 -- top edge, and everything else below the header (UI/Main.lua's auction bar,
@@ -93,9 +93,9 @@ local BUTTON_WIDTH, POST_WIDTH, TEXT_INSET = 46, 46, 0
 local QUEUE_WIDTH, QUEUE_INSET, SKIP_WIDTH, SKIP_EXTRA = QUANTITY_WIDTH, 0, 34, 0
 
 -- A row's lines, from the top: the name, then the price line under it.
--- Set by LayMetrics from the Text Size (at Normal: 4, 18, 15, 12 and 32).
+-- Set by LayMetrics from the Text Size (at Normal: 4, 19, 15, 12 and 34).
 local NAME_TOP = 4
-local DETAIL_Y = 18      -- the price line's top
+local DETAIL_Y = 19      -- the price line's top
 local DETAIL_LINE = 15   -- from the price line's top to a tall note's
 local NOTE_LINE = 12     -- a line of a row's note, at the "tiny" size
 local FIELD_HEIGHT = 14  -- the box round the price line
@@ -180,12 +180,13 @@ local function LayMetrics()
     local small = (sizes and sizes.small) or 11
     local tiny = (sizes and sizes.tiny) or 10
     NAME_TOP = 4
-    DETAIL_Y = NAME_TOP + small + 3
+    -- The price box starts under the name's line, never on its last letters.
+    DETAIL_Y = NAME_TOP + small + 4
     DETAIL_LINE = tiny + 5
     NOTE_LINE = tiny + 2
     FIELD_HEIGHT = tiny + 4
     DETAIL_SIZE = tiny
-    ROW_HEIGHT = DETAIL_Y + tiny + 4
+    ROW_HEIGHT = DETAIL_Y + tiny + 5
     -- The switch's knob is drawn a third taller than its track; a line of
     -- them leaves room under the knobs for the words beside the last one.
     SELL_LINE = 28
@@ -193,6 +194,13 @@ local function LayMetrics()
 end
 LayMetrics()
 PostPanel._LayMetrics = LayMetrics
+
+--- The numbers LayMetrics worked out, for the tests.
+function PostPanel._Metrics()
+    return { panelWidth = PANEL_WIDTH, textInset = TEXT_INSET, postWidth = POST_WIDTH,
+        buttonWidth = BUTTON_WIDTH, nameTop = NAME_TOP, detailY = DETAIL_Y,
+        fieldHeight = FIELD_HEIGHT, rowHeight = ROW_HEIGHT, sellLine = SELL_LINE }
+end
 
 -- Clear of the auction window's bevelled edge without opening a gap you could
 -- see the world through.
@@ -3519,6 +3527,7 @@ end
 function PostPanel:SetSummary(text)
     local summary = self.summary
     if not summary then return end
+    if self.view == "sell" and self.sellLay then self:PlaceSellSummary(text) end
     summary:SetText(text or "")
     if not summary.SetHeight then return end
     local least
@@ -3648,22 +3657,31 @@ function PostPanel:LaySellRow(hiddenCount)
         used = used + need
     end
 
-    -- The summary as tall as a line, its words in the line's middle: beside
-    -- the last line's switches when its words have room, else on the line
-    -- under them. Set by its top left corner and its width, so the game and
-    -- the tests place it alike.
-    local summary = self.summary
-    summary:ClearAllPoints()
-    local beside = room - used - 8 >= SUMMARY_ROOM
-    local top = first - line * SELL_LINE + SELL_LINE / 2
-    if not beside then top = top - SELL_LINE end
-    summary:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, top)
-    summary:SetWidth(beside and (room - used - 8) or room)
-    if summary.SetJustifyV then summary:SetJustifyV("MIDDLE") end
-    self.summaryOwnLine = not beside
+    self.sellLay = { top = first - line * SELL_LINE + SELL_LINE / 2, beside = room - used - 8, room = room }
+    self.sellSummaryKey = nil
     self.summaryLeast = SELL_LINE
     if self.waitStrip then self.waitStrip:SetWidth(room) end
-    self:SetSummary(summary:GetText())
+    self:SetSummary(self.summary:GetText())
+end
+
+--- The Sell tab's summary, as tall as a line with its words in the line's
+--- middle: beside the last line's switches when its words fit there on one
+--- line, else on the line under them, where it has the whole width. Set by
+--- its top left corner and its width, so the game and the tests place it
+--- alike.
+function PostPanel:PlaceSellSummary(text)
+    local lay, summary = self.sellLay, self.summary
+    if not (lay and summary and self.frame) then return end
+    local need = (text and text ~= "") and WordWidth("tiny", text) or 0
+    local beside = lay.beside >= SUMMARY_ROOM and (need or 0) <= lay.beside
+    local key = (beside and "beside" or "own") .. ":" .. lay.top .. ":" .. lay.beside
+    if self.sellSummaryKey == key then return end
+    self.sellSummaryKey = key
+    summary:ClearAllPoints()
+    summary:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 14, beside and lay.top or (lay.top - SELL_LINE))
+    summary:SetWidth(beside and lay.beside or lay.room)
+    if summary.SetJustifyV then summary:SetJustifyV("MIDDLE") end
+    self.summaryOwnLine = not beside
 end
 
 function PostPanel:Refresh()
