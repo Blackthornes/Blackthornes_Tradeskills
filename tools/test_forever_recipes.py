@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as folder:
     write(folder, "ItemSparse", ["ID", "RequiredSkillRank", "BuyPrice"], [])
     write(folder, "ItemXItemEffect", ["ItemID", "ItemEffectID"], [])
 
-    tool.FEWEST_ROWS, tool.FEWEST_NAMES = 0, 0
+    tool.FEWEST_ROWS, tool.FEWEST_NAMES, tool.FEWEST_ITEMS = 0, 0, 0
     book = {100: "Moved Recipe", 101: "Cheaper Recipe", 102: "Same Recipe",
             103: "No Reagents Recipe", 104: "Shuffled Recipe", 105: "Gone Recipe"}
     book_rows = {
@@ -164,6 +164,51 @@ with tempfile.TemporaryDirectory() as folder:
     book_starters = tool.book_starters(tool.BOOK)
     check("the book's starters are read", book_starters.get(2329), "Elixir of Lion's Strength")
     check("a trainer recipe in the book is no starter there", 2158 in book_starters, False)
+
+# A recipe whose item the game does not have is a leftover from another
+# season (a player's report, 2026-12-18: Glowing Chitin Armor Kit, whose
+# kit and material have no ItemSparse row, was offered as an upgrade).
+with tempfile.TemporaryDirectory() as folder:
+    write(folder, "SpellName", ["ID", "Name_lang"],
+          [[1213513, "Glowing Chitin Armor Kit"], [1292920, "Grovekeeper Trousers"],
+           [1213616, "Enchant Chest - Living Stats"], [1292999, "Enchant Bracer - Real"],
+           [1293000, "Stitched Hood"], [1217189, "Enchant Bracer - Spell Power"],
+           [1293001, "Enchant Boots - Taught"]])
+    write(folder, "SkillLineAbility", SLA,
+          [[165, 1213513, 1, 320, 340, 0], [165, 1292920, 1, 300, 310, 0],
+           [333, 1213616, 1, 300, 310, 0], [333, 1292999, 1, 300, 310, 0],
+           [197, 1293000, 1, 300, 310, 0], [333, 1217189, 1, 300, 310, 0],
+           [333, 1293001, 1, 300, 310, 0]])
+    write(folder, "SpellReagents", REAG,
+          [reagent_row(1213513, [234007, 5, 14342, 3]),
+           reagent_row(1292920, [8170, 4]),
+           reagent_row(1213616, [234011, 1, 234010, 2]),
+           reagent_row(1292999, [16204, 2]),
+           reagent_row(1293000, [234009, 1, 4306, 2]),
+           reagent_row(1217189, [16204, 2]),
+           reagent_row(1293001, [16204, 2])])
+    write(folder, "SpellEffect",
+          ["SpellID", "Effect", "EffectItemType", "EffectBasePointsF", "EffectTriggerSpell"],
+          [[1213513, 24, 233802, 1, 0], [1292920, 24, 273884, 1, 0],
+           [1213616, 53, 0, 0, 0], [1292999, 53, 0, 0, 0], [1293000, 24, 273999, 1, 0],
+           [1217189, 53, 0, 0, 0], [1293001, 53, 0, 0, 0]])
+    write(folder, "Item", ["ID", "ClassID"],
+          [[233802, 0], [273884, 4], [234007, 7], [235526, 9], [280400, 9]])
+    write(folder, "ItemEffect", ["ID", "SpellID"], [[1, 1217189], [2, 1293001]])
+    write(folder, "ItemSparse", ["ID", "RequiredSkillRank", "BuyPrice"],
+          [[273884, 0, 0], [8170, 0, 0], [14342, 0, 0], [16204, 0, 0], [4306, 0, 0], [273999, 0, 0],
+           [280400, 300, 0]])
+    write(folder, "ItemXItemEffect", ["ItemID", "ItemEffectID"], [[235526, 1], [280400, 2]])
+
+    recipes, items, gone, gone_items, fixes = tool.collect(folder, {}, {}, {})
+    print("\nleftovers the game does not have")
+    check("a kit the game has no row for is left out", 1213513 in recipes, False)
+    check("an enchant whose material the game lacks is left out", 1213616 in recipes, False)
+    check("a recipe with one missing material is left out", 1293000 in recipes, False)
+    check("a recipe whose item and materials the game has stays", 1292920 in recipes, True)
+    check("an enchant whose materials the game has stays", 1292999 in recipes, True)
+    check("a recipe only a missing recipe item teaches is left out", 1217189 in recipes, False)
+    check("a recipe a real recipe item teaches stays", 1293001 in recipes, True)
 
 if failures:
     sys.exit(f"{failures} check(s) failed")

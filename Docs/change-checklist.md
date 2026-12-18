@@ -112,6 +112,11 @@ Files: ^Data/
 Check: Data files are written by their tools/ script, never by hand.
 Why: Hand edits were lost at the next fold-in.
 
+## Recipes read from the client tables
+Files: ^tools/make_(forever_recipes|enchants)\.py$|^Data/(ForeverRecipes|Enchants)\.lua$
+Check: Every recipe kept makes and takes only items with an ItemSparse row, read after the server updates are laid in (the private `apply_hotfixes.py`, which looks up recipe items one by one).
+Why: The tables hold recipes from other seasons; Glowing Chitin Armor Kit, whose items the game lacks, was offered as an upgrade (2026-12-18).
+
 ## Defaults and settings
 Lines: [Dd]efaults?\s*=|DEFAULTS
 Check: Big new features start off. Never change a setting the player
