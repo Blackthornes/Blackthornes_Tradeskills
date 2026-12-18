@@ -548,7 +548,7 @@ end
 local function CountRoom(row, name)
     local width = row.GetWidth and row:GetWidth()
     if type(width) ~= "number" or width <= 0 then return nil end
-    local nameWidth = Theme.MeasureText and Theme.MeasureText("small", name or "") or 0
+    local nameWidth = Theme.MeasureText and (Theme.MeasureNow or Theme.MeasureText)("small", name or "") or 0
     return width - ITEM_NAME_LEFT - ITEM_RIGHT - 6 - (nameWidth or 0)
 end
 
@@ -775,7 +775,7 @@ local function FitWidth(words, least, pad)
     local width = least
     if Theme.MeasureText then
         for _, word in ipairs(words) do
-            local ok, w = pcall(Theme.MeasureText, "small", word)
+            local ok, w = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
             if ok and type(w) == "number" then width = math.max(width, math.ceil(w) + (pad or 20)) end
         end
     end

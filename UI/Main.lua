@@ -72,9 +72,10 @@ UI.AUCTION_BAR_HEIGHT = AUCTION_BAR_HEIGHT
 UI.AUCTION_BAR_WIDTH = AUCTION_BAR_WIDTH
 
 --- A button as wide as the longest of its words, plus room for the bevel.
+--- Measured at the Text Size in use now (Theme.MeasureNow).
 local function FitButtonWidth(words, least)
     local width = least
-    local measure = Theme and Theme.MeasureText
+    local measure = Theme and (Theme.MeasureNow or Theme.MeasureText)
     if type(measure) == "function" then
         for _, word in ipairs(words) do
             local ok, w = pcall(measure, "small", word)
@@ -1604,6 +1605,39 @@ function UI:FitAuctionText()
     FitBarText(bar, (bar.buttonsWidth or 0) + counter)
 end
 
+--- The buttons on the header changed: the drawer takes the width its
+--- words need beside them (PostPanel:FitWidth).
+function UI:FitDrawerWidth()
+    local panel = ns.PostPanel
+    if panel and type(panel.FitWidth) == "function" then pcall(panel.FitWidth, panel) end
+end
+
+--- How wide the header must be for its words to show whole beside the
+--- Sale Total and the buttons: the widest of `titles`, and the shortest
+--- form of each scan status line (SetAuctionStatus falls back to it).
+--- 0 before the bar is built.
+function UI:AuctionBarNeed(titles)
+    local bar = self.auctionBar
+    if not bar then return 0 end
+    local measure = Theme and (Theme.MeasureNow or Theme.MeasureText)
+    if type(measure) ~= "function" then return 0 end
+    local widest = 0
+    local function Take(size, text)
+        local ok, width = pcall(measure, size, text)
+        if ok and type(width) == "number" and width > widest then widest = width end
+    end
+    for _, title in ipairs(titles or {}) do Take("small", title) end
+    for _, text in ipairs({
+        L.Format("Scanned %s", L.Format("%s ago", L.Format("%dm", 59))),
+        L.Format("Scanned %s", L["just now"]),
+        L["No scan yet"], L["Waiting to scan"], L["Scanning"], L["Scan complete"],
+    }) do
+        Take("tiny", text)
+    end
+    local counter = ns.SaleTotal and ns.SaleTotal.NeedWidth and ns.SaleTotal:NeedWidth() or 0
+    return math.ceil(AUCTION_BAR_TEXT_LEFT + widest + 2 + AUCTION_BAR_PAD + (bar.buttonsWidth or 0) + counter)
+end
+
 --- The Full Window button left of Scan, while the drawer hangs on its own
 --- beside the auction house (ts-improve-2, the owner said build it,
 --- 2026-11-26), so nobody is stuck with the slim panel. Hidden while the
@@ -1648,6 +1682,7 @@ function UI:AttachPostButton()
         if full then bar.buttonsWidth = bar.buttonsWidth + full:GetWidth() + AUCTION_BAR_GAP end
         if ns.SaleTotal then ns.SaleTotal:Attach(bar, full or self.auctionButton) end
         self:FitAuctionText()
+        self:FitDrawerWidth()
         return
     end
 
@@ -1699,6 +1734,7 @@ function UI:AttachPostButton()
         + button:GetWidth() + gap
     if ns.SaleTotal then ns.SaleTotal:Attach(bar, button) end
     self:FitAuctionText()
+    self:FitDrawerWidth()
 
     self:UpdatePostButton()
 end

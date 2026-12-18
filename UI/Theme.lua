@@ -408,6 +408,32 @@ function Theme.MeasureText(size, text)
     return width and math.ceil(width) or nil
 end
 
+-- One more unanchored label per size, its font set again before each
+-- measure (Theme.MeasureNow).
+local measuresNow = {}
+
+--- How wide `text` draws at a label size with the Text Size picked now, or
+--- nil when it cannot be measured. MeasureText keeps the size its label was
+--- first made at, which is Normal's when that was before the save was read
+--- (UI/PostPanel.lua measures at load), so at Larger text it comes up short.
+function Theme.MeasureNow(size, text)
+    if type(text) ~= "string" or text == "" then return nil end
+
+    local label = measuresNow[size]
+    if not label then
+        if not UIParent then return nil end
+        label = Theme.CreateLabel(UIParent, size, "muted")
+        label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, -200)
+        label:SetAlpha(0)
+        measuresNow[size] = label
+    end
+
+    pcall(label.SetFont, label, Theme.Font(), Theme.sizes[size] or size, "")
+    label:SetText(text)
+    local width = Theme.TextWidth(label)
+    return width and math.ceil(width) or nil
+end
+
 --- How wide a label's text is when drawn in full, or nil when it cannot be
 --- measured. A retail client can report only the part a fixed-width label
 --- draws, which never looks too wide; GetUnboundedStringWidth, where the
