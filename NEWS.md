@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.1
+
+Fixes and changes:
+- Try Glass on the new look card, and the Reload buttons in Settings, reload your game again.
+- My Crafts on the Profit tab fits at every text size and in every language. Nothing overlaps, runs past the edge or ends in "...".
+- Recipes that aren't in the game, such as Glowing Chitin Armor Kit, are gone from the recipe lists.
+
 ## 1.79.0
 
 - Glass is the new default look: smoked glass with a thin gold rim. If you already had a look, a card asks once if you want to try it. You can switch any time with Window Style in Settings.
