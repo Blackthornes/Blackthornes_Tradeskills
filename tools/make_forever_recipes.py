@@ -259,10 +259,10 @@ def collect(folder, book, book_items, book_rows=None):
                 into[taught].add(item)
 
     # A recipe only a missing recipe item teaches is a leftover too: no
-    # player can learn it. One with no recipe item at all (a trainer's)
-    # stays.
+    # player can learn it. One with no recipe item at all (a trainer's),
+    # or one that comes with the profession, stays.
     for spell in lost:
-        if spell in abilities and not teaches.get(spell):
+        if spell in abilities and not teaches.get(spell) and number(abilities[spell]["AcquireMethod"]) != 1:
             del abilities[spell]
 
     recipes, items = {}, {}
