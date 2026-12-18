@@ -24,10 +24,15 @@ local function Stub(fields)
   end })
 end
 
+local labels = {}
 local function Label()
-  return Stub({ text = "", shown = true, SetText = function(self, v) self.text = tostring(v) end,
+  local label = Stub({ text = "", shown = true, SetText = function(self, v) self.text = tostring(v) end,
     SetShown = function(self, v) self.shown = v and true or false end,
+    SetWidth = function(self, v) self.width = v end,
+    SetWordWrap = function(self, v) self.wrap = v end,
     GetWidth = function() return 66 end })
+  labels[#labels + 1] = label
+  return label
 end
 
 local function Frame()
@@ -222,6 +227,24 @@ valued, wholeLists = 0, 0
 learn.Refresh()
 check("built in one go", wholeLists, 1)
 check("and drawn", list.data and #list.data, 40)
+
+print("\n6. the pane's words before a recipe is picked stay in the pane")
+-- Each has a width inside the 300 wide pane and wraps, so a long language
+-- goes onto more lines instead of past the window's edge.
+for _, words in ipairs({
+  "Pick a recipe to see what goes into it and where to learn it.",
+  "Values use the prices you have scanned. Recipes come from Classic's data, corrected by what your profession windows and recipe tooltips show.",
+}) do
+  local found
+  for _, label in ipairs(labels) do
+    if label.text == words then found = label end
+  end
+  check("shown: " .. words:sub(1, 30), found ~= nil, true)
+  local width = found and rawget(found, "width")
+  check("held to the pane's width: " .. words:sub(1, 30),
+    type(width) == "number" and width > 0 and width <= 300 - 24, true)
+  check("and wrapped: " .. words:sub(1, 30), found and rawget(found, "wrap"), true)
+end
 
 if failures > 0 then error(("%d learn first show check(s) failed"):format(failures)) end
 print("\n  learn first show: all checks passed")
