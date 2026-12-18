@@ -793,7 +793,9 @@ end
 
 --- A rarity's colour (0 grey to 5 legendary), as the game itself draws it,
 --- or nothing for a rarity it does not know.
-local function GameQualityColor(quality)
+function Util.GetQualityColor(quality)
+    if type(quality) ~= "number" then return end
+
     -- ITEM_QUALITY_COLORS is the table the default UI itself reads, so the
     -- shades match Blizzard's exactly rather than being approximated here.
     local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
@@ -803,21 +805,6 @@ local function GameQualityColor(quality)
         local gotColor, r, g, b = pcall(C_Item.GetItemQualityColor, quality)
         if gotColor and r then return r, g, b end
     end
-end
-
---- A quality's colour for an item name in our own windows: the game's,
---- except that the glass look lifts poor grey, rare blue and epic purple
---- to a lighter shade (Glass.QualityColor). Game tooltips draw their own.
-function Util.GetQualityColor(quality)
-    if type(quality) ~= "number" then return end
-    local r, g, b = GameQualityColor(quality)
-    if not r then return end
-    local Glass = ns.GlassLook
-    if Glass and type(Glass.QualityColor) == "function" then
-        local ok, lr, lg, lb = pcall(Glass.QualityColor, quality, r, g, b)
-        if ok and lr ~= nil then return lr, lg, lb end
-    end
-    return r, g, b
 end
 
 --- The item's rarity colour, as the game itself draws it.

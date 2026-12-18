@@ -11,10 +11,11 @@
 --      fill painted at 0.95 of a see-through key (the Enchant strip).
 --   2. The row under the mouse still shows on the lighter stripe, and the
 --      picked row's gold edge stands out from its fill.
---   3. In glass, poor, rare and epic item names take the lighter shade, by
---      quality, by the game's color and in a link's color code, and labels
---      made in glass lift the codes they are given. With glass off nothing
---      changes.
+--   3. In glass, poor, rare and epic item names take the lighter shade on
+--      labels made through Theme.CreateLabel: by the game's color set on
+--      the label, in a color code and in Forever's named link colors
+--      (|cnIQ3:). Icon rings keep the game's colors. With glass off
+--      nothing changes.
 
 local GLOBALS = { "ITEM_QUALITY_COLORS" }
 local saved = {}
@@ -124,14 +125,20 @@ do
     check("no quality keeps what it was given", r == 0.3)
     r, g, b = Glass.LiftColor(0.64, 0.21, 0.93)
     check("the game's purple alone is known and lifted", math.abs(r - 196 / 255) < 1e-6)
-    r = ns.ItemLook.Color(0)
-    check("ItemLook's poor grey is lifted", math.abs(r - 168 / 255) < 1e-6, r)
-    -- Links in Forever's shape: an empty old suffix field, the suffix a bonus ID.
-    local link = "|cff0070dd|Hitem:15012::::::::18:1485:::1:12722|h[Blue Thing]|h|r and "
-        .. "|cffa335ee|Hitem:19019::::::::60:::::|h[Purple]|h|r |cff1eff00green|r"
+    r = ns.ItemLook.Color(3)
+    check("icon rings keep the game's blue", r == 0, r)
+    -- Links in Forever's shape: the color by name (|cnIQ3:), an empty old
+    -- suffix field, the suffix a bonus ID; and links with a color code.
+    local link = "|cnIQ3:|Hitem:15012::::::::18:1485:::1:12722|h[Blue Thing]|h|r and "
+        .. "|cnIQ4:|Hitem:19019::::::::60:::::|h[Purple]|h|r |cnIQ2:|Hitem:2589::::::::12:::::|h[Green]|h|r "
+        .. "|cnIQ0:|Hitem:3300::::::::12:::::|h[Junk]|h|r "
+        .. "|cff0070dd|Hitem:15012::::::::18:1485:::1:12722|h[Blue Code]|h|r |cff1eff00green|r"
     local lifted = Glass.LiftText(link)
-    check("a link's rare code is lifted", lifted:find("|cff55a4ff|Hitem:15012", 1, true) ~= nil, lifted)
-    check("a link's epic code is lifted", lifted:find("|cffc488ff|Hitem:19019", 1, true) ~= nil, lifted)
+    check("a link that names rare is lifted", lifted:find("|cff55a4ff|Hitem:15012", 1, true) ~= nil, lifted)
+    check("a link that names epic is lifted", lifted:find("|cffc488ff|Hitem:19019", 1, true) ~= nil, lifted)
+    check("a link that names poor is lifted", lifted:find("|cffa8a8a8|Hitem:3300", 1, true) ~= nil, lifted)
+    check("a link that names green stays", lifted:find("|cnIQ2:|Hitem:2589", 1, true) ~= nil, lifted)
+    check("a link with the rare code is lifted", lifted:find("|cff55a4ff|Hitem:15012::::::::18:1485:::1:12722|h[Blue Code]", 1, true) ~= nil, lifted)
     check("a green code stays", lifted:find("|cff1eff00green", 1, true) ~= nil, lifted)
     check("words with no code come back as they were", Glass.LiftText("Plain") == "Plain")
     check("a number comes back as it was", Glass.LiftText(12) == 12)
@@ -157,6 +164,42 @@ do
     label:SetText("|cff9d9d9dJunk|r")
     label.text = "Changed another way"
     check("words changed another way read back as the label has them", label:GetText() == "Changed another way")
+
+    local function FakeLabel()
+        return {
+            SetText = function(self, text) self.text = text end, GetText = function(self) return self.text end,
+            SetTextColor = function(self, r, g, b, a) self.color = { r, g, b, a } end,
+            GetTextColor = function(self) local c = self.color or {} return c[1], c[2], c[3], c[4] end,
+        }
+    end
+    local named = Glass.LiftLabel(FakeLabel())
+    named:SetTextColor(0, 0.44, 0.87)
+    check("a label given the game's blue shows the lighter blue", math.abs(named.color[1] - 85 / 255) < 1e-6, named.color[1])
+    local gr, gg, gb = named:GetTextColor()
+    check("and GetTextColor answers the blue it was given", gr == 0 and gg == 0.44 and gb == 0.87, gr)
+    named:SetTextColor(0.9, 0.9, 0.9, 1)
+    check("any other color is set as given", named.color[1] == 0.9 and named.color[4] == 1)
+    check("and reads back as given", (named:GetTextColor()) == 0.9)
+
+    -- Theme.CreateLabel hands out lifted labels in glass only.
+    local made = {}
+    local tns = { Theme = { CreateLabel = function() local l = FakeLabel() made[#made + 1] = l return l end } }
+    local okLoad, why = pcall(Load, "/UI/GlassLook.lua", tns)
+    check("the glass file loads over a bare Theme", okLoad, why)
+    if okLoad then
+        tns.GlassLook.On = function() return glassOn end
+        local inGlass = tns.Theme.CreateLabel()
+        inGlass:SetText("|cnIQ4:|Hitem:19019::::::::60:::::|h[Purple]|h|r")
+        check("a label made in glass lifts a link set on it", inGlass.text:find("|cffc488ff", 1, true) ~= nil, inGlass.text)
+        inGlass:SetTextColor(0.64, 0.21, 0.93)
+        check("and the game's purple set on it", math.abs(inGlass.color[1] - 196 / 255) < 1e-6, inGlass.color[1])
+        glassOn = false
+        local plain = tns.Theme.CreateLabel()
+        plain:SetText("|cnIQ4:x|r")
+        plain:SetTextColor(0.64, 0.21, 0.93)
+        check("a label made outside glass is left alone", plain.text == "|cnIQ4:x|r" and plain.color[1] == 0.64)
+        glassOn = true
+    end
 
     glassOn = false
     r = Glass.QualityColor(3, 0, 0.44, 0.87)
@@ -299,13 +342,10 @@ do
     check("outside glass the wash keeps 0.10", washes[row.hoverWash].strength == 0.10)
     glass = true
 
-    -- Item names: Util's quality colors take the lighter shades in glass.
+    -- Util's quality colors also feed game tooltips and chat, so they keep
+    -- the game's; our labels lift the color as it is set on them.
     local r = tns.Util.GetQualityColor(3)
-    check("Util's rare blue is lifted in glass", math.abs(r - 85 / 255) < 1e-6, r)
-    glassOn = false
-    r = tns.Util.GetQualityColor(3)
-    check("and the game's outside glass", r == 0, r)
-    glassOn = true
+    check("Util keeps the game's rare blue in glass", r == 0, r)
 end
 
 for key, value in pairs(saved) do

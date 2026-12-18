@@ -1635,6 +1635,8 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
 
                 -- The option picked now wears the gold edge.
                 entry.mark = Theme.AccentStripe(entry, 2)
+                -- Above the hover, which is near solid in glass.
+                entry.mark:SetDrawLayer("ARTWORK", 1)
                 entry.mark:Hide()
 
                 local function Light(value) entry.highlight:SetAlpha(value) end

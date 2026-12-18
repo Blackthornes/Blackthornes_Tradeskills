@@ -61,10 +61,11 @@
 -- shade (`glassHover`, `rowHover`), whether a list paints it in place of
 -- the row's stripe or lays it on top, and its gold wash is half as strong
 -- (Glass.HOVER_WASH). Item names in poor grey, rare blue and epic purple
--- take a lighter shade in our own windows (Glass.QualityColor,
--- Glass.LiftText), and so do grey words written with a color code;
--- game tooltips keep the game's colors. Every word passes
--- 4.5 to 1 against what is behind it (tools/test_glassread.lua).
+-- take a lighter shade on our own labels (Glass.LiftLabel: color codes,
+-- Forever's named link colors and the game's colors set on a label), and
+-- so do grey words written with a color code. Icon rings, game tooltips
+-- and chat keep the game's colors. Every word passes 4.5 to 1 against
+-- what is behind it (tools/test_glassread.lua).
 --
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
@@ -478,25 +479,43 @@ end
 
 --- Words with item links or color codes in them, for our own windows:
 --- the game's poor, rare and epic color codes and our grey codes turn to
---- the lighter shades in the glass look. Anything else comes back as it was.
+--- the lighter shades in the glass look. Forever's links name their color
+--- (`|cnIQ3:`) in place of a code; those three take the lighter codes too.
+--- Anything else comes back as it was.
 local function LiftCode(alpha, code)
     code = code:lower()
     local new = Glass.QUALITY_CODE[code] or Glass.GREY_CODE[code]
     if new then return "|c" .. alpha .. new end
 end
 
+-- The game's codes for the qualities a link can name.
+local NAMED = { ["0"] = "9d9d9d", ["3"] = "0070dd", ["4"] = "a335ee" }
+local function LiftNamed(quality)
+    local game = NAMED[quality]
+    if game then return "|cff" .. Glass.QUALITY_CODE[game] end
+end
+
 function Glass.LiftText(text)
     if type(text) ~= "string" or not Glass.On() then return text end
     local ok, lifted = pcall(string.gsub, text, "|c(%x%x)(%x%x%x%x%x%x)", LiftCode)
-    if ok and type(lifted) == "string" then return lifted end
-    return text
+    if not (ok and type(lifted) == "string") then return text end
+    local named, out = pcall(string.gsub, lifted, "|cnIQ(%d):", LiftNamed)
+    if named and type(out) == "string" then return out end
+    return lifted
 end
 
 --- A label of ours whose words lift item colors as they are set
---- (Glass.LiftText). Every label made through Theme.CreateLabel in glass
---- is one; game tooltips and chat are not ours and keep the game's colors.
---- GetText answers with the words as they were given, so code that reads
---- a label's words and sets them again never sees a changed color code.
+--- (Glass.LiftText), and whose color lifts when it is the game's poor,
+--- rare or epic (Glass.LiftColor). Every label made through
+--- Theme.CreateLabel in glass is one; game tooltips and chat are not ours
+--- and keep the game's colors. GetText and GetTextColor answer with what
+--- was given, so code that reads a label and sets it again never sees a
+--- changed color.
+local function Differs(a, b)
+    local ok, differs = pcall(function() return a ~= b end)
+    return ok and differs
+end
+
 function Glass.LiftLabel(label)
     if type(label) ~= "table" or rawget(label, "glassLift") then return label end
     local set, get = label.SetText, label.GetText
@@ -504,7 +523,7 @@ function Glass.LiftLabel(label)
     label.glassLift = true
     label.SetText = function(self, text, ...)
         local shown = Glass.LiftText(text)
-        rawset(self, "glassGiven", shown ~= text and text or nil)
+        rawset(self, "glassGiven", Differs(shown, text) and text or nil)
         return set(self, shown, ...)
     end
     if type(get) == "function" then
@@ -515,6 +534,28 @@ function Glass.LiftLabel(label)
             local ok, same = pcall(function() return now == Glass.LiftText(given) end)
             if ok and same then return given end
             return now
+        end
+    end
+    local setColor, getColor = label.SetTextColor, label.GetTextColor
+    if type(setColor) == "function" then
+        label.SetTextColor = function(self, r, g, b, ...)
+            local lr, lg, lb = Glass.LiftColor(r, g, b)
+            local lifted = Differs(lr, r) or Differs(lg, g) or Differs(lb, b)
+            rawset(self, "glassGivenColor", lifted and { r, g, b, lr, lg, lb } or nil)
+            return setColor(self, lr, lg, lb, ...)
+        end
+        if type(getColor) == "function" then
+            label.GetTextColor = function(self, ...)
+                local r, g, b, a = getColor(self, ...)
+                local given = rawget(self, "glassGivenColor")
+                if not given then return r, g, b, a end
+                local ok, same = pcall(function()
+                    return math.abs(r - given[4]) < 0.005 and math.abs(g - given[5]) < 0.005
+                        and math.abs(b - given[6]) < 0.005
+                end)
+                if ok and same then return given[1], given[2], given[3], a end
+                return r, g, b, a
+            end
         end
     end
     return label

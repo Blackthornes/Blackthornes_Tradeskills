@@ -57,7 +57,9 @@ local function Number(value)
 end
 
 --- A quality's colour as the game draws it: r, g, b, or nil.
-local function GameColor(quality)
+function ItemLook.Color(quality)
+    quality = Number(quality)
+    if not quality then return nil end
     local game = rawget(_G, "ITEM_QUALITY_COLORS")
     local color = type(game) == "table" and game[quality]
     if type(color) == "table" and Number(color.r) then
@@ -66,22 +68,6 @@ local function GameColor(quality)
     local own = ItemLook.COLORS[quality]
     if own then return own[1], own[2], own[3] end
     return nil
-end
-
---- A quality's colour in our own windows: r, g, b, or nil. The game's,
---- except that the glass look lifts poor grey, rare blue and epic purple
---- to a lighter shade (UI/GlassLook.lua, Glass.QualityColor).
-function ItemLook.Color(quality)
-    quality = Number(quality)
-    if not quality then return nil end
-    local r, g, b = GameColor(quality)
-    if r == nil then return nil end
-    local Glass = ns.GlassLook
-    if Glass and type(Glass.QualityColor) == "function" then
-        local ok, lr, lg, lb = pcall(Glass.QualityColor, quality, r, g, b)
-        if ok and lr ~= nil then return lr, lg, lb end
-    end
-    return r, g, b
 end
 
 --- An item's quality (0 to 7) by item ID or link, or nil while the client
