@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.2
+
+Fixes and changes:
+- In the glass look, grey words and red numbers are easier to read.
+- In the glass look, grey, blue and purple item names are easier to read. Shaman names take the same lighter blue.
+- In the glass look, words on the picked row and on the row under the mouse are easier to read.
+
 ## 1.79.1
 
 Fixes and changes:

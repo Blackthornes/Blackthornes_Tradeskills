@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** In the glass look, grey words and red numbers are easier to read.
+- **Fix.** In the glass look, grey, blue and purple item names are easier to read. Shaman names take the same lighter blue.
+- **Fix.** In the glass look, words on the picked row and on the row under the mouse are easier to read.
+
 ## 1.79.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
