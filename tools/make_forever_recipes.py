@@ -31,7 +31,8 @@ A recipe that makes or takes an item with no ItemSparse row is left out
 too: the game has no such item, so the recipe is a leftover from another
 season that no player can learn or make. A player's report, 2026-12-18:
 Glowing Chitin Armor Kit (its kit and Chitin material have no row) was
-offered as an upgrade. Items a server update adds have their row laid in
+offered as an upgrade. So is a recipe that only a recipe item with no
+ItemSparse row teaches. Items a server update adds have their row laid in
 the tables before this runs, so a new item is not lost.
 
 A Classic recipe in the book whose spell the Forever client no longer has
@@ -240,19 +241,29 @@ def collect(folder, book, book_items, book_rows=None):
         if any(item not in sparse for item in made + reagents.get(spell, [])[0::2]):
             del abilities[spell]
     teaches = collections.defaultdict(set)
+    # Recipe items the game has no row for, by the recipe they would teach.
+    lost = collections.defaultdict(set)
     for r in rows(folder, "ItemXItemEffect"):
         item = number(r["ItemID"])
-        if classes.get(item) != RECIPE_CLASS or item in book_items or item not in sparse:
+        if classes.get(item) != RECIPE_CLASS or item in book_items:
             continue
         spell = effect_spell.get(number(r["ItemEffectID"]))
         if not spell:
             continue
+        into = teaches if item in sparse else lost
         if spell in abilities:
-            teaches[spell].add(item)
+            into[spell].add(item)
         for e in effects.get(spell, []):
             taught = number(e["EffectTriggerSpell"])
             if e["Effect"] == LEARN_SPELL and taught in abilities:
-                teaches[taught].add(item)
+                into[taught].add(item)
+
+    # A recipe only a missing recipe item teaches is a leftover too: no
+    # player can learn it. One with no recipe item at all (a trainer's)
+    # stays.
+    for spell in lost:
+        if spell in abilities and not teaches.get(spell):
+            del abilities[spell]
 
     recipes, items = {}, {}
     for spell, r in abilities.items():

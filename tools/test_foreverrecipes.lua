@@ -73,6 +73,7 @@ check("a row the book has is never replaced", real.RECIPES[1244431], "kept")
 -- Leftovers from another season the game has no item for (2026-12-18).
 check("Glowing Chitin Armor Kit is not offered", real.RECIPES[1213513], nil)
 check("nor its recipe item", real.ITEMS[234235], nil)
+check("nor an enchant only a missing recipe item teaches", real.RECIPES[1217189], nil)
 check("without a book it does nothing", pcall(loadfile(lfs_cwd .. "/Data/ForeverRecipes.lua"), "x", {}), true)
 
 print("\nin the book")
