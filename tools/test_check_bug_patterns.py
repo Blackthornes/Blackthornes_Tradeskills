@@ -39,6 +39,12 @@ def main():
     code, _ = cbp.strip("pcall(send, \"a -- b\", \"EMOTE\")", False)
     if "EMOTE" not in code:
         failures.append("a string with -- in it cut the line short")
+    # A shape wrong only in the shared files is looked for there alone.
+    shared = {"files": cbp.SHARED_FILES}
+    if (not cbp.applies(shared, "UI/GlassLook.lua") or not cbp.applies(shared, "./UI/GlassLook.lua")
+            or not cbp.applies(shared, os.path.join(cbp.ROOT, "UI", "GlassLook.lua"))
+            or cbp.applies(shared, "UI/Widgets.lua")):
+        failures.append("a pattern for the shared files reads the wrong files")
     for line in failures:
         print("FAIL", line)
     return 1 if failures else 0

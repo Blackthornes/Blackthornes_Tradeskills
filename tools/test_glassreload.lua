@@ -146,7 +146,7 @@ end
 print("Try Glass on the one-time card")
 do
     local ns, Glass, looks = Load()
-    check("the file is version 15", Glass.FILE_VERSION == 15)
+    check("the file is version 16", Glass.FILE_VERSION == 16)
     Glass.TryGlass()
     check("its own click never calls ReloadUI", _G.reloads == 0)
     check("it saves glass", ns.db.windowStyle == "glass" and looks.glass == "tried")

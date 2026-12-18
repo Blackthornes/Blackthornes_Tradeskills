@@ -1006,7 +1006,7 @@ print("window tabs inside the glass (FILE_VERSION 11)")
 do
     Fresh("missing", { windowStyle = "glass" })
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 15", Glass.FILE_VERSION == 15)
+    check("the shared file is version 16", Glass.FILE_VERSION == 16)
     local window = Window()
     ns.Titanforged:Dress(window, { title = "Window", close = function() end })
     local body = rawget(window, "glassBody")
@@ -1308,6 +1308,36 @@ do
     local housePane, houseStripe = Panes("titanforged")
     check("the gold frame keeps its pane box", not Hidden(housePane.background))
     check("and its gold stripe", houseStripe.color and houseStripe.color[1] > 0.5)
+end
+
+print("")
+print("a check box in glass: its groove starts after its name")
+do
+    -- The shared measure takes a size and words in the other addons; here
+    -- it takes a label, so the name was measured as nothing and the groove
+    -- sat on it. The name's own label measures it now.
+    Fresh("loaded")
+    local box = ns.GlassLook.CheckboxSwitch(Window(), "Show Finished", nil, true)
+    local words = box.label:GetStringWidth()
+    local at
+    for _, anchor in ipairs(box.box.points or {}) do
+        if anchor[1] == "LEFT" then at = anchor[4] end
+    end
+    check("the groove starts after the check box's name", type(at) == "number" and words > 0 and at >= words)
+end
+
+print("")
+print("the one-time card's buttons grow for long words")
+do
+    -- Measured as nothing here before, they stayed 120 wide whatever the
+    -- language.
+    Fresh("loaded")
+    local words = { ["Keep My Look"] = "Оставить мой вид", ["Try Glass"] = "Попробовать стекло" }
+    ns.L = setmetatable({}, { __index = function(_, key) return words[key] or key end })
+    local card = ns.GlassLook.ShowCard()
+    local width = card and card.keep and card.keep:GetWidth()
+    check("the card's buttons are wider than 120 for long words", type(width) == "number" and width > 120)
+    if card then card:Hide() end
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

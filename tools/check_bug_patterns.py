@@ -137,6 +137,13 @@ def tooltip_settext(code):
 GAME_FRAME = (r"(_G\.(?!Blackthornes)[A-Z]\w*|_G\[\s*[\"'](?!Blackthornes)[^\"']+[\"']\s*\]"
               r"|(?<![\w.:])(?!Blackthornes|GameTooltip|ItemRefTooltip)[A-Z]\w*(Frame|Tracker|Cluster)\d*)")
 
+# The files that are the same in every addon. A shape that is wrong only
+# because one addon's call differs is looked for in these alone.
+SHARED_FILES = (r"^(UI/(GlassLook|SharedWindow|OneSettings|WhatsNew|SharedChoices|TravelCard|TooltipBlock"
+                r"|SharedMinimap|About|HouseKit|TooltipShift|FoldWindow|BlizzardLook|Veil|ItemLook|Notice"
+                r"|RowMenu|TravelMap|TravelTrail|Plaque|SpotMarker)"
+                r"|Logic/(Polestar|Travel|ClassTraining)|Core/SisterNote)\.lua$")
+
 PATTERNS = [
     {
         "id": "tonumber-many-values",
@@ -218,6 +225,15 @@ PATTERNS = [
         "bad": "if ReloadUI then ReloadUI() end",
         "good": "Glass.ReloadOn(button, Save)",
     },
+    {
+        "id": "shared-measure-args",
+        "why": "A file shared by the addons measured words with Theme.TextWidth(size, words); Tradeskills' Theme.TextWidth takes a label, so there they measured as nothing.",
+        "found": "glass check box names (shared UI/GlassLook.lua 16)",
+        "files": SHARED_FILES,
+        "regex": r"Theme\.TextWidth\s*[(,]\s*[\"']",
+        "bad": "local ok, width = pcall(Theme.TextWidth, \"small\", words)",
+        "good": "local width = SharedWidth(\"small\", words)",
+    },
 ]
 
 
@@ -277,6 +293,17 @@ def hits(code, pattern):
     return re.search(pattern["regex"], code) is not None
 
 
+def applies(pattern, rel):
+    """Whether a pattern is looked for in the file at `rel`."""
+    files = pattern.get("files")
+    if not files:
+        return True
+    if os.path.isabs(rel):
+        rel = os.path.relpath(rel, ROOT)
+    rel = os.path.normpath(rel).replace(os.sep, "/")
+    return re.search(files, rel) is not None
+
+
 def check_file(path, rel):
     found = []
     in_long = False
@@ -287,7 +314,7 @@ def check_file(path, rel):
                 continue
             waived = set(WAIVER.findall(line))
             for p in PATTERNS:
-                if p["id"] not in waived and hits(code, p):
+                if p["id"] not in waived and applies(p, rel) and hits(code, p):
                     found.append((rel, n, p, line.strip()))
     return found
 
