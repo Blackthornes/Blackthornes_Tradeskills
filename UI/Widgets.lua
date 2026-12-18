@@ -753,6 +753,17 @@ local function PillSlices(frame, file, layer, sublevel, height)
     return parts
 end
 
+--- How wide a control's own label draws `text`. The label is at the Text
+--- Size picked now; a shared measuring label made before the save was read
+--- kept Normal's size, so at Larger text a switch came out too narrow and
+--- its knob sat on its words.
+local function LabelWidth(label, text)
+    local width = Theme.TextWidth and Theme.TextWidth(label)
+    if type(width) == "number" then return width end
+    local ok, measured = pcall(Theme.MeasureText, "small", text)
+    return ok and tonumber(measured) or 0
+end
+
 local function TintSlices(parts, r, g, b, a)
     for _, texture in ipairs(parts) do texture:SetVertexColor(r, g, b, a or 1) end
 end
@@ -791,8 +802,7 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
         label = Theme.CreateLabel(switch, "small", "text")
         label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         label:SetText(text)
-        local ok, width = pcall(Theme.MeasureText, "small", text)
-        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
+        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(LabelWidth(label, text)) + 2)
     else
         switch:SetWidth(SWITCH_WIDTH)
     end
@@ -896,8 +906,7 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial, color)
     local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
     label:SetPoint("CENTER", 0, 0)
     label:SetText(text or "")
-    local ok, width = pcall(Theme.MeasureText, "small", text or "")
-    chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
+    chip:SetWidth(math.ceil(LabelWidth(label, text or "")) + 22)
 
     chip.label = label
     chip.isSwitch = true

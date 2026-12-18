@@ -8,8 +8,8 @@
 --
 -- What must hold, in all six languages at Normal and Larger text, at the
 -- window's width and narrower:
---   1. Theme.MeasureText measures at the size words are drawn at, even when
---      it was first asked before the saved Text Size was read.
+--   1. A switch is as wide as its track and its words drawn at the Text
+--      Size picked, even when words were measured before the save was read.
 --   2. Nothing on the filter row covers anything else, and all of it stays
 --      inside the tab. The search box is never narrower than its words. A
 --      row too long for one line puts its switches on lines under it, over
@@ -21,6 +21,7 @@
 --      when they fit, else wrapped, and the row grows to hold them. A row
 --      used again for a plain craft goes back to one line.
 --   5. "Keep in Stock:" never runs under its box.
+--   6. The craft pane's words before a craft is picked stay in the pane.
 
 local function noop() end
 
@@ -303,30 +304,22 @@ local function ShownText(frames)
 end
 
 --------------------------------------------------------------------------------
--- 1. Measuring at the size words are drawn at
+-- 1. Switches as wide as their words at Larger text
 --------------------------------------------------------------------------------
 
 print("")
-print("measuring words at Larger text")
+print("switches at Larger text")
 do
-    local early
-    local ns = Game("enUS", "larger", function(ns)
-        early = ns.Theme.MeasureText("small", "Craftable Now:")
-    end)
-    local Theme = ns.Theme
-    local label = Theme.CreateLabel(UIParent, "small", "text")
-    label:SetText("Craftable Now:")
-    local drawn = Theme.TextWidth(label)
-    check("asked before the save: measured at Normal", early == math.ceil(TextWidth("Craftable Now:", 11)))
-    check("after the save: measured at the size it draws",
-        Theme.MeasureText("small", "Craftable Now:") == math.ceil(drawn),
-        ("measured %s, draws %s"):format(tostring(Theme.MeasureText("small", "Craftable Now:")), drawn))
-    local _, made = Game("enUS", "larger", function(ns2) ns2.Theme.MeasureText("small", "Show Maxed:") end)
+    -- Words measured before the save was read keep the shared measuring
+    -- label at Normal's size (UI/PostPanel.lua does this at load).
+    local ns, made = Game("enUS", "larger", function(ns) ns.Theme.MeasureText("small", "Show Maxed:") end)
     made.tab.build(Frame("frame", UIParent))
-    local switch = made.switches[1]
-    check("a switch is as wide as its words and its track",
-        switch.width >= TextWidth(switch.label.text, switch.label.size) + ns.Widgets.SWITCH_WIDTH + 6,
-        ("%s for %s"):format(tostring(switch.width), tostring(switch.label.text)))
+    check("the tab has switches", #made.switches > 0)
+    for _, switch in ipairs(made.switches) do
+        local need = TextWidth(switch.label.text, switch.label.size) + ns.Widgets.SWITCH_WIDTH + 6
+        check("a switch is as wide as its words and its track: " .. tostring(switch.label.text),
+            switch.width >= need, ("%s, needs %s"):format(tostring(switch.width), tostring(need)))
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -521,6 +514,15 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
                 local _, dr = Rect(detail)
                 local _, br = Rect(rawget(detail, "limitClear") or box)
                 check(where .. ": the box stays in the craft pane", br <= dr + 0.5)
+
+                -- 6. The pane's words before a craft is picked.
+                local empty = rawget(detail, "empty")
+                local el, er = Rect(empty)
+                local dl = Rect(detail)
+                check(where .. ": the empty pane's words stay in the pane", el >= dl - 0.5 and er <= dr + 0.5,
+                    ("%.0f..%.0f in %.0f..%.0f"):format(el, er, dl, dr))
+                check(where .. ": the empty pane's words wrap, never cut",
+                    empty.wrap or TextWidth(empty.text, empty.size) <= er - el + 0.5)
             end
         end
     end
