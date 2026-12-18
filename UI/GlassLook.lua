@@ -50,7 +50,9 @@
 --
 -- FILE_VERSION 16 (2026-12-18): a check box's name is measured by its own
 -- label too (Glass.CheckboxSwitch), at the Text Size picked, so at Larger
--- text the groove never starts on its words.
+-- text the groove never starts on its words. Words with no label yet are
+-- measured through SharedWidth: Tradeskills' Theme.TextWidth takes a
+-- label, not a size and words.
 --
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
@@ -96,7 +98,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 15
+Glass.FILE_VERSION = 16
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -2355,6 +2357,16 @@ function Glass.SwitchLabel(text)
     return form:format(text)
 end
 
+--- How wide `words` are at a label size by the addon's shared measure, or
+--- 0. Tradeskills' Theme.TextWidth takes a label, so there it is
+--- Theme.MeasureText; the other addons take a size and words.
+local function SharedWidth(size, words)
+    local theme = Theme or ns.Theme
+    if type(theme) ~= "table" then return 0 end
+    local ok, width = pcall(theme.MeasureText or theme.TextWidth, size, words)
+    return ok and tonumber(width) or 0
+end
+
 --- How wide a label draws `words`: its own measure, at the Text Size picked
 --- now, or the addon's shared one when that is wider. A shared measure made
 --- before the save was read keeps Normal's size.
@@ -2367,8 +2379,7 @@ local function WordsWidth(label, words)
             if ok and type(width) == "number" and width > 0 then own = width end
         end
     end
-    local ok, shared = pcall(Theme.TextWidth, "small", words)
-    return math.max(own, ok and tonumber(shared) or 0)
+    return math.max(own, SharedWidth("small", words))
 end
 
 --- A check box in glass is a switch: its name first with a ":" after it,
@@ -2768,8 +2779,7 @@ function Glass.ShowCard()
     -- to the right as in the picked card.
     local width = 120
     for _, words in ipairs({ Words("Keep My Look"), Words("Try Glass") }) do
-        local ok, measured = pcall(Theme.TextWidth, "small", words)
-        if ok and type(measured) == "number" then width = math.max(width, math.ceil(measured) + 36) end
+        width = math.max(width, math.ceil(SharedWidth("small", words)) + 36)
     end
     width = math.min(width, math.floor((Glass.CARD_WIDTH - 28 - 10) / 2))
     local keep = Widgets.CreateButton(card, Words("Keep My Look"), Glass.KeepLook, { width = width, height = 24 })
