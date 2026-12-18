@@ -475,14 +475,30 @@ end
 --- Words with item links or color codes in them, for our own windows:
 --- the game's poor, rare and epic color codes turn to the lighter shades
 --- in the glass look. Anything else comes back as it was.
+local function LiftCode(alpha, code)
+    local new = Glass.QUALITY_CODE[code:lower()]
+    if new then return "|c" .. alpha .. new end
+end
+
 function Glass.LiftText(text)
     if type(text) ~= "string" or not Glass.On() then return text end
-    local ok, lifted = pcall(string.gsub, text, "|c(%x%x)(%x%x%x%x%x%x)", function(alpha, code)
-        local new = Glass.QUALITY_CODE[code:lower()]
-        if new then return "|c" .. alpha .. new end
-    end)
+    local ok, lifted = pcall(string.gsub, text, "|c(%x%x)(%x%x%x%x%x%x)", LiftCode)
     if ok and type(lifted) == "string" then return lifted end
     return text
+end
+
+--- A label of ours whose words lift item colors as they are set
+--- (Glass.LiftText). Every label made through Theme.CreateLabel in glass
+--- is one; game tooltips and chat are not ours and keep the game's colors.
+function Glass.LiftLabel(label)
+    if type(label) ~= "table" or rawget(label, "glassLift") then return label end
+    local set = label.SetText
+    if type(set) ~= "function" then return label end
+    label.glassLift = true
+    label.SetText = function(self, text, ...)
+        return set(self, Glass.LiftText(text), ...)
+    end
+    return label
 end
 
 -- Read as the saved settings arrive, before any window is built, so every
@@ -1862,6 +1878,12 @@ if Theme then
             return r, g, b, a
         end
     end
+
+    -- Item links and color codes in our own words take the lighter poor,
+    -- rare and epic shades (FILE_VERSION 17).
+    Wrap(Theme, "CreateLabel", function(house, ...)
+        return Glass.LiftLabel((house(...)))
+    end)
 
     -- The window's flat fill is marked, so the glass frame can put it out.
     Wrap(Theme, "Fill", function(house, frame, key, alpha, layer)
