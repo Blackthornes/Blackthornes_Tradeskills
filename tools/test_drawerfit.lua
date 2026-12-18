@@ -447,6 +447,27 @@ for _, code in ipairs(CODES) do
     end
 end
 
+-- Butler's wait strip coming or going changes how wide the drawer needs to
+-- be, so the drawer is fitted again then, not one refresh later.
+do
+    local ns, PostPanel = Game("deDE", "larger")
+    local fitted = 0
+    local panel = setmetatable({
+        view = "sell", waitingLines = { {} }, frame = Frame("frame", UIParent),
+        waitStrip = Frame("frame", UIParent), waitCount = Frame("text", UIParent),
+        showWaitingBox = Frame("frame", UIParent), summary = Frame("text", UIParent),
+        ShowWaiting = function() return true end,
+        FitWidth = function() fitted = fitted + 1 end,
+    }, { __index = PostPanel })
+    panel:UpdateWaitStrip()
+    check("the drawer is fitted again when the wait strip shows", panel.waitShown and fitted == 1, tostring(fitted))
+    panel:UpdateWaitStrip()
+    check("and not again while nothing changed", fitted == 1, tostring(fitted))
+    panel.waitingLines = {}
+    panel:UpdateWaitStrip()
+    check("and again when it goes", not panel.waitShown and fitted == 2, tostring(fitted))
+end
+
 --------------------------------------------------------------------------------
 -- 5. The drawer's files measure at the size in use
 --------------------------------------------------------------------------------

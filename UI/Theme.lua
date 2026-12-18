@@ -428,7 +428,12 @@ function Theme.MeasureNow(size, text)
         measuresNow[size] = label
     end
 
-    pcall(label.SetFont, label, Theme.Font(), Theme.sizes[size] or size, "")
+    -- The font is set again only when the size or font in use changed.
+    local want, font = Theme.sizes[size] or size, Theme.Font()
+    if label.measureSize ~= want or label.measureFont ~= font then
+        pcall(label.SetFont, label, font, want, "")
+        label.measureSize, label.measureFont = want, font
+    end
     label:SetText(text)
     local width = Theme.TextWidth(label)
     return width and math.ceil(width) or nil

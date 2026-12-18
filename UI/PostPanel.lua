@@ -2024,6 +2024,8 @@ function PostPanel:UpdateWaitStrip()
         self.divider:SetPoint("TOPLEFT", shown and strip or self.summary, "BOTTOMLEFT", 0, shown and -4 or -6)
         self.divider:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -14, 0)
     end
+    -- The strip's words may need the drawer wider (PostPanel:NeedWidth).
+    self:FitWidth()
 end
 
 --- List all: list the most valuable stack still on the list. Each click
@@ -3557,8 +3559,19 @@ end
 --- and the total at two of gold, so the drawer keeps its width as they move.
 --- 0 when there is nothing to measure yet.
 function PostPanel:NeedWidth()
-    local need = 0
+    -- Worked out again only when something it measures changed: the Text
+    -- Size, the tab, the wait strip, the header's buttons or the counter.
     local UI = ns.UI
+    local bar = UI and UI.auctionBar
+    local total = ns.SaleTotal
+    local key = table.concat({
+        tostring(Theme.sizes.small), tostring(self.view == "sell"), tostring(self.waitShown and true or false),
+        tostring(bar and (bar.buttonsWidth or -1) or "none"), tostring(self.listAll ~= nil),
+        tostring(total and total.Showing and total:Showing() and (total.counterWidth or 0) or "off"),
+    }, ":")
+    if self.needKey == key then return self.needWidth end
+
+    local need = 0
     if UI and type(UI.AuctionBarNeed) == "function" then
         local ok, bar = pcall(UI.AuctionBarNeed, UI, { L.Format("Ready to Sell: %d", 999) })
         if ok and type(bar) == "number" and bar > 0 then need = math.max(need, bar + 2 * EDGE_PAD) end
@@ -3581,7 +3594,8 @@ function PostPanel:NeedWidth()
         need = math.max(need, (EDGE_PAD + 8) + (self.duration:GetWidth() or 0) + 8 + note + 8
             + list + (EDGE_PAD + 6))
     end
-    return math.ceil(need)
+    self.needKey, self.needWidth = key, math.ceil(need)
+    return self.needWidth
 end
 
 --- The drawer's width: wider on the Snipe tab by its rows' x (2026-12-08),
