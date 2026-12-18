@@ -543,7 +543,10 @@ end
 local function UpdateListingRow(row, listing)
     -- Its saved link names it when the client has not sent the item yet.
     local label = ItemLabel(listing.itemID, nil)
-    if listing.link and not Util.GetItemQualityColor(listing.itemID) then label = listing.link end
+    if listing.link and not Util.GetItemQualityColor(listing.itemID) then
+        local Glass = ns.GlassLook
+        label = (Glass and Glass.LiftText) and Glass.LiftText(listing.link) or listing.link
+    end
     row.name:SetText(label)
     ApplyNameColor(row.name, listing.itemID)
 

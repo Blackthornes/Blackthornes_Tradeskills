@@ -3397,13 +3397,20 @@ function Widgets.CreateScrollList(parent, opts)
             opts.createRow(row)
         end
 
+        -- In glass (UI/GlassLook.lua FILE_VERSION 17) the gold wash is half
+        -- as strong, and the picked row takes no light under the mouse, glow
+        -- included: its own gold fill and edge already mark it.
         local function Light(value)
-            row.highlight:SetAlpha(value)
+            local glass = Theme.Glass and Theme.Glass() == true
+            local lit = (glass and row.selected) and 0 or value
+            row.highlight:SetAlpha(lit)
             if Theme.LightGradient then
-                Theme.LightGradient(row.hoverWash, "HORIZONTAL", "accent", 0.10, 0, value)
-                Theme.LightGradient(row.edgeGlow, "HORIZONTAL", "accentHi", 0.25, 0, value)
+                local wash = glass and (ns.GlassLook and ns.GlassLook.HOVER_WASH or 0.05) or 0.10
+                Theme.LightGradient(row.hoverWash, "HORIZONTAL", "accent", wash, 0, lit)
+                Theme.LightGradient(row.edgeGlow, "HORIZONTAL", "accentHi", 0.25, 0, lit)
             end
         end
+        row.lightUp = Light
 
         row:SetScript("OnEnter", function(self)
             Motion:Blend(self, "hover", 1, 0.1, Light)
@@ -3482,6 +3489,12 @@ function Widgets.CreateScrollList(parent, opts)
             -- Alternating bands make a dense table far easier to track
             -- across, and must follow the data row, not the frame.
             row.selected = opts.isSelected and opts.isSelected(entry) or false
+            -- A row picked or let go under the mouse lights again, so the
+            -- picked one drops the hover light and the one let go gets it.
+            if rawget(row, "litPicked") ~= row.selected then
+                row.litPicked = row.selected
+                row.lightUp(Motion:Value(row, "hover") or 0)
+            end
 
             -- Painted again only when its band changed, or the look did
             -- (the Blizzard window style puts new colours in the table).

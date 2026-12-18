@@ -54,6 +54,17 @@
 -- measured through SharedWidth: Tradeskills' Theme.TextWidth takes a
 -- label, not a size and words.
 --
+-- FILE_VERSION 17 (2026-12-18, the owner's pick): easier to read. Solid
+-- glass is a darker smoke, grey words and red numbers are lighter, every
+-- other row is a clearer stripe, and the picked row's gold fill is softer
+-- (its gold edge marks it). The row under the mouse is one near-solid
+-- shade (`glassHover`, `rowHover`), whether a list paints it in place of
+-- the row's stripe or lays it on top, and its gold wash is half as strong
+-- (Glass.HOVER_WASH). Item names in poor grey, rare blue and epic purple
+-- take a lighter shade in our own windows (Glass.QualityColor,
+-- Glass.LiftText); game tooltips keep the game's colors. Every word passes
+-- 4.5 to 1 against what is behind it (tools/test_glassread.lua).
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -98,7 +109,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 16
+Glass.FILE_VERSION = 17
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -122,7 +133,7 @@ local function Gold(a) return { 230 / 255, 188 / 255, 92 / 255, a } end
 -- them solid; white at 6% would then turn solid white. So the color is
 -- mixed toward the body's middle and the alpha raised to match: over the
 -- body it looks the same, and painted solid it is a dark grey, not white.
-local MID = { 22 / 255, 23 / 255, 26 / 255 }
+local MID = { 15 / 255, 16 / 255, 18 / 255 }
 local function Tint(base, a)
     local f = math.min(1, a * 3)
     local mix = {}
@@ -133,9 +144,9 @@ end
 
 -- The glass look's own colors, as Blackthornes UI names them.
 Glass.COLORS = {
-    bodyTop = Rgb(46, 48, 52),
-    bodyMid = Rgb(22, 23, 26),
-    bodyBottom = Rgb(19, 20, 23),
+    bodyTop = Rgb(40, 42, 45),
+    bodyMid = Rgb(15, 16, 18),
+    bodyBottom = Rgb(12, 13, 15),
     -- The gold rim round a window (FILE_VERSION 12), brightest at the top.
     rimTop = Rgb(246, 218, 146, 0.95),
     rimUpper = Rgb(214, 172, 86, 0.70),
@@ -155,8 +166,8 @@ Glass.COLORS = {
     accent = Rgb(230, 188, 92),
     accentHi = Rgb(255, 226, 160),
     ink = Rgb(28, 21, 5),
-    text = Rgb(236, 231, 222),
-    muted = Rgb(156, 150, 139),
+    text = Rgb(244, 240, 232),
+    muted = Rgb(190, 183, 170),
     buttonText = Rgb(232, 236, 239),
     buttonTop = White(0.09),
     buttonBottom = White(0.03),
@@ -212,18 +223,22 @@ local WHITE, BLACK, GOLD = { 1, 1, 1 }, { 0, 0, 0 }, { 230 / 255, 188 / 255, 92 
 -- Laid over the house palette (keys this addon's Theme.colors has). The
 -- fourth number is the color's own alpha.
 Glass.PALETTE = {
-    window = Rgb(22, 23, 26, 0.95),
-    panel = Rgb(24, 25, 28, 0.90),
+    window = Rgb(15, 16, 18, 0.96),
+    panel = Rgb(17, 18, 20, 0.92),
     header = Tint(WHITE, 0.035),
     row = Tint(WHITE, 0),
-    rowAlt = Tint(WHITE, 0.022),
-    rowHover = Tint(WHITE, 0.06),
-    rowActive = Tint(GOLD, 0.16),
+    rowAlt = Tint(WHITE, 0.06),
+    -- Under the mouse: one near-solid shade (FILE_VERSION 17), the same
+    -- grey whether a list paints it in place of the row's stripe or lays
+    -- it over the row. A see-through tint as light as the stripe would
+    -- vanish in the first kind.
+    rowHover = Rgb(43, 44, 46, 0.95),
+    rowActive = Tint(GOLD, 0.11),
     glass = Tint(WHITE, 0),
-    glassAlt = Tint(WHITE, 0.022),
-    glassHover = Tint(WHITE, 0.06),
-    glassActive = Tint(GOLD, 0.18),
-    border = Tint(WHITE, 0.08),
+    glassAlt = Tint(WHITE, 0.06),
+    glassHover = Rgb(43, 44, 46, 0.95),
+    glassActive = Tint(GOLD, 0.12),
+    border = Tint(WHITE, 0.12),
     borderLit = Tint(WHITE, 0.16),
     accent = Rgb(230, 188, 92),
     accentHi = Rgb(255, 226, 160),
@@ -241,14 +256,30 @@ Glass.PALETTE = {
     bronzeLitTop = C.bronzeLitTop,
     bronzeLitBottom = C.bronzeLitBottom,
     heading = Rgb(230, 188, 92),
-    text = Rgb(236, 231, 222),
-    muted = Rgb(156, 150, 139),
-    mutedSeeThrough = Rgb(179, 172, 159),
-    dim = Rgb(120, 115, 106),
+    text = Rgb(244, 240, 232),
+    muted = Rgb(190, 183, 170),
+    mutedSeeThrough = Rgb(206, 199, 186),
+    dim = Rgb(164, 158, 147),
     good = Rgb(85, 224, 143),
     profit = Rgb(85, 224, 143),
-    loss = Rgb(255, 107, 94),
+    loss = Rgb(255, 124, 110),
 }
+
+-- How strong the gold wash from a row's left edge is under the mouse, in
+-- glass (FILE_VERSION 17; the house look keeps 0.10).
+Glass.HOVER_WASH = 0.05
+
+-- Item names in our own windows, glass only (FILE_VERSION 17): poor grey,
+-- rare blue and epic purple are hard to read on dark smoke, so each takes a
+-- lighter shade. The other qualities, the other looks and the game's own
+-- tooltips keep the game's colors.
+Glass.QUALITY = {
+    [0] = Rgb(168, 168, 168),
+    [3] = Rgb(85, 164, 255),
+    [4] = Rgb(196, 136, 255),
+}
+-- The same three as the game writes them in an item link's color code.
+Glass.QUALITY_CODE = { ["9d9d9d"] = "a8a8a8", ["0070dd"] = "55a4ff", ["a335ee"] = "c488ff" }
 
 -- Sizes, in game units: Blackthornes UI's mockup pixels at 4K over its
 -- PIXELS_PER_UNIT (2.456).
@@ -390,6 +421,68 @@ function Glass.Drawn()
         if ok and on then return "blizzard" end
     end
     return "titanforged"
+end
+
+--------------------------------------------------------------------------------
+-- Item quality colors (FILE_VERSION 17)
+--------------------------------------------------------------------------------
+
+local function Number(value)
+    local ok, n = pcall(function() return value + 0 end)
+    if ok and type(n) == "number" then return n end
+    return nil
+end
+
+-- The game's own poor grey, rare blue and epic purple, to know them by
+-- their color alone (the game's table, or its numbers when there is none).
+local GAME_QUALITY = {
+    [0] = { 0.62, 0.62, 0.62 },
+    [3] = { 0.00, 0.44, 0.87 },
+    [4] = { 0.64, 0.21, 0.93 },
+}
+
+--- An item name's color for `quality`: the lighter shade in the glass look
+--- for poor, rare and epic, else r, g, b as given. Safe with any value.
+function Glass.QualityColor(quality, r, g, b)
+    if Glass.On() then
+        local lift = Glass.QUALITY[Number(quality) or -1]
+        if lift then return lift[1], lift[2], lift[3] end
+    end
+    return r, g, b
+end
+
+--- r, g, b as an item name is drawn, for code that has only the game's
+--- color: the lighter shade in the glass look when it is the game's poor,
+--- rare or epic color, else r, g, b as given.
+function Glass.LiftColor(r, g, b)
+    if not Glass.On() then return r, g, b end
+    local nr, ng, nb = Number(r), Number(g), Number(b)
+    if not (nr and ng and nb) then return r, g, b end
+    local game = rawget(_G, "ITEM_QUALITY_COLORS")
+    for quality, own in pairs(GAME_QUALITY) do
+        local color = type(game) == "table" and game[quality]
+        local gr = type(color) == "table" and Number(color.r) or own[1]
+        local gg = type(color) == "table" and Number(color.g) or own[2]
+        local gb = type(color) == "table" and Number(color.b) or own[3]
+        if math.abs(nr - gr) < 0.02 and math.abs(ng - gg) < 0.02 and math.abs(nb - gb) < 0.02 then
+            local lift = Glass.QUALITY[quality]
+            return lift[1], lift[2], lift[3]
+        end
+    end
+    return r, g, b
+end
+
+--- Words with item links or color codes in them, for our own windows:
+--- the game's poor, rare and epic color codes turn to the lighter shades
+--- in the glass look. Anything else comes back as it was.
+function Glass.LiftText(text)
+    if type(text) ~= "string" or not Glass.On() then return text end
+    local ok, lifted = pcall(string.gsub, text, "|c(%x%x)(%x%x%x%x%x%x)", function(alpha, code)
+        local new = Glass.QUALITY_CODE[code:lower()]
+        if new then return "|c" .. alpha .. new end
+    end)
+    if ok and type(lifted) == "string" then return lifted end
+    return text
 end
 
 -- Read as the saved settings arrive, before any window is built, so every
