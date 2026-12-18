@@ -499,6 +499,18 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             end
             check(where .. ": by roll clear of the profit",
                 not Overlap(Words(row.cells.sells), Words(row.cells.profit)))
+            -- A roll craft whose Sells and Profit columns are out of sight
+            -- (turned off, or scrolled aside) keeps the row's height.
+            opts.updateRow(row, plain)
+            row.cells.sells:Hide()
+            row.cells.profit:Hide()
+            opts.updateRow(row, roll)
+            for _, key in ipairs({ "sells", "profit" }) do
+                check(where .. ": a hidden " .. key .. " cell keeps the row's height",
+                    rawget(row.cells[key], "rowNeed") == nil)
+            end
+            row.cells.sells:Show()
+            row.cells.profit:Show()
             opts.updateRow(row, plain)
             local cell = row.cells.profit
             check(where .. ": a plain craft's profit is one line again",

@@ -641,6 +641,8 @@ end
 local function WrapToFit(cell, texts)
     local chosen = Theme.FitText(cell, texts)
     if not (Theme.TextWidth and Theme.SetRowName) then return end
+    -- A column turned off or scrolled aside must not make its row taller.
+    if cell.IsShown and not cell:IsShown() then return end
     local width, room = Theme.TextWidth(cell), cell:GetWidth()
     if type(width) ~= "number" or type(room) ~= "number" or room <= 0 or width <= room then return end
     Theme.SetRowName(cell, chosen)
