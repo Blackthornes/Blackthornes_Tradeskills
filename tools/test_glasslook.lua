@@ -1310,6 +1310,22 @@ do
     check("and its gold stripe", houseStripe.color and houseStripe.color[1] > 0.5)
 end
 
+print("")
+print("a check box in glass: its groove starts after its name")
+do
+    -- The shared measure takes a size and words in the other addons; here
+    -- it takes a label, so the name was measured as nothing and the groove
+    -- sat on it. The name's own label measures it now.
+    Fresh("loaded")
+    local box = ns.GlassLook.CheckboxSwitch(Window(), "Show Finished", nil, true)
+    local words = box.label:GetStringWidth()
+    local at
+    for _, anchor in ipairs(box.box.points or {}) do
+        if anchor[1] == "LEFT" then at = anchor[4] end
+    end
+    check("the groove starts after the check box's name", type(at) == "number" and words > 0 and at >= words)
+end
+
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
 for key in pairs(saved) do _G[key] = saved[key] end
 

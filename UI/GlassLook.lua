@@ -48,6 +48,10 @@
 -- runs the game's own /reload, laid over it while the mouse is on it
 -- (Glass.ReloadOn). Where that can't be, the player is told to type /reload.
 --
+-- FILE_VERSION 16 (2026-12-18): a check box's name is measured by its own
+-- label too (Glass.CheckboxSwitch), at the Text Size picked, so at Larger
+-- text the groove never starts on its words.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -2351,6 +2355,22 @@ function Glass.SwitchLabel(text)
     return form:format(text)
 end
 
+--- How wide a label draws `words`: its own measure, at the Text Size picked
+--- now, or the addon's shared one when that is wider. A shared measure made
+--- before the save was read keeps Normal's size.
+local function WordsWidth(label, words)
+    local own = 0
+    for _, method in ipairs({ "GetUnboundedStringWidth", "GetStringWidth" }) do
+        local measure = label[method]
+        if own == 0 and type(measure) == "function" then
+            local ok, width = pcall(measure, label)
+            if ok and type(width) == "number" and width > 0 then own = width end
+        end
+    end
+    local ok, shared = pcall(Theme.TextWidth, "small", words)
+    return math.max(own, ok and tonumber(shared) or 0)
+end
+
 --- A check box in glass is a switch: its name first with a ":" after it,
 --- then the groove and diamond. It takes the box's calls (SetChecked,
 --- GetChecked, SetDisabled, .checked, .label, onToggle(checked)). A name
@@ -2371,8 +2391,7 @@ function Glass.CheckboxSwitch(parent, text, onToggle, initial, room)
     switch.label = label
     local width = 0
     if words ~= "" then
-        local ok, measured = pcall(Theme.TextWidth, "small", words)
-        width = math.ceil(ok and tonumber(measured) or 0)
+        width = math.ceil(WordsWidth(label, words))
         if type(room) == "number" and room > trackWidth + 40 and width + 8 + trackWidth > room then
             width = room - 8 - trackWidth
             label:SetWidth(width)
