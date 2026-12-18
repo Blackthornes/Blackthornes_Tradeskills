@@ -500,6 +500,17 @@ function Theme.SetRowName(label, text, size)
     pcall(label.SetWordWrap, label, true)
     label:SetText(text)
 
+    -- Whole on one line at the smaller size: it stays one line, and the row
+    -- keeps its height. Made two lines tall, the one line sat in their
+    -- middle, half a line below the row's other words (2026-12-18).
+    if type(label.GetUnboundedStringWidth) == "function" then
+        local okWide, wide = pcall(label.GetUnboundedStringWidth, label)
+        if okWide and type(wide) == "number" and wide > 0 and wide <= room then
+            pcall(label.SetWordWrap, label, false)
+            return
+        end
+    end
+
     -- How tall the wrapped name stands: what the game says, and never less
     -- than a line for each time the name's width goes into the room.
     local lineHeight = small + 2

@@ -12,7 +12,8 @@
 --   1. Words are measured at the Text Size in use, even after the shared
 --      measuring label was made before the save was read.
 --   2. A row's price box sits under its name, never over it, and inside the
---      row, for a name on one line and a name wrapped onto two.
+--      row, for a name on one line and a name wrapped onto two. A name whole
+--      on one line at the smaller size stays one line tall.
 --   3. The drawer grows with the words, so the names keep their room at
 --      Larger text; the List button holds each of its words; List Next
 --      holds its words.
@@ -292,6 +293,25 @@ do
             width and math.abs(width - TextWidth(word, small)) <= 1,
             ("%s, drawn %s"):format(tostring(width), tostring(TextWidth(word, small))))
     end
+end
+
+-- A name too long for its room at the small size but whole at the smaller
+-- one stays on one line, and its row keeps its height: made two lines tall,
+-- the one line sat in their middle, half a line below the row's other words.
+do
+    local ns = Game("deDE", "larger")
+    local Theme = ns.Theme
+    local text = "[Cindercloth Gloves]"
+    local label = Theme.CreateLabel(UIParent, "small", "text")
+    label:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -10)
+    label:SetWidth(math.ceil(TextWidth(text, Theme.sizes.tiny)) + 2)
+    check("the name is too long for its room at the small size",
+        TextWidth(text, Theme.sizes.small) > label.width)
+    Theme.SetRowName(label, text)
+    check("a name whole at the smaller size stays one line", not label.wrap and label.size == Theme.sizes.tiny,
+        ("wrap %s, size %s"):format(tostring(label.wrap), tostring(label.size)))
+    check("and its row keeps its height", rawget(label, "rowNeed") == nil, tostring(rawget(label, "rowNeed")))
+    check("and it shows whole", not CutShort(label))
 end
 
 --------------------------------------------------------------------------------
