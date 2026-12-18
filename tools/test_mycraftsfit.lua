@@ -492,6 +492,9 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
                 if cell.wrap and TextWidth(cell.text, cell.size) > cell.width then
                     check(where .. ": the row grows to hold the " .. key .. " lines",
                         (rawget(cell, "rowNeed") or 0) >= cell:GetStringHeight() - 0.5)
+                elseif TextWidth(cell.text, cell.size) <= cell.width then
+                    check(where .. ": a roll craft's " .. key .. " on one line keeps the row's height",
+                        rawget(cell, "rowNeed") == nil)
                 end
             end
             check(where .. ": by roll clear of the profit",

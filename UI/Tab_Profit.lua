@@ -645,6 +645,13 @@ local function WrapToFit(cell, texts)
     if type(width) ~= "number" or type(room) ~= "number" or room <= 0 or width <= room then return end
     Theme.SetRowName(cell, chosen)
     cell.wrapped = true
+    -- Smaller words that fit on one line leave the row its own height.
+    local small = Theme.TextWidth(cell)
+    if type(small) == "number" and small <= room then
+        pcall(cell.SetWordWrap, cell, false)
+        pcall(cell.SetHeight, cell, 0)
+        cell.rowNeed, cell.rowNeedText = nil, nil
+    end
 end
 
 --- A cell WrapToFit wrapped, back on one line in its own size, for a row
