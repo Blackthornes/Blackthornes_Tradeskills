@@ -135,6 +135,17 @@ do
     check("a green code stays", lifted:find("|cff1eff00green", 1, true) ~= nil, lifted)
     check("words with no code come back as they were", Glass.LiftText("Plain") == "Plain")
     check("a number comes back as it was", Glass.LiftText(12) == 12)
+    local greys = "Linen Cloth |cff857c68x12|r |cff9b927cfrom a chest|r |cff7a715e/|r"
+    local lit = Glass.LiftText(greys)
+    check("our muted grey codes take the glass muted", lit:find("|cffbeb7aax12", 1, true) ~= nil
+        and lit:find("|cffbeb7aafrom", 1, true) ~= nil, lit)
+    check("the dim grey code takes the glass dim", lit:find("|cffa49e93/", 1, true) ~= nil, lit)
+    local function Hex(c)
+        return ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+            math.floor(c[3] * 255 + 0.5))
+    end
+    check("the grey codes are the palette's muted and dim", Glass.GREY_CODE["857c68"] == Hex(P.muted)
+        and Glass.GREY_CODE["9b927c"] == Hex(P.muted) and Glass.GREY_CODE["7a715e"] == Hex(P.dim))
 
     local label = { SetText = function(self, text) self.text = text end, GetText = function(self) return self.text end }
     Glass.LiftLabel(label)
@@ -151,6 +162,7 @@ do
     r = Glass.QualityColor(3, 0, 0.44, 0.87)
     check("with glass off rare keeps the game's blue", r == 0)
     check("with glass off a link is not changed", Glass.LiftText(link) == link)
+    check("with glass off grey codes are not changed", Glass.LiftText(greys) == greys)
     r = ns.ItemLook.Color(4)
     check("with glass off ItemLook keeps the game's purple", r == 0.64)
     label:SetText("|cff9d9d9dJunk|r")

@@ -62,7 +62,8 @@
 -- the row's stripe or lays it on top, and its gold wash is half as strong
 -- (Glass.HOVER_WASH). Item names in poor grey, rare blue and epic purple
 -- take a lighter shade in our own windows (Glass.QualityColor,
--- Glass.LiftText); game tooltips keep the game's colors. Every word passes
+-- Glass.LiftText), and so do grey words written with a color code;
+-- game tooltips keep the game's colors. Every word passes
 -- 4.5 to 1 against what is behind it (tools/test_glassread.lua).
 --
 -- Picked, the look:
@@ -280,6 +281,9 @@ Glass.QUALITY = {
 }
 -- The same three as the game writes them in an item link's color code.
 Glass.QUALITY_CODE = { ["9d9d9d"] = "a8a8a8", ["0070dd"] = "55a4ff", ["a335ee"] = "c488ff" }
+-- Grey words written into a line with a color code (the addons' muted
+-- greys and the dim grey) take the glass look's lighter muted and dim.
+Glass.GREY_CODE = { ["9b927c"] = "beb7aa", ["857c68"] = "beb7aa", ["7a715e"] = "a49e93" }
 
 -- Sizes, in game units: Blackthornes UI's mockup pixels at 4K over its
 -- PIXELS_PER_UNIT (2.456).
@@ -473,10 +477,11 @@ function Glass.LiftColor(r, g, b)
 end
 
 --- Words with item links or color codes in them, for our own windows:
---- the game's poor, rare and epic color codes turn to the lighter shades
---- in the glass look. Anything else comes back as it was.
+--- the game's poor, rare and epic color codes and our grey codes turn to
+--- the lighter shades in the glass look. Anything else comes back as it was.
 local function LiftCode(alpha, code)
-    local new = Glass.QUALITY_CODE[code:lower()]
+    code = code:lower()
+    local new = Glass.QUALITY_CODE[code] or Glass.GREY_CODE[code]
     if new then return "|c" .. alpha .. new end
 end
 
