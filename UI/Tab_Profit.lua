@@ -1484,8 +1484,8 @@ local function BuildDetail(parent)
 
     -- Held inside the pane and wrapped: German and Russian run wider than it.
     local empty = Theme.CreateLabel(detail, "small", "dim", "CENTER")
-    empty:SetPoint("LEFT", detail, "LEFT", 12, 0)
-    empty:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
+    empty:SetPoint("CENTER")
+    empty:SetWidth(DETAIL_WIDTH - 24)
     empty:SetWordWrap(true)
     empty:SetText(L["Pick a craft to see the breakdown."])
     detail.empty = empty
