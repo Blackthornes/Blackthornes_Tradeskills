@@ -27,6 +27,13 @@ The client also carries recipes from other Classic seasons below it, which
 are not part of Forever. A recipe the book already has is left alone, and
 so is one whose name says it is a test or unused.
 
+A recipe that makes or takes an item with no ItemSparse row is left out
+too: the game has no such item, so the recipe is a leftover from another
+season that no player can learn or make. A player's report, 2026-12-18:
+Glowing Chitin Armor Kit (its kit and Chitin material have no row) was
+offered as an upgrade. Items a server update adds have their row laid in
+the tables before this runs, so a new item is not lost.
+
 A Classic recipe in the book whose spell the Forever client no longer has
 (no SpellName row) is gone on Forever: the file takes it, and the recipe
 items that teach it, back out of the book. Forever moved the healing
@@ -87,6 +94,8 @@ SKIP_NAME = re.compile(r"\[DNT\]|\bUNUSED\b|\(OLD\)|^Test\b|\bTEST\b|^zz", re.I)
 FEWEST_ROWS = 1000
 # And tens of thousands of spell names.
 FEWEST_NAMES = 20000
+# And of items.
+FEWEST_ITEMS = 10000
 
 
 # Stations every town has, though Forever lets a camp build them too: never
@@ -220,6 +229,16 @@ def collect(folder, book, book_items, book_rows=None):
     sparse = {}
     for r in rows(folder, "ItemSparse"):
         sparse[number(r["ID"])] = (number(r.get("RequiredSkillRank")), number(r.get("BuyPrice")))
+    if len(sparse) < FEWEST_ITEMS:
+        raise SystemExit(f"ItemSparse has only {len(sparse)} rows; is the export whole?")
+
+    # A recipe that makes or takes an item the game has no row for is a
+    # leftover from another season: no player can learn or make it.
+    for spell in list(abilities):
+        made = [number(e["EffectItemType"]) for e in effects.get(spell, [])
+                if e["Effect"] == CREATE_ITEM and number(e["EffectItemType"]) > 0]
+        if any(item not in sparse for item in made + reagents.get(spell, [])[0::2]):
+            del abilities[spell]
     teaches = collections.defaultdict(set)
     for r in rows(folder, "ItemXItemEffect"):
         item = number(r["ItemID"])
