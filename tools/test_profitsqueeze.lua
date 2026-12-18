@@ -226,7 +226,10 @@ local cardTitle = Label("Best Right Now")
 check("a card title is held at its top right", cardTitle.points.TOPRIGHT ~= nil, true)
 check("and not by its middle", cardTitle.points.RIGHT, nil)
 local cardNote = Label("Crafts That Pay").parent.note
-check("outside glass a card note keeps the card's right edge", cardNote.points.RIGHT ~= nil, true)
+-- In every look a card note follows its value, or goes under it when the
+-- two don't fit side by side (tools/test_mycraftsfit.lua): held to the
+-- card's right edge, it was cut short.
+check("outside glass a card note is held only beside its value", cardNote.points.RIGHT, nil)
 
 -- The glass look: the same tab, with the headings in Title Case, the count
 -- beside Queue All and the cards with no box. Every other look as before.
