@@ -18,7 +18,7 @@
 
 local GLOBALS = { "ITEM_QUALITY_COLORS" }
 local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = rawget(_G, key) end
+for _, key in ipairs(GLOBALS) do saved[key] = rawget(_G, key) or false end
 
 local passed, failed = 0, 0
 local function check(label, ok, detail)
@@ -126,18 +126,26 @@ do
     check("the game's purple alone is known and lifted", math.abs(r - 196 / 255) < 1e-6)
     r = ns.ItemLook.Color(0)
     check("ItemLook's poor grey is lifted", math.abs(r - 168 / 255) < 1e-6, r)
-    local link = "|cff0070dd|Hitem:1:0|h[Blue Thing]|h|r and |cffa335ee|Hitem:2|h[Purple]|h|r |cff1eff00green|r"
+    -- Links in Forever's shape: an empty old suffix field, the suffix a bonus ID.
+    local link = "|cff0070dd|Hitem:15012::::::::18:1485:::1:12722|h[Blue Thing]|h|r and "
+        .. "|cffa335ee|Hitem:19019::::::::60:::::|h[Purple]|h|r |cff1eff00green|r"
     local lifted = Glass.LiftText(link)
-    check("a link's rare code is lifted", lifted:find("|cff55a4ff|Hitem:1", 1, true) ~= nil, lifted)
-    check("a link's epic code is lifted", lifted:find("|cffc488ff|Hitem:2", 1, true) ~= nil, lifted)
+    check("a link's rare code is lifted", lifted:find("|cff55a4ff|Hitem:15012", 1, true) ~= nil, lifted)
+    check("a link's epic code is lifted", lifted:find("|cffc488ff|Hitem:19019", 1, true) ~= nil, lifted)
     check("a green code stays", lifted:find("|cff1eff00green", 1, true) ~= nil, lifted)
     check("words with no code come back as they were", Glass.LiftText("Plain") == "Plain")
     check("a number comes back as it was", Glass.LiftText(12) == 12)
 
-    local label = { SetText = function(self, text) self.text = text end }
+    local label = { SetText = function(self, text) self.text = text end, GetText = function(self) return self.text end }
     Glass.LiftLabel(label)
     label:SetText("|cff9d9d9dJunk|r")
     check("a label made in glass lifts a code set on it", label.text == "|cffa8a8a8Junk|r", label.text)
+    check("and GetText answers with the words as given", label:GetText() == "|cff9d9d9dJunk|r", label:GetText())
+    label:SetText("Plain")
+    check("plain words read back as they were", label:GetText() == "Plain")
+    label:SetText("|cff9d9d9dJunk|r")
+    label.text = "Changed another way"
+    check("words changed another way read back as the label has them", label:GetText() == "Changed another way")
 
     glassOn = false
     r = Glass.QualityColor(3, 0, 0.44, 0.87)

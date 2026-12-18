@@ -490,13 +490,27 @@ end
 --- A label of ours whose words lift item colors as they are set
 --- (Glass.LiftText). Every label made through Theme.CreateLabel in glass
 --- is one; game tooltips and chat are not ours and keep the game's colors.
+--- GetText answers with the words as they were given, so code that reads
+--- a label's words and sets them again never sees a changed color code.
 function Glass.LiftLabel(label)
     if type(label) ~= "table" or rawget(label, "glassLift") then return label end
-    local set = label.SetText
+    local set, get = label.SetText, label.GetText
     if type(set) ~= "function" then return label end
     label.glassLift = true
     label.SetText = function(self, text, ...)
-        return set(self, Glass.LiftText(text), ...)
+        local shown = Glass.LiftText(text)
+        rawset(self, "glassGiven", shown ~= text and text or nil)
+        return set(self, shown, ...)
+    end
+    if type(get) == "function" then
+        label.GetText = function(self, ...)
+            local now = get(self, ...)
+            local given = rawget(self, "glassGiven")
+            if given == nil then return now end
+            local ok, same = pcall(function() return now == Glass.LiftText(given) end)
+            if ok and same then return given end
+            return now
+        end
     end
     return label
 end
