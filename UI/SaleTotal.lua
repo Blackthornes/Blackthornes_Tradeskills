@@ -183,6 +183,14 @@ function SaleTotal:Build(bar)
     number:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
     self.number = number
 
+    -- The same font, never seen: measures how wide the number can grow, so
+    -- the drawer is made wide enough once and holds still as it rolls.
+    local measure = holder:CreateFontString(nil, "OVERLAY")
+    measure:SetFont(Theme.FONT, (Theme.sizes.title or 16) + 2, "OUTLINE")
+    measure:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
+    measure:SetAlpha(0)
+    self.measure = measure
+
     counter:SetScript("OnEnter", function(owner) SaleTotal:ShowTooltip(owner) end)
     counter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     counter:SetScript("OnHide", function() SaleTotal:Settle() end)
@@ -201,6 +209,27 @@ end
 function SaleTotal:Width()
     if not self:Showing() then return 0 end
     return (self.counterWidth or 0) + SaleTotal.GAP
+end
+
+--- How much of the header the counter can take as its number grows, with
+--- its gap: the label, or a number under 100g with every coin, or a
+--- four-figure gold one. The drawer is made this wide (UI:AuctionBarNeed).
+function SaleTotal:NeedWidth()
+    if not self:Showing() then return 0 end
+    local Theme = ns.Theme
+    local widest = self.counterWidth or 0
+    local function Take(text)
+        local width = Theme.TextWidth and Theme.TextWidth(text)
+        if type(width) == "number" and math.ceil(width) + 2 > widest then widest = math.ceil(width) + 2 end
+    end
+    if self.label then Take(self.label) end
+    if self.measure then
+        for _, copper in ipairs({ 999999, 99990000 }) do
+            self.measure:SetText(SaleTotal.MoneyText(copper))
+            Take(self.measure)
+        end
+    end
+    return widest + SaleTotal.GAP
 end
 
 --- As wide as its widest line, measured. The header's words give way when

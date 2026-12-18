@@ -331,7 +331,7 @@ function FavorsView:Build(body, frame, topAnchor, opts)
     local width = 110
     if Theme.MeasureText then
         for _, word in ipairs({ L["Buy Next"], L.Format("Pay %s", "888g 88s") }) do
-            local ok, measured = pcall(Theme.MeasureText, "small", word)
+            local ok, measured = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
         end
     end
