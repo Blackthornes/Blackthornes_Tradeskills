@@ -6810,3 +6810,26 @@ five addons, from the approved glass mockups:
   only its dots stay (the grip's `Theme.TopSheen` line read as a dash).
   Words at a window's foot keep `Glass.GripRoom()` clear of the right
   edge (Pets' version text).
+
+## Easier to read glass (2026-12-18)
+
+`UI/GlassLook.lua` FILE_VERSION 17, the same file in all five, with
+Blackthornes UI's `UI/Theme.lua` to match. Every word in glass reads at
+4.5 to 1 or more against what is behind it; `tools/test_glassread.lua`
+holds that (its first part is the same in all five).
+
+- Darker smoke (`bodyMid` 15,16,18), lighter greys (`muted` 190,183,170,
+  `dim` 164,158,147, `mutedSeeThrough` 206,199,186), lighter red (`loss`
+  255,124,110), a clearer stripe (`glassAlt` 0.06) and a softer picked
+  fill (`glassActive` 0.12).
+- The row under the mouse is one near-solid shade (`glassHover` and
+  `rowHover` 43,44,46 at 0.95). Its gold wash is `Glass.HOVER_WASH` (0.05)
+  in glass, 0.10 in the other looks. A picked row gets no hover light.
+  A tint drawn under a row's hover is covered while the mouse is on it.
+- Poor, rare and epic item names take a lighter shade (`Glass.QUALITY`)
+  only on labels made by `Theme.CreateLabel` in glass: `Glass.LiftLabel`
+  wraps SetText (color codes, Forever's named link colors `|cnIQ3:`, and
+  the grey codes in `Glass.GREY_CODE`) and SetTextColor (the game's poor,
+  rare and epic colors). GetText and GetTextColor answer what was given.
+  A label made with CreateFontString directly does not lift. Icon rings,
+  game tooltips and chat keep the game's colors.
