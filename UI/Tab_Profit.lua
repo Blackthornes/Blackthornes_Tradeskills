@@ -27,6 +27,10 @@ local DETAIL_WIDTH = 300
 -- The narrowest the filter row's search box and Profit: choice get when a
 -- longer language needs the room (FitToolbar).
 local SEARCH_MIN, METHOD_MIN = 90, 140
+-- The filter row's profession and Profit: boxes at their full width, and
+-- how tall each of its lines stands with the gap between two.
+local PROFESSION_WIDTH, METHOD_WIDTH = 150, 170
+local TOOLBAR_LINE, TOOLBAR_GAP = 24, 6
 -- The guildmates line: its label, then one row of names.
 local CRAFTERS_HEIGHT = 32
 
@@ -630,12 +634,38 @@ local function SetFitted(cell, text, short)
     end
 end
 
+--- A cell's words whole, never "..." (a player's screenshot, 2026-12-18:
+--- a roll craft's "+24s to ..."): the first of `texts` that fits on one
+--- line, else the last wrapped a size smaller, and the row grows to hold it
+--- (Theme.SetRowName). The row's next fill puts the cell back (OneLine).
+local function WrapToFit(cell, texts)
+    local chosen = Theme.FitText(cell, texts)
+    if not (Theme.TextWidth and Theme.SetRowName) then return end
+    local width, room = Theme.TextWidth(cell), cell:GetWidth()
+    if type(width) ~= "number" or type(room) ~= "number" or room <= 0 or width <= room then return end
+    Theme.SetRowName(cell, chosen)
+    cell.wrapped = true
+end
+
+--- A cell WrapToFit wrapped, back on one line in its own size, for a row
+--- used again.
+local function OneLine(cell)
+    if not rawget(cell, "wrapped") then return end
+    cell.wrapped = nil
+    pcall(cell.SetFont, cell, Theme.Font(), Theme.sizes.small, "")
+    pcall(cell.SetWordWrap, cell, false)
+    pcall(cell.SetHeight, cell, 0)
+    cell.rowNeed, cell.rowNeedText = nil, nil
+end
+
 local function UpdateRow(row, analysis)
     -- Rows are recycled, so one built under a different column set has to
     -- be re-anchored before it is filled.
     if row.layoutVersion ~= layoutVersion or row.columnsVersion ~= ns.Columns.version then
         ApplyRowLayout(row)
     end
+    OneLine(row.cells.sells)
+    OneLine(row.cells.profit)
 
     -- Gear another of your characters would wear, from Blackthornes
     -- Equipment (Logic/Upgrades.lua).
@@ -727,9 +757,9 @@ local function UpdateRow(row, analysis)
     local low, high
     if ns.Profit.RollRange then low, high = ns.Profit:RollRange(analysis) end
     if low and ns.ProfitCard then
-        cells.sells:SetText(L["by roll"])
+        WrapToFit(cells.sells, { L["by roll"] })
         cells.sells:SetTextColor(Theme.Unpack("muted"))
-        Theme.FitText(cells.profit, { ns.ProfitCard.RangeText(low, high, 2), ns.ProfitCard.RangeText(low, high, 1) })
+        WrapToFit(cells.profit, { ns.ProfitCard.RangeText(low, high, 2), ns.ProfitCard.RangeText(low, high, 1) })
         cells.profit:SetTextColor(Theme.Unpack("text"))
     end
 
@@ -1319,7 +1349,8 @@ local function BuildDetail(parent)
                 value > 0 and value or nil)
         end,
     })
-    detail.limitBox:SetPoint("BOTTOMLEFT", 92, 42)
+    -- Beside its words, however long they run in a language.
+    detail.limitBox:SetPoint("LEFT", limitLabel, "RIGHT", 6, 0)
 
     -- What the box shows when this item has no number of its own: its
     -- profession's or the usual one, greyed, with where it comes from
@@ -2491,6 +2522,65 @@ local function ToolbarWidth(switches, professionWidth, methodWidth, searchWidth)
     return width
 end
 
+--- Where the filter row's parts go in `room` (a player's screenshot,
+--- 2026-12-18: at Larger text the row ran past the window and the search
+--- box's words ran into the first switch). One line while it fits, the
+--- search box giving up room first, then the Profit: box. Too long even
+--- then, the switches move to lines of their own under it, over the list
+--- and clear of the craft pane, as evenly filled as they go; the search
+--- box then takes the rest of the first line. The search box is never
+--- narrower than its words (`searchLeast`).
+---
+--- Returns { method, search, lines, height, spots }: the two boxes'
+--- widths, how many lines and how tall, and each switch's { x, line }.
+local function PlanToolbar(room, widths, searchLeast)
+    local full = math.max(Widgets.SEARCH_WIDTH or 170, searchLeast or 0)
+    local least = math.max(SEARCH_MIN, searchLeast or 0)
+    local lead = PROFESSION_WIDTH + 8 + METHOD_WIDTH + 8
+    local switches = 0
+    for _, width in ipairs(widths) do switches = switches + 12 + width end
+
+    local plan = { method = METHOD_WIDTH, search = full, lines = 1, spots = {} }
+    local over = lead + full + switches - room
+    if over > 0 then
+        local give = math.min(over, full - least)
+        plan.search, over = full - give, over - give
+        give = math.max(0, math.min(over, METHOD_WIDTH - METHOD_MIN))
+        plan.method, over = METHOD_WIDTH - give, over - give
+    end
+
+    if over <= 0 then
+        local x = lead - (METHOD_WIDTH - plan.method) + plan.search
+        for index, width in ipairs(widths) do
+            plan.spots[index] = { x = x + 12, line = 1 }
+            x = x + 12 + width
+        end
+    else
+        plan.method = METHOD_WIDTH
+        plan.search = math.max(least, room - lead)
+        -- The switches' own lines stop where the craft pane starts.
+        local lineRoom = room - DETAIL_WIDTH - 8
+        local function Pack(most)
+            local spots, x, line, onLine = {}, 0, 2, 0
+            for index, width in ipairs(widths) do
+                if onLine > 0 and (x + width > lineRoom or onLine >= most) then
+                    line, x, onLine = line + 1, 0, 0
+                end
+                spots[index] = { x = x, line = line }
+                x, onLine = x + width + 12, onLine + 1
+            end
+            return spots, line
+        end
+        -- As many lines as it takes, then as even as that many allow.
+        local spots, lines = Pack(#widths)
+        local even, evenLines = Pack(math.ceil(#widths / (lines - 1)))
+        if evenLines == lines then spots = even end
+        plan.spots, plan.lines = spots, lines
+    end
+    plan.height = plan.lines * TOOLBAR_LINE + (plan.lines - 1) * TOOLBAR_GAP
+    return plan
+end
+
 --- Is "Hide Camp Crafts:" on? (Logic/Profit.lua; the tests may load
 --- this file without it.)
 local function HidesCamp()
@@ -2630,8 +2720,8 @@ local function StopRanking()
 end
 
 local Draw
--- Set in the glass look when the cards are made (see PlaceCards).
-local FitGlassCard
+-- Set when the cards are made (see PlaceCards).
+local FitCards
 
 --- Rank across frames, then draw. False when it must be done at once.
 local function RankInSlices()
@@ -2802,8 +2892,8 @@ local function UpdateCards(data)
     local stale = not last or time() - last > (ns.Config:Get("staleAfterSeconds") or 172800)
     third.value:SetTextColor(Theme.Unpack(stale and "warn" or "text"))
     third.note:SetText("")
-    if FitGlassCard then
-        for _, panel in ipairs(panels) do FitGlassCard(panel) end
+    if FitCards then
+        FitCards()
     end
 end
 
@@ -3034,7 +3124,7 @@ local function BuildCrafts(container)
     local toolbar = CreateFrame("Frame", nil, container)
     toolbar:SetPoint("TOPLEFT", 8, -8)
     toolbar:SetPoint("TOPRIGHT", -8, -8)
-    toolbar:SetHeight(24)
+    toolbar:SetHeight(TOOLBAR_LINE)
 
     -- Every tab's option bar runs dropdowns, then search, then tick boxes
     -- (a player's request, 2026-10-06). The headings do the sorting.
@@ -3057,7 +3147,8 @@ local function BuildCrafts(container)
             end
             Refresh()
         end, { width = 150 })
-    profession:SetPoint("LEFT", 0, 0)
+    -- On the first line's middle, so the row can grow lines under it.
+    profession:SetPoint("LEFT", toolbar, "TOPLEFT", 0, -TOOLBAR_LINE / 2)
     widgets.professionDropdown = profession
 
     -- What the profit is for (2026-10-06): whichever way pays
@@ -3134,17 +3225,30 @@ local function BuildCrafts(container)
     hideCamp:HookScript("OnLeave", function() GameTooltip:Hide() end)
     widgets.hideCamp = hideCamp
 
-    -- The row gives up room in a longer language: the search box first,
-    -- then the Profit: choice, so the last switch stays inside the tab.
+    -- The row gives up room in a longer language or at a larger Text Size:
+    -- the search box first, then the Profit: choice. Still too long, its
+    -- switches go to lines under it (PlanToolbar), and the cards and list
+    -- move down with it.
     local rowParts = { craftable, unpriceable, accountWide, showMaxed, hideCamp }
     local function FitToolbar()
-        local full = Widgets.SEARCH_WIDTH
         local okWidth, room = pcall(toolbar.GetWidth, toolbar)
-        if type(full) ~= "number" or not okWidth or type(room) ~= "number" or room <= 0 then return end
-        local over = ToolbarWidth(rowParts, 150, 170, full) - room
-        search:SetWidth(full - math.max(0, math.min(over, full - SEARCH_MIN)))
-        over = over - (full - SEARCH_MIN)
-        method:SetWidth(170 - math.max(0, math.min(over, 170 - METHOD_MIN)))
+        if not okWidth or type(room) ~= "number" or room <= 0 then return end
+        local widths = {}
+        for index, part in ipairs(rowParts) do
+            local ok, each = pcall(part.GetWidth, part)
+            widths[index] = ok and tonumber(each) or 0
+        end
+        local least = search.LeastWidth and search:LeastWidth()
+        local plan = PlanToolbar(room, widths, least)
+        search:SetWidth(plan.search)
+        method:SetWidth(plan.method)
+        for index, part in ipairs(rowParts) do
+            local spot = plan.spots[index]
+            part:ClearAllPoints()
+            part:SetPoint("LEFT", toolbar, "TOPLEFT", spot.x,
+                -((spot.line - 1) * (TOOLBAR_LINE + TOOLBAR_GAP) + TOOLBAR_LINE / 2))
+        end
+        toolbar:SetHeight(plan.height)
     end
     toolbar:SetScript("OnSizeChanged", FitToolbar)
     FitToolbar()
@@ -3186,7 +3290,6 @@ local function BuildCrafts(container)
         panel.value:SetJustifyH("LEFT")
         panel.note = Theme.CreateLabel(panel, "small", "muted")
         panel.note:SetPoint("LEFT", panel.value, "RIGHT", 6, 0)
-        if not glass then panel.note:SetPoint("RIGHT", panel, "RIGHT", -8, 0) end
         panel.note:SetJustifyH("LEFT")
         widgets.cardPanels[index] = panel
         -- In the glass look the cards lose their boxes: their titles go
@@ -3197,19 +3300,56 @@ local function BuildCrafts(container)
             if index < 3 then Theme.CutLine(panel, "RIGHT", 4, CARD_GAP / 2) end
         end
     end
-    -- In the glass look a note follows its value, as in "Flask of Supreme
-    -- Power  +7g 50s each": the note keeps its own width, and the value
-    -- takes the rest of the card and no more than it needs.
-    function FitGlassCard(panel)
+    -- A card's words show whole, never "..." (a player's screenshot,
+    -- 2026-12-18: "Mechanical D..."). The note follows its value, as in
+    -- "Flask of Supreme Power  +7g 50s each" or "14 of 14", when both fit
+    -- the card; else it goes on a line under the value, and a value too
+    -- long for the card wraps. Measured whole: a label's own width can stop
+    -- at what it drew last time. Returns how much taller than one line the
+    -- words stand.
+    local function FitCard(panel)
         local room = panel.cardRoom
-        if type(room) ~= "number" or room <= 0 then return end
+        if type(room) ~= "number" or room <= 0 then return 0 end
+        local value, note = panel.value, panel.note
         local function Wide(label)
-            local ok, w = pcall(label.GetStringWidth, label)
-            return (ok and type(w) == "number") and math.ceil(w) or 0
+            local width = Theme.TextWidth and Theme.TextWidth(label)
+            return type(width) == "number" and math.ceil(width) + 2 or 2
         end
-        local noteWidth = math.min(Wide(panel.note) + 2, math.max(20, room - 40))
-        panel.note:SetWidth(math.max(1, noteWidth))
-        panel.value:SetWidth(math.max(12, math.min(Wide(panel.value) + 2, room - noteWidth)))
+        local function Tall(label, width, size)
+            local line = (Theme.sizes[size] or 12) + 2
+            local lines = width > room and math.ceil(width / room) or 1
+            local ok, height = pcall(label.GetStringHeight, label)
+            return math.max(lines * line, (ok and type(height) == "number") and height or 0), line
+        end
+        local valueWidth = Wide(value)
+        local hasNote = (note:GetText() or "") ~= ""
+        local noteWidth = hasNote and Wide(note) or 0
+        note:ClearAllPoints()
+        if not hasNote or valueWidth + 6 + noteWidth <= room then
+            value:SetWordWrap(false)
+            value:SetWidth(math.max(12, valueWidth))
+            note:SetWordWrap(false)
+            note:SetPoint("LEFT", value, "RIGHT", 6, 0)
+            note:SetWidth(math.max(1, noteWidth))
+            return 0
+        end
+        value:SetWordWrap(true)
+        value:SetWidth(math.min(valueWidth, room))
+        note:SetWordWrap(true)
+        note:SetPoint("TOPLEFT", value, "BOTTOMLEFT", 0, -2)
+        note:SetWidth(math.min(noteWidth, room))
+        local valueTall, valueLine = Tall(value, valueWidth, "normal")
+        return valueTall - valueLine + 2 + Tall(note, noteWidth, "small")
+    end
+    -- All three cards stand as tall as the tallest one's words.
+    function FitCards()
+        local extra = 0
+        for _, panel in ipairs(widgets.cardPanels) do
+            extra = math.max(extra, FitCard(panel))
+        end
+        local height = CARDS_HEIGHT + math.ceil(extra)
+        for _, panel in ipairs(widgets.cardPanels) do panel:SetHeight(height) end
+        cards:SetHeight(height)
     end
     local function PlaceCards()
         local width = cards:GetWidth()
@@ -3219,15 +3359,9 @@ local function BuildCrafts(container)
             panel:ClearAllPoints()
             panel:SetPoint("TOPLEFT", cards, "TOPLEFT", (index - 1) * (each + CARD_GAP), 0)
             panel:SetWidth(each)
-            -- "14 of 14" reads as one in the glass look: the count keeps
-            -- its own width and the note follows it.
-            if glass then
-                panel.cardRoom = each - 16 - 6
-                FitGlassCard(panel)
-            else
-                panel.value:SetWidth(math.max(40, each - 16 - 60))
-            end
+            panel.cardRoom = each - 16 - (glass and 6 or 0)
         end
+        FitCards()
     end
     cards:SetScript("OnSizeChanged", PlaceCards)
     PlaceCards()
@@ -3406,7 +3540,9 @@ local function BuildCrafts(container)
 
     -- Detail panel
     local detail = BuildDetail(container)
-    detail:SetPoint("TOPRIGHT", container, "TOPRIGHT", -8, -40)
+    -- Under the filter row's first line: lines under it stop short of the
+    -- pane (PlanToolbar).
+    detail:SetPoint("TOPRIGHT", container, "TOPRIGHT", -8, -16 - TOOLBAR_LINE)
     detail:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
     widgets.detail = detail
 
@@ -3512,6 +3648,7 @@ ns.ProfitTab = {
     TrendFor = TrendFor,
     UpdateCards = function(data) return UpdateCards(data) end,
     ToolbarWidth = ToolbarWidth,
+    PlanToolbar = PlanToolbar,
     --- The Per Day switch in the window's top bar (UI/Main.lua) was
     --- clicked: kept as before, and My Crafts redraws its columns.
     SetPerDay = function(checked)

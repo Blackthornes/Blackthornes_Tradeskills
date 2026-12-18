@@ -385,7 +385,11 @@ function Theme.WordsOverWorld(frame, on)
     end
 end
 
--- One unanchored label per size, for measuring text no label holds yet.
+-- One unanchored label per font and point size, for measuring text no
+-- label holds yet. Kept by the points drawn now, not the size's name: one
+-- made before the saved Text Size was read kept Normal's points, so at
+-- Larger text every switch measured short and its knob sat on its words
+-- (a player's screenshot, 2026-12-18).
 local measures = {}
 
 --- How wide `text` is at a label size, as the game draws it, or nil when it
@@ -394,13 +398,15 @@ local measures = {}
 function Theme.MeasureText(size, text)
     if type(text) ~= "string" or text == "" then return nil end
 
-    local label = measures[size]
+    local points = Theme.sizes[size] or size
+    local key = tostring(Theme.Font()) .. "|" .. tostring(points)
+    local label = measures[key]
     if not label then
         if not UIParent then return nil end
-        label = Theme.CreateLabel(UIParent, size, "muted")
+        label = Theme.CreateLabel(UIParent, points, "muted")
         label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, -200)
         label:SetAlpha(0)
-        measures[size] = label
+        measures[key] = label
     end
 
     label:SetText(text)

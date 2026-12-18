@@ -1258,6 +1258,13 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     hint:SetText(placeholder or L["Search"])
     container.hint = hint
 
+    --- The narrowest the box goes with its words still inside it.
+    function container:LeastWidth()
+        local width = Theme.TextWidth and Theme.TextWidth(hint)
+        if type(width) ~= "number" then return nil end
+        return inset + math.ceil(width) + 8
+    end
+
     -- A target bigger than the letter on it, filling the gap the edit box
     -- leaves at the right, and lit gold under the mouse so it reads as a
     -- button.
