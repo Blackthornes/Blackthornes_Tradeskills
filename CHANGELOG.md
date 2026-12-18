@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Try Glass on the new look card, and the Reload buttons in Settings, reload your game again.
+- **Fix.** My Crafts on the Profit tab fits at every text size and in every language. Nothing overlaps, runs past the edge or ends in "...".
+- **Fix.** Recipes that aren't in the game, such as Glowing Chitin Armor Kit, are gone from the recipe lists.
+- **Fix.** The buttons on the new look card grow to fit longer words.
+- **Fix.** At Larger text, the auction house drawer's words fit. Nothing is cut short or sits on top of other words.
+
 ## 1.79.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
