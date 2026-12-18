@@ -498,9 +498,13 @@ local function NewView(opts)
         detail.title:SetPoint("TOPRIGHT", -12, -12)
         detail.title:SetWordWrap(true)
 
+        -- Lines that wrap get the pane's width as well as both ends, so they
+        -- wrap in the fake game's pictures as in the game: Russian and
+        -- German run wider than the pane.
         detail.subtitle = Theme.CreateLabel(detail, "title", "text")
         detail.subtitle:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -4)
         detail.subtitle:SetPoint("TOPRIGHT", detail.title, "BOTTOMRIGHT", 0, -4)
+        detail.subtitle:SetWidth(DETAIL_WIDTH - 24)
         detail.subtitle:SetWordWrap(true)
 
         detail.worthHeading = Theme.CreateHeading(detail, L["One Craft"])
@@ -537,6 +541,7 @@ local function NewView(opts)
         detail.note = Theme.CreateLabel(detail, "tiny", "dim")
         detail.note:SetPoint("BOTTOMLEFT", 12, 12)
         detail.note:SetPoint("BOTTOMRIGHT", -12, 12)
+        detail.note:SetWidth(DETAIL_WIDTH - 24)
         detail.note:SetWordWrap(true)
 
         -- The price graph in place of the materials (asked 2026-11-08), as
