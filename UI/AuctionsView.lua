@@ -25,7 +25,7 @@ local ICON_SIZE = 24
 -- The Cancel button, wide enough for its word in either language.
 local CANCEL_WIDTH = 58
 do
-    local measure = Theme and Theme.MeasureText
+    local measure = Theme and (Theme.MeasureNow or Theme.MeasureText)
     if type(measure) == "function" then
         for _, word in ipairs({ L["Cancel"], L["Cancelling"] }) do
             local ok, width = pcall(measure, "small", word)
@@ -397,7 +397,7 @@ function AuctionsView:Build(body, frame, topAnchor, opts)
 
     local nextWidth = 120
     if Theme.MeasureText then
-        local ok, width = pcall(Theme.MeasureText, "small", L.Format("Cancel next (%d)", 88))
+        local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", L.Format("Cancel next (%d)", 88))
         if ok and type(width) == "number" then nextWidth = math.max(nextWidth, width + 20) end
     end
     local cancelNext = Widgets.CreateButton(body, L["Cancel Next"], function()
@@ -411,7 +411,7 @@ function AuctionsView:Build(body, frame, topAnchor, opts)
     -- Check Places: searches each of your auctions, to see who sells first.
     local checkWidth = 90
     if Theme.MeasureText then
-        local ok, width = pcall(Theme.MeasureText, "small", L["Check Places"])
+        local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", L["Check Places"])
         if ok and type(width) == "number" then checkWidth = math.max(checkWidth, width + 20) end
     end
     local checkPlaces = Widgets.CreateButton(body, L["Check Places"], function()

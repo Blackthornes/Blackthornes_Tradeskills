@@ -669,7 +669,7 @@ end
 
 local function Measure(text)
     if not (Theme.MeasureText and text) then return nil end
-    local ok, width = pcall(Theme.MeasureText, "small", text)
+    local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", text)
     if ok and type(width) == "number" then return width end
 end
 
@@ -771,7 +771,7 @@ function SnipeView:Build(body, frame, topAnchor, opts)
     local width = 110
     if Theme.MeasureText then
         for _, word in ipairs({ L["Start Sniping"], L["Stop"] }) do
-            local ok, measured = pcall(Theme.MeasureText, "small", word)
+            local ok, measured = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
         end
     end
@@ -849,7 +849,7 @@ function SnipeView:BuyWidth(text)
     if Theme.MeasureText then
         for _, word in ipairs({ L["Buy It"], L["Asking"], L["Checking"], L["Confirm"],
             L["Check Price Again"], text }) do
-            local ok, measured = pcall(Theme.MeasureText, "small", word)
+            local ok, measured = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
             if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
         end
     end
@@ -1011,7 +1011,7 @@ end
 --- How wide a column head's words are, in the tiny size.
 function SnipeView.HeadWidth(text)
     if not (Theme.MeasureText and text) then return nil end
-    local ok, width = pcall(Theme.MeasureText, "tiny", text)
+    local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "tiny", text)
     if ok and type(width) == "number" then return width end
 end
 

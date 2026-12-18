@@ -290,6 +290,18 @@ Why: Settings pick bars copied from the sisters asked `TextWidth("small",
   text)`, got 0 for every choice, and drew all the words on top of each
   other (2026-11-29), with every test green on a stubbed Theme.
 
+## A width or height worked out before the save is read
+Lines: Theme\.MeasureText|Theme\.sizes\.|^local [A-Z_]+ = .*(Width|Height|MeasureText)
+Check: A file loads before the save says which Text Size to draw at, so
+  anything measured or read from `Theme.sizes` then is Normal's. Work out
+  sizes when the window is built (as the drawer's `LayMetrics` does) and
+  measure with `Theme.MeasureNow(size, text)`, or with the control's own
+  label. Check it at Larger text in the fake game or a render.
+Why: The auction house drawer's header, item names and price boxes were cut
+  or ran over each other at Larger text (2026-12-18): its widths and row
+  lines were set at load, and `Theme.MeasureText`'s label had been made at
+  Normal's size.
+
 ## A lookup asked once a recipe or item
 Lines: VendorPins:Known\(|RecipeSellers|SeenAt\(|RecipeBook:List\(
 Check: A helper asked inside a loop over every recipe or item builds

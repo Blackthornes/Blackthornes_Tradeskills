@@ -33,8 +33,11 @@ local unpack = unpack or table.unpack
 
 -- Wider than it needs to be for the text alone: the amount to list sits beside
 -- the button, and squeezing it in would have cost the item names their width.
-local PANEL_WIDTH = 372
-local ROW_HEIGHT = 32
+-- At Normal text; Large and Larger make it wider by as much as the words grow
+-- (LayMetrics), so a row keeps the room it has at Normal.
+local PANEL_BASE = 372
+local PANEL_WIDTH = PANEL_BASE
+local ROW_HEIGHT = 34
 
 -- Inside the gold rim: the header strip starts below the plate across the
 -- top edge, and everything else below the header (UI/Main.lua's auction bar,
@@ -52,21 +55,6 @@ PostPanel.SUMMARY_LEAST = 18
 local FOOT_HEIGHT = 34
 local LIST_BOTTOM = EDGE_PAD + FOOT_HEIGHT + 4
 
-local BUTTON_WIDTH = 46
-
--- Wider when the List or Search word needs it (German runs longer). Measured
--- once at load; a client that cannot measure yet keeps 46.
-do
-    local measure = Theme and Theme.MeasureText
-    if type(measure) == "function" then
-        for _, word in ipairs({ L["List"], L["Search"] }) do
-            local ok, width = pcall(measure, "small", word)
-            if ok and type(width) == "number" then
-                BUTTON_WIDTH = math.max(BUTTON_WIDTH, width + 10)
-            end
-        end
-    end
-end
 -- The row's post button reads List, Check Price, or Sell Anyway while Butler says wait,
 -- Checking, Listing, Listed or List It (Quick List, 2026-11-29),
 -- or a short wait label, so it is as wide as the longest of those. Every
@@ -77,35 +65,12 @@ local LISTING_WORD = L["Listing##row"]
 if LISTING_WORD == "Listing##row" then LISTING_WORD = "Listing" end
 local LISTED_WORD = L["Listed##row"]
 if LISTED_WORD == "Listed##row" then LISTED_WORD = "Listed" end
-local POST_WIDTH = BUTTON_WIDTH
-do
-    local measure = Theme and Theme.MeasureText
-    for _, word in ipairs({ L["List"], L["Check Price"], L["Sell Anyway"], L["wait"],
-            L["Checking"], LISTING_WORD, LISTED_WORD, L["List It"] }) do
-        local width
-        if type(measure) == "function" then
-            local ok, measured = pcall(measure, "small", word)
-            if ok and type(measured) == "number" then width = measured end
-        end
-        if not width and type(word) == "string" then
-            -- No font to ask yet: about 8 units a letter at "small".
-            local letters = select(2, word:gsub("[^\128-\191]", ""))
-            width = letters * 8
-        end
-        if width then POST_WIDTH = math.max(POST_WIDTH, width + 14) end
-    end
-end
--- The drawer grows by what the post button gained, so names keep their room.
-PANEL_WIDTH = PANEL_WIDTH + (POST_WIDTH - BUTTON_WIDTH)
 local QUANTITY_WIDTH = 42
 
 -- The red x that ignores an item, at the row's right end past List. A
 -- symbol rather than the word: "Ignore" would have cost the item names their
 -- room. Beside the amount box it read as "x 8", so it sits apart from it.
 local IGNORE_WIDTH = 20
-
--- Right margin, ignore, gap, button, gap, quantity box, gap before the text.
-local TEXT_INSET = 6 + IGNORE_WIDTH + 6 + POST_WIDTH + 6 + QUANTITY_WIDTH + 10
 
 -- Queue From Sell List (the owner said build it, 2026-11-23): a row Craft
 -- First keeps back shows a gold Queue button where the amount box sits (it
@@ -116,50 +81,126 @@ local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 local QUEUE_WORD = L["Queue##sell"]
 if QUEUE_WORD == "Queue##sell" then QUEUE_WORD = "Queue" end
 local QUEUED_WORD = CHECK .. " " .. L["Queued"]
-local QUEUE_WIDTH = QUANTITY_WIDTH
-do
-    local measure = Theme and Theme.MeasureText
-    for _, word in ipairs({ QUEUE_WORD, L["Queued"] }) do
-        local width
-        if type(measure) == "function" then
-            local ok, measured = pcall(measure, "small", word)
-            if ok and type(measured) == "number" then width = measured end
-        end
-        if not width and type(word) == "string" then
-            local letters = select(2, word:gsub("[^\128-\191]", ""))
-            width = letters * 8
-        end
-        -- The check before "Queued" takes 12 more and a space.
-        if width then QUEUE_WIDTH = math.max(QUEUE_WIDTH, width + 14 + 16) end
-    end
-end
--- The text gives way by what the Queue button needs past the amount box.
-local QUEUE_INSET = TEXT_INSET + math.max(0, QUEUE_WIDTH - QUANTITY_WIDTH)
-PostPanel.QUEUE_WIDTH = QUEUE_WIDTH
 
 -- Skip, beside List It, while "Ask Before Listing" asks on the row (Quick
 -- List, 2026-11-29). As wide as its word. It stands where the amount box
 -- and the x are; past their room, the row's text gives way.
 PostPanel.LISTING_WORD, PostPanel.LISTED_WORD = LISTING_WORD, LISTED_WORD
 
-local SKIP_WIDTH = 34
-do
-    local measure = Theme and Theme.MeasureText
-    local word, width = L["Skip"], nil
-    if type(measure) == "function" then
-        local ok, measured = pcall(measure, "small", word)
-        if ok and type(measured) == "number" then width = measured end
-    end
-    if not width and type(word) == "string" then
-        width = select(2, word:gsub("[^\128-\191]", "")) * 8
-    end
-    if width then SKIP_WIDTH = math.max(SKIP_WIDTH, width + 14) end
-end
-local SKIP_EXTRA = math.max(0, SKIP_WIDTH - (IGNORE_WIDTH + 6 + QUANTITY_WIDTH))
-PostPanel.SKIP_WIDTH = SKIP_WIDTH
+-- Measured by LayMetrics, once at load and again as the drawer is built,
+-- when the save has said which Text Size to draw at.
+local BUTTON_WIDTH, POST_WIDTH, TEXT_INSET = 46, 46, 0
+local QUEUE_WIDTH, QUEUE_INSET, SKIP_WIDTH, SKIP_EXTRA = QUANTITY_WIDTH, 0, 34, 0
 
--- A line of a row's note, at the "tiny" size.
-local NOTE_LINE = 12
+-- A row's lines, from the top: the name, then the price line under it.
+-- Set by LayMetrics from the Text Size (at Normal: 4, 19, 15, 12 and 34).
+local NAME_TOP = 4
+local DETAIL_Y = 19      -- the price line's top
+local DETAIL_LINE = 15   -- from the price line's top to a tall note's
+local NOTE_LINE = 12     -- a line of a row's note, at the "tiny" size
+local FIELD_HEIGHT = 14  -- the box round the price line
+local DETAIL_SIZE = 10   -- the price line's words, "tiny"
+local SELL_LINE = 28     -- one line of the Sell tab's switches
+
+--- A size table of the theme's, when it holds numbers.
+local function SizeTable(key)
+    local sizes = Theme and rawget(Theme, key)
+    if type(sizes) == "table" and type(sizes.small) == "number" and type(sizes.tiny) == "number" then
+        return sizes
+    end
+end
+
+--- How wide `word` draws at a label size, at the Text Size picked when it
+--- can be read. Before a font can be asked, about 8 units a letter at
+--- "small", more at a bigger size.
+local function WordWidth(size, word)
+    if type(word) ~= "string" then return nil end
+    local measure = Theme and (Theme.MeasureNow or Theme.MeasureText)
+    if type(measure) == "function" then
+        local ok, width = pcall(measure, size, word)
+        if ok and type(width) == "number" then return width end
+    end
+    local letters = select(2, word:gsub("[^\128-\191]", ""))
+    local sizes = SizeTable("sizes")
+    local scale = sizes and type(sizes[size]) == "number" and (sizes[size] / 11) or 1
+    return letters * 8 * scale
+end
+
+--- The widths and heights that follow the words: the buttons as wide as
+--- their words, the text's room beside them, the drawer as much wider as
+--- the words grow at Large and Larger text, and the row's lines as tall as
+--- their size. Run at load and again when the drawer is built: the files load
+--- before the save says which Text Size to draw at, and words measured then
+--- came up short at Larger text (a player's screenshot, 2026-12-18).
+local function LayMetrics()
+    -- Wider when the List or Search word needs it (German runs longer).
+    BUTTON_WIDTH = 46
+    for _, word in ipairs({ L["List"], L["Search"] }) do
+        local width = WordWidth("small", word)
+        if width then BUTTON_WIDTH = math.max(BUTTON_WIDTH, width + 10) end
+    end
+
+    POST_WIDTH = BUTTON_WIDTH
+    for _, word in ipairs({ L["List"], L["Check Price"], L["Sell Anyway"], L["wait"],
+            L["Checking"], LISTING_WORD, LISTED_WORD, L["List It"] }) do
+        local width = WordWidth("small", word)
+        if width then POST_WIDTH = math.max(POST_WIDTH, width + 14) end
+    end
+
+    -- The words' size against Normal's: the drawer grows by as much, so the
+    -- item names keep the room they have at Normal text.
+    local sizes = SizeTable("sizes")
+    local base = SizeTable("BASE_SIZES")
+    local grow = 1
+    if sizes and base and base.small > 0 then grow = sizes.small / base.small end
+
+    -- The drawer grows by what the post button gained, so names keep their room.
+    PANEL_WIDTH = math.floor(PANEL_BASE * grow + 0.5) + (POST_WIDTH - BUTTON_WIDTH)
+
+    -- Right margin, ignore, gap, button, gap, quantity box, gap before the text.
+    TEXT_INSET = 6 + IGNORE_WIDTH + 6 + POST_WIDTH + 6 + QUANTITY_WIDTH + 10
+
+    QUEUE_WIDTH = QUANTITY_WIDTH
+    for _, word in ipairs({ QUEUE_WORD, L["Queued"] }) do
+        local width = WordWidth("small", word)
+        -- The check before "Queued" takes 12 more and a space.
+        if width then QUEUE_WIDTH = math.max(QUEUE_WIDTH, width + 14 + 16) end
+    end
+    -- The text gives way by what the Queue button needs past the amount box.
+    QUEUE_INSET = TEXT_INSET + math.max(0, QUEUE_WIDTH - QUANTITY_WIDTH)
+    PostPanel.QUEUE_WIDTH = QUEUE_WIDTH
+
+    SKIP_WIDTH = 34
+    local skip = WordWidth("small", L["Skip"])
+    if skip then SKIP_WIDTH = math.max(SKIP_WIDTH, skip + 14) end
+    SKIP_EXTRA = math.max(0, SKIP_WIDTH - (IGNORE_WIDTH + 6 + QUANTITY_WIDTH))
+    PostPanel.SKIP_WIDTH = SKIP_WIDTH
+
+    -- The lines: a name at "small", the price line under it at "tiny".
+    local small = (sizes and sizes.small) or 11
+    local tiny = (sizes and sizes.tiny) or 10
+    NAME_TOP = 4
+    -- The price box starts under the name's line, never on its last letters.
+    DETAIL_Y = NAME_TOP + small + 4
+    DETAIL_LINE = tiny + 5
+    NOTE_LINE = tiny + 2
+    FIELD_HEIGHT = tiny + 4
+    DETAIL_SIZE = tiny
+    ROW_HEIGHT = DETAIL_Y + tiny + 5
+    -- The switch's knob is drawn a third taller than its track; a line of
+    -- them leaves room under the knobs for the words beside the last one.
+    SELL_LINE = 28
+    PostPanel.ROW_HEIGHT, PostPanel._PANEL_WIDTH = ROW_HEIGHT, PANEL_WIDTH
+end
+LayMetrics()
+PostPanel._LayMetrics = LayMetrics
+
+--- The numbers LayMetrics worked out, for the tests.
+function PostPanel._Metrics()
+    return { panelWidth = PANEL_WIDTH, textInset = TEXT_INSET, postWidth = POST_WIDTH,
+        buttonWidth = BUTTON_WIDTH, nameTop = NAME_TOP, detailY = DETAIL_Y,
+        fieldHeight = FIELD_HEIGHT, rowHeight = ROW_HEIGHT, sellLine = SELL_LINE }
+end
 
 -- Clear of the auction window's bevelled edge without opening a gap you could
 -- see the world through.
@@ -242,19 +283,19 @@ local function CreateRow(row)
     -- list is inset, and narrower again with the scrollbar). Widths taken
     -- from the panel ran the text under the quantity box and List button.
     row.name = Theme.CreateLabel(row, "small", "text")
-    row.name:SetPoint("TOPLEFT", 25, -4)
-    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+    row.name:SetPoint("TOPLEFT", 25, -NAME_TOP)
+    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -NAME_TOP)
 
     -- The list whose rules it follows (Logic/ListRules.lua), or "Own price"
     -- when its own price on the Prices tab wins, at the end of the name line.
     if ns.ListRulesUI then
         row.chip = ns.ListRulesUI.CreateChip(row, { plain = true })
-        row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -4)
+        row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -NAME_TOP)
     end
 
     row.detail = Theme.CreateLabel(row, "tiny", "muted")
-    row.detail:SetPoint("TOPLEFT", 8, -18)
-    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -18)
+    row.detail:SetPoint("TOPLEFT", 8, -DETAIL_Y)
+    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET, -DETAIL_Y)
 
     -- The price line is a field: click it to set your own price each, or a
     -- total (UI/PriceEditor.lua, asked 2026-10-08 to sell a bad buy under
@@ -262,7 +303,7 @@ local function CreateRow(row)
     -- so it reads as something to click rather than plain text.
     local field = CreateFrame("Button", nil, row)
     field:SetPoint("TOPLEFT", row.detail, "TOPLEFT", -4, 2)
-    field:SetHeight(14)
+    field:SetHeight(FIELD_HEIGHT)
     field:SetWidth(60)
     Theme.Fill(field, "panel", 0.6)
     Theme.Border(field, "metal", 0.45)
@@ -357,7 +398,7 @@ local function CreateRow(row)
     -- item. Only the name gives way for it: the price line under it keeps
     -- its room (UpdateRow places it).
     row.deposit = Theme.CreateLabel(row, "small", "text")
-    row.deposit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(TEXT_INSET - 2), -4)
+    row.deposit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(TEXT_INSET - 2), -NAME_TOP)
     pcall(row.deposit.SetWordWrap, row.deposit, false)
 
     -- Queue From Sell List: in the amount box's place on a row Craft First
@@ -428,7 +469,6 @@ end
 
 PostPanel._DisenchantFor = DisenchantFor
 PostPanel._CreateRow = CreateRow
-PostPanel._PANEL_WIDTH = PANEL_WIDTH
 PostPanel._TypingInList = TypingInList
 
 --- Whether a row's detail line runs past the room it has. False when it
@@ -492,14 +532,18 @@ end
 --- both. `need` is how tall the wrapped name stands, nil on one line.
 --- `aside` is the room kept at the line's right end for a short note
 --- ("Price checked"), nil when there is none.
+local function DetailTop(need)
+    return need and (NAME_TOP + need + 2) or DETAIL_Y
+end
+
 local function PlaceDetail(row, need, aside)
-    local y = need and -(4 + need + 2) or -18
+    local y = -DetailTop(need)
     local inset = rawget(row, "textInset") or TEXT_INSET
     row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 8, y)
     row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(inset + (aside or 0)), y)
     if need then
         -- The price line under it, and a little room below.
-        row.name.rowNeed = need + 16
+        row.name.rowNeed = DetailTop(need) + DETAIL_SIZE
     end
 end
 
@@ -557,7 +601,7 @@ local function LayState(row, line, state, need)
     end
 
     local inset = rawget(row, "textInset") or TEXT_INSET
-    local y = need and -(4 + need + 2) or -18
+    local y = -DetailTop(need)
     note:SetText(text)
     note:SetTextColor(Theme.Unpack(colour))
     note:ClearAllPoints()
@@ -575,8 +619,8 @@ local function LayState(row, line, state, need)
     -- A line of its own under the price, wrapped when it is long, and the
     -- row grows to hold it (the list reads the name's `rowNeed`).
     pcall(note.SetWordWrap, note, true)
-    note:SetPoint("TOPLEFT", row, "TOPLEFT", 8, y - 15)
-    note:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, y - 15)
+    note:SetPoint("TOPLEFT", row, "TOPLEFT", 8, y - DETAIL_LINE)
+    note:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, y - DETAIL_LINE)
     local lines = 1
     local width = Theme.TextWidth(note)
     local okRoom, room = pcall(note.GetWidth, note)
@@ -591,7 +635,7 @@ local function LayState(row, line, state, need)
     pcall(note.SetHeight, note, height)
 
     local okText, shown = pcall(row.name.GetText, row.name)
-    row.name.rowNeed = (need and (need + 16) or 28) + height + 2
+    row.name.rowNeed = DetailTop(need) + DETAIL_SIZE + height + 2
     row.name.rowNeedText = okText and shown or line.label
     return nil
 end
@@ -1339,6 +1383,9 @@ PostPanel._ShowRowTooltip = ShowRowTooltip
 function PostPanel:Build()
     if self.frame then return self.frame end
 
+    -- Measured again now the save has said which Text Size to draw at.
+    LayMetrics()
+
     local frame = CreateFrame("Frame", "BlackthornesTSPostPanel", UIParent)
     frame:SetWidth(PANEL_WIDTH)
     frame:SetFrameStrata("HIGH")
@@ -1505,8 +1552,9 @@ function PostPanel:Build()
     -- Waiting (that one tells Butler only).
     local waitStrip = CreateFrame("Frame", nil, body)
     waitStrip:SetHeight(22)
+    -- As wide as the Sell line (PostPanel:LaySellRow sets it).
     waitStrip:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -4)
-    waitStrip:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+    waitStrip:SetWidth(PANEL_WIDTH - 28)
     waitStrip:Hide()
     self.waitStrip = waitStrip
 
@@ -1667,11 +1715,9 @@ function PostPanel:Build()
     -- account wide postDuration as the Post tab's, so a pick in either shows
     -- in both. Forever's auction house offers 2, 8 and 24 hours.
     local durationWidth = 70
-    if Theme.MeasureText then
-        for _, option in ipairs(ns.Posting.DURATIONS) do
-            local ok, width = pcall(Theme.MeasureText, "small", option.text)
-            if ok and type(width) == "number" then durationWidth = math.max(durationWidth, width + 28) end
-        end
+    for _, option in ipairs(ns.Posting.DURATIONS) do
+        local width = WordWidth("small", option.text)
+        if width then durationWidth = math.max(durationWidth, width + 28) end
     end
     local duration = Widgets.CreateDropdown(body, ns.Posting.DURATIONS, function(value)
         ns.Config:Set("postDuration", value)
@@ -1774,14 +1820,14 @@ function PostPanel:OutOfOne()
     frame:Hide()
     frame:SetParent(UIParent)
     frame:ClearAllPoints()
-    frame:SetWidth(PANEL_WIDTH)
+    frame:SetWidth(self:Width())
     pcall(frame.SetFrameStrata, frame, "HIGH")
     if frame.SetToplevel then frame:SetToplevel(true) end
     local trim = rawget(frame, "titan")
     if trim and trim.Show then trim:Show() end
     Theme.SetHalo(frame, frame.haloRest or 0.08)
     ns.Collapse.Apply(frame)
-    if self.switch and self.switch.SetRoom then self.switch:SetRoom(PANEL_WIDTH - 28) end
+    if self.switch and self.switch.SetRoom then self.switch:SetRoom(self:Width() - 28) end
     self:PlaceBar()
     -- On its own again: the Full Window button comes back.
     if ns.UI and ns.UI.AttachPostButton then pcall(ns.UI.AttachPostButton, ns.UI) end
@@ -1978,6 +2024,8 @@ function PostPanel:UpdateWaitStrip()
         self.divider:SetPoint("TOPLEFT", shown and strip or self.summary, "BOTTOMLEFT", 0, shown and -4 or -6)
         self.divider:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -14, 0)
     end
+    -- The strip's words may need the drawer wider (PostPanel:NeedWidth).
+    self:FitWidth()
 end
 
 --- List all: list the most valuable stack still on the list. Each click
@@ -2288,8 +2336,12 @@ function PostPanel:RefreshListAllLabel()
 
     if button.waitingLabel ~= true then button:SetText(label) end
 
-    local width = Theme.MeasureText and Theme.MeasureText("small", label)
-    button:SetWidth(math.max(110, (width or 0) + 24))
+    button:SetWidth(PostPanel.ListNextWidth(label))
+end
+
+--- How wide List Next is for its words, at the Text Size picked.
+function PostPanel.ListNextWidth(label)
+    return math.max(110, (WordWidth("small", label) or 0) + 24)
 end
 
 --- What List Next's hover shows, as one string, so it is drawn again only
@@ -3023,14 +3075,13 @@ function PostPanel:UpdateSearchAll(lines)
         button:SetEnabledState(#ids > 0)
     end
     button:SetText(label)
-    local width = Theme.MeasureText and Theme.MeasureText("small", label)
-    button:SetWidth(math.max(110, (width or 0) + 24))
+    button:SetWidth(PostPanel.ListNextWidth(label))
     button.tooltipText = L["Searches the auction house for everything on this list. Pick one and how many you need fills in."]
 end
 
 -- Clicking the row searched already, but nothing said so. Asked for: "a button
--- would be clearer to a new user". The same size as the sell list's List.
-local SEARCH_WIDTH = BUTTON_WIDTH
+-- would be clearer to a new user". The same size as the sell list's List
+-- (BUTTON_WIDTH, measured by LayMetrics).
 
 --- The craft pane's shopping row, with a Search button at its right end and
 --- the counts moved over to make room for it.
@@ -3041,10 +3092,10 @@ function PostPanel.CreateShoppingRow(row)
         if PostPanel:CanSearch(row.data) then
             ns.UI:SearchAuctionHouse(row.data.itemID, row.data.shortfall)
         end
-    end, { width = SEARCH_WIDTH, height = 18, primary = true, tooltip = L["Searches the auction house. Pick it and how many you need fills in."] })
+    end, { width = BUTTON_WIDTH, height = 18, primary = true, tooltip = L["Searches the auction house. Pick it and how many you need fills in."] })
     row.search:SetPoint("RIGHT", row, "RIGHT", -8, 0)
 
-    local inset = -(8 + SEARCH_WIDTH + 6)
+    local inset = -(8 + BUTTON_WIDTH + 6)
     row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -4)
     row.tagRight = inset
     row.tag:SetPoint("TOPRIGHT", row, "TOPRIGHT", inset, -15)
@@ -3478,11 +3529,18 @@ end
 function PostPanel:SetSummary(text)
     local summary = self.summary
     if not summary then return end
+    if self.view == "sell" and self.sellLay then self:PlaceSellSummary(text) end
     summary:SetText(text or "")
     if not summary.SetHeight then return end
-    local box = self.hideLosses
-    local least = (box and box.GetHeight and box:GetHeight()) or 0
-    if not least or least <= 0 then least = PostPanel.SUMMARY_LEAST end
+    local least
+    if self.view == "sell" and self.summaryLeast then
+        -- On Sell, a line of the switch row (PostPanel:LaySellRow).
+        least = self.summaryLeast
+    else
+        local box = self.hideLosses
+        least = (box and box.GetHeight and box:GetHeight()) or 0
+        if not least or least <= 0 then least = PostPanel.SUMMARY_LEAST end
+    end
     local tall = (text and text ~= "" and summary.GetStringHeight and summary:GetStringHeight()) or 0
     summary:SetHeight(math.max(least, tall or 0))
 end
@@ -3494,30 +3552,84 @@ function PostPanel:Place()
     if self.frame and self.frame:IsShown() then self:Reflow() end
 end
 
+--- How wide the drawer must be for its words to show whole beside their
+--- buttons: the header's count and scan status beside the Sale Total and
+--- Scan, Butler's wait strip while it shows, and the foot's List Next beside
+--- the duration and the deposit total. Counts are measured at three digits
+--- and the total at two of gold, so the drawer keeps its width as they move.
+--- 0 when there is nothing to measure yet.
+function PostPanel:NeedWidth()
+    -- Worked out again only when something it measures changed: the Text
+    -- Size, the tab, the wait strip, the header's buttons or the counter.
+    local UI = ns.UI
+    local bar = UI and UI.auctionBar
+    local total = ns.SaleTotal
+    local key = table.concat({
+        tostring(Theme.sizes.small), tostring(self.view == "sell"), tostring(self.waitShown and true or false),
+        tostring(bar and (bar.buttonsWidth or -1) or "none"), tostring(self.listAll ~= nil),
+        tostring(total and total.Showing and total:Showing() and (total.counterWidth or 0) or "off"),
+    }, ":")
+    if self.needKey == key then return self.needWidth end
+
+    local need = 0
+    if UI and type(UI.AuctionBarNeed) == "function" then
+        local ok, bar = pcall(UI.AuctionBarNeed, UI, { L.Format("Ready to Sell: %d", 999) })
+        if ok and type(bar) == "number" and bar > 0 then need = math.max(need, bar + 2 * EDGE_PAD) end
+    end
+
+    -- "Waiting: 8", Show Waiting and Sell All Waiting on one line.
+    if self.waitShown and self.showWaitingBox and self.sellWaitingButton then
+        local count = WordWidth("small", L.Format("Waiting: %d", 99)) or 0
+        need = math.max(need, 14 + count + 8 + (self.showWaitingBox:GetWidth() or 0) + 10
+            + (self.sellWaitingButton:GetWidth() or 0) + 14)
+    end
+
+    -- The foot on Sell: the duration, the deposit total over two lines at
+    -- most, and List Next.
+    if self.view == "sell" and self.duration and self.listAll then
+        local note = math.max(WordWidth("tiny", L["Deposit Total:"]) or 0,
+            WordWidth("tiny", Util.FormatMoney(999999, { short = true })) or 0) + 4
+        local list = math.max(PostPanel.ListNextWidth(L.Format("List Next (%d left)", 999)),
+            PostPanel.ListNextWidth(L.Format("Check Prices (%d to list)", 999)))
+        need = math.max(need, (EDGE_PAD + 8) + (self.duration:GetWidth() or 0) + 8 + note + 8
+            + list + (EDGE_PAD + 6))
+    end
+    self.needKey, self.needWidth = key, math.ceil(need)
+    return self.needWidth
+end
+
 --- The drawer's width: wider on the Snipe tab by its rows' x (2026-12-08),
---- so item names keep their room. Inside the one window it fills its place.
+--- so item names keep their room, and wider when its words need it
+--- (PostPanel:NeedWidth). Inside the one window it fills its place.
 function PostPanel:Width()
+    local width = math.max(PANEL_WIDTH, self.frame and self:NeedWidth() or 0)
     local Snipe = ns.SnipeView
     if self.view == "snipe" and Snipe and Snipe.parts and not Snipe.broken then
-        return PANEL_WIDTH + (tonumber(Snipe.EXTRA_WIDTH) or 0)
+        return width + (tonumber(Snipe.EXTRA_WIDTH) or 0)
     end
-    return PANEL_WIDTH
+    return width
 end
 
 function PostPanel:FitWidth()
     local frame = self.frame
-    if not frame or self.inOne then return end
+    if not frame or self.inOne or self.fittingWidth then return end
     local width = self:Width()
     if frame.GetWidth and math.abs((frame:GetWidth() or 0) - width) < 0.5 then return end
+    self.fittingWidth = true
     frame:SetWidth(width)
     if self.header and self.header.SetWidth then self.header:SetWidth(width - 2 * EDGE_PAD) end
     if self.switch and self.switch.SetRoom then self.switch:SetRoom(width - 28) end
+    if self.empty and self.empty.SetWidth then self.empty:SetWidth(width - 40) end
+    -- The header's words, the Sell line and the rows take the new room.
+    if ns.UI and ns.UI.FitAuctionText then pcall(ns.UI.FitAuctionText, ns.UI) end
+    if self.view == "sell" then self:LaySellRow(self.hiddenCount) end
+    self.fittingWidth = nil
+    if self.list and self.list.Refresh and self.list:IsShown() then self.list:Refresh() end
 end
 
--- The Sell line's switches and Hidden button: one line apart, and the
--- summary's least room beside the last of them before it takes a line of
--- its own.
-local SELL_LINE = 24
+-- The Sell line's switches and Hidden button, SELL_LINE apart (LayMetrics),
+-- and the summary's least room beside the last of them before it takes a
+-- line of its own.
 local SELL_GAP = 10
 local SUMMARY_ROOM = 140
 
@@ -3525,7 +3637,8 @@ local SUMMARY_ROOM = 140
 --- a new line under the first when the next one would pass the left edge
 --- (a player's report, 2026-12-09: on its own the drawer is too narrow for
 --- all four, and Hidden sat outside the window). The summary sits beside
---- the last line when there is room for its words, else under it. Only
+--- the last line, in its middle, when there is room for its words, else on
+--- a line under it; Butler's wait strip and the list come under that. Only
 --- laid again when the room or the Hidden button's width changes.
 function PostPanel:LaySellRow(hiddenCount)
     local frame = self.frame
@@ -3543,7 +3656,8 @@ function PostPanel:LaySellRow(hiddenCount)
     if self.summaryBeside == key then return end
     self.summaryBeside = key
 
-    local top = CONTENT_TOP - 28 - 3
+    -- The middle of the first line, under the tabs.
+    local first = CONTENT_TOP - 28 - 3 - 9
     local line, used = 0, 0
     for i, part in ipairs(parts) do
         local need = widths[i] + (used > 0 and SELL_GAP or 0)
@@ -3553,19 +3667,35 @@ function PostPanel:LaySellRow(hiddenCount)
         end
         part:ClearAllPoints()
         part:SetPoint("RIGHT", frame, "TOPRIGHT", -14 - used - (used > 0 and SELL_GAP or 0),
-            top - 9 - line * SELL_LINE)
+            first - line * SELL_LINE)
         used = used + need
     end
 
-    local summary = self.summary
+    self.sellLay = { top = first - line * SELL_LINE + SELL_LINE / 2, beside = room - used - 8, room = room }
+    self.sellSummaryKey = nil
+    self.summaryLeast = SELL_LINE
+    if self.waitStrip then self.waitStrip:SetWidth(room) end
+    self:SetSummary(self.summary:GetText())
+end
+
+--- The Sell tab's summary, as tall as a line with its words in the line's
+--- middle: beside the last line's switches when its words fit there on one
+--- line, else on the line under them, where it has the whole width. Set by
+--- its top left corner and its width, so the game and the tests place it
+--- alike.
+function PostPanel:PlaceSellSummary(text)
+    local lay, summary = self.sellLay, self.summary
+    if not (lay and summary and self.frame) then return end
+    local need = (text and text ~= "") and WordWidth("tiny", text) or 0
+    local beside = lay.beside >= SUMMARY_ROOM and (need or 0) <= lay.beside
+    local key = (beside and "beside" or "own") .. ":" .. lay.top .. ":" .. lay.beside
+    if self.sellSummaryKey == key then return end
+    self.sellSummaryKey = key
     summary:ClearAllPoints()
-    if room - used - 8 >= SUMMARY_ROOM then
-        summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6 - line * SELL_LINE)
-        summary:SetPoint("RIGHT", frame, "TOPRIGHT", -14 - used - 8, 0)
-    else
-        summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6 - (line + 1) * SELL_LINE)
-        summary:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
-    end
+    summary:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 14, beside and lay.top or (lay.top - SELL_LINE))
+    summary:SetWidth(beside and lay.beside or lay.room)
+    if summary.SetJustifyV then summary:SetJustifyV("MIDDLE") end
+    self.summaryOwnLine = not beside
 end
 
 function PostPanel:Refresh()
@@ -3599,6 +3729,7 @@ function PostPanel:Refresh()
         end
         -- Hidden: the items the player hid, on Sell while there are any.
         local hiddenCount = 0
+        self.hiddenCount = 0
         if self.hiddenButton then
             hiddenCount = showBox and ns.Posting and ns.Posting.GetIgnored and #ns.Posting:GetIgnored() or 0
             if hiddenCount > 0 then
@@ -3607,6 +3738,7 @@ function PostPanel:Refresh()
                 self.hiddenButton:SetWidth(math.max(70, math.ceil((width or 60) + 16)))
             end
             self.hiddenButton:SetShown(hiddenCount > 0)
+            self.hiddenCount = hiddenCount
         end
         if ns.HiddenItemsWindow and ns.HiddenItemsWindow.Refresh then ns.HiddenItemsWindow:Refresh() end
         -- What sits at the summary line's right end: the switches on Sell
@@ -3620,6 +3752,7 @@ function PostPanel:Refresh()
             if self.summaryBeside ~= beside and self.summary and self.frame then
                 local View = ns.ShoppingListsView
                 self.summary:ClearAllPoints()
+                if self.summary.SetJustifyV then self.summary:SetJustifyV("TOP") end
                 self.summary:SetPoint("TOPLEFT", self.switch, "BOTTOMLEFT", 0, -6)
                 if beside == "paste" and View and View.paste then
                     self.summary:SetPoint("RIGHT", View.paste, "LEFT", -8, 0)
