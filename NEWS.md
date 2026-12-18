@@ -30,6 +30,7 @@ Fixes and changes:
 - My Crafts on the Profit tab fits at every text size and in every language. Nothing overlaps, runs past the edge or ends in "...".
 - Recipes that aren't in the game, such as Glowing Chitin Armor Kit, are gone from the recipe lists.
 - The buttons on the new look card grow to fit longer words.
+- At Larger text, the auction house drawer's words fit. Nothing is cut short or sits on top of other words.
 
 ## 1.79.0
 
