@@ -210,6 +210,14 @@ PATTERNS = [
         "bad": "if UnitName(\"player\") == owner then",
         "good": "if Characters:IsPlaying(owner) then",
     },
+    {
+        "id": "reload-from-addon",
+        "why": "The game blocks ReloadUI from addon code, even from a click: the player got an error and nothing reloaded.",
+        "found": "Try Glass on the one-time glass card (shared UI/GlassLook.lua 15)",
+        "regex": r"\bReloadUI\s*\(|C_UI\.Reload\s*\(",
+        "bad": "if ReloadUI then ReloadUI() end",
+        "good": "Glass.ReloadOn(button, Save)",
+    },
 ]
 
 

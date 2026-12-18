@@ -34,7 +34,8 @@
 --   set       function(choice, value): windowScale, oneWindow, combine and
 --             resetWindows, written its own way (optional)
 --   restore   function(): its own Set Default (optional), on a row named
---             restoreLabel ("Farmer Settings:") with restoreHover
+--             restoreLabel ("Farmer Settings:") with restoreHover;
+--             restoreReloads true reloads the screen after it
 --   parts     { tooltips = fn(kit), sounds = fn(kit), sharing = fn(kit) }:
 --             its section on those All Addons pages (optional)
 --   pages     { { key, text }, ... } its own pages (optional; until it has
@@ -60,12 +61,15 @@
 -- FILE_VERSION 7 (2026-12-17, the approved glass mockups): each column is a
 -- well of its own, darker than the window; a picked row has a warm gold
 -- fill; a small B sits before "Settings".
+-- FILE_VERSION 8 (2026-12-18): Reload buttons and a Set Default that
+-- reloads run the game's own /reload through the glass file's secure button
+-- (Glass.ReloadOn); the game blocks ReloadUI from addon code.
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 7
+local FILE_VERSION = 8
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -412,8 +416,9 @@ OneSettings.CONFIRM_WAIT = 4
 
 --- A button that says Confirm on the first click and runs `onConfirm` on a
 --- second click within CONFIRM_WAIT seconds.
-function Kit:Confirm(label, hover, text, onConfirm)
+function Kit:Confirm(label, hover, text, onConfirm, reloads)
     local Widgets = ns.Widgets
+    local Glass = reloads and ns.GlassLook or nil
     local row = self:Row(label, hover)
     local width = math.max(90, math.ceil(math.max(Measure("small", text), Measure("small", L["Confirm"]))) + 28)
     local button
@@ -422,23 +427,34 @@ function Kit:Confirm(label, hover, text, onConfirm)
         armed = 0
         if button.SetText then button:SetText(text) end
         if button.SetConfirming then button:SetConfirming(false) end
+        if Glass and Glass.Unplace then Glass.Unplace(button) end
+    end
+    -- The second click when it reloads: the game's own /reload, laid over
+    -- the button once armed (the game blocks ReloadUI from addon code).
+    local function Confirmed()
+        Disarm()
+        onConfirm()
+        if Glass and Glass.Reload then Glass.Reload() end
     end
     button = Widgets.CreateButton(row, text, function()
         local now = (GetTime and GetTime()) or 0
         if armed > 0 and now - armed <= OneSettings.CONFIRM_WAIT then
-            Disarm()
-            onConfirm()
+            Confirmed()
             return
         end
         armed = now
         if button.SetText then button:SetText(L["Confirm"]) end
         if button.SetConfirming then button:SetConfirming(true) end
+        if Glass and Glass.PlaceReload then Glass.PlaceReload(button, Confirmed) end
         if C_Timer and C_Timer.After then
             C_Timer.After(OneSettings.CONFIRM_WAIT, function()
                 if armed == now then Disarm() end
             end)
         end
     end, { width = width, height = 20 })
+    if Glass and Glass.ReloadOn then
+        Glass.ReloadOn(button, Confirmed, { ready = function() return armed > 0 end })
+    end
     self:Place(row, button)
     return row, button
 end
@@ -508,9 +524,13 @@ end
 --- A Reload button left of a row's control, shown only while `needed()`.
 function Kit:Reload(row, needed)
     local Widgets = ns.Widgets
+    -- The game blocks ReloadUI from addon code: the glass file lays the
+    -- game's own /reload over the button (Glass.ReloadOn).
+    local Glass = ns.GlassLook
     local button = Widgets.CreateButton(row, L["Reload"], function()
-        if ReloadUI then ReloadUI() end
+        if Glass and Glass.Reload then Glass.Reload() end
     end, { width = math.max(60, math.ceil(Measure("small", L["Reload"])) + 24), height = 20 })
+    if Glass and Glass.ReloadOn then Glass.ReloadOn(button) end
     button:SetPoint("RIGHT", row.control, "LEFT", -8, 0)
     button:Hide()
     local function Check()
@@ -672,7 +692,7 @@ local function BuildPanels(kit)
     for _, entry in ipairs(OneSettings.Entries()) do
         if type(entry.restore) == "function" then
             local words = entry.restoreHover
-            kit:Confirm(entry.restoreLabel or entry.name, words, L["Set Default"], function() entry.restore() end)
+            kit:Confirm(entry.restoreLabel or entry.name, words, L["Set Default"], function() entry.restore() end, entry.restoreReloads)
         end
     end
 end

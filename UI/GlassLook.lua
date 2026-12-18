@@ -43,6 +43,11 @@
 -- size grip in the corner keeps only its dots (its faint top line showed as
 -- a dash); words at a window's foot keep clear of it (Glass.GripRoom).
 --
+-- FILE_VERSION 15 (2026-12-18): the game blocks ReloadUI from addon code,
+-- even from a click. A Reload button reloads through a secure button that
+-- runs the game's own /reload, laid over it while the mouse is on it
+-- (Glass.ReloadOn). Where that can't be, the player is told to type /reload.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -87,7 +92,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 14
+Glass.FILE_VERSION = 15
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -2509,13 +2514,183 @@ function Glass.SetStyle(style)
     end
 end
 
+--------------------------------------------------------------------------------
+-- Reload from a click (FILE_VERSION 15)
+--------------------------------------------------------------------------------
+-- The game blocks ReloadUI from addon code, even from a click. So a Reload
+-- button gets a secure button laid over it while the mouse is on it, out of
+-- a fight. Its click runs the button's own work first (PreClick), then the
+-- game's own /reload, as a macro would. The secure button is a child of
+-- UIParent placed by numbers, never anchored to the house button, so the
+-- house window never turns protected. A fight starting puts it away.
+-- Glass.Reload() is what a Reload button's own click calls: inside the
+-- secure click it does nothing, because /reload follows; anywhere else it
+-- tells the player to type /reload.
+
+Glass.RELOAD_WAIT = 2
+
+local function Fighting()
+    local fight = false
+    pcall(function() fight = InCombatLockdown() and true or false end)
+    return fight
+end
+
+--- Tell the player to type /reload.
+function Glass.SayReload()
+    local line = Words("Type /reload to finish.")
+    if type(ns.Print) == "function" and pcall(ns.Print, line) then return end
+    local chat = rawget(_G, "DEFAULT_CHAT_FRAME")
+    if type(chat) == "table" and chat.AddMessage then pcall(chat.AddMessage, chat, line) end
+end
+
+--- A Reload button's own click: the /reload line, unless the secure click
+--- that reloads is running it.
+function Glass.Reload()
+    if Glass.reloading then return end
+    Glass.SayReload()
+end
+
+local function Forward(target, script)
+    local ok, fn = pcall(target.GetScript, target, script)
+    if not (ok and type(fn) == "function") then return end
+    Glass.forwarding = true
+    pcall(fn, target)
+    Glass.forwarding = false
+end
+
+local function ShowTip(owner, tip)
+    local tooltip = rawget(_G, "GameTooltip")
+    if not (tip and tooltip) then return end
+    pcall(tooltip.SetOwner, tooltip, owner, "ANCHOR_BOTTOM")
+    pcall(tooltip.SetText, tooltip, tip, 1, 1, 1, 1, true)
+    pcall(tooltip.Show, tooltip)
+end
+
+local function HideTip(tip)
+    local tooltip = rawget(_G, "GameTooltip")
+    if tip and tooltip then pcall(tooltip.Hide, tooltip) end
+end
+
+--- Put the secure button away, out of a fight. With `target`, only when it
+--- lies over that one.
+function Glass.Unplace(target)
+    local secure = Glass.reloader
+    -- Never inside its own click: the /reload runs after PreClick.
+    if not secure or Glass.reloading or Fighting() then return end
+    if target and secure.target ~= target then return end
+    secure.target, secure.before, secure.tip = nil, nil, nil
+    pcall(secure.Hide, secure)
+end
+
+-- The one secure button, made the first time it is needed, out of a fight.
+local function Reloader()
+    if Glass.reloader then return Glass.reloader end
+    if Fighting() then return nil end
+    local parent = rawget(_G, "UIParent")
+    local ok, secure = pcall(CreateFrame, "Button", nil, parent, "SecureActionButtonTemplate")
+    if not (ok and type(secure) == "table" and secure.SetAttribute) then return nil end
+    local set = pcall(function()
+        secure:Hide()
+        secure:SetFrameStrata("FULLSCREEN_DIALOG")
+        secure:SetFrameLevel(100)
+        secure:RegisterForClicks("LeftButtonUp")
+        secure:SetAttribute("useOnKeyDown", false)
+        secure:SetAttribute("type", "macro")
+        secure:SetAttribute("macrotext", "/reload")
+    end)
+    if not set then return nil end
+    secure:SetScript("PreClick", function(self)
+        local before, target = self.before, self.target
+        Glass.reloading = true
+        if type(before) == "function" then pcall(before) end
+        Glass.reloading = false
+        -- Still here a moment later: the screen did not reload.
+        local timer = rawget(_G, "C_Timer")
+        if type(timer) == "table" and type(timer.After) == "function" then
+            timer.After(Glass.RELOAD_WAIT, function()
+                Glass.Unplace(target)
+                Glass.SayReload()
+            end)
+        end
+    end)
+    secure:SetScript("OnEnter", function(self)
+        local target = self.target
+        if not target then return end
+        Forward(target, "OnEnter")
+        ShowTip(target, self.tip)
+    end)
+    secure:SetScript("OnLeave", function(self)
+        local target, tip = self.target, self.tip
+        Glass.Unplace()
+        if target then Forward(target, "OnLeave") end
+        HideTip(tip)
+    end)
+    secure:SetScript("OnMouseDown", function(self) if self.target then Forward(self.target, "OnMouseDown") end end)
+    secure:SetScript("OnMouseUp", function(self) if self.target then Forward(self.target, "OnMouseUp") end end)
+    -- The house button scrolled away, hid or left the mouse: put it away.
+    secure:SetScript("OnUpdate", function(self)
+        local target = self.target
+        local here = false
+        if target then
+            pcall(function() here = target:IsVisible() and target:IsMouseOver() and true or false end)
+        end
+        if not here then
+            local tip = self.tip
+            Glass.Unplace()
+            HideTip(tip)
+        end
+    end)
+    pcall(secure.RegisterEvent, secure, "PLAYER_REGEN_DISABLED")
+    secure:SetScript("OnEvent", function() Glass.Unplace() end)
+    Glass.reloader = secure
+    return secure
+end
+
+--- Lay the secure button over `target` now, out of a fight. `before` runs
+--- first on its click. Returns true when laid.
+function Glass.PlaceReload(target, before, tip)
+    if type(target) ~= "table" or Fighting() then return false end
+    local secure = Reloader()
+    if not secure then return false end
+    local ok = pcall(function()
+        local left, bottom, width, height = target:GetRect()
+        if not (left and bottom and width and height) then error("no rect") end
+        local parent = rawget(_G, "UIParent")
+        local scale = target:GetEffectiveScale() / parent:GetEffectiveScale()
+        secure:ClearAllPoints()
+        secure:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", left * scale, bottom * scale)
+        secure:SetSize(width * scale, height * scale)
+        secure.target, secure.before, secure.tip = target, before, tip
+        secure:Show()
+    end)
+    return ok
+end
+
+--- Make `button` reload the screen: the mouse on it lays the secure button
+--- over it. opts: tip (one line shown on hover), ready (a function; when it
+--- answers false nothing is laid). The button's own click should do its
+--- work and then call Glass.Reload(), for a click the secure button missed.
+function Glass.ReloadOn(button, before, opts)
+    opts = opts or {}
+    if type(button) ~= "table" or type(button.HookScript) ~= "function" then return end
+    pcall(button.HookScript, button, "OnEnter", function(self)
+        if Glass.forwarding then return end
+        ShowTip(self, opts.tip)
+        if opts.ready and not opts.ready() then return end
+        Glass.PlaceReload(self, before, opts.tip)
+    end)
+    pcall(button.HookScript, button, "OnLeave", function()
+        if Glass.forwarding then return end
+        HideTip(opts.tip)
+    end)
+end
+
 --- Try Glass: Glass in every addon, and a reload so it is drawn.
 function Glass.TryGlass()
     Glass.Answered("tried")
     Glass.SetStyle("glass")
     if Glass.card then Glass.card:Hide() end
-    local reload = rawget(_G, "ReloadUI")
-    if type(reload) == "function" then reload() end
+    Glass.Reload()
 end
 
 --- Keep My Look (or the close gem). A player who already sees glass (Gold
@@ -2582,15 +2757,7 @@ function Glass.ShowCard()
     keep:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 14)
     local try = Widgets.CreateButton(card, Words("Try Glass"), Glass.TryGlass, { width = width, height = 24, primary = true })
     try:SetPoint("RIGHT", keep, "LEFT", -10, 0)
-    if type(try.HookScript) == "function" then
-        pcall(try.HookScript, try, "OnEnter", function(self)
-            if not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:SetText(Words("This reloads your screen."), 1, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        pcall(try.HookScript, try, "OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    end
+    Glass.ReloadOn(try, Glass.TryGlass, { tip = Words("This reloads your screen.") })
     card.keep, card.try = keep, try
 
     local height = 40 + 40 + 14 + 24 + 14

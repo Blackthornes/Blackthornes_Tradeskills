@@ -4491,6 +4491,7 @@ L["Blackthornes windows have a new glass look. We kept the look you picked."] = 
 L["Try Glass"] = "Glas testen"
 L["Keep My Look"] = "Meinen Look behalten"
 L["This reloads your screen."] = "Das lädt deinen Bildschirm neu."
+L["Type /reload to finish."] = "Gib /reload ein, dann ist es fertig."
 
 -- Headings and tab words as the glass look writes them, keyed by the
 -- English key (Util.Titled in Core/Util.lua). A key left out keeps the

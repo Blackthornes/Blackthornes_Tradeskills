@@ -1006,7 +1006,7 @@ print("window tabs inside the glass (FILE_VERSION 11)")
 do
     Fresh("missing", { windowStyle = "glass" })
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 14", Glass.FILE_VERSION == 14)
+    check("the shared file is version 15", Glass.FILE_VERSION == 15)
     local window = Window()
     ns.Titanforged:Dress(window, { title = "Window", close = function() end })
     local body = rawget(window, "glassBody")
