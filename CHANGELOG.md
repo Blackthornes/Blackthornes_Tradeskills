@@ -11,6 +11,7 @@ For WoW: Forever (interface 16001). `/reload` is enough after updating.
 - **Fix.** Try Glass on the new look card, and the Reload buttons in Settings, reload your game again.
 - **Fix.** My Crafts on the Profit tab fits at every text size and in every language. Nothing overlaps, runs past the edge or ends in "...".
 - **Fix.** Recipes that aren't in the game, such as Glowing Chitin Armor Kit, are gone from the recipe lists.
+- **Fix.** The buttons on the new look card grow to fit longer words.
 
 ## 1.79.0
 

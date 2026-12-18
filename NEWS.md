@@ -29,6 +29,7 @@ Fixes and changes:
 - Try Glass on the new look card, and the Reload buttons in Settings, reload your game again.
 - My Crafts on the Profit tab fits at every text size and in every language. Nothing overlaps, runs past the edge or ends in "...".
 - Recipes that aren't in the game, such as Glowing Chitin Armor Kit, are gone from the recipe lists.
+- The buttons on the new look card grow to fit longer words.
 
 ## 1.79.0
 
