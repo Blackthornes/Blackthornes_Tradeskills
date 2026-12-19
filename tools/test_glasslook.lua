@@ -1504,7 +1504,11 @@ do
     local glassy = Region(frame)
     glassy.glassBody = { paints = {} }
     moving:SetParent(glassy)
-    check("moved onto a window's own glass, the well goes out", held and held.shown == false)
+    check("moved onto a window's own glass, the well sits on the list itself",
+        held and held.parent == moving and held.shown ~= false)
+    moving:SetParent(other)
+    check("moved back off the glass, the well comes back under the words",
+        held and held.parent == other and held.shown ~= false)
     _G.hooksecurefunc = hook
 
     Fresh("missing")

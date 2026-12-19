@@ -6849,7 +6849,8 @@ glass look. No new file, so `/reload` is enough.
   step (`sunk` black 0.27, a soft shadow inside its top, a faint light at
   its foot unless `opts.lip = false`); every `Theme.Recess` and (where it
   exists) `Widgets.CreateScrollList` sinks; a scroll list's well is drawn
-  on its parent (`opts.host`; it shows, hides and moves with the list), so
+  on its parent (`opts.host`; it shows, hides and moves with the list, and
+  sits on the list itself while the list is on a window's own glass), so
   words the parent shows over an empty list stay on top. Rows in a sunk scroll list take
   `sunkAlt`, `sunkHover` and `sunkActive` (`Glass.SinkRows`), and the well
   ends at the last row shown (`Glass.FitWell`). `Glass.Raise(frame, opts)`

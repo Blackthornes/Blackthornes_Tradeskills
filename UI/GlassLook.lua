@@ -1633,7 +1633,8 @@ function Glass.Sink(frame, opts)
     end
     -- Drawn on another frame: shown only while the list is, which its own
     -- Show, Hide and SetShown say even while its parent is hidden. Moved to
-    -- another parent, the pieces go with it; if they can't, they go out.
+    -- another parent, the pieces go with it, or onto the list itself on a
+    -- window's own glass; if they can't move, they go out until they can.
     if host ~= frame then
         local away = false
         local function Shown()
@@ -1642,12 +1643,22 @@ function Glass.Sink(frame, opts)
         end
         local function Moved()
             local parent = type(frame.GetParent) == "function" and frame:GetParent() or nil
-            if parent == host or away then return end
-            local moved = type(parent) == "table" and not rawget(parent, "glassBody")
-            for _, tex in ipairs(pieces) do
-                moved = moved and type(tex.SetParent) == "function" and pcall(tex.SetParent, tex, parent)
+            local to = type(parent) == "table" and not rawget(parent, "glassBody") and parent or frame
+            if to ~= host then
+                local moved = true
+                for _, tex in ipairs(pieces) do
+                    moved = moved and type(tex.SetParent) == "function" and pcall(tex.SetParent, tex, to)
+                end
+                if not moved then
+                    for _, tex in ipairs(pieces) do
+                        if type(tex.SetParent) == "function" then pcall(tex.SetParent, tex, host) end
+                    end
+                end
+                away = not moved
+                if moved then host = to end
+            else
+                away = false
             end
-            if moved then host = parent else away = true end
             Shown()
         end
         local hook = rawget(_G, "hooksecurefunc")
