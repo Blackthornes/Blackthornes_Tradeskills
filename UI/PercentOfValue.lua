@@ -226,8 +226,8 @@ function PercentOfValue:LabelFor(row)
     if not ok or type(frame) ~= "table" then return nil end
     frame:SetSize(40, 14)
     frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.text:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-    frame.text:SetJustifyH("RIGHT")
+    frame.text:SetPoint("LEFT", frame, "LEFT", 0, 0)
+    frame.text:SetJustifyH("LEFT")
     -- The hover is its own; a click still goes to Blizzard's row.
     pcall(frame.EnableMouse, frame, true)
     pcall(frame.SetMouseClickEnabled, frame, false)
@@ -285,11 +285,12 @@ local function ColumnRight(cell, row)
     return right
 end
 
---- Beside the coins: to their right when the column has room there (as the
---- mockup has it), else just left of the first coin, else at the cell's
---- start. Never left of the MoneyDisplay frame, which starts at the cell's
---- edge: the number went out of sight there and only the "%" showed
---- (the owner's screenshot, 2026-12-09).
+--- At the price column's left edge, lined up down the list, with the
+--- coins kept where they are (the owner, 2026-12-19). When the coins leave
+--- no room there, to the right of the coins if the column has room, else at
+--- the cell's start. Never left of the MoneyDisplay frame, which starts at
+--- the cell's edge: the number went out of sight there and only the "%"
+--- showed (the owner's screenshot, 2026-12-09).
 function PercentOfValue.Place(label, cell, money, row)
     local width = 4 + ((select(2, Call(label.text, "GetStringWidth"))) or 30)
     pcall(label.SetWidth, label, width)
@@ -300,13 +301,13 @@ function PercentOfValue.Place(label, cell, money, row)
         if right then last = { money, right } end
     end
     local cellLeft, cellRight = Edge(cell, "GetLeft"), ColumnRight(cell, row)
+    if first and cellLeft and first[2] - cellLeft >= width + 8 then
+        pcall(label.SetPoint, label, "LEFT", cell, "LEFT", 4, 0)
+        return "left"
+    end
     if last and cellRight and cellRight - last[2] >= width + 2 then
         pcall(label.SetPoint, label, "LEFT", last[1], "RIGHT", 2, 0)
         return "right"
-    end
-    if first and cellLeft and first[2] - cellLeft >= width + 4 then
-        pcall(label.SetPoint, label, "RIGHT", first[1], "LEFT", -4, 0)
-        return "left"
     end
     pcall(label.SetPoint, label, "LEFT", cell, "LEFT", 4, 0)
     return "start"
