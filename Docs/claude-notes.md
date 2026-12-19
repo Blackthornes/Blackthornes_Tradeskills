@@ -6849,8 +6849,8 @@ glass look. No new file, so `/reload` is enough.
   step (`sunk` black 0.27, a soft shadow inside its top, a faint light at
   its foot unless `opts.lip = false`); every `Theme.Recess` and (where it
   exists) `Widgets.CreateScrollList` sinks; a scroll list's well is drawn
-  on its parent (`opts.host`, shown with the list), so words the parent
-  shows over an empty list stay on top. Rows in a sunk scroll list take
+  on its parent (`opts.host`; it shows, hides and moves with the list), so
+  words the parent shows over an empty list stay on top. Rows in a sunk scroll list take
   `sunkAlt`, `sunkHover` and `sunkActive` (`Glass.SinkRows`), and the well
   ends at the last row shown (`Glass.FitWell`). `Glass.Raise(frame, opts)`
   lifts a filter row or a heading row a step (`raised` white 0.036, a light
@@ -6865,8 +6865,10 @@ glass look. No new file, so `/reload` is enough.
 - The gold rim lights the glass just inside it (`rimGlow`, `rimGlowSide`,
   `rimGlowFoot`); at a cut corner the two lights meet on the slant.
 - Every new piece joins the window's body (`Glass.Follow2`), so See-Through
-  fades it with the glass. Each walk up a frame's parents stops after 16
-  steps.
+  fades it with the glass, and the rim light goes out with the rim inside
+  the one window. Each walk up a frame's parents stops after 16 steps. A
+  frame's own SetScript drops hooks on it, so the top fade and the bands
+  hook through `KeepHook`, which hooks again after each SetScript.
 - `tools/test_glassread.lua` holds every word at 4.5 to 1 inside a sunk
   list and on a band too, the sunk stripe at 1.14 and the picked row at
   1.2 against both neighbours. `tools/test_glasslook.lua` checks the new

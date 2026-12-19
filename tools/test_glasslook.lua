@@ -1448,6 +1448,65 @@ do
     inner:Show()
     check("and comes back with it", under.shown == true)
 
+    -- Found in review (FILE_VERSION 18): inside the one window the rim is
+    -- put out, and its light must go with it.
+    body:SetHosted(true)
+    local lit = 0
+    for _, tex in ipairs(body.rimGlow) do if tex.shown ~= false then lit = lit + 1 end end
+    check("inside the one window the rim light goes out with the rim", lit == 0)
+    body:SetHosted(false)
+
+    -- A window's own SetScript drops hooks on it; the top fade and a band's
+    -- tab line must still follow its size.
+    local hook = rawget(_G, "hooksecurefunc")
+    _G.hooksecurefunc = function(object, method, fn)
+        local real = object[method]
+        object[method] = function(...)
+            local a, b, c = real(...)
+            fn(...)
+            return a, b, c
+        end
+    end
+    local tall = Window()
+    tall:SetSize(400, 600)
+    Theme.Fill(tall, "window", 0.88)
+    local fade = rawget(tall, "glassBody").fade
+    tall:SetScript("OnSizeChanged", function() end)
+    tall:SetSize(400, 60)
+    check("a short window's top fade fits it after its own size script", fade and fade.height < 20,
+        fade and fade.height)
+
+    -- A list's well on its parent goes with the list's own Hide, even while
+    -- the parent is hidden (no OnHide then), and moves with the list.
+    local holder = Region(frame)
+    local moving = Region(holder)
+    moving.SetParent = function(self, p) self.parent = p end
+    local placed = {}
+    local function Keeps(host)
+        host.CreateTexture = function(self, _, layer)
+            local tex = Region(self)
+            tex.layer = layer
+            tex.SetParent = function(t, p) t.parent = p end
+            placed[#placed + 1] = tex
+            return tex
+        end
+        return host
+    end
+    Keeps(holder)
+    local held = Glass.Sink(moving, { host = holder })
+    moving.scripts = {}
+    moving:Hide()
+    check("hidden while its parent is hidden, the well goes too", held and held.shown == false)
+    moving:Show()
+    local other = Region(frame)
+    moving:SetParent(other)
+    check("moved to another frame, the well goes with it", held and held.parent == other and held.shown ~= false)
+    local glassy = Region(frame)
+    glassy.glassBody = { paints = {} }
+    moving:SetParent(glassy)
+    check("moved onto a window's own glass, the well goes out", held and held.shown == false)
+    _G.hooksecurefunc = hook
+
     Fresh("missing")
     Glass, Theme = ns.GlassLook, ns.Theme
     local plain = Theme.CreateLabel(Labels(Window()), "normal", "text")

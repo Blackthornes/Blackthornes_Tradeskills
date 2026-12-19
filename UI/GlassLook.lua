@@ -158,6 +158,19 @@ local function Tint(base, a)
     return mix
 end
 
+-- Hook `fn` on `frame`'s `script`, and again each time the frame's own
+-- SetScript sets that script (which drops every hook on it).
+local function KeepHook(frame, script, fn)
+    if type(frame) ~= "table" or type(frame.HookScript) ~= "function" then return end
+    pcall(frame.HookScript, frame, script, fn)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) == "function" then
+        pcall(hook, frame, "SetScript", function(self, name)
+            if name == script then pcall(self.HookScript, self, script, fn) end
+        end)
+    end
+end
+
 -- The glass look's own colors, as Blackthornes UI names them.
 Glass.COLORS = {
     bodyTop = Rgb(40, 42, 45),
@@ -977,7 +990,7 @@ function Glass.Body(frame, opts)
     for i = before + 1, #body.pieces do body.rimPieces[#body.rimPieces + 1] = body.pieces[i] end
     local glass = Shape(2 * rim, math.max(0, cut - rim), -6, "bodyTop", alpha,
         "bodyUpper", alpha, "bodyMid", midAlpha, "bodyBottom", alpha, Glass.BODY_FADE)
-    body.corners, body.upper, body.lower = glass.corners, glass.upper, glass.lower
+    body.corners, body.upper, body.lower, body.fade = glass.corners, glass.upper, glass.lower, glass.fade
     -- The top's light fades over Glass.BODY_FADE, never more than a
     -- fifth of the glass, so a short panel shades as it does today.
     if glass.fade and glass.upper then
@@ -990,7 +1003,7 @@ function Glass.Body(frame, opts)
             glass.fade:SetHeight(math.max(0.01, math.min(Glass.BODY_FADE, h / 5)))
         end
         Fade()
-        if type(frame.HookScript) == "function" then pcall(frame.HookScript, frame, "OnSizeChanged", Fade) end
+        KeepHook(frame, "OnSizeChanged", Fade)
     end
     body.rim = rimShape
 
@@ -1037,6 +1050,7 @@ function Glass.Body(frame, opts)
         -- A piece at a corner, from (u0, v0) to (u1, v1) in from the glass's
         -- corner: u along the top or foot, v down or up the side.
         local function Piece(corner, u0, v0, u1, v1, paint, coords)
+            if u1 - u0 <= 0.01 or v1 - v0 <= 0.01 then return nil end
             local tex = Tex("BACKGROUND", -5)
             local point, sx, sy = corner[1], corner[2], corner[3]
             tex:SetPoint(point, frame, point, sx * (inset + u0), sy * (inset + v0))
@@ -1045,11 +1059,10 @@ function Glass.Body(frame, opts)
                 tex:SetTexture(Glass.MEDIA .. "cut_fill")
                 tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
             end
-            if u1 - u0 <= 0.01 or v1 - v0 <= 0.01 then tex:Hide() end
             return Paint(tex, paint)
         end
         local pieces = {}
-        local function Keep(tex) pieces[#pieces + 1] = tex end
+        local function Keep(tex) if tex then pieces[#pieces + 1] = tex end end
         local mitre = cutArt and c > 0
         for _, corner in ipairs(CORNERS) do
             local top = corner[3] < 0
@@ -1109,6 +1122,8 @@ function Glass.Body(frame, opts)
             Keep(Paint(tex, side[3]))
         end
         body.rimGlow = pieces
+        -- Inside the one window the rim is put out, and its light with it.
+        for _, tex in ipairs(pieces) do body.rimPieces[#body.rimPieces + 1] = tex end
     end
 
     function body:Each(fn)
@@ -1616,14 +1631,32 @@ function Glass.Sink(frame, opts)
             top:SetColorTexture(r, g, b, a * k)
         end
     end
-    -- Drawn on another frame: shown only while the list is.
-    if host ~= frame and type(frame.HookScript) == "function" then
+    -- Drawn on another frame: shown only while the list is, which its own
+    -- Show, Hide and SetShown say even while its parent is hidden. Moved to
+    -- another parent, the pieces go with it; if they can't, they go out.
+    if host ~= frame then
+        local away = false
         local function Shown()
-            local on = type(frame.IsShown) == "function" and frame:IsShown() and true or false
+            local on = not away and type(frame.IsShown) == "function" and frame:IsShown() and true or false
             for _, tex in ipairs(pieces) do tex:SetShown(on) end
         end
-        pcall(frame.HookScript, frame, "OnShow", Shown)
-        pcall(frame.HookScript, frame, "OnHide", Shown)
+        local function Moved()
+            local parent = type(frame.GetParent) == "function" and frame:GetParent() or nil
+            if parent == host or away then return end
+            local moved = type(parent) == "table" and not rawget(parent, "glassBody")
+            for _, tex in ipairs(pieces) do
+                moved = moved and type(tex.SetParent) == "function" and pcall(tex.SetParent, tex, parent)
+            end
+            if moved then host = parent else away = true end
+            Shown()
+        end
+        local hook = rawget(_G, "hooksecurefunc")
+        if type(hook) == "function" then
+            for _, method in ipairs({ "Show", "Hide", "SetShown" }) do pcall(hook, frame, method, Shown) end
+            pcall(hook, frame, "SetParent", Moved)
+        end
+        KeepHook(frame, "OnShow", Shown)
+        KeepHook(frame, "OnHide", Shown)
         Shown()
     end
     Glass.Follow2(frame, paints)
@@ -1668,10 +1701,8 @@ function Glass.Raise(frame, opts)
     Glass.bands[frame] = area
     Glass.TidyRules()
     Glass.TidySoon()
-    if type(frame.HookScript) == "function" then
-        for _, script in ipairs({ "OnSizeChanged", "OnShow", "OnHide" }) do
-            pcall(frame.HookScript, frame, script, Glass.TidyRules)
-        end
+    for _, script in ipairs({ "OnSizeChanged", "OnShow", "OnHide" }) do
+        KeepHook(frame, script, Glass.TidyRules)
     end
     return area
 end
