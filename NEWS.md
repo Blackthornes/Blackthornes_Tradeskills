@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.5
+
+Fixes and changes:
+- In the glass look, words have a soft shadow.
+- In the glass look, lists are a step darker, and filter and heading rows a step lighter.
+- In the glass look, a soft light runs just inside the window's edge.
+- At the auction house, the join gem on the Full Window puts Tradeskills in the one window beside the auction house, with the drawer in it.
+- In the glass look, the tabs no longer hang below the bottom of the one window.
+- On the game's auction house, Show Percent of Value lines up the percent at the left of the price column on every row.
+- The Made For line counts what you paid for materials you bought on the auction house.
+
 ## 1.79.4
 
 Fixes and changes:

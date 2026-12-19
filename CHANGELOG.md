@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.5
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** In the glass look, words have a soft shadow.
+- **Fix.** In the glass look, lists are a step darker, and filter and heading rows a step lighter.
+- **Fix.** In the glass look, a soft light runs just inside the window's edge.
+- **Fix.** At the auction house, the join gem on the Full Window puts Tradeskills in the one window beside the auction house, with the drawer in it.
+- **Fix.** In the glass look, the tabs no longer hang below the bottom of the one window.
+- **Fix.** On the game's auction house, Show Percent of Value lines up the percent at the left of the price column on every row.
+- **Fix.** The Made For line counts what you paid for materials you bought on the auction house.
+
 ## 1.79.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
