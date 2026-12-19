@@ -28,6 +28,10 @@
 --      with a gold tint (it was see-through over the world).
 --  10. Glass.GemRoom says how far in a button beside the gems starts,
 --      clear of all three.
+--  11. Glass words carry a soft shadow. Lists sink a step and filter rows
+--      and headings rise one, fading with See-Through; none of it is made
+--      with the glass look off. A tab strip's line is out while a band
+--      shows right under it, and back when the band hides (FILE_VERSION 18).
 
 local ns
 

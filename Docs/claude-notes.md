@@ -6833,3 +6833,41 @@ holds that (its first part is the same in all five).
   rare and epic colors). GetText and GetTextColor answer what was given.
   A label made with CreateFontString directly does not lift. Icon rings,
   game tooltips and chat keep the game's colors.
+
+## Clearer glass: word shadows, lit layers, rim light (2026-12-19)
+
+`UI/GlassLook.lua` FILE_VERSION 18, the same file in all five, with
+Blackthornes UI's `UI/Glass.lua` to match. Nothing changes without the
+glass look. No new file, so `/reload` is enough.
+
+- Every word from `Theme.CreateLabel` gets a soft black shadow 1 px down
+  and right (`Glass.WORD_SHADOW` 0.6; the window's name and gold words
+  `Glass.WORD_SHADOW_GOLD` 0.7). Words an addon makes its own way (an edit
+  box, a hint) take it through `Glass.ShadeWords(label)`, which does
+  nothing outside glass.
+- Three steps of glass. `Glass.Sink(frame, opts)` sinks a list or well a
+  step (`sunk` black 0.27, a soft shadow inside its top, a faint light at
+  its foot unless `opts.lip = false`); every `Theme.Recess` and (where it
+  exists) `Widgets.CreateScrollList` sinks. Rows in a sunk scroll list take
+  `sunkAlt`, `sunkHover` and `sunkActive` (`Glass.SinkRows`), and the well
+  ends at the last row shown (`Glass.FitWell`). `Glass.Raise(frame, opts)`
+  lifts a filter row or a heading row a step (`raised` white 0.036, a light
+  line on top, a dark one at its foot unless `opts.foot = false`;
+  `opts.to` runs it down to a list's top, `opts.rules` puts out the lines it
+  stands in for). `Glass.Bands(toolbar, headings, list, rule, tight)` does
+  both for a tab. `Glass.RaiseShown` puts a band out and back (a filter row
+  that wrapped beside a pane). A tab strip's hairline is put out while a
+  band shows right under it (`Glass.TidyRules`).
+- The glass between is a shade darker (`bodyUpper` 17,18,21) under a short
+  top fade (`Glass.BODY_FADE`, at most a fifth of the window); a big empty
+  pane keeps the longer light (`Glass.PaneLight`).
+- The gold rim lights the glass just inside it (`rimGlow`, `rimGlowSide`,
+  `rimGlowFoot`); at a cut corner the two lights meet on the slant.
+- Every new piece joins the window's body (`Glass.Follow2`), so See-Through
+  fades it with the glass. Each walk up a frame's parents stops after 16
+  steps.
+- `tools/test_glassread.lua` holds every word at 4.5 to 1 inside a sunk
+  list and on a band too, the sunk stripe at 1.14 and the picked row at
+  1.2 against both neighbours. `tools/test_glasslook.lua` checks the new
+  pieces, their fade and the tab line.
+- Here: the filter row and headings of every list tab sit on bands (`Glass.Bands`), Profit's detail pane keeps its light, and the search, number and quantity boxes shade their words.
