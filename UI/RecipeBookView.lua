@@ -1255,6 +1255,7 @@ local function NewView(opts)
         })
         list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
         list:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", right, 24)
+        Widgets.GlassBands(nil, headings, list, divider)
         widgets.list = list
 
         local empty = Theme.CreateLabel(view, "small", "dim", "CENTER")

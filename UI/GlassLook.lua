@@ -1528,6 +1528,9 @@ local function Area(frame, opts, sublevel)
     if opts.height then
         fill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", r, t)
         fill:SetHeight(opts.height)
+    elseif type(opts.to) == "table" then
+        -- Down to the top of another frame (a band right on a list).
+        fill:SetPoint("BOTTOMRIGHT", opts.to, "TOPRIGHT", r, 0)
     else
         fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", r, -b)
     end
@@ -1595,7 +1598,8 @@ end
 --- A part raised a step off the glass (a filter row, column headings, a
 --- tab row): lighter, a light line along its top and a dark one along its
 --- foot. opts as Glass.Sink, plus opts.height for a band along the top of
---- `frame` only and opts.sublevel to sit over a sunk part's own fill. Where
+--- `frame` only, opts.to for a band down to the top of that frame (and as
+--- wide as it), and opts.sublevel to sit over a sunk part's own fill. Where
 --- a rule already sits along its top (a sunk well's edge), it draws no
 --- light line of its own; a tab strip's hairline right above it is put out,
 --- and its light line takes that place. opts.foot = false draws no dark

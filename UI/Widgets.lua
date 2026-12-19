@@ -3253,6 +3253,21 @@ function Widgets.RowHeight(height)
     return math.max(Widgets.COMPACT_LEAST, height - Widgets.COMPACT_LESS)
 end
 
+--- Glass (UI/GlassLook.lua): a tab's filter row and its column headings sit
+--- on bands a step lighter than the glass, the headings' band right on the
+--- list under them, whose top edge is then the one line there (`rule`, the
+--- line under the headings, is put out). `tight` when the headings sit
+--- right under the filter row, so the two bands keep a thin gap. Nothing
+--- changes without the glass look.
+function Widgets.GlassBands(toolbar, headings, list, rule, tight)
+    local glass = ns.GlassLook
+    if not (glass and glass.Raise) then return end
+    if toolbar then glass.Raise(toolbar, { top = 5, bottom = tight and 3 or 5 }) end
+    if headings and list then
+        glass.Raise(headings, { top = tight and 1 or 5, to = list, foot = false, rules = { rule } })
+    end
+end
+
 function Widgets.CreateScrollList(parent, opts)
     local list = CreateFrame("Frame", nil, parent)
 

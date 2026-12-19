@@ -2337,6 +2337,7 @@ local function Build(container)
 
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 24)
+    Widgets.GlassBands(toolbar, headings, list, divider, true)
     widgets.list = list
 
     local emptyLabel = Theme.CreateLabel(container, "small", "dim", "CENTER")
