@@ -78,9 +78,8 @@
 -- (Glass.Raise: a light line along its top, and a tab strip's line right
 -- above it is put out, Glass.TidyRules). The top's light fades in a short
 -- way (Glass.BODY_FADE), light gathers along the gold rim and meets on a
--- slant at each corner, and a big pane with no words keeps the longer top
--- light (Glass.PaneLight). Every word stays at or above its FILE_VERSION
--- 17 contrast; the picked row stands out from its neighbours as before.
+-- slant at each corner. Every word stays at or above its FILE_VERSION 17
+-- contrast; the picked row stands out from its neighbours as before.
 --
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
@@ -240,9 +239,6 @@ Glass.COLORS = {
     rimGlow = Rgb(246, 218, 146, 0.16),
     rimGlowSide = Rgb(246, 218, 146, 0.07),
     rimGlowFoot = Rgb(246, 218, 146, 0.05),
-    -- A big pane with no words keeps today's longer top light (the alpha
-    -- is worked out from the window's size, Glass.PaneLight).
-    paneLight = White(1),
     -- Three steps of glass: a list sunk a step darker, with a soft shadow
     -- inside its top edge and a faint light along its foot; raised parts a
     -- step lighter, with a light line along the top and a dark one along
@@ -984,7 +980,6 @@ function Glass.Body(frame, opts)
     body.corners, body.upper, body.lower = glass.corners, glass.upper, glass.lower
     -- The top's light fades over Glass.BODY_FADE, never more than a
     -- fifth of the glass, so a short panel shades as it does today.
-    body.alpha, body.midAlpha, body.inset, body.top = alpha, midAlpha, 2 * rim, 2 * rim + math.max(0, cut - rim)
     if glass.fade and glass.upper then
         local inset = 2 * rim
         glass.upper:ClearAllPoints()
@@ -995,7 +990,6 @@ function Glass.Body(frame, opts)
             glass.fade:SetHeight(math.max(0.01, math.min(Glass.BODY_FADE, h / 5)))
         end
         Fade()
-        body.short = true
         if type(frame.HookScript) == "function" then pcall(frame.HookScript, frame, "OnSizeChanged", Fade) end
     end
     body.rim = rimShape
@@ -1543,9 +1537,9 @@ local function Line(frame, anchor, side, key, sublevel)
     end, tex
 end
 
-local function Area(frame, opts, sublevel)
+local function Area(frame, opts, sublevel, host)
     local l, r, t, b = opts.left or 0, opts.right or 0, opts.top or 0, opts.bottom or 0
-    local fill = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+    local fill = (host or frame):CreateTexture(nil, "BACKGROUND", nil, sublevel)
     fill:SetPoint("TOPLEFT", frame, "TOPLEFT", -l, t)
     if opts.height then
         fill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", r, t)
@@ -1568,8 +1562,10 @@ Glass.bands = setmetatable({}, { __mode = "k" })
 --- shadow inside its top edge and a faint light along its foot, as light
 --- from above falls into it. opts.left, .right, .top, .bottom reach past
 --- the frame's edges; opts.fill = false keeps the frame's own fill and
---- opts.lip = false leaves the light off its foot. Once per frame, and
---- never inside a part already sunk.
+--- opts.lip = false leaves the light off its foot. opts.host draws the
+--- pieces on that frame (the list's parent), under words the parent shows
+--- over the list (a "working it out" line), shown while the list is.
+--- Once per frame, and never inside a part already sunk.
 function Glass.Sink(frame, opts)
     if not Glass.On() or type(frame) ~= "table" or rawget(frame, "glassSunk") then return end
     local p, depth = type(frame.GetParent) == "function" and frame:GetParent() or nil, 0
@@ -1580,7 +1576,8 @@ function Glass.Sink(frame, opts)
     end
     frame.glassSunk = true
     opts = opts or {}
-    local area = Area(frame, opts, -8)
+    local host = type(opts.host) == "table" and opts.host or frame
+    local area = Area(frame, opts, -8, host)
     frame.glassWell = area
     frame.glassWellPad = { opts.right or 0, opts.bottom or 0 }
     local paints = {}
@@ -1592,11 +1589,17 @@ function Glass.Sink(frame, opts)
     else
         area:SetColorTexture(0, 0, 0, 0)
     end
-    paints[#paints + 1] = Line(frame, area, "TOP", "sunkShade")
+    local pieces = { area }
+    local paint, piece = Line(host, area, "TOP", "sunkShade")
+    paints[#paints + 1], pieces[#pieces + 1] = paint, piece
     -- A list's well ends at its last row, whose own line marks its foot.
-    if opts.lip ~= false then paints[#paints + 1] = Line(frame, area, "BOTTOM", "sunkLip") end
+    if opts.lip ~= false then
+        paint, piece = Line(host, area, "BOTTOM", "sunkLip")
+        paints[#paints + 1], pieces[#pieces + 1] = paint, piece
+    end
     -- The soft shadow inside the top edge, fading out downward.
-    local shadow = frame:CreateTexture(nil, "BACKGROUND", nil, 6)
+    local shadow = host:CreateTexture(nil, "BACKGROUND", nil, 6)
+    pieces[#pieces + 1] = shadow
     shadow:SetPoint("TOPLEFT", area, "TOPLEFT")
     shadow:SetPoint("TOPRIGHT", area, "TOPRIGHT")
     shadow:SetHeight(Glass.SUNK_SHADOW)
@@ -1612,6 +1615,16 @@ function Glass.Sink(frame, opts)
             local r, g, b, a = Color("sunkShade")
             top:SetColorTexture(r, g, b, a * k)
         end
+    end
+    -- Drawn on another frame: shown only while the list is.
+    if host ~= frame and type(frame.HookScript) == "function" then
+        local function Shown()
+            local on = type(frame.IsShown) == "function" and frame:IsShown() and true or false
+            for _, tex in ipairs(pieces) do tex:SetShown(on) end
+        end
+        pcall(frame.HookScript, frame, "OnShow", Shown)
+        pcall(frame.HookScript, frame, "OnHide", Shown)
+        Shown()
     end
     Glass.Follow2(frame, paints)
     return area
@@ -1787,88 +1800,6 @@ function Glass.SinkRows(list)
             row.glassSunkHover = true
         end
     end
-end
-
---- A big pane with no words keeps today's longer top light (FILE_VERSION
---- 18): the light the shorter fade took from the glass is laid back over
---- the pane, from its top down to the glass's middle, so the pane shades as
---- it did. opts.top reaches that far above the pane (up to a band over it,
---- so no darker strip shows between them). Laid again when the pane's size
---- changes.
-function Glass.PaneLight(pane, opts)
-    if not Glass.On() or type(pane) ~= "table" or rawget(pane, "glassPaneLight") then return end
-    local above = type(opts) == "table" and tonumber(opts.top) or 0
-    local upper = pane:CreateTexture(nil, "BACKGROUND", nil, -8)
-    local lower = pane:CreateTexture(nil, "BACKGROUND", nil, -8)
-    local light = { upper = upper, lower = lower, a = { 0, 0, 0 } }
-    pane.glassPaneLight = light
-    local function Paint(k)
-        local a = light.a
-        Vertical(upper, "paneLight", "paneLight", a[1] * k, a[2] * k)
-        Vertical(lower, "paneLight", "paneLight", a[2] * k, a[3] * k)
-    end
-    local function Lay()
-        local body, window = BodyOf(pane)
-        if not (body and rawget(body, "short") and window) then
-            upper:Hide(); lower:Hide()
-            return
-        end
-        local ok, wTop, wH, pTop, pBottom = pcall(function()
-            return window:GetTop(), window:GetHeight(), pane:GetTop(), pane:GetBottom()
-        end)
-        if not (ok and wTop and wH and pTop and pBottom) then return end
-        -- Depths below the window's top: where the glass starts, where the
-        -- short fade ends, and the middle, where both shades meet again.
-        local g = body.top
-        local f = g + math.min(Glass.BODY_FADE, (wH - 2 * body.inset) / 5)
-        local m = wH / 2
-        local function Mix(a, b, t)
-            local ar, ag, ab = Color(a)
-            local br, bg, bb = Color(b)
-            t = math.max(0, math.min(1, t))
-            return ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t
-        end
-        local function Lost(y)
-            local tr, tg, tb = Mix("bodyTop", "bodyMid", (y - g) / math.max(0.01, m - g))
-            local nr, ng, nb
-            if y < f then
-                nr, ng, nb = Mix("bodyTop", "bodyUpper", (y - g) / math.max(0.01, f - g))
-            else
-                nr, ng, nb = Mix("bodyUpper", "bodyMid", (y - f) / math.max(0.01, m - f))
-            end
-            local most = 0
-            for _, pair in ipairs({ { tr, nr }, { tg, ng }, { tb, nb } }) do
-                most = math.max(most, (pair[1] - pair[2]) / math.max(0.01, 1 - pair[2]))
-            end
-            return most * (body.alpha or 1)
-        end
-        -- From the top of the light down to where the short fade ends, then
-        -- on to the glass's middle: the light lost is a straight ramp on
-        -- each, so two ramps lay it back whole.
-        local y0, yEnd = math.max(wTop - pTop - above, g), math.min(m, wTop - pBottom)
-        local y1 = math.max(y0, math.min(f, yEnd))
-        light.a = { Lost(y0), Lost(y1), Lost(yEnd) }
-        -- A pane near the window's side takes the light out to the glass's
-        -- edge, so no lit box shows beside the rim.
-        local ok2, wRight, pRight = pcall(function() return window:GetRight(), pane:GetRight() end)
-        local reach = 0
-        if ok2 and wRight and pRight and wRight - pRight < 48 then reach = wRight - pRight - body.inset end
-        upper:ClearAllPoints()
-        upper:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, (wTop - pTop) - y0)
-        upper:SetPoint("TOPRIGHT", pane, "TOPRIGHT", reach, (wTop - pTop) - y0)
-        upper:SetHeight(math.max(0.01, y1 - y0))
-        upper:SetShown(y1 > y0)
-        lower:ClearAllPoints()
-        lower:SetPoint("TOPLEFT", upper, "BOTTOMLEFT")
-        lower:SetPoint("TOPRIGHT", upper, "BOTTOMRIGHT")
-        lower:SetHeight(math.max(0.01, yEnd - y1))
-        lower:SetShown(yEnd > y1)
-        Paint((body.shown or 1))
-    end
-    Glass.Follow2(pane, { Paint })
-    Lay()
-    if type(pane.HookScript) == "function" then pcall(pane.HookScript, pane, "OnSizeChanged", Lay) end
-    return light
 end
 
 --------------------------------------------------------------------------------
@@ -3050,7 +2981,10 @@ if ns.Widgets then
     Wrap(ns.Widgets, "CreateScrollList", function(house, parent, opts, ...)
         local list = house(parent, opts, ...)
         if type(list) ~= "table" then return list end
-        local sink = { lip = false }
+        -- Drawn on the parent, under the words it shows over an empty list
+        -- (not on a window's own glass, which would cover it).
+        local host = type(parent) == "table" and not rawget(parent, "glassBody") and parent or nil
+        local sink = { lip = false, host = host }
         for key, value in pairs(type(opts) == "table" and type(opts.glassSink) == "table" and opts.glassSink or {}) do
             sink[key] = value
         end

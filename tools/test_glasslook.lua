@@ -1437,8 +1437,16 @@ do
     check("and out again when it shows", base.alpha == 0)
     Glass.strips[strip] = nil
 
-    local pane = Region(frame)
-    check("a big empty pane gets its longer light", Glass.PaneLight(pane, { top = 3 }) ~= nil)
+    -- A list's well drawn on its parent, under words the parent shows over
+    -- the list (the "working it out" line), there only while the list is.
+    local page = Region(frame)
+    local inner = Region(page)
+    local under = Glass.Sink(inner, { host = page })
+    check("a list's well can be drawn on its parent", under ~= nil and under.parent == page)
+    inner:Hide()
+    check("and goes with the list", under.shown == false)
+    inner:Show()
+    check("and comes back with it", under.shown == true)
 
     Fresh("missing")
     Glass, Theme = ns.GlassLook, ns.Theme
@@ -1448,8 +1456,8 @@ do
     Glass.ShadeWords(loose)
     check("and words made their own way too", loose.shadow == nil)
     local flat = Region(Window())
-    check("without glass nothing sinks, rises or lights a pane",
-        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil and Glass.PaneLight(flat) == nil
+    check("without glass nothing sinks or rises",
+        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil
         and rawget(flat, "glassWell") == nil)
 end
 

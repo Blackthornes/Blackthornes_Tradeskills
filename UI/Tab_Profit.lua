@@ -1081,12 +1081,7 @@ local function BuildDetail(parent)
     -- the list by a line cut into it.
     if Theme.Glass and Theme.Glass() == true then
         Theme.Bare(detail)
-        local cut = Theme.CutLine(detail, "LEFT", 4)
-        -- The pane keeps the glass's long top light, up to the filter row's
-        -- band, and the line beside it runs up to the band too.
-        if ns.GlassLook and ns.GlassLook.PaneLight and ns.GlassLook.PaneLight(detail, { top = 3 }) then
-            cut:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, 3)
-        end
+        Theme.CutLine(detail, "LEFT", 4)
     else
         Theme.AccentStripe(detail, 2, 0.6)
     end

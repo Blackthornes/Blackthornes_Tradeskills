@@ -6848,7 +6848,9 @@ glass look. No new file, so `/reload` is enough.
 - Three steps of glass. `Glass.Sink(frame, opts)` sinks a list or well a
   step (`sunk` black 0.27, a soft shadow inside its top, a faint light at
   its foot unless `opts.lip = false`); every `Theme.Recess` and (where it
-  exists) `Widgets.CreateScrollList` sinks. Rows in a sunk scroll list take
+  exists) `Widgets.CreateScrollList` sinks; a scroll list's well is drawn
+  on its parent (`opts.host`, shown with the list), so words the parent
+  shows over an empty list stay on top. Rows in a sunk scroll list take
   `sunkAlt`, `sunkHover` and `sunkActive` (`Glass.SinkRows`), and the well
   ends at the last row shown (`Glass.FitWell`). `Glass.Raise(frame, opts)`
   lifts a filter row or a heading row a step (`raised` white 0.036, a light
@@ -6859,8 +6861,7 @@ glass look. No new file, so `/reload` is enough.
   that wrapped beside a pane). A tab strip's hairline is put out while a
   band shows right under it (`Glass.TidyRules`).
 - The glass between is a shade darker (`bodyUpper` 17,18,21) under a short
-  top fade (`Glass.BODY_FADE`, at most a fifth of the window); a big empty
-  pane keeps the longer light (`Glass.PaneLight`).
+  top fade (`Glass.BODY_FADE`, at most a fifth of the window).
 - The gold rim lights the glass just inside it (`rimGlow`, `rimGlowSide`,
   `rimGlowFoot`); at a cut corner the two lights meet on the slant.
 - Every new piece joins the window's body (`Glass.Follow2`), so See-Through
@@ -6870,4 +6871,4 @@ glass look. No new file, so `/reload` is enough.
   list and on a band too, the sunk stripe at 1.14 and the picked row at
   1.2 against both neighbours. `tools/test_glasslook.lua` checks the new
   pieces, their fade and the tab line.
-- Here: the filter row and headings of every list tab sit on bands (`Glass.Bands`), Profit's detail pane keeps its light, and the search, number and quantity boxes shade their words.
+- Here: the filter row and headings of every list tab sit on bands (`Glass.Bands`), and the search, number and quantity boxes shade their words.
