@@ -17,6 +17,11 @@
 --      before a commodity's answer came, or a commodity bought while the
 --      last buyout's gold had not left yet (a player's report 2026-12-12,
 --      a Salt Shaker read "Bought For:" at the Thick Leather's gold).
+--   8. Gold that leaves in parts, one for each seller of a commodity bought
+--      from several, is counted whole: three cards at 13g each read
+--      "Bought For:" 4g 33s 33c, a third of their price (a player's report
+--      2026-12-19). In the game's window and in Blackthornes UI's alike,
+--      which both buy through the same calls.
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
@@ -524,6 +529,125 @@ do
     check("and the leather never counts", AHBuys:GetPending(LEATHER), 0)
 
     ns.MethodProfit, ns.DisenchantBuys, ns.DisenchantLedger = nil, nil, nil
+    C_AuctionHouse = nil
+end
+
+print("")
+print("gold that leaves in parts")
+
+do
+    local CARD = 19273
+    local EACH = 130000
+    local costs = {}
+    ns.MethodProfit = { NoteBought = function(_, itemID, quantity, paid)
+        costs[#costs + 1] = { itemID = itemID, quantity = quantity, paid = paid }
+    end }
+    local function CostOf()
+        if #costs == 0 then return "none" end
+        local parts = {}
+        for _, c in ipairs(costs) do parts[#parts + 1] = c.quantity .. " for " .. tostring(c.paid) end
+        return table.concat(parts, ", ")
+    end
+    local listings
+    local key = { itemID = CARD }
+    local function Begin(n)
+        Reset()
+        costs = {}
+        money = 1000000
+        listings = {}
+        for i = 1, n do
+            listings[i] = { auctionID = 700 + i, quantity = 1, buyoutAmount = EACH, itemKey = key }
+        end
+        C_AuctionHouse = {
+            GetNumItemSearchResults = function() return #listings end,
+            GetItemSearchResultInfo = function(_, i) return listings[i] end,
+        }
+        AHBuys:OnItemResults(key)
+    end
+    local function Pay(amount)
+        money = money - amount
+        AHBuys:OnMoney()
+    end
+    -- The game's window: the quote, then Buy Now.
+    local function AskThree()
+        AHBuys:OnStartCommodities(CARD, 3)
+        AHBuys:OnPriceUpdated(EACH, 3 * EACH)
+        AHBuys:OnConfirmCommodities(CARD, 3)
+    end
+
+    Begin(0)
+    AHBuys:OnStartCommodities(CARD, 1)
+    AHBuys:OnPriceUpdated(EACH, EACH)
+    AHBuys:OnConfirmCommodities(CARD, 1)
+    Pay(EACH)
+    AHBuys:Confirm()
+    check("one card for 13g costs 13g", CostOf(), "1 for 130000")
+
+    Begin(0)
+    AskThree()
+    AHBuys:Confirm()
+    Pay(EACH) Pay(EACH) Pay(EACH)
+    check("three cards, answer first, gold in three parts", CostOf(), "3 for 390000")
+
+    Begin(0)
+    AskThree()
+    Pay(EACH)
+    AHBuys:Confirm()
+    Pay(EACH) Pay(EACH)
+    check("three cards, answer after the first part", CostOf(), "3 for 390000")
+
+    Begin(0)
+    AskThree()
+    Pay(EACH) Pay(EACH) Pay(EACH)
+    AHBuys:Confirm()
+    check("three cards, every part before the answer", CostOf(), "3 for 390000")
+    check("and counted once", AHBuys:GetPending(CARD), 3)
+
+    Begin(0)
+    AskThree()
+    Pay(3 * EACH)
+    AHBuys:Confirm()
+    check("three cards, gold at once", CostOf(), "3 for 390000")
+
+    -- Blackthornes UI's Buy tab: the same calls, and the game may send the
+    -- price again after the Confirm click.
+    Begin(0)
+    AHBuys:OnStartCommodities(CARD, 3)
+    AHBuys:OnPriceUpdated(EACH, 3 * EACH)
+    AHBuys:OnConfirmCommodities(CARD, 3)
+    AHBuys:OnPriceUpdated(EACH, 3 * EACH)
+    AHBuys:Confirm()
+    Pay(EACH) Pay(EACH) Pay(EACH)
+    check("Blackthornes UI: three cards, gold in parts", CostOf(), "3 for 390000")
+
+    -- Three buys of one card in a row, each its own listing (either window).
+    Begin(3)
+    for i = 1, 3 do AHBuys:OnPlaceBid(700 + i, EACH) end
+    Pay(EACH) Pay(EACH) Pay(EACH)
+    for i = 1, 3 do AHBuys:Confirm(700 + i) end
+    check("three buyouts in a row", CostOf(), "1 for 130000, 1 for 130000, 1 for 130000")
+
+    -- Less left than the quote and no more comes: that is what it cost.
+    Begin(0)
+    AskThree()
+    AHBuys:Confirm()
+    Pay(2 * EACH)
+    check("part of the gold: nothing written yet", CostOf(), "none")
+    clock = clock + AHBuys.SETTLE_WINDOW + 1
+    AHBuys:DropStale()
+    check("then the gold that left", CostOf(), "3 for 260000")
+
+    -- No answer ever comes, and less than the quote left.
+    Begin(0)
+    AskThree()
+    Pay(2 * EACH)
+    check("no answer, part of the gold: not counted yet", AHBuys:GetPending(CARD), 0)
+    clock = clock + AHBuys.CONFIRM_WINDOW + 1
+    AHBuys:DropStale()
+    check("then it went through", AHBuys:GetPending(CARD), 3)
+    check("for the gold that left", CostOf(), "3 for 260000")
+
+    ns.MethodProfit = nil
     C_AuctionHouse = nil
 end
 

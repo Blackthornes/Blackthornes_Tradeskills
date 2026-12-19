@@ -270,6 +270,16 @@ Why: One slot held the ask, so a buyout clicked while a stack's answer was
   on its way took the stack's gold, and "Bought For:" showed it (a player's
   report, 2026-12-12).
 
+
+## Gold that leaves in parts
+Files: Logic/AHBuys\.lua
+Check: A buy's gold can leave in more than one change, one for each seller
+  of a commodity bought from several. A part never settles the whole buy:
+  the buyout or the quote is what is due, and the rest is waited for.
+  `tools/test_ahbuys.lua` "gold that leaves in parts" holds it.
+Why: A commodity's ask settled on its first copper and the answer took the
+  first part as the price, so three cards read "Bought For:" at a third of
+  what they cost (a player's report, 2026-12-19).
 ## Item data asked for in a big loop
 Lines: GetItemInfo|GetMaxStackSize|GetSellPrice|StackOf\(
 Check: A loop over thousands of items (a scan's rows, the price book) asks

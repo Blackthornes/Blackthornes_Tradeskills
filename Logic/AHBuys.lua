@@ -263,9 +263,13 @@ end
 -- buyout's item at the commodity's gold (a player's report 2026-12-12).
 AHBuys.awaiting = nil
 
--- Purchases the client confirmed before their gold left, oldest first:
--- { {entry, at, spent, ledgerBuy}, ... }. Each is priced by the gold that
+-- Purchases the client confirmed before all their gold left, oldest first:
+-- { {entry, at, spent, due, ledgerBuy}, ... }. Each is priced by the gold that
 -- leaves for it, or keeps the buyout or quote when none is seen in time.
+-- `due` is the buyout or quote: gold can leave in parts, one for each seller
+-- of a commodity bought from several, and the first part alone was taken
+-- for the whole price (a card's "Bought For:" read a third of what it
+-- cost, a player's report 2026-12-19).
 AHBuys.settling = nil
 
 -- The gold last seen, to tell how much left at each change.
@@ -312,9 +316,19 @@ end
 function AHBuys:DropStale()
     local now = Now()
     local waits = self.awaiting
+    local paidPart = {}
     if type(waits) == "table" then
         for i = #waits, 1, -1 do
-            if now - (waits[i].at or 0) > self.CONFIRM_WINDOW then table.remove(waits, i) end
+            local wait = waits[i]
+            if now - (wait.at or 0) > self.CONFIRM_WINDOW then
+                table.remove(waits, i)
+                -- A commodity whose gold left, less than its quote, with no
+                -- answer: it went through, for the gold that left.
+                if not wait.auctionID and (wait.spent or 0) > 0 then
+                    wait.quoted = wait.spent
+                    table.insert(paidPart, 1, wait)
+                end
+            end
         end
         if #waits == 0 then self.awaiting = nil end
     else
@@ -326,12 +340,27 @@ function AHBuys:DropStale()
             local s = settling[i]
             if now - (s.at or 0) > self.SETTLE_WINDOW then
                 table.remove(settling, i)
-                self:NoteCost(s.entry)
+                -- Some gold left, but less than the quote: that is what it cost.
+                if (s.spent or 0) > 0 then
+                    self:Repriced(s)
+                else
+                    self:NoteCost(s.entry)
+                end
             end
         end
         if #settling == 0 then self.settling = nil end
     else
         self.settling = nil
+    end
+    for _, wait in ipairs(paidPart) do self:Settle(wait) end
+end
+
+--- Settle what is still waiting on gold once its time is up, though no
+--- event comes to do it.
+local function CheckLater(seconds)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, (seconds or AHBuys.SETTLE_WINDOW) + 1, function() AHBuys:DropStale() end)
     end
 end
 
@@ -374,12 +403,15 @@ function AHBuys:NotePaid(wait)
         estimate = wait.estimate, paid = wait.price or wait.quoted }
     list[#list + 1] = entry
 
-    if (wait.spent or 0) > 0 then
-        entry.paid = wait.spent
+    local due, spent = entry.paid, wait.spent or 0
+    if spent > 0 and (not due or spent >= due) then
+        entry.paid = spent
     elseif wait.money then
+        -- Not all of it has left yet: the rest is waited for.
         self.settling = self.settling or {}
-        local settling = { entry = entry, at = Now(), spent = 0 }
+        local settling = { entry = entry, at = Now(), spent = spent, due = due }
         self.settling[#self.settling + 1] = settling
+        if spent > 0 then CheckLater() end
         return entry, settling
     end
 
@@ -510,7 +542,7 @@ function AHBuys:TakeMoney()
 
     local open = {}
     for _, s in ipairs(self.settling or {}) do
-        open[#open + 1] = { at = s.at, n = #open, settling = s, price = s.entry.paid }
+        open[#open + 1] = { at = s.at, n = #open, settling = s, price = s.due or s.entry.paid }
     end
     for _, w in ipairs(self.awaiting or {}) do
         if w.money then
@@ -527,8 +559,12 @@ function AHBuys:TakeMoney()
     end)
 
     local takes = {}
+    -- The one whose price, or what is left of it, is the gold that left.
     for _, o in ipairs(open) do
-        if o.price == left then takes[1] = { o, left } break end
+        if o.price and o.price - ((o.settling or o.wait).spent or 0) == left then
+            takes[1] = { o, left }
+            break
+        end
     end
     if #takes == 0 then
         for i, o in ipairs(open) do
@@ -546,12 +582,23 @@ function AHBuys:TakeMoney()
     for _, take in ipairs(takes) do
         local o, amount = take[1], take[2]
         if o.settling then
-            o.settling.spent = (o.settling.spent or 0) + amount
-            self:Repriced(o.settling)
+            local s = o.settling
+            s.spent = (s.spent or 0) + amount
+            -- Part of it: the rest is still to leave.
+            if not o.price or s.spent >= o.price then
+                self:Repriced(s)
+            else
+                CheckLater()
+            end
         else
+            -- A commodity's ask counts once its whole quote has left.
             local wait = o.wait
             wait.spent = (wait.spent or 0) + amount
-            if wait.spent >= (wait.price or 1) then self:Settle(wait) end
+            if wait.spent >= (o.price or 1) then
+                self:Settle(wait)
+            else
+                CheckLater(self.CONFIRM_WINDOW)
+            end
         end
     end
 end
