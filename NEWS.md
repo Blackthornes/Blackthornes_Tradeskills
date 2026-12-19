@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.4
+
+Fixes and changes:
+- The Disenchanting tab shows a 0.5% Nexus Crystal chance as 0.5%, not 1%.
+
 ## 1.79.3
 
 Fixes and changes:
