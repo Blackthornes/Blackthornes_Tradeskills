@@ -561,7 +561,7 @@ function AHBuys:TakeMoney()
     local takes = {}
     -- The one whose price, or what is left of it, is the gold that left.
     for _, o in ipairs(open) do
-        if o.price and o.price - ((o.settling or o.wait).spent or 0) == left then
+        if o.price and (o.price == left or o.price - ((o.settling or o.wait).spent or 0) == left) then
             takes[1] = { o, left }
             break
         end
