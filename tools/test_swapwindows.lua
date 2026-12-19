@@ -10,6 +10,8 @@
 --      Tradeskills, still on Profit; Butler's own window closes.
 --   4. Split at the auction house on its tab: the drawer goes back beside
 --      the auction house and the own window stays shut.
+--   3b. Join at the auction house from Full Window's own window: the one
+--      window docks there on the Auction House tab, the drawer in it.
 --   5. Split, the own window is back on its own layer: the game hands a frame
 --      its new parent's layer, so laid out of the one window it sat on
 --      UIParent's MEDIUM, under the HIGH craft queue, and a click could not
@@ -214,6 +216,47 @@ check("the one window opens on Tradeskills", hub.frame:IsShown() and hub.current
     and Tabs:Hosted() and UI.window:GetParent() == hub.frame.area)
 check("still on Profit", UI.activeTab == "profit")
 check("Butler's own window closed", not butlerOwn:IsShown())
+
+print("3b. join at the auction house from Full Window")
+-- One Window off at the auction house: the drawer hangs beside it and its
+-- Full Window button opens Tradeskills' own window. The join gem there
+-- must put Tradeskills in the one window docked beside the auction house,
+-- with the drawer on its Auction House tab, not the usual tabs on a window
+-- that is not docked (a report, 2026-12-19).
+SW.SetOn(false)
+_G.AuctionHouseFrame = Region()
+_G.AuctionHouseFrame.GetRight = function() return 600 end
+_G.AuctionHouseFrame.GetTop = function() return 650 end
+hub.place = "auction"
+ns.Scanner.isAuctionHouseOpen = true
+Tabs.ahOpened = false
+UI:OpenFullHere()
+check("Full Window, One Window off: the own window", UI.window:IsShown() and not Tabs:Hosted())
+local intoBefore = panel.into
+-- In the glass look the window's glass reaches TAB_HANG (28) below it over
+-- the tabs (Glass.TabsInside).
+UI.window.glassTabsInside = 28
+ownGem.scripts.OnClick(ownGem)
+check("joined: Tradeskills in the one window", SW.On() and Tabs:Hosted())
+check("docked beside the auction house", SW.Docked())
+check("on the Auction House tab, the drawer in it", UI.activeTab == "auctionhouse"
+    and Tabs.atAuction and panel.into == intoBefore + 1)
+local foot = UI.window.points[1]
+check("glass: the window stops short of the one window's foot", foot and foot[1] == "BOTTOMRIGHT"
+    and foot[2] == hub.frame.area and foot[5] == 28)
+local strip = UI:ActiveStrip()
+local at = strip and strip.points[1]
+check("glass: its tabs hang under it, inside the one window", strip == UI.ahTabStrip and strip:IsShown()
+    and at and at[1] == "TOPLEFT" and at[2] == UI.window and at[3] == "BOTTOMLEFT" and at[5] == 0)
+oneGem.scripts.OnClick(oneGem)
+UI.window.glassTabsInside = nil
+check("split again: the drawer goes back beside it", not SW.On() and not Tabs.atAuction)
+SW.Left("auction")
+_G.AuctionHouseFrame = nil
+ns.Scanner.isAuctionHouseOpen = false
+hub.place = nil
+SW.SetOn(true)
+UI:Show()
 
 print("4. split at the auction house")
 UI:SelectTab("queue")
