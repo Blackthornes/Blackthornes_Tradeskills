@@ -1104,7 +1104,7 @@ function DealsFavor:Build(view, toolbar)
     })
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 24 + GOAL_HEIGHT + 6)
-    Widgets.GlassBands(nil, headings, list, divider)
+    if ns.GlassLook and ns.GlassLook.Bands then ns.GlassLook.Bands(nil, headings, list, divider) end
     widgets.list = list
 
     local goal = BuildGoal(view)

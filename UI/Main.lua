@@ -2033,6 +2033,7 @@ function UI:ShowTransferDialog(mode)
         editBox:SetAutoFocus(false)
         editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
         editBox:SetTextColor(Theme.Unpack("text"))
+        if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(editBox) end
         editBox:SetWidth(500)
         editBox:SetScript("OnEscapePressed", function() dialog:Hide() end)
 

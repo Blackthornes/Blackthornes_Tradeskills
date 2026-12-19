@@ -1416,6 +1416,7 @@ local function BuildDetail(parent)
     quantity:SetJustifyH("CENTER")
     quantity:SetFont(Theme.FONT, Theme.sizes.small, "")
     quantity:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(quantity) end
     quantity:SetText("1")
     quantity:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)

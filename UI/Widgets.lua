@@ -1261,6 +1261,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     editBox:SetAutoFocus(false)
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(editBox) end
 
     local hint = Theme.CreateLabel(container, "small", "dim")
     hint:SetPoint("LEFT", inset, 0)
@@ -1382,6 +1383,7 @@ function Widgets.CreateNumberBox(parent, opts)
     editBox:SetJustifyH(opts.justify or "RIGHT")
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(editBox) end
 
     local decimals = opts.decimals or 0
 
@@ -1410,6 +1412,7 @@ function Widgets.CreateNumberBox(parent, opts)
         placeholder = container:CreateFontString(nil, "OVERLAY")
         placeholder:SetFont(Theme.FONT, Theme.sizes.small, "")
         placeholder:SetTextColor(Theme.Unpack("dim"))
+        if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(placeholder) end
         placeholder:SetPoint("TOPLEFT", 5, 0)
         placeholder:SetPoint("BOTTOMRIGHT", -5, 0)
         placeholder:SetJustifyH(opts.justify or "RIGHT")
@@ -3251,21 +3254,6 @@ function Widgets.RowHeight(height)
     height = height or 22
     if not Widgets.Compact() or height > Widgets.COMPACT_MOST then return height end
     return math.max(Widgets.COMPACT_LEAST, height - Widgets.COMPACT_LESS)
-end
-
---- Glass (UI/GlassLook.lua): a tab's filter row and its column headings sit
---- on bands a step lighter than the glass, the headings' band right on the
---- list under them, whose top edge is then the one line there (`rule`, the
---- line under the headings, is put out). `tight` when the headings sit
---- right under the filter row, so the two bands keep a thin gap. Nothing
---- changes without the glass look.
-function Widgets.GlassBands(toolbar, headings, list, rule, tight)
-    local glass = ns.GlassLook
-    if not (glass and glass.Raise) then return end
-    if toolbar then glass.Raise(toolbar, { top = 5, bottom = tight and 3 or 5 }) end
-    if headings and list then
-        glass.Raise(headings, { top = tight and 1 or 5, to = list, foot = false, rules = { rule } })
-    end
 end
 
 function Widgets.CreateScrollList(parent, opts)

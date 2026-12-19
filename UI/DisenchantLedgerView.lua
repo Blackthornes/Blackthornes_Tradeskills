@@ -565,7 +565,7 @@ function LedgerView:Build(container, above)
     })
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", 0, 0)
-    Widgets.GlassBands(nil, headings, list, divider)
+    if ns.GlassLook and ns.GlassLook.Bands then ns.GlassLook.Bands(nil, headings, list, divider) end
     w.list = list
 
     local empty = Theme.CreateLabel(left, "small", "dim", "CENTER")

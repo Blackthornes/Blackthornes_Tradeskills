@@ -67,6 +67,21 @@
 -- and chat keep the game's colors. Every word passes 4.5 to 1 against
 -- what is behind it (tools/test_glassread.lua).
 --
+-- FILE_VERSION 18 (2026-12-19, the owner's pick): easier to see. Every
+-- glass word has a soft shadow 1 unit down and right (Glass.Shade; gold
+-- words and the window's name a little stronger), words an addon makes its
+-- own way take it through Glass.ShadeWords. The glass has three steps: a
+-- list or well sinks a step (Glass.Sink, every Recess and scroll list:
+-- darker, a soft shadow inside its top edge, its stripe, hover and picked
+-- row a step darker too, Glass.SinkRows, and its well ends with its last
+-- row, Glass.FitWell), a filter row or a row of headings rises a step
+-- (Glass.Raise: a light line along its top, and a tab strip's line right
+-- above it is put out, Glass.TidyRules). The top's light fades in a short
+-- way (Glass.BODY_FADE), light gathers along the gold rim and meets on a
+-- slant at each corner, and a big pane with no words keeps the longer top
+-- light (Glass.PaneLight). Every word stays at or above its FILE_VERSION
+-- 17 contrast; the picked row stands out from its neighbours as before.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -111,7 +126,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 17
+Glass.FILE_VERSION = 18
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -617,6 +632,13 @@ function Glass.Shade(label, colorKey, strength)
     pcall(label.SetShadowColor, label, 0, 0, 0, a)
     pcall(label.SetShadowOffset, label, 1, -1)
     return label
+end
+
+--- The same shadow on words an addon makes its own way (an edit box, a
+--- hint in an empty box), only while the glass look is on.
+function Glass.ShadeWords(label, colorKey)
+    if not Glass.On() then return label end
+    return Glass.Shade(label, colorKey)
 end
 
 -- Read as the saved settings arrive, before any window is built, so every
@@ -1479,7 +1501,7 @@ end
 -- or raised part with the glass it sits in, and the frame it belongs to.
 local function BodyOf(frame)
     local p, depth = frame, 0
-    while type(p) == "table" and depth < 12 do
+    while type(p) == "table" and depth < 16 do
         local body = rawget(p, "glassBody")
         if type(body) == "table" and type(body.paints) == "table" then return body, p end
         if type(p.GetParent) ~= "function" then return nil end
@@ -1551,7 +1573,7 @@ Glass.bands = setmetatable({}, { __mode = "k" })
 function Glass.Sink(frame, opts)
     if not Glass.On() or type(frame) ~= "table" or rawget(frame, "glassSunk") then return end
     local p, depth = type(frame.GetParent) == "function" and frame:GetParent() or nil, 0
-    while type(p) == "table" and depth < 8 do
+    while type(p) == "table" and depth < 16 do
         if rawget(p, "glassSunk") then return end
         p = type(p.GetParent) == "function" and p:GetParent() or nil
         depth = depth + 1
@@ -1652,6 +1674,18 @@ function Glass.RaiseShown(frame, shown)
     frame.glassBandShown = shown
     for _, piece in ipairs(pieces) do piece:SetShown(shown) end
     Glass.TidyRules()
+end
+
+--- A list's filter row and its column headings on raised bands, the
+--- headings' band right on the list under them, whose top edge is then the
+--- one line there (`rule`, the line under the headings, is put out).
+--- `tight` when the headings sit right under the filter row, so the two
+--- bands keep a thin gap.
+function Glass.Bands(toolbar, headings, list, rule, tight)
+    if toolbar then Glass.Raise(toolbar, { top = 5, bottom = tight and 3 or 5 }) end
+    if headings and list then
+        Glass.Raise(headings, { top = tight and 1 or 5, to = list, foot = false, rules = { rule } })
+    end
 end
 
 --- Once more on the next frame, when both a band and the strip over it
