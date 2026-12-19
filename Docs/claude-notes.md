@@ -4203,6 +4203,7 @@ arrows, bars, trackers, the Zone Board and similar pieces get none.
   back to `open` and a join to `SharedWindow.Open(key)`, so an older
   copy still works.
 - Here: the main window (`TSTabs` in `UI/Main.lua`; a docked tab, the Auction House, Crafting or Mail, is left to go back beside the game's window on a split, and the own window stays shut) carry the join gem.
+- Joined at the auction house (2026-12-19): `TSTabs:Enter` asks to hear docks (`TSTabs:HearDocks`), so the dock that follows the join brings the Auction House tab and the drawer in. Before, only `AtAuctionHouse` asked, which never ran with the one window off. In the glass look the window stops `TSTabs.GlassHang()` short of the area's foot and its tabs sit in that room, inside the one window.
 - Words: the six tooltip strings in every locale (deDE from the mockup).
 - Tested in `tools/test_swapgem.lua` (the same in all five) and
   `tools/test_swapwindows.lua` (this addon's windows in the fake game).

@@ -1510,32 +1510,6 @@ function UI:AttachToAuctionHouse()
     if ns.PostPanel then ns.PostPanel:Attach() end
 end
 
---- The Full Window button left of Scan, while the drawer hangs on its own
---- beside the auction house (ts-improve-2, the owner said build it,
---- 2026-11-26), so nobody is stuck with the slim panel. Hidden while the
---- drawer is the one window's Auction House tab. The button when it shows.
-function UI:PlaceFullWindowButton(bar)
-    local full = self.fullWindowButton
-    if not full then
-        full = Widgets.CreateButton(bar, L["Full Window"], function()
-            UI:OpenFullHere()
-        end, {
-            width = FitButtonWidth({ L["Full Window"] }, 70),
-            height = AUCTION_BAR_BUTTON_HEIGHT,
-        })
-        self.fullWindowButton = full
-    end
-    local panel = ns.PostPanel
-    if (panel and panel.inOne) or not self.auctionButton then
-        full:Hide()
-        return nil
-    end
-    full:ClearAllPoints()
-    full:SetPoint("RIGHT", self.auctionButton, "LEFT", -AUCTION_BAR_GAP, 0)
-    full:Show()
-    return full
-end
-
 --- A Post button beside the Scan button on the auction house window.
 --
 -- Left-click lists the most valuable stack; posting needs a hardware event per
@@ -3158,7 +3132,18 @@ function TSTabs:LayIn()
     if ns.Motion then pcall(ns.Motion.Settle, ns.Motion, frame) end
     if frame:GetParent() ~= area then frame:SetParent(area) end
     frame:ClearAllPoints()
-    frame:SetAllPoints(area)
+    -- In the glass look the tabs sit inside the window's glass, which reaches
+    -- TAB_HANG below it (Glass.TabsInside). Hung below the area they fell
+    -- out past the one window's foot, its glass with them (a report,
+    -- 2026-12-19), so the window stops short of the foot and the tabs fill
+    -- the rest.
+    local hang = TSTabs.GlassHang()
+    if hang > 0 then
+        frame:SetPoint("TOPLEFT", area, "TOPLEFT", 0, 0)
+        frame:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", 0, hang)
+    else
+        frame:SetAllPoints(area)
+    end
     frame:SetScale(1)
     TSBare(true)
     TSTabs:HangStrips()
@@ -3170,6 +3155,21 @@ end
 function TSTabs:HangStrips()
     local area = self.area
     if not area then return end
+    if TSTabs.GlassHang() > 0 then
+        -- Inside the glass: under the window, within the area, as on its own.
+        local frame = UI.window
+        local ok, width = pcall(area.GetWidth, area)
+        for _, strip in ipairs(TSTabs.AllStrips()) do
+            strip:ClearAllPoints()
+            strip:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", TAB_INSET, 0)
+            if ok and type(width) == "number" and width > 0 and strip.SetRoom then
+                strip:SetRoom(width - 2 * TAB_INSET)
+            end
+        end
+        local showing = UI:ActiveStrip()
+        for _, strip in ipairs(TSTabs.AllStrips()) do strip:SetShown(strip == showing) end
+        return
+    end
     local one = area:GetParent()
     local drop = 8
     if one then
@@ -3187,6 +3187,15 @@ function TSTabs:HangStrips()
     end
     local showing = UI:ActiveStrip()
     for _, strip in ipairs(TSTabs.AllStrips()) do strip:SetShown(strip == showing) end
+end
+
+--- How far the window's glass reaches below it over its tabs: TAB_HANG in
+--- the glass look, else 0 (the tabs hang below, out over the world).
+function TSTabs.GlassHang()
+    local frame = UI.window
+    if type(frame) ~= "table" then return 0 end
+    local hang = tonumber(rawget(frame, "glassTabsInside"))
+    return hang and hang > 0 and hang or 0
 end
 
 --- Every row of tabs the window has: the usual, the auction house's and
@@ -3231,8 +3240,10 @@ function TSTabs:Grow()
     if okW and type(areaW) == "number" and areaW > 0 and areaW < WINDOW_WIDTH then
         one:SetWidth(one:GetWidth() + (WINDOW_WIDTH - areaW))
     end
-    if okH and type(areaH) == "number" and areaH > 0 and areaH < WINDOW_HEIGHT then
-        one:SetHeight(one:GetHeight() + (WINDOW_HEIGHT - areaH))
+    -- In the glass look the tabs take room inside the area too.
+    local need = WINDOW_HEIGHT + TSTabs.GlassHang()
+    if okH and type(areaH) == "number" and areaH > 0 and areaH < need then
+        one:SetHeight(one:GetHeight() + (need - areaH))
     end
     if ns.SharedWindow and ns.SharedWindow.Fit then ns.SharedWindow.Fit(one) end
 end
@@ -3243,10 +3254,22 @@ function TSTabs:Open(key)
     if key then UI:SelectTab(key) end
 end
 
+--- Hear the one window dock, move while docked and undock, once, so the
+--- tabs follow. Also on the way in: joined at the auction house with the
+--- swap gem, the one window docks after Tradeskills is in, and nothing else
+--- had asked to hear it (2026-12-19).
+function TSTabs:HearDocks(One)
+    One = One or TSTabs.One()
+    if self.watching or not (One and One.Watch) then return end
+    self.watching = true
+    pcall(One.Watch, function() TSTabs:Settle() end)
+end
+
 --- Tradeskills goes into the one window: called by it (host.enter).
 function TSTabs:Enter(area)
     if not area then return end
     self.area = area
+    TSTabs:HearDocks()
     UI:Build()
     UI:AskedAtAuction()
     TSTabs:LayIn()
@@ -3373,10 +3396,7 @@ end
 function TSTabs:AtAuctionHouse()
     local One = TSTabs.One()
     if not (One and One.Hosts and One.Hosts("tradeskills")) then return false end
-    if not self.watching and One.Watch then
-        self.watching = true
-        pcall(One.Watch, function() TSTabs:Settle() end)
-    end
+    TSTabs:HearDocks(One)
     -- "At The Auction House:" (UI.WindowAt): Slim Panel leaves the one
     -- window shut and the drawer hangs beside the auction house; Round
     -- Button opens it folded. Opened by the player on this visit, it opens.
@@ -3409,10 +3429,7 @@ function TSTabs:AtDock(place)
     local One = TSTabs.One()
     if not (One and One.Hosts and One.Hosts("tradeskills")) then return false end
     if InCombatLockdown and InCombatLockdown() then return self.atDock == place end
-    if not self.watching and One.Watch then
-        self.watching = true
-        pcall(One.Watch, function() TSTabs:Settle() end)
-    end
+    TSTabs:HearDocks(One)
     self.dockOpened = self.dockOpened or {}
     -- Slim Panel or Stay Closed for this place (UI.WindowAt; "Small Craft
     -- Queue:" ticked reads as Slim Panel, a player's request, 2026-11-17):
