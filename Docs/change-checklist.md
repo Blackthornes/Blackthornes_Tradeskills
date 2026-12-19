@@ -591,3 +591,14 @@ Check: A buy is counted once. Your own lists and the craft queue count a
 Why: Buying 12 of 20 from a list's Search All dropped the item while 8 were
   still needed, and Blackthornes UI's Buy tab offered 20 more after all 20
   were bought (2026-12-14).
+
+## Tradeskills laid into the one window
+Lines: TSTabs:(LayIn|HangStrips|Grow|Enter)|One\.Watch|glassTabsInside
+Check: Every way in (the rail, Route, the swap gem's join, at the auction
+  house or not) hears the one window dock (`TSTabs:HearDocks`), so the
+  Auction House tab and the drawer follow a dock that comes after the
+  window is in. In the glass look the tabs sit inside the one window
+  (`TSTabs.GlassHang`), never hung below its foot.
+Why: Joined with the swap gem from Full Window's own window at the auction
+  house, the one window docked without the Auction House tab, and in the
+  glass look the tabs and their glass hung off its bottom (2026-12-19).
