@@ -22,6 +22,9 @@
 --      "Bought For:" 4g 33s 33c, a third of their price (a player's report
 --      2026-12-19). In the game's window and in Blackthornes UI's alike,
 --      which both buy through the same calls.
+--   9. Made For takes what the buys cost: Linen bought at 1g in either
+--      window and worth 3g when a bolt is made reads 2g, not 6g (a
+--      player's report 2026-12-19).
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
@@ -649,6 +652,61 @@ do
 
     ns.MethodProfit = nil
     C_AuctionHouse = nil
+end
+
+print("")
+print("Made For takes what was paid, in either window")
+
+do
+    ns.Config.GetRealmKey = function() return "Realm-A" end
+    ns.Util.IsBoundOnPickup = function() return false end
+    assert(loadfile(lfs_cwd .. "/Logic/MethodProfit.lua"))("Blackthornes_TS", ns)
+    assert(loadfile(lfs_cwd .. "/Logic/CraftedCost.lua"))("Blackthornes_TS", ns)
+    local G = 10000
+    local function MadeForBolt(buy)
+        Reset()
+        ns.db.methodLog, ns.db.craftedCosts = nil, nil
+        money = 1000000
+        LOWEST[CLOTH] = 1 * G
+        buy()
+        money = money - 20 * G
+        AHBuys:OnMoney()
+        clock = clock + 3600
+        LOWEST[CLOTH] = 3 * G                    -- the market went up
+        local each = ns.CraftedCost:NoteCraft(BOLT_RECIPE)
+        LOWEST[CLOTH] = 10
+        return each
+    end
+
+    -- The game's window: the quote, then Buy Now.
+    check("game's window: a bolt from 1g Linen is 2g", MadeForBolt(function()
+        AHBuys:OnStartCommodities(CLOTH, 20)
+        AHBuys:OnPriceUpdated(1 * G, 20 * G)
+        AHBuys:OnConfirmCommodities(CLOTH, 20)
+        AHBuys:Confirm()
+    end), 2 * G)
+
+    -- Blackthornes UI's Buy tab: the price may come again after Confirm.
+    check("Blackthornes UI: a bolt from 1g Linen is 2g", MadeForBolt(function()
+        AHBuys:OnStartCommodities(CLOTH, 20)
+        AHBuys:OnPriceUpdated(1 * G, 20 * G)
+        AHBuys:OnConfirmCommodities(CLOTH, 20)
+        AHBuys:OnPriceUpdated(1 * G, 20 * G)
+        AHBuys:Confirm()
+    end), 2 * G)
+
+    check("never bought: at its worth", (function()
+        Reset()
+        ns.db.methodLog, ns.db.craftedCosts = nil, nil
+        LOWEST[CLOTH] = 3 * G
+        local each = ns.CraftedCost:NoteCraft(BOLT_RECIPE)
+        LOWEST[CLOTH] = 10
+        return each
+    end)(), 6 * G)
+
+    ns.MethodProfit, ns.CraftedCost, ns.BuyLog = nil, nil, nil
+    ns.db.methodLog, ns.db.craftedCosts = nil, nil
+    ns.Config.GetRealmKey, ns.Util.IsBoundOnPickup = nil, nil
 end
 
 print("")
