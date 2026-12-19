@@ -1261,6 +1261,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     editBox:SetAutoFocus(false)
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(editBox) end
 
     local hint = Theme.CreateLabel(container, "small", "dim")
     hint:SetPoint("LEFT", inset, 0)
@@ -1382,6 +1383,7 @@ function Widgets.CreateNumberBox(parent, opts)
     editBox:SetJustifyH(opts.justify or "RIGHT")
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
     editBox:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(editBox) end
 
     local decimals = opts.decimals or 0
 
@@ -1410,6 +1412,7 @@ function Widgets.CreateNumberBox(parent, opts)
         placeholder = container:CreateFontString(nil, "OVERLAY")
         placeholder:SetFont(Theme.FONT, Theme.sizes.small, "")
         placeholder:SetTextColor(Theme.Unpack("dim"))
+        if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(placeholder) end
         placeholder:SetPoint("TOPLEFT", 5, 0)
         placeholder:SetPoint("BOTTOMRIGHT", -5, 0)
         placeholder:SetJustifyH(opts.justify or "RIGHT")

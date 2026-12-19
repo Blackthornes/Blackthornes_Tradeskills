@@ -1411,6 +1411,7 @@ local function BuildDetail(parent)
     quantity:SetJustifyH("CENTER")
     quantity:SetFont(Theme.FONT, Theme.sizes.small, "")
     quantity:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(quantity) end
     quantity:SetText("1")
     quantity:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -3137,6 +3138,10 @@ local function BuildCrafts(container)
     toolbar:SetPoint("TOPLEFT", 8, -8)
     toolbar:SetPoint("TOPRIGHT", -8, -8)
     toolbar:SetHeight(TOOLBAR_LINE)
+    -- Glass: the filter row sits on a band a step lighter than the glass.
+    if ns.GlassLook and ns.GlassLook.Raise then
+        ns.GlassLook.Raise(toolbar, { top = 5, bottom = 5 })
+    end
 
     -- Every tab's option bar runs dropdowns, then search, then tick boxes
     -- (a player's request, 2026-10-06). The headings do the sorting.
@@ -3261,6 +3266,9 @@ local function BuildCrafts(container)
                 -((spot.line - 1) * (TOOLBAR_LINE + TOOLBAR_GAP) + TOOLBAR_LINE / 2))
         end
         toolbar:SetHeight(plan.height)
+        -- Wrapped onto lines beside the craft pane, the row keeps no band,
+        -- so none crosses the pane.
+        if ns.GlassLook and ns.GlassLook.RaiseShown then ns.GlassLook.RaiseShown(toolbar, plan.lines <= 1) end
     end
     toolbar:SetScript("OnSizeChanged", FitToolbar)
     FitToolbar()
@@ -3447,6 +3455,11 @@ local function BuildCrafts(container)
     local divider = Theme.CreateDivider(container, "borderLit")
     divider:SetPoint("TOPLEFT", headings, "BOTTOMLEFT", 0, -2)
     divider:SetPoint("TOPRIGHT", headings, "BOTTOMRIGHT", 0, -2)
+    -- Glass: the headings sit on a band right on the list, whose top edge
+    -- is the one line under them.
+    if ns.GlassLook and ns.GlassLook.Raise then
+        ns.GlassLook.Raise(headings, { top = 5, bottom = 7, foot = false, rules = { divider } })
+    end
 
     -- List
     local list = Widgets.CreateScrollList(container, {

@@ -1888,6 +1888,7 @@ local function BuildDetails(container)
     })
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 24)
+    if ns.GlassLook and ns.GlassLook.Bands then ns.GlassLook.Bands(toolbar, headings, list, divider, true) end
     widgets.list = list
 
     local emptyLabel = Theme.CreateLabel(container, "small", "dim", "CENTER")

@@ -28,6 +28,10 @@
 --      with a gold tint (it was see-through over the world).
 --  10. Glass.GemRoom says how far in a button beside the gems starts,
 --      clear of all three.
+--  11. Glass words carry a soft shadow. Lists sink a step and filter rows
+--      and headings rise one, fading with See-Through; none of it is made
+--      with the glass look off. A tab strip's line is out while a band
+--      shows right under it, and back when the band hides (FILE_VERSION 18).
 
 local ns
 
@@ -1338,6 +1342,186 @@ do
     local width = card and card.keep and card.keep:GetWidth()
     check("the card's buttons are wider than 120 for long words", type(width) == "number" and width > 120)
     if card then card:Hide() end
+end
+
+print("")
+print("word shadows, lit layers and the rim light (FILE_VERSION 18)")
+do
+    -- Labels that keep the shadow they are given.
+    local function Labels(parent)
+        parent.CreateFontString = function(self)
+            local label = Region(self)
+            label.SetShadowColor = function(s, r, g, b, a) s.shadow = { r, g, b, a } end
+            label.SetShadowOffset = function(s, x, y) s.offset = { x, y } end
+            return label
+        end
+        return parent
+    end
+    Fresh("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("the shared file is version 18 or newer", Glass.FILE_VERSION >= 18)
+    local window = Labels(Window())
+    local label = Theme.CreateLabel(window, "normal", "text")
+    check("a glass word has a soft shadow down and right",
+        label.shadow and label.shadow[4] == Glass.WORD_SHADOW and label.offset
+        and label.offset[1] == 1 and label.offset[2] == -1)
+    local gold = Theme.CreateLabel(window, "normal", "accent")
+    check("gold words have a firmer one", gold.shadow and gold.shadow[4] == Glass.WORD_SHADOW_GOLD)
+    local edit = Labels(Window()):CreateFontString()
+    Glass.ShadeWords(edit)
+    check("words made their own way take it too", edit.shadow and edit.shadow[4] == Glass.WORD_SHADOW)
+
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local frame = Window()
+    local back = Theme.Fill(frame, "window", 0.88)
+    Glass.HasArt = hasArt
+    local body = rawget(frame, "glassBody")
+    check("the rim light is there, corners and runs", body and type(body.rimGlow) == "table" and #body.rimGlow > 8)
+
+    local list = Region(frame)
+    list:SetSize(300, 200)
+    local well = Glass.Sink(list, { lip = false })
+    check("a list sinks into the glass", well ~= nil and rawget(list, "glassWell") == well)
+    check("its well is darker", well and well.color and well.color[1] == 0 and well.color[4] > 0.1)
+    check("a list inside it does not sink twice", Glass.Sink(Region(list)) == nil)
+    local headings = Region(frame)
+    local rule = Region(headings)
+    local band = Glass.Raise(headings, { to = list, foot = false, rules = { rule } })
+    check("headings sit on a raised band", band ~= nil and band.color and band.color[1] == 1)
+    check("the rule under the headings is put out", rule.alpha == 0)
+    check("a band right on a list has no dark line of its own",
+        #(rawget(headings, "glassBandPieces") or {}) == 2)
+    back:SetAlpha(0.15)
+    check("See-Through fades the well and the band with the glass",
+        well.color and math.abs(well.color[4] - Glass.COLORS.sunk[4] * 0.15) < 1e-6
+        and band.color and math.abs(band.color[4] - Glass.COLORS.raised[4] * 0.15) < 1e-6)
+    back:SetAlpha(1)
+
+    -- The well ends at the last row shown: no part row of shade under it.
+    local rows = {}
+    for i = 1, 3 do
+        local row = Region(list)
+        row:SetHeight(22)
+        row.placedY = (i - 1) * 22
+        rows[i] = row
+    end
+    list.rows = rows
+    list:SetHeight(100)
+    Glass.FitWell(list, 22)
+    local foot
+    for _, p in ipairs(well.points) do if p[1] == "BOTTOMRIGHT" then foot = p[5] end end
+    check("the well ends at the last row shown", foot == (100 - 66) % 22, foot)
+
+    -- A tab strip's line goes out while a band shows right under it.
+    local strip = Region(frame)
+    local base = Region(strip)
+    strip.base = base
+    base.GetBottom = function() return 250 end
+    base.GetLeft = function() return 0 end
+    base.GetRight = function() return 400 end
+    local filters = Region(frame)
+    local filterBand = Glass.Raise(filters, { height = 22 })
+    filterBand.GetTop = function() return 250 end
+    filterBand.GetLeft = function() return 10 end
+    filterBand.GetRight = function() return 390 end
+    Glass.strips[strip] = true
+    Glass.TidyRules()
+    check("the tab line is out while a band shows under it", base.alpha == 0)
+    Glass.RaiseShown(filters, false)
+    check("and back when the band is put out", base.alpha == 1)
+    Glass.RaiseShown(filters, true)
+    filters:Hide()
+    check("and back when the band hides", base.alpha == 1)
+    filters:Show()
+    check("and out again when it shows", base.alpha == 0)
+    Glass.strips[strip] = nil
+
+    -- A list's well drawn on its parent, under words the parent shows over
+    -- the list (the "working it out" line), there only while the list is.
+    local page = Region(frame)
+    local inner = Region(page)
+    local under = Glass.Sink(inner, { host = page })
+    check("a list's well can be drawn on its parent", under ~= nil and under.parent == page)
+    inner:Hide()
+    check("and goes with the list", under.shown == false)
+    inner:Show()
+    check("and comes back with it", under.shown == true)
+
+    -- Found in review (FILE_VERSION 18): inside the one window the rim is
+    -- put out, and its light must go with it.
+    body:SetHosted(true)
+    local lit = 0
+    for _, tex in ipairs(body.rimGlow) do if tex.shown ~= false then lit = lit + 1 end end
+    check("inside the one window the rim light goes out with the rim", lit == 0)
+    body:SetHosted(false)
+
+    -- A window's own SetScript drops hooks on it; the top fade and a band's
+    -- tab line must still follow its size.
+    local hook = rawget(_G, "hooksecurefunc")
+    _G.hooksecurefunc = function(object, method, fn)
+        local real = object[method]
+        object[method] = function(...)
+            local a, b, c = real(...)
+            fn(...)
+            return a, b, c
+        end
+    end
+    local tall = Window()
+    tall:SetSize(400, 600)
+    Theme.Fill(tall, "window", 0.88)
+    local fade = rawget(tall, "glassBody").fade
+    tall:SetScript("OnSizeChanged", function() end)
+    tall:SetSize(400, 60)
+    check("a short window's top fade fits it after its own size script", fade and fade.height < 20,
+        fade and fade.height)
+
+    -- A list's well on its parent goes with the list's own Hide, even while
+    -- the parent is hidden (no OnHide then), and moves with the list.
+    local holder = Region(frame)
+    local moving = Region(holder)
+    moving.SetParent = function(self, p) self.parent = p end
+    local placed = {}
+    local function Keeps(host)
+        host.CreateTexture = function(self, _, layer)
+            local tex = Region(self)
+            tex.layer = layer
+            tex.SetParent = function(t, p) t.parent = p end
+            placed[#placed + 1] = tex
+            return tex
+        end
+        return host
+    end
+    Keeps(holder)
+    local held = Glass.Sink(moving, { host = holder })
+    moving.scripts = {}
+    moving:Hide()
+    check("hidden while its parent is hidden, the well goes too", held and held.shown == false)
+    moving:Show()
+    local other = Region(frame)
+    moving:SetParent(other)
+    check("moved to another frame, the well goes with it", held and held.parent == other and held.shown ~= false)
+    local glassy = Region(frame)
+    glassy.glassBody = { paints = {} }
+    moving:SetParent(glassy)
+    check("moved onto a window's own glass, the well sits on the list itself",
+        held and held.parent == moving and held.shown ~= false)
+    moving:SetParent(other)
+    check("moved back off the glass, the well comes back under the words",
+        held and held.parent == other and held.shown ~= false)
+    _G.hooksecurefunc = hook
+
+    Fresh("missing")
+    Glass, Theme = ns.GlassLook, ns.Theme
+    local plain = Theme.CreateLabel(Labels(Window()), "normal", "text")
+    check("without glass a word keeps the house's shadow", plain.shadow == nil)
+    local loose = Labels(Window()):CreateFontString()
+    Glass.ShadeWords(loose)
+    check("and words made their own way too", loose.shadow == nil)
+    local flat = Region(Window())
+    check("without glass nothing sinks or rises",
+        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil
+        and rawget(flat, "glassWell") == nil)
 end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end

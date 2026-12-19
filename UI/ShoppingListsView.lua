@@ -1382,6 +1382,7 @@ local function MakeBox(parent)
     edit:SetAutoFocus(false)
     edit:SetFont(Theme.FONT, Theme.sizes.small, "")
     edit:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(edit) end
     edit:SetMaxLetters(4000)
     local hint = Theme.CreateLabel(box, "small", "dim")
     hint:SetPoint("LEFT", 6, 0)

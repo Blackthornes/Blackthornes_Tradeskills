@@ -1255,6 +1255,7 @@ local function NewView(opts)
         })
         list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
         list:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", right, 24)
+        if ns.GlassLook and ns.GlassLook.Bands then ns.GlassLook.Bands(nil, headings, list, divider) end
         widgets.list = list
 
         local empty = Theme.CreateLabel(view, "small", "dim", "CENTER")

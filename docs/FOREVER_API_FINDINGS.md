@@ -659,3 +659,12 @@ for the list's `getEntry`) and a price cell in `cells` holding a
 `MoneyDisplay`. Not yet seen on Forever. `/bts probe` at the auction house,
 after a search and after picking an item, prints a "percent of value" line
 saying for each list whether rows, data and the price cell were found.
+
+## Snapping glass lines to whole pixels (2026-12-19, not yet probed)
+
+The glass look's one-pixel lines (UI/GlassLook.lua, the edges of a sunk
+list and a raised band, FILE_VERSION 18) call `Texture:SetSnapToPixelGrid(true)`
+and `Texture:SetTexelSnappingBias(0)`, as retail does for thin lines, so a
+line stays one sharp pixel at any UI scale. Not yet seen on Forever. Both
+calls run inside a pcall: a client without them draws the same line,
+perhaps a little soft at some scales, and nothing breaks.

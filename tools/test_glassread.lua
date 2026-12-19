@@ -1,4 +1,4 @@
--- The glass look is easy to read (UI/GlassLook.lua FILE_VERSION 17), outside
+-- The glass look is easy to read (UI/GlassLook.lua FILE_VERSION 18), outside
 -- WoW. The first part is the same file in all five addons; the part after
 -- "This addon's own" is each addon's.
 --
@@ -8,9 +8,12 @@
 --      names) is 4.5 to 1 or more against each place it sits, as drawn:
 --      the body near a list's top, the lighter stripe, the row under the
 --      mouse with its gold wash, the picked row with its gold glow, and a
---      fill painted at 0.95 of a see-through key (the Enchant strip).
+--      fill painted at 0.95 of a see-through key (the Enchant strip); and
+--      the same inside a sunk list and on a raised band (FILE_VERSION 18).
 --   2. The row under the mouse still shows on the lighter stripe, and the
---      picked row's gold edge stands out from its fill.
+--      picked row's gold edge stands out from its fill. In a sunk list the
+--      stripe holds 1.14 to 1 and the picked row 1.2 to 1 against both its
+--      neighbours.
 --   3. In glass, poor, rare and epic item names take the lighter shade on
 --      labels made through Theme.CreateLabel: by the game's color set on
 --      the label, in a color code and in Forever's named link colors
@@ -106,6 +109,45 @@ do
     check("the stripe stands apart from the body", Ratio(stripe, body) >= 1.1, Ratio(stripe, body))
     check("the picked row's gold edge stands out from its fill", Ratio(P.accentHi, glow) >= 3, Ratio(P.accentHi, glow))
     check("the hover is one near-solid shade", P.glassHover[4] >= 0.9 and P.rowHover[4] >= 0.9)
+
+    -- A sunk list (FILE_VERSION 18): its rows sit a step darker, under the
+    -- soft shadow inside its top edge; a raised band over the body is a
+    -- step lighter.
+    local well = Over(C.sunk, C.sunk[4], body)
+    local shaded = Over(C.sunkShadow, C.sunkShadow[4] * 0.5, well)
+    local wellStripe = Over(C.sunkAlt, C.sunkAlt[4], well)
+    local wellHover = Over(C.sunkHover, C.sunkHover[4], wellStripe)
+    local wellWashed = Over(P.accent, Glass.HOVER_WASH, wellHover)
+    local wellPicked = Over(P.accent, 0.08, Over(C.sunkActive, C.sunkActive[4], well))
+    local band = Over(C.raised, C.raised[4], body)
+    local sunkPlaces = {
+        { "a sunk list", well },
+        { "a sunk list's top, under half its shadow", shaded },
+        { "a sunk list's lighter stripe", wellStripe },
+        { "a sunk list's row under the mouse", wellWashed },
+        { "a sunk list's picked row", wellPicked },
+        { "a raised band", band },
+    }
+    for _, word in ipairs(words) do
+        local worst, where = math.huge, nil
+        for _, place in ipairs(sunkPlaces) do
+            local ratio = Ratio(word[2], place[2])
+            if ratio < worst then worst, where = ratio, place[1] end
+        end
+        check(("%s in a sunk list or on a band: %.2f at worst (%s)"):format(word[1], worst, where),
+            worst >= 4.5, worst)
+    end
+    check("a sunk list's stripe stands apart from its rows", Ratio(wellStripe, well) >= 1.14,
+        Ratio(wellStripe, well))
+    check("a sunk list's row under the mouse shows on its stripe", Ratio(wellHover, wellStripe) >= 1.05,
+        Ratio(wellHover, wellStripe))
+    local nearest = math.min(Ratio(wellPicked, well), Ratio(wellPicked, wellStripe))
+    check(("a sunk list's picked row stands apart from both neighbours: %.3f"):format(nearest),
+        nearest >= 1.2, nearest)
+    check("a sunk list's picked row's gold edge stands out", Ratio(P.accentHi, wellPicked) >= 3,
+        Ratio(P.accentHi, wellPicked))
+    check("a sunk list is darker than the body, a band lighter",
+        Luma(well) < Luma(body) and Luma(band) > Luma(body))
 end
 
 print("")

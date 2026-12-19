@@ -67,6 +67,20 @@
 -- and chat keep the game's colors. Every word passes 4.5 to 1 against
 -- what is behind it (tools/test_glassread.lua).
 --
+-- FILE_VERSION 18 (2026-12-19, the owner's pick): easier to see. Every
+-- glass word has a soft shadow 1 unit down and right (Glass.Shade; gold
+-- words and the window's name a little stronger), words an addon makes its
+-- own way take it through Glass.ShadeWords. The glass has three steps: a
+-- list or well sinks a step (Glass.Sink, every Recess and scroll list:
+-- darker, a soft shadow inside its top edge, its stripe, hover and picked
+-- row a step darker too, Glass.SinkRows, and its well ends with its last
+-- row, Glass.FitWell), a filter row or a row of headings rises a step
+-- (Glass.Raise: a light line along its top, and a tab strip's line right
+-- above it is put out, Glass.TidyRules). The top's light fades in a short
+-- way (Glass.BODY_FADE), light gathers along the gold rim and meets on a
+-- slant at each corner. Every word stays at or above its FILE_VERSION 17
+-- contrast; the picked row stands out from its neighbours as before.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -111,7 +125,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 17
+Glass.FILE_VERSION = 18
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -142,6 +156,19 @@ local function Tint(base, a)
     for i = 1, 3 do mix[i] = MID[i] + (base[i] - MID[i]) * f end
     mix[4] = f > 0 and a / f or 0
     return mix
+end
+
+-- Hook `fn` on `frame`'s `script`, and again each time the frame's own
+-- SetScript sets that script (which drops every hook on it).
+local function KeepHook(frame, script, fn)
+    if type(frame) ~= "table" or type(frame.HookScript) ~= "function" then return end
+    pcall(frame.HookScript, frame, script, fn)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) == "function" then
+        pcall(hook, frame, "SetScript", function(self, name)
+            if name == script then pcall(self.HookScript, self, script, fn) end
+        end)
+    end
 end
 
 -- The glass look's own colors, as Blackthornes UI names them.
@@ -218,6 +245,32 @@ Glass.COLORS = {
     foldShine = White(0.10),
     gemMark = Rgb(238, 241, 244),
     foldMark = Rgb(207, 214, 220),
+    -- FILE_VERSION 18. Where the light at the glass's top has faded, so
+    -- the bands where the words sit stay even.
+    bodyUpper = Rgb(17, 18, 21),
+    -- Light caught along the gold rim, strongest at the top.
+    rimGlow = Rgb(246, 218, 146, 0.16),
+    rimGlowSide = Rgb(246, 218, 146, 0.07),
+    rimGlowFoot = Rgb(246, 218, 146, 0.05),
+    -- Three steps of glass: a list sunk a step darker, with a soft shadow
+    -- inside its top edge and a faint light along its foot; raised parts a
+    -- step lighter, with a light line along the top and a dark one along
+    -- the foot.
+    sunk = Black(0.27),
+    sunkShade = Black(0.5),
+    sunkShadow = Black(0.5),
+    sunkLip = White(0.06),
+    raised = White(0.036),
+    raisedLight = White(0.16),
+    raisedShade = Black(0.50),
+    -- Rows inside a sunk list: the stripe, the row under the mouse and the
+    -- picked row a step darker too, so the words on them read better.
+    sunkAlt = Tint({ 1, 1, 1 }, 0.066),
+    sunkHover = Rgb(38, 39, 41, 0.95),
+    sunkActive = Tint({ 230 / 255, 188 / 255, 92 / 255 }, 0.12),
+    -- A thin light along the picked row's top, brightest by its gold edge.
+    pickedTop = Rgb(255, 226, 160, 0.45),
+    pickedTopEnd = Rgb(255, 226, 160, 0.10),
 }
 local C = Glass.COLORS
 local WHITE, BLACK, GOLD = { 1, 1, 1 }, { 0, 0, 0 }, { 230 / 255, 188 / 255, 92 / 255 }
@@ -271,6 +324,13 @@ Glass.PALETTE = {
 -- glass (FILE_VERSION 17; the house look keeps 0.10).
 Glass.HOVER_WASH = 0.05
 
+-- Words that sit up off the glass (FILE_VERSION 18): a soft dark shadow
+-- under every glass word, 1 unit down and right as the game's own fonts
+-- carry, a little stronger under gold words and the window's name.
+Glass.WORD_SHADOW = 0.6
+Glass.WORD_SHADOW_GOLD = 0.7
+Glass.GOLD_WORDS = { heading = true, accent = true, accentHi = true, gilt = true }
+
 -- Item names in our own windows, glass only (FILE_VERSION 17): poor grey,
 -- rare blue and epic purple are hard to read on dark smoke, so each takes a
 -- lighter shade. The other qualities, the other looks and the game's own
@@ -293,6 +353,16 @@ Glass.RADIUS = S(10)
 -- How far a window's corners are cut on the slant (FILE_VERSION 12).
 Glass.CUT = S(16)
 Glass.SHEEN = S(120)
+-- How far the top's light reaches before the even bands (FILE_VERSION 18),
+-- and how far the light along the rim reaches in.
+Glass.BODY_FADE = S(130)
+Glass.RIM_GLOW = S(24)
+Glass.RIM_GLOW_SIDE = S(36)
+Glass.RIM_GLOW_FOOT = S(28)
+-- The soft shadow inside a sunk list's top edge (about 10 pixels at 4K).
+Glass.SUNK_SHADOW = S(13)
+-- A rule this close above a raised band stands for its light top line.
+Glass.RULE_NEAR = 10
 Glass.SHADOW_SIGMA = S(30)
 Glass.SHADOW_DROP = S(22)
 Glass.GEM = S(40)
@@ -561,6 +631,23 @@ function Glass.LiftLabel(label)
         end
     end
     return label
+end
+
+--- A soft dark shadow under a glass word (FILE_VERSION 18): 1 unit down
+--- and right, black at Glass.WORD_SHADOW, stronger under gold words.
+function Glass.Shade(label, colorKey, strength)
+    if type(label) ~= "table" then return label end
+    local a = strength or (Glass.GOLD_WORDS[colorKey] and Glass.WORD_SHADOW_GOLD or Glass.WORD_SHADOW)
+    pcall(label.SetShadowColor, label, 0, 0, 0, a)
+    pcall(label.SetShadowOffset, label, 1, -1)
+    return label
+end
+
+--- The same shadow on words an addon makes its own way (an edit box, a
+--- hint in an empty box), only while the glass look is on.
+function Glass.ShadeWords(label, colorKey)
+    if not Glass.On() then return label end
+    return Glass.Shade(label, colorKey)
 end
 
 -- Read as the saved settings arrive, before any window is built, so every
@@ -848,7 +935,7 @@ function Glass.Body(frame, opts)
         lower:SetPoint("TOPLEFT", frame, "LEFT", inset, 0)
         lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset + c)
         Paint(lower, Shade(midKey, footKey, midA, footA))
-        got.upper, got.lower = upper, lower
+        got.upper, got.lower, got.fade = upper, lower, fade
         return got
     end
 
@@ -901,9 +988,23 @@ function Glass.Body(frame, opts)
     local before = #body.pieces
     Shape(rim, math.max(0, cut - rim / 2), -7, "rimDark", nil, "rimDark", nil, "rimDark", nil, "rimDark", nil)
     for i = before + 1, #body.pieces do body.rimPieces[#body.rimPieces + 1] = body.pieces[i] end
-    local glass = Shape(2 * rim, math.max(0, cut - rim), -6, "bodyTop", alpha, "bodyTop", alpha,
-        "bodyMid", midAlpha, "bodyBottom", alpha)
-    body.corners, body.upper, body.lower = glass.corners, glass.upper, glass.lower
+    local glass = Shape(2 * rim, math.max(0, cut - rim), -6, "bodyTop", alpha,
+        "bodyUpper", alpha, "bodyMid", midAlpha, "bodyBottom", alpha, Glass.BODY_FADE)
+    body.corners, body.upper, body.lower, body.fade = glass.corners, glass.upper, glass.lower, glass.fade
+    -- The top's light fades over Glass.BODY_FADE, never more than a
+    -- fifth of the glass, so a short panel shades as it does today.
+    if glass.fade and glass.upper then
+        local inset = 2 * rim
+        glass.upper:ClearAllPoints()
+        glass.upper:SetPoint("TOPLEFT", glass.fade, "BOTTOMLEFT")
+        glass.upper:SetPoint("BOTTOMRIGHT", frame, "RIGHT", -inset, 0)
+        local function Fade()
+            local h = (frame:GetHeight() or 0) - 2 * inset
+            glass.fade:SetHeight(math.max(0.01, math.min(Glass.BODY_FADE, h / 5)))
+        end
+        Fade()
+        KeepHook(frame, "OnSizeChanged", Fade)
+    end
     body.rim = rimShape
 
     -- A light line just inside the top of the glass, and a little sheen
@@ -919,6 +1020,111 @@ function Glass.Body(frame, opts)
     sheen:SetHeight(Glass.SHEEN)
     local _, _, _, sheenAlpha = Color("sheen")
     body.sheen = Paint(sheen, Shade("sheen", "sheen", sheenAlpha, 0))
+
+    -- Light caught in the glass along its gold rim (FILE_VERSION 18),
+    -- strongest at the top, gone a little way in. At each corner the light
+    -- of the two sides meets on a slant from the corner cut, as two beveled
+    -- edges meet, so no corner is left dark and none is lit twice.
+    do
+        local inset, c = 2 * rim, math.max(0, cut - rim)
+        local W = Glass.RIM_GLOW_SIDE
+        -- A ramp across a piece: from `lo` at its left (or foot) to `hi` at
+        -- its right (or top), as parts of the color's own alpha.
+        local function Ramp(key, across, lo, hi, art)
+            return function(tex, k)
+                local r, g, b, a = Color(key)
+                if not art then tex:SetColorTexture(1, 1, 1, 1) end
+                local ok = type(tex.SetGradient) == "function" and pcall(tex.SetGradient, tex,
+                    across and "HORIZONTAL" or "VERTICAL", MakeColor(r, g, b, a * lo * k), MakeColor(r, g, b, a * hi * k))
+                if not ok then
+                    if art then
+                        tex:SetVertexColor(r, g, b, a * (lo + hi) / 2 * k)
+                    else
+                        tex:SetColorTexture(r, g, b, a * (lo + hi) / 2 * k)
+                    end
+                end
+            end
+        end
+        local OPPOSITE = { TOPLEFT = "BOTTOMRIGHT", TOPRIGHT = "BOTTOMLEFT",
+            BOTTOMLEFT = "TOPRIGHT", BOTTOMRIGHT = "TOPLEFT" }
+        -- A piece at a corner, from (u0, v0) to (u1, v1) in from the glass's
+        -- corner: u along the top or foot, v down or up the side.
+        local function Piece(corner, u0, v0, u1, v1, paint, coords)
+            if u1 - u0 <= 0.01 or v1 - v0 <= 0.01 then return nil end
+            local tex = Tex("BACKGROUND", -5)
+            local point, sx, sy = corner[1], corner[2], corner[3]
+            tex:SetPoint(point, frame, point, sx * (inset + u0), sy * (inset + v0))
+            tex:SetPoint(OPPOSITE[point], frame, point, sx * (inset + u1), sy * (inset + v1))
+            if coords then
+                tex:SetTexture(Glass.MEDIA .. "cut_fill")
+                tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+            end
+            return Paint(tex, paint)
+        end
+        local pieces = {}
+        local function Keep(tex) if tex then pieces[#pieces + 1] = tex end end
+        local mitre = cutArt and c > 0
+        for _, corner in ipairs(CORNERS) do
+            local top = corner[3] < 0
+            local key = top and "rimGlow" or "rimGlowFoot"
+            local H = top and Glass.RIM_GLOW or Glass.RIM_GLOW_FOOT
+            local left = corner[2] > 0
+            -- The side's light: full at u = 0, gone at u = W; on the screen
+            -- its left is u = 0 at a left corner, the far end at a right one.
+            local function Side(u0, u1, art)
+                local a0, a1 = 1 - u0 / W, 1 - u1 / W
+                if left then return Ramp("rimGlowSide", true, a0, a1, art) end
+                return Ramp("rimGlowSide", true, a1, a0, art)
+            end
+            -- The top's or foot's light: full at v = 0, gone at v = H; the
+            -- screen's foot is v = 0 at a foot corner, the far end at a top.
+            local function Edge(v0, v1, art)
+                local a0, a1 = 1 - v0 / H, 1 - v1 / H
+                if top then return Ramp(key, false, a1, a0, art) end
+                return Ramp(key, false, a0, a1, art)
+            end
+            local l, r, t, b = corner[4], corner[5], corner[6], corner[7]
+            if mitre then
+                -- Where the slant from the corner cut to (W, H) leaves the cut.
+                local us, vs = c * W / (W + H), c * H / (W + H)
+                -- The two bits of the cut corner, each lit by its own side.
+                Keep(Piece(corner, 0, vs, us, c, Side(0, us, true), { l, r, t, b }))
+                Keep(Piece(corner, us, 0, c, vs, Edge(0, vs, true), { l, r, t, b }))
+                -- Beside them, a side's light and a top's or foot's light.
+                Keep(Piece(corner, 0, c, us, H, Side(0, us)))
+                Keep(Piece(corner, c, 0, W, vs, Edge(0, vs)))
+                -- The square where they meet, cut on the slant: the side's
+                -- half on the side, the top's or foot's half along it.
+                Keep(Piece(corner, us, vs, W, H, Side(us, W, true), { r, l, t, b }))
+                Keep(Piece(corner, us, vs, W, H, Edge(vs, H, true), { l, r, b, t }))
+            else
+                -- No cut art: square corners, each side's light to the corner.
+                Keep(Piece(corner, 0, 0, W, H, Side(0, W)))
+            end
+        end
+        -- The straight runs between the corners.
+        local run = Tex("BACKGROUND", -5)
+        run:SetPoint("TOPLEFT", frame, "TOPLEFT", inset + W, -inset)
+        run:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(inset + W), -inset)
+        run:SetHeight(Glass.RIM_GLOW)
+        Keep(Paint(run, Shade("rimGlow", "rimGlow", nil, 0)))
+        local foot = Tex("BACKGROUND", -5)
+        foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset + W, inset)
+        foot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(inset + W), inset)
+        foot:SetHeight(Glass.RIM_GLOW_FOOT)
+        Keep(Paint(foot, Shade("rimGlowFoot", "rimGlowFoot", 0, nil)))
+        for _, side in ipairs({ { "LEFT", 1, Ramp("rimGlowSide", true, 1, 0) },
+            { "RIGHT", -1, Ramp("rimGlowSide", true, 0, 1) } }) do
+            local tex = Tex("BACKGROUND", -5)
+            tex:SetPoint("TOP" .. side[1], frame, "TOP" .. side[1], side[2] * inset, -(inset + Glass.RIM_GLOW))
+            tex:SetPoint("BOTTOM" .. side[1], frame, "BOTTOM" .. side[1], side[2] * inset, inset + Glass.RIM_GLOW_FOOT)
+            tex:SetWidth(W)
+            Keep(Paint(tex, side[3]))
+        end
+        body.rimGlow = pieces
+        -- Inside the one window the rim is put out, and its light with it.
+        for _, tex in ipairs(pieces) do body.rimPieces[#body.rimPieces + 1] = tex end
+    end
 
     function body:Each(fn)
         for _, tex in ipairs(self.pieces) do fn(tex) end
@@ -1297,6 +1503,348 @@ function Glass.MarkPicked(bar)
 end
 
 --------------------------------------------------------------------------------
+-- Three steps of glass (FILE_VERSION 18)
+--------------------------------------------------------------------------------
+
+-- The nearest window body round `frame`, so a See-Through fade dims a sunk
+-- or raised part with the glass it sits in, and the frame it belongs to.
+local function BodyOf(frame)
+    local p, depth = frame, 0
+    while type(p) == "table" and depth < 16 do
+        local body = rawget(p, "glassBody")
+        if type(body) == "table" and type(body.paints) == "table" then return body, p end
+        if type(p.GetParent) ~= "function" then return nil end
+        p = p:GetParent()
+        depth = depth + 1
+    end
+end
+
+--- Paint a part's pieces now and again whenever the body round it fades.
+function Glass.Follow2(frame, paints)
+    for _, paint in ipairs(paints) do paint(1) end
+    local function Join()
+        if rawget(frame, "glassJoined") then return end
+        local body = BodyOf(frame)
+        if not body then return end
+        frame.glassJoined = true
+        for _, paint in ipairs(paints) do
+            body.paints[#body.paints + 1] = paint
+            paint(body.shown or 1)
+        end
+    end
+    Join()
+    if not rawget(frame, "glassJoined") and type(frame.HookScript) == "function" then
+        pcall(frame.HookScript, frame, "OnShow", Join)
+    end
+end
+
+local function Line(frame, anchor, side, key, sublevel)
+    local px = Glass.Pixel(frame)
+    local tex = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel or 7)
+    tex:SetPoint(side .. "LEFT", anchor, side .. "LEFT")
+    tex:SetPoint(side .. "RIGHT", anchor, side .. "RIGHT")
+    tex:SetHeight(px)
+    pcall(tex.SetSnapToPixelGrid, tex, true)
+    pcall(tex.SetTexelSnappingBias, tex, 0)
+    return function(k)
+        local r, g, b, a = Color(key)
+        tex:SetColorTexture(r, g, b, a * k)
+    end, tex
+end
+
+local function Area(frame, opts, sublevel, host)
+    local l, r, t, b = opts.left or 0, opts.right or 0, opts.top or 0, opts.bottom or 0
+    local fill = (host or frame):CreateTexture(nil, "BACKGROUND", nil, sublevel)
+    fill:SetPoint("TOPLEFT", frame, "TOPLEFT", -l, t)
+    if opts.height then
+        fill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", r, t)
+        fill:SetHeight(opts.height)
+    elseif type(opts.to) == "table" then
+        -- Down to the top of another frame (a band right on a list).
+        fill:SetPoint("BOTTOMRIGHT", opts.to, "TOPRIGHT", r, 0)
+    else
+        fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", r, -b)
+    end
+    return fill
+end
+
+-- Tab strips along a window's top (their hairline is `base`), so a raised
+-- band right under one takes the hairline's place.
+Glass.strips = setmetatable({}, { __mode = "k" })
+Glass.bands = setmetatable({}, { __mode = "k" })
+
+--- A part sunk a step into the glass (a list, a well): darker, a soft
+--- shadow inside its top edge and a faint light along its foot, as light
+--- from above falls into it. opts.left, .right, .top, .bottom reach past
+--- the frame's edges; opts.fill = false keeps the frame's own fill and
+--- opts.lip = false leaves the light off its foot. opts.host draws the
+--- pieces on that frame (the list's parent), under words the parent shows
+--- over the list (a "working it out" line), shown while the list is.
+--- Once per frame, and never inside a part already sunk.
+function Glass.Sink(frame, opts)
+    if not Glass.On() or type(frame) ~= "table" or rawget(frame, "glassSunk") then return end
+    local p, depth = type(frame.GetParent) == "function" and frame:GetParent() or nil, 0
+    while type(p) == "table" and depth < 16 do
+        if rawget(p, "glassSunk") then return end
+        p = type(p.GetParent) == "function" and p:GetParent() or nil
+        depth = depth + 1
+    end
+    frame.glassSunk = true
+    opts = opts or {}
+    local host = type(opts.host) == "table" and opts.host or frame
+    local area = Area(frame, opts, -8, host)
+    frame.glassWell = area
+    frame.glassWellPad = { opts.right or 0, opts.bottom or 0 }
+    local paints = {}
+    if opts.fill ~= false then
+        paints[#paints + 1] = function(k)
+            local r, g, b, a = Color("sunk")
+            area:SetColorTexture(r, g, b, a * k)
+        end
+    else
+        area:SetColorTexture(0, 0, 0, 0)
+    end
+    local pieces = { area }
+    local paint, piece = Line(host, area, "TOP", "sunkShade")
+    paints[#paints + 1], pieces[#pieces + 1] = paint, piece
+    -- A list's well ends at its last row, whose own line marks its foot.
+    if opts.lip ~= false then
+        paint, piece = Line(host, area, "BOTTOM", "sunkLip")
+        paints[#paints + 1], pieces[#pieces + 1] = paint, piece
+    end
+    -- The soft shadow inside the top edge, fading out downward.
+    local shadow = host:CreateTexture(nil, "BACKGROUND", nil, 6)
+    pieces[#pieces + 1] = shadow
+    shadow:SetPoint("TOPLEFT", area, "TOPLEFT")
+    shadow:SetPoint("TOPRIGHT", area, "TOPRIGHT")
+    shadow:SetHeight(Glass.SUNK_SHADOW)
+    paints[#paints + 1] = function(k)
+        local _, _, _, a = Color("sunkShadow")
+        Vertical(shadow, "sunkShadow", "sunkShadow", a * k, 0)
+    end
+    -- A frame with its own edge: the top edge in shadow, so it reads sunk.
+    local edges = rawget(frame, "borderTextures")
+    if type(edges) == "table" and type(edges[1]) == "table" then
+        local top = edges[1]
+        paints[#paints + 1] = function(k)
+            local r, g, b, a = Color("sunkShade")
+            top:SetColorTexture(r, g, b, a * k)
+        end
+    end
+    -- Drawn on another frame: shown only while the list is, which its own
+    -- Show, Hide and SetShown say even while its parent is hidden. Moved to
+    -- another parent, the pieces go with it, or onto the list itself on a
+    -- window's own glass; if they can't move, they go out until they can.
+    if host ~= frame then
+        local away = false
+        local function Shown()
+            local on = not away and type(frame.IsShown) == "function" and frame:IsShown() and true or false
+            for _, tex in ipairs(pieces) do tex:SetShown(on) end
+        end
+        local function Moved()
+            local parent = type(frame.GetParent) == "function" and frame:GetParent() or nil
+            local to = type(parent) == "table" and not rawget(parent, "glassBody") and parent or frame
+            if to ~= host then
+                local moved = true
+                for _, tex in ipairs(pieces) do
+                    moved = moved and type(tex.SetParent) == "function" and pcall(tex.SetParent, tex, to)
+                end
+                if not moved then
+                    for _, tex in ipairs(pieces) do
+                        if type(tex.SetParent) == "function" then pcall(tex.SetParent, tex, host) end
+                    end
+                end
+                away = not moved
+                if moved then host = to end
+            else
+                away = false
+            end
+            Shown()
+        end
+        local hook = rawget(_G, "hooksecurefunc")
+        if type(hook) == "function" then
+            for _, method in ipairs({ "Show", "Hide", "SetShown" }) do pcall(hook, frame, method, Shown) end
+            pcall(hook, frame, "SetParent", Moved)
+        end
+        KeepHook(frame, "OnShow", Shown)
+        KeepHook(frame, "OnHide", Shown)
+        Shown()
+    end
+    Glass.Follow2(frame, paints)
+    return area
+end
+
+--- A part raised a step off the glass (a filter row, column headings, a
+--- tab row): lighter, a light line along its top and a dark one along its
+--- foot. opts as Glass.Sink, plus opts.height for a band along the top of
+--- `frame` only, opts.to for a band down to the top of that frame (and as
+--- wide as it), and opts.sublevel to sit over a sunk part's own fill. Where
+--- a rule already sits along its top (a sunk well's edge), it draws no
+--- light line of its own; a tab strip's hairline right above it is put out,
+--- and its light line takes that place. opts.foot = false draws no dark
+--- line along its foot (a band right on a sunk list, whose top edge is the
+--- line there), and opts.rules lists lines the band stands in for, which
+--- are put out.
+function Glass.Raise(frame, opts)
+    if not Glass.On() or type(frame) ~= "table" or rawget(frame, "glassRaised") then return end
+    frame.glassRaised = true
+    opts = opts or {}
+    local sub = opts.sublevel or -8
+    local area = Area(frame, opts, sub)
+    local paints = { function(k)
+        local r, g, b, a = Color("raised")
+        area:SetColorTexture(r, g, b, a * k)
+    end }
+    local pieces = { area }
+    if not (opts.line == false or rawget(frame, "glassSunk")) then
+        paints[#paints + 1], pieces[#pieces + 1] = Line(frame, area, "TOP", "raisedLight", math.min(7, sub + 1))
+    end
+    if opts.foot ~= false then
+        paints[#paints + 1], pieces[#pieces + 1] = Line(frame, area, "BOTTOM", "raisedShade", math.min(7, sub + 1))
+    end
+    frame.glassBandPieces = pieces
+    -- A rule the band stands in for (the line under a row of headings):
+    -- put out, so one line shows there, not three.
+    for _, rule in ipairs(type(opts.rules) == "table" and opts.rules or {}) do
+        if type(rule) == "table" and type(rule.SetAlpha) == "function" then rule:SetAlpha(0) end
+    end
+    Glass.Follow2(frame, paints)
+    Glass.bands[frame] = area
+    Glass.TidyRules()
+    Glass.TidySoon()
+    for _, script in ipairs({ "OnSizeChanged", "OnShow", "OnHide" }) do
+        KeepHook(frame, script, Glass.TidyRules)
+    end
+    return area
+end
+
+--- Show or put out a raised band (a filter row that wrapped onto lines
+--- beside a pane keeps its words on the flat glass, so no band crosses
+--- the pane). The tab strip's line above comes back while it is out.
+function Glass.RaiseShown(frame, shown)
+    local pieces = type(frame) == "table" and rawget(frame, "glassBandPieces")
+    if type(pieces) ~= "table" then return end
+    shown = shown and true or false
+    if rawget(frame, "glassBandShown") == shown then return end
+    frame.glassBandShown = shown
+    for _, piece in ipairs(pieces) do piece:SetShown(shown) end
+    Glass.TidyRules()
+end
+
+--- A list's filter row and its column headings on raised bands, the
+--- headings' band right on the list under them, whose top edge is then the
+--- one line there (`rule`, the line under the headings, is put out).
+--- `tight` when the headings sit right under the filter row, so the two
+--- bands keep a thin gap.
+function Glass.Bands(toolbar, headings, list, rule, tight)
+    if toolbar then Glass.Raise(toolbar, { top = 5, bottom = tight and 3 or 5 }) end
+    if headings and list then
+        Glass.Raise(headings, { top = tight and 1 or 5, to = list, foot = false, rules = { rule } })
+    end
+end
+
+--- Once more on the next frame, when both a band and the strip over it
+--- have their places (they are often made in the same frame).
+function Glass.TidySoon()
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then pcall(timer.After, 0, Glass.TidyRules) end
+end
+
+--- A tab strip's hairline is put out while a raised band shows right under
+--- it (within Glass.RULE_NEAR), and back when none does, so the band's own
+--- light line is the one line there. Runs when a band or a strip is laid
+--- out, shown or hidden.
+-- Whether `band` shows wherever `strip` does: every frame from the band up
+-- to one the strip also sits in is shown.
+local function ShowsWith(band, strip)
+    local over, p, depth = {}, strip, 0
+    while type(p) == "table" and depth < 16 and not over[p] do
+        over[p] = true
+        p = type(p.GetParent) == "function" and p:GetParent() or nil
+        depth = depth + 1
+    end
+    p, depth = band, 0
+    while type(p) == "table" and depth < 16 and not over[p] do
+        if type(p.IsShown) == "function" and not p:IsShown() then return false end
+        p = type(p.GetParent) == "function" and p:GetParent() or nil
+        depth = depth + 1
+    end
+    return true
+end
+
+function Glass.TidyRules()
+    for strip in pairs(Glass.strips) do
+        local base = rawget(strip, "base")
+        if type(base) == "table" and type(base.GetBottom) == "function" then
+            local got, b, bl, br = pcall(function() return base:GetBottom(), base:GetLeft(), base:GetRight() end)
+            local near = false
+            for band, area in pairs(Glass.bands) do
+                local ok, top, left, right = pcall(function()
+                    return area:GetTop(), area:GetLeft(), area:GetRight()
+                end)
+                if got and ok and b and bl and br and top and left and right
+                    and rawget(band, "glassBandShown") ~= false and ShowsWith(band, strip)
+                    and b >= top - 1 and b - top <= Glass.RULE_NEAR and bl < right and br > left then
+                    near = true
+                end
+            end
+            base:SetAlpha(near and 0 or 1)
+        end
+    end
+end
+
+--- The picked row's thin light along its top, brightest by its gold edge.
+function Glass.PickTop(row, shown)
+    if not Glass.On() or type(row) ~= "table" then return end
+    local line = rawget(row, "glassPickTop")
+    if not line then
+        if not shown then return end
+        line = row:CreateTexture(nil, "ARTWORK", nil, 6)
+        line:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        line:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+        line:SetHeight(Glass.Pixel(row))
+        local r, g, b, a = Color("pickedTop")
+        local r2, g2, b2, a2 = Color("pickedTopEnd")
+        line:SetColorTexture(1, 1, 1, 1)
+        local ok = type(line.SetGradient) == "function" and pcall(line.SetGradient, line, "HORIZONTAL",
+            MakeColor(r, g, b, a), MakeColor(r2, g2, b2, a2))
+        if not ok then line:SetColorTexture(r, g, b, (a + a2) / 2) end
+        row.glassPickTop = line
+    end
+    line:SetShown(shown and true or false)
+end
+
+--- Rows inside a sunk list: the stripe, the row under the mouse and the
+--- picked row take their own a step darker shade (`sunkAlt`, `sunkHover`,
+--- `sunkActive`). Painted again only when a row's band changed.
+local SUNK_BAND = { glassAlt = "sunkAlt", glassActive = "sunkActive" }
+function Glass.SinkRows(list)
+    if not Glass.On() or not rawget(list, "glassSunk") then return end
+    local colors = Theme and Theme.colors
+    if type(colors) ~= "table" then return end
+    for _, row in ipairs(rawget(list, "rows") or {}) do
+        local paint, bg = rawget(row, "bandPaint"), rawget(row, "background")
+        local key = "glass"
+        for band, sunk in pairs(SUNK_BAND) do
+            if paint ~= nil and paint == colors[band] then key = sunk end
+        end
+        if type(bg) == "table" and key ~= "glass" and rawget(row, "glassSunkBand") ~= paint then
+            local r, g, b, a = Color(key)
+            bg:SetColorTexture(r, g, b, a)
+            row.glassSunkBand = paint
+        elseif key == "glass" then
+            row.glassSunkBand = nil
+        end
+        local lit = rawget(row, "highlight")
+        if type(lit) == "table" and not rawget(row, "glassSunkHover") then
+            local r, g, b, a = Color("sunkHover")
+            lit:SetColorTexture(r, g, b, a)
+            row.glassSunkHover = true
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
 -- The window frame
 --------------------------------------------------------------------------------
 
@@ -1311,7 +1859,7 @@ local function Plate(trim, title, unseen)
     local label = Theme.CreateLabel(plate, "normal", "accent", "LEFT")
     label:SetPoint("TOPLEFT", plate, "TOPLEFT", 0, 0)
     pcall(label.SetWordWrap, label, false)
-    pcall(label.SetShadowColor, label, 0, 0, 0, 0)
+    Glass.Shade(label, "accent", Glass.WORD_SHADOW_GOLD)
     plate.label = label
 
     function plate:SetTitle(text)
@@ -1944,7 +2492,8 @@ if Theme then
     -- Item links and color codes in our own words take the lighter poor,
     -- rare and epic shades (FILE_VERSION 17).
     Wrap(Theme, "CreateLabel", function(house, ...)
-        return Glass.LiftLabel((house(...)))
+        local colorKey = select(3, ...)
+        return Glass.Shade(Glass.LiftLabel((house(...))), colorKey)
     end)
 
     -- The window's flat fill is marked, so the glass frame can put it out.
@@ -2009,6 +2558,7 @@ if Theme then
     Wrap(Theme, "Recess", function(_, frame)
         if rawget(frame, "background") then frame.background:SetColorTexture(Theme.Unpack("well")) end
         if rawget(frame, "borderTextures") then Theme.SetBorderColor(frame, "border") end
+        Glass.Sink(frame, { fill = false })
         return Hidden(frame)
     end)
 end
@@ -2443,11 +2993,76 @@ function Glass.PaintViewTab(tab, picked, hover)
     end
 end
 
+--- A list's well ends with its rows: under the last row drawn only whole
+--- empty row places, so no thin strip of well shows under the last row.
+--- Moved only when that changed.
+function Glass.FitWell(list, rowHeight)
+    local area, pad = rawget(list, "glassWell"), rawget(list, "glassWellPad")
+    if type(area) ~= "table" or type(pad) ~= "table" then return end
+    local ok, height = pcall(list.GetHeight, list)
+    if not ok or type(height) ~= "number" or height <= 0 then return end
+    height = math.floor(height + 0.5)
+    local bottom = 0
+    for _, row in ipairs(rawget(list, "rows") or {}) do
+        local y = rawget(row, "placedY")
+        local shown = type(row.IsShown) == "function" and row:IsShown()
+        if type(y) == "number" and shown then
+            local done, h = pcall(row.GetHeight, row)
+            if done and type(h) == "number" then bottom = math.max(bottom, y + h) end
+        end
+    end
+    local gap = math.max(0, height - bottom)
+    if type(rowHeight) == "number" and rowHeight >= 1 then gap = gap % rowHeight end
+    if rawget(list, "glassWellGap") ~= gap then
+        list.glassWellGap = gap
+        area:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", pad[1], gap - pad[2])
+    end
+end
+
+if ns.Widgets then
+    Wrap(ns.Widgets, "CreateScrollList", function(house, parent, opts, ...)
+        local list = house(parent, opts, ...)
+        if type(list) ~= "table" then return list end
+        -- Drawn on the parent, under the words it shows over an empty list
+        -- (not on a window's own glass, which would cover it).
+        local host = type(parent) == "table" and not rawget(parent, "glassBody") and parent or nil
+        local sink = { lip = false, host = host }
+        for key, value in pairs(type(opts) == "table" and type(opts.glassSink) == "table" and opts.glassSink or {}) do
+            sink[key] = value
+        end
+        Glass.Sink(list, sink)
+        local rowHeight
+        if type(ns.Widgets.RowHeight) == "function" then
+            local ok, value = pcall(ns.Widgets.RowHeight, type(opts) == "table" and opts.rowHeight or 22)
+            if ok then rowHeight = value end
+        end
+        local refresh = rawget(list, "Refresh")
+        if type(refresh) == "function" then
+            list.Refresh = function(self, ...)
+                local result = refresh(self, ...)
+                Glass.SinkRows(self)
+                for _, row in ipairs(rawget(self, "rows") or {}) do
+                    Glass.PickTop(row, rawget(row, "selected") and row:IsShown())
+                end
+                Glass.FitWell(self, rowHeight)
+                return result
+            end
+        end
+        return list
+    end)
+end
+
 if ns.Widgets and ns.Widgets.CreateViewTabs then
     Wrap(ns.Widgets, "CreateViewTabs", function(house, parent, tabs, onSelect, opts, ...)
         local strip = house(parent, tabs, onSelect, opts, ...)
         if type(strip) ~= "table" or type(rawget(strip, "tabs")) ~= "table" then return strip end
         strip.glassQuiet = type(opts) == "table" and opts.quiet and true or false
+        Glass.strips[strip] = true
+        Glass.TidyRules()
+        Glass.TidySoon()
+        if type(strip.HookScript) == "function" then
+            pcall(strip.HookScript, strip, "OnSizeChanged", Glass.TidyRules)
+        end
         local base = rawget(strip, "base")
         if type(base) == "table" then base:SetColorTexture(Color(Tint(WHITE, 0.08))) end
         for _, tab in ipairs(strip.tabs) do
@@ -2933,7 +3548,7 @@ function Glass.ShowCard()
 
     local title = Theme.CreateLabel(card, "normal", "accent", "LEFT")
     title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-    pcall(title.SetShadowColor, title, 0, 0, 0, 0)
+    Glass.Shade(title, "accent", Glass.WORD_SHADOW_GOLD)
     title:SetText(Words("A New Look"))
     card.title = title
 
