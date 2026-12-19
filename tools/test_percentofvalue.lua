@@ -63,7 +63,7 @@ CreateFrame = function(_, _, parent)
     local fs = Region()
     function fs:SetText(t) self.value = t end
     function fs:GetText() return self.value end
-    function fs:SetJustifyH() end
+    function fs:SetJustifyH(h) self.justifyH = h end
     function fs:GetStringWidth() return 26 end
     return fs
   end
@@ -242,19 +242,21 @@ RunTimers()
 check("reused row loses its number", Shown(browseRows[1]), nil)
 check("reused row shows its new item", Shown(browseRows[4]), "110%")
 
--- Pick Copper Bar: every price level gets its own number. No room right of
--- these coins, so it sits to their left.
+-- Pick Copper Bar: every price level gets its own number. Room left of
+-- these coins, so it sits at the price column's left edge.
 commodityRows[1].rowData = { itemID = 2840, unitPrice = 725, quantity = 40 }
 commodityRows[2].rowData = { itemID = 2840, unitPrice = 1100, quantity = 200 }
 commodity:RefreshScrollFrame()
 RunTimers()
 check("first level", Shown(commodityRows[1]), "|cff4fd18b74%|r")
 check("dear level", Shown(commodityRows[2]), "|cffe5604f112%|r")
--- No room right of these coins: it sits left of the first coin shown, the
--- silver, never left of the MoneyDisplay frame, which starts at the cell's
--- edge and put the number out of sight (only the "%" showed in game).
-check("left of the coins", made[commodityRows[1]].points[1][3], "LEFT")
-check("by the first coin shown", made[commodityRows[1]].points[1][2], commodityRows[1].cells[1].MoneyDisplay.SilverDisplay)
+-- Lined up at the price column's left edge (the owner, 2026-12-19), the
+-- same spot on every row, inside the cell so it never goes out of sight.
+check("left edge of the column", made[commodityRows[1]].points[1][1], "LEFT")
+check("against the cell", made[commodityRows[1]].points[1][2], commodityRows[1].cells[1])
+check("against the cell's left", made[commodityRows[1]].points[1][3], "LEFT")
+check("text lines up on the left", made[commodityRows[1]].text.justifyH, "LEFT")
+check("same spot on the next row", made[commodityRows[2]].points[1][2], commodityRows[2].cells[1])
 
 -- The buy window (the owner's screenshot, 2026-12-11): the price cell is
 -- wider than its column and reaches under the next one, so the space past
@@ -270,7 +272,7 @@ do
   label.text:SetText("74%")
   local spot = P.Place(label, cell, cell.MoneyDisplay, row)
   check("buy window: not over the next column", spot, "left")
-  check("buy window: by the first coin", label.points[1][2], cell.MoneyDisplay.SilverDisplay)
+  check("buy window: at the column's left edge", label.points[1][2], cell)
   -- And the row's own right edge holds too, with no next column.
   local row2 = GameRow()
   local cell2 = row2.cells[1]
@@ -280,6 +282,17 @@ do
   local label2 = P:LabelFor(row2)
   label2.text:SetText("74%")
   check("buy window: inside the row", P.Place(label2, cell2, cell2.MoneyDisplay, row2), "left")
+  -- Coins that fill the column from its left edge leave no room there: the
+  -- number goes right of the coins instead, never over them.
+  local row3 = GameRow()
+  local cell3 = row3.cells[1]
+  row3.cells[2] = nil
+  function cell3:GetRight() return 200 end
+  function row3:GetRight() return 200 end
+  function cell3.MoneyDisplay.SilverDisplay:GetLeft() return 20 end
+  local label3 = P:LabelFor(row3)
+  label3.text:SetText("74%")
+  check("no room on the left: right of the coins", P.Place(label3, cell3, cell3.MoneyDisplay, row3), "right")
 end
 
 -- An item listing: a stack of 5 for 3000c is 600c each, 94% of 635c.
