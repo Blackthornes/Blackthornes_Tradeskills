@@ -57,12 +57,43 @@ end
 -- Writing it down
 --------------------------------------------------------------------------------
 
+--- What one of a recipe's output cost you, from its costing `cost`: each
+--- material bought on the auction house since it was last made at what was
+--- paid (BoughtCost), every other at what it is worth. nil when a material
+--- has neither.
+local function PaidPerUnit(self, cost, recipe)
+    local total, now, anyPaid = 0, time(), false
+    for _, reagent in ipairs(cost.reagents or {}) do
+        local itemID, quantity = reagent.itemID, tonumber(reagent.quantity) or 0
+        local made = itemID and self:Get(itemID)
+        local paid = itemID and self:BoughtCost(itemID, now, made and (tonumber(made.at) or 0) or nil)
+        local line = paid and paid * quantity or reagent.lineCost
+        if type(line) ~= "number" then return nil end
+        total = total + line
+        anyPaid = anyPaid or paid ~= nil
+    end
+
+    -- Nothing bought: the costing's own answer, yield and all.
+    if not anyPaid then return cost.priceable and cost.perUnit or nil end
+
+    local yield = tonumber(cost.yield)
+    if not yield then
+        yield = ((recipe.quantityMin or 1) + (recipe.quantityMax or 1)) / 2
+    end
+    if yield <= 0 then yield = 1 end
+    return total / yield
+end
+
 --- A recipe was just cast: remember what one of what it makes cost.
 --
--- Materials are valued at what they are worth, whatever the cash-out-of-
--- pocket setting says: they have already left the bags when the cast is
--- seen, so the cash view would count them as still to be bought. A craft
--- with any unpriced material leaves the last cost as it was rather than
+-- A player's report (2026-12-19): this valued every material at today's
+-- price, so Linen bought at 1g and worth 3g when sewn made a 3g shirt.
+-- A material bought on the auction house now costs what was paid for it,
+-- as Bought For says; one never bought there (farmed, mailed, from a
+-- vendor) is valued at what it is worth, whatever the cash-out-of-pocket
+-- setting says: it has already left the bags when the cast is seen, so
+-- the cash view would count it as still to be bought. A craft with a
+-- material that has neither leaves the last cost as it was rather than
 -- writing down a guess.
 --
 -- @return the cost written, or nil when nothing was
@@ -77,9 +108,9 @@ function CraftedCost:NoteCraft(recipeID)
     if Util.IsBoundOnPickup and Util.IsBoundOnPickup(itemID) then return nil end
 
     local ok, cost = pcall(ns.Cost.GetCraftCost, ns.Cost, recipeID, nil, nil, { valueOwned = true })
-    if not ok or type(cost) ~= "table" or not cost.priceable then return nil end
+    if not ok or type(cost) ~= "table" then return nil end
 
-    local each = cost.perUnit
+    local each = PaidPerUnit(self, cost, recipe)
     if type(each) ~= "number" or each <= 0 then return nil end
 
     local made = RealmTable("craftedCosts")
