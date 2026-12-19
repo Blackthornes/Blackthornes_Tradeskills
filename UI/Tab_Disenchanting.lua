@@ -1001,15 +1001,20 @@ local function HideSideLines(detail)
 end
 
 --- "58% (1.4)": how often, and how many on average when it is not one.
+--- Under 10% it keeps one decimal, so a 0.5% Nexus Crystal reads 0.5%, not 1%.
 local function ChanceText(outcome)
     if not outcome then return "" end
-    local text = ("%s%%"):format(Util.Round((outcome.chance or 0) * 100, 0))
+    local percent = (outcome.chance or 0) * 100
+    local text = ("%s%%"):format(Util.Round(percent, percent < 10 and 1 or 0))
     local average = outcome.average or ((outcome.min or 1) + (outcome.max or 1)) / 2
     if math.abs(average - 1) > 0.05 then
         text = ("%s (%s)"):format(text, Util.Round(average, 1))
     end
     return text
 end
+
+--- For the tests (tools/test_disenchantchance.lua).
+UI.DisenchantChanceText = ChanceText
 
 local SIDE_PLAIN_X, SIDE_SALVAGER_X = -70, 0
 local SIDE_COLUMN = 64
