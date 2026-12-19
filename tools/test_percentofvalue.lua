@@ -282,6 +282,17 @@ do
   local label2 = P:LabelFor(row2)
   label2.text:SetText("74%")
   check("buy window: inside the row", P.Place(label2, cell2, cell2.MoneyDisplay, row2), "left")
+  -- Coins that fill the column from its left edge leave no room there: the
+  -- number goes right of the coins instead, never over them.
+  local row3 = GameRow()
+  local cell3 = row3.cells[1]
+  row3.cells[2] = nil
+  function cell3:GetRight() return 200 end
+  function row3:GetRight() return 200 end
+  function cell3.MoneyDisplay.SilverDisplay:GetLeft() return 20 end
+  local label3 = P:LabelFor(row3)
+  label3.text:SetText("74%")
+  check("no room on the left: right of the coins", P.Place(label3, cell3, cell3.MoneyDisplay, row3), "right")
 end
 
 -- An item listing: a stack of 5 for 3000c is 600c each, 94% of 635c.
