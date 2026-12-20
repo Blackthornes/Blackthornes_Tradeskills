@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.6
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Mail for Alts off, the list beside the mailbox stays shut. It no longer opens for the disenchanter's gear.
+
 ## 1.79.5
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
