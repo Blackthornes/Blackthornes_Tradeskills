@@ -308,10 +308,12 @@ end
 --------------------------------------------------------------------------------
 
 --- What to list: the next batch to take from the mail, when that setting is
---- on, then the disenchanter's gear, when one is set, then the queue's
---- deliveries, when the queue mail setting is on.
+--- on, then, while "Mail for Alts:" (queueMailPanel) is on, the
+--- disenchanter's gear and the queue's deliveries. Off, nothing to send is
+--- listed: the disenchanter's gear used to open the list anyway.
 function QueueMailPanel:GetDeliveries()
     local deliveries = {}
+    local sendOn = ns.Config:Get("queueMailPanel") ~= false
 
     local okTake, batch = pcall(ns.QueueMail.GetMailBatch, ns.QueueMail)
     if okTake and batch then
@@ -320,14 +322,15 @@ function QueueMailPanel:GetDeliveries()
         ns.Debug("mail batch:", batch)
     end
 
-    local okGear, gear = pcall(ns.QueueMail.GetDisenchantDelivery, ns.QueueMail)
+    local okGear, gear = false, nil
+    if sendOn then okGear, gear = pcall(ns.QueueMail.GetDisenchantDelivery, ns.QueueMail) end
     if okGear and gear then
         deliveries[#deliveries + 1] = gear
-    elseif not okGear then
+    elseif sendOn and not okGear then
         ns.Debug("disenchanter mail:", gear)
     end
 
-    if ns.Config:Get("queueMailPanel") ~= false then
+    if sendOn then
         local ok, queued = pcall(ns.QueueMail.GetDeliveries, ns.QueueMail)
         if ok then
             for _, delivery in ipairs(queued) do deliveries[#deliveries + 1] = delivery end
