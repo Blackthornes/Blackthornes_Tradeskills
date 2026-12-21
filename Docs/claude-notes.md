@@ -174,6 +174,14 @@ whole name as its group, and `WAITS` holds 3600 for both. Old saves filed
 them under "Transmute"; `Cooldowns.GroupOf(entry)` works the group out
 again from the name when it reads, so nothing in the save is changed.
 Tested in `tools/test_lessertransmutes.lua`.
+A report on 2026-12-21 said an Arcanite cast puts Iron to Gold on hold too.
+The client's tables (build 71542) say no: Arcanite and the other transmutes
+share one spell category, the two lesser ones are in none and have an hour
+of their own. So `OWN_WAIT` stands. The real fault was the line in chat
+saying Iron to Gold was ready after every craft: for a second or two after
+a craft the profession window gives every recipe the global cooldown.
+`Cooldowns:NoteRecipe` now lets a wait under `MIN_SECONDS` change no saved
+time.
 
 ## Craft requests in Trade
 
