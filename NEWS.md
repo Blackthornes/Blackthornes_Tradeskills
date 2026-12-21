@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.11
+
+Fixes and changes:
+- The marks on the round window buttons (close, fold, swap) are drawn in one matching style, and read better over a bright world.
+- Lists that open and shut use one plus and one bar on every page.
+- The See-Through button on Goblin Gold is an empty ring while off, and half gold while on.
+- Drop-down arrows, the search box, right-click menus, done checks, the better gear arrow on item icons, and the price trend arrows in an item's hover have new marks to match.
+
 ## 1.79.10
 
 Fixes and changes:

@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.11
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Look.** The marks on the round window buttons (close, fold, swap) are drawn in one matching style, and read better over a bright world.
+- **Look.** Lists that open and shut use one plus and one bar on every page.
+- **Look.** The See-Through button on Goblin Gold is an empty ring while off, and half gold while on.
+- **Look.** Drop-down arrows, the search box, right-click menus, done checks, the better gear arrow on item icons, and the price trend arrows in an item's hover have new marks to match.
+
 ## 1.79.10
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
