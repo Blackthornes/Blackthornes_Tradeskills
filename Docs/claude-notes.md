@@ -6958,5 +6958,5 @@ restarted since the art came.
   on a realm heading (12, `row.fold` and `row.foldStem`, in place of the
   game's plus and minus buttons). Goblin Gold's round button is the gold
   See-Through gem. The Sales tab and the posting panel still have the game's
-  plus and minus buttons, and Stats and Shopping Lists a typed + and -. This
-  repo's `tools/test_iconfixes.lua` runs on its own fake client.
+  plus and minus buttons, and Stats, Prices and Shopping Lists a typed + and -.
+  This repo's `tools/test_iconfixes.lua` runs on its own fake client.

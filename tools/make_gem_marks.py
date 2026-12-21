@@ -1,7 +1,7 @@
 """Draw the family of small marks: Media/Frame/MarkFold.tga (the fold
 gem's bar), MarkRing.tga (the See-Through button's ring), MarkLockShut.tga
 and MarkLockOpen.tga (Farmer's Lock Panels gem) and their small versions
-MarkLockShutSmall.tga and MarkLockOpenSmall.tga (no keyhole, for a gem 16
+MarkLockShutSmall.tga and MarkLockOpenSmall.tga (no keyhole, for a gem 17
 across or less), MarkSwapJoin.tga and MarkSwapSplit.tga (the swap gem: one
 window, two windows), ChevronDown.tga and ChevronRight.tga (a drop-down's
 arrow, a folded heading) and UpgradeArrow.tga (a gain: better gear).
