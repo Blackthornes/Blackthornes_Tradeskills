@@ -3538,7 +3538,6 @@ L["A vendor pays more: %s each."] = "Торговец платит больше:
 L["%d not for now"] = "пока не продавать: %d"
 L["Hidden (%d)"] = "Скрытые (%d)"
 L["Hidden Items"] = "Скрытые предметы"
-L["You hid these from the Sell tab. Click Restore to bring one back."] = "Эти предметы скрыты со вкладки «Продажа». Нажми «Восстановить», чтобы вернуть предмет."
 L["Restore All"] = "Восстановить все"
 L["Nothing is hidden."] = "Ничего не скрыто."
 
