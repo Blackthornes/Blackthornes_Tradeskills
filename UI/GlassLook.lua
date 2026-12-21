@@ -81,6 +81,18 @@
 -- slant at each corner. Every word stays at or above its FILE_VERSION 17
 -- contrast; the picked row stands out from its neighbours as before.
 --
+-- FILE_VERSION 19 (2026-12-21, the owner's pick): one family of gem marks.
+-- Every mark on a grey gem (the fold bar, Farmer's padlock, the swap
+-- arrows) is the close X's white (`gemMark`). The fold bar and the
+-- padlock are drawn by the house code over the whole gem on a grid of 24
+-- squares (HouseKit.Mark), so they grow with the gem; the swap arrows keep
+-- the size SharedWindow draws them. A smoky dark disc lies just under each grey gem
+-- (`foldBacking`), so its mark reads over a bright world. The See-Through
+-- button is an empty ring while off and the same ring with its left half
+-- in `accent` gold while on (the house button's `seeRing` and `half`);
+-- a button from before the ring's art keeps the thin ring. The red close
+-- gem is as it was.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -125,7 +137,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 18
+Glass.FILE_VERSION = 19
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -244,7 +256,8 @@ Glass.COLORS = {
     foldEdge = White(0.2),
     foldShine = White(0.10),
     gemMark = Rgb(238, 241, 244),
-    foldMark = Rgb(207, 214, 220),
+    -- FILE_VERSION 19. The smoky dark disc just under a grey gem.
+    foldBacking = Rgb(8, 7, 6, 0.45),
     -- FILE_VERSION 18. Where the light at the glass's top has faded, so
     -- the bands where the words sit stay even.
     bodyUpper = Rgb(17, 18, 21),
@@ -1290,9 +1303,9 @@ end
 --------------------------------------------------------------------------------
 
 --- A small round glass gem on `button`: the red close gem (a bold white X)
---- or a grey one (fold, swap) whose own mark stays. Under the mouse it
---- brightens, and the close gem takes a gold edge. Returns the button with
---- .Light.
+--- or a grey one (fold, swap) whose own mark stays, over a smoky dark disc
+--- a pixel wider. Under the mouse it brightens, and the close gem takes a
+--- gold edge. Returns the button with .Light.
 function Glass.Gem(button, kind, size)
     size = type(size) == "number" and size > 0 and size or Glass.GEM
     button:SetSize(size, size)
@@ -1326,6 +1339,15 @@ function Glass.Gem(button, kind, size)
         inner:SetPoint("TOPLEFT", button, "TOPLEFT", -px, px)
         inner:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", px, -px)
         button.glassInnerRing = inner
+    end
+    if round and not close then
+        local backing = button:CreateTexture(nil, "ARTWORK", nil, 1)
+        local px = Glass.Pixel(button)
+        backing:SetPoint("TOPLEFT", button, "TOPLEFT", -px, px)
+        backing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", px, -px)
+        backing:SetTexture(Glass.MEDIA .. "disc")
+        backing:SetVertexColor(Color("foldBacking"))
+        button.glassBacking = backing
     end
     if lit then
         local light = button:CreateTexture(nil, "ARTWORK", nil, 4)
@@ -1394,7 +1416,8 @@ function Glass.Gem(button, kind, size)
 end
 
 --- Turn a house gem the fold or swap code drew into a glass one: its glow
---- and metal go out, its mark stays, recolored, on a grey glass disc.
+--- and metal go out, its mark stays, in the close X's white, on a grey
+--- glass disc.
 function Glass.RestyleGem(button, beside, kind, size)
     if type(button) ~= "table" or rawget(button, "glassGem") then return button end
     button.glassGem = true
@@ -1403,9 +1426,9 @@ function Glass.RestyleGem(button, beside, kind, size)
         if layer == "OVERLAY" then
             if type(region.SetColorTexture) == "function" and type(region.GetTexture) == "function"
                 and not region:GetTexture() then
-                region:SetColorTexture(Color("foldMark"))
+                region:SetColorTexture(Color("gemMark"))
             elseif type(region.SetVertexColor) == "function" then
-                region:SetVertexColor(Color("foldMark"))
+                region:SetVertexColor(Color("gemMark"))
             end
         else
             Quiet(region)
@@ -1429,9 +1452,11 @@ end
 
 --- Turn a round See-Through button (Farmer's SeeThrough.Round, Tradeskills'
 --- GoldGoalUI.MakeRound) into a glass gem beside the others: a grey glass
---- disc in a thin ring, with a small ring inside whose left half is the
---- house button's gold (it still brightens while see-through). Under the
---- mouse the disc lights, as the fold gem's does.
+--- disc with the house button's ring (`seeRing`) on it in the close X's
+--- white, empty while off and with its left half gold while see-through
+--- (the house code shows the half, HouseKit.PaintSee). A button from
+--- before the ring's art gets a thin ring with the gold half inside it, as
+--- before. Under the mouse the disc lights, as the fold gem's does.
 function Glass.RestyleRound(button)
     if type(button) ~= "table" or rawget(button, "glassGem") then return button end
     if not (Glass.HasArt("disc") and Glass.HasArt("ring")) then return button end
@@ -1439,21 +1464,31 @@ function Glass.RestyleRound(button)
     Quiet(rawget(button, "back"))
     Quiet(rawget(button, "face"))
     Glass.Gem(button, "fold")
+    local ring = rawget(button, "seeRing")
     local size = Glass.GEM * 0.5
-    local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
-    mark:SetPoint("CENTER")
-    mark:SetSize(size, size)
-    mark:SetTexture(Glass.MEDIA .. "ring")
-    mark:SetVertexColor(Color("foldMark"))
-    button.seeMark = mark
+    local radius = size / 2
+    if ring then
+        -- Drawn over the whole gem, the ring grows with it; the half fills
+        -- it to its inside edge (tools/make_gem_marks.py).
+        ring:SetVertexColor(Color("gemMark"))
+        pcall(ring.SetDrawLayer, ring, "OVERLAY", 2)
+        radius = Glass.GEM * 4.4 / 24
+    else
+        local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
+        mark:SetPoint("CENTER")
+        mark:SetSize(size, size)
+        mark:SetTexture(Glass.MEDIA .. "ring")
+        mark:SetVertexColor(Color("gemMark"))
+        button.seeMark = mark
+    end
     local half = rawget(button, "half")
     if half then
         half:ClearAllPoints()
         half:SetPoint("RIGHT", button, "CENTER", 0, 0)
-        half:SetSize(size / 2, size)
+        half:SetSize(radius, radius * 2)
         half:SetTexture(Glass.MEDIA .. "disc")
         half:SetTexCoord(0, 0.5, 0, 1)
-        pcall(half.SetDrawLayer, half, "OVERLAY", 3)
+        pcall(half.SetDrawLayer, half, "OVERLAY", ring and 1 or 3)
     end
     if type(button.HookScript) == "function" then
         pcall(button.HookScript, button, "OnEnter", function(self) self.PaintGlass(1) end)

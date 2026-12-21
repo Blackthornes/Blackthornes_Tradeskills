@@ -190,12 +190,21 @@ local function DrawGem(button)
     lit:SetAllPoints(button)
     pcall(lit.SetBlendMode, lit, "ADD")
 
-    local across = Bar(button)
-    across:SetSize(10, 3)
-    across:SetPoint("CENTER", 0, 0)
-    local down = Bar(button)
-    down:SetSize(3, 10)
-    down:SetPoint("CENTER", 0, 0)
+    -- The bar with round ends and its plus (HouseKit.Mark); a client not
+    -- restarted since that art came draws them from plain colour.
+    local kit = ns.HouseKit
+    local across = kit and kit.Mark and kit.Mark(button, "MarkFold", INK[1], INK[2], INK[3])
+    local down
+    if across then
+        down = kit.Upright(kit.Mark(button, "MarkFold", INK[1], INK[2], INK[3]))
+    else
+        across = Bar(button)
+        across:SetSize(10, 3)
+        across:SetPoint("CENTER", 0, 0)
+        down = Bar(button)
+        down:SetSize(3, 10)
+        down:SetPoint("CENTER", 0, 0)
+    end
 
     local function Light(p)
         glow:SetAlpha(0.25 + 0.55 * p)

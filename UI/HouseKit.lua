@@ -12,6 +12,9 @@
 --     button when there is a next step ("Clear Search", "Show All").
 --   * Panel gems: the gold fold gem and red close gem for panels that stay
 --     up while you play (Farmer's Kills & Loot, Equipment's Upgrade Hunts).
+--   * Gem marks (2026-12-21): the bar, ring and padlock drawn on the small
+--     round gems, one file a mark (tools/make_gem_marks.py), and the
+--     See-Through button's ring and gold half.
 --
 -- The same file in all five addons (a fix to it belongs in all five). It
 -- reads only the shared parts of each addon's Theme (Fill, Border,
@@ -295,6 +298,89 @@ local function Text(key)
     return L and L[key] or key
 end
 
+--------------------------------------------------------------------------------
+-- Gem marks
+--------------------------------------------------------------------------------
+
+-- Each mark is white and spans the whole gem, drawn on a grid of 24
+-- squares with one stroke the close X's weight and round ends, so the game
+-- lays it over the gem and tints it: the gem's own ink in the house look,
+-- the close X's white in the glass look.
+
+--- Does the client have this file of Media/Frame? Asked once a file; a
+--- client that cannot say is taken at its word. A file added since the game
+--- started is missing until a full restart, and the caller then draws the
+--- mark it drew before.
+local known = {}
+local tester
+function HouseKit.HasArt(name)
+    if known[name] ~= nil then return known[name] end
+    local found = true
+    pcall(function()
+        tester = tester or CreateFrame("Frame")
+        local texture = tester:CreateTexture()
+        if texture:SetTexture(MEDIA .. name) == false then found = false return end
+        if type(texture.GetTextureFileID) == "function" then
+            local id = texture:GetTextureFileID()
+            if id == nil or id == 0 then found = false end
+        end
+        texture:SetTexture(nil)
+    end)
+    known[name] = found
+    return found
+end
+
+--- Mark `button` with Media/Frame/<name> over its whole face, in r, g, b.
+--- nil when the client lacks the file.
+function HouseKit.Mark(button, name, r, g, b)
+    if not HouseKit.HasArt(name) then return nil end
+    local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
+    pcall(mark.SetTexture, mark, MEDIA .. name)
+    mark:SetAllPoints(button)
+    if mark.SetVertexColor then pcall(mark.SetVertexColor, mark, r, g, b, 1) end
+    return mark
+end
+
+--- Stand a mark on its end: the fold bar turned into the plus's upright.
+function HouseKit.Upright(mark)
+    if mark then mark:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) end
+    return mark
+end
+
+--- The See-Through button (Farmer's panels, Tradeskills' Goblin Gold, the
+--- Pets shard bar): a dark disc `size` across with a gold `half`. With the
+--- ring's art the ring goes over the disc in the close X's white and the
+--- half sits inside it, shown only while on (HouseKit.PaintSee). Without
+--- it the button keeps its old half, always shown.
+function HouseKit.SeeMark(round, size)
+    local r, g, b = Color("text")
+    local ring = HouseKit.Mark(round, "MarkRing", r, g, b)
+    if not ring then return nil end
+    round.seeRing = ring
+    local half = rawget(round, "half")
+    if half then
+        half:ClearAllPoints()
+        half:SetPoint("RIGHT", round, "CENTER", 0, 0)
+        half:SetSize(size * 4.4 / 24, size * 8.8 / 24)
+    end
+    return ring
+end
+
+--- Paint a See-Through button: an empty ring while off, its left half
+--- filled in gold while on. The old half brightens instead.
+function HouseKit.PaintSee(round, on)
+    local half = type(round) == "table" and rawget(round, "half")
+    if not half then return end
+    if rawget(round, "seeRing") then
+        half:SetShown(on and true or false)
+        half:SetVertexColor(Color("accent"))
+        half:SetAlpha(1)
+    else
+        half:SetVertexColor(Color(on and "accentHi" or "accent"))
+        half:SetAlpha(on and 1 or 0.75)
+    end
+end
+
 local function GemButton(parent, art, glowKey, size)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
@@ -348,8 +434,15 @@ function HouseKit.CreatePanelGems(header, opts)
         bar:SetPoint("CENTER", 0, 0)
         return bar
     end
-    fold.across = Bar(math.floor(size * 0.55), 2)
-    fold.down = Bar(2, math.floor(size * 0.55))
+    -- The bar with round ends; folded, a plus of two.
+    local across = HouseKit.Mark(fold, "MarkFold", 0.12, 0.08, 0.03)
+    if across then
+        fold.across = across
+        fold.down = HouseKit.Upright(HouseKit.Mark(fold, "MarkFold", 0.12, 0.08, 0.03))
+    else
+        fold.across = Bar(math.floor(size * 0.55), 2)
+        fold.down = Bar(2, math.floor(size * 0.55))
+    end
     fold.down:Hide()
     gems.fold = fold
 

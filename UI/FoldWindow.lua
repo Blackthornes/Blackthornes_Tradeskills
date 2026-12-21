@@ -27,6 +27,10 @@
 -- drags, keeps its spot and opens the window the same way. The pick counts
 -- from the next fold; a button up when it changes stays as it is.
 --
+-- The gem's bar has round ends (2026-12-21): Media/Frame/MarkFold.tga from
+-- tools/make_gem_marks.py, laid over the gem (HouseKit.Mark). A client
+-- that has not been restarted since the file came keeps the plain bar.
+--
 -- The same file in all five Blackthornes addons (a fix to it belongs in all
 -- five), as is tools/make_fold_art.py, which draws Media/Frame/FoldGem.tga.
 
@@ -1057,8 +1061,8 @@ local function HasAtlas(name)
     return ok and info ~= nil
 end
 
---- The gold gem with its glow, a lit copy for the mouse, and a bar drawn
---- from plain colour on its face.
+--- The gold gem with its glow, a lit copy for the mouse, and its bar on
+--- its face.
 local function Gem(button)
     local glow = button:CreateTexture(nil, "BACKGROUND")
     glow:SetTexture(MEDIA .. "Glow")
@@ -1076,10 +1080,14 @@ local function Gem(button)
     lit:SetAllPoints(button)
     pcall(lit.SetBlendMode, lit, "ADD")
 
-    local across = button:CreateTexture(nil, "OVERLAY", nil, 2)
-    across:SetColorTexture(INK[1], INK[2], INK[3], 1)
-    across:SetSize(10, 3)
-    across:SetPoint("CENTER", 0, 0)
+    local kit = ns.HouseKit
+    local across = kit and kit.Mark and kit.Mark(button, "MarkFold", INK[1], INK[2], INK[3])
+    if not across then
+        across = button:CreateTexture(nil, "OVERLAY", nil, 2)
+        across:SetColorTexture(INK[1], INK[2], INK[3], 1)
+        across:SetSize(10, 3)
+        across:SetPoint("CENTER", 0, 0)
+    end
 
     local function Light(p)
         glow:SetAlpha(0.25 + 0.55 * p)
