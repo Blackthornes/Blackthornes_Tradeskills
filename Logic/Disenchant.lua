@@ -278,6 +278,23 @@ local function OldBuild(known)
     return now ~= nil and known.b ~= now
 end
 
+-- The game's language, read once a session. Names are saved with the
+-- language they were read in (lc), since the save is account wide: a name
+-- read once in a French game stayed on the Disenchanting tab in an English
+-- one (2026-12-21).
+local clientLocale
+
+local function ClientLocale()
+    if clientLocale == nil then
+        clientLocale = false
+        if type(GetLocale) == "function" then
+            local ok, locale = pcall(GetLocale)
+            if ok and type(locale) == "string" and locale ~= "" then clientLocale = locale end
+        end
+    end
+    return clientLocale or nil
+end
+
 --- Read an item from the client and keep it, or nil when the client does
 --- not have it right now.
 local function Remember(itemID)
@@ -303,7 +320,7 @@ local function Remember(itemID)
     local facts = { n = name, q = quality, l = itemLevel, c = classID, e = equipLoc,
                     v = type(sellPrice) == "number" and sellPrice or 0,
                     vt = tooltipRead and TOOLTIP_READ or nil,
-                    ch = charges, b = ClientBuild() }
+                    ch = charges, b = ClientBuild(), lc = ClientLocale() }
     Store()[itemID] = facts
     waiting[itemID], attempts[itemID] = nil, nil
 
@@ -338,6 +355,24 @@ function Disenchant:ReadHeld(itemID)
     return Remember(itemID) ~= nil
 end
 
+-- Items asked for once this session for a name saved in another language.
+-- Kept apart from waiting and attempts: a name that never comes must not
+-- stop a price being read again.
+local nameAsked = {}
+
+--- Put a saved name right from the client, which holds the item: the name
+--- in the game's language, stamped with it. True when the name changed.
+local function RenameFromClient(known, itemID)
+    local ok, name = pcall(C_Item.GetItemInfo, itemID)
+    if not (ok and type(name) == "string" and name ~= "") then return false end
+    known.lc = ClientLocale()
+    if name == known.n then return false end
+    known.n = name
+    -- Lists built from the old name are built again.
+    Disenchant.factsVersion = (Disenchant.factsVersion or 0) + 1
+    return true
+end
+
 --- Did this addon ask the client for this item, and is it on its way or
 --- just arrived? The tabs redraw only for those. Not for items read long
 --- ago: Ready to sell reloads bag items all the time at the auction house,
@@ -349,6 +384,11 @@ end
 
 --- The client has sent an item: read it now, while it is certainly there.
 function Disenchant:OnItemInfoReceived(itemID, success)
+    if itemID and nameAsked[itemID] == true then
+        nameAsked[itemID] = "read"
+        local known = Store()[itemID]
+        if known and success ~= false and RenameFromClient(known, itemID) then arrived[itemID] = Now() end
+    end
     if not itemID or not waiting[itemID] then return end
     waiting[itemID] = nil
     arrived[itemID] = Now()
@@ -477,6 +517,7 @@ end
 --- Forget what was read about items (for tests).
 function Disenchant:_ForgetItems()
     sessionFacts, waiting, attempts, arrived, tooltipRetried = {}, {}, {}, {}, {}
+    clientLocale, nameAsked = nil, {}
     gearMemo = {}
     if ns.db then ns.db.itemFacts = {} end
     budget.second, budget.used = nil, 0
@@ -911,17 +952,56 @@ function Disenchant:MaterialName(itemID)
     return self:ItemName(itemID)
 end
 
---- An item's plain name from the saved facts alone, never asking the client:
---- safe to call for every row of a long list. nil when never read.
+--- The saved name, read again when it was saved in another language than
+--- the game's (or before the language was kept). Only from an item the
+--- client already holds, unless mayAsk: then it may ask the client for it,
+--- a few a second like any new item. Until then the saved name stands.
+local function SavedName(known, itemID, mayAsk)
+    local now = ClientLocale()
+    if now == nil or known.lc == now then return known.n end
+    if not Util.HasFunction("C_Item.GetItemInfo") then return known.n end
+    -- Nothing is looked at with the auction house open: Ready to sell
+    -- needs the room (see Fetch).
+    if AuctionHouseOpen() then return known.n end
+
+    local held = false
+    if Util.HasFunction("C_Item.IsItemDataCachedByID") then
+        local ok, answer = pcall(C_Item.IsItemDataCachedByID, itemID)
+        held = ok and answer == true
+    end
+    if not held then
+        -- Asked for once a session, a few a second like a new item.
+        -- OnItemInfoReceived puts the name right when it arrives, and the
+        -- lists redraw only when it changed.
+        -- Only from the first quarter of each second's allowance, so new
+        -- items and price reads are not held up behind names.
+        local quiet = budget.second ~= math.floor(Now())
+            or budget.used < Disenchant.REQUESTS_PER_SECOND / 4
+        if mayAsk and not nameAsked[itemID] and quiet and TakeRequest() then
+            nameAsked[itemID] = true
+            if Util.HasFunction("C_Item.RequestLoadItemDataByID") then
+                pcall(C_Item.RequestLoadItemDataByID, itemID)
+            end
+        end
+        return known.n
+    end
+
+    RenameFromClient(known, itemID)
+    return known.n
+end
+
+--- An item's plain name from the saved facts, never making the client
+--- fetch it: safe to call for every row of a long list. nil when never read.
 function Disenchant:KnownName(itemID)
     local known = itemID and Store()[itemID]
-    return known and known.n or nil
+    if not (known and known.n) then return nil end
+    return SavedName(known, itemID, false)
 end
 
 --- An item's plain name, for a list row that colours it by rarity itself.
 function Disenchant:ItemName(itemID)
     local known = Store()[itemID]
-    if known and known.n then return known.n end
+    if known and known.n then return SavedName(known, itemID, true) end
 
     if Util.HasFunction("C_Item.GetItemInfo") then
         local ok, name = pcall(C_Item.GetItemInfo, itemID)

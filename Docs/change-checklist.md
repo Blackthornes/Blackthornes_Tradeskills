@@ -574,6 +574,14 @@ Why: Vendor prices from before build 71346 kept making losing vendor
   flips: the item facts first (PR 1794), then what a vendor paid in your
   own sales (2026-12-14).
 
+## A name the game gave, saved
+Lines: GetItemInfo|GetLocale|KnownName|ItemName
+Check: An item name kept in the account-wide save keeps the language it
+  was read in, and one from another language gives way to the game's own
+  name once the client has it. `tools/test_itemnamelocale.lua` holds it.
+Why: The Disenchanting tab showed French item names in an English game:
+  the saved name was used before the game's (2026-12-21).
+
 ## Your own auctions up now
 Lines: ownMin|GetOwnMinPrice|GetOwnCheapest|YourCheapest
 Check: What is up now comes from this character's last reading of its
