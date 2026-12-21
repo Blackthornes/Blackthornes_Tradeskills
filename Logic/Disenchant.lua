@@ -355,6 +355,24 @@ function Disenchant:ReadHeld(itemID)
     return Remember(itemID) ~= nil
 end
 
+-- Items asked for once this session for a name saved in another language.
+-- Kept apart from waiting and attempts: a name that never comes must not
+-- stop a price being read again.
+local nameAsked = {}
+
+--- Put a saved name right from the client, which holds the item: the name
+--- in the game's language, stamped with it. True when the name changed.
+local function RenameFromClient(known, itemID)
+    local ok, name = pcall(C_Item.GetItemInfo, itemID)
+    if not (ok and type(name) == "string" and name ~= "") then return false end
+    known.lc = ClientLocale()
+    if name == known.n then return false end
+    known.n = name
+    -- Lists built from the old name are built again.
+    Disenchant.factsVersion = (Disenchant.factsVersion or 0) + 1
+    return true
+end
+
 --- Did this addon ask the client for this item, and is it on its way or
 --- just arrived? The tabs redraw only for those. Not for items read long
 --- ago: Ready to sell reloads bag items all the time at the auction house,
@@ -366,6 +384,11 @@ end
 
 --- The client has sent an item: read it now, while it is certainly there.
 function Disenchant:OnItemInfoReceived(itemID, success)
+    if itemID and nameAsked[itemID] == true then
+        nameAsked[itemID] = "read"
+        local known = Store()[itemID]
+        if known and success ~= false and RenameFromClient(known, itemID) then arrived[itemID] = Now() end
+    end
     if not itemID or not waiting[itemID] then return end
     waiting[itemID] = nil
     arrived[itemID] = Now()
@@ -494,7 +517,7 @@ end
 --- Forget what was read about items (for tests).
 function Disenchant:_ForgetItems()
     sessionFacts, waiting, attempts, arrived, tooltipRetried = {}, {}, {}, {}, {}
-    clientLocale = nil
+    clientLocale, nameAsked = nil, {}
     gearMemo = {}
     if ns.db then ns.db.itemFacts = {} end
     budget.second, budget.used = nil, 0
@@ -944,12 +967,11 @@ local function SavedName(known, itemID, mayAsk)
         held = ok and answer == true
     end
     if not held then
-        -- Asked for like a new item, so OnItemInfoReceived reads it when it
-        -- arrives and the lists redraw; and given up on like one too.
-        local onItsWay = waiting[itemID] and Now() - waiting[itemID] < WAIT_SECONDS
-        if mayAsk and not onItsWay and (attempts[itemID] or 0) < MAX_ATTEMPTS and TakeRequest() then
-            attempts[itemID] = (attempts[itemID] or 0) + 1
-            waiting[itemID] = Now()
+        -- Asked for once a session, a few a second like a new item.
+        -- OnItemInfoReceived puts the name right when it arrives, and the
+        -- lists redraw only when it changed.
+        if mayAsk and not nameAsked[itemID] and TakeRequest() then
+            nameAsked[itemID] = true
             if Util.HasFunction("C_Item.RequestLoadItemDataByID") then
                 pcall(C_Item.RequestLoadItemDataByID, itemID)
             end
@@ -957,12 +979,7 @@ local function SavedName(known, itemID, mayAsk)
         return known.n
     end
 
-    local ok, name = pcall(C_Item.GetItemInfo, itemID)
-    if ok and type(name) == "string" and name ~= "" then
-        known.n, known.lc = name, now
-        -- Lists built from the old name are built again.
-        Disenchant.factsVersion = (Disenchant.factsVersion or 0) + 1
-    end
+    RenameFromClient(known, itemID)
     return known.n
 end
 

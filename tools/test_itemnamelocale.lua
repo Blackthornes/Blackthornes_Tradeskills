@@ -84,9 +84,10 @@ print("\nwhile the client can't give the name, the saved one stands")
 local loads = {}
 C_Item.RequestLoadItemDataByID = function(itemID) loads[itemID] = (loads[itemID] or 0) + 1 end
 check("ItemName keeps the saved name", Disenchant:ItemName(CLOAK) == "Cape de la forêt")
-check("and asks the client for the item once", loads[CLOAK] == 1 and Disenchant:WasRequested(CLOAK))
+check("and asks the client for the item", loads[CLOAK] == 1)
 Disenchant:ItemName(CLOAK)
-check("not again while it is on its way", loads[CLOAK] == 1)
+check("only once a session", loads[CLOAK] == 1)
+check("which never counts against reading its price", not Disenchant:GaveUp(CLOAK))
 local asked = infoReads[CLOAK] or 0
 check("KnownName keeps it too", Disenchant:KnownName(CLOAK) == "Cape de la forêt")
 check("and KnownName never asks the client for it", (infoReads[CLOAK] or 0) == asked)
@@ -95,13 +96,22 @@ held[CLOAK] = true
 local version = Disenchant.factsVersion
 Disenchant:OnItemInfoReceived(CLOAK, true)
 check("when it arrives the save is put right", facts[CLOAK].n == "Forest Cloak" and facts[CLOAK].lc == "enUS")
-check("and the lists are built again", Disenchant.factsVersion > version)
+check("and the lists are built again", Disenchant.factsVersion > version and Disenchant:WasRequested(CLOAK))
 check("KnownName gives English", Disenchant:KnownName(CLOAK) == "Forest Cloak")
 
 print("\nKnownName puts a name right when the client holds it")
 
 facts[BRACERS].n, facts[BRACERS].lc = "Brassards farouches", "frFR"
 check("KnownName gives English", Disenchant:KnownName(BRACERS) == "Feral Bracers")
+
+print("\na name already right is stamped quietly")
+
+local SWORD = 9104
+english[SWORD], held[SWORD] = "Rusty Sword", true
+facts[SWORD] = { n = "Rusty Sword", q = 1, l = 5, c = 2, e = "INVTYPE_WEAPON", v = 10, vt = 2, b = "71346" }
+version = Disenchant.factsVersion
+check("the name stays", Disenchant:ItemName(SWORD) == "Rusty Sword" and facts[SWORD].lc == "enUS")
+check("and no list is built again for it", Disenchant.factsVersion == version)
 
 print("\na new read keeps its language")
 
