@@ -127,8 +127,11 @@ Files: ^Core/(Comm|Serialize)\.lua$|^Logic/Contribute\.lua$
 Check: Core/Serialize.lua matches Farmer's but for its header. In
   Core/Comm.lua the wire matches (names, sending, the queue and its pacing,
   the chunks). Tradeskills' own: the prefix, the last-name lookup through
-  Config, and the share test and channel check. The recipient lists in
-  Logic/Contribute.lua match Farmer's and Equipment's.
+  Config, the share test, the channel check, the channel name and target
+  handed to handlers, and OnEnable where Farmer has Start/Stop. Equipment
+  has copies too (slower pacing, no DecodeInSteps). A fix to a shared part
+  belongs in all three. The recipient lists in Logic/Contribute.lua match
+  Farmer's and Equipment's.
 Why: The two copies drifted and shared data stopped reading.
 
 ## The public price API (Tradeskills)
