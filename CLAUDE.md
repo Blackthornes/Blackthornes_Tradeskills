@@ -20,7 +20,7 @@ CLAUDE.md is kept short on purpose (a 144 KB one ran every session out of room).
 Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
 with a test that fails the way the game failed; act the steps out in the
 fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
-dark glass, colors, Settings switches, muted sounds and German lines, on
+dark glass, colors, Settings switches, muted sounds and translations, on
 lines this change adds) and `python tools/checklist_for_change.py`
 (the items in `Docs/change-checklist.md` this change touches). A fresh reviewer then reads the diff
 (step 5). Every PR body ends with `Checked:`, `Not checked:` and
@@ -39,7 +39,7 @@ breaks quietly for players. The full list is under "Calls between addons
 you rename, move or reshape any function in `Logic/`, `Data/` or `UI/`.
 
 - **Public price API for other authors:** `_G.BlackthornesTS_API` (`version`, `GetPrice`, `GetPriceAge`); never rename or change.
-- **Sharing:** `Core/Comm.lua` and `Core/Serialize.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix belongs in both. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
+- **Sharing:** `Core/Serialize.lua` and the wire in `Core/Comm.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix to them belongs in both, and in Equipment's copies (`BEQshare`). Each `Comm.lua` also has parts of its own, listed under "Sharing code" in `Docs/change-checklist.md`. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
 - **Shared files** the same in all five Forever addons (a fix belongs in all): `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`, `UI/GlassLook.lua` (the glass look, the default for a new save since 2026-12-17, with or without Blackthornes UI; see "The glass look with Blackthornes UI (2026-12-10)" in Docs/claude-notes.md; this repo has its own `tools/test_glasslook.lua` on its own fake client). `UI/Veil.lua` is the same as Butler's and Equipment's (Enchant by the Sheet, since 2026-12-08).
 - **Shelves and dock places** (`UI/SharedWindow.lua`: stays on screen, stays shut after a close on leaving, with the round button (`foldedWindows`, never rename) and the swap gem; nothing places the one window while it is dragged): floating pieces with no saved spot start on `SharedWindow.ShelfPlace`, and the craft pane and mail list become the one window's Crafting and Mail tabs. See "Shelves, dock places and the All Addons page" in Docs/claude-notes.md.
 
