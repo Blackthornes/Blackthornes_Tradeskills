@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.9
+
+Fixes and changes:
+- Item names on the Disenchanting tab show in your game's language. A name saved once in another language no longer stays.
+
 ## 1.79.8
 
 Fixes and changes:
