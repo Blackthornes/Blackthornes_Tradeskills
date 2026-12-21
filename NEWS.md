@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.7
+
+Fixes and changes:
+- In the Craft queue, a craft with some of its materials names what is missing, not "No materials." Its hover lists each missing material.
+- What's New: Open in Settings only opens the window. A second click no longer closes it.
+
 ## 1.79.6
 
 Fixes and changes:
