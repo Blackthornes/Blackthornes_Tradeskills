@@ -1674,6 +1674,10 @@ function Queue:Notify()
     if ns.EnchantSheet and ns.EnchantSheet.QueueChanged then
         pcall(ns.EnchantSheet.QueueChanged, ns.EnchantSheet)
     end
+    -- The bank window's Take Materials button (UI/TakeMaterials.lua).
+    if ns.TakeMaterials and ns.TakeMaterials.Changed then
+        pcall(ns.TakeMaterials.Changed, ns.TakeMaterials)
+    end
     -- Farmer goals made from the queue follow it (Logic/FarmerGoals.lua).
     if ns.FarmerGoals and ns.FarmerGoals.QueueChanged then
         ns.FarmerGoals:QueueChanged()

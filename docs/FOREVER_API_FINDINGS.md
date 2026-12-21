@@ -538,6 +538,15 @@ the slots. So `Data/Inventory.lua` reads the bank only between
 `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`; the slot events re-read it only
 inside that window.
 
+## The bank is in tabs, and bag -1 is not part of it
+
+Butler's probe at a banker (2026-11-26): `Enum.BagIndex.CharacterBankTab_1` is
+6 (to `_6` = 11) and `AccountBankTab_1` is 15. Bag -1 still answers with slots
+and a few items, but the game's bank shows none of them and a right-click on
+one says the spot is empty. `C_Container.UseContainerItem` on a tab's slot,
+from addon code, moves the stack to the bags. The frame is `BankFrame`, not
+protected. `Inventory:GetBankBags` lists the tabs and leaves bag -1 out.
+
 ## Addon messages on a custom chat channel
 
 Probed 2026-10-20 with `/bts share channel`. `JoinTemporaryChannel` joins a

@@ -6988,3 +6988,27 @@ restarted since the art came.
   See-Through gem. The gold star still means both a skill-up and the
   wishlist.
   This repo's `tools/test_iconfixes.lua` runs on its own fake client.
+
+## Take Materials at the bank (2026-12-21)
+
+`UI/TakeMaterials.lua` is Buy Materials' twin over the bank window: the
+same plaque (`UI.MerchantPlaque`), one click, and what the queued crafts
+still need comes out of the bank. It never shows with Blackthornes Butler
+loaded (`UI.ButlerLoaded`), whose windows have the same button.
+
+- What to take is `Butler:FromBank`, the call Butler reads, so both take
+  the same things: this character's own crafts, and what it owes by mail
+  for another character's craft.
+- Whole stacks, smallest first, as in Butler's `Errands:FromBankSlots`. The
+  hover lists what will move, which can be more than the queue needs.
+- Unlike Buy Materials it hides when there is nothing to take. A bank is
+  opened for many reasons, and a greyed button there is only in the way.
+- `Inventory:GetBankBags` is the open bank's containers. Bag -1 is left out
+  once the client has bank tabs: it answers with items the game never shows.
+- `C_Container.UseContainerItem` eats, wears or opens an item when the bank
+  is shut. Each slot is read again just before its stack moves (a shut bank
+  reads as empty), and a bank window seen and gone counts as shut.
+- It follows `UI:OnInventoryUpdated` and `Queue:Notify`, one look for a
+  burst, only while the bank is open. Hidden in a fight.
+
+Tested in `tools/test_takematerials.lua`.
