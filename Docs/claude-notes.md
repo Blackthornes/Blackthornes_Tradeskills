@@ -6876,3 +6876,45 @@ glass look. No new file, so `/reload` is enough.
   1.2 against both neighbours. `tools/test_glasslook.lua` checks the new
   pieces, their fade and the tab line.
 - Here: the filter row and headings of every list tab sit on bands (`Glass.Bands`), and the search, number and quantity boxes shade their words.
+
+## Gem marks (2026-12-21)
+
+One family of marks on every small round gem, the same in all five
+addons and in Blackthornes UI. Each mark is a white picture over the whole
+gem, drawn on a grid of 24 squares with one stroke (the close X's weight,
+3 squares) and round ends, and tinted by the code: the gem's own dark ink
+in the house look, the close X's white (`gemMark`) in the glass look.
+
+- **The art** is written by `tools/make_gem_marks.py` (the same file in
+  all five) into `Media/Frame/`: `MarkFold` (the fold bar; stood on its
+  end with `HouseKit.Upright` it is the plus's upright), `MarkRing` (the
+  See-Through ring), `MarkLockOpen` and `MarkLockShut` (Farmer's panel
+  lock: one body, keyhole cut clear, the open shackle lifted with its right
+  leg free). Blackthornes UI's `tools/make_glass_art.py` draws its own
+  copies from the same numbers. Never draw them by hand, and never give an
+  old file name a new meaning: a new state gets a new file.
+- **Gaps were measured** at the gem's smallest size: the shut shackle's
+  hole stays clear down to a gem 14 px across (`LEG` 3.25), and the open
+  lock's gap is clear at every size. Change a number there only after
+  measuring again.
+- **`HouseKit.HasArt(name)`** asks once whether the client has a file. A
+  client not restarted since the art came lacks it, and every caller then
+  draws the mark it drew before (the plain bar, the padlock of blocks, the
+  half that brightens, the one eye). `HouseKit.Mark(button, name, r, g, b)`
+  draws a mark or answers nil.
+- **State, not the click.** The lock shows how it is now (shut while
+  locked). The See-Through button is an empty ring while off and the ring
+  with its left half in `accent` (never `accentHi`) while on
+  (`HouseKit.SeeMark` and `HouseKit.PaintSee`; the ring is
+  `round.seeRing`, never `round.ring`, which is the glass gem's own edge).
+- **In glass** (`UI/GlassLook.lua` FILE_VERSION 19) every grey gem gets a
+  smoky dark disc just under it (`foldBacking`, black at 0.45, 1 px wider
+  each side) so it reads over bright ground; the red close gem has none.
+  Old See-Through buttons without `seeRing` keep the thin glass ring.
+- **Tests:** `tools/test_gemmarks.lua` (with the art, without it, and in
+  glass). The test runner shares one Lua state: a suite that stops halfway
+  leaves its fakes behind and others fail after it.
+- Here the marks are on a panel's gems, a window's fold gem, the side
+  panels' gem (`UI/Collapse.lua`) and Goblin Gold's round button
+  (`GoldGoalUI.MakeRound`). This repo's `tools/test_gemmarks.lua` runs on
+  its own fake client (there is no `tools/testenv.lua` here).

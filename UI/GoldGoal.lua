@@ -685,12 +685,18 @@ function GoldGoalUI:PaintRound()
     local round = self.round
     if not round then return end
     local on = GoldGoalUI.SeeThroughLevel() > 0
-    round.half:SetVertexColor(Theme.Unpack(on and "accentHi" or "accent"))
-    round.half:SetAlpha(on and 1 or 0.75)
+    local kit = ns.HouseKit
+    if kit and kit.PaintSee then
+        kit.PaintSee(round, on)
+    else
+        round.half:SetVertexColor(Theme.Unpack(on and "accentHi" or "accent"))
+        round.half:SetAlpha(on and 1 or 0.75)
+    end
 end
 
 --- The round See-Through button (Farmer's panels have the same): a dark
---- disc with its left half gold, brighter while see-through, "See-Through:"
+--- disc with a ring on it, empty while off and with its left half filled
+--- in gold while see-through (HouseKit.SeeMark, 2026-12-21), "See-Through:"
 --- on its hover. `size` 14.
 function GoldGoalUI.MakeRound(parent, size)
     size = tonumber(size) or 14
@@ -711,6 +717,7 @@ function GoldGoalUI.MakeRound(parent, size)
     round.half:SetSize(face / 2, face)
     round.half:SetTexture(ROUND)
     round.half:SetTexCoord(0, 0.5, 0, 1)
+    if ns.HouseKit and ns.HouseKit.SeeMark then ns.HouseKit.SeeMark(round, size) end
     round:SetScript("OnClick", function() GoldGoalUI:FlipSeeThrough() end)
     round:SetScript("OnEnter", function(self)
         self.back:SetVertexColor(Theme.Unpack("accent"))
