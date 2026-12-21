@@ -481,6 +481,210 @@ function Probe:OnAuctionHouseShow()
     self:SampleAuction()
 end
 
+--------------------------------------------------------------------------------
+-- Trades with other players (/bts tradecheck)
+--
+-- What the game says while two players trade: which events come and in what
+-- order, what each side put in, who the other player is, the message that
+-- says it went through or not, and when the gold and items move. The other
+-- player's name and GUID are never kept, only what they look like. Several
+-- trades in a row add to the same check.
+--------------------------------------------------------------------------------
+
+Probe.TRADE_EVENTS = {
+    "TRADE_REQUEST", "TRADE_REQUEST_CANCEL", "TRADE_SHOW", "TRADE_UPDATE", "TRADE_PLAYER_ITEM_CHANGED",
+    "TRADE_TARGET_ITEM_CHANGED", "PLAYER_TRADE_MONEY", "TRADE_MONEY_CHANGED",
+    "TRADE_ACCEPT_UPDATE", "TRADE_POTENTIAL_BIND_ENCHANT", "TRADE_POTENTIAL_REMOVE_TRANSMOG", "TRADE_CLOSED",
+    "UI_INFO_MESSAGE", "UI_ERROR_MESSAGE", "CHAT_MSG_SYSTEM", "PLAYER_MONEY",
+    "BAG_UPDATE_DELAYED",
+}
+
+-- Events worth a look at both sides of the window.
+local TRADE_LOOK = {
+    TRADE_SHOW = true, TRADE_ACCEPT_UPDATE = true, TRADE_CLOSED = true,
+    TRADE_MONEY_CHANGED = true, TRADE_TARGET_ITEM_CHANGED = true, TRADE_PLAYER_ITEM_CHANGED = true,
+}
+
+-- Lines kept, and how long after a trade closes the check still listens.
+Probe.TRADE_MAX_LINES = 400
+Probe.TRADE_AFTER = 4
+
+--- A value from the client as text. A secret one is named, never touched.
+local function Say(value)
+    local isSecret = _G.issecretvalue
+    if type(isSecret) == "function" then
+        local ok, secret = pcall(isSecret, value)
+        if not ok or secret then return "(secret)" end
+    end
+    if value == nil then return "nothing" end
+    local ok, text = pcall(tostring, value)
+    return ok and text or "(unreadable)"
+end
+
+--- What a client call answers, or why it can't.
+local function Ask(name, ...)
+    local fn = _G[name]
+    if type(fn) ~= "function" then return nil, "missing" end
+    local result = { pcall(fn, ...) }
+    if not result[1] then return nil, "failed" end
+    return result
+end
+
+local function AskText(name, ...)
+    local result, why = Ask(name, ...)
+    return result and Say(result[2]) or why
+end
+
+--- What the other player's name and GUID look like, without either.
+local function OtherPlayer(unit)
+    local name, realm
+    local ok = pcall(function()
+        local isSecret = _G.issecretvalue
+        local a, b = UnitName(unit)
+        local hidden = type(isSecret) == "function" and (isSecret(a) or isSecret(b))
+        if hidden then name = "(secret)" return end
+        name = type(a) == "string" and ("read, %d words"):format(select(2, a:gsub("%S+", ""))) or "nothing"
+        realm = type(b) == "string" and b ~= "" and "with a realm" or "no realm"
+    end)
+    local kind = AskText("UnitGUID", unit)
+    if kind:find("^Player%-") then kind = "a player GUID" end
+    return ("name %s, %s; GUID %s; player %s"):format(ok and name or "failed", realm or "no realm",
+        kind, AskText("UnitIsPlayer", unit))
+end
+
+--- One side's items: "slot 1: item 2589 x20".
+local function TradeSide(infoName, linkName)
+    if type(_G[infoName]) ~= "function" then return infoName .. " is missing" end
+    local parts = {}
+    for slot = 1, 7 do
+        local info, why = Ask(infoName, slot)
+        local link = Ask(linkName, slot)
+        local id = link and Say(link[2]) or "no link call"
+        id = id:match("item:(%d+)") or id
+        if not info then
+            parts[#parts + 1] = ("slot %d %s"):format(slot, why)
+        elseif Say(info[2]) ~= "nothing" and Say(info[2]) ~= "" then
+            parts[#parts + 1] = ("slot %d item %s x%s"):format(slot, id, Say(info[4]))
+        end
+    end
+    return #parts > 0 and table.concat(parts, ", ") or "empty"
+end
+
+-- The game's own trade messages, by the text it shows.
+local function TradeMessages()
+    local known = {}
+    for key, text in pairs(_G) do
+        if type(key) == "string" and key:find("^ERR_TRADE") and type(text) == "string" then known[text] = key end
+    end
+    return known
+end
+
+function Probe:TradeLine(text)
+    local lines = self.tradeLines
+    if not lines or #lines >= self.TRADE_MAX_LINES then return end
+    local now = type(GetTime) == "function" and GetTime() or 0
+    lines[#lines + 1] = ("+%.2f %s"):format(now - (self.tradeStart or now), text)
+end
+
+function Probe:TradeLook()
+    self:TradeLine("  yours: " .. TradeSide("GetTradePlayerItemInfo", "GetTradePlayerItemLink")
+        .. "; gold " .. AskText("GetPlayerTradeMoney"))
+    self:TradeLine("  theirs: " .. TradeSide("GetTradeTargetItemInfo", "GetTradeTargetItemLink")
+        .. "; gold " .. AskText("GetTargetTradeMoney"))
+end
+
+function Probe:OnTradeEvent(event, ...)
+    if not self.tradeLines then return end
+
+    if event == "UI_INFO_MESSAGE" or event == "UI_ERROR_MESSAGE" or event == "CHAT_MSG_SYSTEM" then
+        -- Only the game's own trade messages by name; anything else could
+        -- hold a player's name, so only that it came is kept.
+        if not self.tradeOpenAt then return end
+        local first, second = ...
+        local text = event == "CHAT_MSG_SYSTEM" and first or second
+        local key
+        pcall(function() key = self.tradeMessages[text] end)
+        self:TradeLine(("%s %s"):format(event, key or "another message"))
+        return
+    end
+
+    if event == "PLAYER_MONEY" or event == "BAG_UPDATE_DELAYED" then
+        if not self.tradeOpenAt then return end
+        self:TradeLine(event .. (event == "PLAYER_MONEY" and (", you have " .. AskText("GetMoney")) or ""))
+        return
+    end
+
+    if event == "TRADE_REQUEST" then
+        -- Its argument is the other player's name.
+        self:TradeLine(event)
+        return
+    end
+
+    if event == "TRADE_SHOW" then
+        self.tradeOpenAt = GetTime and GetTime() or 0
+        self.tradeCount = (self.tradeCount or 0) + 1
+        self:TradeLine(("-- trade %d --"):format(self.tradeCount))
+        self:TradeLine("you have " .. AskText("GetMoney"))
+        self:TradeLine("NPC: " .. OtherPlayer("NPC"))
+        self:TradeLine("target: " .. OtherPlayer("target"))
+    end
+
+    local args = {}
+    for i = 1, select("#", ...) do args[i] = Say((select(i, ...))) end
+    self:TradeLine(event .. (#args > 0 and (" (" .. table.concat(args, ", ") .. ")") or ""))
+    if TRADE_LOOK[event] then self:TradeLook() end
+
+    if event == "TRADE_CLOSED" and self.tradeOpenAt then
+        local trade = self.tradeCount
+        local function Finish()
+            -- Another trade has opened since: its own close saves both.
+            if self.tradeCount ~= trade or not self.tradeLines or self.tradeSaved == trade then return end
+            self.tradeSaved = trade
+            self:TradeLine("you have " .. AskText("GetMoney"))
+            self.tradeOpenAt = nil
+            ns.KeepCheck("tradecheck", Probe.PrintTrades, Probe)
+        end
+        if C_Timer and C_Timer.After then C_Timer.After(self.TRADE_AFTER, Finish) else Finish() end
+    end
+end
+
+function Probe:PrintTrades()
+    ns.Print(("trade check, %d so far"):format(self.tradeCount or 0))
+    for _, line in ipairs(self.tradeLines or {}) do ns.PrintRaw(line) end
+end
+
+--- Start listening. Runs until /reload.
+function Probe:StartTradeCheck()
+    local fresh = not self.tradeLines
+    self.tradeLines, self.tradeCount, self.tradeSaved, self.tradeOpenAt = {}, 0, nil, nil
+    self.tradeStart = type(GetTime) == "function" and GetTime() or 0
+    self.tradeMessages = TradeMessages()
+
+    if fresh then
+        for _, event in ipairs(self.TRADE_EVENTS) do
+            ns.RegisterEvent(self, event, self.OnTradeEvent)
+        end
+    end
+    local missing = {}
+    local unknown = ns.GetUnknownEvents()
+    for _, event in ipairs(self.TRADE_EVENTS) do
+        if unknown[event] then missing[#missing + 1] = event end
+    end
+    self:TradeLine("events the game doesn't know: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
+    local names = {}
+    for key, value in pairs(_G) do
+        if type(key) == "string" and type(value) == "function" and key:find("Trade")
+            and not key:find("TradeSkill") and #names < 60 then names[#names + 1] = key end
+    end
+    table.sort(names)
+    self:TradeLine("trade calls: " .. (#names > 0 and table.concat(names, ", ") or "none"))
+    ns.Print("trade check is on. Make your trades, wait 5 seconds after the last one, then /reload.")
+end
+
+ns.RegisterCommand("tradecheck", "write down what the game says during your next trades with other players", function()
+    ns.Probe:StartTradeCheck()
+end)
+
 ns.RegisterCommand("probe", "check what this version of the game supports, and whether your data is kept", function()
     ns.Probe:SampleTradeskill()
     ns.Probe:SampleAuction()

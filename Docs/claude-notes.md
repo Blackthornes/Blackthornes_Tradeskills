@@ -2902,6 +2902,13 @@ has no probe). None has a Settings button (the owner, 2026-10-23: checks and deb
 check that players run for a report goes through `ns.KeepCheck` too, and a
 fix to it belongs in all four.
 
+`/bts tradecheck` (2026-12-21) listens to the next trades with other
+players until `/reload`, and saves itself about 4 seconds after each trade
+closes: the events in order, both sides' items and gold, the game's own
+message, and when the gold and bags change. The other player's name and GUID
+are never kept, only that they could be read. Tested in
+`tools/test_tradecheck.lua`.
+
 When the owner says "read the probe": he has run the check and typed
 `/reload` (or logged out). Read the addon's account save, read only, from
 `WTF\Account\<account>\SavedVariables\` (`Blackthornes_TS.lua`,
