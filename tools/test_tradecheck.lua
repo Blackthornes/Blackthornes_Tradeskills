@@ -112,6 +112,38 @@ RunTimers()
 check("a secret name is only said to be secret", Lines():find("name (secret)", 1, true), Lines())
 check("and so is a secret amount", Lines():find("gold (secret)", 1, true), Lines())
 
+issecretvalue = nil
+
+-- The command typed again right after a close: the old trade's save must not
+-- end the new trade's record early.
+theirGold = 5
+Fire("TRADE_SHOW")
+Fire("TRADE_CLOSED")
+SlashCmdList["BLACKTHORNESTS"]("tradecheck")
+Fire("TRADE_SHOW")
+RunTimers()
+Fire("UI_INFO_MESSAGE", 226, "Trade complete.")
+Fire("TRADE_CLOSED")
+RunTimers()
+check("a new check keeps the whole new trade", Lines():find("ERR_TRADE_COMPLETE", 1, true), Lines())
+
+-- Typed with the trade window already open.
+SlashCmdList["BLACKTHORNESTS"]("tradecheck")
+ns.db.global.lastProbe = nil
+Fire("TRADE_CLOSED")
+RunTimers()
+check("a trade already open is still saved", Lines():find("TRADE_CLOSED", 1, true), Lines())
+
+-- A full record says so.
+SlashCmdList["BLACKTHORNESTS"]("tradecheck")
+for _ = 1, 40 do
+    Fire("TRADE_SHOW")
+    Fire("TRADE_CLOSED")
+    RunTimers()
+end
+local lines = ns.db.global.lastProbe.lines
+check("a full record says so once", lines[#lines] == "full, later lines left out" and #lines == 402, #lines)
+
 for _, name in ipairs(names) do _G[name] = saved[name] end
 
 if failures > 0 then error(("tradecheck: %d failure(s)"):format(failures), 0) end

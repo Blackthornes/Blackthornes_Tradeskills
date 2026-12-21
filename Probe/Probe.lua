@@ -581,7 +581,11 @@ end
 
 function Probe:TradeLine(text)
     local lines = self.tradeLines
-    if not lines or #lines >= self.TRADE_MAX_LINES then return end
+    if not lines or #lines > self.TRADE_MAX_LINES then return end
+    if #lines == self.TRADE_MAX_LINES then
+        lines[#lines + 1] = "full, later lines left out"
+        return
+    end
     local now = type(GetTime) == "function" and GetTime() or 0
     lines[#lines + 1] = ("+%.2f %s"):format(now - (self.tradeStart or now), text)
 end
@@ -634,11 +638,13 @@ function Probe:OnTradeEvent(event, ...)
     self:TradeLine(event .. (#args > 0 and (" (" .. table.concat(args, ", ") .. ")") or ""))
     if TRADE_LOOK[event] then self:TradeLook() end
 
-    if event == "TRADE_CLOSED" and self.tradeOpenAt then
-        local trade = self.tradeCount
+    if event == "TRADE_CLOSED" then
+        -- The check was typed with the window already open: listen on from here.
+        self.tradeOpenAt = self.tradeOpenAt or (GetTime and GetTime() or 0)
+        local trade, lines = self.tradeCount, self.tradeLines
         local function Finish()
             -- Another trade has opened since: its own close saves both.
-            if self.tradeCount ~= trade or not self.tradeLines or self.tradeSaved == trade then return end
+            if self.tradeLines ~= lines or self.tradeCount ~= trade or self.tradeSaved == trade then return end
             self.tradeSaved = trade
             self:TradeLine("you have " .. AskText("GetMoney"))
             self.tradeOpenAt = nil
