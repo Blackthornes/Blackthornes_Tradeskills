@@ -15,10 +15,9 @@ added or removed line (both are regular expressions; either one matching is
 enough). `Check` is what to make sure of. `Why` is the miss behind it.
 
 ## A file shared by all five addons
-Files: ^(UI/(SharedWindow|WhatsNew|SettingsPages|SharedMinimap|About|HouseKit|TooltipShift|FoldWindow|BlizzardLook|SharedChoices|TravelMap)|Logic/(Travel|ClassTraining)|Core/SisterNote)\.lua$
+Files: ^(UI/(SharedWindow|WhatsNew|SharedMinimap|About|HouseKit|TooltipShift|FoldWindow|BlizzardLook|SharedChoices|TravelMap|GlassLook|OneSettings|TravelCard|TooltipBlock)|Logic/(Travel|ClassTraining|Polestar)|Core/SisterNote)\.lua$
 Check: Make the same change in each sister addon that has this file, and bump
-  FILE_VERSION when the file has one (then update the FILE_VERSION line in
-  every addon's CLAUDE.md).
+  FILE_VERSION when the file has one. The number lives in the file only.
 Why: Fixes landed in one addon only, and the newest copy loaded first won.
 
 ## Dragging or placing a window
