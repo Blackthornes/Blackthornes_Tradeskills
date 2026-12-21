@@ -1022,7 +1022,7 @@ local function UpdateRow(row, line)
     row.profit:SetText(Profit(nil))
     if TooWide(row.name) and line.priceable then row.profit:SetText(Profit(2)) end
 
-    local function Detail(withQueued, materials)
+    local function Detail(withQueued, materials, withoutStock)
         local parts = {}
 
         if not line.priceable then
@@ -1030,12 +1030,13 @@ local function UpdateRow(row, line)
             parts[#parts + 1] = line.soulbound and L["soulbound"] or (line.reason or L["no price data"])
         end
 
-        parts[#parts + 1] = line.craftable > 0
-            and L.Format("can make %d", line.craftable)
-            or materials
-            or L["no materials"]
+        if line.craftable > 0 then
+            parts[#parts + 1] = L.Format("can make %d", line.craftable)
+        elseif not materials then
+            parts[#parts + 1] = L["no materials"]
+        end
 
-        if stockText then parts[#parts + 1] = stockText end
+        if stockText and not withoutStock then parts[#parts + 1] = stockText end
 
         -- Once: at the limit the stock already says how many are queued, and
         -- the line said "queued" twice.
@@ -1043,16 +1044,24 @@ local function UpdateRow(row, line)
             parts[#parts + 1] = L.Format("queued %d", line.queued)
         end
 
+        -- What is missing goes last: "have 1" straight after a material's
+        -- name read as one of that material.
+        if materials then parts[#parts + 1] = materials end
+
         return (table.concat(parts, ", "):gsub("^%l", string.upper))
     end
 
     -- When the whole line runs past the row, the queued count goes first
-    -- (the box beside the name shows it), then the materials say less.
+    -- (the box beside the name shows it), then the materials say less, and
+    -- last the stock goes too.
     local texts = {}
+    local shortest
     for _, materials in ipairs(MaterialsTexts(line)) do
         texts[#texts + 1] = Detail(true, materials)
         texts[#texts + 1] = Detail(false, materials)
+        shortest = materials
     end
+    if shortest and stockText then texts[#texts + 1] = Detail(false, shortest, true) end
     SetFirstThatFits(row.detail, texts)
 
     local limitApplies = line.atPostLimit and not CraftPanel:IgnoringLimit()

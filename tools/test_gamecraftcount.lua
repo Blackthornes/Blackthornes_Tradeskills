@@ -174,6 +174,9 @@ check("none of it", short.missing[1].have, 0)
 bags[ALT][VIAL] = 5
 check("counted in the crafter's bags, not an alt's", #Profit:MissingMaterials(POISON).missing, 1)
 check("a recipe not known: nothing", Profit:MissingMaterials(12345), nil)
+Profit.notNeeded = { [ME] = { [POISON] = { [VIAL] = 32 } } }
+check("a reagent the game showed it skips is not missing", #Profit:MissingMaterials(POISON).missing, 0)
+Profit.notNeeded = nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

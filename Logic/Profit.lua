@@ -944,10 +944,15 @@ function Profit:MissingMaterials(recipeID, characterKey)
     characterKey = characterKey or owner
     local result = { held = 0, total = #recipe.reagents, missing = {} }
 
+    -- A reagent the game showed it does not need (GetCraftableCount) is never
+    -- called missing.
+    local skipped = self.notNeeded and self.notNeeded[characterKey]
+    skipped = skipped and skipped[recipeID]
+
     for _, reagent in ipairs(recipe.reagents) do
         local need = reagent.quantity or 1
         local have = ns.Inventory:GetCharacterBagCount(characterKey, reagent.itemID) or 0
-        if have >= need then
+        if have >= need or (skipped and skipped[reagent.itemID]) then
             result.held = result.held + 1
         else
             result.missing[#result.missing + 1] = { itemID = reagent.itemID, have = have, need = need }

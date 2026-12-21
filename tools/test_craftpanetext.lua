@@ -163,23 +163,27 @@ do
 
     CraftPanel._UpdateRow(row, line)
     check("some held: how many, and what is missing", Plain(row.detail.text),
-        "1 of 2 materials, missing Refreshing Spring Water, have 1")
+        "Have 1, 1 of 2 materials, missing Refreshing Spring Water")
     check("never says no materials", Count(Plain(row.detail.text), "No materials"), 0)
 
-    local short = "Missing Refreshing Spring Water, have 1"
+    local short = "Have 1, missing Refreshing Spring Water"
     row.detail.room = Measure(short)
     CraftPanel._UpdateRow(row, line)
     check("a little short, the count goes first", Plain(row.detail.text), short)
 
-    row.detail.room = Measure("1 of 2 materials, have 1")
+    row.detail.room = Measure("Have 1, 1 of 2 materials")
     CraftPanel._UpdateRow(row, line)
-    check("shorter still, the count without the name", Plain(row.detail.text), "1 of 2 materials, have 1")
+    check("shorter still, the count without the name", Plain(row.detail.text), "Have 1, 1 of 2 materials")
+
+    row.detail.room = Measure("1 of 2 materials")
+    CraftPanel._UpdateRow(row, line)
+    check("narrowest, the stock goes too", Plain(row.detail.text), "1 of 2 materials")
 
     row.detail.room = 1000
     line.materials = { held = 1, total = 3, missing = { WATER, MEAT } }
     CraftPanel._UpdateRow(row, line)
     check("two missing: the first named, the rest counted", Plain(row.detail.text),
-        "1 of 3 materials, missing Refreshing Spring Water and 1 more, have 1")
+        "Have 1, 1 of 3 materials, missing Refreshing Spring Water and 1 more")
 
     line.materials = { held = 0, total = 2, missing = { WATER, MEAT } }
     CraftPanel._UpdateRow(row, line)
@@ -189,7 +193,7 @@ do
         name = "Refreshing Spring Water" }, MEAT } }
     CraftPanel._UpdateRow(row, line)
     check("some of a short one counts as having some", Plain(row.detail.text),
-        "0 of 2 materials, missing Refreshing Spring Water and 1 more, have 1")
+        "Have 1, 0 of 2 materials, missing Refreshing Spring Water and 1 more")
 
     line.materials = nil
     CraftPanel._UpdateRow(row, line)
