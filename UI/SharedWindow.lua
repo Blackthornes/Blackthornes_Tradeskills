@@ -45,10 +45,10 @@
 -- costs nothing. This Forever copy has its own FILE_VERSION count; it never
 -- meets the Classic copy, which runs on another client.
 --
--- FILE_VERSION 21 (2026-12-21): the swap gem's panes are drawn at the
--- family's stroke from Media/Frame/MarkSwapJoin and MarkSwapSplit
--- (tools/make_gem_marks.py), the same size and spot as the thin lines,
--- which a client not restarted since keeps.
+-- FILE_VERSION 21 (2026-12-21): the swap gem's windows are drawn from
+-- Media/Frame/MarkSwapJoin and MarkSwapSplit (tools/make_gem_marks.py),
+-- in the same spot as the thin lines, which a client not restarted since
+-- keeps.
 
 local ADDON, ns = ...
 
@@ -1872,8 +1872,8 @@ local function SwapGem(button, join)
     lit:SetAllPoints(button)
     pcall(lit.SetBlendMode, lit, "ADD")
 
-    -- The panes at the family's stroke (tools/make_gem_marks.py): one
-    -- window with its rail filled in (join), or two windows (split), drawn
+    -- The marks from the family (tools/make_gem_marks.py): one window
+    -- with its rail filled in (join), or two windows (split), drawn
     -- on a square the gem's own size, so they keep their size when the
     -- glass look makes the gem smaller or larger. A client not restarted
     -- since that art came keeps the thin lines.

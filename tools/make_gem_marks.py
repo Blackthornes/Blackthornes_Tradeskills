@@ -9,7 +9,8 @@ arrow, a folded heading) and UpgradeArrow.tga (a gain: better gear).
     python tools/make_gem_marks.py
 
 Every mark is drawn on a grid of 24 squares across the gem, with one stroke
-three squares wide (the close X's weight) and round ends. Each file is
+three squares wide (the close X's weight; the swap gem's windows are a
+little thinner, see window) and round ends. Each file is
 white with a soft alpha edge and spans the whole gem, so the game lays it
 over the gem and tints it: the gem's own ink in the house look, the close
 X's white in the glass look. Shape, not only color, shows a state: the
@@ -18,7 +19,7 @@ open; the See-Through ring is empty when off and has its left half filled
 in gold when on (HouseKit.PaintSee shows the gold).
 
 Blackthornes UI's tools/make_glass_art.py draws its fold and lock marks
-and its right chevron from the same numbers, so the marks match in every
+and its right chevron from the same shapes, so the marks match in every
 addon; Butler's tools/make_chevron_art.py and tools/make_mark_art.py
 (the upgrade cell) do the same. Our own drawing,
 uncompressed 32-bit TGA, first row at the top. The same file in all five
@@ -131,26 +132,30 @@ def lock(shut, keyhole=True):
     return cover
 
 
-def pane(u, v, x0, y0, x1, y1):
-    """The outline of a box at the stroke, its corners rounded."""
-    if not rounded(u, v, x0, y0, x1, y1, 2.0):
-        return False
-    inner = (x0 + STROKE, y0 + STROKE, x1 - STROKE, y1 - STROKE)
-    return not (inner[0] < inner[2] and inner[1] < inner[3]
-                and inner[0] <= u <= inner[2] and inner[1] <= v <= inner[3])
+WALL = 2.25          # a window's edge in the swap marks
+
+
+def window(u, v, x0, y0, x1, y1, left=WALL):
+    """A window: a box with its inside cut clear, its corners only just
+    rounded. `left` makes that side wider, for a rail.
+
+    The one place the stroke is thinner than three squares: two windows
+    have four walls across one gem, and at three the insides close up at
+    the smallest size and the pair reads as 00."""
+    return (rounded(u, v, x0, y0, x1, y1, 0.9)
+            and not (x0 + left < u < x1 - WALL and y0 + WALL < v < y1 - WALL))
 
 
 def swap_join(u, v):
-    """The swap gem on an addon's own window: the one window, a box with
-    its rail down the left filled in. A rail line at this weight would cut
-    the box in two and read as the other half of the pair."""
-    return pane(u, v, 5.5, 6.5, 18.5, 17.5) or rounded(u, v, 5.5, 6.5, 10.5, 17.5, 2.0)
+    """The swap gem on an addon's own window: the one window, wide, with
+    its rail of buttons filled in down the left."""
+    return window(u, v, 4.75, 6.25, 19.25, 17.75, left=5.25)
 
 
 def swap_split(u, v):
-    """The swap gem on the one window: two windows side by side, each the
-    one window's height, a clear gap between them."""
-    return pane(u, v, 3.75, 6.5, 11.25, 17.5) or pane(u, v, 12.75, 6.5, 20.25, 17.5)
+    """The swap gem on the one window: two tall windows side by side, a
+    clear gap between them."""
+    return window(u, v, 4.0, 6.25, 11.25, 17.75) or window(u, v, 12.75, 6.25, 20.0, 17.75)
 
 
 def chevron_down(u, v):

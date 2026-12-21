@@ -188,7 +188,9 @@ do
     check("in the gem's dark ink", Same(round.half.vc, INK))
     Paint(false)
     check("off, the ring is empty", round.half:IsShown() == false)
-    check("the half sits inside the ring", math.abs(round.half.w - 14 * 4.4 / 24) < 1e-6)
+    -- In the ring's own ink it reaches under the ring, so no light line
+    -- shows between the two.
+    check("the half fills the ring", math.abs(round.half.w - 14 * 5 / 24) < 1e-6)
 end
 
 print("")

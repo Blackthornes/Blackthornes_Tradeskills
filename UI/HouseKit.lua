@@ -389,7 +389,12 @@ function HouseKit.SeeMark(round, size, opts)
         pcall(lit.SetTexture, lit, MEDIA .. "FoldGem")
         lit:SetAllPoints(round)
         if lit.SetBlendMode then pcall(lit.SetBlendMode, lit, "ADD") end
-        if half then pcall(half.SetDrawLayer, half, "ARTWORK", 5) end
+        -- The half in the ring's own ink reaches under the ring, or a light
+        -- line shows between the two.
+        if half then
+            pcall(half.SetDrawLayer, half, "ARTWORK", 5)
+            half:SetSize(size * 5 / 24, size * 10 / 24)
+        end
         -- The dark disc stays, unseen under the gem.
         for _, key in ipairs({ "back", "face" }) do
             local part = rawget(round, key)
