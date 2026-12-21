@@ -943,11 +943,25 @@ local function SavedName(known, itemID, mayAsk)
         local ok, answer = pcall(C_Item.IsItemDataCachedByID, itemID)
         held = ok and answer == true
     end
-    if not held and not (mayAsk and TakeRequest()) then return known.n end
+    if not held then
+        -- Asked for like a new item, so OnItemInfoReceived reads it when it
+        -- arrives and the lists redraw; and given up on like one too.
+        local onItsWay = waiting[itemID] and Now() - waiting[itemID] < WAIT_SECONDS
+        if mayAsk and not onItsWay and (attempts[itemID] or 0) < MAX_ATTEMPTS and TakeRequest() then
+            attempts[itemID] = (attempts[itemID] or 0) + 1
+            waiting[itemID] = Now()
+            if Util.HasFunction("C_Item.RequestLoadItemDataByID") then
+                pcall(C_Item.RequestLoadItemDataByID, itemID)
+            end
+        end
+        return known.n
+    end
 
     local ok, name = pcall(C_Item.GetItemInfo, itemID)
     if ok and type(name) == "string" and name ~= "" then
         known.n, known.lc = name, now
+        -- Lists built from the old name are built again.
+        Disenchant.factsVersion = (Disenchant.factsVersion or 0) + 1
     end
     return known.n
 end

@@ -71,6 +71,7 @@ print("\na name saved in French gives way to the game's English")
 
 check("the row name is English", Disenchant:ItemName(BRACERS) == "Feral Bracers")
 check("the save now holds the English name", facts[BRACERS].n == "Feral Bracers" and facts[BRACERS].lc == "enUS")
+check("lists built from the old name are built again", (Disenchant.factsVersion or 0) > 0)
 check("its other facts are kept", facts[BRACERS].q == 2 and facts[BRACERS].v == 100 and facts[BRACERS].b == "71346")
 
 local before = infoReads[BRACERS]
@@ -80,14 +81,27 @@ check("a name in this language is not read again", infoReads[BRACERS] == before)
 
 print("\nwhile the client can't give the name, the saved one stands")
 
+local loads = {}
+C_Item.RequestLoadItemDataByID = function(itemID) loads[itemID] = (loads[itemID] or 0) + 1 end
 check("ItemName keeps the saved name", Disenchant:ItemName(CLOAK) == "Cape de la forêt")
+check("and asks the client for the item once", loads[CLOAK] == 1 and Disenchant:WasRequested(CLOAK))
+Disenchant:ItemName(CLOAK)
+check("not again while it is on its way", loads[CLOAK] == 1)
 local asked = infoReads[CLOAK] or 0
 check("KnownName keeps it too", Disenchant:KnownName(CLOAK) == "Cape de la forêt")
 check("and KnownName never asks the client for it", (infoReads[CLOAK] or 0) == asked)
 
 held[CLOAK] = true
-check("once the client holds it, KnownName gives English", Disenchant:KnownName(CLOAK) == "Forest Cloak")
-check("and the save is put right", facts[CLOAK].n == "Forest Cloak" and facts[CLOAK].lc == "enUS")
+local version = Disenchant.factsVersion
+Disenchant:OnItemInfoReceived(CLOAK, true)
+check("when it arrives the save is put right", facts[CLOAK].n == "Forest Cloak" and facts[CLOAK].lc == "enUS")
+check("and the lists are built again", Disenchant.factsVersion > version)
+check("KnownName gives English", Disenchant:KnownName(CLOAK) == "Forest Cloak")
+
+print("\nKnownName puts a name right when the client holds it")
+
+facts[BRACERS].n, facts[BRACERS].lc = "Brassards farouches", "frFR"
+check("KnownName gives English", Disenchant:KnownName(BRACERS) == "Feral Bracers")
 
 print("\na new read keeps its language")
 
