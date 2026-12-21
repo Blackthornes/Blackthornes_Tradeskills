@@ -82,15 +82,33 @@ function Collapse.CreateHeader(frame, text)
     return header, title
 end
 
---- A plus drawn on the button from two bars of plain colour, the way the
---- theme draws everything, so it reads as a control rather than a letter.
---- Hung from the label, so it dips with it when pressed. Nil on a button
---- that cannot draw, which keeps its text "+" and "-".
+-- The family of small marks (tools/make_gem_marks.py).
+local MARK_ART = ([[Interface\AddOns\%s\Media\Frame\]]):format(tostring(ADDON))
+
+--- A plus drawn on the button, so it reads as a control rather than a
+--- letter: the family's bar with round ends (MarkFold, 8 across as the bars
+--- were) and the same bar stood on its end, the gem's own mark for open and
+--- shut. A client not restarted since that art came draws two bars of plain
+--- colour. Hung from the label, so it dips with it when pressed. Nil on a
+--- button that cannot draw, which keeps its text "+" and "-".
 local function CreateGlyph(button)
     if type(button.CreateTexture) ~= "function" or not button.label then return nil end
 
     local ok, glyph = pcall(function()
         local r, g, b = ns.Theme.Unpack("text")
+        local kit = ns.HouseKit
+        if kit and kit.HasArt and kit.HasArt("MarkFold") then
+            local function Mark()
+                local mark = button:CreateTexture(nil, "OVERLAY")
+                mark:SetTexture(MARK_ART .. "MarkFold")
+                mark:SetSize(14, 14)
+                mark:SetPoint("CENTER", button.label, "CENTER", 0, 0)
+                mark:SetVertexColor(r, g, b, 1)
+                return mark
+            end
+            local bar = Mark()
+            return { bar = bar, stem = kit.Upright(Mark()) }
+        end
         local bar = button:CreateTexture(nil, "OVERLAY")
         bar:SetSize(8, 2)
         bar:SetPoint("CENTER", button.label, "CENTER", 0, 0)
