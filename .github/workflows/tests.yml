@@ -78,7 +78,7 @@ jobs:
       - name: The PR text check catches what it should
         run: python tools/test_check_pr_text.py
 
-      - name: New player words have a German line
+      - name: New player words have a line in every language
         run: |
           git fetch --quiet --deepen=300 origin main:refs/remotes/origin/main || true
           python tools/check_locale.py --new

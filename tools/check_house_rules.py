@@ -32,8 +32,8 @@ What it looks at:
   earlier in the same function or on the next two lines (`local play =
   rawget(_G, "PlaySound")` then the check), or goes through ns.PlaySound /
   ns.PlaySoundFile ("Mute All Sounds").
-- German: a new L["..."] key (one the code did not use before this change)
-  needs a line in Locale/deDE.lua (tools/check_locale.py --new).
+- Translations: a new L["..."] key (one the code did not use before this change)
+  needs a line in every Locale/xxXX.lua (tools/check_locale.py --new).
 
 Names in pull requests are checked by tools/check_pr_text.py on GitHub.
 
@@ -339,9 +339,9 @@ def main(args):
             flagged += 1
             print("%s:%d: %s" % (path, number, reason))
     if base is not None:
-        for key, where in check_locale.new_keys_missing(ROOT, base):
+        for key, where, lacking in check_locale.new_keys_missing(ROOT, base):
             flagged += 1
-            print('%s: new words with no line in Locale/deDE.lua: L["%s"]' % (where, key[:60]))
+            print('%s: new words with no line in %s: L["%s"]' % (where, ", ".join(lacking), key[:60]))
     if flagged and report_only:
         print("House rules: %d found in every line (a report; it does not fail)." % flagged)
         return 0

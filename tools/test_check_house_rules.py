@@ -26,10 +26,10 @@ def _git(folder, *args):
     subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
 
 
-def german_lines():
-    """A new key needs a deDE line; an old key missing one does not."""
+def translated_lines():
+    """A new key needs a line in every language; an old key missing one does not."""
     if not shutil.which("git"):
-        print("skip: no git for the German line check")
+        print("skip: no git for the translation check")
         return 0
     bad = 0
     here = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +46,7 @@ def german_lines():
 
         write("UI/Main.lua", 'a:SetText(L["Old Words"])\n')
         write("Locale/deDE.lua", 'L["Other"] = "Andere"\n')
+        write("Locale/frFR.lua", 'L["Other"] = "Autre"\n')
         _git(root, "init", "-q", "-b", "main")
         _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
         _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
@@ -57,18 +58,18 @@ def german_lines():
             fresh = importlib.reload(fresh)
 
             def missing():
-                return [key for key, _ in fresh.new_keys_missing(root, "base")]
+                return [key for key, _, _ in fresh.new_keys_missing(root, "base")]
 
             # An old key, missing before, written again on a new line: fine.
             write("UI/Main.lua", 'a:SetText(L["Old Words"])\nb:SetText(L["Old Words"])\n')
             if missing():
                 bad += 1
-                print("FAIL: an old key with no German line was flagged")
-            # A new key with no German line: flagged, by both tools.
+                print("FAIL: an old key with no translation was flagged")
+            # A new key with no translation: flagged, by both tools.
             write("UI/Main.lua", 'a:SetText(L["Old Words"])\nb:SetText(L.Format("New %s", x))\n')
             if missing() != ["New %s"]:
                 bad += 1
-                print("FAIL: a new key with no German line was not flagged: %r" % missing())
+                print("FAIL: a new key with no translation was not flagged: %r" % missing())
             with contextlib.redirect_stdout(io.StringIO()):
                 if fresh.main(["--new", "--base", "base"]) != 1:
                     bad += 1
@@ -78,12 +79,18 @@ def german_lines():
             if missing():
                 bad += 1
                 print("FAIL: a house-ok line was flagged")
-            # With its German line: fine.
+            # Only in German: still flagged, and French is named.
             write("UI/Main.lua", 'b:SetText(L.Format("New %s", x))\n')
             write("Locale/deDE.lua", 'L["New %s"] = "Neu %s"\n')
+            lacking = [files for _, _, files in fresh.new_keys_missing(root, "base")]
+            if lacking != [["Locale/frFR.lua"]]:
+                bad += 1
+                print("FAIL: a new key with only a German line should name frFR: %r" % lacking)
+            # In every language: fine.
+            write("Locale/frFR.lua", 'L["New %s"] = "Nouveau %s"\n')
             if missing():
                 bad += 1
-                print("FAIL: a new key with a German line was flagged")
+                print("FAIL: a new key in every language was flagged")
             with contextlib.redirect_stdout(io.StringIO()):
                 if fresh.main(["--new", "--base", "base"]) != 0:
                     bad += 1
@@ -212,7 +219,7 @@ def main():
         if got != want:
             bad += 1
             print("FAIL: sound %r flagged %d, wanted %d" % (line, got, want))
-    bad += german_lines()
+    bad += translated_lines()
     for path, want in [
         ("UI/Main.lua", True),
         ("Locale/deDE.lua", False),

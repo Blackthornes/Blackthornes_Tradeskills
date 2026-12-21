@@ -124,8 +124,11 @@ Why: Standing rule from the owner.
 
 ## Sharing code (Tradeskills)
 Files: ^Core/(Comm|Serialize)\.lua$|^Logic/Contribute\.lua$
-Check: Core/Comm.lua and Core/Serialize.lua match Farmer's copies. The
-  recipient lists in Logic/Contribute.lua match Farmer's and Equipment's.
+Check: Core/Serialize.lua matches Farmer's but for its header. In
+  Core/Comm.lua the wire matches (names, sending, the queue and its pacing,
+  the chunks). Tradeskills' own: the prefix, the last-name lookup through
+  Config, and the share test and channel check. The recipient lists in
+  Logic/Contribute.lua match Farmer's and Equipment's.
 Why: The two copies drifted and shared data stopped reading.
 
 ## The public price API (Tradeskills)
