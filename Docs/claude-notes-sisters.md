@@ -915,6 +915,28 @@ UI/Veil.lua turns the wheel off on its pieces, and covers it again after
 each `PostPanel:SetView`, since `AuctionWheel:PassLists(false)` turns the
 lists' wheel back on.
 
+The Sell form's bait guard (2026-12-21, the owner picked it): Blackthornes
+UI's own Sell form uses Ready to Sell's checks on the price in its form. It
+calls:
+
+- `Prices:Summarise(listings, reference)` for its sixth value, the lone
+  low listing's price (`IsLoneLow`), with `listings` built as the scanner
+  builds a search's ({ unitPrice, quantity, isOwn }, a shared commodity
+  level split in two) and `reference` from
+  `Prices:GetScanValue(itemID, "market")`. Its Price Each passes over that
+  listing.
+- `Posting:GetPriceFloor(itemID, true)` (floor, why, kind: "vendor" is the
+  one it reads), `Posting:FarUnderUsual(itemID, price, false)`,
+  `Posting:PostsAnyway()` (no item) and the third value of
+  `Posting:MarketAndLowest(itemID)` (the market copper). Under the vendor
+  floor or far under, its Post asks first; a price typed there says how far
+  under market it is.
+- Words through `L`: "Far under its usual price", "A vendor pays more: %s
+  each." and "Your own price, %d%% under market value.".
+
+Keep these names, their arguments and the order of their values; a change
+goes to both repos. A missing call only turns that check off there.
+
 ## Calls between addons (moved from CLAUDE.md, 2026-12-17)
 
 All read only, inside a pcall, no TOC dependency unless noted. If one changes, change the other repo in the same breath.
@@ -924,7 +946,7 @@ All read only, inside a pcall, no TOC dependency unless noted. If one changes, c
 - **Tradeskills reads Equipment:** `Compare:IsUpgrade(item)`, `Enchants:ForRecipe(recipeID)`, `Butler:Advise(link, bag, slot)`. Equipment calls back `Upgrades:RedrawSoon()`, `Queue:Ensure/EnsureBuy/ForUpgrade/ShowQueue/TripFor` (TripFor since 2026-12-03), `LearnNext:WhereFor/ShowTheWayFor`, and reads `Recipes:GetAccountWide(true)`, `GetShortCharacterName`, `Config:GetCharacterKey()`, `Prices:GetValue`, `RecipeBook:GetSkill`, `Prices:OnSale()` and `Prices:WatchScans` (auction house upgrades, since 2026-11-26), and `Characters:InReach(key)` (crafted upgrades, since 2026-12-05).
 - **Tradeskills reads Pets and Butler:** `_G.BlackthornesPets.Butler:Advise(itemID)`, `_G.BlackthornesButler.Verdicts:Choice/InSet`, `Verdicts:Waiting(itemID, bag, slot)` and `Verdicts:SellAnyway/SoldAnyway` (the drawer's Butler Says Wait, through `SisterKeeps:ButlerWait/SellAnyway`), `Quests:Reason`, `Verdicts:AltLevelUpOn/AltRecipesOn/AltsLeftOut` (Sell list holds), `Verdicts:KeepLevelUpOn()` and `KeepHere:Effective(itemID)` (Sell list holds, since 2026-11-30) and `Verdicts:Changed()` (told when the alts' needs move, since 2026-11-27, when the craft queue changes, since 2026-12-06, and when a Keep on Hand number changes, since 2026-12-08), and `Jobs:ForgetCharacter(guid)` (Forget Character, since 2026-12-15).
 - **Butler reads here (`_G.BlackthornesTS.Butler`):** `Advise(item)`, `SetBoughtToDisenchant`, `FillMail(name, items, money)`, `FromBank()`, `Jobs()`, `Craft(recipeID)`, `Profession(recipeID)`, `Mailbox(covered)`, `Holdings()` (with `mailSoonest`, `mailSoonCount`, `mailReturns`, `mailGone`, `mailCount` since 2026-11-09, `auctions`, `auctionsAt` since 2026-11-26), `LearnCost()`, `VendorOffer()`, `BuyFromVendor()`, `VendorPrice(itemID)`, `SearchAuctions(items)`, `Lists()`, `NextSkillUp()`, `QueueSkillUp(id)`, `LevelUpMaterials()` (since 2026-11-17), `CraftFor(item, carried)` (with `others` since 2026-11-14), `QueueCraft(recipeID, crafts)`, `WishlistHere()` (since 2026-11-17), `Disenchanter()` and `SetDisenchanter(name)` (since 2026-11-26), `MakersOf(itemID)` (since 2026-11-26), `AltLevelUp(leaveOut)` and `RecipeFor(itemID, leaveOut)` (since 2026-11-27, `Logic/AltLevelUp.lua`; Holdings `professions` too); `LearnerFor(itemID, leaveOut)` (since 2026-12-05); `Unqueue(recipeID, crafter)`, `ForgetOwed(fromKey, toKey, items)`, `ForgetInFlight(toKey, items)` and `ClearQueueFor(who)` (the job menu's clear rows, since 2026-12-03; Jobs steps carry `crafter`, `fromKey`, `toKey`); also `_G.BlackthornesTS.KeepHere:Count(itemID)`, `KeepOnHand:Here(itemID)` and `KeepOnHand:KeptHere(itemID)` (since 2026-12-08), `KeepHere.IsAll(count)` and `KeepHere:OutOfCraftsSaved()` (Keep Kept Items Out of Crafts, since 2026-11-30; Tradeskills reads Butler's the same way).
-- **Blackthornes UI reads here** (its auction house, `Read/Tradeskills.lua` there): the drawer's Sell rows, Posting, AHQueue and the scan (listed at the top of that file), and `PriceGraph:Window(itemID, seconds, now, link)` for its Sell tab's price graph (since 2026-12-10, needs `Prices.TREND_KEEP` 30). It also wraps `AuctionWheel:Turn(up)` once, so a turn on its Sell tab posts the item picked in its form (since 2026-12-11): keep `Turn` and its `(self, up)` shape. It wraps `ShoppingLists:SearchMany` too, and takes a list's search as its own for a little over `ShoppingLists.SEARCH_WAIT` (since 2026-12-13): change that wait in both repos. Its Buy tab's Upgrades Only switch reads `Prices.SuffixLink(itemID, suffix)` (a plain function, since 2026-12-17): keep its name and shape. See "What Blackthornes UI calls here" in Docs/claude-notes-sisters.md.
+- **Blackthornes UI reads here** (its auction house, `Read/Tradeskills.lua` there): the drawer's Sell rows, Posting, AHQueue and the scan (listed at the top of that file), and `PriceGraph:Window(itemID, seconds, now, link)` for its Sell tab's price graph (since 2026-12-10, needs `Prices.TREND_KEEP` 30). It also wraps `AuctionWheel:Turn(up)` once, so a turn on its Sell tab posts the item picked in its form (since 2026-12-11): keep `Turn` and its `(self, up)` shape. It wraps `ShoppingLists:SearchMany` too, and takes a list's search as its own for a little over `ShoppingLists.SEARCH_WAIT` (since 2026-12-13): change that wait in both repos. Its Buy tab's Upgrades Only switch reads `Prices.SuffixLink(itemID, suffix)` (a plain function, since 2026-12-17): keep its name and shape. Its Sell form's bait guard reads `Prices:Summarise`, `Prices:GetScanValue`, `Posting:GetPriceFloor`, `Posting:FarUnderUsual`, `Posting:PostsAnyway` and `Posting:MarketAndLowest` (since 2026-12-21): keep their shapes and the order of their values. See "What Blackthornes UI calls here" in Docs/claude-notes-sisters.md.
 - **Tradeskills reads the daily price list** (the Blackthornes Prices addon, since 2026-12-03, `Logic/DailyPrices.lua`): `_G.BlackthornesPrices:Get(itemID)` and `:Trends(itemID)` (week, month, soldPerDay, days, at), asked last in `Prices:GetValue` and filling the tooltip and the Sell row's last line. See "The daily price list" in Docs/claude-notes.md.
 - **Public price API for other authors:** `_G.BlackthornesTS_API` (`version`, `GetPrice`, `GetPriceAge`); never rename or change.
 - **Sharing:** `Core/Comm.lua` and `Core/Serialize.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix belongs in both. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
