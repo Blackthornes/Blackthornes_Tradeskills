@@ -341,7 +341,7 @@ end
 
 local One = ns.OneSettings
 check("Tradeskills joined", One and One.hub.entries.tradeskills ~= nil)
-check("the shared file is version 8", One and One.FILE_VERSION == 8)
+check("the shared file is version 9", One and One.FILE_VERSION == 9)
 local Window = One.Window
 One:Open()
 check("it opens on All Addons", Window.addon == "all")
@@ -820,6 +820,31 @@ do
     Window.frame = nil
     ns.GlassLook, ns.Titanforged = oldGlass, oldTitan
 end
+
+-- What's New: Open only opens; a second click leaves the window up. This
+-- fake client has no What's New window, so a stand-in counts the calls.
+Window:ShowPage("all", "whatsnew")
+local newsButton
+for _, row in ipairs(Window:Content("all", "whatsnew").kit.rows) do
+    if row.label == "What's New:" and row.frame then newsButton = row.frame.control end
+end
+local newsOwner = { frame = { shown = false } }
+function newsOwner.frame:IsShown() return self.shown end
+local toggles = 0
+local realNews = rawget(ns, "WhatsNew")
+ns.WhatsNew = {
+    Owner = function() return newsOwner end,
+    Toggle = function() toggles = toggles + 1; newsOwner.frame.shown = not newsOwner.frame.shown end,
+}
+if newsButton then
+    newsButton:GetScript("OnClick")(newsButton)
+    check("What's New: Open opens the window", newsOwner.frame.shown == true)
+    newsButton:GetScript("OnClick")(newsButton)
+    check("a second click leaves it open", newsOwner.frame.shown == true and toggles == 1)
+else
+    check("the What's New Open button was found", false)
+end
+ns.WhatsNew = realNews
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesOneSettings = nil
