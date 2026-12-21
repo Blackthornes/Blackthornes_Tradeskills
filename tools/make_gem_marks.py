@@ -132,7 +132,7 @@ def lock(shut, keyhole=True):
     return cover
 
 
-WALL = 2.25          # a window's edge in the swap marks
+WALL = 2.0           # a window's edge in the swap marks
 
 
 def window(u, v, x0, y0, x1, y1, left=WALL):
@@ -141,7 +141,10 @@ def window(u, v, x0, y0, x1, y1, left=WALL):
 
     The one place the stroke is thinner than three squares: two windows
     have four walls across one gem, and at three the insides close up at
-    the smallest size and the pair reads as 00."""
+    the smallest size and the pair reads as 00.
+
+    No corner is more than 8.5 squares from the middle: the glass gem is
+    16.3 across under a mark 22 across, so its face ends at 8.9."""
     return (rounded(u, v, x0, y0, x1, y1, 0.9)
             and not (x0 + left < u < x1 - WALL and y0 + WALL < v < y1 - WALL))
 
@@ -149,13 +152,13 @@ def window(u, v, x0, y0, x1, y1, left=WALL):
 def swap_join(u, v):
     """The swap gem on an addon's own window: the one window, wide, with
     its rail of buttons filled in down the left."""
-    return window(u, v, 4.75, 6.25, 19.25, 17.75, left=5.25)
+    return window(u, v, 5.2, 6.7, 18.8, 17.3, left=5.0)
 
 
 def swap_split(u, v):
     """The swap gem on the one window: two tall windows side by side, a
     clear gap between them."""
-    return window(u, v, 4.0, 6.25, 11.25, 17.75) or window(u, v, 12.75, 6.25, 20.0, 17.75)
+    return window(u, v, 4.9, 6.8, 11.25, 17.2) or window(u, v, 12.75, 6.8, 19.1, 17.2)
 
 
 def chevron_down(u, v):

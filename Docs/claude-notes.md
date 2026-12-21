@@ -6934,12 +6934,14 @@ restarted since the art came.
   triangles.
 - **`MarkSwapJoin`, `MarkSwapSplit`:** the swap gem (`UI/SharedWindow.lua`
   FILE_VERSION 21): one window with its rail filled in, two tall windows.
-  Their edges are 2.25 squares, not 3: at 3 the insides close up at the
-  smallest size and the pair reads as 00.
+  Their edges are 2 squares, not 3: at 3 the insides close up at the
+  smallest size and the pair reads as 00. No corner is more than 8.5 squares
+  from the middle: the mark is 22 across, and the glass gem under it only
+  16.3.
 - **`MarkLockShutSmall`, `MarkLockOpenSmall`:** the padlock with no keyhole,
-  for a gem 16 across or less (Farmer's `PanelLock.SMALL`). The glass gem is
-  bigger, so `UI/GlassLook.lua` (FILE_VERSION 20) asks for the padlock again
-  after it sizes the gem, and the keyhole is back.
+  for a gem 17 across or less (Farmer's `PanelLock.SMALL`): the gold gem 16
+  across, and every glass gem, 16.3 across. `UI/GlassLook.lua` (FILE_VERSION
+  20) asks for the padlock again after it sizes the gem.
 - **`UpgradeArrow`:** better gear, or a gain. Never use it for a sorted
   column, and never use the sort triangle for a gain.
 - **See-Through in the gold look:** a button beside the gold lock and fold
@@ -6955,5 +6957,6 @@ restarted since the art came.
   button (14 across, so its bar is the 8 it was) and `UI/Tab_Characters.lua`
   on a realm heading (12, `row.fold` and `row.foldStem`, in place of the
   game's plus and minus buttons). Goblin Gold's round button is the gold
-  See-Through gem. This repo's `tools/test_iconfixes.lua` runs on its own
-  fake client.
+  See-Through gem. The Sales tab and the posting panel still have the game's
+  plus and minus buttons, and Stats and Shopping Lists a typed + and -. This
+  repo's `tools/test_iconfixes.lua` runs on its own fake client.

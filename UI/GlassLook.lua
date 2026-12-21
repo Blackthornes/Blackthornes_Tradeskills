@@ -95,7 +95,7 @@
 --
 -- FILE_VERSION 20 (2026-12-21): the padlock is painted again once its gem
 -- takes the glass size, so it takes the drawing made for that size (no
--- keyhole at 16 across or less). A See-Through button the house look drew
+-- keyhole on a small gem). A See-Through button the house look drew
 -- as a gold gem (`seeGem`) has that gem quieted, as its dark disc is.
 --
 -- Picked, the look:
