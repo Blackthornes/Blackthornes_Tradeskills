@@ -197,6 +197,12 @@ do
     local first, second = game:Words()
     check("still offering", first, "Take Materials")
     check("and says why it stopped", second, "No room in your bags")
+
+    -- Free slots the stack can't use (a reagent bag's) are no room for it.
+    game.env.C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and game.room + 7 or 0, 0 end
+    game:Click()
+    game:Pass(4)
+    check("slots it can't use don't count as room", select(2, game:Words()), "No room in your bags")
     game.room = 3
     game:Fire("BAG_UPDATE", 0)
     game:Fire("BAG_UPDATE_DELAYED")

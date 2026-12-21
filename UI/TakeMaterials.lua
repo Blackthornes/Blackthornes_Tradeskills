@@ -105,6 +105,11 @@ function TakeMaterials:Plan()
     return steps, items
 end
 
+--- Free slots in the bags, 0 when the game won't say.
+function TakeMaterials.FreeSlots()
+    return ns.BagsFull and ns.BagsFull:CountFree() or 0
+end
+
 --- Take them out, one stack a step, from the player's click.
 function TakeMaterials:Take()
     if self.taking or InCombat() or not self:BankOpen() then return end
@@ -124,7 +129,7 @@ function TakeMaterials:Take()
         -- A later visit has started afresh; leave it alone.
         if TakeMaterials.visit ~= visit then return end
         TakeMaterials.taking = false
-        TakeMaterials.full = full
+        TakeMaterials.full = full and TakeMaterials.FreeSlots() or nil
         ns.Inventory:InvalidateBagCounts()
         TakeMaterials:Update()
     end
@@ -194,17 +199,25 @@ function TakeMaterials:Update()
 
     if self.taking then
         button:SetLines(L["Taking"])
+        button:SetSecondColor()
         button:SetEnabledState(false)
         button.tooltipText = nil
         button:Show()
         return
     end
 
-    -- Until a slot frees up; a click tries again all the same.
-    if self.full and (ns.BagsFull:CountFree() or 0) > 0 then self.full = nil end
+    -- `full` is how many slots were free when a stack found no room (a
+    -- reagent bag may have some it can't use). It holds until one more is
+    -- free; a click tries again all the same.
+    if self.full and self.FreeSlots() > self.full then self.full = nil end
 
     button:SetLines(L["Take Materials"], self.full and L["No room in your bags"]
         or L.Format(#items == 1 and "%d item" or "%d items", #items))
+    if self.full then
+        button:SetSecondColor(ns.Theme.Unpack("loss"))
+    else
+        button:SetSecondColor()
+    end
     button:SetEnabledState(true)
     button:SetGlowing(not self.full)
 
