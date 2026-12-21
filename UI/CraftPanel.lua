@@ -443,6 +443,7 @@ local function RowFor(recipeID, recipe, opts, search, tally)
         if suppressed then
             tally.hiddenAtLimit = tally.hiddenAtLimit + 1
         else
+            local craftable = ns.Profit:GetCraftableCount(recipeID) or 0
             return {
                 recipeID = recipeID,
                 name = name,
@@ -474,7 +475,10 @@ local function RowFor(recipeID, recipe, opts, search, tally)
                 reason = analysis and (analysis.reason
                     or (analysis.priceable and analysis.priceDerived and L["not scanned yet"])) or nil,
                 soulbound = (analysis and analysis.soulbound) == true,
-                craftable = ns.Profit:GetCraftableCount(recipeID) or 0,
+                craftable = craftable,
+                -- What it is short of, when the bags make none.
+                materials = craftable <= 0 and ns.Profit.MissingMaterials
+                    and ns.Profit:MissingMaterials(recipeID) or nil,
                 queued = (queued and queued.quantity) or 0,
 
                 -- What you already hold of it, which is the number
@@ -909,6 +913,36 @@ local function StockText(line)
     return L.Format("have %d", stock)
 end
 
+--- What a craft you can make none of is short of, longest first, for the
+--- detail line to take the first that fits. With some of its materials it
+--- says how many and names what is missing (Boiled Clams with Clam Meat and
+--- no Spring Water said "no materials", 2026-12-21). With none, or not
+--- known, the one entry is nil, which reads "no materials".
+local function MaterialsTexts(line)
+    local materials = line.materials
+    local missing = materials and materials.missing
+    if line.craftable > 0 or not missing or #missing == 0 then return { false } end
+
+    -- Some of a short one counts as having some.
+    local some = (materials.held or 0) > 0
+    for _, entry in ipairs(missing) do
+        if (entry.have or 0) > 0 then some = true end
+    end
+    if not some then return { false } end
+
+    local first = Util.GetItemName(missing[1].itemID, missing[1].name)
+    local named = #missing > 1
+        and L.Format("missing %s and %d more", first, #missing - 1)
+        or L.Format("missing %s", first)
+    local count = L.Format("%d of %d materials", materials.held, materials.total)
+
+    return {
+        L.Format("%s, %s", count, named),
+        named,
+        count,
+    }
+end
+
 local function UpdateRow(row, line)
     row.name:SetText(line.name)
     Theme.SetItemIcon(row.icon, line.outputItemID)
@@ -988,7 +1022,7 @@ local function UpdateRow(row, line)
     row.profit:SetText(Profit(nil))
     if TooWide(row.name) and line.priceable then row.profit:SetText(Profit(2)) end
 
-    local function Detail(withQueued)
+    local function Detail(withQueued, materials)
         local parts = {}
 
         if not line.priceable then
@@ -998,6 +1032,7 @@ local function UpdateRow(row, line)
 
         parts[#parts + 1] = line.craftable > 0
             and L.Format("can make %d", line.craftable)
+            or materials
             or L["no materials"]
 
         if stockText then parts[#parts + 1] = stockText end
@@ -1012,8 +1047,13 @@ local function UpdateRow(row, line)
     end
 
     -- When the whole line runs past the row, the queued count goes first
-    -- (the box beside the name shows it).
-    SetFirstThatFits(row.detail, { Detail(true), Detail(false) })
+    -- (the box beside the name shows it), then the materials say less.
+    local texts = {}
+    for _, materials in ipairs(MaterialsTexts(line)) do
+        texts[#texts + 1] = Detail(true, materials)
+        texts[#texts + 1] = Detail(false, materials)
+    end
+    SetFirstThatFits(row.detail, texts)
 
     local limitApplies = line.atPostLimit and not CraftPanel:IgnoringLimit()
 
@@ -1100,6 +1140,16 @@ local function ShowRowTooltip(row, line)
 
     GameTooltip:AddDoubleLine(L["Materials for"], tostring(line.craftable),
         0.7, 0.7, 0.7, 1, 1, 1)
+
+    -- What it is short of, as the game's own window counts it: "0/1 Refreshing
+    -- Spring Water".
+    if line.craftable <= 0 and line.materials then
+        local r, g, b = Theme.Unpack("loss")
+        for _, entry in ipairs(line.materials.missing or {}) do
+            GameTooltip:AddLine(("%d/%d %s"):format(entry.have or 0, entry.need or 1,
+                Util.GetItemName(entry.itemID, entry.name)), r, g, b)
+        end
+    end
 
     -- Stock first: it is the thing that decides whether to make more at all,
     -- where the profit above only says what one is worth.

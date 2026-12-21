@@ -162,6 +162,19 @@ check("no dust, game 0: 0", Profit:GetCraftableCount(POISON), 0)
 Crafting.isTradeSkillOpen = false
 check("window closed, no dust: 0", Profit:GetCraftableCount(POISON), 0)
 
+print("")
+print("what a craft the bags make none of is short of")
+bags[ME][DUST], bags[ME][VIAL] = 32, 0
+local short = Profit:MissingMaterials(POISON)
+check("one of two materials held", short.held, 1)
+check("out of two", short.total, 2)
+check("one missing", #short.missing, 1)
+check("the vial", short.missing[1].itemID, VIAL)
+check("none of it", short.missing[1].have, 0)
+bags[ALT][VIAL] = 5
+check("counted in the crafter's bags, not an alt's", #Profit:MissingMaterials(POISON).missing, 1)
+check("a recipe not known: nothing", Profit:MissingMaterials(12345), nil)
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")

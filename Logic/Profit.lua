@@ -932,6 +932,31 @@ function Profit:GetCraftableCount(recipeID, characterKey)
     return possible
 end
 
+--- What one craft is short of, counted against whoever would craft it, the
+--- same bags GetCraftableCount reads.
+-- @return { held = materials you have enough of, total = how many it takes,
+--   missing = { { itemID, have, need }, ... } in the recipe's order }, or nil
+--   for a recipe with no materials known
+function Profit:MissingMaterials(recipeID, characterKey)
+    local recipe, owner = ns.Recipes:GetAny(recipeID)
+    if not recipe or not recipe.reagents or #recipe.reagents == 0 then return nil end
+
+    characterKey = characterKey or owner
+    local result = { held = 0, total = #recipe.reagents, missing = {} }
+
+    for _, reagent in ipairs(recipe.reagents) do
+        local need = reagent.quantity or 1
+        local have = ns.Inventory:GetCharacterBagCount(characterKey, reagent.itemID) or 0
+        if have >= need then
+            result.held = result.held + 1
+        else
+            result.missing[#result.missing + 1] = { itemID = reagent.itemID, have = have, need = need }
+        end
+    end
+
+    return result
+end
+
 --- How much having some already drags a craft down the ranking.
 --
 -- There is no cap to configure and deliberately so. The reason a craft you
