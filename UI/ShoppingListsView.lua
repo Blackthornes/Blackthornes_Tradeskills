@@ -323,9 +323,12 @@ end
 View.Typing = Typing
 
 local function CreateRow(row)
-    row.chevron = Theme.CreateLabel(row, "small", "accent", "CENTER")
-    row.chevron:SetPoint("LEFT", 4, 0)
-    row.chevron:SetWidth(12)
+    -- Open or shut: our own mark, or a typed + and - on a client that lacks
+    -- it. Either has its middle 10 in.
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(row)
+    row.chevron = mark or Theme.CreateLabel(row, "small", "accent", "CENTER")
+    row.chevron:SetPoint("CENTER", row, "LEFT", 10, 0)
+    if not mark then row.chevron:SetWidth(12) end
 
     row.icon = Theme.CreateItemIcon(row, 14)
     row.icon:SetPoint("TOPLEFT", 20, -4)
@@ -577,7 +580,11 @@ local function UpdateRow(row, entry)
     row.name:SetTextColor(Theme.Unpack("text"))
 
     if entry.kind == "list" then
-        row.chevron:SetText(entry.open and "-" or "+")
+        if rawget(row.chevron, "SetFolded") then
+            row.chevron:SetFolded(not entry.open)
+        else
+            row.chevron:SetText(entry.open and "-" or "+")
+        end
         row.chevron:Show()
         row.name:ClearAllPoints()
         row.name:SetPoint("LEFT", 20, 0)
@@ -919,7 +926,7 @@ function View:ShowSetItem(row, entry)
     row.setCost:SetAlpha(dim)
 
     if got then
-        row.setTag:SetText(("|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t %s"):format(L["Got"]))
+        row.setTag:SetText(("|TInterface\\AddOns\\Blackthornes_TS\\Media\\Arrow\\Check:12:12|t %s"):format(L["Got"]))
         row.setTag:SetTextColor(Theme.Unpack("profit"))
         row.setTag:Show()
         return

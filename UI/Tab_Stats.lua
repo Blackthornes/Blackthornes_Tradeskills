@@ -246,6 +246,11 @@ local function CreateRow(row)
     fold:SetPoint("LEFT", 2, 0)
     fold.text = Theme.CreateLabel(fold, "small", "accent", "CENTER")
     fold.text:SetPoint("CENTER")
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(fold)
+    if mark then
+        mark:SetPoint("CENTER")
+        fold.mark = mark
+    end
     fold:SetScript("OnClick", function()
         ToggleSuffixes(row.data)
         if GameTooltip:IsOwned(fold) then fold:GetScript("OnEnter")(fold) end
@@ -274,7 +279,14 @@ local function UpdateRow(row, entry)
     entry.label = Util.GetItemLabel(entry.itemID)
     local count = not entry.kid and entry.suffixCount or 0
     row.fold:SetShown(count > 0)
-    if count > 0 then row.fold.text:SetText(entry.open and "-" or "+") end
+    if count > 0 then
+        local mark = rawget(row.fold, "mark")
+        if mark then
+            mark:SetFolded(not entry.open)
+        else
+            row.fold.text:SetText(entry.open and "-" or "+")
+        end
+    end
     row.icon:SetShown(not entry.kid)
 
     if entry.kid then

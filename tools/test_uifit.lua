@@ -1158,14 +1158,14 @@ check("a click opens a line under the character", rows[5] and rows[5].data.kind,
 check("a dropped profession's crafts are left out of the best crafts", table.concat(analysed, ","), "102")
 check("the open line names the best craft", rows[5].card.crafts[1].name.text, "Craft 102")
 
-check("an open side's heading shows our minus, in the same box", rows[3].fold.texture:sub(-9) == "\\MarkFold"
-    and rows[3].fold.width == 12 and rows[3].foldStem.shown == false, true)
+check("an open side's heading shows our minus", rows[3].fold.bar.texture:sub(-9) == "\\MarkFold"
+    and rows[3].fold.width == 14 and rows[3].fold.stem.shown == false, true)
 rows[3].scripts.OnClick(rows[3], "LeftButton")
 rows = Rows()
 check("a click on a side's heading folds it", rows[4], nil)
-check("a folded side's heading shows our plus: the bar stood across it", rows[3].foldStem.shown
-    and rows[3].foldStem.texture == rows[3].fold.texture and rows[3].foldStem.width == 12, true)
-check("a character's row shows neither", rows[2].fold.shown == false and rows[2].foldStem.shown == false, true)
+check("a folded side's heading shows our plus: the bar stood across it", rows[3].fold.stem.shown
+    and rows[3].fold.stem.texture == rows[3].fold.bar.texture and rows[3].fold.stem.width == 14, true)
+check("a character's row shows neither", rows[2].fold.shown, false)
 rows[3].scripts.OnClick(rows[3], "LeftButton")
 
 local chips = ns.CharactersTab._widgets.chips

@@ -899,9 +899,10 @@ end
 
 local FALLBACK_ICON = [[Interface\Icons\INV_Misc_QuestionMark]]
 
--- The upgrade arrow: the game's own bag arrow, the one Blackthornes Equipment
--- puts on bag items, so both mean the same. The fallback is a green arrow
--- every client has, turned to point up.
+-- The upgrade arrow: our own in a dark edge (HouseKit.UpgradeBadge), the one
+-- Blackthornes Equipment puts on bag items, so both mean the same. On a
+-- client that lacks it, the game's bag arrow, or a green arrow every client
+-- has, turned to point up.
 local UPGRADE_ATLAS = "bags-greenarrow"
 local UPGRADE_FALLBACK = [[Interface\Buttons\UI-MicroStream-Green]]
 
@@ -929,8 +930,10 @@ local function UpgradeArrow(icon, state)
     arrow:SetSize(size, size)
     arrow:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
 
-    local usedAtlas = HasAtlas(UPGRADE_ATLAS) and pcall(arrow.SetAtlas, arrow, UPGRADE_ATLAS)
-    if not usedAtlas then
+    local kit = ns.HouseKit
+    local drawn = kit and kit.UpgradeBadge and kit.UpgradeBadge(arrow, "profit")
+        or HasAtlas(UPGRADE_ATLAS) and pcall(arrow.SetAtlas, arrow, UPGRADE_ATLAS)
+    if not drawn then
         arrow:SetTexture(UPGRADE_FALLBACK)
         -- The stream arrow points down; flipped, it points up.
         arrow:SetTexCoord(0, 1, 1, 0)

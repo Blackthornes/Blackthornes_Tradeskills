@@ -77,7 +77,7 @@ local IGNORE_WIDTH = 20
 -- lists the whole stack anyway), "Queued" with a check once the queue has
 -- the crafts. "Queue" alone already names the Queue tab, a noun in other
 -- languages, so the button's word has a key of its own.
-local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
+local CHECK = "|TInterface\\AddOns\\Blackthornes_TS\\Media\\Arrow\\Check:12:12|t"
 local QUEUE_WORD = L["Queue##sell"]
 if QUEUE_WORD == "Queue##sell" then QUEUE_WORD = "Queue" end
 local QUEUED_WORD = CHECK .. " " .. L["Queued"]
@@ -3292,9 +3292,12 @@ local function GroupParts(row)
     if parts then return parts end
     parts = {}
 
-    parts.fold = row:CreateTexture(nil, "OVERLAY")
-    parts.fold:SetSize(12, 12)
-    parts.fold:SetPoint("LEFT", row, "LEFT", 8, 0)
+    -- Open or shut: our own mark, or the game's buttons on a client that
+    -- lacks it. Either has its middle 14 in.
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(row)
+    parts.fold = mark or row:CreateTexture(nil, "OVERLAY")
+    if not mark then parts.fold:SetSize(12, 12) end
+    parts.fold:SetPoint("CENTER", row, "LEFT", 14, 0)
 
     parts.total = Theme.CreateLabel(row, "small", "text", "RIGHT")
     parts.total:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -3384,8 +3387,12 @@ function PostPanel.UpdateGroupedRow(row, line)
 
     if line.kind == "group" then
         ShowParts(row, parts, "group")
-        pcall(parts.fold.SetTexture, parts.fold, line.folded
-            and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+        if rawget(parts.fold, "SetFolded") then
+            parts.fold:SetFolded(line.folded)
+        else
+            pcall(parts.fold.SetTexture, parts.fold, line.folded
+                and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+        end
         row.name:SetPoint("TOPRIGHT", parts.total, "TOPLEFT", -4, 0)
         Theme.SetRowName(row.name, line.label)
         row.name:SetTextColor(Theme.Unpack("accent"))

@@ -453,6 +453,111 @@ function HouseKit.PaintSee(round, on)
     end
 end
 
+--------------------------------------------------------------------------------
+-- Small marks: open and shut, more and less, take away, search, better gear
+--------------------------------------------------------------------------------
+
+-- One size for the marks that stand where a letter did: the fold bar is 8
+-- across in a box of 14.
+HouseKit.SMALL_MARK = 14
+
+local function SmallMark(parent, name, at)
+    local mark = parent:CreateTexture(nil, "OVERLAY", nil, 2)
+    pcall(mark.SetTexture, mark, MEDIA .. name)
+    mark:SetSize(HouseKit.SMALL_MARK, HouseKit.SMALL_MARK)
+    mark:SetPoint("CENTER", at, "CENTER", 0, 0)
+    return mark
+end
+
+--- Open and shut, for a heading or row that folds: the bar, and the bar
+--- stood on its end across it while folded. A frame that takes no clicks;
+--- show, hide and place it like any other. mark:SetFolded(folded) draws the
+--- state, mark:SetColor(key) the color (gold to start). nil when the client
+--- lacks the art, and the caller keeps the mark it had.
+function HouseKit.FoldMark(parent, colorKey)
+    if not HouseKit.HasArt("MarkFold") then return nil end
+    local mark = CreateFrame("Frame", nil, parent)
+    mark:SetSize(HouseKit.SMALL_MARK, HouseKit.SMALL_MARK)
+    mark.bar = SmallMark(mark, "MarkFold", mark)
+    mark.stem = HouseKit.Upright(SmallMark(mark, "MarkFold", mark))
+    mark.stem:Hide()
+    mark.SetFolded = function(self, folded) self.stem:SetShown(folded and true or false) end
+    mark.SetColor = function(self, key)
+        self.bar:SetVertexColor(Color(key))
+        self.stem:SetVertexColor(Color(key))
+    end
+    mark:SetColor(colorKey or "accent")
+    return mark
+end
+
+-- The letters a small button used to type, and the pieces each is drawn from.
+local SIGNS = {
+    ["+"] = { bar = true, stem = true }, ["-"] = { bar = true },
+    ["x"] = { cross = true }, ["X"] = { cross = true },
+}
+
+--- Draw a "+", "-" or "x" that `label` (on `parent`) says in our own marks,
+--- in the label's place and color. The label stays: it still holds the spot
+--- and takes the color, and any other word it is given shows as before.
+function HouseKit.Sign(parent, label, text)
+    if not SIGNS[text] or type(label) ~= "table" or rawget(label, "signs") then return end
+    if not (HouseKit.HasArt("MarkFold") and HouseKit.HasArt("MarkClose")) then return end
+    local signs, tint = {}, { 1, 1, 1, 1 }
+    label.signs = signs
+    local setText, getText, setColor = label.SetText, label.GetText, label.SetTextColor
+    local said
+
+    label.SetText = function(self, value, ...)
+        local want = SIGNS[value] or {}
+        said = SIGNS[value] and value or nil
+        for _, part in ipairs({ "bar", "stem", "cross" }) do
+            if want[part] and not signs[part] then
+                signs[part] = SmallMark(parent, part == "cross" and "MarkClose" or "MarkFold", self)
+                if part == "stem" then HouseKit.Upright(signs[part]) end
+                signs[part]:SetVertexColor(tint[1], tint[2], tint[3], tint[4])
+            end
+            if signs[part] then signs[part]:SetShown(want[part] and true or false) end
+        end
+        -- A space, not nothing: an empty label has no size to stand a mark on.
+        return setText(self, SIGNS[value] and " " or value, ...)
+    end
+    -- Read back, it still says the sign it was given.
+    label.GetText = function(self) return said or getText(self) end
+    label.SetTextColor = function(self, r, g, b, a)
+        tint[1], tint[2], tint[3], tint[4] = r, g, b, a or 1
+        for _, mark in pairs(signs) do mark:SetVertexColor(r, g, b, a or 1) end
+        return setColor(self, r, g, b, a)
+    end
+
+    if type(label.GetTextColor) == "function" then
+        local ok, r, g, b, a = pcall(label.GetTextColor, label)
+        if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then
+            tint[1], tint[2], tint[3], tint[4] = r, g, b, type(a) == "number" and a or 1
+        end
+    end
+    label:SetText(text)
+end
+
+--- A search box's magnifying glass on `texture`; the game's on a client
+--- that lacks ours.
+function HouseKit.SearchArt(texture)
+    if HouseKit.HasArt("MarkSearch") then
+        texture:SetTexture(MEDIA .. "MarkSearch")
+    else
+        texture:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
+    end
+end
+
+--- Better gear, on an item's icon: the gain arrow in a dark edge, tinted
+--- `colorKey`. false when the client lacks it, and the caller keeps the
+--- game's green arrow.
+function HouseKit.UpgradeBadge(texture, colorKey)
+    if not HouseKit.HasArt("UpgradeBadge") then return false end
+    texture:SetTexture(MEDIA .. "UpgradeBadge")
+    texture:SetVertexColor(Color(colorKey))
+    return true
+end
+
 local function GemButton(parent, art, glowKey, size)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)

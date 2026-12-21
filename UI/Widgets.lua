@@ -373,6 +373,8 @@ function Widgets.CreateButton(parent, text, onClick, opts)
         button.label:SetPoint("CENTER")
     end
     button.label:SetText(text)
+    -- A "+", "-" or "x" is drawn in our own marks, in the label's place.
+    if ns.HouseKit and ns.HouseKit.Sign then ns.HouseKit.Sign(button, button.label, text) end
 
     function button:SetText(value)
         self.label:SetText(value)
@@ -1248,12 +1250,16 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     if Theme.Recess then Theme.Recess(container) end
     if Theme.Halo then Theme.Halo(container, 6, 0) end
 
-    -- The game's own magnifier, so the box reads as search at a glance, as
+    -- The magnifying glass, so the box reads as search at a glance, as
     -- Farmer's does. It turns gold while the box has the keyboard.
     local icon = container:CreateTexture(nil, "ARTWORK")
     icon:SetSize(12, 12)
     icon:SetPoint("LEFT", 6, 0)
-    icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
+    if ns.HouseKit and ns.HouseKit.SearchArt then
+        ns.HouseKit.SearchArt(icon)
+    else
+        icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
+    end
     icon:SetVertexColor(Theme.Unpack("muted"))
     icon:SetShown(not opts.plain)
     container.icon = icon
@@ -1288,6 +1294,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     local clearLabel = Theme.CreateLabel(clear, "small", "muted", "CENTER")
     clearLabel:SetPoint("CENTER")
     clearLabel:SetText("x")
+    if ns.HouseKit and ns.HouseKit.Sign then ns.HouseKit.Sign(clear, clearLabel, "x") end
     clear:Hide()
 
     local function LightClear(p) clearLabel:SetTextColor(Motion.Mix("muted", "accent", p)) end

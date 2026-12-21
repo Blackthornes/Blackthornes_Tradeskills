@@ -498,19 +498,42 @@ local function Lock(money, locked)
     end
 end
 
-function SnipeView:BuildStrip(body, topAnchor)
+--- The Snipe Settings heading: a click opens and shuts the strip under it.
+function SnipeView:BuildHead(body, topAnchor)
     local head = CreateFrame("Button", nil, body)
     head:SetHeight(HEAD_HEIGHT)
     head:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 0, -4)
     head:SetPoint("TOPRIGHT", topAnchor, "BOTTOMRIGHT", 0, -4)
     head.text = Theme.CreateLabel(head, "tiny", "accent")
-    head.text:SetPoint("LEFT", head, "LEFT", 8, 0)
+    -- Open or shut: our own mark, or a typed + and - before the words on a
+    -- client that lacks it.
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(head)
+    if mark then
+        mark:SetPoint("CENTER", head, "LEFT", 11, 0)
+        head.mark = mark
+    end
+    head.text:SetPoint("LEFT", head, "LEFT", mark and 19 or 8, 0)
     head:SetScript("OnClick", function()
         ns.Config:Set("snipeStripOpen", not self:StripOpen())
         self:Place()
         self:Changed()
     end)
     self.head = head
+    return head
+end
+
+function SnipeView:DrawHead()
+    local open, mark = self:StripOpen(), rawget(self.head, "mark")
+    if mark then
+        mark:SetFolded(not open)
+        self.head.text:SetText(L["Snipe Settings"])
+    else
+        self.head.text:SetText((open and "- " or "+ ") .. L["Snipe Settings"])
+    end
+end
+
+function SnipeView:BuildStrip(body, topAnchor)
+    local head = self:BuildHead(body, topAnchor)
 
     local strip = CreateFrame("Frame", nil, body)
     strip:SetHeight(STRIP_HEIGHT)
@@ -934,7 +957,7 @@ function SnipeView:Refresh(force)
     -- The order may have moved (a sort, the list let go): ready its top.
     if snipe.ReadySoon then snipe:ReadySoon() end
 
-    self.head.text:SetText((self:StripOpen() and "- " or "+ ") .. L["Snipe Settings"])
+    self:DrawHead()
     if ns.ShoppingLists and self.listVersion ~= ns.ShoppingLists.version then
         self:LayStrip()
         self:Place()

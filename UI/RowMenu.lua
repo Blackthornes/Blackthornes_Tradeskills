@@ -16,7 +16,7 @@
 --     lines: { { text, run, checked, disabled }, ... }
 --     opts:  { title } (the row's name, shown in gold)
 
-local _, ns = ...
+local ADDON, ns = ...
 
 local RowMenu = {}
 ns.RowMenu = RowMenu
@@ -126,6 +126,18 @@ function RowMenu:Build()
     return menu
 end
 
+--- The check before a picked line: our own in gold, or the game's on a
+--- client that lacks it.
+local function Check()
+    local kit, theme = ns.HouseKit, ns.Theme
+    if kit and kit.HasArt and kit.HasArt("MarkCheck") and theme and theme.Unpack then
+        local r, g, b = theme.Unpack("accentHi")
+        return ([[|TInterface\AddOns\%s\Media\Frame\MarkCheck:14:14:0:0:64:64:0:64:0:64:%d:%d:%d|t]]):format(
+            ADDON, math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+    end
+    return "|TInterface\\Buttons\\UI-CheckBox-Check:14:14:0:0|t"
+end
+
 --- Open the menu at the mouse with `lines`. Returns the menu, or nil when
 --- there is nothing to offer.
 function RowMenu:Open(lines, opts)
@@ -153,7 +165,7 @@ function RowMenu:Open(lines, opts)
         line.run = spec.run
         line.disabled = spec.disabled and true or false
         local text = spec.text or ""
-        if spec.checked then text = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14:0:0|t " .. text end
+        if spec.checked then text = Check() .. " " .. text end
         width = math.max(width, Measure(line.label, text) + PAD * 2 + INSET * 2)
         line:ClearAllPoints()
         line:SetPoint("TOPLEFT", INSET, -top - (index - 1) * ROW)

@@ -427,7 +427,13 @@ function ItemTooltip.TrendMark(up, color)
         local tr, tg, tb = theme.Unpack(color)
         if type(tr) == "number" and type(tg) == "number" and type(tb) == "number" then r, g, b = tr, tg, tb end
     end
-    return ("|T%s:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t"):format(up and ARROW_UP or ARROW_DOWN,
+    -- Our own small triangle, as the lists' trends wear, or the game's arrow
+    -- on a client that lacks it.
+    local path, art, kit = up and ARROW_UP or ARROW_DOWN, 32, ns.HouseKit
+    if kit and kit.HasArt and kit.HasArt("SortArrowUp") and theme and theme.MEDIA then
+        path, art = theme.MEDIA .. (up and "Frame\\SortArrowUp" or "Frame\\SortArrow"), 16
+    end
+    return ("|T%s:12:12:0:0:%d:%d:0:%d:0:%d:%d:%d:%d|t"):format(path, art, art, art, art,
         math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5))
 end
 

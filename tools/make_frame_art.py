@@ -382,6 +382,13 @@ def sort_arrow():
 
     render("SortArrow", 16, 16, shade)
 
+    # The same one pointing up, for a price that rose, in a tooltip's words
+    # (UI/ItemTooltip.lua), where the game can't be trusted to flip it.
+    def risen(x, y):
+        return (1.0, 1.0, 1.0, 1.0) if inside([(2.0, 12.0), (14.0, 12.0), (8.0, 4.0)], x, y) else None
+
+    render("SortArrowUp", 16, 16, risen)
+
 
 def main():
     corner()
