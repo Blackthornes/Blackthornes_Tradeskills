@@ -17,6 +17,7 @@
 --   5. Open and shut is the bar, with the same bar across it while shut. A
 --      typed +, - or x, the search glass and the better gear arrow wear
 --      our own marks. Without the art, each keeps the mark it had.
+--   6. So does the Snipe Settings heading.
 
 local NAMES = { "CreateFrame", "UIParent", "CreateColor", "GameTooltip", "C_AddOns", "IsAddOnLoaded",
     "GetAddOnEnableState", "UnitName" }
@@ -341,12 +342,12 @@ do
     local label = Label()
     label:SetText("+")
     Kit.Sign(Window(), label, "+")
-    check("a typed + is drawn", label.said == "" and Signs(label) == "bar stem")
+    check("a typed + is drawn", label.said == " " and Signs(label) == "bar stem")
     check("and the label still says + when asked", label:GetText() == "+")
     check("in the label's own color", Same(label.signs.bar.vc, { 0.1, 0.2, 0.3 }))
     check("in the label's place", label.signs.bar.point[1] == "CENTER" and label.signs.bar.point[2] == label)
     label:SetText("-")
-    check("then a -", label.said == "" and Signs(label) == "bar")
+    check("then a -", label.said == " " and Signs(label) == "bar")
     label:SetText("x")
     check("then an x", Signs(label) == "cross" and Art(label.signs.cross, "MarkClose"))
     label:SetText("Buy")
@@ -376,6 +377,35 @@ do
     Kit.SearchArt(glass)
     check("the game's magnifying glass stays", (glass:GetTexture() or ""):find("Searchbox", 1, true) ~= nil)
     check("and better gear says so", Kit.UpgradeBadge(badge, "accent") == false)
+end
+
+-- 6. The Snipe Settings heading.
+do
+    local ns = Fresh(false)
+    ns.NewModule = function(name) local m = {} ns[name] = m return m end
+    ns.Util = {}
+    ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
+    assert(loadfile(lfs_cwd .. "/UI/SnipeView.lua"))("Blackthornes_TS", ns)
+    local View = ns.SnipeView
+    local said
+    for _, has in ipairs({ true, false }) do
+        ns.HouseKit.HasArt = function() return has end
+        local head = View:BuildHead(Window(), Window())
+        head.text.SetText = function(_, value) said = value end
+        ns.Config:Set("snipeStripOpen", true)
+        View:DrawHead()
+        if has then
+            check("open, the bar before the words", said == "Snipe Settings" and Art(head.mark.bar, "MarkFold")
+                and not head.mark.stem:IsShown())
+            check("the words start past the mark", head.text.point[4] >= head.mark.point[4] + 7)
+        else
+            check("without the art, a typed - as before", said == "- Snipe Settings" and head.text.point[4] == 8)
+        end
+        ns.Config:Set("snipeStripOpen", false)
+        View:DrawHead()
+        check(has and "shut, the bar across it" or "and a typed +",
+            has and head.mark.stem:IsShown() or said == "+ Snipe Settings")
+    end
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end

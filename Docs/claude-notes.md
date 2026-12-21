@@ -6971,7 +6971,8 @@ restarted since the art came.
 - **Tests:** `tools/test_iconfixes.lua` pins the new pictures, the old names
   and each fallback; `tools/test_gemmarks.lua` the gems.
 - Here `FoldMark` is on the Sales tab, the posting panel's groups, Stats,
-  Prices, Shopping Lists and the Characters tab's realm headings.
+  Prices, Shopping Lists, the Snipe Settings heading and the Characters tab's
+  realm headings.
   `UI/Collapse.lua` draws the same shape itself, in white, on a side panel's
   button. The better gear arrow (`UI/Theme.lua`) is `UpgradeBadge`, as on
   Equipment's bag squares. The price trend in an item's hover wears

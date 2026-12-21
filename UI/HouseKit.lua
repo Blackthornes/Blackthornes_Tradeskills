@@ -518,7 +518,8 @@ function HouseKit.Sign(parent, label, text)
             end
             if signs[part] then signs[part]:SetShown(want[part] and true or false) end
         end
-        return setText(self, SIGNS[value] and "" or value, ...)
+        -- A space, not nothing: an empty label has no size to stand a mark on.
+        return setText(self, SIGNS[value] and " " or value, ...)
     end
     -- Read back, it still says the sign it was given.
     label.GetText = function(self) return said or getText(self) end
