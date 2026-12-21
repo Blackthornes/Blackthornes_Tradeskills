@@ -340,6 +340,8 @@ Load("/UI/TooltipShift.lua")
 Load("/UI/Theme.lua")
 Load("/UI/Widgets.lua")
 Load("/UI/HouseKit.lua")
+-- A client restarted since our marks came: it has their files.
+ns.HouseKit.HasArt = function() return true end
 Load("/UI/SharedChoices.lua")
 Load("/UI/Columns.lua")
 Load("/UI/Collapse.lua")
@@ -750,6 +752,8 @@ local foldTitle = Theme.CreateLabel(header, "normal", "accent")
 local fold = ns.Collapse.Attach(panel, { key = "testFold", header = header, title = foldTitle, body = body })
 check("the collapse button draws its sign rather than a letter", fold.label.text, "")
 check("a minus while open", fold.glyph.bar.shown and not fold.glyph.stem.shown, true)
+check("both drawn from our round-ended bar, 8 across on the button", fold.glyph.bar.texture:sub(-9) == "\\MarkFold"
+    and fold.glyph.stem.texture == fold.glyph.bar.texture and fold.glyph.bar.width == 14, true)
 fold.scripts.OnClick(fold, "LeftButton")
 check("a plus once folded", fold.glyph.stem.shown, true)
 check("and the panel folds", body.shown, false)
@@ -1154,9 +1158,14 @@ check("a click opens a line under the character", rows[5] and rows[5].data.kind,
 check("a dropped profession's crafts are left out of the best crafts", table.concat(analysed, ","), "102")
 check("the open line names the best craft", rows[5].card.crafts[1].name.text, "Craft 102")
 
+check("an open side's heading shows our minus, in the same box", rows[3].fold.texture:sub(-9) == "\\MarkFold"
+    and rows[3].fold.width == 12 and rows[3].foldStem.shown == false, true)
 rows[3].scripts.OnClick(rows[3], "LeftButton")
 rows = Rows()
 check("a click on a side's heading folds it", rows[4], nil)
+check("a folded side's heading shows our plus: the bar stood across it", rows[3].foldStem.shown
+    and rows[3].foldStem.texture == rows[3].fold.texture and rows[3].foldStem.width == 12, true)
+check("a character's row shows neither", rows[2].fold.shown == false and rows[2].foldStem.shown == false, true)
 rows[3].scripts.OnClick(rows[3], "LeftButton")
 
 local chips = ns.CharactersTab._widgets.chips

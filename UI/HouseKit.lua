@@ -347,13 +347,25 @@ function HouseKit.Upright(mark)
     return mark
 end
 
+-- The dark ink of the gold gems' marks.
+local GEM_INK = { 0.12, 0.08, 0.03 }
+
 --- The See-Through button (Farmer's panels, Tradeskills' Goblin Gold, the
 --- Pets shard bar): a dark disc `size` across with a gold `half`. With the
 --- ring's art the ring goes over the disc in the close X's white and the
 --- half sits inside it, shown only while on (HouseKit.PaintSee). Without
 --- it the button keeps its old half, always shown.
-function HouseKit.SeeMark(round, size)
+---
+--- opts.gem (a button that sits beside the gold lock and fold gems: Farmer's
+--- panels, Goblin Gold) makes it a gold gem like them in the house look,
+--- its ring and half in their dark ink, and lit under the mouse by
+--- `round.Light` as theirs are. The glass look draws its own gem and
+--- quiets these (Glass.RestyleRound), so they are not made while it is on.
+function HouseKit.SeeMark(round, size, opts)
+    local gem = type(opts) == "table" and opts.gem and not HouseKit.GlassOn()
+        and HouseKit.HasArt("FoldGem") and HouseKit.HasArt("MarkRing")
     local r, g, b = Color("text")
+    if gem then r, g, b = GEM_INK[1], GEM_INK[2], GEM_INK[3] end
     local ring = HouseKit.Mark(round, "MarkRing", r, g, b)
     if not ring then return nil end
     round.seeRing = ring
@@ -363,17 +375,72 @@ function HouseKit.SeeMark(round, size)
         half:SetPoint("RIGHT", round, "CENTER", 0, 0)
         half:SetSize(size * 4.4 / 24, size * 8.8 / 24)
     end
+    if gem then
+        local glow = round:CreateTexture(nil, "BACKGROUND")
+        pcall(glow.SetTexture, glow, MEDIA .. "Glow")
+        glow:SetPoint("CENTER")
+        glow:SetSize(size * 2.2, size * 2.2)
+        if glow.SetVertexColor then pcall(glow.SetVertexColor, glow, Color("accent")) end
+        if glow.SetBlendMode then pcall(glow.SetBlendMode, glow, "ADD") end
+        local face = round:CreateTexture(nil, "ARTWORK", nil, 3)
+        pcall(face.SetTexture, face, MEDIA .. "FoldGem")
+        face:SetAllPoints(round)
+        local lit = round:CreateTexture(nil, "ARTWORK", nil, 4)
+        pcall(lit.SetTexture, lit, MEDIA .. "FoldGem")
+        lit:SetAllPoints(round)
+        if lit.SetBlendMode then pcall(lit.SetBlendMode, lit, "ADD") end
+        if half then pcall(half.SetDrawLayer, half, "ARTWORK", 5) end
+        -- The dark disc stays, unseen under the gem.
+        for _, key in ipairs({ "back", "face" }) do
+            local part = rawget(round, key)
+            if part and part.SetAlpha then part:SetAlpha(0) end
+        end
+        round.seeGem = { glow = glow, face = face, lit = lit }
+        function round.Light(p)
+            if rawget(round, "glassGem") then return end
+            glow:SetAlpha(0.25 + 0.55 * p)
+            lit:SetAlpha(0.45 * p)
+        end
+        round.Light(0)
+    end
     return ring
 end
 
+--- Is the glass look on? Asked of UI/GlassLook.lua, which loads after this
+--- file; false before it has decided or without it.
+function HouseKit.GlassOn()
+    local glass = ns.GlassLook
+    if type(glass) ~= "table" or type(glass.On) ~= "function" then return false end
+    local ok, on = pcall(glass.On)
+    return ok and on == true
+end
+
+--- Light a See-Through button under the mouse: the gold gem's own light,
+--- or the dark disc's rim in gold.
+function HouseKit.LightSee(round, on)
+    if type(round) ~= "table" then return end
+    local light = rawget(round, "Light")
+    if rawget(round, "seeGem") and type(light) == "function" then
+        light(on and 1 or 0)
+        return
+    end
+    local back = rawget(round, "back")
+    if back and back.SetVertexColor then back:SetVertexColor(Color(on and "accent" or "border")) end
+end
+
 --- Paint a See-Through button: an empty ring while off, its left half
---- filled in gold while on. The old half brightens instead.
+--- filled in gold while on (on the gold gem, in its dark ink). The old
+--- half brightens instead.
 function HouseKit.PaintSee(round, on)
     local half = type(round) == "table" and rawget(round, "half")
     if not half then return end
     if rawget(round, "seeRing") then
         half:SetShown(on and true or false)
-        half:SetVertexColor(Color("accent"))
+        if rawget(round, "seeGem") and not rawget(round, "glassGem") then
+            half:SetVertexColor(GEM_INK[1], GEM_INK[2], GEM_INK[3], 1)
+        else
+            half:SetVertexColor(Color("accent"))
+        end
         half:SetAlpha(1)
     else
         half:SetVertexColor(Color(on and "accentHi" or "accent"))

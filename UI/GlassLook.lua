@@ -93,6 +93,11 @@
 -- a button from before the ring's art keeps the thin ring. The red close
 -- gem is as it was.
 --
+-- FILE_VERSION 20 (2026-12-21): the padlock is painted again once its gem
+-- takes the glass size, so it takes the drawing made for that size (no
+-- keyhole at 16 across or less). A See-Through button the house look drew
+-- as a gold gem (`seeGem`) has that gem quieted, as its dark disc is.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -137,7 +142,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 19
+Glass.FILE_VERSION = 20
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -1463,6 +1468,13 @@ function Glass.RestyleRound(button)
     button.glassGem = true
     Quiet(rawget(button, "back"))
     Quiet(rawget(button, "face"))
+    -- The house look's gold gem, when the button was made with it.
+    local house = rawget(button, "seeGem")
+    if type(house) == "table" then
+        Quiet(house.glow)
+        Quiet(house.face)
+        Quiet(house.lit)
+    end
     Glass.Gem(button, "fold")
     local ring = rawget(button, "seeRing")
     local size = Glass.GEM * 0.5
@@ -3292,7 +3304,10 @@ function Glass.Late()
     -- Farmer's lock gem on its panels.
     if type(ns.PanelLock) == "table" then
         Wrap(ns.PanelLock, "Gem", function(house, ...)
-            return Glass.RestyleGem(house(...))
+            local button = Glass.RestyleGem(house(...))
+            -- Its size changed: the padlock takes the drawing for that size.
+            if type(ns.PanelLock.Paint) == "function" then pcall(ns.PanelLock.Paint, button) end
+            return button
         end)
     end
     -- The round See-Through button on the panels used out in the world:

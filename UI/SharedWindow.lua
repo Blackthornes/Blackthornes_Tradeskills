@@ -44,13 +44,18 @@
 -- Every event is registered in a pcall, so one this client does not know
 -- costs nothing. This Forever copy has its own FILE_VERSION count; it never
 -- meets the Classic copy, which runs on another client.
+--
+-- FILE_VERSION 21 (2026-12-21): the swap gem's panes are drawn at the
+-- family's stroke from Media/Frame/MarkSwapJoin and MarkSwapSplit
+-- (tools/make_gem_marks.py), the same size and spot as the thin lines,
+-- which a client not restarted since keeps.
 
 local ADDON, ns = ...
 
 local SharedWindow = {}
 ns.SharedWindow = SharedWindow
 
-local FILE_VERSION = 20
+local FILE_VERSION = 21
 SharedWindow.FILE_VERSION = FILE_VERSION
 
 local PLATE = "Blackthornes"
@@ -1867,8 +1872,22 @@ local function SwapGem(button, join)
     lit:SetAllPoints(button)
     pcall(lit.SetBlendMode, lit, "ADD")
 
+    -- The panes at the family's stroke (tools/make_gem_marks.py): one
+    -- window with its rail filled in (join), or two windows (split), drawn
+    -- on a square the gem's own size, so they keep their size when the
+    -- glass look makes the gem smaller or larger. A client not restarted
+    -- since that art came keeps the thin lines.
     local glyph = {}
-    if join then
+    local name = join and "MarkSwapJoin" or "MarkSwapSplit"
+    local kit = ns.HouseKit
+    if kit and kit.HasArt and kit.HasArt(name) then
+        local mark = button:CreateTexture(nil, "OVERLAY", nil, 2)
+        mark:SetTexture(SWAP_MEDIA .. name)
+        mark:SetVertexColor(SWAP_INK[1], SWAP_INK[2], SWAP_INK[3], 1)
+        mark:SetSize(SharedWindow.SWAP_GEM, SharedWindow.SWAP_GEM)
+        mark:SetPoint("CENTER", button, "CENTER", 0, 0)
+        glyph[1] = mark
+    elseif join then
         SwapPane(button, -6, 5, 12, 10, glyph)
         glyph[#glyph + 1] = SwapInk(button, -3, 5, SWAP_LINE, 10)
     else

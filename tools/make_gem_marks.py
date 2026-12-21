@@ -1,6 +1,10 @@
-"""Draw the marks on the small round gems: Media/Frame/MarkFold.tga (the
-fold gem's bar), MarkRing.tga (the See-Through button's ring) and
-MarkLockShut.tga and MarkLockOpen.tga (Farmer's Lock Panels gem).
+"""Draw the family of small marks: Media/Frame/MarkFold.tga (the fold
+gem's bar), MarkRing.tga (the See-Through button's ring), MarkLockShut.tga
+and MarkLockOpen.tga (Farmer's Lock Panels gem) and their small versions
+MarkLockShutSmall.tga and MarkLockOpenSmall.tga (no keyhole, for a gem 16
+across or less), MarkSwapJoin.tga and MarkSwapSplit.tga (the swap gem: one
+window, two windows), ChevronDown.tga and ChevronRight.tga (a drop-down's
+arrow, a folded heading) and UpgradeArrow.tga (a gain: better gear).
 
     python tools/make_gem_marks.py
 
@@ -14,7 +18,9 @@ open; the See-Through ring is empty when off and has its left half filled
 in gold when on (HouseKit.PaintSee shows the gold).
 
 Blackthornes UI's tools/make_glass_art.py draws its fold and lock marks
-from the same numbers, so the gems match in every addon. Our own drawing,
+and its right chevron from the same numbers, so the marks match in every
+addon; Butler's tools/make_chevron_art.py and tools/make_mark_art.py
+(the upgrade cell) do the same. Our own drawing,
 uncompressed 32-bit TGA, first row at the top. The same file in all five
 Blackthornes addons. Rerun it rather than editing a TGA.
 """
@@ -100,7 +106,7 @@ def ring(u, v):
 LEG = 3.25
 
 
-def lock(shut):
+def lock(shut, keyhole=True):
     """One body for both, a little shorter than a square so the solid
     shape weighs about as much as the strokes, with a small keyhole cut
     clear. The shackle is an arch on two legs: down into the body when
@@ -112,7 +118,7 @@ def lock(shut):
 
     def cover(u, v):
         if rounded(u, v, 6.5, 12.5, 17.5, 19.75, 1.75):
-            if disc(u, v, 12, 15.5, 1.15) or rounded(u, v, 11.45, 15.5, 12.55, 17.8, 0.3):
+            if keyhole and (disc(u, v, 12, 15.5, 1.15) or rounded(u, v, 11.45, 15.5, 12.55, 17.8, 0.3)):
                 return False
             return True
         if v <= top and abs(math.hypot(u - 12, v - top) - LEG) <= HALF:
@@ -125,11 +131,67 @@ def lock(shut):
     return cover
 
 
+def pane(u, v, x0, y0, x1, y1):
+    """The outline of a box at the stroke, its corners rounded."""
+    if not rounded(u, v, x0, y0, x1, y1, 2.0):
+        return False
+    inner = (x0 + STROKE, y0 + STROKE, x1 - STROKE, y1 - STROKE)
+    return not (inner[0] < inner[2] and inner[1] < inner[3]
+                and inner[0] <= u <= inner[2] and inner[1] <= v <= inner[3])
+
+
+def swap_join(u, v):
+    """The swap gem on an addon's own window: the one window, a box with
+    its rail down the left filled in. A rail line at this weight would cut
+    the box in two and read as the other half of the pair."""
+    return pane(u, v, 5.5, 6.5, 18.5, 17.5) or rounded(u, v, 5.5, 6.5, 10.5, 17.5, 2.0)
+
+
+def swap_split(u, v):
+    """The swap gem on the one window: two windows side by side, each the
+    one window's height, a clear gap between them."""
+    return pane(u, v, 3.75, 6.5, 11.25, 17.5) or pane(u, v, 12.75, 6.5, 20.25, 17.5)
+
+
+def chevron_down(u, v):
+    """An open V, its tip down: a drop-down's arrow, an open heading."""
+    return capsule(u, v, 6, 9, 12, 15) or capsule(u, v, 12, 15, 18, 9)
+
+
+def chevron_right(u, v):
+    """The same V turned to point right: a folded heading, a menu that
+    opens beside."""
+    return capsule(u, v, 9, 6, 15, 12) or capsule(u, v, 15, 12, 9, 18)
+
+
+def triangle(u, v, ax, ay, bx, by, cx, cy):
+    def side(px, py, qx, qy):
+        return (qx - px) * (v - py) - (qy - py) * (u - px)
+    a, b, c = side(ax, ay, bx, by), side(bx, by, cx, cy), side(cx, cy, ax, ay)
+    return (a >= 0 and b >= 0 and c >= 0) or (a <= 0 and b <= 0 and c <= 0)
+
+
+def upgrade(u, v):
+    """Better gear: a solid arrow pointing up, a wide head on a shaft two
+    strokes wide, the shaft's foot rounded. Butler's bag mark for an
+    upgrade is the same shape (tools/make_mark_art.py there)."""
+    if triangle(u, v, 12, 2.6, 20.6, 11.6, 3.4, 11.6):
+        return True
+    return rounded(u, v, 9, 11.0, 15, 21.0, HALF)
+
+
 MARKS = {
     "MarkFold": fold,
     "MarkRing": ring,
     "MarkLockShut": lock(True),
     "MarkLockOpen": lock(False),
+    "MarkLockShutSmall": lock(True, keyhole=False),
+    "MarkLockOpenSmall": lock(False, keyhole=False),
+    "MarkSwapJoin": swap_join,
+    "MarkSwapSplit": swap_split,
+    "ChevronDown": chevron_down,
+    "ChevronRight": chevron_right,
+    "UpgradeArrow": upgrade,
 }
 
 

@@ -697,7 +697,8 @@ end
 --- The round See-Through button (Farmer's panels have the same): a dark
 --- disc with a ring on it, empty while off and with its left half filled
 --- in gold while see-through (HouseKit.SeeMark, 2026-12-21), "See-Through:"
---- on its hover. `size` 14.
+--- on its hover. In the house look it is a gold gem like the house's other
+--- gems, its ring and half in their dark ink. `size` 14.
 function GoldGoalUI.MakeRound(parent, size)
     size = tonumber(size) or 14
     local face = size * 13 / 16
@@ -717,17 +718,18 @@ function GoldGoalUI.MakeRound(parent, size)
     round.half:SetSize(face / 2, face)
     round.half:SetTexture(ROUND)
     round.half:SetTexCoord(0, 0.5, 0, 1)
-    if ns.HouseKit and ns.HouseKit.SeeMark then ns.HouseKit.SeeMark(round, size) end
+    local kit = ns.HouseKit
+    if kit and kit.SeeMark then kit.SeeMark(round, size, { gem = true }) end
     round:SetScript("OnClick", function() GoldGoalUI:FlipSeeThrough() end)
     round:SetScript("OnEnter", function(self)
-        self.back:SetVertexColor(Theme.Unpack("accent"))
+        if kit and kit.LightSee then kit.LightSee(self, true) else self.back:SetVertexColor(Theme.Unpack("accent")) end
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(L["See-Through:"], Theme.Unpack("heading"))
         GameTooltip:Show()
     end)
     round:SetScript("OnLeave", function(self)
-        self.back:SetVertexColor(Theme.Unpack("border"))
+        if kit and kit.LightSee then kit.LightSee(self, false) else self.back:SetVertexColor(Theme.Unpack("border")) end
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
     return round

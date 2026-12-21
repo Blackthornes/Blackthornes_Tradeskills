@@ -14,7 +14,10 @@
 -- shows, the search, the sort and the open line last the session. The tab
 -- opens on the realm you're playing (a player asked, 2026-10-18).
 
-local _, ns = ...
+local ADDON, ns = ...
+
+-- The family's bar with round ends (tools/make_gem_marks.py).
+local FOLD_MARK = ([[Interface\AddOns\%s\Media\Frame\MarkFold]]):format(tostring(ADDON))
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
@@ -480,6 +483,23 @@ local function CreateRow(row)
 
     row.fold = row:CreateTexture(nil, "ARTWORK")
     row.fold:SetSize(12, 12)
+    -- Open and shut in our own mark, as the side panels' fold button has it
+    -- (tools/make_gem_marks.py): the bar with round ends, and the same bar
+    -- stood on its end across it while folded. The same picture box; a
+    -- client not restarted since that art came keeps the game's plus and
+    -- minus buttons.
+    local kit = ns.HouseKit
+    if kit and kit.HasArt and kit.HasArt("MarkFold") then
+        pcall(row.fold.SetTexture, row.fold, FOLD_MARK)
+        row.fold:SetVertexColor(Theme.Unpack("text"))
+        row.foldStem = row:CreateTexture(nil, "ARTWORK")
+        row.foldStem:SetSize(12, 12)
+        row.foldStem:SetPoint("CENTER", row.fold, "CENTER", 0, 0)
+        pcall(row.foldStem.SetTexture, row.foldStem, FOLD_MARK)
+        row.foldStem:SetVertexColor(Theme.Unpack("text"))
+        kit.Upright(row.foldStem)
+        row.foldStem:Hide()
+    end
 
     row.name = Theme.CreateLabel(row, "normal", "text")
     row.sub = Theme.CreateLabel(row, "tiny", "muted")
@@ -516,6 +536,7 @@ local function ShowParts(row, kind)
     row.wash:SetShown(heading)
     row.crest:SetShown(false)
     row.fold:SetShown(heading)
+    if row.foldStem then row.foldStem:SetShown(false) end
     row.count:SetShown(heading)
     row.name:SetShown(not card)
     row.sub:SetShown(false)
@@ -547,8 +568,12 @@ local function UpdateHeading(row, entry)
         end
     end
 
-    pcall(row.fold.SetTexture, row.fold, state.folded[entry.side]
-        and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    if row.foldStem then
+        row.foldStem:SetShown(state.folded[entry.side] and true or false)
+    else
+        pcall(row.fold.SetTexture, row.fold, state.folded[entry.side]
+            and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    end
 
     pcall(row.name.SetFont, row.name, Theme.FONT, Theme.sizes.large or Theme.sizes.normal, "")
     pcall(row.name.SetWordWrap, row.name, false)

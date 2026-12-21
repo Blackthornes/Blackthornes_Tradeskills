@@ -9,8 +9,9 @@
 --      stood on its end. That holds for a panel's gems, a window's fold
 --      gem and the side panels' gem (UI/Collapse.lua).
 --   2. Goblin Gold's See-Through button: a ring over the disc, empty while
---      off and with its left half filled in gold (accent, not accentHi)
---      while on.
+--      off and with its left half filled while on: in the house look a
+--      gold gem with both in its dark ink; in glass the half is gold
+--      (accent, not accentHi).
 --   3. A client not restarted since the art came keeps today's marks: a
 --      plain bar and the half that brightens.
 --   4. In glass every grey gem's mark is the close X's white, a smoky dark
@@ -175,13 +176,16 @@ do
         and glyph.across.all == side)
     check("and the same plus", glyph and Art(glyph.down, "MarkFold") and glyph.down.coord ~= nil)
 
+    -- In the house look it is a gold gem like the house's other gems, its
+    -- ring and half in their dark ink (2026-12-21).
+    local INK = { 0.12, 0.08, 0.03 }
     local round, Paint = Round(ns)
+    check("Goblin Gold's See-Through button is a gold gem", rawget(round, "seeGem") ~= nil)
     check("the See-Through button has its ring", Art(round.seeRing, "MarkRing")
-        and Same(round.seeRing.vc, Color(ns, "text")))
+        and Same(round.seeRing.vc, INK))
     Paint(true)
     check("on, the left half is filled", round.half:IsShown() == true)
-    check("in gold, not the bright gold", Same(round.half.vc, Color(ns, "accent"))
-        and not Same(round.half.vc, Color(ns, "accentHi")))
+    check("in the gem's dark ink", Same(round.half.vc, INK))
     Paint(false)
     check("off, the ring is empty", round.half:IsShown() == false)
     check("the half sits inside the ring", math.abs(round.half.w - 14 * 4.4 / 24) < 1e-6)
