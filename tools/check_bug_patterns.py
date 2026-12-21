@@ -178,6 +178,14 @@ PATTERNS = [
         "good": "local ids = C_EquipmentSet.GetItemIDs(setID)",
     },
     {
+        "id": "see-through-menu",
+        "why": "A pop-up menu painted its back with a see-through key (well, glass or a row band), so in the glass look the window under it showed through its words.",
+        "found": "Butler right-click menu in the glass look",
+        "regex": r"\bFill\(\s*\w*[mM]enu\w*\s*,\s*[\"'](well|glass|glassAlt|row|rowAlt)[\"']",
+        "bad": "Theme.Fill(menu, \"well\")",
+        "good": "Theme.Fill(menu, \"window\")",
+    },
+    {
         "id": "emote-from-addon",
         "why": "An emote sent from addon code got the addon blocked.",
         "found": "Farmer milestone emote (ADDON BLOCKED)",
