@@ -607,6 +607,26 @@ end
 
 Inventory.IsBankContainer = IsBankContainer
 
+--- The containers whose slots the open bank shows, in order.
+--
+-- Forever's bank is in tabs, and bag -1 still answers there with items the
+-- game never shows and won't move (docs/FOREVER_API_FINDINGS.md), so it is
+-- left out once the client has tabs.
+function Inventory:GetBankBags()
+    local index = Enum and Enum.BagIndex
+    local bags = {}
+    if index and type(index.CharacterBankTab_1) == "number" then
+        for tab = 1, 6 do
+            local bag = index["CharacterBankTab_" .. tab]
+            if type(bag) == "number" then bags[#bags + 1] = bag end
+        end
+        return bags
+    end
+    bags[1], bags[2] = BANK_CONTAINER, REAGENT_BANK
+    for bag = FIRST_BANK_BAG, LAST_BANK_BAG do bags[#bags + 1] = bag end
+    return bags
+end
+
 --- Bags changed, so the walk is stale.
 --
 -- Kept apart from OnBagUpdate because that one coalesces into a two-second

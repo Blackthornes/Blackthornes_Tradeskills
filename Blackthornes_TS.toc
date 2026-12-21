@@ -185,6 +185,7 @@ UI\EnchantSheet.lua
 UI\ProfessionOpener.lua
 UI\Disenchanter.lua
 UI\SellMarked.lua
+UI\TakeMaterials.lua
 UI\CastBarOnTop.lua
 UI\CraftProgress.lua
 UI\RecipeValue.lua

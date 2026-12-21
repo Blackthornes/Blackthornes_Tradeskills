@@ -745,6 +745,9 @@ function UI:OnInventoryUpdated()
 
     -- And changes how many of each craft the materials still cover.
     if ns.CraftPanel then ns.CraftPanel:RequestRefresh() end
+
+    -- And, at the bank, what the queue still needs from it.
+    if ns.TakeMaterials then ns.TakeMaterials:Changed() end
 end
 
 function UI:RefreshActiveTab()
