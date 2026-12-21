@@ -104,9 +104,10 @@ def lock(shut):
     """One body for both, a little shorter than a square so the solid
     shape weighs about as much as the strokes, with a small keyhole cut
     clear. The shackle is an arch on two legs: down into the body when
-    shut; lifted when open, its right leg ending in a round end three
-    squares over the body."""
-    top = 9.0 if shut else 6.0
+    shut; lifted when open, its top as far in from the gem's edge as the
+    other marks', its right leg ending in a round end three squares over
+    the body."""
+    top = 9.0 if shut else 6.5
     left, right = 12 - LEG, 12 + LEG
 
     def cover(u, v):
@@ -120,7 +121,7 @@ def lock(shut):
             return True
         if shut:
             return abs(u - right) <= HALF and top <= v <= 13.5
-        return (abs(u - right) <= HALF and top <= v <= 7.5) or disc(u, v, right, 7.5, HALF)
+        return (abs(u - right) <= HALF and top <= v <= 8.0) or disc(u, v, right, 8.0, HALF)
     return cover
 
 
