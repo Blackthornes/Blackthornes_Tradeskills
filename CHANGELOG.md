@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.10
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Mail for Alts list beside the mailbox comes back when there is something new to send, like an item you just made. You no longer have to close and open the mailbox.
+
 ## 1.79.9
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
