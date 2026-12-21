@@ -113,6 +113,16 @@ version = Disenchant.factsVersion
 check("the name stays", Disenchant:ItemName(SWORD) == "Rusty Sword" and facts[SWORD].lc == "enUS")
 check("and no list is built again for it", Disenchant.factsVersion == version)
 
+print("\nnothing is looked at with the auction house open")
+
+ns.Scanner = { isAuctionHouseOpen = true }
+facts[SWORD].n, facts[SWORD].lc = "Épée rouillée", "frFR"
+local reads = infoReads[SWORD] or 0
+check("the saved name stands", Disenchant:ItemName(SWORD) == "Épée rouillée")
+check("and the client is not read", (infoReads[SWORD] or 0) == reads)
+ns.Scanner = nil
+check("once it closes, the name is put right", Disenchant:ItemName(SWORD) == "Rusty Sword")
+
 print("\na new read keeps its language")
 
 Disenchant:GetItemFacts(BOOTS)

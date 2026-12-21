@@ -960,6 +960,9 @@ local function SavedName(known, itemID, mayAsk)
     local now = ClientLocale()
     if now == nil or known.lc == now then return known.n end
     if not Util.HasFunction("C_Item.GetItemInfo") then return known.n end
+    -- Nothing is looked at with the auction house open: Ready to sell
+    -- needs the room (see Fetch).
+    if AuctionHouseOpen() then return known.n end
 
     local held = false
     if Util.HasFunction("C_Item.IsItemDataCachedByID") then
@@ -970,7 +973,11 @@ local function SavedName(known, itemID, mayAsk)
         -- Asked for once a session, a few a second like a new item.
         -- OnItemInfoReceived puts the name right when it arrives, and the
         -- lists redraw only when it changed.
-        if mayAsk and not nameAsked[itemID] and TakeRequest() then
+        -- Only from the first quarter of each second's allowance, so new
+        -- items and price reads are not held up behind names.
+        local quiet = budget.second ~= math.floor(Now())
+            or budget.used < Disenchant.REQUESTS_PER_SECOND / 4
+        if mayAsk and not nameAsked[itemID] and quiet and TakeRequest() then
             nameAsked[itemID] = true
             if Util.HasFunction("C_Item.RequestLoadItemDataByID") then
                 pcall(C_Item.RequestLoadItemDataByID, itemID)
