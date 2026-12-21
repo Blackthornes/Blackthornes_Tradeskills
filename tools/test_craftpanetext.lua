@@ -150,6 +150,56 @@ do
     check("and nothing beside the name", row.profit.text, "")
 end
 
+-- A craft with some of its materials said "No materials" (2026-12-21):
+-- Boiled Clams with 32 Clam Meat and no Spring Water. The row says how many
+-- of its materials you have and names what is missing; "No materials" is
+-- kept for a craft you hold none of.
+do
+    local WATER = { itemID = 159, name = "Refreshing Spring Water" }
+    local MEAT = { itemID = 7974, name = "Clam Meat" }
+    local row = CraftRow(1000)
+    local line = CraftLine({ name = "Boiled Clams", craftable = 0, stock = 1,
+        materials = { held = 1, total = 2, missing = { WATER } } })
+
+    CraftPanel._UpdateRow(row, line)
+    check("some held: how many, and what is missing", Plain(row.detail.text),
+        "Have 1, 1 of 2 materials, missing Refreshing Spring Water")
+    check("never says no materials", Count(Plain(row.detail.text), "No materials"), 0)
+
+    local short = "Have 1, missing Refreshing Spring Water"
+    row.detail.room = Measure(short)
+    CraftPanel._UpdateRow(row, line)
+    check("a little short, the count goes first", Plain(row.detail.text), short)
+
+    row.detail.room = Measure("Have 1, 1 of 2 materials")
+    CraftPanel._UpdateRow(row, line)
+    check("shorter still, the count without the name", Plain(row.detail.text), "Have 1, 1 of 2 materials")
+
+    row.detail.room = Measure("1 of 2 materials")
+    CraftPanel._UpdateRow(row, line)
+    check("narrowest, the stock goes too", Plain(row.detail.text), "1 of 2 materials")
+
+    row.detail.room = 1000
+    line.materials = { held = 1, total = 3, missing = { WATER, MEAT } }
+    CraftPanel._UpdateRow(row, line)
+    check("two missing: the first named, the rest counted", Plain(row.detail.text),
+        "Have 1, 1 of 3 materials, missing Refreshing Spring Water and 1 more")
+
+    line.materials = { held = 0, total = 2, missing = { WATER, MEAT } }
+    CraftPanel._UpdateRow(row, line)
+    check("none held: no materials", Plain(row.detail.text), "No materials, have 1")
+
+    line.materials = { held = 0, total = 2, missing = { { itemID = 159, have = 1, need = 2,
+        name = "Refreshing Spring Water" }, MEAT } }
+    CraftPanel._UpdateRow(row, line)
+    check("some of a short one counts as having some", Plain(row.detail.text),
+        "Have 1, 0 of 2 materials, missing Refreshing Spring Water and 1 more")
+
+    line.materials = nil
+    CraftPanel._UpdateRow(row, line)
+    check("not known: no materials, as before", Plain(row.detail.text), "No materials, have 1")
+end
+
 -- Where the profit is counted (AH, vendor, disenchant) is on the hover,
 -- not the row.
 do
