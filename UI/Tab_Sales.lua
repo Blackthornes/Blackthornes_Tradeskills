@@ -204,7 +204,8 @@ local function CreateRow(row)
     row.icon:SetPoint("LEFT", 8, 0)
 
     -- A method's heading folds its items away, in the icon's place.
-    row.fold = row:CreateTexture(nil, "ARTWORK")
+    row.fold = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(row)
+        or row:CreateTexture(nil, "ARTWORK")
     row.fold:SetSize(14, 14)
     row.fold:SetPoint("LEFT", 13, 0)
     row.fold:Hide()
@@ -704,12 +705,22 @@ local function ShowMethodAmount(row, group, uncounted)
     end
 end
 
+--- Open or shut before a heading: our own mark (HouseKit.FoldMark), or the
+--- game's buttons on a client that lacks it.
+local function ShowFold(fold, folded)
+    fold:Show()
+    if rawget(fold, "SetFolded") then
+        fold:SetFolded(folded)
+    else
+        pcall(fold.SetTexture, fold, folded
+            and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    end
+end
+
 --- A method's heading: its profit, and what it is made of.
 local function UpdateMethodRow(row, data)
     Theme.SetItemIcon(row.icon, nil)
-    row.fold:Show()
-    pcall(row.fold.SetTexture, row.fold, data.folded
-        and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    ShowFold(row.fold, data.folded)
 
     row.name:SetText(data.method.text)
     row.name:SetTextColor(Theme.Unpack("accent"))
@@ -739,9 +750,7 @@ end
 --- A profession under Crafted: its profit, and what it is made of.
 local function UpdateProfessionRow(row, data)
     Theme.SetItemIcon(row.icon, nil)
-    row.fold:Show()
-    pcall(row.fold.SetTexture, row.fold, data.folded
-        and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    ShowFold(row.fold, data.folded)
 
     row.name:SetText(ProfessionText(data.sub, data.methodKey))
     row.name:SetTextColor(Theme.Unpack("text"))

@@ -14,10 +14,8 @@
 -- shows, the search, the sort and the open line last the session. The tab
 -- opens on the realm you're playing (a player asked, 2026-10-18).
 
-local ADDON, ns = ...
+local _, ns = ...
 
--- The family's bar with round ends (tools/make_gem_marks.py).
-local FOLD_MARK = ([[Interface\AddOns\%s\Media\Frame\MarkFold]]):format(tostring(ADDON))
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
@@ -481,25 +479,11 @@ local function CreateRow(row)
     row.crest:SetSize(20, 20)
     row.crest:SetPoint("LEFT", 10, 0)
 
-    row.fold = row:CreateTexture(nil, "ARTWORK")
-    row.fold:SetSize(12, 12)
-    -- Open and shut in our own mark, as the side panels' fold button has it
-    -- (tools/make_gem_marks.py): the bar with round ends, and the same bar
-    -- stood on its end across it while folded. The same picture box; a
-    -- client not restarted since that art came keeps the game's plus and
-    -- minus buttons.
-    local kit = ns.HouseKit
-    if kit and kit.HasArt and kit.HasArt("MarkFold") then
-        pcall(row.fold.SetTexture, row.fold, FOLD_MARK)
-        row.fold:SetVertexColor(Theme.Unpack("text"))
-        row.foldStem = row:CreateTexture(nil, "ARTWORK")
-        row.foldStem:SetSize(12, 12)
-        row.foldStem:SetPoint("CENTER", row.fold, "CENTER", 0, 0)
-        pcall(row.foldStem.SetTexture, row.foldStem, FOLD_MARK)
-        row.foldStem:SetVertexColor(Theme.Unpack("text"))
-        kit.Upright(row.foldStem)
-        row.foldStem:Hide()
-    end
+    -- Open or shut: our own mark (HouseKit.FoldMark), or the game's plus
+    -- and minus buttons on a client that lacks it.
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(row)
+    row.fold = mark or row:CreateTexture(nil, "ARTWORK")
+    if not mark then row.fold:SetSize(12, 12) end
 
     row.name = Theme.CreateLabel(row, "normal", "text")
     row.sub = Theme.CreateLabel(row, "tiny", "muted")
@@ -536,7 +520,6 @@ local function ShowParts(row, kind)
     row.wash:SetShown(heading)
     row.crest:SetShown(false)
     row.fold:SetShown(heading)
-    if row.foldStem then row.foldStem:SetShown(false) end
     row.count:SetShown(heading)
     row.name:SetShown(not card)
     row.sub:SetShown(false)
@@ -568,8 +551,8 @@ local function UpdateHeading(row, entry)
         end
     end
 
-    if row.foldStem then
-        row.foldStem:SetShown(state.folded[entry.side] and true or false)
+    if rawget(row.fold, "SetFolded") then
+        row.fold:SetFolded(state.folded[entry.side])
     else
         pcall(row.fold.SetTexture, row.fold, state.folded[entry.side]
             and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
@@ -590,7 +573,7 @@ local function UpdateHeading(row, entry)
     row.count:SetText(tostring(entry.count))
 
     row.fold:ClearAllPoints()
-    row.fold:SetPoint("LEFT", row.count, "RIGHT", 8, 0)
+    row.fold:SetPoint("CENTER", row.count, "RIGHT", 14, 0)
 
     Seat(row, "gold")
     Seat(row, "played")

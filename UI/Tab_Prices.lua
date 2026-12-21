@@ -817,6 +817,11 @@ local function CreateRow(row)
     fold:SetPoint("LEFT", 44, 0)
     fold.text = Theme.CreateLabel(fold, "small", "accent", "CENTER")
     fold.text:SetPoint("CENTER")
+    local mark = ns.HouseKit and ns.HouseKit.FoldMark and ns.HouseKit.FoldMark(fold)
+    if mark then
+        mark:SetPoint("CENTER")
+        fold.mark = mark
+    end
     fold:SetScript("OnClick", function()
         local entry = row.data
         if not (entry and not entry.kid and (entry.suffixCount or 0) > 0) then return end
@@ -853,7 +858,14 @@ local function UpdateRow(row, entry)
     row.star:SetShown(not entry.kid)
     row.icon:SetShown(not entry.kid)
     row.fold:SetShown(count > 0)
-    if count > 0 then row.fold.text:SetText(entry.open and "-" or "+") end
+    if count > 0 then
+        local mark = rawget(row.fold, "mark")
+        if mark then
+            mark:SetFolded(not entry.open)
+        else
+            row.fold.text:SetText(entry.open and "-" or "+")
+        end
+    end
     row.name:SetPoint("LEFT", (entry.kid or count > 0) and 60 or 46, 0)
 
     if entry.kid then

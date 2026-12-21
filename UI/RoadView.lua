@@ -25,7 +25,7 @@ local METER_HEIGHT = 6
 local state = { line = nil }
 
 -- The game's own tick, since the font has no check mark.
-local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
+local CHECK = "|TInterface\\AddOns\\Blackthornes_TS\\Media\\Arrow\\Check:12:12|t"
 local widgets = {}
 
 -- Fishing's rows: the pole for a fish row, the lure line in the warn yellow.

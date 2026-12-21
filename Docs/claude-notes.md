@@ -6947,6 +6947,21 @@ restarted since the art came.
   20) asks for the padlock again after it sizes the gem.
 - **`UpgradeArrow`:** better gear, or a gain. Never use it for a sorted
   column, and never use the sort triangle for a gain.
+- **Open and shut** is one mark in all five: the family's bar in gold while
+  open, the same bar stood across it while shut (`HouseKit.FoldMark(parent,
+  colorKey)`: a 14 across frame with `:SetFolded(folded)`, nil without the
+  art). Every heading or row that folds uses it. A side panel's or a strip's
+  arrow, which slides something out, is a chevron, not this.
+- **A typed "+", "-" or "x" on a button** is drawn by `HouseKit.Sign`, which
+  `Widgets.CreateButton` and the search box's clear x call. The label stays
+  and holds the spot and color; give it another word and the word shows. So a
+  new button still types the sign, and never measures the label for one.
+- **`MarkSearch`** is every search box's glass (`HouseKit.SearchArt`), from
+  the same numbers as Blackthornes UI's. **`MarkCheck`** marks a picked line
+  in the right-click menu (`UI/RowMenu.lua`). A done check in words is the
+  travel arrow's `Media/Arrow/Check`, never the game's.
+- **`UpgradeBadge`** is `UpgradeArrow` in a dark edge, for an item's icon
+  (`HouseKit.UpgradeBadge(texture, colorKey)`; false without the art).
 - **See-Through in the gold look:** a button beside the gold lock and fold
   gems is a gold gem too (`HouseKit.SeeMark(round, size, { gem = true })`,
   `HouseKit.LightSee` for the mouse), its ring and half in their dark ink.
@@ -6955,11 +6970,12 @@ restarted since the art came.
   (`round.seeGem`).
 - **Tests:** `tools/test_iconfixes.lua` pins the new pictures, the old names
   and each fallback; `tools/test_gemmarks.lua` the gems.
-- Here open and shut is one mark: the family's bar, and the same bar stood on
-  its end across it while shut. `UI/Collapse.lua` draws it on a side panel's
-  button (14 across, so its bar is the 8 it was) and `UI/Tab_Characters.lua`
-  on a realm heading (12, `row.fold` and `row.foldStem`, in place of the
-  game's plus and minus buttons). Goblin Gold's round button is the gold
-  See-Through gem. The Sales tab and the posting panel still have the game's
-  plus and minus buttons, and Stats, Prices and Shopping Lists a typed + and -.
+- Here `FoldMark` is on the Sales tab, the posting panel's groups, Stats,
+  Prices, Shopping Lists and the Characters tab's realm headings.
+  `UI/Collapse.lua` draws the same shape itself, in white, on a side panel's
+  button. The better gear arrow (`UI/Theme.lua`) is `UpgradeBadge`, as on
+  Equipment's bag squares. The price trend in an item's hover wears
+  `SortArrowUp` and `SortArrow`. Goblin Gold's round button is the gold
+  See-Through gem. The gold star still means both a skill-up and the
+  wishlist.
   This repo's `tools/test_iconfixes.lua` runs on its own fake client.

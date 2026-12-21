@@ -4,7 +4,10 @@ and MarkLockOpen.tga (Farmer's Lock Panels gem) and their small versions
 MarkLockShutSmall.tga and MarkLockOpenSmall.tga (no keyhole, for a gem 17
 across or less), MarkSwapJoin.tga and MarkSwapSplit.tga (the swap gem: one
 window, two windows), ChevronDown.tga and ChevronRight.tga (a drop-down's
-arrow, a folded heading) and UpgradeArrow.tga (a gain: better gear).
+arrow), UpgradeArrow.tga (a gain: better gear),
+UpgradeBadge.tga (the same arrow with a dark edge, for an item's icon),
+MarkClose.tga (a small button's X), MarkSearch.tga (a search box's glass)
+and MarkCheck.tga (a menu's picked line).
 
     python tools/make_gem_marks.py
 
@@ -20,8 +23,8 @@ in gold when on (HouseKit.PaintSee shows the gold).
 
 Blackthornes UI's tools/make_glass_art.py draws its fold and lock marks
 and its right chevron from the same shapes, so the marks match in every
-addon; Butler's tools/make_chevron_art.py and tools/make_mark_art.py
-(the upgrade cell) do the same. Our own drawing,
+addon; Butler's tools/make_mark_art.py (the upgrade and check cells)
+does the same. Our own drawing,
 uncompressed 32-bit TGA, first row at the top. The same file in all five
 Blackthornes addons. Rerun it rather than editing a TGA.
 """
@@ -40,14 +43,16 @@ HALF = STROKE / 2
 SAMPLES = 4          # per side, so 16 samples a pixel
 
 
-def tga_bytes(width, height, rows):
-    """An uncompressed 32-bit TGA, top row first. rows: lists of alphas."""
+def tga_bytes(width, height, rows, light=None):
+    """An uncompressed 32-bit TGA, top row first. rows: lists of alphas.
+    light: how white each pixel is, 0 to 255; all white when left out."""
     header = bytes([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                     width & 255, width >> 8, height & 255, height >> 8, 32, 0x28])
     body = bytearray()
-    for row in rows:
-        for alpha in row:
-            body += bytes([255, 255, 255, alpha])
+    for y, row in enumerate(rows):
+        for x, alpha in enumerate(row):
+            white = 255 if light is None else light[y][x]
+            body += bytes([white, white, white, alpha])
     return header + bytes(body)
 
 
@@ -162,13 +167,12 @@ def swap_split(u, v):
 
 
 def chevron_down(u, v):
-    """An open V, its tip down: a drop-down's arrow, an open heading."""
+    """An open V, its tip down: a drop-down's arrow."""
     return capsule(u, v, 6, 9, 12, 15) or capsule(u, v, 12, 15, 18, 9)
 
 
 def chevron_right(u, v):
-    """The same V turned to point right: a folded heading, a menu that
-    opens beside."""
+    """The same V turned to point right: a menu that opens beside."""
     return capsule(u, v, 9, 6, 15, 12) or capsule(u, v, 15, 12, 9, 18)
 
 
@@ -188,6 +192,41 @@ def upgrade(u, v):
     return rounded(u, v, 9, 11.0, 15, 21.0, HALF)
 
 
+def close(u, v):
+    """The X on a small button: the close X's shape, about as wide as the
+    fold bar, so a row's minus, plus and X weigh the same."""
+    return (capsule(u, v, 7.8, 7.8, 16.2, 16.2) or capsule(u, v, 16.2, 7.8, 7.8, 16.2))
+
+
+def search(u, v):
+    """A magnifying glass: a ring and a short handle down to the right.
+    Blackthornes UI's search box has the same one, from the same numbers
+    (magnifier in its tools/make_glass_art.py, on a grid of 32)."""
+    if 4.5 <= math.hypot(u - 9.75, v - 9.75) <= 7.5:
+        return True
+    return capsule(u, v, 15, 15, 19.875, 19.875)
+
+
+def check(u, v):
+    """The travel arrow's check (Media/Arrow/Check.tga), white, so a menu
+    can tint it."""
+    return capsule(u, v, 4.4, 12.9, 9.7, 18.2) or capsule(u, v, 9.7, 18.2, 19.8, 6.6)
+
+
+# The dark line round UpgradeBadge, in squares: about one pixel at 14 to 16
+# across. Black stays black when the game tints the picture.
+EDGE = 1.5
+
+
+def edged(cover):
+    """The same shape with a dark line round it: (light, dark) covers."""
+    ring = [(EDGE * math.cos(a * math.pi / 8), EDGE * math.sin(a * math.pi / 8)) for a in range(16)]
+
+    def outer(u, v):
+        return cover(u, v) or any(cover(u + x, v + y) for x, y in ring)
+    return outer
+
+
 MARKS = {
     "MarkFold": fold,
     "MarkRing": ring,
@@ -200,6 +239,14 @@ MARKS = {
     "ChevronDown": chevron_down,
     "ChevronRight": chevron_right,
     "UpgradeArrow": upgrade,
+    "MarkClose": close,
+    "MarkSearch": search,
+    "MarkCheck": check,
+}
+
+# White inside a dark edge.
+EDGED = {
+    "UpgradeBadge": upgrade,
 }
 
 
@@ -208,7 +255,12 @@ def main(argv):
     for name, cover in sorted(MARKS.items()):
         with open(os.path.join(OUT, name + ".tga"), "wb") as handle:
             handle.write(tga_bytes(SIZE, SIZE, render(cover)))
-    print("wrote %d marks to Media/Frame/" % len(MARKS))
+    for name, cover in sorted(EDGED.items()):
+        inside, whole = render(cover), render(edged(cover))
+        light = [[round(255 * i / w) if w else 0 for i, w in zip(a, b)] for a, b in zip(inside, whole)]
+        with open(os.path.join(OUT, name + ".tga"), "wb") as handle:
+            handle.write(tga_bytes(SIZE, SIZE, whole, light))
+    print("wrote %d marks to Media/Frame/" % (len(MARKS) + len(EDGED)))
     return 0
 
 
