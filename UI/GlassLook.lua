@@ -83,9 +83,10 @@
 --
 -- FILE_VERSION 19 (2026-12-21, the owner's pick): one family of gem marks.
 -- Every mark on a grey gem (the fold bar, Farmer's padlock, the swap
--- arrows) is the close X's white (`gemMark`); the house code draws each
--- one over the whole gem on a grid of 24 squares (HouseKit.Mark), so it
--- grows with the gem. A smoky dark disc lies just under each grey gem
+-- arrows) is the close X's white (`gemMark`). The fold bar and the
+-- padlock are drawn by the house code over the whole gem on a grid of 24
+-- squares (HouseKit.Mark), so they grow with the gem; the swap arrows keep
+-- the size SharedWindow draws them. A smoky dark disc lies just under each grey gem
 -- (`foldBacking`), so its mark reads over a bright world. The See-Through
 -- button is an empty ring while off and the same ring with its left half
 -- in `accent` gold while on (the house button's `seeRing` and `half`);

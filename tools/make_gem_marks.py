@@ -11,7 +11,7 @@ over the gem and tints it: the gem's own ink in the house look, the close
 X's white in the glass look. Shape, not only color, shows a state: the
 lock's shackle sits down when shut and lifts with its right leg free when
 open; the See-Through ring is empty when off and has its left half filled
-in gold when on (UI/SeeThrough.lua draws the gold).
+in gold when on (HouseKit.PaintSee shows the gold).
 
 Blackthornes UI's tools/make_glass_art.py draws its fold and lock marks
 from the same numbers, so the gems match in every addon. Our own drawing,
