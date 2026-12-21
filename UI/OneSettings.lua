@@ -64,12 +64,14 @@
 -- FILE_VERSION 8 (2026-12-18): Reload buttons and a Set Default that
 -- reloads run the game's own /reload through the glass file's secure button
 -- (Glass.ReloadOn); the game blocks ReloadUI from addon code.
+-- FILE_VERSION 9 (2026-12-21): What's New: Open only opens; a second click
+-- left the window up instead of closing it.
 
 local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 8
+local FILE_VERSION = 9
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -805,7 +807,14 @@ local function BuildWhatsNew(kit)
     kit:Space(8)
     kit:Button(L["What's New:"], nil, L["Open"], function()
         local whatsNew = WhatsNewModule()
-        if whatsNew and whatsNew.Toggle then whatsNew:Toggle() end
+        if not (whatsNew and whatsNew.Toggle) then return end
+        -- Toggle closes a window that shows; this button only opens.
+        local ok, shown = pcall(function()
+            local owner = whatsNew.Owner and whatsNew.Owner()
+            return owner and owner.frame and owner.frame:IsShown()
+        end)
+        if ok and shown then return end
+        whatsNew:Toggle()
     end)
     local words = { motion = L["Show With Motion"], show = L["Show"], off = L["Off"] }
     kit:Pick(L["After Updates:"], nil, {
