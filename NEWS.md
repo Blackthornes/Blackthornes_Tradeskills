@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.79.8
+
+Fixes and changes:
+- The Hidden Items window scrolls to show every hidden item. A search box over the list finds an item by name.
+
 ## 1.79.7
 
 Fixes and changes:

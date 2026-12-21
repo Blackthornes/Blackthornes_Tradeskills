@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.79.8
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Hidden Items window scrolls to show every hidden item. A search box over the list finds an item by name.
+
 ## 1.79.7
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
