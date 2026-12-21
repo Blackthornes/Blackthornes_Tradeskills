@@ -54,7 +54,7 @@ ns.WRIT_CUSTOMERS = {
     [6048] = { name = "Kzixx", zone = "Duskwood", mapID = 1431, x = 81.7, y = 20 },
     [6049] = { name = "Durganon", zone = "Searing Gorge", mapID = 1427, x = 41.1, y = 58.5 },
     [6050] = { name = "Lotwil Veriatus", zone = "Badlands", mapID = 1418, x = 25.9, y = 44.9 },
-    [6052] = { name = "Greta Mosshoof", zone = "Felwood", mapID = 1448, x = 51.1, y = 82.2 },
+    [6052] = { name = "Greta Mosshoof", zone = "Felwood", mapID = 1448, x = 51.2, y = 82.1 },
     [6263] = { name = "Alyce", zone = "Arathi Highlands", mapID = 1417, x = 34, y = 23.4 },
     [6264] = { name = "Magus Tirth", zone = "Thousand Needles", mapID = 1441, x = 78.2, y = 75.8 },
     [6712] = { name = "Gorgrash", zone = "Hillsbrad Foothills", mapID = 1424, x = 80, y = 48.4 },
