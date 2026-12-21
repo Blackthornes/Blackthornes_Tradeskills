@@ -40,8 +40,8 @@ you rename, move or reshape any function in `Logic/`, `Data/` or `UI/`.
 
 - **Public price API for other authors:** `_G.BlackthornesTS_API` (`version`, `GetPrice`, `GetPriceAge`); never rename or change.
 - **Sharing:** `Core/Comm.lua` and `Core/Serialize.lua` are the same in Farmer (prefix `BTSshare` vs `BFRshare`); a fix belongs in both. The recipient name lists in `Logic/Contribute.lua` match Farmer's and Equipment's; change all three together.
-- **Shared files** the same in all five Forever addons (a fix belongs in all): `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`, `UI/GlassLook.lua` (the glass look when Blackthornes UI is loaded; see "The glass look with Blackthornes UI (2026-12-10)" in Docs/claude-notes.md; this repo has its own `tools/test_glasslook.lua` on its own fake client). `UI/Veil.lua` is the same as Butler's and Equipment's (Enchant by the Sheet, since 2026-12-08).
-- **Shelves and dock places** (`UI/SharedWindow.lua` FILE_VERSION 20, stays on screen, stays shut after a close on leaving, with the round button (`foldedWindows`, never rename) and the swap gem; nothing places the one window while it is dragged): floating pieces with no saved spot start on `SharedWindow.ShelfPlace`, and the craft pane and mail list become the one window's Crafting and Mail tabs. See "Shelves, dock places and the All Addons page" in Docs/claude-notes.md.
+- **Shared files** the same in all five Forever addons (a fix belongs in all): `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/SharedMinimap.lua`, `UI/WhatsNew.lua`, `UI/About.lua`, `UI/HouseKit.lua`, `UI/TooltipShift.lua`, `UI/FoldWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/BlizzardLook.lua`, `UI/SharedChoices.lua` (Mute All Sounds lives there: every sound goes through `ns.PlaySound` or `ns.PlaySoundFile` in `Core/Init.lua`, and `check_house_rules.py` flags one that does not; see "Mute All Sounds" in Docs/claude-notes.md), `Core/SisterNote.lua`, `Logic/Travel.lua`, `UI/GlassLook.lua` (the glass look, the default for a new save since 2026-12-17, with or without Blackthornes UI; see "The glass look with Blackthornes UI (2026-12-10)" in Docs/claude-notes.md; this repo has its own `tools/test_glasslook.lua` on its own fake client). `UI/Veil.lua` is the same as Butler's and Equipment's (Enchant by the Sheet, since 2026-12-08).
+- **Shelves and dock places** (`UI/SharedWindow.lua`: stays on screen, stays shut after a close on leaving, with the round button (`foldedWindows`, never rename) and the swap gem; nothing places the one window while it is dragged): floating pieces with no saved spot start on `SharedWindow.ShelfPlace`, and the craft pane and mail list become the one window's Crafting and Mail tabs. See "Shelves, dock places and the All Addons page" in Docs/claude-notes.md.
 
 ## Standing rules (short form; full wording in Docs/claude-notes.md, "Standing rules in full")
 
@@ -62,7 +62,7 @@ They are the same in every addon's notes; keep them the same.
 - **Writing for players.** Every word a player reads is plain, warm and
   human, at a sixth grade level: short sentences, everyday words, what the
   player sees or does. No hype, no filler, no em-dashes, no questions to
-  the reader. deDE changes with the English, in "du". `About.NOTE` is the
+  the reader. All six languages change together, deDE in "du". `About.NOTE` is the
   owner's own wording.
   A hover says only what the player needs: no second sentence that
   restates the first or says why (the owner, 2026-12-03).
@@ -232,6 +232,23 @@ These hold for every job in every addon, so a brief need not repeat them
   Español, Русский and 简体中文.
 - **Big features start switched off.** Never change a player's settings,
   overwrite saved data, rename a saved variable or delete an item.
+- **Test once, then all once** (the owner, 2026-12-21): run the tests for
+  what you changed once, then the full suite once at the end. After a
+  failure, run only what failed until it is fixed. Check hard bugs and risky
+  changes as much as they need. The fresh review above stays.
+- **Do what was asked** (the owner, 2026-12-21). List other ideas at the end
+  instead of building them.
+- **Effort** (the owner, 2026-12-21, on trial): small fixes start at Medium;
+  go higher if that falls short. Visual work stays at High or better, and
+  all Blackthornes UI work, small fixes too, at Extra High.
+- **A marked-up screenshot** (the owner, 2026-12-21): whatever is not marked
+  stays as it was.
+- **Speed work** (the owner, 2026-12-21): measure first and fix the biggest
+  cause. Keep the change only if it is clearly faster and all tests pass.
+  Show the times before and after.
+- **The art review panel gets at most two rounds** (the owner, 2026-12-21,
+  on trial). If a design still does not pass, show the owner what is left
+  instead of running more rounds.
 - **Commit and push each step,** so a new session can pick up from the
   branch.
 
