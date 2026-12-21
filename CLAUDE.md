@@ -101,7 +101,8 @@ They are the same in every addon's notes; keep them the same.
   house frame names a window in plain gold words inside its top left
   corner, never on a pointed plate over the top edge.
 - **Check that it's clear to post.** Nothing is published or uploaded
-  without the owner's go-ahead. He tags releases himself.
+  without the owner's go-ahead. Merging a release PR tags and
+  uploads it, so it waits for his word.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
   from his machine (`tools/check_private_files.py` refuses them). Never ask
   him to paste a key. The repos are public, so anything committed is seen
