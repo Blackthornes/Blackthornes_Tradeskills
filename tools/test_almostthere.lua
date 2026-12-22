@@ -269,6 +269,33 @@ do
   Size(5) Type("pays") Size(10) Type("") Size(5)
   check("grown during a search and shrunk back, nothing scrolls", not made.list.canScroll, Rows(made))
 end
+do
+  -- A name on two lines makes the list scroll, and the bar under it takes a
+  -- row's height until fewer rows are shown. The list changes size each time,
+  -- while its rows are being drawn; it must come to rest.
+  made = Start(many)
+  local list, calls, drawing = made.list, 0, false
+  local set, sized = list.SetData, list._scripts.OnSizeChanged
+  list.IsDrawing = function() return drawing end
+  list._h = ROW * 6
+  list.SetData = function(self, rows)
+    calls = calls + 1
+    set(self, rows)
+    local scrolls = #rows >= 6
+    local height = ROW * (scrolls and 5 or 6)
+    if height ~= self._h and calls < 500 then
+      self._h = height
+      drawing = true
+      sized(self, 700, height)
+      drawing = false
+    end
+    self.canScroll = scrolls
+  end
+  sized(list, 700, ROW * 6)
+  made.game:Frames(60)
+  check("a list that changes size as it fills comes to rest", calls < 20, calls)
+  check("with the rows that fit", Rows(made) == "Pays A,#,Close 01,Close 02,Close 03", Rows(made))
+end
 made = Start({ { "Pays A", 7000 }, { "Far", 3000 } })
 check("nothing close: the list as before", Rows(made) == "Pays A", Rows(made))
 check("with its count", Shown(made, "1 craft") ~= nil)

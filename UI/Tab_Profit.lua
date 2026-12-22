@@ -3030,12 +3030,19 @@ local function HiddenByMinimums()
     })
 end
 
---- How many rows of the usual height the list holds.
+--- How many rows of the usual height the list holds, and its size in short.
 local function NearFit()
     local okHeight, height = pcall(widgets.list.GetHeight, widgets.list)
-    if not okHeight or type(height) ~= "number" then return 0 end
-    return math.floor((height + 0.5) / Widgets.RowHeight(ROW_HEIGHT))
+    local okWidth, width = pcall(widgets.list.GetWidth, widgets.list)
+    if not okHeight or type(height) ~= "number" then return 0, "" end
+    local rows = math.floor((height + 0.5) / Widgets.RowHeight(ROW_HEIGHT))
+    return rows, rows .. ":" .. tostring(okWidth and width)
 end
+
+-- The size the list was last filled for. Filling it can bring in the bar
+-- under it, which changes its size and back again; without this, each change
+-- would fill it once more without end.
+local filledFor, refillWaiting
 
 --- Put the crafts on the list and, in the room they leave, the ones that
 --- almost pay under their own heading: whole rows only, and none when the
@@ -3043,7 +3050,13 @@ end
 --- loss first.
 local function FillList(data, near)
     local list = widgets.list
-    local count = #near > 0 and math.min(NEAR_MOST, #near, NearFit() - #data - 1) or 0
+    local count = 0
+    filledFor = nil
+    if #near > 0 then
+        local fit
+        fit, filledFor = NearFit()
+        count = math.min(NEAR_MOST, #near, fit - #data - 1)
+    end
     local offset = list.offset
 
     while count > 0 do
@@ -3077,14 +3090,22 @@ local function UpdateCount()
 end
 
 --- The list changed size: more or fewer of the crafts that almost pay fit.
-local function RefillList()
+local RefillList
+function RefillList()
     local data, near = widgets.listed, state.near
     if not data or not near or #near == 0 then return end
     -- The game can say so while the rows are being drawn: after that, then.
     if widgets.list:IsDrawing() then
-        C_Timer.After(0, RefillList)
+        if refillWaiting then return end
+        refillWaiting = true
+        C_Timer.After(0, function()
+            refillWaiting = nil
+            RefillList()
+        end)
         return
     end
+    local _, size = NearFit()
+    if size == filledFor then return end
     FillList(data, near)
     local bare = #data == 0 and widgets.nearShown == 0
     if bare then widgets.emptyLabel:SetText(L["Nothing matches these filters."]) end
