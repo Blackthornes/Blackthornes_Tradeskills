@@ -229,4 +229,6 @@ UI\AuctionTracker.lua
 UI\SettingsOnePages.lua
 UI\Tab_Settings.lua
 
+Probe\LoadTestEnglish.lua [AllowLoadTextLocale enUS]
+Probe\LoadTestGerman.lua [AllowLoadTextLocale deDE]
 Probe\Probe.lua

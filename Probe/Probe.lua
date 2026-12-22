@@ -256,6 +256,24 @@ local function Line(label, value)
     ns.PrintRaw(("  |c%s%s|r %s"):format(ns.COLORS.muted, label, tostring(value)))
 end
 
+--- Did the game heed the language marks in the TOC? Two tiny files are marked,
+--- one for English and one for German (Probe/LoadTest*.lua).
+function Probe.LanguageMarks()
+    local loaded = ns.loadTest or {}
+    local ok, locale = pcall(GetLocale)
+    locale = ok and locale or "?"
+    local english, german = loaded.enUS == true, loaded.deDE == true
+    local words = ("English file %s, German file %s, game language %s"):format(
+        english and "loaded" or "left out", german and "loaded" or "left out", tostring(locale))
+    -- Another language leaves both out, as a game that can't read the marks does.
+    if locale ~= "enUS" and locale ~= "deDE" and not (english or german) then
+        return "|c" .. ns.COLORS.warn .. "can't tell in this language|r: " .. words
+    end
+    local works = (english or german)
+        and english == (locale == "enUS") and german == (locale == "deDE")
+    return (works and "|c" .. ns.COLORS.profit .. "WORK|r: " or "|c" .. ns.COLORS.loss .. "DO NOT WORK|r: ") .. words
+end
+
 function Probe:PrintReport()
     local report = self:BuildReport()
     local caps = ns.Compat:Get()
@@ -265,6 +283,9 @@ function Probe:PrintReport()
     Heading("Game")
     Line("version", ("%s (build %s, interface %s)"):format(
         tostring(report.client.version), tostring(report.client.build), tostring(report.client.interface)))
+
+    Heading("Files by language")
+    Line("marks in the file list", Probe.LanguageMarks())
 
     -- The Blizzard window style draws with the game's own art; this says
     -- which pieces the client has (UI/BlizzardLook.lua).
