@@ -23,6 +23,24 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.80.0
+
+- Trades count as sales: Items you sell to another player in the trade window count in Profit by method. The Sales tab has a new Trades page. Trades with an odd price wait there for you to pick Count as Sale or Leave Out. Count Fair Trades for Me starts on.
+- Take Materials: A button over the bank takes out what your queued crafts still need. With Blackthornes Butler on, its own bank button does this.
+- Almost There: When there is room, My Crafts also lists crafts that lose only a little. Pick one to see what its costliest material must cost for it to pay.
+- Speed: Tradeskills does less work at login. Each tab is built the first time you open it, and only your own language is loaded.
+- Prefer TSM Prices: It uses TSM's price once your own scan is an hour old.
+
+Fixes and changes:
+- Hover a row on the Profit tab to see how many each craft makes, when it makes more than one.
+- My Crafts opens on its top craft. A click on the name under Best Right Now picks that craft.
+- Chat says a transmute is ready once, not after every craft.
+- Sales and Profit by method count every sale to a vendor. An item you buy back comes off the count.
+- The Pay button for a Favor goal keeps its own item's price when you click another item at the auction house.
+- In the craft queue, the line under a name is grey, or gold when queued. It is no longer red.
+- The price's hover says 1.5 when a craft makes 1.5. It said 1.
+- In the glass look, notes that float at the top of the screen have a dark back.
+
 ## 1.79.11
 
 Fixes and changes:

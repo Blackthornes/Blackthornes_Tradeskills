@@ -5,14 +5,18 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.80.0", lines = {
+        "Trades count as sales: Items you sell to another player in the trade window count in Profit by method. The Sales tab has a new Trades page. Trades with an odd price wait there for you to pick Count as Sale or Leave Out. Count Fair Trades for Me starts on.",
+        "Take Materials: A button over the bank takes out what your queued crafts still need. With Blackthornes Butler on, its own bank button does this.",
+        "Almost There: When there is room, My Crafts also lists crafts that lose only a little. Pick one to see what its costliest material must cost for it to pay.",
+        "Speed: Tradeskills does less work at login. Each tab is built the first time you open it, and only your own language is loaded.",
+        "Prefer TSM Prices: It uses TSM's price once your own scan is an hour old.",
+    } },
     { version = "1.79.0", lines = {
         "Glass is the new default look: smoked glass with a thin gold rim. If you already had a look, a card asks once if you want to try it. You can switch any time with Window Style in Settings.",
         "In the glass look, money shows as coin pictures.",
     } },
     { version = "1.78.0", lines = {
         "On Profit's My Crafts, a bar under the list slides the columns sideways when they don't all fit. Shift and the mouse wheel move it too.",
-    } },
-    { version = "1.77.0", lines = {
-        "On the auction house drawer's Sell, Buy and Lists rows, click an item's icon to open its Price History.",
     } },
 }
