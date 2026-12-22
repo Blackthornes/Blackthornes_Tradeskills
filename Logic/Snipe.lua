@@ -1710,7 +1710,7 @@ function Snipe:ItemResults(itemKey)
         if ok and type(info) == "table" and info.auctionID and not info.containsOwnerItem then
             local buyout, qty = info.buyoutAmount, info.quantity or 1
             if type(buyout) == "number" and buyout > 0 and qty > 0 then
-                local each = buyout / qty
+                local each = buyout / qty -- bug-pattern-ok: buyout-over-count (UnitPriceFromStack below decides)
                 if Util.UnitPriceFromStack then
                     local okU, unit = pcall(Util.UnitPriceFromStack, pending.itemID, buyout, qty)
                     if okU and type(unit) == "number" and unit > 0 then each = unit end
