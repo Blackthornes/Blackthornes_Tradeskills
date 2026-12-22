@@ -263,6 +263,9 @@ prices[SWORD] = 6000
 GetUnitName = function() return "Maren Duskhollow" end
 Trade({ { BAG, 1 } }, 1500, nil, { name = "Maren" })
 check("the buyer's first and last name", Last().nm, "Maren Duskhollow")
+GetUnitName = function() return "Марен Закатная" end
+Trade({ { BAG, 1 } }, 1500, nil, { name = "Марен" })
+check("in any alphabet", Last().nm, "Марен Закатная")
 GetUnitName = nil
 
 -- The buyer handed over the linen first, thread was yours.
@@ -325,6 +328,21 @@ check("presses let go at the end still count", #List(), count + 1)
 count = #List()
 Trade({ { SWORD, 1 } }, 6000, nil, { reread = true })
 check("a last look at an empty window loses nothing", #List(), count + 1)
+
+-- Other gold that comes in between two presses is not the trade's.
+count = #List()
+who, whoGUID, mine, theirs, theirGold, myGold = "Maren Duskhollow", BUYER, { { SWORD, 1 } }, {}, 6000, 0
+Fire("TRADE_SHOW")
+Fire("TRADE_ACCEPT_UPDATE", 1, 0)
+purse = purse + 7000
+Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+Fire("UI_INFO_MESSAGE", 226, ERR_TRADE_COMPLETE)
+check("the trade waits for its own gold", #List(), count)
+purse = purse + 6000
+Fire("PLAYER_MONEY")
+check("and is kept when that comes", #List(), count + 1)
+Fire("TRADE_CLOSED")
+RunTimers()
 
 -- A side the client could not read is no place to keep a trade.
 local realmKey = ns.Config.GetRealmKey

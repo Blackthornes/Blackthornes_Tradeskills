@@ -452,7 +452,7 @@ local function BuyerName()
     for _, ask in ipairs({ { "UnitName", "NPC" }, { "GetUnitName", "NPC", true } }) do
         local name = Ask(ask[1], ask[2], ask[3])
         if type(name) == "string" and name ~= "" then
-            if name:find("%S %a") then return name end
+            if name:find("%S %S") then return name end
             first = first or name
         end
     end
@@ -481,7 +481,7 @@ function TradeSales:OnAccept(mine, theirs)
         -- Read again as the trade goes through, the window may be empty and
         -- the gold already in the purse. What it held before stands.
         if #now.items == 0 and #now.got == 0 and now.gold == 0 and now.paid == 0 then return end
-        now.money = math.min(now.money, held.money)
+        if held.gold > 0 and now.money - held.money == held.gold then now.money = held.money end
     end
     open.held = now
 end
