@@ -754,6 +754,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     record.ignoredLow = ignoredLow
     record.quantity = quantity
     record.seen = scannedAt
+    Prices:TouchWhenHourOld(scannedAt)
     record.scans = (record.scans or 0) + 1
     local counted = not partial and quantity or nil
     Prices.NoteDaily(record, scannedAt, counted)
@@ -1313,9 +1314,14 @@ end
 -- own also gives way to Auctionator's when Auctionator saw the item later.
 -- GetScanValue answers from the scans alone.
 -- "Prefer TSM Prices:" (`preferTsmPrices`, the owner 2026-11-12): TSM's
--- price takes over from your own scan whenever TSM has one, at any scan
--- age (the owner, 2026-12-04; it used to wait until the scan was an hour
--- old). The stale setting (staleAfterSeconds) plays no part.
+-- price takes over from your own scan once that is an hour old (the owner,
+-- 2026-12-22: a craft kept yesterday's costs from TSM minutes after a scan;
+-- from 2026-12-04 it had taken over at any scan age). Until then the switch
+-- changes nothing for that item. The stale setting (staleAfterSeconds)
+-- plays no part.
+
+-- How long your own scan of an item stands ahead of TSM's price.
+Prices.TSM_WAITS = 3600
 
 --- True when "Prefer TSM Prices:" is ticked and TSM Prices is on.
 function Prices:PrefersTSM()
@@ -1324,11 +1330,32 @@ function Prices:PrefersTSM()
     return config:Get("tsmPrices") ~= false
 end
 
+--- True while your own scan of an item is under an hour old and found it
+--- listed, so it stands ahead of TSM's price. A scan that found none has no
+--- price of its own to use. With `suffix`, that random suffix's own reading
+--- is the one asked about: another suffix's scan says nothing about it.
+function Prices:ScannedLately(itemID, suffix)
+    local record
+    if suffix and suffix ~= 0 then
+        record = self:GetSuffixEntry(itemID, suffix)
+    elseif itemID then
+        -- As GetScanValue reads it: a goblin house without the item uses
+        -- your side's record.
+        record = self:ReadRecord(itemID)
+    end
+    if type(record) ~= "table" or not (record.market or record.min) then return false end
+    -- 0 is a look that found none. A buy can clear min and rivalMin too
+    -- (NoteBought), and the scan still stands then.
+    if tonumber(record.quantity) == 0 then return false end
+    local seen = tonumber(record.seen)
+    return seen ~= nil and time() - seen < Prices.TSM_WAITS
+end
+
 --- TSM's price when "Prefer TSM Prices:" says to use it for this item:
---- ticked, whatever the age of your own scan. nil otherwise, or when TSM
---- has no price.
-function Prices:PreferredTSM(itemID, which)
-    if which == "rival" or not self:PrefersTSM() then return nil end
+--- ticked, and your own scan (of `suffix`, for a random suffix copy) an
+--- hour old or more. nil otherwise, or when TSM has no price.
+function Prices:PreferredTSM(itemID, which, suffix)
+    if which == "rival" or not self:PrefersTSM() or self:ScannedLately(itemID, suffix) then return nil end
     return AskOther(ns.TSMPrices, itemID, which)
 end
 
@@ -1337,10 +1364,62 @@ end
 --- old news too: Butler's answer leaves it out (a player's report,
 --- 2026-12-04: Butler still worked from a scan TSM had taken over from).
 --- Not counted as a price used.
-function Prices:GivesWayToTSM(itemID)
-    if not self:PrefersTSM() then return false end
+function Prices:GivesWayToTSM(itemID, suffix)
+    if not self:PrefersTSM() or self:ScannedLately(itemID, suffix) then return false end
     local tsm = ns.TSMPrices
     return (tsm and tsm.GetValue and tsm:GetValue(itemID, "market")) ~= nil
+end
+
+-- Readings are waited for in steps this long, so a run of searches counts
+-- one price change, not one each.
+Prices.HOUR_STEP = 300
+
+-- The steps with readings still under an hour old: hourSteps[step] = true.
+Prices.hourSteps = {}
+
+--- Count a price change when your own scans turn an hour old, so Butler and
+--- the lists ask again and get TSM's price. One timer at a time, for the
+--- oldest step waiting, only with "Prefer TSM Prices:" ticked.
+-- @param seen when an item was just read
+function Prices:TouchWhenHourOld(seen)
+    if not (C_Timer and C_Timer.After) or not self:PrefersTSM() then return end
+    if seen then self.hourSteps[math.ceil(seen / Prices.HOUR_STEP)] = true end
+    if self.hourTimer then return end
+
+    local first
+    for step in pairs(self.hourSteps) do
+        if not first or step < first then first = step end
+    end
+    if not first then return end
+
+    self.hourTimer = true
+    local left = first * Prices.HOUR_STEP + Prices.TSM_WAITS - time()
+    C_Timer.After(math.max(1, left + 1), function()
+        self.hourTimer = nil
+        local due = false
+        for step in pairs(self.hourSteps) do
+            if step * Prices.HOUR_STEP + Prices.TSM_WAITS <= time() then
+                self.hourSteps[step] = nil
+                due = true
+            end
+        end
+        if not self:PrefersTSM() then return end
+        if due then self:Touch() end
+        self:TouchWhenHourOld()
+    end)
+end
+
+--- The same for scans already on file: at login, and when the switch is
+--- ticked.
+function Prices:WaitForHours()
+    if not self:PrefersTSM() then return end
+    for _, record in pairs(self:GetTable()) do
+        local seen = type(record) == "table" and tonumber(record.seen)
+        if seen and time() - seen < Prices.TSM_WAITS then
+            self.hourSteps[math.ceil(seen / Prices.HOUR_STEP)] = true
+        end
+    end
+    self:TouchWhenHourOld()
 end
 
 --- Save "Prefer TSM Prices:" (Settings). Counted as a price change, so
@@ -1352,6 +1431,7 @@ function Prices:SetPrefersTSM(on)
     config:Set("preferTsmPrices", on and true or false)
     if ns.TSMPrices and ns.TSMPrices.Forget then ns.TSMPrices:Forget() end
     self:Touch()
+    self:WaitForHours()
 end
 
 --- Your other account's price for an item and when it saw it, when that
@@ -1377,7 +1457,7 @@ function Prices:GetValue(itemID, which)
     if which == "rival" then return scanned end
 
     -- With "Prefer TSM Prices:" ticked, TSM's price stands in for your
-    -- scan, ahead of the other account, guild and realm.
+    -- scan once that is an hour old, ahead of the other account, guild and realm.
     -- A price set by hand still applies below. No TSM price, the usual way.
     local preferred = self:PreferredTSM(itemID, which)
     if preferred then
@@ -1885,7 +1965,7 @@ function Prices:GetLinkValue(link, which)
         -- "Prefer TSM Prices:" takes over from this suffix's scan too (a
         -- player's report, 2026-12-05: a random green still showed the old
         -- scan with it on).
-        local own = self:PreferredTSM(itemID, which) or self:GetSuffixValue(itemID, suffix, which)
+        local own = self:PreferredTSM(itemID, which, suffix) or self:GetSuffixValue(itemID, suffix, which)
         if own then
             if mine and (mode == "use" or own < mine) then return mine, false end
             return own, true
@@ -1937,7 +2017,7 @@ function Prices:GetSuffixOwnValue(link, which)
     local suffix = itemID and Prices.SuffixOf(link) or nil
     if not suffix then return nil end
     local mine, mode, ownMine = self:GetMine(itemID, suffix)
-    local own = self:PreferredTSM(itemID, which) or self:GetSuffixValue(itemID, suffix, which)
+    local own = self:PreferredTSM(itemID, which, suffix) or self:GetSuffixValue(itemID, suffix, which)
     if own then
         if mine and (mode == "use" or own < mine) then return mine end
         return own
@@ -2885,6 +2965,7 @@ function Prices:OnEnable()
     self:Scrub()
     self:Prune()
     self:FlattenSoon()
+    self:WaitForHours()
     -- Last thing before the game writes the save: the short form.
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function()
         pcall(Prices.PackAll, Prices)
