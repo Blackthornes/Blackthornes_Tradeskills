@@ -412,6 +412,8 @@ function MethodProfit:NoteBuyback(list, whole)
 
     local visit = self.buybackSeen
     if not visit then
+        -- Away from the vendor, a list read late starts no visit.
+        if self.leftVendor then return end
         visit = { latest = list, bags = Bags(), gold = Gold(), goldIn = 0, goldOut = 0 }
         visit.before, visit.old = Tally(list)
         self.buybackSeen = visit
@@ -877,8 +879,12 @@ function MethodProfit:OnEnable()
             MethodProfit.buybackSeen = nil
         end
     end
-    ns.RegisterEvent(self, "MERCHANT_SHOW", EndVisit)
-    ns.RegisterEvent(self, "MERCHANT_CLOSED", function()
+    ns.RegisterEvent(self, "MERCHANT_SHOW", function()
+        MethodProfit.leftVendor = nil
+        EndVisit()
+    end)
+    local function Leave()
+        MethodProfit.leftVendor = true
         local visit = MethodProfit.buybackSeen
         if not visit then return end
         if not (C_Timer and C_Timer.After) then return EndVisit() end
@@ -886,6 +892,14 @@ function MethodProfit:OnEnable()
         C_Timer.After(MethodProfit.SETTLE, function()
             if MethodProfit.buybackSeen == visit then EndVisit() end
         end)
+    end
+    ns.RegisterEvent(self, "MERCHANT_CLOSED", Leave)
+    -- Forever can end a visit without MERCHANT_CLOSED. Left open, cloth
+    -- handed in for gold out in the world would read as a sale.
+    ns.RegisterEvent(self, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, _, kind)
+        local types = rawget(_G, "Enum") and rawget(Enum, "PlayerInteractionType")
+        local merchant = type(types) == "table" and rawget(types, "Merchant") or 5
+        if kind == merchant then Leave() end
     end)
     ns.RegisterEvent(self, "PLAYER_MONEY", function()
         MethodProfit:GoldMoved()

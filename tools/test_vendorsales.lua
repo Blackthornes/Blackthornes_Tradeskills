@@ -197,6 +197,21 @@ V.game.money = V.game.money - 5000
 V.game:Fire("PLAYER_MONEY") V.game:Frames(60)
 check("gold spent on repairs takes nothing off", V:Count(), before + 1)
 
+print("the vendor gone without MERCHANT_CLOSED")
+V = NewGame()
+V:Open()
+for _ = 1, 12 do V:Sell(BRACERS) end
+V.game:Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17) V.game:Frames(60)
+V:Sell(BRACERS)
+check("another window shutting ends nothing", V:Count(), 13)
+V.game:Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5) V.game:Frames(60)
+V:Bag(CLOTH, 10)
+V.game:Fire("BAG_UPDATE_DELAYED") V.game:Frames(60)
+V:Drop(CLOTH, 10)
+V.game.money = V.game.money + 50000
+V.game:Fire("BAG_UPDATE_DELAYED") V.game:Fire("PLAYER_MONEY") V.game:Frames(60)
+check("cloth handed in for gold afterwards is no sale", V:Count(), 13)
+
 print("a list that can't be read")
 V = NewGame()
 V:Open()

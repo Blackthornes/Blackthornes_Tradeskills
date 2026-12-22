@@ -3030,12 +3030,11 @@ local function HiddenByMinimums()
     })
 end
 
---- How many rows of the usual height the list holds, and its width.
+--- How many rows of the usual height the list holds.
 local function NearFit()
     local okHeight, height = pcall(widgets.list.GetHeight, widgets.list)
-    local okWidth, width = pcall(widgets.list.GetWidth, widgets.list)
-    if not okHeight or type(height) ~= "number" then return 0, 0 end
-    return math.floor((height + 0.5) / Widgets.RowHeight(ROW_HEIGHT)), okWidth and width or 0
+    if not okHeight or type(height) ~= "number" then return 0 end
+    return math.floor((height + 0.5) / Widgets.RowHeight(ROW_HEIGHT))
 end
 
 --- Put the crafts on the list and, in the room they leave, the ones that
@@ -3078,7 +3077,6 @@ local function UpdateCount()
 end
 
 --- The list changed size: more or fewer of the crafts that almost pay fit.
-local fitted
 local function RefillList()
     local data, near = widgets.listed, state.near
     if not data or not near or #near == 0 then return end
@@ -3087,10 +3085,6 @@ local function RefillList()
         C_Timer.After(0, RefillList)
         return
     end
-    local rows, width = NearFit()
-    local now = rows .. ":" .. width
-    if now == fitted then return end
-    fitted = now
     FillList(data, near)
     local bare = #data == 0 and widgets.nearShown == 0
     if bare then widgets.emptyLabel:SetText(L["Nothing matches these filters."]) end

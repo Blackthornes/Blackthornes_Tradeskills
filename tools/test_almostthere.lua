@@ -258,6 +258,17 @@ check("and the count is back", Shown(made, "1 craft") ~= nil)
 made.list._h = ROW * 6
 made.list._scripts.OnSizeChanged(made.list, 700, ROW * 6)
 check("taller again, they come back", Rows(made):find("#,Close 01,Close 02,Close 03,Close 04", 1, true) ~= nil, Rows(made))
+do
+  local function Size(rows)
+    made.list._h = ROW * rows
+    made.list._scripts.OnSizeChanged(made.list, 700, ROW * rows)
+  end
+  local function Type(words) made.type(words) made.game:Frames(60) end
+  Size(10) Type("pays") Size(5) Type("") Size(10)
+  check("shrunk during a search and grown back, they fill the room", select(2, Rows(made):gsub("Close", "")) == 8, Rows(made))
+  Size(5) Type("pays") Size(10) Type("") Size(5)
+  check("grown during a search and shrunk back, nothing scrolls", not made.list.canScroll, Rows(made))
+end
 made = Start({ { "Pays A", 7000 }, { "Far", 3000 } })
 check("nothing close: the list as before", Rows(made) == "Pays A", Rows(made))
 check("with its count", Shown(made, "1 craft") ~= nil)
