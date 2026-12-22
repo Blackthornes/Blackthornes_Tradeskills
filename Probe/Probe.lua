@@ -265,6 +265,10 @@ function Probe.LanguageMarks()
     local english, german = loaded.enUS == true, loaded.deDE == true
     local words = ("English file %s, German file %s, game language %s"):format(
         english and "loaded" or "left out", german and "loaded" or "left out", tostring(locale))
+    -- Another language leaves both out, as a game that can't read the marks does.
+    if locale ~= "enUS" and locale ~= "deDE" and not (english or german) then
+        return "|c" .. ns.COLORS.warn .. "can't tell in this language|r: " .. words
+    end
     local works = (english or german)
         and english == (locale == "enUS") and german == (locale == "deDE")
     return (works and "|c" .. ns.COLORS.profit .. "WORK|r: " or "|c" .. ns.COLORS.loss .. "DO NOT WORK|r: ") .. words

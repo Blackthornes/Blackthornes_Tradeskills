@@ -29,6 +29,8 @@ check("only the German file, German game: they work", Works(Say({ DE }, "deDE"))
 check("both files: they do not", not Works(Say({ EN, DE }, "enUS")))
 check("neither file: they do not", not Works(Say({}, "enUS")))
 check("only the German file in an English game: they do not", not Works(Say({ DE }, "enUS")))
+check("neither file in a French game: can't tell", Say({}, "frFR"):find("can't tell", 1, true))
+check("both files in a French game: they do not", Say({ EN, DE }, "frFR"):find("DO NOT WORK", 1, true))
 
 local toc = assert(io.open(lfs_cwd .. "/Blackthornes_TS.toc")):read("*a")
 check("the TOC marks each file for its language",
