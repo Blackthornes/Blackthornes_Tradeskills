@@ -12,6 +12,9 @@
 --   3. On, the daily price list's week average comes first.
 --   4. On, with no average known, today's price stands.
 --   5. The sale the Sell tab would make (no method) never changes.
+--   6. A cheapest listing under the average is the sale counted, with this
+--      switch or List At: Average Price (a player's report, 2026-12-22: a
+--      bar listed at 7s 94c counted at 48s 05c). What gets listed stays.
 
 local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item" }
 local saved = {}
@@ -139,6 +142,48 @@ Prices.AddReading(record, NOW - DAY, 700, 5)
 a = Profit:Analyse(RECIPE, nil, "auction")
 check("today's price stands", a.unitRevenue, 7499)
 check("not as an average", a.priceAverage, nil)
+
+print("")
+print("a cheapest listing far under the average")
+ns.DailyPrices = nil
+-- Usually 48s 05c, and now there are plenty at 7s 94c.
+priceTable[OIL] = nil
+Prices:Record(OIL, 794, 794, 50, NOW, 794, nil)
+record = priceTable[OIL]
+record.market = 4805
+record.history = {}
+for days = 1, 4 do Prices.AddReading(record, NOW - days * DAY, 4805, 5) end
+a = Profit:Analyse(RECIPE, nil, "best")
+check("Profit at Average Price: the cheapest listing is counted", a.unitRevenue, 793)
+check("not as an average", a.priceAverage, nil)
+settings.profitAverage, settings.listAt = false, "average"
+a = Profit:Analyse(RECIPE, nil, "best")
+check("List At: Average Price: the cheapest listing is counted", a.unitRevenue, 794)
+check("profit follows it", math.floor(a.profit + 0.5), math.floor(794 * 0.95 - 70 + 0.5))
+check("the pane is told it is not the listing price", a.countsCheapest, true)
+check("the Queue and the craft pane count the same (Profit: AH)",
+    Profit:AnalyseCounted(RECIPE, nil, nil).unitRevenue, 794)
+check("/bts why has the price it lists at", a.listsAt, 4805)
+check("it still lists at the average", Profit:Analyse(RECIPE).unitRevenue, 4805)
+settings.profitAverage = true
+check("both on, the same", Profit:Analyse(RECIPE, nil, "best").unitRevenue, 794)
+settings.listAt = nil
+local overcut = Profit.Overcut
+Profit.Overcut = function() return 1500, "why" end
+a = Profit:Analyse(RECIPE, nil, "best")
+check("overcutting: the cheapest listing is counted", a.unitRevenue, 794)
+check("and the pane is told it lists higher", a.countsCheapest and a.listsAt, 1500)
+Profit.Overcut = overcut
+settings.listAt = "average"
+-- The average is the lower one: it is still what counts.
+priceTable[OIL] = nil
+Prices:Record(OIL, 7500, 7500, 1, NOW, 7500, nil)
+priceTable[OIL].market = 700
+priceTable[OIL].history = {}
+for days = 1, 4 do Prices.AddReading(priceTable[OIL], NOW - days * DAY, 700, 5) end
+a = Profit:Analyse(RECIPE, nil, "best")
+check("a lower average still counts", a.unitRevenue, 700)
+settings.profitAverage, settings.listAt = false, nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
