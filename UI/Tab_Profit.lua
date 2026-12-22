@@ -3044,8 +3044,7 @@ end
 --- loss first.
 local function FillList(data, near)
     local list = widgets.list
-    local fit = NearFit()
-    local count = math.min(NEAR_MOST, #near, fit - #data - 1)
+    local count = #near > 0 and math.min(NEAR_MOST, #near, NearFit() - #data - 1) or 0
     local offset = list.offset
 
     while count > 0 do
@@ -3093,7 +3092,9 @@ local function RefillList()
     if now == fitted then return end
     fitted = now
     FillList(data, near)
-    widgets.emptyLabel:SetShown(#data == 0 and widgets.nearShown == 0)
+    local bare = #data == 0 and widgets.nearShown == 0
+    if bare then widgets.emptyLabel:SetText(L["Nothing matches these filters."]) end
+    widgets.emptyLabel:SetShown(bare)
     UpdateCount()
 end
 
@@ -3133,9 +3134,8 @@ function Draw(data)
 
     -- Opened for the first time, the tab shows its top craft. Once only: from
     -- then on the pick is the player's (2026-12-22).
-    if not state.picked and not state.selected and data[1] then
-        state.selected, state.picked = data[1], true
-    end
+    local firstPick = not state.picked and not state.selected and data[1] or nil
+    if firstPick then state.selected, state.picked = firstPick, true end
 
     -- With nothing on the list, minimums that hide crafts that do pay are
     -- what the player needs to hear of, not crafts that lose gold.
@@ -3201,7 +3201,8 @@ function Draw(data)
     if state.selected then
         -- Written back, so Max reads what can be made now and not what could
         -- be made when the row was clicked.
-        local fresh = ns.Profit:Analyse(state.selected.recipeID, nil, Method())
+        -- The first pick was worked out with the list just now.
+        local fresh = firstPick or ns.Profit:Analyse(state.selected.recipeID, nil, Method())
         if fresh then state.selected = fresh end
         UpdateDetail(fresh)
     else
