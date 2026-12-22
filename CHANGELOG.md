@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.81.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Keep on This Character:** What the character has in the bank counts toward the number, so fewer copies stay in your bags. The Sell list follows this too. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.
+
 ## 1.80.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
