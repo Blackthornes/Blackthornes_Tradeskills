@@ -66,8 +66,13 @@ local function Label()
     })
 end
 
+local frames = {}
 CreateFrame = function()
-    return Stub({ CreateTexture = function() return Stub() end })
+    local frame = Stub({ CreateTexture = function() return Stub() end })
+    frame.scripts = {}
+    frame.SetScript = function(self, event, fn) self.scripts[event] = fn end
+    frames[#frames + 1] = frame
+    return frame
 end
 C_Timer = { After = function() end, NewTicker = function() return Stub() end }
 
@@ -97,7 +102,7 @@ ns.Theme = {
 
 -- The tab's only way to change view is its page strip's callback, so the
 -- stub keeps hold of it.
-local selectView, selectPeriod, viewTabs, periodTabs, whoTabs
+local selectView, selectPeriod, viewTabs, periodTabs, whoTabs, tradeSwitch
 
 ns.Widgets = {
     CreateSearchBox = function() return Stub() end,
@@ -118,7 +123,19 @@ ns.Widgets = {
     end,
     CreateCheckbox = function() return Stub() end,
     CreateNumberBox = function() return Stub() end,
-    CreateButton = function() return Stub() end,
+    CreateButton = function(_, text, onClick)
+        local button = Label()
+        button.text, button.Click = text, onClick
+        button.HookScript = function() end
+        return button
+    end,
+    CreateSwitch = function(_, _, onClick)
+        local switch = Label()
+        switch.Click = onClick
+        switch.SetChecked = function(self, on) self.checked = on end
+        tradeSwitch = switch
+        return switch
+    end,
 }
 
 --------------------------------------------------------------------------------
@@ -379,7 +396,7 @@ tab.refresh()  -- still in the Recent view: sales only
 check("the event list shows only what sold", #listData, 3)
 
 assert(selectView, "Tab_Sales did not hand over its view pages' callback")
-check("the views are pages", #viewTabs, 8)
+check("the views are pages", #viewTabs, 9)
 check("the periods are pages", #periodTabs, 8)
 check("with Pick dates last", periodTabs[8].key, "pick")
 check("whose gold: this character or all", whoTabs and #whoTabs, 2)
@@ -813,6 +830,122 @@ clickRow(listData[2])
 ns.Auctions = nil
 ns.MethodProfit = nil
 selectView("sales")
+
+print("")
+print("The Trades page: trades with other players (a player asked, 2026-12-21)")
+do
+    ns.NewModule = function(name) local m = {} ns[name] = m return m end
+    assert(loadfile(lfs_cwd .. "/Logic/TradeSales.lua"))("Blackthornes_TS", ns)
+    saved.salesMethodsFolded, saved.countFairTrades = "", true
+    local seen = {}
+    ns.MethodProfit = {
+        METHODS = { { key = "crafted", text = "Crafted" } },
+        Range = function(period) seen.period = period return 0, NOW * 2 end,
+        Summary = function() return { methods = { crafted = crafted },
+            total = { n = 2, income = 500, cost = 100, unknown = 0, profit = 400, tradedIn = seen.tradedIn or 300 } } end,
+    }
+    local function Trade(age, id, why, mark)
+        return { t = NOW - age, w = "Bob-Realm", nm = "Ann Ash", g = id * 100, why = why, s = mark,
+            items = { { id = id, n = 1, c = 50, k = "made", v = 90 } } }
+    end
+    local one, two, three = Trade(10, 301, "cost"), Trade(20, 302, "less"), Trade(30, 303, "more")
+    local fair, out = Trade(40, 304, nil, "counted"), Trade(50, 305, "more", "out")
+    ns.db.tradeSales = { Realm = { list = { out, fair, three, two, one } } }
+
+    selectView("trades")
+    check("three headings and five trades", #listData, 8)
+    check("the waiting ones first", listData[1].text, "Not Marked Yet")
+    check("newest first", listData[2].trade, one)
+    check("then the counted", listData[5].text, "Counted")
+    check("with what they brought in", listData[5].sum, 30400)
+    check("then the ones left out", listData[7].text, "Left Out")
+    check("the switch shows it is on", tradeSwitch.checked, true)
+
+    local row = Row(listData[2])
+    contains("a waiting trade says why, by name", row.detail.text, "Ann Ash paid less than it cost to make")
+    check("the picked one offers both buttons", row.tradeSale.shown and row.tradeOut.shown, true)
+    local other = Row(listData[3])
+    check("another shows none until the mouse is on it", other.tradeSale.shown or other.tradeOut.shown, false)
+    other.TradeLit(true)
+    check("and both when it is", other.tradeSale.shown and other.tradeOut.shown, true)
+    local counted = Row(listData[6])
+    counted.TradeLit(true)
+    check("a counted trade can be left out", counted.tradeOut.shown and not counted.tradeSale.shown, true)
+    check("and names the buyer", counted.detail.text, "Ann Ash")
+    local left = Row(listData[8])
+    left.TradeLit(true)
+    check("one left out can be counted", left.tradeSale.shown and not left.tradeOut.shown, true)
+
+    -- Marking one goes on to the next that waits.
+    row.tradeSale.Click()
+    tab.refresh()
+    check("counted by the button", one.s, "counted")
+    check("two still wait", ns.TradeSales:Waiting(), 2)
+    local nextRow = Row(listData[2])
+    check("the next one is picked, with its buttons", nextRow.trade == two and nextRow.tradeSale.shown, true)
+    nextRow.tradeOut.Click()
+    tab.refresh()
+    check("left out by the button", two.s, "out")
+    check("and the last one waiting is picked", Row(listData[2]).tradeSale.shown, true)
+
+    clickRow(listData[1])
+    check("a heading folds", listData[2].trade, nil)
+    contains("and is kept folded", saved.salesMethodsFolded, "trades:waiting")
+    clickRow(listData[1])
+
+    tradeSwitch.Click(false)
+    check("the switch turns the counting off", saved.countFairTrades, false)
+    check("and changes no trade already counted", fair.s, "counted")
+    tradeSwitch.Click(true)
+
+    -- A row that showed a trade goes back to what every other page draws.
+    updateRow(row, { kind = "sold", t = NOW, itemID = 2589, net = 3400, gross = 4000, cut = 600, deposit = 0 })
+    check("a sale on that row has no trade", rawget(row, "trade"), nil)
+    check("and no trade buttons", row.tradeSale.shown or row.tradeOut.shown, false)
+
+    -- Profit by Method names what waits, and a click opens it on All.
+    selectView("methods")
+    local waits = LabelStartingWith("Trades not marked yet")
+    check("Profit by Method names the trades that wait", waits ~= nil, true)
+    local brought, clicked
+    for _, label in ipairs(labels) do
+        if tostring(label.text):find("From trades", 1, true) then brought = true end
+    end
+    check("and what trades brought in", brought, true)
+    -- One line fewer, so the one clicked is one a trade fills too.
+    seen.tradedIn = 0
+    tab.refresh()
+    for _, frame in ipairs(frames) do
+        if rawget(frame, "click") then
+            clicked = frame
+            frame.scripts.OnEnter(frame)
+            check("its words turn gold under the mouse", frame.label.color[1], "accent")
+            frame.scripts.OnMouseUp(frame)
+            -- A stub answers a field it lacks with a function; a frame says nil.
+            if rawget(frame, "click") == nil then frame.click = false end
+            frame.scripts.OnLeave(frame)
+            break
+        end
+    end
+    check("a click opens the Trades page", listData[1] and listData[1].text, "Not Marked Yet")
+    check("on every trade there is", seen.period, "all")
+    check("and the line it used is not left gold", clicked.label.color[1] ~= "accent", true)
+
+    -- A name the client has yet to send draws the page again when it comes,
+    -- for a second item too.
+    ns.TradeSales:List()[2].items[2] = { id = 777, n = 1 }
+    local colors, queued, wasAfter = ns.Util.GetItemQualityColor, 0, C_Timer.After
+    ns.Util.GetItemQualityColor = function(id) if id ~= 777 then return 1, 1, 1 end end
+    C_Timer.After = function() queued = queued + 1 end
+    clickRow(listData[2])
+    tab.refresh()
+    for _, data in ipairs(listData) do if data.trade == fair then clickRow(data) end end
+    registeredEvents.GET_ITEM_INFO_RECEIVED()
+    check("a name still to come draws the page again", queued, 1)
+    ns.Util.GetItemQualityColor, C_Timer.After = colors, wasAfter
+    ns.MethodProfit, ns.TradeSales, ns.db.tradeSales = nil, nil, nil
+    selectView("sales")
+end
 
 print("")
 print(string.format("%d passed, %d failed", passed, failed))

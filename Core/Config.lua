@@ -285,6 +285,9 @@ local DEFAULTS = {
         -- (a player asked, the owner said yes from a mockup, 2026-10-22).
         -- Never rename it.
         salesMethodsFolded = "",
+        -- Sales, Trades: a fair trade with another player counts as a sale by
+        -- itself (Logic/TradeSales.lua). On unless switched off. Never rename it.
+        countFairTrades = true,
 
         -- Deals, Craftsman's Writs: the reputation goal the panel works
         -- towards (UI/DealsWrits.lua).

@@ -1849,7 +1849,7 @@ L["Mailbox Visit"] = "Visite au courrier"
 L["See Report"] = "Voir le rapport"
 L["Leave Out of Report"] = "Ne plus compter"
 L["Count It Again"] = "Compter à nouveau"
-L["Left Out"] = "Non comptée"
+L["Left Out"] = "Hors total"
 L["%d left out"] = "%d non comptée(s)"
 L["Right-click to leave it out of your totals."] = "Clic droit pour ne plus la compter dans tes totaux."
 L["This visit is left out of your totals."] = "Cette visite n'est pas comptée dans tes totaux."
@@ -2142,7 +2142,6 @@ L["    |c%sand %d more|r"] = "    |c%set %d de plus|r"
 
 -- Logic/MethodProfit.lua
 L["Crafted"] = "Fabriqué"
-L["sold at auction, made by you"] = "vendu aux enchères, fabriqué par toi"
 L["Flipped"] = "Revendu"
 L["bought at auction, sold again"] = "acheté aux enchères, revendu"
 L["Vendored"] = "Au marchand"
@@ -2243,7 +2242,7 @@ L["Puts the materials to reach yellow on your list to buy"] = "Met sur ta liste 
 L["How to Get It"] = "Comment l'obtenir"
 L["To Make One"] = "Pour en faire un"
 L["Taught by"] = "Enseignée par"
-L["Sold by"] = "Vendue par"
+L["Sold by"] = "Vendeur"
 L["Where"] = "Où"
 L["Needs"] = "Demande"
 L["At %d"] = "À %d"
@@ -3004,7 +3003,6 @@ L["Shows when a craft is an upgrade for one of your other characters."] = "Montr
 
 -- Profit by method
 L["Farmed"] = "Farmé"
-L["sold at auction, looted or gathered by you"] = "vendu à l'hôtel des ventes, ramassé ou récolté par toi"
 L["A vendor pays more for everything here (%d item).\n\nSell it at a vendor."] = "Un marchand paie plus pour tout ce qui est ici (%d objet).\n\nVends-le à un marchand."
 L["A vendor pays more for everything here (%d items).\n\nSell them at a vendor."] = "Un marchand paie plus pour tout ce qui est ici (%d objets).\n\nVends-les à un marchand."
 
@@ -4595,6 +4593,27 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "environ 1 minute"
 L["about %d minutes"] = "environ %d minutes"
+
+-- Trades with other players counted as sales (2026-12-21)
+L["made by you"] = "fabriqué par toi"
+L["looted or gathered"] = "ramassé ou récolté"
+L["Not Marked Yet"] = "Pas encore marqués"
+L["Counted"] = "Comptés"
+L["Count as Sale"] = "Compter comme vente"
+L["Leave Out"] = "Ne pas compter"
+L["Count Fair Trades for Me:"] = "Compter les échanges équitables pour moi :"
+L["Paid"] = "Payé"
+L["Auction price"] = "Prix aux enchères"
+L["No trades in this time."] = "Aucun échange sur cette période."
+L["%s also gave you an item"] = "%s t'a aussi donné un objet"
+L["No price known for this item"] = "Aucun prix connu pour cet objet"
+L["%s paid far more than it sells for"] = "%s a payé bien plus que son prix de vente"
+L["%s paid less than it cost to make"] = "%s a payé moins que le coût de fabrication"
+L["%s paid far less than it sells for"] = "%s a payé bien moins que son prix de vente"
+L["From trades"] = "Par échange"
+L["Trades not marked yet"] = "Échanges pas encore marqués"
+L["%d sold, %d of them in trade"] = "%d vendus, dont %d par échange"
+L["%d sold in trade"] = "%d vendus par échange"
 
 -- Crafts that almost pay on the Profit tab (2026-12-22)
 L["Almost There"] = "Presque rentable"

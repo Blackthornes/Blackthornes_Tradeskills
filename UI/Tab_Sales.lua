@@ -48,13 +48,15 @@ local VIEWS = {
     { text = L["Still listed"],   value = "listed" },
     { text = L["By item"],        value = "item" },
     { text = L["Bought"],         value = "bought" },
+    { text = L["Trades"],         value = "trades" },
     { text = L["Profit by method"], value = "methods" },
     { text = L["Mailbox visits"], value = "visits" },
     { text = L["Gold in and out"], value = "gold" },
 }
 
 local state = { view = "sales", search = "", selected = nil, period = "week", who = "all",
-    salesPeriod = "all", methodsWho = "all", boughtPeriod = "month" }
+    salesPeriod = "all", methodsWho = "all", boughtPeriod = "month",
+    tradesPeriod = "week" }
 
 -- By item's columns, right to left (a player asked for a running count of
 -- how many of each item sold; the owner said build it from a mockup,
@@ -92,6 +94,7 @@ end
 
 local function CurrentPeriod()
     if state.view == "bought" then return state.boughtPeriod or "month" end
+    if state.view == "trades" then return state.tradesPeriod or "week" end
     if SalesView() then return state.salesPeriod or "all" end
     return state.period
 end
@@ -228,6 +231,8 @@ local function CreateRow(row)
     row.when:SetPoint("TOPRIGHT", -12, -19)
     row.when:SetWidth(115)
     row.indent = 0
+    row.tradeMode = false
+
 
     -- By item's columns, shown only on its rows.
     row.cells = {}
@@ -648,12 +653,207 @@ local function OpenVisitMenu(data)
     }, { title = L["Mailbox Visit"] })
 end
 
+--------------------------------------------------------------------------------
+-- Trades with other players (Logic/TradeSales.lua)
+--------------------------------------------------------------------------------
+
+local Refresh
+
+-- A trade row's right side: the gold and the time, then the buttons.
+local TRADE_RIGHT = 128
+
+--- Open or shut before a heading: our own mark (HouseKit.FoldMark), or the
+--- game's buttons on a client that lacks it.
+local function ShowFold(fold, folded)
+    fold:Show()
+    if rawget(fold, "SetFolded") then
+        fold:SetFolded(folded)
+    else
+        pcall(fold.SetTexture, fold, folded
+            and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
+    end
+end
+
+--- A trade's item by name. One the client has no name for yet draws the
+--- page again when it arrives.
+local function TradeItemLabel(item)
+    if item.id and not Util.GetItemQualityColor(item.id) then awaitingItemData = true end
+    return ItemLabel(item.id, item.nm)
+end
+
+--- "Healing Potion (5)", in the item's own colour.
+local function CountedLabel(item)
+    local label = TradeItemLabel(item)
+    if (tonumber(item.n) or 1) > 1 then label = ("%s (%d)"):format(label, item.n) end
+    return label
+end
+
+--- Mark a trade. One that waited hands over to the next one waiting.
+local function MarkTrade(entry, mark)
+    if entry.s == nil then
+        local groups = state.trades
+        local waiting = groups and groups.waiting or {}
+        for index, other in ipairs(waiting) do
+            if other == entry then
+                state.trade = waiting[index + 1] or waiting[index - 1] or entry
+                break
+            end
+        end
+    else
+        state.trade = entry
+    end
+    ns.TradeSales:Mark(entry, mark)
+end
+
+--- The two buttons at a trade's right, made on the first trade a row shows.
+local function TradeButtons(row)
+    if rawget(row, "tradeSale") then return end
+    local function Button(text, mark)
+        local button = Widgets.CreateButton(row, text, function()
+            if row.trade then MarkTrade(row.trade, mark) end
+        end, { height = 22 })
+        local width = Theme.MeasureNow and Theme.MeasureNow("small", text) or 60
+        button:SetWidth(math.ceil(width) + 24)
+        button.wide = math.ceil(width) + 24
+        button:Hide()
+        if button.HookScript then
+            button:HookScript("OnLeave", function() if row.TradeLit then row.TradeLit() end end)
+        end
+        return button
+    end
+    row.tradeSale = Button(L["Count as Sale"], "counted")
+    row.tradeOut = Button(L["Leave Out"], "out")
+
+    --- The picked trade shows its buttons, and so does the one under the mouse.
+    row.TradeLit = function(over)
+        local entry = row.trade
+        if over == nil and row.IsMouseOver then over = row:IsMouseOver() and true or false end
+        local lit = entry and (over or entry == state.trade) or false
+        row.tradeSale:SetShown(lit and entry.s ~= "counted")
+        row.tradeOut:SetShown(lit and entry.s ~= "out")
+    end
+end
+
+--- Lay a row out for a trade, or put it back.
+local function SetTradeMode(row, on)
+    if not on then
+        row.trade = nil
+        if not row.tradeMode then return end
+        row.tradeMode = false
+        row.tradeSale:Hide()
+        row.tradeOut:Hide()
+        if ns.ItemLook and ns.ItemLook.SetCount then ns.ItemLook.SetCount(row.icon, nil) end
+        if Theme.SetRowName then Theme.SetRowName(row.name, "", "normal") end
+        row.detail:SetWordWrap(false)
+        row.detail:SetHeight(0)
+        row.amount:ClearAllPoints()
+        row.amount:SetPoint("TOPRIGHT", -12, -4)
+        -- Both lines go back where every other row has them.
+        row.indent, row.columnMode = nil, nil
+        return
+    end
+    row.tradeMode = true
+end
+
+--- A heading over a group of trades: Not Marked Yet, Counted, Left Out.
+local function UpdateTradeHead(row, data)
+    TradeButtons(row)
+    SetTradeMode(row, true)
+    row.trade = nil
+    row.TradeLit(false)
+    Theme.SetItemIcon(row.icon, nil)
+    if ns.ItemLook and ns.ItemLook.SetCount then ns.ItemLook.SetCount(row.icon, nil) end
+    ShowFold(row.fold, data.folded)
+
+    row.name:ClearAllPoints()
+    row.name:SetPoint("LEFT", 40, 0)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -130, 0)
+    if Theme.SetRowName then Theme.SetRowName(row.name, data.text, "normal") else row.name:SetText(data.text) end
+    row.name:SetTextColor(Theme.Unpack("accent"))
+
+    row.amount:ClearAllPoints()
+    row.amount:SetPoint("RIGHT", -12, 0)
+    row.amount:SetText(data.sum and Util.FormatMoney(data.sum) or "")
+    row.amount:SetTextColor(Theme.Unpack("text"))
+    row.detail:SetText("")
+    row.when:SetText("")
+end
+
+--- One trade: what was sold, who bought it or why it waits, and the gold.
+local function UpdateTradeRow(row, data)
+    local entry = data.trade
+    local first = entry.items[1] or {}
+    local out = entry.s == "out"
+    TradeButtons(row)
+    SetTradeMode(row, true)
+    row.trade = entry
+
+    Theme.SetItemIcon(row.icon, first.id)
+    if ns.ItemLook and ns.ItemLook.SetCount then ns.ItemLook.SetCount(row.icon, first.n) end
+
+    -- The buttons this trade offers sit beside the gold, and the words end
+    -- before them, shown or not, so nothing moves under the mouse.
+    local room = TRADE_RIGHT
+    row.tradeOut:ClearAllPoints()
+    row.tradeSale:ClearAllPoints()
+    if not out then
+        row.tradeOut:SetPoint("RIGHT", -room, 0)
+        room = room + row.tradeOut.wide + 6
+    end
+    if entry.s ~= "counted" then
+        row.tradeSale:SetPoint("RIGHT", -room, 0)
+        room = room + row.tradeSale.wide + 6
+    end
+    row.TradeLit()
+
+    local name = TradeItemLabel(first)
+    if #entry.items > 1 then name = name .. " " .. L.Format("and %d more", #entry.items - 1) end
+    if out and Util.Uncolored then name = Util.Uncolored(name) end
+    row.name:ClearAllPoints()
+    row.name:SetPoint("TOPLEFT", 40, -4)
+    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -room - 4, -4)
+    if Theme.SetRowName then Theme.SetRowName(row.name, name, "normal") else row.name:SetText(name) end
+    if out then row.name:SetTextColor(Theme.Unpack("muted")) else ApplyNameColor(row.name, first.id) end
+
+    -- The second line sits under the name, however many lines each takes, and
+    -- the row grows to hold both.
+    local nameHeight = rawget(row.name, "rowNeed")
+    local text = entry.s == nil and ns.TradeSales:ReasonText(entry) or entry.nm or ""
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", 40, nameHeight and -(4 + nameHeight) or -19)
+    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -room - 4, nameHeight and -(4 + nameHeight) or -19)
+    row.detail:SetWordWrap(true)
+    row.detail:SetHeight(0)
+    row.detail:SetText(text)
+    row.detail:SetTextColor(Theme.Unpack(out and "dim" or "muted"))
+    local ok, detailHeight = pcall(row.detail.GetStringHeight, row.detail)
+    detailHeight = ok and type(detailHeight) == "number" and detailHeight or 11
+    local need = (nameHeight or 15) + math.ceil(detailHeight) + 4
+    if need > ROW_HEIGHT - 4 then
+        row.name.rowNeed, row.name.rowNeedText = need, row.name:GetText()
+    end
+
+    row.amount:ClearAllPoints()
+    row.amount:SetPoint("TOPRIGHT", -12, -4)
+    row.amount:SetText(Util.FormatMoney(entry.g))
+    row.amount:SetTextColor(Theme.Unpack(out and "dim" or "text"))
+    row.when:SetText(Util.FormatAgeAgo(entry.t and (time() - entry.t)))
+    row.when:SetTextColor(Theme.Unpack("dim"))
+end
+
 --- What a group of sales made, for the line under a name.
 local function MethodDetail(group, unit)
     local parts = {}
     -- Listings that came back and never sold leave only their lost deposit.
     if group.n > 0 or (group.lost or 0) == 0 then
-        parts[#parts + 1] = L.Format(unit, group.n)
+        local traded = group.traded or 0
+        if traded > 0 and traded >= group.n then
+            parts[#parts + 1] = L.Format("%d sold in trade", group.n)
+        elseif traded > 0 then
+            parts[#parts + 1] = L.Format("%d sold, %d of them in trade", group.n, traded)
+        else
+            parts[#parts + 1] = L.Format(unit, group.n)
+        end
         parts[#parts + 1] = L.Format("in %s", Util.FormatMoney(group.income, { short = true, noColor = true }))
     end
     if group.cost > 0 then
@@ -705,18 +905,6 @@ local function ShowMethodAmount(row, group, uncounted)
     end
 end
 
---- Open or shut before a heading: our own mark (HouseKit.FoldMark), or the
---- game's buttons on a client that lacks it.
-local function ShowFold(fold, folded)
-    fold:Show()
-    if rawget(fold, "SetFolded") then
-        fold:SetFolded(folded)
-    else
-        pcall(fold.SetTexture, fold, folded
-            and [[Interface\Buttons\UI-PlusButton-Up]] or [[Interface\Buttons\UI-MinusButton-Up]])
-    end
-end
-
 --- A method's heading: its profit, and what it is made of.
 local function UpdateMethodRow(row, data)
     Theme.SetItemIcon(row.icon, nil)
@@ -729,7 +917,10 @@ local function UpdateMethodRow(row, data)
     row.detail:SetText(MethodDetail(data.group, METHOD_UNITS[data.method.key] or L["%d sold"]))
     row.detail:SetTextColor(Theme.Unpack("muted"))
 
-    row.when:SetText(data.method.hint)
+    -- "sold at auction, cost not known" is only true of auction sales; the
+    -- line under the name says the cost isn't known already.
+    local traded = data.method.key == "other" and (data.group.traded or 0) > 0
+    row.when:SetText(traded and "" or data.method.hint)
     row.when:SetTextColor(Theme.Unpack("dim"))
 end
 
@@ -775,6 +966,15 @@ local function UpdateMethodItemRow(row, data)
 end
 
 local function UpdateRow(row, data, index)
+    if data.tradeHead or data.trade then
+        row.fold:SetShown(data.tradeHead and true or false)
+        SetIndent(row, 0)
+        SetColumnMode(row, false)
+        if data.tradeHead then UpdateTradeHead(row, data) else UpdateTradeRow(row, data) end
+        return
+    end
+    SetTradeMode(row, false)
+
     row.fold:SetShown((data.methodRow or data.professionRow) and true or false)
     SetIndent(row, data.indent or 0)
     if data.haul or data.methodRow or data.professionRow or data.methodItem then SetColumnMode(row, false) end
@@ -819,7 +1019,7 @@ end
 -- Detail
 --------------------------------------------------------------------------------
 
-local LINE_COUNT = 13
+local LINE_COUNT = 20
 
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
@@ -862,6 +1062,20 @@ local function BuildDetail(parent)
         line.value:SetPoint("RIGHT", 0, 0)
         line.value:SetWidth(106)
 
+        -- A line that opens something turns gold under the mouse.
+        line:EnableMouse(false)
+        line:SetScript("OnEnter", function(self)
+            if not self.click then return end
+            self.label:SetTextColor(Theme.Unpack("accent"))
+            self.value:SetTextColor(Theme.Unpack("accent"))
+        end)
+        line:SetScript("OnLeave", function(self)
+            if not self.click then return end
+            self.label:SetTextColor(Theme.Unpack("muted"))
+            self.value:SetTextColor(Theme.Unpack(self.valueColor or "text"))
+        end)
+        line:SetScript("OnMouseUp", function(self) if self.click then self.click() end end)
+
         detail.lines[index] = line
         anchor = line
     end
@@ -879,11 +1093,32 @@ end
 --- Fill the panel's fixed set of lines, hiding the ones this subject does not
 --- need. Written as a list rather than as named fields so the two subjects --
 --- one item, or everything -- can each say what is worth saying about them.
+--- A line may carry `click` (run when it is clicked) and `fit` (a name: its
+--- words take the room they need, wrapping before anything is cut).
 local function SetLines(detail, lines)
     for index, line in ipairs(detail.lines) do
         local content = lines[index]
 
         if content then
+            line.click = content.click
+            line.valueColor = content[3] or "text"
+            line:EnableMouse(content.click and true or false)
+            if line.fitted or content.fit then
+                line.fitted = content.fit
+                local room = DETAIL_WIDTH - 24
+                local wide = 106
+                if content.fit and Theme.MeasureNow then
+                    wide = math.min(room, math.ceil(Theme.MeasureNow("small", content[2]) or 0) + 2)
+                end
+                line.value:SetWidth(wide)
+                line.label:SetPoint("RIGHT", -(wide > 2 and wide + 4 or 0), 0)
+                line:SetHeight(16)
+                if Theme.SetRowName then
+                    Theme.SetRowName(line.label, content[1], "small")
+                    line:SetHeight(math.max(16, (rawget(line.label, "rowNeed") or 0) + 4))
+                end
+            end
+            line.label:SetTextColor(Theme.Unpack(content.fit == "name" and "text" or "muted"))
             line.label:SetText(content[1])
             line.value:SetText(content[2])
             line.value:SetTextColor(Theme.Unpack(content[3] or "text"))
@@ -937,6 +1172,8 @@ end
 local function ShowStatsButton(detail, itemID)
     detail.statsItem = itemID
     detail.stats:SetShown(itemID ~= nil)
+    -- The Trades page colours the title by the item it shows.
+    detail.title:SetTextColor(Theme.Unpack("accent"))
     detail.title:ClearAllPoints()
     detail.title:SetPoint("TOPLEFT", 12, -12)
     if itemID then
@@ -1196,6 +1433,8 @@ local function ApplyLayout()
     local gold = state.view == "gold"
     local methods = state.view == "methods"
     local bought = state.view == "bought"
+    local trades = state.view == "trades"
+    if widgets.tradeSwitch then widgets.tradeSwitch:SetShown(trades) end
 
     -- The Bought view draws its own tiles and list over the whole width.
     if bought then
@@ -1222,14 +1461,14 @@ local function ApplyLayout()
     widgets.chart:SetShown(gold)
     widgets.legend:SetShown(gold)
     local sales = SalesView()
-    widgets.search:SetShown(not gold and not methods)
+    widgets.search:SetShown(not gold and not methods and not trades)
     widgets.search:ClearAllPoints()
     if sales then
         widgets.search:SetPoint("RIGHT", 0, 0)
     else
         widgets.search:SetPoint("LEFT", 0, 0)
     end
-    widgets.period:SetShown(gold or methods or sales)
+    widgets.period:SetShown(gold or methods or sales or trades)
     widgets.period:Select(CurrentPeriod())
     widgets.who:SetShown(gold)
     widgets.character:SetShown(methods)
@@ -1243,12 +1482,12 @@ local function ApplyLayout()
     widgets.list:SetPoint("TOPLEFT", byItem and widgets.headings or widgets.divider, "BOTTOMLEFT", 0, -4)
     widgets.list:SetPoint("BOTTOMRIGHT", widgets.container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 42)
 
-    local picking = (gold or methods or sales) and CurrentPeriod() == "pick"
+    local picking = (gold or methods or sales or trades) and CurrentPeriod() == "pick"
     widgets.fromDay:SetShown(picking)
     widgets.toLabel:SetShown(picking)
     widgets.toDay:SetShown(picking)
 
-    if gold or methods then
+    if gold or methods or trades then
         widgets.emptyLabel:Hide()
         widgets.carried:Hide()
     end
@@ -1387,12 +1626,24 @@ local function RefreshMethods()
     end
     lines[#lines + 1] = { L["Profit"], SignedMoney(total.profit), total.profit < 0 and "loss" or "profit" }
     lines[#lines + 1] = { L["Taken in"], Util.FormatMoney(total.income), "profit" }
+    if (total.tradedIn or 0) > 0 then
+        lines[#lines + 1] = { "    " .. L["From trades"], Util.FormatMoney(total.tradedIn), "muted" }
+    end
     lines[#lines + 1] = { L["Cost"], Util.FormatMoney(total.cost), total.cost > 0 and "loss" or "muted" }
     if (total.lost or 0) > 0 then
         lines[#lines + 1] = { L["Lost deposits"], Util.FormatMoney(total.lost), "loss" }
     end
     if (total.uncounted or 0) > 0 then
         lines[#lines + 1] = { L["Sold, no cost known"], Util.FormatMoney(total.uncounted), "muted" }
+    end
+
+    local waiting = ns.TradeSales and ns.TradeSales:Waiting() or 0
+    if waiting > 0 then
+        lines[#lines + 1] = { L["Trades not marked yet"], tostring(waiting), "text", click = function()
+            state.view, state.tradesPeriod, state.trade = "trades", "all", nil
+            if widgets.view then widgets.view:Select("trades") end
+            Refresh()
+        end }
     end
 
     ShowStatsButton(detail, nil)
@@ -1408,6 +1659,103 @@ local function RefreshMethods()
         SignedMoney(total.profit), Util.FormatMoney(total.income, { short = true }), PeriodText()))
 end
 
+-- The Trades page's groups, in order, and the key each folds under.
+local TRADE_GROUPS = {
+    { key = "waiting", text = L["Not Marked Yet"] },
+    { key = "counted", text = L["Counted"], sum = true },
+    { key = "out",     text = L["Left Out"] },
+}
+
+--- The picked trade in the detail pane.
+local function ShowTrade(entry)
+    local detail = widgets.detail
+    ShowStatsButton(detail, nil)
+    detail.note:SetText("")
+    if not entry then
+        detail.title:SetText(L["Trades"])
+        detail.subtitle:SetText(PeriodText())
+        SetLines(detail, {})
+        return
+    end
+
+    local items = entry.items
+    local lines = {}
+    local function Blank() if #lines > 0 then lines[#lines + 1] = { " ", "", fit = true } end end
+    if #items == 1 then
+        detail.title:SetText(CountedLabel(items[1]))
+        ApplyNameColor(detail.title, items[1].id)
+    else
+        detail.title:SetText(L.Format("%d items", #items))
+        local shares = ns.TradeSales:Shares(entry)
+        for index, item in ipairs(items) do
+            lines[#lines + 1] = { CountedLabel(item), Util.FormatMoney(shares[index]), fit = "name" }
+        end
+        Blank()
+    end
+    detail.subtitle:SetText(entry.nm or "")
+
+    local seller = Util.CharacterName(entry.w)
+    if seller ~= "" then lines[#lines + 1] = { L["Sold by"], seller, fit = true } end
+    lines[#lines + 1] = { L["Paid"], Util.FormatMoney(entry.g) }
+    local cost, value = ns.TradeSales:CostOf(entry), ns.TradeSales:ValueOf(entry)
+    if cost then
+        lines[#lines + 1] = { L["Cost"], Util.FormatMoney(cost) }
+        lines[#lines + 1] = { L["Profit"], SignedMoney(entry.g - cost), entry.g < cost and "loss" or "profit" }
+    end
+    if value then lines[#lines + 1] = { L["Auction price"], Util.FormatMoney(value) } end
+
+    if type(entry.got) == "table" and #entry.got > 0 then
+        Blank()
+        lines[#lines + 1] = { L.Format("%s also gave you an item", entry.nm or ""), "", fit = true }
+        for _, item in ipairs(entry.got) do
+            lines[#lines + 1] = { CountedLabel(item), "", fit = "name" }
+        end
+    end
+    SetLines(detail, lines)
+end
+
+local function RefreshTrades()
+    awaitingItemData = false
+    FillPickedDays()
+    if not ns.TradeSales then return end
+    if widgets.tradeSwitch then widgets.tradeSwitch:SetChecked(ns.TradeSales:CountsFair()) end
+
+    local from, to = ns.MethodProfit.Range(CurrentPeriod(), state.fromDay, state.toDay)
+    local groups = ns.TradeSales:Groups(from, to)
+    state.trades = groups
+
+    local data, folded = {}, FoldedMethods()
+    local first, found
+    for _, group in ipairs(TRADE_GROUPS) do
+        local entries = groups[group.key]
+        if #entries > 0 then
+            local foldKey = "trades:" .. group.key
+            local sum
+            if group.sum then
+                sum = 0
+                for _, entry in ipairs(entries) do sum = sum + (tonumber(entry.g) or 0) end
+            end
+            data[#data + 1] = { tradeHead = true, text = group.text, sum = sum, foldKey = foldKey,
+                folded = folded[foldKey] }
+            if not folded[foldKey] then
+                for _, entry in ipairs(entries) do
+                    data[#data + 1] = { trade = entry }
+                    first = first or entry
+                    if entry == state.trade then found = true end
+                end
+            end
+        end
+    end
+    -- The first trade is picked until the player picks another.
+    if not found then state.trade = first end
+
+    widgets.list:SetData(data)
+    widgets.emptyLabel:SetText(L["No trades in this time."])
+    widgets.emptyLabel:SetShown(#data == 0)
+    ShowTrade(state.trade)
+    widgets.summary:SetText("")
+end
+
 --- The most any shown item took in, for the rows' bars.
 local function TopTaken(items)
     local top = 0
@@ -1415,7 +1763,7 @@ local function TopTaken(items)
     return top
 end
 
-local function Refresh()
+function Refresh()
     if not widgets.list then return end
 
     ApplyLayout()
@@ -1426,6 +1774,11 @@ local function Refresh()
 
     if state.view == "methods" then
         RefreshMethods()
+        return
+    end
+
+    if state.view == "trades" then
+        RefreshTrades()
         return
     end
 
@@ -1730,6 +2083,8 @@ local function Build(container)
         -- changes what the gold and method views show.
         if state.view == "bought" then
             state.boughtPeriod = value
+        elseif state.view == "trades" then
+            state.tradesPeriod = value
         elseif SalesView() then
             state.salesPeriod = value
         else
@@ -1789,6 +2144,16 @@ local function Build(container)
     if character.HookScript then
         character:HookScript("OnEnter", CharacterTip)
         character:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    -- Trades: count the fair ones without asking.
+    if Widgets.CreateSwitch then
+        local tradeSwitch = Widgets.CreateSwitch(toolbar, L["Count Fair Trades for Me:"], function(on)
+            ns.TradeSales:SetCountsFair(on)
+        end, true)
+        tradeSwitch:SetPoint("RIGHT", 0, 0)
+        tradeSwitch:Hide()
+        widgets.tradeSwitch = tradeSwitch
     end
 
     local search = Widgets.CreateSearchBox(toolbar, L["Search sales"], function(text)
@@ -1872,7 +2237,13 @@ local function Build(container)
         createRow = CreateRow,
         updateRow = UpdateRow,
         onEnter = function(row, data)
-            if data.methodRow or data.professionRow then return end
+            if data.methodRow or data.professionRow or data.tradeHead then return end
+            if data.trade then
+                row.TradeLit(true)
+                local item = data.trade.items[1] or {}
+                Widgets.ShowItemOnly(row, item.id, item.nm)
+                return
+            end
             if data.haul then
                 GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
                 GameTooltip:SetText(L["Click to see this visit's report again"], 1, 1, 1)
@@ -1891,13 +2262,18 @@ local function Build(container)
             end
             Widgets.ShowItemOnly(row, data.itemID, data.name)
         end,
-        onLeave = function() GameTooltip:Hide() end,
+        onLeave = function(row)
+            GameTooltip:Hide()
+            if row and row.trade and row.TradeLit then row.TradeLit() end
+        end,
         -- Headings step left with the rows while the scrollbar shows.
         onScrollbarShown = function(shown)
             widgets.headings:SetPoint("TOPRIGHT", widgets.divider, "BOTTOMRIGHT", shown and -10 or 0, -6)
         end,
         -- The item the detail pane is showing is lit, as on every other tab.
         isSelected = function(data)
+            if data.tradeHead then return false end
+            if data.trade then return data.trade == state.trade end
             if data.haul or data.methodRow or data.professionRow or data.methodItem or not state.selected then return false end
             return SelectionKey(data) == state.selected
         end,
@@ -1911,8 +2287,13 @@ local function Build(container)
                 Refresh()
                 return
             end
-            if data.professionRow then
+            if data.professionRow or data.tradeHead then
                 ToggleMethod(data.foldKey)
+                Refresh()
+                return
+            end
+            if data.trade then
+                state.trade = data.trade
                 Refresh()
                 return
             end
@@ -2002,6 +2383,11 @@ end
 
 -- The mail report's "See all visits" button opens this view.
 ns.SalesTab = {
+    -- A trade was written down or marked (Logic/TradeSales.lua).
+    TradesChanged = function()
+        if not widgets.list or not widgets.list:IsVisible() then return end
+        if state.view == "trades" or state.view == "methods" then Refresh() end
+    end,
     ShowVisits = function()
         state.view = "visits"
         if widgets.view then widgets.view:Select("visits") end

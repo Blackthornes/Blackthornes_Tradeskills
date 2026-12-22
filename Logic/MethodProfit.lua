@@ -26,6 +26,9 @@
 -- with neither (loot) has no cost: it counts as all profit, and the figures
 -- say how many units that was.
 --
+-- Trades with other players that count as sales (Logic/TradeSales.lua) go
+-- under the same methods, with no auction cut and no deposit.
+--
 -- Nothing here is written into the ledger or rewrites an old record.
 
 local _, ns = ...
@@ -37,11 +40,11 @@ local Util = ns.Util
 
 --- In the order they are listed.
 MethodProfit.METHODS = {
-    { key = "crafted",      text = L["Crafted"],      hint = L["sold at auction, made by you"] },
+    { key = "crafted",      text = L["Crafted"],      hint = L["made by you"] },
     { key = "flipped",      text = L["Flipped"],      hint = L["bought at auction, sold again"] },
     { key = "vendored",     text = L["Vendored"],     hint = L["sold to a vendor"] },
     { key = "disenchanted", text = L["Disenchanted"], hint = L["broken down for materials"] },
-    { key = "farmed",       text = L["Farmed"],       hint = L["sold at auction, looted or gathered by you"] },
+    { key = "farmed",       text = L["Farmed"],       hint = L["looted or gathered"] },
     -- No cost known, so what it brought in can't be called profit: shown,
     -- but kept out of Profit, on a line of its own (the owner, 2026-11-10).
     { key = "other",        text = L["Other sales"],  hint = L["sold at auction, cost not known"],
@@ -446,6 +449,29 @@ function MethodProfit:GoldMoved()
     if step > 0 then visit.goldIn = visit.goldIn + step else visit.goldOut = visit.goldOut - step end
 end
 
+--- A trade with another player went through while a vendor's window was
+--- open. What it moved is taken out of the visit, or a full buyback list
+--- would read it as one more sale to the vendor.
+-- @param trade  { items, got, gold, paid } as Logic/TradeSales.lua read it
+function MethodProfit:LeaveOutTrade(trade)
+    local visit = self.buybackSeen
+    if not visit then return end
+    -- The gold was looked at before the game said the trade went through:
+    -- there is nothing of it left to take out.
+    self:GoldMoved()
+    if visit.goldIn < trade.gold or visit.goldOut < trade.paid then return end
+    if visit.bags then
+        for _, item in ipairs(trade.items) do
+            visit.bags[item.id] = (visit.bags[item.id] or 0) - item.n
+        end
+        for _, item in ipairs(trade.got) do
+            visit.bags[item.id] = (visit.bags[item.id] or 0) + item.n
+        end
+    end
+    visit.goldIn = visit.goldIn - trade.gold
+    visit.goldOut = visit.goldOut - trade.paid
+end
+
 --- Work out what was sold and what was bought back since the last look, and
 --- write it down.
 function MethodProfit:Settle()
@@ -564,7 +590,7 @@ function MethodProfit.Range(period, fromKey, toKey, now)
 end
 
 local function NewGroup()
-    return { n = 0, income = 0, cost = 0, unknown = 0, lost = 0, items = {} }
+    return { n = 0, income = 0, cost = 0, unknown = 0, lost = 0, traded = 0, items = {} }
 end
 
 -- A sale with no item ID (the mail named something the client could not
@@ -647,6 +673,7 @@ local function SplitByProfession(group, otherKey)
         sub.cost = sub.cost + item.cost
         sub.unknown = sub.unknown + item.unknown
         sub.lost = sub.lost + (item.lost or 0)
+        sub.traded = sub.traded + (item.traded or 0)
         sub.list[#sub.list + 1] = item
     end
     for _, sub in ipairs(list) do sub.profit = sub.income - sub.cost - sub.lost end
@@ -671,7 +698,8 @@ end
 --   also has `professions`: the same groups, one a profession, each with
 --   its own `list`, "other" (no profession known) last. Farmed has them
 --   too (Skinning, Mining, Herbalism, then "other") when anything in it
---   was gathered.
+--   was gathered. `traded` on a group or an item is how many of its units
+--   were sold in a trade, and the total's `tradedIn` what those brought in.
 function MethodProfit:Summary(from, to, opts)
     local who = type(opts) == "table" and opts.who or nil
     local methods = {}
@@ -752,6 +780,31 @@ function MethodProfit:Summary(from, to, opts)
         for _, entry in ipairs(entries) do CountSale(entry) end
     end
 
+    -- Trades with other players that count as sales.
+    local tradedIn = 0
+    if ns.TradeSales then
+        local farmed = {}
+        ns.TradeSales:EachSale(from, to, function(entry, itemID, units, income, cost, source)
+            if not SoldBy({ who = entry.w }, who) then return end
+            local key = "other"
+            if cost then
+                key = source == "bought" and "flipped" or "crafted"
+            elseif self:Farmed(itemID, farmed) then
+                key = "farmed"
+            end
+            local item = Add(methods[key], itemID, units, income, cost)
+            item.traded = (item.traded or 0) + units
+            methods[key].traded = methods[key].traded + units
+            tradedIn = tradedIn + income
+            if key == "crafted" and item.profession == nil and ns.CraftedCost
+                and ns.CraftedCost.ProfessionOf then
+                item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
+            elseif key == "farmed" and item.profession == nil then
+                item.profession = self:GatherProfession(itemID) or false
+            end
+        end)
+    end
+
     -- Vendor sales and disenchants, as they were written down. They have no
     -- character, so only while everyone is picked.
     if not who then
@@ -767,6 +820,7 @@ function MethodProfit:Summary(from, to, opts)
 
     local total = NewGroup()
     total.uncounted, total.uncountedN = 0, 0
+    total.tradedIn = tradedIn
     for _, method in ipairs(self.METHODS) do
         local group = methods[method.key]
         group.profit = group.income - group.cost - group.lost
@@ -807,7 +861,7 @@ function MethodProfit:Summary(from, to, opts)
     return { methods = methods, total = total }
 end
 
---- The characters who sold something at auction on this realm, for the
+--- The characters who sold something on this realm, for the
 --- Character: menu: { { key, name } }, by name. Each character once, under
 --- the key it goes by now. Kept until the ledger moves.
 function MethodProfit:Sellers()
@@ -815,7 +869,8 @@ function MethodProfit:Sellers()
     if not (mail and (mail.Entries or mail.GetLedger)) then return {} end
     local entries = mail.Entries and mail:Entries() or mail:GetLedger().entries
     local older = self:GetLog().sold
-    if self.sellersFor == entries and self.sellersCount == #entries
+    local trades = ns.TradeSales and ns.TradeSales:List() or {}
+    if self.sellersTrades == (ns.TradeSales and ns.TradeSales.version or 0) and self.sellersFor == entries and self.sellersCount == #entries
         and self.sellersOlder == #older and self.sellers then
         return self.sellers
     end
@@ -832,6 +887,9 @@ function MethodProfit:Sellers()
     end
     for _, entry in ipairs(entries) do
         Note(entry.kind == "sold" and entry.who)
+    end
+    for _, trade in ipairs(trades) do
+        Note(type(trade) == "table" and trade.s == "counted" and trade.w)
     end
 
     local characters = ns.Characters
@@ -860,6 +918,7 @@ function MethodProfit:Sellers()
         return a.key < b.key
     end)
 
+    self.sellersTrades = ns.TradeSales and ns.TradeSales.version or 0
     self.sellersFor, self.sellersCount, self.sellersOlder, self.sellers = entries, #entries, #older, list
     return list
 end

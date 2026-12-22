@@ -413,6 +413,7 @@ function ItemStats:Key(itemID, suffix)
         tostring(type(record) == "table" and record.seen or 0),
         tostring(ns.PriceHistory and ns.PriceHistory.changes or 0),
         tostring(ns.StatsLog and ns.StatsLog.version or 0),
+        tostring(ns.TradeSales and ns.TradeSales.version or 0),
         tostring(#entries), tostring(type(last) == "table" and last.t or 0),
         tostring(RecipesStamp()),
         -- And the hour, so "this week" and "a week ago" move on.

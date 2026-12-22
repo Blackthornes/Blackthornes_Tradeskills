@@ -101,6 +101,7 @@ Logic\SellOut.lua
 Logic\GoldLog.lua
 Logic\GoldGoal.lua
 Logic\MethodProfit.lua
+Logic\TradeSales.lua
 Logic\BuyLog.lua
 Logic\Transfer.lua
 Logic\PriceTransfer.lua
