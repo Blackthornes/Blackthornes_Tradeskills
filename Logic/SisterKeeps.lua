@@ -18,7 +18,8 @@
 --   _G.BlackthornesButler.Ammo:Keeps(itemID)             -- a hunter's own ammo
 --   _G.BlackthornesButler.Learning:Get(itemID)           -- "keep" once bought back
 --   _G.BlackthornesButler.KeepHere:Effective(itemID)     -- how many Butler keeps here, its
---                                                        -- restock list too (else :Count)
+--                                                        -- restock list too, less the bank
+--                                                        -- (an older Butler: :Count)
 --   _G.BlackthornesButler.Verdicts:KeepLevelUpOn()       -- "Keep Level Up Materials:"
 --   _G.BlackthornesButler.Verdicts:Waiting(itemID, bag, slot)
 --                                                        -- { short, reason, cost, now, usual }
@@ -33,7 +34,8 @@
 -- List Next passes it over (Posting:GetNextPostable).
 --
 -- Tradeskills' own "Keep on This Character" (Logic/KeepHere.lua) is read
--- with Butler's, the bigger number winning.
+-- with Butler's, the bigger number winning, each less what this
+-- character's bank holds while the bank counts (2026-12-22).
 --
 -- What Butler says to keep is held whether or not "Keep What Other Addons
 -- Need" is ticked (2026-10-17); the rest only while it is.
@@ -295,19 +297,30 @@ end
 local function KeepHereHold(itemID, count)
     -- The number Butler keeps by, its restock list's too ("keep 20 water"
     -- held nothing here, 2026-11-30); an older Butler has only Count.
-    local butler = Number((Ask("BlackthornesButler", "KeepHere", "Effective", itemID)))
-        or Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
+    -- Effective has the bank's copies off it already, and answers nothing
+    -- when the bank holds them all, so Count is not asked in its place.
     local keepHere = Sister("BlackthornesButler", "KeepHere")
+    local number = Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
+    local butler
+    if keepHere and type(keepHere.Effective) == "function" then
+        local ok, answer = pcall(keepHere.Effective, keepHere, itemID)
+        -- One that raises: hold the whole number.
+        if ok then butler = Number(answer) else butler = number end
+    else
+        butler = number
+    end
     local all = butler and butler > 0 and keepHere and type(keepHere.IsAll) == "function"
         and select(2, pcall(keepHere.IsAll, butler)) == true
-    local own = ns.KeepHere and ns.KeepHere:Count(itemID)
+    local own = ns.KeepHere and ns.KeepHere:InBags(itemID)
     if own and ns.KeepHere.IsAll(own) then all = true end
     local keep = math.max(butler or 0, own or 0)
     if keep <= 0 then return nil end
+    -- The words say the player's whole number, the bank's copies too.
+    local shown = math.max(keep, number or 0, ns.KeepHere and ns.KeepHere:Count(itemID) or 0)
     if all or keep >= count then
-        return count, all and L["Keeping all on this character"] or L.Format("Keeping %d on this character", keep)
+        return count, all and L["Keeping all on this character"] or L.Format("Keeping %d on this character", shown)
     end
-    return keep, L.Format("Keeping %d on this character", keep)
+    return keep, L.Format("Keeping %d on this character", shown)
 end
 
 --- What Butler itself says to keep, and how many. Asked whether or not
@@ -359,6 +372,7 @@ function SisterKeeps:Hold(itemID, held, count, price)
 
     local link = held and held.link
     local key = itemID .. ":" .. count .. ":" .. tostring(price or "") .. ":" .. tostring(self:IsOn())
+        .. ":" .. tostring(ns.KeepHere and ns.KeepHere:Banked(itemID) or 0)
         .. ":" .. tostring(self:CraftFirst()) .. ":" .. tostring(self:UseMinimums())
     if type(link) == "string" then
         local ok, itemString = pcall(function()

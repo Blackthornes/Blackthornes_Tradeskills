@@ -695,6 +695,14 @@ function OnePage.queue(kit)
             Redraw()
         end)
 
+    kit:Switch(L["Keep Counts the Bank:"],
+        L["What this character has in the bank counts toward Keep on This Character."],
+        function() return ns.KeepHere and ns.KeepHere:CountsBank() or false end,
+        function(on)
+            if ns.KeepHere then ns.KeepHere:SetCountsBank(on) end
+            Redraw()
+        end)
+
     kit:Section(L["Queue List"])
     kit:Switch(L["Hide Maxed Crafts:"], nil, OnKey("hideAtPostLimit"), Writes("hideAtPostLimit", Redraw))
     kit:Switch(L["Only My Crafts:"], L["Alts' crafts show when you log in on them."], OffKey("queueOnlyMine"),

@@ -313,7 +313,7 @@ end
 --- less every copy held elsewhere on this realm and side (its own bank and
 --- mail too). nil when no number is set or Keep on Hand is off. When the
 --- client won't say who is playing, the whole keep (holding more is safe).
---- Butler reads it inside a pcall (KeepHere.FromTradeskills), so a mail
+--- Butler reads it inside a pcall (its KeepHere:Effective), so a mail
 --- rule or an alt's want never sends kept copies off (a player asked,
 --- 2026-12-08). The second return is the keep.
 function KeepOnHand:Here(itemID)

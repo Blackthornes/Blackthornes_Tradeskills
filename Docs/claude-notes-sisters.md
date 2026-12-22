@@ -823,6 +823,31 @@ _G.BlackthornesButler.KeepHere:OutOfCraftsSaved()  -- the same, Butler's
 Tested in `tools/test_keepbanked.lua` (Tradeskills) and Butler's
 `tools/test_keepoutofcrafts.lua`.
 
+## Keep Counts the Bank (2026-12-22)
+
+The owner said yes, on by default: what this character's bank holds comes
+off its Keep on This Character number, so with 10 banked a keep of 10 holds
+none in the bags. The Sell list's hold asks `KeepHere:InBags` (the number
+less `KeepHere:Banked`, the bank as last walked; never seen counts as
+empty; Keep All is never less). Butler's `KeepHere:Effective` has the bank
+off it already and answers nil when the bank holds it all, so `Count` is
+only asked of a Butler with no `Effective`. The row still says the whole
+number. Mail to another character is unchanged: `Kept` and `Spare` weigh
+bags and bank against the whole number. `KeepHere:Count` stays the
+player's own number in both addons.
+
+One switch in both addons (Queue page here, the Keep page in Butler). Each
+saves `keepCountsBank` (nil reads as on) and `keepCountsBankAt` in its
+account save (never rename) and reads the other's, the newest winning:
+
+```lua
+_G.BlackthornesTS.KeepHere:CountsBankSaved()      -- on, when set (0 for never)
+_G.BlackthornesButler.KeepHere:CountsBankSaved()  -- the same, Butler's
+```
+
+Tested in `tools/test_sisterkeeps.lua`, `tools/test_setdefault.lua` and
+Butler's `tools/test_keepbank.lua`.
+
 ## Clear a job at its source (2026-12-03)
 
 A player could not clear a Butler job with a right-click. The owner

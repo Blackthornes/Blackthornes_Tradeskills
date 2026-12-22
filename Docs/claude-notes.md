@@ -6301,7 +6301,7 @@ the player's own use.
   Butler): `KeepOnHand:Here(itemID)` returns the bag copies the keep still
   needs on the character playing (nil when no number or switched off; the
   whole keep when the GUID can't be read). HoldHere caps it at the count.
-  Butler reads `Here` in a pcall (`KeepHere.FromTradeskills`), so its
+  Butler reads `Here` in a pcall (`KeepHere:Effective`), so its
   verdicts hold those copies. `KeepHere:Kept` takes `KeepOnHand:KeptHere`
   (the keep less what the other characters hold), so `Spare` keeps them
   out of mail for crafts too. Butler reads `KeptHere` in a pcall as well

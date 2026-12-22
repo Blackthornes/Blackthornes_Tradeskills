@@ -443,6 +443,38 @@ do
     check("Keep All holds the whole stack", Line() and Line().held, "Keeping all on this character")
     check("Keep All shows as All", ns.KeepHere.Shown(ns.KeepHere:Count(HERE)), "All")
 
+    -- The bank counts toward the number (2026-12-22, on by default): with
+    -- the number banked, another whole one was held in the bags.
+    Setup()
+    ns.KeepHere:Set(HERE, 15)
+    local bank = {}
+    ns.Recipes.GetCharacterRecord = function() return { bank = bank } end
+    check("the bank counts by default", ns.KeepHere:CountsBank(), true)
+    check("nothing banked: all fifteen held", Line() and Line().count, 5)
+    bank[HERE] = 5
+    check("five banked: ten held", Line() and Line().count, 10)
+    check("and it says the whole number", Line() and Line().keptWhy, "Keeping 15 on this character")
+    bank[HERE] = 15
+    check("all banked: the bags all sell", Line() and Line().count, 20)
+    check("mail to an alt still leaves fifteen", select(2, ns.KeepHere:Spare(HERE, 20, 15, 0)), 0)
+    -- Butler's Effective has the bank off already: nothing means nothing.
+    BlackthornesButler.KeepHere = { Count = function() return 15 end, Effective = function() return nil end,
+        IsAll = function(count) return count >= 9999 end }
+    ns.SisterKeeps:Forget()
+    check("Butler's number all banked: they all sell", Line() and Line().count, 20)
+    BlackthornesButler.KeepHere.Effective = function() error("boom") end
+    ns.SisterKeeps:Forget()
+    check("Butler raising: its whole number held", Line() and Line().count, 5)
+    BlackthornesButler.KeepHere = { CountsBankSaved = function() return false, 5 end }
+    ns.SisterKeeps:Forget()
+    check("Butler turned it off: fifteen held", Line() and Line().count, 5)
+    ns.KeepHere:SetCountsBank(true)
+    check("turned on here after that: they all sell", Line() and Line().count, 20)
+    ns.KeepHere:Set(HERE, ns.KeepHere.MOST)
+    check("Keep All never counts the bank", Line() and Line().held, "Keeping all on this character")
+    ns.Recipes.GetCharacterRecord = nil
+    ns.db.keepCountsBank, ns.db.keepCountsBankAt = nil, nil
+
     Setup()
     ns.KeepHere:Set(HERE, 15)
     ns.KeepHere:Set(HERE, 0)

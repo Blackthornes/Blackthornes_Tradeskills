@@ -44,17 +44,20 @@ print("")
 print("switched the other way, then Set Default")
 Config:Set("keepOnHandOn", false)
 KeepHere:SetOutOfCrafts(true)
+KeepHere:SetCountsBank(false)
 Config:Set("craftChat", false)
 UI:ResetSettings()
 check("Keep on Hand is on again", KeepOnHand:Enabled(), true)
 check("Don't Craft With Kept Items is off again", KeepHere:OutOfCrafts(), false)
+check("Keep Counts the Bank is on again", KeepHere:CountsBank(), true)
 check("an ordinary setting is back too", Config:Get("craftChat"), true)
 
 print("")
 print("already at the defaults: the shared switch is not written")
-local at = ns.db.keepOutOfCraftsAt
+local at, bankAt = ns.db.keepOutOfCraftsAt, ns.db.keepCountsBankAt
 UI:ResetSettings()
 check("its time is left alone", ns.db.keepOutOfCraftsAt, at)
+check("the bank switch's too", ns.db.keepCountsBankAt, bankAt)
 
 print("")
 print(string.format("%d passed, %d failed", passed, failed))
