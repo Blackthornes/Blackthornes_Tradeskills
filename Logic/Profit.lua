@@ -2204,13 +2204,61 @@ function Profit:GetIgnored()
 end
 
 --------------------------------------------------------------------------------
+-- Crafts that almost pay (2026-12-22)
+--------------------------------------------------------------------------------
+
+-- A craft that loses less than this share of its cost is close to paying.
+Profit.NEAR_SHARE = 0.1
+
+--- True for a priced craft that loses gold, but under a tenth of its cost.
+function Profit.AlmostPays(analysis)
+    if type(analysis) ~= "table" or not analysis.priceable then return false end
+    local profit, cost = analysis.profit, analysis.totalCost
+    return type(profit) == "number" and type(cost) == "number"
+        and profit < 0 and profit > -Profit.NEAR_SHARE * cost
+end
+
+--- What the costliest material must cost for a craft that almost pays to
+--- break even, the rest staying as it is. A shop's price never moves and
+--- what is already paid for costs nothing, so neither is named.
+-- @return itemID, copper each (rounded down), or nil
+function Profit.PaysWhen(analysis)
+    if not Profit.AlmostPays(analysis) then return nil end
+    local top
+    for _, reagent in ipairs(analysis.cost and analysis.cost.reagents or {}) do
+        if reagent.source ~= "vendor" and reagent.source ~= "owned" and reagent.lineCost
+            and (not top or reagent.lineCost > top.lineCost) then
+            top = reagent
+        end
+    end
+    local count = top and (top.paidFor or top.quantity) or 0
+    if count <= 0 then return nil end
+    local each = math.floor((top.lineCost + analysis.profit) / count)
+    if each < 1 then return nil end
+    return top.itemID, each
+end
+
+--- Smallest loss first, then by name.
+local function SortNear(near)
+    table.sort(near, function(a, b)
+        if a.profit ~= b.profit then return a.profit > b.profit end
+        if (a.name or "") ~= (b.name or "") then return (a.name or "") < (b.name or "") end
+        return (a.recipeID or 0) < (b.recipeID or 0)
+    end)
+    return near
+end
+
+--------------------------------------------------------------------------------
 -- Ranking
 --------------------------------------------------------------------------------
 
 --- Analyse every cached recipe.
 -- @param opts { craftableOnly, minProfit, minMargin, includeUnpriceable,
 --               includeIgnored, hideCamp, skillLineID, sortBy = "profit"|"margin"|"roi",
---               method = see Analyse }
+--               method = see Analyse,
+--               near = true to list the crafts that almost pay too }
+-- @return the list, and with opts.near the crafts left out of it that
+--         almost pay, smallest loss first
 function Profit:GetRanked(opts)
     local ranking = self:BeginRanked(opts)
     for _, item in ipairs(ranking.items) do
@@ -2261,7 +2309,8 @@ function Profit:BeginRanked(opts)
         items[#items + 1] = { recipeID = recipeID, recipe = recipe }
     end
 
-    return { opts = opts, items = items, results = {}, Minimums = Minimums }
+    return { opts = opts, items = items, results = {}, Minimums = Minimums,
+        near = opts.near and {} or nil }
 end
 
 --- Analyse one recipe of a ranking and keep it if it belongs on the list.
@@ -2282,6 +2331,8 @@ function Profit:RankOne(ranking, item)
 
     if analysis then
         local keep = true
+        -- Off the list for its profit alone, and close to paying.
+        local near = false
 
         if not analysis.priceable then
             keep = opts.includeUnpriceable == true
@@ -2289,6 +2340,9 @@ function Profit:RankOne(ranking, item)
             local minProfit, minMargin = Minimums(analysis)
             if analysis.profit < minProfit then keep = false end
             if keep and analysis.margin < minMargin then keep = false end
+            if not keep and ranking.near and Profit.AlmostPays(analysis) then
+                keep, near = true, true
+            end
             if keep and opts.craftableOnly and analysis.craftableNow < 1 then keep = false end
 
             -- Already holding as many as you want listed. Not a row
@@ -2307,12 +2361,13 @@ function Profit:RankOne(ranking, item)
         end
 
         if keep then
-            results[#results + 1] = analysis
+            local list = near and ranking.near or results
+            list[#list + 1] = analysis
         end
     end
 end
 
---- Sort what a ranking kept. @return the list GetRanked gives
+--- Sort what a ranking kept. @return what GetRanked gives
 function Profit:FinishRanked(ranking)
     local opts, results = ranking.opts, ranking.results
 
@@ -2350,7 +2405,7 @@ function Profit:FinishRanked(ranking)
         return left > right
     end)
 
-    return results
+    return results, ranking.near and SortNear(ranking.near)
 end
 
 --- A ranking already worked out, put in order again for new options with
@@ -2359,18 +2414,22 @@ end
 --- place (opts.keepOrder), so a row kept only because it was on screen,
 --- past its listing limit, leaves as RankOne would leave it out.
 -- @param results  what GetRanked gave for the same options, keepOrder aside
--- @return a new list; results is left as it was
-function Profit:RankAgain(results, opts)
+-- @param near     the crafts that almost pay it gave with them, if any
+-- @return new lists, as GetRanked gives; the ones passed in stay as they were
+function Profit:RankAgain(results, opts, near)
     opts = opts or {}
     local hideAtLimit = ns.Config:Get("hideAtPostLimit") ~= false and not opts.ignorePostLimit
-    local again = {}
-    for _, analysis in ipairs(results or {}) do
-        local held = opts.keepOrder and opts.keepOrder[analysis.recipeID]
-        if not (analysis.priceable and analysis.atPostLimit and hideAtLimit and not held) then
-            again[#again + 1] = analysis
+    local function Again(list)
+        local again = {}
+        for _, analysis in ipairs(list or {}) do
+            local held = opts.keepOrder and opts.keepOrder[analysis.recipeID]
+            if not (analysis.priceable and analysis.atPostLimit and hideAtLimit and not held) then
+                again[#again + 1] = analysis
+            end
         end
+        return again
     end
-    return self:FinishRanked({ opts = opts, results = again })
+    return self:FinishRanked({ opts = opts, results = Again(results), near = near and Again(near) or nil })
 end
 
 --------------------------------------------------------------------------------
