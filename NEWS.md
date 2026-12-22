@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.80.1
+
+Fixes and changes:
+- SELLS on the Profit tab: It shows the price of one. When a craft makes more, it says so after the price, like x1.5. COST and PROFIT are still for the whole craft.
+- Average Price: With Profit at Average Price or List At: Average Price on, Profit counts today's cheapest listing when it is lower than the average. The price you list at does not change.
+- Gear, bags and recipes keep their full price in the Sell list. A belt listed at 84s could fill in as 1s.
+- Quick buy on the Disenchanting tab checks gear against your limit by its full price.
+- The percent of value on the game's auction house rows is right for gear.
+- After a page-by-page scan, Tradeskills checks your crafts and materials whose prices fell a lot. Keep the auction house open while it works.
+- The open Profit tab updates when a search finds a new price.
+
 ## 1.80.0
 
 - Trades count as sales: Items you sell to another player in the trade window count in Profit by method. The Sales tab has a new Trades page. Trades with an odd price wait there for you to pick Count as Sale or Leave Out. Count Fair Trades for Me starts on.
