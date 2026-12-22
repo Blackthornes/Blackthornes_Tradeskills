@@ -204,7 +204,12 @@ local analyses = {
       ownerName = "Bob Ashenmoor", ownerShortName = "Bob A.", isMine = true },
 }
 
-ns.Profit = { GetRanked = function() return analyses end, Analyse = function() return analyses[1] end,
+-- As Logic/Profit.lua says it (tested in tools/test_profitsum.lua).
+local function YieldText(yield)
+    if yield == math.floor(yield) then return tostring(math.floor(yield)) end
+    return ("%.1f"):format(yield)
+end
+ns.Profit = { YieldText = YieldText, GetRanked = function() return analyses end, Analyse = function() return analyses[1] end,
               MaxCrafts = function(craftableNow) return math.max(1, craftableNow or 1) end }
 ns.Recipes = { Count = function() return 1 end, GetAll = function() return {} end,
                GetAccountWide = function() return {} end, IsDropped = function() return false end }
@@ -420,6 +425,38 @@ for _, frame in ipairs(frames) do
 end
 check("the price's hover says how many one craft makes", yieldShown)
 check("and the game takes it without an error", yieldShown and yieldRaised == nil)
+
+-- An average (Master Chef's 1.5) is said as it is. "%d" cut it to 1, under a
+-- price marked x1.5 (a player's report, 2026-12-19: SELLS, 1.5 times the
+-- auction price, was read as an old price).
+check("an average keeps its tenth", WithYield("10g", 1.5) == "10g x1.5")
+check("and no more than that", WithYield("10g", 1 + 0.5 / 3) == "10g x1.2")
+analyses[1] = setmetatable({ recipeID = 7, yield = 1.5 }, { __index = analyses[1] })
+list.opts.onClick(analyses[1], 1, "LeftButton")
+local averageShown = false
+for _, frame in ipairs(frames) do
+    local onEnter = frame.scripts and frame.scripts.OnEnter
+    if onEnter then
+        tooltip = {}
+        pcall(onEnter, frame)
+        if tostring(tooltip[1] or "") == "Each craft makes 1.5." then averageShown = true end
+    end
+end
+check("the price's hover says 1.5, not 1", averageShown)
+
+--- What a list row's hover says about how many one craft makes.
+local function RowYield(analysis)
+    tooltip = {}
+    list.opts.onEnter(row, analysis)
+    for _, line in ipairs(tooltip) do
+        local said = tostring(line):match("Each craft makes ([%d%.]+)%.")
+        if said then return said end
+    end
+end
+check("the row's hover says 1.5 too, where SELLS is", RowYield(analyses[1]) == "1.5")
+check("a row that makes one says nothing",
+    RowYield(setmetatable({ yield = 1 }, { __index = analyses[1] })) == nil)
+check("nor does a row with no price", RowYield(setmetatable({ priceable = false }, { __index = analyses[1] })) == nil)
 
 analyses[1] = setmetatable({ recipeID = 6, yield = 1 }, { __index = analyses[1] })
 list.opts.onClick(analyses[1], 1, "LeftButton")

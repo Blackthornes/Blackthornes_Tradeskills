@@ -12,11 +12,11 @@
 ## X-Curse-Project-ID: 1710638
 
 Locale\Locale.lua
-Locale\deDE.lua
-Locale\zhCN.lua
-Locale\frFR.lua
-Locale\esES.lua
-Locale\ruRU.lua
+Locale\deDE.lua [AllowLoadTextLocale deDE]
+Locale\zhCN.lua [AllowLoadTextLocale zhCN]
+Locale\frFR.lua [AllowLoadTextLocale frFR]
+Locale\esES.lua [AllowLoadTextLocale esES, esMX]
+Locale\ruRU.lua [AllowLoadTextLocale ruRU]
 
 Core\Init.lua
 Core\SisterNote.lua

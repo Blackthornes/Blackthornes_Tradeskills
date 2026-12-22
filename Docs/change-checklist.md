@@ -623,3 +623,11 @@ Check: A tab is built when it is first opened (`UI:NeedTab`), so code that
   tab's build having run at login.
 Why: The Merchant's Favor crates were filled by the Deals tab's build, so
   building tabs late would have left Favors without them (2026-12-21).
+
+## How many a craft makes, in words
+Files: \.lua$
+Lines: [Yy]ield.*Format|Format.*[Yy]ield|Each craft makes
+Check: A yield is often an average (1.5 with Master Chef). Put it in words
+  with `Profit.YieldText` and `%s`, never `%d`, which cuts 1.5 to 1.
+Why: The Profit tab's hover said "Each craft makes 1." under a price marked
+  x1.5, and SELLS was taken for an old price (2026-12-19).

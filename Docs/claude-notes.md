@@ -475,6 +475,12 @@ and redraws the tab over frames; a late Bartering rank runs
 `CheckDiscount`. The probe's "legacy cooking" line shows the three raw
 fields. The real cause is not proven in game. Tested in
 `tools/test_masterchef.lua` (whole addon).
+SELLS read as an old price (two reports, 2026-12-19): with Master Chef at 5
+ranks SELLS is 1.5 times the auction price, since COST, SELLS and PROFIT are
+for one craft. The row's hover and the price's hover now both say "Each craft
+makes 1.5." (`Profit.YieldText`; "%d" had cut it to 1). The other report's
+old costs came from Prefer TSM Prices, which was on: TSM's DBMinBuyout, a day
+old, stood in for a scan made minutes before, as that switch is meant to.
 
 ## Rested cap with Well Rested
 
@@ -2307,6 +2313,12 @@ names stay `deDE` and `Locale/deDE.lua`.
   The tests load single files with a stub `ns`, so every file that shows
   text opens with `local L = ns.L or setmetatable({ Format =
   string.format }, { __index = function(_, key) return key end })`.
+- **Each translation loads in its own language only** (2026-12-22): its TOC
+  line ends in `[AllowLoadTextLocale deDE]`. Before, every login read all
+  five and threw four or five away (about 20 ms and 5 MB in the tests' Lua).
+  A new language file needs its own mark; `tools/test_languagemarks.lua`
+  checks each. A tool or test that reads the TOC must expect the mark after
+  the file name.
 - **Adding a string:** `L["English text"]` or `L.Format("English %s",
   value)`, a literal where it is written, one whole sentence a key (never
   pieces joined with `..`), both forms for a plural; add its line to
