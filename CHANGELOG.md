@@ -8,7 +8,7 @@ the top; a release is refused if its version has no section here.
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
 
-- **Keep on This Character:** What the character has in the bank counts toward the number, so fewer copies stay in your bags. The Sell list follows this too. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.
+- **Keep on This Character:** On the Sell list, what the character has in the bank counts toward the number, so fewer copies are held back. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.
 
 ## 1.80.1
 

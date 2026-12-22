@@ -6,7 +6,7 @@ local _, ns = ...
 
 ns.WHATS_NEW = {
     { version = "1.81.0", lines = {
-        "Keep on This Character: What the character has in the bank counts toward the number, so fewer copies stay in your bags. The Sell list follows this too. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.",
+        "Keep on This Character: On the Sell list, what the character has in the bank counts toward the number, so fewer copies are held back. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.",
     } },
     { version = "1.80.0", lines = {
         "Trades count as sales: Items you sell to another player in the trade window count in Profit by method. The Sales tab has a new Trades page. Trades with an odd price wait there for you to pick Count as Sale or Leave Out. Count Fair Trades for Me starts on.",

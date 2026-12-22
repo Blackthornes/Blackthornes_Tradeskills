@@ -25,7 +25,7 @@ tool prints a note for a shipped line that reads like an advert.
 
 ## 1.81.0
 
-- Keep on This Character: What the character has in the bank counts toward the number, so fewer copies stay in your bags. The Sell list follows this too. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.
+- Keep on This Character: On the Sell list, what the character has in the bank counts toward the number, so fewer copies are held back. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.
 
 ## 1.80.1
 
