@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.80.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **SELLS on the Profit tab:** It shows the price of one. When a craft makes more, it says so after the price, like x1.5. COST and PROFIT are still for the whole craft.
+- **Average Price:** With Profit at Average Price or List At: Average Price on, Profit counts today's cheapest listing when it is lower than the average. The price you list at does not change.
+- **Fix.** Gear, bags and recipes keep their full price in the Sell list. A belt listed at 84s could fill in as 1s.
+- **Fix.** Quick buy on the Disenchanting tab checks gear against your limit by its full price.
+- **Fix.** The percent of value on the game's auction house rows is right for gear.
+- **Fix.** After a page-by-page scan, Tradeskills checks your crafts and materials whose prices fell a lot. Keep the auction house open while it works.
+- **Fix.** The open Profit tab updates when a search finds a new price.
+
 ## 1.80.0
 
 For WoW: Forever (interface 16001). Restart the game fully after updating.
