@@ -132,25 +132,61 @@ check("no TSM price, a fresh scan stays", Prices:GetValue(2) == 500)
 TSM_API.GetCustomPriceValue = function() return 900 end
 TSM:Forget()
 
--- When the hour is up, lists and Butler hear of it (a price change).
+-- A goblin house open, with no reading of the item there: your side's scan.
+do
+    local neutral, home, own = Prices.AtNeutralHouse, Prices.GetHomeTable, priceTable
+    Scan(12, 500, 0.5)
+    Prices.AtNeutralHouse = function() return true end
+    Prices.GetHomeTable = function() return own end
+    priceTable = {}
+    check("at a goblin house your side's fresh scan stands", Prices:GetValue(12) == 500)
+    Prices.AtNeutralHouse, Prices.GetHomeTable, priceTable = neutral, home, own
+end
+
+-- When the hour is up, lists and Butler hear of it (a price change), for
+-- each reading in turn: a search, a scan five minutes on, a search at 55.
 local timers = {}
 C_Timer = { After = function(wait, fn) timers[#timers + 1] = { wait, fn } end }
 local function Changes() return Prices.changes or 0 end
-Prices:Record(7, 500, 500, 3, time(), 500)
-Prices:Record(8, 500, 500, 3, time(), 500)
-check("a scan sets one timer, however many items", #timers == 1)
-check("for when the hour is up", timers[1][1] > 3590 and timers[1][1] <= 3601)
-check("until then the scan's price", Prices:GetValue(7) == 500)
-local realTime, before = time, Changes()
-time = function() return realTime() + 3601 end
-timers[1][2]()
-check("then it counts as a price change", Changes() > before)
-check("the price is TSM's", Prices:GetValue(7) == 900)
-check("and no timer is left running", #timers == 1)
+local realTime = time
+local start = math.floor(realTime() / 300) * 300
+local now = start
+time = function() return now end
+--- Runs the timer waiting and says the minute it ran at and whether prices
+--- counted as changed.
+local function NextTimer()
+    local timer, before = table.remove(timers), Changes()
+    now = now + timer[1]
+    timer[2]()
+    return math.floor((now - start) / 60), Changes() > before
+end
+Prices:Record(7, 500, 500, 3, now, 500)
+now = start + 5 * 60
+Prices:Record(8, 500, 500, 3, now, 500)
+Prices:Record(9, 500, 500, 3, now, 500)
+now = start + 55 * 60
+Prices:Record(10, 500, 500, 3, now, 500)
+check("one timer waits, however many items", #timers == 1)
+check("until the hour is up, the scan's price", Prices:GetValue(7) == 500)
+timers[1][1] = timers[1][1] - 55 * 60
+local at, moved = NextTimer()
+check("at an hour the first search counts as a price change", at == 60 and moved)
+check("its price is TSM's", Prices:GetValue(7) == 900)
+check("the scan's is not yet", Prices:GetValue(8) == 500)
+at, moved = NextTimer()
+check("the scan's follow at 65 minutes", at == 65 and moved and Prices:GetValue(8) == 900)
+at, moved = NextTimer()
+check("and the last search's at 115", at == 115 and moved and Prices:GetValue(10) == 900)
+check("then no timer is left running", #timers == 0)
+Scan(11, 500, 0.5)
+Prices:WaitForHours()
+check("a scan on file at login is waited for too", #timers == 1)
+timers = {}
+Prices.hourTimer, Prices.hourSteps = nil, {}
 time = realTime
 settings.preferTsmPrices = false
 Prices:Record(7, 500, 500, 3, time(), 500)
-check("switch off: no timer", #timers == 1)
+check("switch off: no timer", #timers == 0)
 settings.preferTsmPrices = true
 
 -- TSM Prices unticked: Prefer does nothing.

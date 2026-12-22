@@ -2133,7 +2133,8 @@ player's craft costs stayed at TSM's day-old price minutes after a scan. It
 waited 4 hours at first, then 1 hour, then from 2026-12-04 not at all).
 Under an hour the switch changes nothing for that item; a scan that found
 none listed doesn't count, and a random suffix goes by its own reading.
-`Prices:TouchWhenHourOld` counts a price change when the hour is up. Then
+`Prices:TouchWhenHourOld` counts a price change as each reading's hour is
+up, in steps of 5 minutes (`WaitForHours` at login). Then
 the other account, guild, realm and Auctionator are not asked. A price set
 by hand still applies; "rival" never comes from TSM; no TSM price, the usual
 way. Hover: "Uses TSM's price once your own scan is an hour old.

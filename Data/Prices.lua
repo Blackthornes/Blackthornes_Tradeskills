@@ -754,8 +754,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     record.ignoredLow = ignoredLow
     record.quantity = quantity
     record.seen = scannedAt
-    Prices.lastRecorded = math.max(Prices.lastRecorded or 0, scannedAt)
-    if not Prices.hourTimer then Prices:TouchWhenHourOld() end
+    Prices:TouchWhenHourOld(scannedAt)
     record.scans = (record.scans or 0) + 1
     local counted = not partial and quantity or nil
     Prices.NoteDaily(record, scannedAt, counted)
@@ -1336,8 +1335,14 @@ end
 --- price of its own to use. With `suffix`, that random suffix's own reading
 --- is the one asked about: another suffix's scan says nothing about it.
 function Prices:ScannedLately(itemID, suffix)
-    local record = itemID and self:GetTable()[itemID]
-    if suffix and suffix ~= 0 then record = self:GetSuffixEntry(itemID, suffix) end
+    local record
+    if suffix and suffix ~= 0 then
+        record = self:GetSuffixEntry(itemID, suffix)
+    elseif itemID then
+        -- As GetScanValue reads it: a goblin house without the item uses
+        -- your side's record.
+        record = self:ReadRecord(itemID)
+    end
     if type(record) ~= "table" or not (record.min or record.rivalMin or record.ownMin) then return false end
     local seen = tonumber(record.seen)
     return seen ~= nil and time() - seen < Prices.TSM_WAITS
@@ -1362,23 +1367,56 @@ function Prices:GivesWayToTSM(itemID, suffix)
     return (tsm and tsm.GetValue and tsm:GetValue(itemID, "market")) ~= nil
 end
 
---- Count a price change when your newest scan turns an hour old, so Butler
---- and the lists ask again and get TSM's price. One timer at a time, only
---- with "Prefer TSM Prices:" ticked.
-function Prices:TouchWhenHourOld()
-    if self.hourTimer or not (C_Timer and C_Timer.After) or not self:PrefersTSM() then return end
-    local lastScan = self:GetLastScan()
-    local newest = math.max(self.lastRecorded or 0, tonumber(lastScan) or 0)
-    local left = newest + Prices.TSM_WAITS - time()
-    if left <= 0 or left > Prices.TSM_WAITS then return end
+-- Readings are waited for in steps this long, so a run of searches counts
+-- one price change, not one each.
+Prices.HOUR_STEP = 300
+
+-- The steps with readings still under an hour old: hourSteps[step] = true.
+Prices.hourSteps = {}
+
+--- Count a price change when your own scans turn an hour old, so Butler and
+--- the lists ask again and get TSM's price. One timer at a time, for the
+--- oldest step waiting, only with "Prefer TSM Prices:" ticked.
+-- @param seen when an item was just read
+function Prices:TouchWhenHourOld(seen)
+    if not (C_Timer and C_Timer.After) or not self:PrefersTSM() then return end
+    if seen then self.hourSteps[math.ceil(seen / Prices.HOUR_STEP)] = true end
+    if self.hourTimer then return end
+
+    local first
+    for step in pairs(self.hourSteps) do
+        if not first or step < first then first = step end
+    end
+    if not first then return end
 
     self.hourTimer = true
-    C_Timer.After(left + 1, function()
+    local left = first * Prices.HOUR_STEP + Prices.TSM_WAITS - time()
+    C_Timer.After(math.max(1, left + 1), function()
         self.hourTimer = nil
+        local due = false
+        for step in pairs(self.hourSteps) do
+            if step * Prices.HOUR_STEP + Prices.TSM_WAITS <= time() then
+                self.hourSteps[step] = nil
+                due = true
+            end
+        end
         if not self:PrefersTSM() then return end
-        self:Touch()
+        if due then self:Touch() end
         self:TouchWhenHourOld()
     end)
+end
+
+--- The same for scans already on file: at login, and when the switch is
+--- ticked.
+function Prices:WaitForHours()
+    if not self:PrefersTSM() then return end
+    for _, record in pairs(self:GetTable()) do
+        local seen = type(record) == "table" and tonumber(record.seen)
+        if seen and time() - seen < Prices.TSM_WAITS then
+            self.hourSteps[math.ceil(seen / Prices.HOUR_STEP)] = true
+        end
+    end
+    self:TouchWhenHourOld()
 end
 
 --- Save "Prefer TSM Prices:" (Settings). Counted as a price change, so
@@ -1390,7 +1428,7 @@ function Prices:SetPrefersTSM(on)
     config:Set("preferTsmPrices", on and true or false)
     if ns.TSMPrices and ns.TSMPrices.Forget then ns.TSMPrices:Forget() end
     self:Touch()
-    self:TouchWhenHourOld()
+    self:WaitForHours()
 end
 
 --- Your other account's price for an item and when it saw it, when that
@@ -2924,7 +2962,7 @@ function Prices:OnEnable()
     self:Scrub()
     self:Prune()
     self:FlattenSoon()
-    self:TouchWhenHourOld()
+    self:WaitForHours()
     -- Last thing before the game writes the save: the short form.
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function()
         pcall(Prices.PackAll, Prices)
