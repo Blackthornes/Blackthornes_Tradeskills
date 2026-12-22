@@ -161,9 +161,20 @@ a = Profit:Analyse(RECIPE, nil, "best")
 check("List At: Average Price: the cheapest listing is counted", a.unitRevenue, 794)
 check("profit follows it", math.floor(a.profit + 0.5), math.floor(794 * 0.95 - 70 + 0.5))
 check("the pane is told it is not the listing price", a.countsCheapest, true)
+check("the Queue and the craft pane count the same (Profit: AH)",
+    Profit:AnalyseCounted(RECIPE, nil, nil).unitRevenue, 794)
+check("/bts why has the price it lists at", a.listsAt, 4805)
 check("it still lists at the average", Profit:Analyse(RECIPE).unitRevenue, 4805)
 settings.profitAverage = true
 check("both on, the same", Profit:Analyse(RECIPE, nil, "best").unitRevenue, 794)
+settings.listAt = nil
+local overcut = Profit.Overcut
+Profit.Overcut = function() return 1500, "why" end
+a = Profit:Analyse(RECIPE, nil, "best")
+check("overcutting: the cheapest listing is counted", a.unitRevenue, 794)
+check("and the pane is told it lists higher", a.countsCheapest and a.listsAt, 1500)
+Profit.Overcut = overcut
+settings.listAt = "average"
 -- The average is the lower one: it is still what counts.
 priceTable[OIL] = nil
 Prices:Record(OIL, 7500, 7500, 1, NOW, 7500, nil)

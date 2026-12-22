@@ -7164,9 +7164,10 @@ Tested in `tools/test_almostthere.lua`.
   PROFIT stay for the whole craft. `FitSells` widens the column only while
   such a craft is listed. The heading sorts by the price of one.
 - An average over the cheapest listing is not counted: with "Profit at
-  Average Price:" or "List At: Average Price", `Profit:Analyse` with a
-  method counts the cheapest listing when that is lower. What gets listed
-  does not change (no method). A price the player set for the item is left
+  Average Price:" or "List At: Average Price", `Profit:Analyse` counts
+  the cheapest listing when that is lower, for the tab (a method) and for
+  the Queue and craft pane (`AnalyseCounted`). What gets listed does not
+  change (no method and no `counted`). A price the player set for the item is left
   alone. Where the listing price is not the one counted
   (`analysis.countsCheapest`), the pane says "Sells For:" instead of "You
   Post At:".

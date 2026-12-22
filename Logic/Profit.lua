@@ -1473,7 +1473,9 @@ function Profit:UnitCostForSale(recipeID)
     return cost.perUnit
 end
 
-function Profit:Analyse(recipeID, characterKey, method)
+-- @param counted  true when no method is given but the profit is for showing
+--   (AnalyseCounted), not for the listing the Sell tab would make
+function Profit:Analyse(recipeID, characterKey, method, counted)
     local recipe, owner = ns.Recipes:GetAny(recipeID)
     if not recipe then return nil end
 
@@ -1613,19 +1615,23 @@ function Profit:Analyse(recipeID, characterKey, method)
     --
     -- An average over the cheapest listing is not a sale anyone makes today
     -- (a player's report, 2026-12-22: a bar listed at 7s 94c counted at
-    -- 48s 05c). So the tab counts that listing instead, with this switch or
+    -- 48s 05c). So the profit shown counts that listing instead, with this switch or
     -- List At: Average Price, and the listing itself stays as set. A price
     -- the player set for the item is left alone.
-    local sellsAt = method ~= nil and competitor and unitRevenue and Profit.RIVAL_BASES[basis]
+    local sellsAt = (method ~= nil or counted) and competitor and unitRevenue and Profit.RIVAL_BASES[basis]
         and math.max(1, math.floor(competitor)) or nil
     if sellsAt and basis == "average" and sellsAt < unitRevenue then
+        analysis.countsCheapest, analysis.listsAt = true, unitRevenue
         unitRevenue, basis = sellsAt, "undercut"
-        analysis.countsCheapest = true
     end
     if method ~= nil and unitRevenue and self:CountsAverage() then
         local average, from = self:AveragePrice(recipe.outputItemID)
         if average and sellsAt and sellsAt < average then
-            unitRevenue = math.min(unitRevenue, sellsAt)
+            -- Overcutting lists above the cheapest one.
+            if unitRevenue > sellsAt then
+                analysis.countsCheapest, analysis.listsAt = true, unitRevenue
+                unitRevenue = sellsAt
+            end
         elseif average then
             unitRevenue, basis, uncertain = average, "average", nil
             analysis.listsAt = nil
@@ -1963,7 +1969,7 @@ end
 --- the queue said "cannot be disenchanted" in place of its profit). The
 --- Profit tab still ranks by DE alone.
 function Profit:AnalyseCounted(recipeID, characterKey, method)
-    local analysis = self:Analyse(recipeID, characterKey, method)
+    local analysis = self:Analyse(recipeID, characterKey, method, true)
     if method == "disenchant" and analysis and not analysis.via
         and analysis.reason == NO_WAY_REASON.disenchant then
         return self:Analyse(recipeID, characterKey, "best")
@@ -2631,7 +2637,7 @@ ns.RegisterCommand("why", L["<name, link or row number>: full cost breakdown"], 
     elseif analysis.undercut then
         ns.PrintRaw(L.Format("  cheapest rival  %s", Util.FormatMoney(analysis.competitorPrice)))
         ns.PrintRaw(L.Format("  you post at     %s  (makes %.1f)",
-            Util.FormatMoney(analysis.unitRevenue), analysis.yield))
+            Util.FormatMoney(analysis.listsAt or analysis.unitRevenue), analysis.yield))
     elseif analysis.priceUncontested then
         -- Said before the number: nobody is competing, so this price is your
         -- own materials plus the markup, not what the market is doing.
