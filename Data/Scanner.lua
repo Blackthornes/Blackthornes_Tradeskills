@@ -1853,7 +1853,12 @@ local FOLLOW_UP_AGAIN = 3
 -- player, whose own price check waits five seconds at most.
 local FOLLOW_UP_ROOM = 3
 
--- Seconds between redraws of the Profit tab while follow-ups come in.
+-- When a follow-up last answered for each item, this session. An item only
+-- you sell has no listings to stamp on its record, and would otherwise be
+-- the longest unread on every scan.
+Scanner.followedAt = {}
+
+-- Seconds between redraws of the open tab while follow-ups come in.
 local FOLLOW_UP_REDRAW = 10
 
 --- What your characters make and what goes into it: { [itemID] = 1 } for
@@ -1897,7 +1902,7 @@ function Scanner:FollowUpOwned(itemIDs, crafts)
     local readAt = {}
     for _, itemID in ipairs(first) do
         local record = ns.Prices:Get(itemID)
-        readAt[itemID] = record and tonumber(record.ladderAt) or 0
+        readAt[itemID] = math.max(record and tonumber(record.ladderAt) or 0, self.followedAt[itemID] or 0)
     end
     table.sort(first, function(a, b)
         if crafts[a] ~= crafts[b] then return crafts[a] < crafts[b] end
@@ -1946,7 +1951,10 @@ function Scanner:NextFollowUp()
             tries[itemID] = (tries[itemID] or 0) + 1
             if tries[itemID] < FOLLOW_UP_AGAIN then list[#list + 1] = itemID end
         end
-        if status == "fresh" or status == "empty" then Scanner:RedrawAfterLearn(FOLLOW_UP_REDRAW) end
+        if status == "fresh" or status == "empty" then
+            Scanner.followedAt[itemID] = time()
+            Scanner:RedrawAfterLearn(FOLLOW_UP_REDRAW)
+        end
 
         if not current then return end
         -- The slot is busy after a click, so wait before the next.
@@ -2452,19 +2460,22 @@ Scanner.REDRAW_TABS = { disenchanting = 0.2, deals = 0.2, profit = 2 }
 --- showing it, once for a burst of results. Nothing redrew before, so
 --- Buy for on the Disenchanting tab kept a listing someone had bought
 --- until something else happened to redraw it.
---- @param slow seconds the Profit tab waits, when many answers are coming:
----   each redraw ranks every craft from the start
+--- @param slow seconds to wait instead, when many answers are coming: each
+---   redraw works the whole list out again
 function Scanner:RedrawAfterLearn(slow)
-    if self.learnRedrawQueued then return end
     local ui = ns.UI
     local wait = ui and ui.RefreshActiveTab and self.REDRAW_TABS[ui.activeTab]
     if not wait then return end
-    if slow and ui.activeTab == "profit" then wait = slow end
+    wait = slow or wait
     if not (C_Timer and C_Timer.After) then return end
 
-    self.learnRedrawQueued = true
+    -- One waiting that comes sooner covers this; a later one gives way.
+    local due = GetTime() + wait
+    if self.learnRedrawDue and self.learnRedrawDue <= due then return end
+    self.learnRedrawDue = due
     C_Timer.After(wait, function()
-        Scanner.learnRedrawQueued = false
+        if Scanner.learnRedrawDue ~= due then return end
+        Scanner.learnRedrawDue = nil
         local now = ns.UI
         if not (now and Scanner.REDRAW_TABS[now.activeTab]) then return end
         local redraw = now.activeTab == "profit" and now.RefreshActiveTabOverFrames or now.RefreshActiveTab

@@ -174,6 +174,39 @@ do
     check("a drop a search has seen is not held again", #game.ah.searched <= 8, true)
 end
 
+print("\nmore listings of your own than one scan's searches")
+do
+    local game = Visit(45)
+    local ns = game.ns
+    local rows = Crash(game)
+    -- Every made item but the last few is listed by the player alone, and so
+    -- are most materials.
+    local mine, left = {}, 0
+    for itemID in pairs(Crafts(game)) do
+        if left < 64 then mine[itemID], left = true, left + 1 end
+    end
+    for index, row in ipairs(rows) do
+        local itemID = row.itemKey.itemID
+        if mine[itemID] then
+            rows[index] = game:Row(itemID, 200 + index * 7, true)
+            game:Book(itemID, { 200 + index * 7 }, true)
+            ns.Prices:Get(itemID).rivalMin = nil
+        end
+    end
+    ns.Auctions.GetOwnMinPrice = function(_, itemID) return mine[itemID] and 200 + (itemID - 1000) * 7 or nil end
+    local function Old()
+        local old = 0
+        for itemID in pairs(Crafts(game)) do
+            if not mine[itemID] and ns.Prices:GetValue(itemID, "lowest") ~= math.floor((180 + (itemID - 1000) * 7) / 5) then
+                old = old + 1
+            end
+        end
+        return old
+    end
+    for _ = 1, 2 do game:Sweep(rows); game:Wait(230) end
+    check("your own do not take every turn", Old(), 0)
+end
+
 print("\nthe player's own price check in the middle of it")
 do
     local game = Visit()
@@ -261,10 +294,17 @@ do
     game:Wait(15)
     check("the prices searched after the scan redraw it", redraws > 0, true)
     redraws = 0
+    ns.Scanner:RedrawAfterLearn(10)
     game:Book(1002, { 77, 78 })
     game:Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 1002, itemLevel = 0, itemSuffix = 0 })
     game:Wait(3)
-    check("so does a search the player made", redraws, 1)
+    check("so does a search the player made, without waiting for the rest", redraws, 1)
+    ns.UI.activeTab = "deals"
+    redraws = 0
+    ns.UI.RefreshActiveTab = function() redraws = redraws + 1 end
+    game:Sweep(Crash(game))
+    game:Wait(40)
+    check("another tab is not worked out for each answer", redraws <= 5, true)
 end
 
 print(("\n%d passed, %d failed"):format(passed, failed))
