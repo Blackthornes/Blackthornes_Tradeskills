@@ -1918,8 +1918,11 @@ function Scanner:FollowUpOwned(itemIDs, crafts)
     self:NextFollowUp()
 end
 
-function Scanner:NextFollowUp()
+--- @param from  the list a waiting timer belongs to; it stops once a newer
+--   scan's list has taken over
+function Scanner:NextFollowUp(from)
     local list = self.followUp
+    if from and from ~= list then return end
     if not list or #list == 0 or not self.isAuctionHouseOpen then
         self.followUp = nil
         return
@@ -1929,19 +1932,19 @@ function Scanner:NextFollowUp()
     -- Come back rather than take the slot.
     if self.pendingItem or (ns.MyAuctions and ns.MyAuctions.checking)
         or (ns.AHBuys and ns.AHBuys.IsBuying and ns.AHBuys:IsBuying()) then
-        C_Timer.After(3, function() Scanner:NextFollowUp() end)
+        C_Timer.After(3, function() Scanner:NextFollowUp(list) end)
         return
     end
 
     local queue = ns.AHQueue
     if queue and queue.RecentSendCount and queue:RecentSendCount() >= queue.BUDGET_MAX - FOLLOW_UP_ROOM then
-        C_Timer.After(1, function() Scanner:NextFollowUp() end)
+        C_Timer.After(1, function() Scanner:NextFollowUp(list) end)
         return
     end
 
     local itemID = table.remove(list, 1)
 
-    self:ScanItem(itemID, function(_, _, _, _, _, _, status)
+    local started = self:ScanItem(itemID, function(_, _, _, _, _, _, status)
         -- A newer scan's list has taken over.
         local current = Scanner.followUp == list
 
@@ -1960,11 +1963,13 @@ function Scanner:NextFollowUp()
         if not current then return end
         -- The slot is busy after a click, so wait before the next.
         if status == "superseded" then
-            C_Timer.After(3, function() Scanner:NextFollowUp() end)
+            C_Timer.After(3, function() Scanner:NextFollowUp(list) end)
         else
             Scanner:NextFollowUp()
         end
     end, { priority = ns.AHQueue and ns.AHQueue.PRIORITY.scan, quiet = true, expires = FOLLOW_UP_WAIT })
+    -- Never sent, so no answer will move the list on.
+    if not started then C_Timer.After(1, function() Scanner:NextFollowUp(list) end) end
 end
 
 --- Search for one item's real order book.
@@ -2004,6 +2009,10 @@ function Scanner:ScanItem(itemID, callback, opts)
     self.recentItemScans = self.recentItemScans or {}
 
     local last = self.recentItemScans[recentKey]
+    -- A follow-up for this very item is still out: the player's click has to
+    -- wait for a real answer, not the price from before it.
+    local out = self.pendingItem
+    if out and out.quiet and not opts.quiet and out.recentKey == recentKey then last = nil end
     if last and (GetTime() - last) < 20 then
         -- Answered from a search made moments ago. That is still a checked
         -- price, not a check that failed to happen, and the caller is told

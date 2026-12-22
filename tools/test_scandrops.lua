@@ -307,5 +307,51 @@ do
     check("another tab is not worked out for each answer", redraws <= 5, true)
 end
 
+print("\na second scan while the first one's list waits its turn")
+do
+    local game = Visit()
+    local ns = game.ns
+    local queue = ns.AHQueue
+    local full = queue.RecentSendCount
+    queue.RecentSendCount = function() return 99 end
+    ns.Scanner:FollowUpOwned({ 1001 })
+    ns.Scanner:FollowUpOwned({ 1002 })
+    local asked = {}
+    ns.Scanner.ScanItem = function(_, itemID, callback) asked[#asked + 1] = { itemID, callback } return true end
+    queue.RecentSendCount = full
+    game:Wait(3)
+    check("one list goes on, not two", #asked, 1)
+    asked[1][2](1002, nil, nil, nil, nil, nil, "unavailable")
+    game:Wait(3)
+    check("and its last item is asked for again", asked[2] and asked[2][1], 1002)
+end
+
+print("\nan item the game can't look up")
+do
+    local game = Visit()
+    local make = game.env.C_AuctionHouse.MakeItemKey
+    game.env.C_AuctionHouse.MakeItemKey = function(id) if id ~= 1001 then return make(id) end end
+    game.ns.Scanner:FollowUpOwned({ 1001, 1002 })
+    game:Wait(10)
+    check("the rest of the list is still searched", game.ah.searched[1], 1002)
+end
+
+print("\na click on the very item being searched after a scan")
+do
+    local game = Visit()
+    local ns = game.ns
+    game:Book(1001, { 40, 40, 41 })
+    ns.Scanner:FollowUpOwned({ 1001 })
+    for _ = 1, 50 do
+        if #game.ah.searched > 0 then break end
+        game:Frames(1, 0.02)
+    end
+    local status
+    ns.Scanner:ScanItem(1001, function(_, _, _, _, _, _, answer) status = answer end)
+    check("is not answered before the search is", status, nil)
+    game:Wait(5)
+    check("and gets a real answer", status, "fresh")
+end
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 assert(failed == 0, "scan drops checks failed")
