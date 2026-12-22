@@ -139,11 +139,12 @@ function PercentOfValue.PriceOf(kind, data)
         if kind == "browse" then
             return data.minPrice, id
         end
-        -- One listing: its buyout, per item when it holds a stack.
+        -- One listing: its buyout, per item when it holds a stack. A count
+        -- beside gear is no stack.
         local buyout = data.buyoutAmount
         if type(buyout) ~= "number" or buyout <= 0 then return nil end
         local quantity = type(data.quantity) == "number" and data.quantity > 1 and data.quantity or 1
-        return buyout / quantity, id, data.itemLink
+        return ns.Util.UnitPriceFromStack(id, buyout, quantity), id, data.itemLink
     end)
     if not ok then return nil end
     return Number(price), Number(itemID), type(link) == "string" and link or nil
