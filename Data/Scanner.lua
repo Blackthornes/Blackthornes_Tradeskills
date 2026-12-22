@@ -1541,7 +1541,8 @@ function Scanner:ReadReplicateResults(numItems, reread)
                     and not Util.NeverStacks(itemID)) then
                 commodities[itemID] = true
                 if quantity > 1 and buyoutPrice >= quantity then
-                    unitPrice = math.floor(buyoutPrice / quantity + 0.5)
+                    -- Only a commodity gets here.
+                    unitPrice = math.floor(buyoutPrice / quantity + 0.5) -- bug-pattern-ok: buyout-over-count
                 else
                     unitPrice = buyoutPrice
                 end

@@ -250,6 +250,14 @@ PATTERNS = [
         "bad": "local ok, width = pcall(Theme.TextWidth, \"small\", words)",
         "good": "local width = SharedWidth(\"small\", words)",
     },
+    {
+        "id": "buyout-over-count",
+        "why": "A listing's buyout was divided by the count beside it. For gear that count is no stack, so an 84s belt passed for under 1s. Ask Tradeskills' Util.UnitPriceFromStack.",
+        "found": "quick buy and percent of value on gear (2026-12-22)",
+        "regex": r"[bB]uyout\w*\s*/",
+        "bad": "if buyout / qty <= cur.most then",
+        "good": "if Util.UnitPriceFromStack(cur.itemID, buyout, qty) <= cur.most then",
+    },
 ]
 
 
