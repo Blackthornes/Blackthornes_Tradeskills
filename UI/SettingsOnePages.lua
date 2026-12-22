@@ -372,6 +372,8 @@ function OnePage.pricing(kit)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         if ns.AuctionatorPrices then ns.AuctionatorPrices:Forget() end
         if ns.Prices and ns.Prices.Touch then ns.Prices:Touch() end
+        -- With TSM Prices back on, Prefer TSM Prices waits for scans' hours again.
+        if ns.Prices and ns.Prices.WaitForHours then ns.Prices:WaitForHours() end
         Redraw()
         kit:Sync()
     end
@@ -405,7 +407,7 @@ function OnePage.pricing(kit)
     end)
     local tsmRows = {}
     local preferRow, prefer = kit:Switch(L["Prefer TSM Prices:"],
-        L["Uses TSM's price whenever TSM has one. Posting prices still come from your scans."],
+        L["Uses TSM's price once your own scan is an hour old. Posting prices still come from your scans."],
         OffKey("preferTsmPrices"), function(on) ns.Prices:SetPrefersTSM(on); Redraw() end)
     tsmRows[#tsmRows + 1] = { preferRow, prefer }
     local function Source(key)

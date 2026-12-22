@@ -797,7 +797,7 @@ local DEFAULTS = {
         -- 2026-10-12). See Logic/TSMPrices.lua.
         tsmPrices = true,
         -- Use TSM's price once your own scan is more than an hour old
-        -- (the owner, 2026-11-12). Off unless ticked; never rename it.
+        -- (the owner, 2026-12-22). Off unless ticked; never rename it.
         -- See Prices:PreferredTSM.
         preferTsmPrices = false,
         -- The tooltip's "Sold a day" from TSM's DBRegionSoldPerDay (a
