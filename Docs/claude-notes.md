@@ -2307,6 +2307,12 @@ names stay `deDE` and `Locale/deDE.lua`.
   The tests load single files with a stub `ns`, so every file that shows
   text opens with `local L = ns.L or setmetatable({ Format =
   string.format }, { __index = function(_, key) return key end })`.
+- **Each translation loads in its own language only** (2026-12-22): its TOC
+  line ends in `[AllowLoadTextLocale deDE]`. Before, every login read all
+  five and threw four or five away (about 20 ms and 5 MB in the tests' Lua).
+  A new language file needs its own mark; `tools/test_languagemarks.lua`
+  checks each. A tool or test that reads the TOC must expect the mark after
+  the file name.
 - **Adding a string:** `L["English text"]` or `L.Format("English %s",
   value)`, a literal where it is written, one whole sentence a key (never
   pieces joined with `..`), both forms for a plural; add its line to
