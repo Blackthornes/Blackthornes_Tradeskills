@@ -1,41 +1,47 @@
--- /bts probe says whether the game heeds the language marks in the TOC
--- (2026-12-22): one tiny file is marked for English, one for German.
+-- The game loads only the player's own translation (2026-12-22): each file in
+-- Locale/ is marked in the TOC with its language. A translation left unmarked
+-- is read at every login and thrown away; one with the wrong mark leaves its
+-- players in English.
 
-local function noop() end
-local savedLocale = GetLocale
+local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 local failures = 0
-local function check(label, ok, note)
+local function check(label, got, want)
+  local ok = got == want
   if not ok then failures = failures + 1 end
-  print(string.format("  %-4s  %s%s", ok and "ok" or "FAIL", label, (not ok and note) and ("  " .. tostring(note)) or ""))
+  print(string.format("  %-4s  %s%s", ok and "ok" or "FAIL", label,
+    ok and "" or ("  got " .. tostring(got) .. ", want " .. tostring(want))))
 end
 
---- The probe's words with the files given loaded, in a game in `locale`.
-local function Say(files, locale)
-  GetLocale = function() return locale end
-  local ns = { COLORS = setmetatable({}, { __index = function() return "ffffffff" end }), Util = {},
-    RegisterCommand = noop, RegisterEvent = noop, RegisterHiddenCommand = noop }
-  ns.NewModule = function(name) ns[name] = ns[name] or {} return ns[name] end
-  for _, file in ipairs(files) do
-    assert(loadfile(lfs_cwd .. "/Probe/" .. file .. ".lua"))("Blackthornes_TS", ns)
+local MARKS = {}
+for line in io.lines(lfs_cwd .. "/Blackthornes_TS.toc") do
+  local code, rest = line:match("^Locale\\(%a+)%.lua%s*([^\r]*)")
+  if code and code ~= "Locale" then MARKS[code] = rest end
+end
+
+print("every translation is marked for its own language")
+for code, marked in pairs(MARKS) do
+  local want = code == "esES" and "esES, esMX" or code
+  check(code, marked, "[AllowLoadTextLocale " .. want .. "]")
+end
+
+print("\neach game loads its own translation and no other")
+local WORDS = { enUS = "Almost There", deDE = "Fast lohnend", frFR = "Presque rentable",
+  esES = "Casi rentable", esMX = "Casi rentable", ruRU = "Почти выгодно", zhCN = "快要赚钱", koKR = "Almost There" }
+local realLoad = loadfile
+for locale, word in pairs(WORDS) do
+  local read = {}
+  loadfile = function(path, ...)
+    local code = path:match("/Locale/(%a+)%.lua$")
+    if code and code ~= "Locale" then read[#read + 1] = code end
+    return realLoad(path, ...)
   end
-  assert(loadfile(lfs_cwd .. "/Probe/Probe.lua"))("Blackthornes_TS", ns)
-  return ns.Probe.LanguageMarks()
+  local ok, game = pcall(Full.New, { locale = locale })
+  loadfile = realLoad
+  assert(ok, game)
+  local own = locale == "esMX" and "esES" or locale
+  check(locale .. " reads", table.concat(read, " "), MARKS[own] and own or "")
+  check(locale .. " says", game.ns.L["Almost There"], word)
+  check(locale .. " loads with no error", #game.loadFailed, 0)
 end
-local function Works(words) return words:find("|rWORK", 1, true) or words:find("WORK|r", 1, true) and not words:find("DO NOT", 1, true) end
 
-local EN, DE = "LoadTestEnglish", "LoadTestGerman"
-check("only the English file, English game: they work", Works(Say({ EN }, "enUS")), Say({ EN }, "enUS"))
-check("only the German file, German game: they work", Works(Say({ DE }, "deDE")), Say({ DE }, "deDE"))
-check("both files: they do not", not Works(Say({ EN, DE }, "enUS")))
-check("neither file: they do not", not Works(Say({}, "enUS")))
-check("only the German file in an English game: they do not", not Works(Say({ DE }, "enUS")))
-check("neither file in a French game: can't tell", Say({}, "frFR"):find("can't tell", 1, true))
-check("both files in a French game: they do not", Say({ EN, DE }, "frFR"):find("DO NOT WORK", 1, true))
-
-local toc = assert(io.open(lfs_cwd .. "/Blackthornes_TS.toc")):read("*a")
-check("the TOC marks each file for its language",
-  toc:find("Probe\\LoadTestEnglish.lua [AllowLoadTextLocale enUS]", 1, true)
-  and toc:find("Probe\\LoadTestGerman.lua [AllowLoadTextLocale deDE]", 1, true))
-
-GetLocale = savedLocale
 if failures > 0 then error(failures .. " check(s) failed") end

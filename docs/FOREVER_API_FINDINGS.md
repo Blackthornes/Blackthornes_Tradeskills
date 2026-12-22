@@ -677,3 +677,12 @@ and `Texture:SetTexelSnappingBias(0)`, as retail does for thin lines, so a
 line stays one sharp pixel at any UI scale. Not yet seen on Forever. Both
 calls run inside a pcall: a client without them draws the same line,
 perhaps a little soft at some scales, and nothing breaks.
+
+## Files loaded by language (probed 2026-12-22)
+
+A TOC line can name the languages its file is for:
+`Locale\deDE.lua [AllowLoadTextLocale deDE]`, or two with a comma,
+`[AllowLoadTextLocale esES, esMX]`. The names are those `GetLocale()`
+returns. Tested on 1.60.1 (build 71542) in an English game with two marked
+files: the one marked `enUS` loaded and the one marked `deDE` did not. The
+comma form was not tested in the game; retail's documents give it.

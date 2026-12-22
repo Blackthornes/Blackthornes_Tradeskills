@@ -272,7 +272,7 @@ function M.New(opts)
     env.UISpecialFrames = {}
     env.StaticPopupDialogs = {}
     env.geterrorhandler = function() return function(err) game.errors[#game.errors + 1] = tostring(err) end end
-    env.GetLocale = function() return "enUS" end
+    env.GetLocale = function() return opts.locale or "enUS" end
     env.GetBuildInfo = function() return "1.60.1", "70959", "Dec 1 2026", 16001 end
     env.UnitGUID = function(unit) if unit == "player" then return guid end end
     env.UnitName = function(unit) if unit == "player" then return "Tester" end end
@@ -479,6 +479,13 @@ function M.New(opts)
     game.loadFailed = {}
     for line in io.lines(root .. "/Blackthornes_TS.toc") do
         line = line:gsub("\r$", "")
+        -- "Locale\deDE.lua [AllowLoadTextLocale deDE]" loads in that language
+        -- alone, as in the game.
+        local only = line:match("%[AllowLoadTextLocale ([^%]]+)%]")
+        if only then
+            line = (", " .. only .. ","):find(" " .. env.GetLocale() .. ",", 1, true)
+                and line:gsub("%s*%[.*$", "") or ""
+        end
         if line ~= "" and not line:find("^#") and line:find("%.lua$") then
             local file = line:gsub("\\", "/")
             local chunk, err = loadfile(root .. "/" .. file)
