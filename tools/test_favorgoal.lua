@@ -308,6 +308,70 @@ View:PriceUpdated(500)
 View:Cancel()
 check("Cancel tells the game", View.pending == nil and cancelled == 1)
 
+-- The game holds one price at a time and its answers name no item, so an
+-- ask from its own buy pane, Snipe or Blackthornes UI used to land on Pay.
+-- Logic/AHBuys.lua sees every ask, whoever made it.
+ns.AHBuys = {}
+local MINE, COUNT = best.best.itemID, best.best.count
+C_AuctionHouse.StartCommoditiesPurchase = function(itemID, count)
+    started[#started + 1] = { itemID, count }
+    ns.AHBuys.quote = { itemID = itemID, quantity = count }
+end
+local waits = {}
+C_Timer = { After = function(seconds, fn) waits[#waits + 1] = { seconds, fn } end }
+local function Quoted()
+    View.pending = nil
+    View:BuyNext()
+    View:PriceUpdated(1234)
+    return View.pending and View.pending.phase == "quoted" and View.pending.total == 1234
+end
+cancelled, confirmed = 0, {}
+check("our own price is shown", Quoted())
+C_AuctionHouse.StartCommoditiesPurchase(LINEN, 50)
+View:PriceUpdated(990000)
+check("another item's price never shows on Pay", View.pending == nil)
+check("and the other ask is left alone", cancelled == 0)
+Quoted()
+C_AuctionHouse.StartCommoditiesPurchase(MINE, COUNT + 5)
+View:PriceUpdated(990000)
+check("nor does another count of the same item", View.pending == nil)
+Quoted()
+C_AuctionHouse.StartCommoditiesPurchase(LINEN, 50)
+View:BuyNext()
+check("Pay with our price already gone buys nothing", #confirmed == 0 and View.pending == nil)
+Quoted()
+View:BuyNext()
+C_AuctionHouse.StartCommoditiesPurchase(LINEN, 50)
+View:PriceUpdated(990000)
+View:Unavailable()
+View:Failed()
+check("paid for: another item's answers change nothing", #confirmed == 1 and View.pending
+    and View.pending.phase == "buying")
+local hadBefore = View:Extra(MINE)
+View:Succeeded()
+check("and the buy still counts", View.pending == nil and View:Extra(MINE) == hadBefore + COUNT)
+View.bought = {}
+Quoted()
+View:BuyNext()
+View:PriceUpdated(1500)
+check("our own price again in place of the buy: a new total to pay",
+    View.pending.phase == "quoted" and View.pending.total == 1500 and #confirmed == 2)
+View:PriceUpdated(0)
+check("a price of nothing is no price", View.pending.total == 1500)
+waits = {}
+Quoted()
+check("Pay lets go when the price runs out", waits[#waits][1] == View.PRICE_KEEP)
+waits[#waits][2]()
+check("and tells the game", View.pending == nil and cancelled == 1)
+C_AuctionHouse.GetQuoteDurationRemaining = function() return 12 end
+Quoted()
+check("the game says how long it lasts", waits[#waits][1] == 12)
+View:PriceUpdated(1300)
+waits[#waits - 1][2]()
+check("an older price's wait does not end a newer one", View.pending and View.pending.total == 1300)
+View.pending = nil
+ns.AHBuys = nil
+
 bags[best.itemID], bags[best.best.itemID] = nil, nil
 MerchantsFavor:SetGoal(nil)
 check("with no goal there are no steps", #View:Steps() == 0)

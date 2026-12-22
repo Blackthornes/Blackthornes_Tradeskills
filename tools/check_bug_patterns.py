@@ -186,6 +186,14 @@ PATTERNS = [
         "good": "Theme.Fill(menu, \"window\")",
     },
     {
+        "id": "see-through-card",
+        "why": "A card that floats over the world painted its back with a see-through key (well, glass or a row band), so in the glass look its words had nothing dark behind them.",
+        "found": "the shared notes (UI/Notice.lua) in the glass look",
+        "regex": r"\bcard\.\w+\s*:\s*SetColorTexture\(\s*(?:Theme\.)?(?:Color|Unpack)\(\s*[\"'](well|glass|glassAlt|row|rowAlt)[\"']",
+        "bad": "card.fill:SetColorTexture(Color(\"glass\", 0.94))",
+        "good": "card.fill:SetColorTexture(Color(\"window\", 0.94))",
+    },
+    {
         "id": "emote-from-addon",
         "why": "An emote sent from addon code got the addon blocked.",
         "found": "Farmer milestone emote (ADDON BLOCKED)",

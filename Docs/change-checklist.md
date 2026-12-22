@@ -615,3 +615,11 @@ Check: Every way in (the rail, Route, the swap gem's join, at the auction
 Why: Joined with the swap gem from Full Window's own window at the auction
   house, the one window docked without the Auction House tab, and in the
   glass look the tabs and their glass hung off its bottom (2026-12-19).
+
+## Reading a tab's widgets from outside its file
+Lines: UI\.tabs\b|UI\.tabs\[|widgets\.\w+List
+Check: A tab is built when it is first opened (`UI:NeedTab`), so code that
+  reaches into one calls `UI:NeedTab(key)` first, and nothing leans on a
+  tab's build having run at login.
+Why: The Merchant's Favor crates were filled by the Deals tab's build, so
+  building tabs late would have left Favors without them (2026-12-21).

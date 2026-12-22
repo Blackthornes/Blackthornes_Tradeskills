@@ -127,6 +127,9 @@ BlackthornesFarmer = nil
 s = MP:Summary(now - 3600, now + 1)
 
 print("\nvendor buyback")
+-- With no timer a look is taken at once (tools/test_vendorsales.lua runs the wait).
+local timer = C_Timer
+C_Timer = nil
 local list = { { itemID = LOOT, quantity = 2, price = 40 } }
 MP:NoteBuyback(list)
 s = MP:Summary(now - 3600, now + 1)
@@ -146,6 +149,8 @@ check("the same stack again is another sale", MP:Summary(now - 3600, now + 1).me
 MP.buybackSeen = nil
 MP:NoteBuyback(list)
 check("a new visit starts a new baseline", MP:Summary(now - 3600, now + 1).methods.vendored.n, 6)
+
+C_Timer = timer
 
 print("\ndisenchant")
 MP:NoteDisenchant(SWORD, { [DUST] = 3 })

@@ -1066,15 +1066,9 @@ local function UpdateRow(row, line)
 
     local limitApplies = line.atPostLimit and not CraftPanel:IgnoringLimit()
 
-    if limitApplies then
-        row.detail:SetTextColor(Theme.Unpack("warn"))
-    elseif line.priceable and line.profit < 0 then
-        row.detail:SetTextColor(Theme.Unpack("loss"))
-    elseif line.queued > 0 then
-        row.detail:SetTextColor(Theme.Unpack("accent"))
-    else
-        row.detail:SetTextColor(Theme.Unpack("muted"))
-    end
+    -- Red is for gold you'd lose, and the profit beside it says that. "No
+    -- materials" in red read as an error (2026-12-21).
+    row.detail:SetTextColor(Theme.Unpack(line.queued > 0 and "accent" or "muted"))
 
     if limitApplies and line.waitingForLow then
         row.add.tooltipText = L.Format("You have %d %s. More are queued once you're down to %d. Tick Ignore max on hand to queue more now.",

@@ -667,7 +667,46 @@ local function OneLine(cell)
     cell.rowNeed, cell.rowNeedText = nil, nil
 end
 
+-- The heading over the crafts that almost pay (Profit.AlmostPays), a row of
+-- the list with words alone on it.
+local NEAR_HEADING = { heading = true }
+-- At most this many of them.
+local NEAR_MOST = 8
+
+local function IsHeading(entry)
+    return entry == NEAR_HEADING
+end
+
+--- Turn a row into the heading, or back into a craft's row.
+local function ShowHeading(row, on)
+    if (rawget(row, "headed") == true) == on then return end
+    row.headed = on
+    if on and not rawget(row, "heading") then
+        row.heading = Theme.CreateLabel(row, "small", "accent")
+        row.heading:SetPoint("LEFT", 8 + MARK_GUTTER, 0)
+        row.heading:SetText(L["Almost There"])
+    end
+    row.heading:SetShown(on)
+    row.icon:SetShown(not on)
+    if not on then return end
+    row.name:SetText("")
+    for _, cell in pairs(row.cells) do
+        OneLine(cell)
+        cell:SetText("")
+    end
+    row.marginBar:Set(nil)
+    row.demandBar:Set(nil)
+    Theme.SetMark(row.mark, nil)
+    -- Takes the week's line off, and has the next craft draw its own.
+    DrawTrend(row, NEAR_HEADING, false)
+    row.cells.trend:SetText("")
+    if row.spark then row.spark.key = false end
+end
+
 local function UpdateRow(row, analysis)
+    ShowHeading(row, IsHeading(analysis))
+    if IsHeading(analysis) then return end
+
     -- Rows are recycled, so one built under a different column set has to
     -- be re-anchored before it is filled.
     if row.layoutVersion ~= layoutVersion or row.columnsVersion ~= ns.Columns.version then
@@ -1008,11 +1047,31 @@ local function CrafterButton(crafters, index)
     return button
 end
 
+--- The material price that makes a craft that almost pays break even, under
+--- its profit. @return true while the line shows
+local function UpdatePaysWhen(detail, analysis)
+    local line = rawget(detail, "paysWhen")
+    if type(line) ~= "table" then return false end
+    local itemID, each
+    if analysis and ns.Profit.PaysWhen then itemID, each = ns.Profit.PaysWhen(analysis) end
+    line:SetShown(itemID ~= nil)
+    if not itemID then return false end
+    local name = Util.GetItemName(itemID)
+    if name == L.Format("item %d", itemID) then awaitingItemData = true end
+    -- A price stays whole when the line wraps.
+    local price = Util.FormatMoney(each, { short = true }):gsub("(|[rt]) ", "%1\194\160")
+    line:SetText(L.Format("Pays when %s costs %s or less.", name, price))
+    return true
+end
+
 --- Fill the guildmates line for a craft, or hide it. The names go on one
 --- row, as many as fit, then "+N more".
 local function UpdateCrafters(detail, analysis)
     local crafters = rawget(detail, "crafters")
     if type(crafters) ~= "table" then return end
+    -- Under the profit, or under the "Pays when" line while it shows.
+    local above, indent = detail.subtitle, 0
+    if UpdatePaysWhen(detail, analysis) then above, indent = detail.paysWhen, 38 end
     for _, button in ipairs(crafters.names) do button:Hide() end
 
     local names = {}
@@ -1024,9 +1083,12 @@ local function UpdateCrafters(detail, analysis)
     detail.reagentHeading:ClearAllPoints()
     if #names == 0 then
         crafters:Hide()
-        detail.reagentHeading:SetPoint("TOPLEFT", detail.subtitle, "BOTTOMLEFT", -38, -12)
+        detail.reagentHeading:SetPoint("TOPLEFT", above, "BOTTOMLEFT", indent - 38, -12)
         return
     end
+    crafters:ClearAllPoints()
+    crafters:SetPoint("TOPLEFT", above, "BOTTOMLEFT", indent, -6)
+    crafters:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     crafters:Show()
     detail.reagentHeading:SetPoint("TOPLEFT", crafters, "BOTTOMLEFT", -38, -8)
 
@@ -1115,6 +1177,16 @@ local function BuildDetail(parent)
     subtitle:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     subtitle:SetWordWrap(true)
     detail.subtitle = subtitle
+
+    -- A craft that almost pays says what its costliest material must cost
+    -- (UpdatePaysWhen). Out under the icon and wrapped inside the pane.
+    local paysWhen = Theme.CreateLabel(detail, "small", "text")
+    paysWhen:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", -38, -6)
+    paysWhen:SetWidth(DETAIL_WIDTH - 24)
+    paysWhen:SetJustifyH("LEFT")
+    paysWhen:SetWordWrap(true)
+    paysWhen:Hide()
+    detail.paysWhen = paysWhen
 
     -- Guildmates online who can make it (Logic/GuildCrafters.lua): a line
     -- under the subtitle, shown only when someone is, each name a click
@@ -2659,26 +2731,37 @@ local function RankOptions()
         skillLineID = state.profession,
         method = Method(),
         keepOrder = state.heldOrder,
+        near = true,
     }
 end
 
 --- The ranking narrowed to the search, its order held for the next redraw.
-local function Narrow(ranked)
+--- The crafts that almost pay wait in state.near for Draw; only the ones
+--- that belong on the list are returned, so Queue All takes no others.
+local function Narrow(ranked, near)
     if state.search ~= "" then
         local needle = state.search:lower()
-        local filtered = {}
-
-        for _, analysis in ipairs(ranked) do
-            if (analysis.name or ""):lower():find(needle, 1, true) then
-                filtered[#filtered + 1] = analysis
+        local function Named(list)
+            local filtered = {}
+            for _, analysis in ipairs(list or {}) do
+                if (analysis.name or ""):lower():find(needle, 1, true) then
+                    filtered[#filtered + 1] = analysis
+                end
             end
+            return filtered
         end
-        ranked = filtered
+        ranked, near = Named(ranked), Named(near)
     end
 
+    -- The rows that almost pay are held too, after the rest: queueing one up
+    -- to its limit must not make it vanish under the cursor either.
     state.heldOrder = {}
     for index, analysis in ipairs(ranked) do
         state.heldOrder[analysis.recipeID] = index
+    end
+    state.near = near or {}
+    for index, analysis in ipairs(state.near) do
+        state.heldOrder[analysis.recipeID] = #ranked + index
     end
 
     return ranked
@@ -2698,16 +2781,16 @@ local function RankedFrom()
         tostring(ns.Config and ns.Config.changes) }, "|")
 end
 
-local function Keep(ranked, from)
+local function Keep(from, ranked, near)
     local copy = {}
     for index, analysis in ipairs(ranked) do copy[index] = analysis end
-    kept = { results = copy, from = from }
-    return ranked
+    kept = { results = copy, near = near, from = from }
+    return ranked, near
 end
 
 local function BuildList()
     local from = RankedFrom()
-    return Narrow(Keep(ns.Profit:GetRanked(RankOptions()), from))
+    return Narrow(Keep(from, ns.Profit:GetRanked(RankOptions())))
 end
 
 -- Picking the tab analysed every recipe in one frame, a stall with a few
@@ -2771,9 +2854,9 @@ local function RankInSlices()
             ranking = nil
             if not StillShowing() then return end
             -- Kept only when nothing moved while it was worked out.
-            local ranked = ns.Profit:FinishRanked(steps)
-            if from == RankedFrom() then Keep(ranked, from) else kept = nil end
-            Draw(Narrow(ranked))
+            local ranked, near = ns.Profit:FinishRanked(steps)
+            if from == RankedFrom() then Keep(from, ranked, near) else kept = nil end
+            Draw(Narrow(ranked, near))
         end,
     })
     ranking = worker
@@ -2855,7 +2938,26 @@ local function SearchChanged()
         and last.from == RankedFrom()) then
         return Refresh()
     end
-    Draw(Narrow(ns.Profit:RankAgain(last.results, RankOptions())))
+    Draw(Narrow(ns.Profit:RankAgain(last.results, RankOptions(), last.near)))
+end
+
+--- The name under Best Right Now: gold under the mouse, else its rarity.
+local function ColorBest()
+    local first = widgets.cardPanels and widgets.cardPanels[1]
+    if not (first and widgets.best) then return end
+    if first.pick and first.pick.hovered then
+        first.value:SetTextColor(Theme.Unpack("accentHi"))
+    else
+        Theme.SetItemNameColor(first.value, widgets.best.outputItemID, "text")
+    end
+end
+
+--- Show a craft in the detail pane, and light its row.
+local function Pick(analysis)
+    state.selected, state.picked = analysis, true
+    local fresh = ns.Profit:Analyse(analysis.recipeID, nil, Method())
+    UpdateDetail(fresh)
+    return fresh
 end
 
 --- The three cards over the list: the craft that pays most each, how many
@@ -2874,9 +2976,11 @@ local function UpdateCards(data)
     end
 
     local first = panels[1]
+    widgets.best = best
+    if first.pick then first.pick:SetShown(best ~= nil) end
     if best then
         first.value:SetText(best.name or "")
-        Theme.SetItemNameColor(first.value, best.outputItemID, "text")
+        ColorBest()
         first.note:SetText(L.Format("%s each", "+" .. Util.FormatMoney(best.profitPerUnit or best.profit)))
     else
         first.value:SetText("--")
@@ -2908,6 +3012,105 @@ local function UpdateCards(data)
     if FitCards then
         FitCards()
     end
+end
+
+--- The crafts that minimums keep off the list, for its message when it is
+--- empty.
+local function HiddenByMinimums()
+    return ns.Profit:GetRanked({
+        accountWide = state.accountWide,
+        ignorePostLimit = state.ignorePostLimit,
+        craftableOnly = state.craftableOnly,
+        includeUnpriceable = state.includeUnpriceable,
+        hideCamp = HidesCamp(),
+        skillLineID = state.profession,
+        method = Method(),
+        minProfit = 0,
+        minMargin = 0,
+    })
+end
+
+--- How many rows of the usual height the list holds, and its size in short.
+local function NearFit()
+    local okHeight, height = pcall(widgets.list.GetHeight, widgets.list)
+    local okWidth, width = pcall(widgets.list.GetWidth, widgets.list)
+    if not okHeight or type(height) ~= "number" then return 0, "" end
+    local rows = math.floor((height + 0.5) / Widgets.RowHeight(ROW_HEIGHT))
+    return rows, rows .. ":" .. tostring(okWidth and width)
+end
+
+-- The size the list was last filled for. Filling it can bring in the bar
+-- under it, which changes its size and back again; without this, each change
+-- would fill it once more without end.
+local filledFor, refillWaiting
+
+--- Put the crafts on the list and, in the room they leave, the ones that
+--- almost pay under their own heading: whole rows only, and none when the
+--- list is full. The headings sort the crafts that pay; these stay smallest
+--- loss first.
+local function FillList(data, near)
+    local list = widgets.list
+    local count = 0
+    filledFor = nil
+    if #near > 0 then
+        local fit
+        fit, filledFor = NearFit()
+        count = math.min(NEAR_MOST, #near, fit - #data - 1)
+    end
+    local offset = list.offset
+
+    while count > 0 do
+        local rows = {}
+        for index, analysis in ipairs(data) do rows[index] = analysis end
+        rows[#rows + 1] = NEAR_HEADING
+        for index = 1, count do rows[#rows + 1] = near[index] end
+        list:SetData(rows)
+        -- A long name wraps its row taller: then fewer fit.
+        if not list.canScroll then break end
+        count = count - 1
+    end
+
+    if count <= 0 then
+        count = 0
+        list.offset = offset
+        list:SetData(data)
+    end
+    widgets.nearShown = count
+    return count
+end
+
+--- How many crafts are listed, and how many are ignored. Gone while the
+--- crafts that almost pay show, since the list then has more rows than that.
+local function UpdateCount()
+    local shown = #(widgets.listed or {})
+    local ignored = ns.Profit.GetIgnored and #ns.Profit:GetIgnored() or 0
+    widgets.countLabel:SetText(widgets.nearShown > 0 and ""
+        or (shown == 1 and L.Format("%d craft", shown) or L.Format("%d crafts", shown))
+        .. (ignored > 0 and L.Format(", %d ignored", ignored) or ""))
+end
+
+--- The list changed size: more or fewer of the crafts that almost pay fit.
+local RefillList
+function RefillList()
+    local data, near = widgets.listed, state.near
+    if not data or not near or #near == 0 then return end
+    -- The game can say so while the rows are being drawn: after that, then.
+    if widgets.list:IsDrawing() then
+        if refillWaiting then return end
+        refillWaiting = true
+        C_Timer.After(0, function()
+            refillWaiting = nil
+            RefillList()
+        end)
+        return
+    end
+    local _, size = NearFit()
+    if size == filledFor then return end
+    FillList(data, near)
+    local bare = #data == 0 and widgets.nearShown == 0
+    if bare then widgets.emptyLabel:SetText(L["Nothing matches these filters."]) end
+    widgets.emptyLabel:SetShown(bare)
+    UpdateCount()
 end
 
 function Draw(data)
@@ -2943,13 +3146,30 @@ function Draw(data)
 
     -- Rows set this again while they draw if an item is still uncached.
     awaitingItemData = false
-    widgets.list:SetData(data)
 
-    widgets.emptyLabel:SetShown(#data == 0)
+    -- Opened for the first time, the tab shows its top craft. Once only: from
+    -- then on the pick is the player's (2026-12-22).
+    local firstPick = not state.picked and not state.selected and data[1] or nil
+    if firstPick then state.selected, state.picked = firstPick, true end
+
+    -- With nothing on the list, minimums that hide crafts that do pay are
+    -- what the player needs to hear of, not crafts that lose gold.
+    local near, hidden = state.near or {}, nil
+    if #data == 0 and #near > 0 and state.search == ""
+        and ((ns.Config:Get("minProfit") or 0) > 0 or (ns.Config:Get("minMarginPercent") or 0) > 0
+            or (ns.Profit.HasProfessionMinimums and ns.Profit:HasProfessionMinimums())) then
+        hidden = HiddenByMinimums()
+        if #hidden > 0 then near = {} end
+        state.near = near
+    end
+    widgets.listed = data
+    local nearShown = FillList(data, near)
+
+    widgets.emptyLabel:SetShown(#data == 0 and nearShown == 0)
     widgets.emptyScan:Hide()
     if Widgets.EmptyAction then Widgets.EmptyAction(widgets.emptyLabel, nil) end
 
-    if #data == 0 then
+    if #data == 0 and nearShown == 0 then
         if ns.Recipes:Count() == 0 then
             widgets.emptyLabel:SetText(L["Open a profession window once so your recipes can be read."])
         elseif ns.Prices:Count() == 0 then
@@ -2960,17 +3180,7 @@ function Draw(data)
             -- set once and forgotten now survives logout, so the message says
             -- which one is doing the hiding and what it would take to see them.
             -- Not for a search that matched nothing: its words need no ranking.
-            local hidden = state.search ~= "" and {} or ns.Profit:GetRanked({
-                accountWide = state.accountWide,
-                ignorePostLimit = state.ignorePostLimit,
-                craftableOnly = state.craftableOnly,
-                includeUnpriceable = state.includeUnpriceable,
-                hideCamp = HidesCamp(),
-                skillLineID = state.profession,
-                method = Method(),
-                minProfit = 0,
-                minMargin = 0,
-            })
+            hidden = hidden or (state.search ~= "" and {} or HiddenByMinimums())
 
             local minProfit = ns.Config:Get("minProfit") or 0
             local minMargin = ns.Config:Get("minMarginPercent") or 0
@@ -3006,16 +3216,15 @@ function Draw(data)
     if state.selected then
         -- Written back, so Max reads what can be made now and not what could
         -- be made when the row was clicked.
-        local fresh = ns.Profit:Analyse(state.selected.recipeID, nil, Method())
+        -- The first pick was worked out with the list just now.
+        local fresh = firstPick or ns.Profit:Analyse(state.selected.recipeID, nil, Method())
         if fresh then state.selected = fresh end
         UpdateDetail(fresh)
     else
         UpdateDetail(nil)
     end
 
-    local ignored = ns.Profit.GetIgnored and #ns.Profit:GetIgnored() or 0
-    widgets.countLabel:SetText((#data == 1 and L.Format("%d craft", #data) or L.Format("%d crafts", #data))
-        .. (ignored > 0 and L.Format(", %d ignored", ignored) or ""))
+    UpdateCount()
 end
 
 --------------------------------------------------------------------------------
@@ -3320,6 +3529,26 @@ local function BuildCrafts(container)
             if index < 3 then Theme.CutLine(panel, "RIGHT", 4, CARD_GAP / 2) end
         end
     end
+    -- A click on the best craft's name picks it (2026-12-22).
+    local first = widgets.cardPanels[1]
+    first.pick = CreateFrame("Button", nil, first)
+    first.pick:SetAllPoints(first.value)
+    first.pick:SetScript("OnEnter", function(self)
+        if Widgets.InFoldedWindow(self) then return end
+        self.hovered = true
+        ColorBest()
+    end)
+    first.pick:SetScript("OnLeave", function(self)
+        self.hovered = false
+        ColorBest()
+    end)
+    first.pick:SetScript("OnClick", function(self)
+        if Widgets.InFoldedWindow(self) or not widgets.best then return end
+        Pick(widgets.best)
+        widgets.list:Refresh()
+    end)
+    first.pick:HookScript("OnHide", function(self) self.hovered = false end)
+    first.pick:Hide()
     -- A card's words show whole, never "..." (a player's screenshot,
     -- 2026-12-18: "Mechanical D..."). The note follows its value, as in
     -- "Flask of Supreme Power  +7g 50s each" or "14 of 14", when both fit
@@ -3471,6 +3700,7 @@ local function BuildCrafts(container)
         rowHeight = ROW_HEIGHT,
         createRow = CreateRow,
         updateRow = UpdateRow,
+        isHeading = IsHeading,
 
         -- Every row shows the item it makes, as the bags would. A starred
         -- row adds why it wears the star underneath.
@@ -3500,9 +3730,7 @@ local function BuildCrafts(container)
         onClick = function(analysis, _, mouseButton, row)
             if mouseButton == "RightButton" then return end
 
-            state.selected = analysis
-            local fresh = ns.Profit:Analyse(analysis.recipeID, nil, Method())
-            UpdateDetail(fresh)
+            local fresh = Pick(analysis)
 
             -- A click on the profit shows how it adds up.
             local cell = row and row.cells and row.cells.profit
@@ -3515,6 +3743,7 @@ local function BuildCrafts(container)
     list:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
     list:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 24)
     widgets.list = list
+    list:HookScript("OnSizeChanged", RefillList)
 
     -- The bar is extra: if it can't be made, the list works as before.
     local madeBar, sidewaysBar = pcall(BuildSideways, container, list, function() list:Refresh() end)

@@ -489,6 +489,9 @@ function TradeSales:Settle()
     end
     self.open = nil
     held.name, held.guid = open.name, open.guid
+    if ns.MethodProfit and ns.MethodProfit.LeaveOutTrade then
+        pcall(ns.MethodProfit.LeaveOutTrade, ns.MethodProfit, held)
+    end
     self:Record(held)
 end
 

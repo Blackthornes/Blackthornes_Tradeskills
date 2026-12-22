@@ -4526,3 +4526,7 @@ L["From trades"] = "来自交易"
 L["Trades not marked yet"] = "还没标记的交易"
 L["%d sold, %d of them in trade"] = "卖出 %d 件，其中 %d 件是交易"
 L["%d sold in trade"] = "交易卖出 %d 件"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "快要赚钱"
+L["Pays when %s costs %s or less."] = "当%s的价格不超过%s时就能赚钱。"

@@ -290,6 +290,43 @@ Trade({ { SWORD, 1 } }, 6000)
 check("nothing is kept under an unread side", #List(), 0)
 ns.Config.GetRealmKey = realmKey
 
+-- A trade made while a vendor's window is open, its buyback list full: the
+-- item gone and the gold in are the trade's, not one more sale to the vendor.
+do
+    local inBags = { [SWORD] = 3, [HERB] = 2 }
+    ns.Inventory = { InvalidateBagCounts = function() end, GetBagCounts = function()
+        local copy = {}
+        for id, n in pairs(inBags) do copy[id] = n end
+        return copy
+    end }
+    ns.Util.GetVendorSellPrice = function() return 500 end
+    local full = {}
+    for i = 1, MP.BUYBACK_SIZE do full[i] = { itemID = 1000 + i, quantity = 1, price = 10 } end
+    MP:OnEnable()
+    MP.leftVendor, MP.buybackSeen = nil, nil
+    MP:NoteBuyback(full, true)
+
+    local function Vendored() return MP:Summary(0, now + 1).methods.vendored.n end
+    local vendored, trades = Vendored(), #List()
+    inBags[SWORD] = 2
+    Trade({ { SWORD, 1 } }, 6000)
+    RunTimers()
+    check("at a vendor, the trade is kept", #List(), trades + 1)
+    check("and is no sale to the vendor", Vendored(), vendored)
+
+    inBags[HERB], purse = 1, purse + 500
+    Fire("PLAYER_MONEY")
+    RunTimers()
+    check("a real sale to the vendor after it still counts", Vendored(), vendored + 1)
+
+    -- One of your own characters: no sale at all.
+    trades, inBags[SWORD] = #List(), 1
+    Trade({ { SWORD, 1 } }, 6000, nil, { guid = ALT })
+    RunTimers()
+    check("your own character's trade is no vendor sale", Vendored() == vendored + 1 and #List() == trades, true)
+    MP.buybackSeen, ns.Inventory = nil, nil
+end
+
 -- Kept 400 days.
 now = now + 401 * DAY
 TS:Prune()

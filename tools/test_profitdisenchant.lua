@@ -217,7 +217,8 @@ tabs.profit.refresh()
 
 local disenchantButton = Button("Disenchant")
 check("the Profit tab's pane has a Disenchant button", disenchantButton ~= nil)
-check("hidden until a craft is picked", disenchantButton.shown == false)
+-- The tab opens on its top craft (2026-12-22): the chest, which is carried.
+check("shown for the craft the tab opens on", disenchantButton.shown == true)
 
 local picker = lists[#lists]
 picker.opts.onClick(analyses[1], 1, "LeftButton")

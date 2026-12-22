@@ -152,8 +152,15 @@ assert(ran[1] == "search" and not menu.shown, "a click runs its line and closes"
 ns.RowMenu:Open({ { text = "Track", run = function() end } })
 assert(not menu.lines[2].shown, "lines from before go")
 
--- 5. Notes stack across addons.
+-- 5. Notes stack across addons. A note floats over the world, so its back is
+-- the window's dark: the glass look draws the "glass" key clear and the
+-- words could not be read.
+local noteKeys, realUnpack = {}, ns.Theme.Unpack
+ns.Theme.Unpack = function(key, alpha) noteKeys[key] = alpha or 1 return realUnpack(key, alpha) end
 local first = ns.Notice:Show("Your bags are full.", { key = "bags" })
+ns.Theme.Unpack = realUnpack
+assert((noteKeys.window or 0) >= 0.9, "a note has a dark back")
+assert(noteKeys.glass == nil, "never the see-through one")
 local second = other.Notice:Show("You have no Healthstone.")
 assert(ns.Notice:Count() == 2 and other.Notice:Count() == 2, "both addons see both notes")
 local y1, y2 = first.points[1][5], second.points[1][5]

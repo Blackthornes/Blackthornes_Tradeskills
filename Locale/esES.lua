@@ -4615,3 +4615,7 @@ L["From trades"] = "De comercios"
 L["Trades not marked yet"] = "Comercios sin marcar"
 L["%d sold, %d of them in trade"] = "%d vendidos, %d de ellos en comercio"
 L["%d sold in trade"] = "%d vendidos en comercio"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "Casi rentable"
+L["Pays when %s costs %s or less."] = "Da ganancia si %s cuesta %s o menos."

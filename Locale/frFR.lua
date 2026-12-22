@@ -4614,3 +4614,7 @@ L["From trades"] = "Par échange"
 L["Trades not marked yet"] = "Échanges pas encore marqués"
 L["%d sold, %d of them in trade"] = "%d vendus, dont %d par échange"
 L["%d sold in trade"] = "%d vendus par échange"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "Presque rentable"
+L["Pays when %s costs %s or less."] = "Rentable quand %s coûte %s ou moins."

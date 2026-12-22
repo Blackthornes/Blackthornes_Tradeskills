@@ -4616,3 +4616,7 @@ L["From trades"] = "От обменов"
 L["Trades not marked yet"] = "Обмены без отметки"
 L["%d sold, %d of them in trade"] = "продано: %d, из них обменом: %d"
 L["%d sold in trade"] = "продано обменом: %d"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "Почти выгодно"
+L["Pays when %s costs %s or less."] = "Выгодно, если %s стоит не дороже %s."

@@ -151,7 +151,9 @@ local function CreateCard()
     pcall(card.EnableMouse, card, false)
     card.fill = card:CreateTexture(nil, "BACKGROUND")
     card.fill:SetAllPoints()
-    card.fill:SetColorTexture(Color("glass", 0.94))
+    -- The window's own dark, never "glass": in the glass look that key is
+    -- clear, and the words would sit right on the world.
+    card.fill:SetColorTexture(Color("window", 0.94))
     local theme = ns.Theme
     if theme and theme.Border then pcall(theme.Border, card, "accent", 0.9) end
     if theme and theme.Halo then pcall(theme.Halo, card, 8, 0.18) end

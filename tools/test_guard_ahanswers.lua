@@ -52,7 +52,7 @@ local LISTENERS = {
     ["UI/BuyQuantity.lua"] = { events = { "COMMODITY_PRICE_UPDATED", "COMMODITY_PURCHASE_SUCCEEDED",
         "COMMODITY_SEARCH_RESULTS_UPDATED" }, test = "test_buyquantity.lua" },
     ["UI/FavorsView.lua"] = { events = { "COMMODITY_PRICE_UPDATED", "COMMODITY_PURCHASE_FAILED",
-        "COMMODITY_PURCHASE_SUCCEEDED" }, test = false },
+        "COMMODITY_PURCHASE_SUCCEEDED" }, test = "test_favorgoal.lua" },
 }
 
 -- Files that name these events without listening to them.

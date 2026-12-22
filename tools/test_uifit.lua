@@ -897,6 +897,8 @@ for index = 1, 40 do
 end
 records[1001].market = 123456
 
+-- A tab is built the first time it is picked (UI:NeedTab).
+UI:NeedTab("prices")
 local pricesList = made.CreateScrollList[1]
 local pricesSearch = made.CreateSearchBox[1]
 local craftWith = made.CreateCheckbox[1]

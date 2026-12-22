@@ -4613,3 +4613,7 @@ L["From trades"] = "Durch Handel"
 L["Trades not marked yet"] = "Handel noch offen"
 L["%d sold, %d of them in trade"] = "%d verkauft, davon %d im Handel"
 L["%d sold in trade"] = "%d im Handel verkauft"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "Fast lohnend"
+L["Pays when %s costs %s or less."] = "Lohnt sich, wenn %s höchstens %s kostet."

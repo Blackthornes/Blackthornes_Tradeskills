@@ -199,45 +199,56 @@ local function BuybackItemID(index)
     return nil
 end
 
---- Read what the merchant paid for everything on the buyback list. The
---- price there is for the whole stack sold.
--- @return how many payouts were new or changed
-function Vendor:ReadBuyback()
+--- The vendor's buyback list as it stands: { {itemID, quantity, price} },
+--- the price for the whole stack.
+-- @return the list (nil when the client has none to ask), and whether every
+--   entry could be read
+function Vendor:BuybackList()
     if not Util.HasFunction("GetNumBuybackItems") or not Util.HasFunction("GetBuybackItemInfo") then
-        return 0
+        return nil, false
     end
 
     local ok, count = pcall(GetNumBuybackItems)
-    if not ok or type(count) ~= "number" then return 0 end
+    if not ok or type(count) ~= "number" then return nil, false end
+
+    local list, whole = {}, true
+    local counted = pcall(function()
+        for index = 1, count do
+            local itemID = BuybackItemID(index)
+            local read, _, _, price, quantity = pcall(GetBuybackItemInfo, index)
+
+            -- Inside a pcall too: a value the client keeps secret raises when
+            -- compared.
+            local fine, item = pcall(function()
+                if itemID and read and type(price) == "number" and type(quantity) == "number"
+                        and quantity > 0 and price >= 0 then
+                    return { itemID = itemID, quantity = quantity, price = price }
+                end
+            end)
+            if fine and item then list[#list + 1] = item else whole = false end
+        end
+    end)
+    return list, whole and counted
+end
+
+--- Read what the merchant paid for everything on the buyback list.
+-- @return how many payouts were new or changed
+function Vendor:ReadBuyback()
+    local sales, whole = self:BuybackList()
+    if not sales then return 0 end
 
     local paid, changed = self:GetPaidTable(), 0
-    local sales = {}
-
-    for index = 1, count do
-        local itemID = BuybackItemID(index)
-        local read, _, _, price, quantity = pcall(GetBuybackItemInfo, index)
-
-        -- Inside a pcall too: a value the client keeps secret raises when
-        -- compared.
-        local fine, pay = pcall(function()
-            if itemID and read and type(price) == "number" and type(quantity) == "number"
-                    and quantity > 0 and price >= 0 then
-                return math.floor(price / quantity)
-            end
-        end)
-
-        if fine and pay then
-            local record = paid[itemID]
-            if type(record) ~= "table" or record.pay ~= pay or OldBuild(record) then
-                changed = changed + 1
-            end
-            paid[itemID] = { pay = pay, at = time(), b = ClientBuild() }
-            sales[#sales + 1] = { itemID = itemID, quantity = quantity, price = price }
+    for _, sale in ipairs(sales) do
+        local pay = math.floor(sale.price / sale.quantity)
+        local record = paid[sale.itemID]
+        if type(record) ~= "table" or record.pay ~= pay or OldBuild(record) then
+            changed = changed + 1
         end
+        paid[sale.itemID] = { pay = pay, at = time(), b = ClientBuild() }
     end
 
     -- What is new on the list was just sold: the Sales tab's Profit by method.
-    if ns.MethodProfit then pcall(ns.MethodProfit.NoteBuyback, ns.MethodProfit, sales) end
+    if ns.MethodProfit then pcall(ns.MethodProfit.NoteBuyback, ns.MethodProfit, sales, whole) end
 
     if changed > 0 then
         ns.Debug(("learned what a vendor pays for %d item(s)"):format(changed))
