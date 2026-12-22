@@ -333,34 +333,203 @@ function MethodProfit:NoteDisenchant(itemID, results)
     self:Record("disenchanted", itemID, 1, worth, each)
 end
 
---- The vendor's buyback list as it stands: { {itemID, quantity, price} }, the
---- price for the whole stack. Whatever is new since the last look was just
---- sold. The first look of a visit is the baseline: those were sold before.
-function MethodProfit:NoteBuyback(list)
-    if type(list) ~= "table" then return end
+--------------------------------------------------------------------------------
+-- Sold to a vendor
+--------------------------------------------------------------------------------
+--
+-- The game never says "sold". It moves three things: the item leaves the
+-- bags, the gold comes in and the stack joins the vendor's buyback list. The
+-- list says what was paid but holds only 12, so once it is full of one item
+-- the next sale of it looks like no change. The bags and the gold tell the
+-- sales the list can't show. All three are looked at together, a moment
+-- after the last of them moved, because they land in any order.
 
-    local now = {}
-    local sample = {}
+-- Seconds with nothing moving before a look.
+MethodProfit.SETTLE = 0.4
+
+-- How many sales the buyback list holds.
+MethodProfit.BUYBACK_SIZE = 12
+
+local function Gold()
+    if type(GetMoney) ~= "function" then return nil end
+    local ok, gold = pcall(function() return GetMoney() + 0 end)
+    return ok and gold or nil
+end
+
+local function Bags()
+    local inventory = ns.Inventory
+    if not (inventory and inventory.GetBagCounts) then return nil end
+    local ok, counts = pcall(function()
+        inventory:InvalidateBagCounts()
+        return inventory:GetBagCounts()
+    end)
+    return ok and type(counts) == "table" and counts or nil
+end
+
+--- A list as { [key] = how many }, and one stack for each key.
+local function Tally(list)
+    local counts, sample = {}, {}
     for _, item in ipairs(list) do
         local key = ("%s:%s:%s"):format(item.itemID, item.quantity, item.price)
-        now[key] = (now[key] or 0) + 1
+        counts[key] = (counts[key] or 0) + 1
         sample[key] = item
     end
+    return counts, sample
+end
 
-    local before = self.buybackSeen
-    self.buybackSeen = now
-    if not before then return end
+--- Take back what was written down for a stack sold to a vendor: it was
+--- bought back. The newest sales at that price go first.
+function MethodProfit:TakeBack(itemID, units, income)
+    if not itemID or (tonumber(units) or 0) <= 0 then return end
 
-    for key, count in pairs(now) do
-        local extra = count - (before[key] or 0)
-        if extra > 0 then
-            local item = sample[key]
-            local units = item.quantity * extra
-            local each = self:CostOf(item.itemID)
-            self:Record("vendored", item.itemID, units, item.price * extra,
-                each and each * units or nil)
+    local each = income / units
+    local events = self:GetLog().events
+    for i = #events, 1, -1 do
+        if units <= 0 then break end
+        local event = events[i]
+        if type(event) == "table" and event.m == "vendored" and event.id == itemID
+            and (tonumber(event.n) or 0) > 0 and math.abs((tonumber(event.inc) or 0) / event.n - each) < 1 then
+            local left = event.n - units
+            units = units - event.n
+            if left <= 0 then
+                table.remove(events, i)
+            else
+                event.inc = math.max(0, event.inc - math.floor(each * (event.n - left) + 0.5))
+                if type(event.c) == "number" then event.c = event.c / event.n * left end
+                event.n = left
+            end
+            self.version = (self.version or 0) + 1
         end
     end
+end
+
+--- The buyback list as it stands, { {itemID, quantity, price} } with the
+--- price for the whole stack. The first look of a visit is the baseline:
+--- those were sold before.
+-- @param whole  false when an entry on it could not be read
+function MethodProfit:NoteBuyback(list, whole)
+    if type(list) ~= "table" then return end
+
+    local visit = self.buybackSeen
+    if not visit then
+        -- Away from the vendor, a list read late starts no visit.
+        if self.leftVendor then return end
+        visit = { latest = list, bags = Bags(), gold = Gold(), goldIn = 0, goldOut = 0 }
+        visit.before, visit.old = Tally(list)
+        self.buybackSeen = visit
+        return
+    end
+    visit.latest, visit.partial = list, whole == false
+    self:SettleSoon()
+end
+
+--- Look once nothing has moved for a moment.
+function MethodProfit:SettleSoon()
+    local visit = self.buybackSeen
+    if not visit then return end
+    if not (C_Timer and C_Timer.After) then return self:Settle() end
+
+    local token = {}
+    visit.token = token
+    C_Timer.After(self.SETTLE, function()
+        if MethodProfit.buybackSeen == visit and visit.token == token then MethodProfit:Settle() end
+    end)
+end
+
+--- Gold moved. Each step is kept apart, so gold spent never hides gold in.
+function MethodProfit:GoldMoved()
+    local visit = self.buybackSeen
+    local gold = visit and Gold()
+    if not gold then return end
+    local step = gold - (visit.gold or gold)
+    visit.gold = gold
+    if step > 0 then visit.goldIn = visit.goldIn + step else visit.goldOut = visit.goldOut - step end
+end
+
+--- Work out what was sold and what was bought back since the last look, and
+--- write it down.
+function MethodProfit:Settle()
+    local visit = self.buybackSeen
+    if not visit then return end
+
+    -- Read again now, so the list, the bags and the gold are of one moment.
+    -- With the window shut the list can read empty: the last look stands.
+    local list, partial = visit.latest, visit.partial
+    if ns.Vendor and ns.Vendor.BuybackList then
+        local ok, fresh, whole = pcall(ns.Vendor.BuybackList, ns.Vendor)
+        if ok and type(fresh) == "table" and not (visit.closing and #fresh < #list) then
+            list, partial = fresh, not whole
+        end
+    end
+    -- An entry that won't read looks bought back, then sold. Wait for it.
+    if partial and not visit.closing then return end
+
+    self:GoldMoved()
+    local bags = Bags()
+    local gold, spent = visit.goldIn, visit.goldOut
+    local before, old = visit.before, visit.old
+    local now, sample = Tally(list)
+
+    -- What left the bags, by item. Below nothing: more came in than left.
+    local gone
+    if bags and visit.bags then
+        gone = {}
+        for itemID, count in pairs(visit.bags) do gone[itemID] = count - (bags[itemID] or 0) end
+        for itemID, count in pairs(bags) do
+            if not visit.bags[itemID] then gone[itemID] = -count end
+        end
+    end
+
+    -- Off the list: bought back if it was paid for and is in the bags, else
+    -- a newer sale pushed it off the end.
+    for key, count in pairs(before) do
+        local item = old[key]
+        for _ = 1, count - (now[key] or 0) do
+            if spent < item.price or (gone and (gone[item.itemID] or 0) > -item.quantity) then break end
+            spent = spent - item.price
+            if gone then gone[item.itemID] = gone[item.itemID] + item.quantity end
+            self:TakeBack(item.itemID, item.quantity, item.price)
+        end
+    end
+
+    -- New on the list: sold.
+    for key, count in pairs(now) do
+        local item = sample[key]
+        for _ = 1, count - (before[key] or 0) do
+            if partial and gold < item.price then break end
+            gold = gold - item.price
+            if gone then gone[item.itemID] = (gone[item.itemID] or 0) - item.quantity end
+            local each = self:CostOf(item.itemID)
+            self:Record("vendored", item.itemID, item.quantity, item.price, each and each * item.quantity or nil)
+        end
+    end
+
+    -- A full list hides sales. They left the bags, and a vendor's gold for
+    -- them came in that nothing above explains.
+    if gone and #list >= self.BUYBACK_SIZE and gold > 0 then
+        local pays, hidden = {}, {}
+        for _, item in ipairs(list) do pays[item.itemID] = item.price / item.quantity end
+        for itemID, count in pairs(gone) do
+            if count > 0 then hidden[#hidden + 1] = itemID end
+        end
+        table.sort(hidden, function(a, b)
+            if (pays[a] ~= nil) ~= (pays[b] ~= nil) then return pays[a] ~= nil end
+            return a < b
+        end)
+        for _, itemID in ipairs(hidden) do
+            local pay = pays[itemID] or (Util.GetVendorSellPrice and Util.GetVendorSellPrice(itemID)) or 0
+            local units = pay > 0 and math.min(gone[itemID], math.floor(gold / pay)) or 0
+            if units > 0 then
+                local income = math.floor(pay * units + 0.5)
+                gold = gold - income
+                local each = self:CostOf(itemID)
+                self:Record("vendored", itemID, units, income, each and each * units or nil)
+            end
+        end
+    end
+
+    visit.before, visit.old, visit.latest, visit.partial = now, sample, list, nil
+    visit.bags, visit.goldIn, visit.goldOut = bags, 0, 0
 end
 
 --------------------------------------------------------------------------------
@@ -702,8 +871,41 @@ end
 function MethodProfit:OnEnable()
     pcall(self.Prune, self)
 
-    -- A new visit starts a new baseline for the buyback list.
-    ns.RegisterEvent(self, "MERCHANT_CLOSED", function()
-        MethodProfit.buybackSeen = nil
+    -- A new visit starts a new baseline for the buyback list. A sale made
+    -- just before the window shut still gets its look.
+    local function EndVisit()
+        if MethodProfit.buybackSeen then
+            pcall(MethodProfit.Settle, MethodProfit)
+            MethodProfit.buybackSeen = nil
+        end
+    end
+    ns.RegisterEvent(self, "MERCHANT_SHOW", function()
+        MethodProfit.leftVendor = nil
+        EndVisit()
     end)
+    local function Leave()
+        MethodProfit.leftVendor = true
+        local visit = MethodProfit.buybackSeen
+        if not visit then return end
+        if not (C_Timer and C_Timer.After) then return EndVisit() end
+        visit.closing = true
+        C_Timer.After(MethodProfit.SETTLE, function()
+            if MethodProfit.buybackSeen == visit then EndVisit() end
+        end)
+    end
+    ns.RegisterEvent(self, "MERCHANT_CLOSED", Leave)
+    -- Forever can end a visit without MERCHANT_CLOSED. Left open, cloth
+    -- handed in for gold out in the world would read as a sale.
+    ns.RegisterEvent(self, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, _, kind)
+        local types = rawget(_G, "Enum") and rawget(Enum, "PlayerInteractionType")
+        local merchant = type(types) == "table" and rawget(types, "Merchant") or 5
+        if kind == merchant then Leave() end
+    end)
+    ns.RegisterEvent(self, "PLAYER_MONEY", function()
+        MethodProfit:GoldMoved()
+        MethodProfit:SettleSoon()
+    end)
+    for _, event in ipairs({ "MERCHANT_UPDATE", "BAG_UPDATE_DELAYED" }) do
+        ns.RegisterEvent(self, event, function() MethodProfit:SettleSoon() end)
+    end
 end

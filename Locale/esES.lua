@@ -4596,3 +4596,7 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "un minuto más o menos"
 L["about %d minutes"] = "unos %d minutos"
+
+-- Crafts that almost pay on the Profit tab (2026-12-22)
+L["Almost There"] = "Casi rentable"
+L["Pays when %s costs %s or less."] = "Da ganancia si %s cuesta %s o menos."

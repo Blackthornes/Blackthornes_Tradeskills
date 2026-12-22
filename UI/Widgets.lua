@@ -3375,6 +3375,12 @@ function Widgets.CreateScrollList(parent, opts)
         return math.max(0, index)
     end
 
+    --- A line of words between the rows (opts.isHeading): it never lights
+    --- up, shows no hover and takes no click.
+    local function Heading(entry)
+        return entry ~= nil and opts.isHeading ~= nil and opts.isHeading(entry) == true
+    end
+
     local function AcquireRow(index)
         local row = list.rows[index]
         if row then return row end
@@ -3442,6 +3448,7 @@ function Widgets.CreateScrollList(parent, opts)
         row.lightUp = Light
 
         row:SetScript("OnEnter", function(self)
+            if Heading(self.data) then return end
             Motion:Blend(self, "hover", 1, 0.1, Light)
             self.hoverEdge:Show()
             if opts.onEnter and self.data and not Widgets.InFoldedWindow(self) then
@@ -3460,7 +3467,7 @@ function Widgets.CreateScrollList(parent, opts)
         end)
 
         row:SetScript("OnClick", function(self, mouseButton)
-            if Widgets.InFoldedWindow(self) then return end
+            if Widgets.InFoldedWindow(self) or Heading(self.data) then return end
             -- Shift-click any item row with the auction house open and the
             -- house searches for it (2026-10-04). Right-click stays
             -- what each list already made it.
@@ -3535,7 +3542,9 @@ function Widgets.CreateScrollList(parent, opts)
                 row.bandPaint = paint
             end
 
-            row.hoverEdge:SetShown(row.selected or row:IsMouseOver())
+            local heading = Heading(entry)
+            row.hoverEdge:SetShown(row.selected or (row:IsMouseOver() and not heading))
+            if heading then row.lightUp(0) end
             local glow = rawget(row, "glowBand")
             if glow then glow:SetShown(row.selected) end
 
@@ -3641,9 +3650,14 @@ function Widgets.CreateScrollList(parent, opts)
                 local tipFor = row and rawget(row, "tipFor")
                 if tipFor ~= nil and row.data and TipIdentity(row.data) ~= tipFor
                     and row:IsMouseOver() and OwnsTooltip(row) then
-                    row.tipFor = TipIdentity(row.data)
-                    opts.onEnter(row, row.data)
-                    Widgets.AddPriceHistoryHint(row)
+                    if Heading(row.data) then
+                        row.tipFor = nil
+                        GameTooltip:Hide()
+                    else
+                        row.tipFor = TipIdentity(row.data)
+                        opts.onEnter(row, row.data)
+                        Widgets.AddPriceHistoryHint(row)
+                    end
                 end
             end
         end

@@ -640,6 +640,8 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
             quantity = quantity,
             unitCost = unitCost,
             lineCost = lineCost,
+            -- How many of it lineCost is for (Profit.PaysWhen).
+            paidFor = quantity - free,
             source = source,
             crafted = crafted,
             -- How many of it the sub-craft makes, and that sub-craft's own

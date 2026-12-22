@@ -31,6 +31,9 @@ local ICON_SIZE = 24
 FavorsView.QUOTE_WAIT = 10
 FavorsView.BUY_WAIT = 15
 
+-- How long Pay keeps a price when the game won't say how long it lasts.
+FavorsView.PRICE_KEEP = 30
+
 -- C_AuctionHouse's commodity status: 1 is an item sold one at a time.
 local NOT_A_STACK = 1
 
@@ -141,12 +144,21 @@ end
 -- The clicks
 --------------------------------------------------------------------------------
 
+--- Is the price the game holds now the one asked for `pending`? The game's
+--- answers name no item and it holds one price at a time, so an ask from
+--- anywhere else (its own buy pane, Snipe, Blackthornes UI) takes its place.
+local function IsOurs(pending)
+    local quote = ns.AHBuys and ns.AHBuys.quote
+    if type(quote) ~= "table" then return true end
+    return quote.itemID == pending.itemID and quote.quantity == pending.count
+end
+
 --- Let go of the buy under way, telling the game when it was asked.
 function FavorsView:Cancel()
     local pending = self.pending
     if not pending then return end
     self.pending = nil
-    if pending.phase ~= "buying" and Util.HasFunction("C_AuctionHouse.CancelCommoditiesPurchase") then
+    if pending.phase ~= "buying" and IsOurs(pending) and Util.HasFunction("C_AuctionHouse.CancelCommoditiesPurchase") then
         pcall(C_AuctionHouse.CancelCommoditiesPurchase)
     end
     Moved()
@@ -186,6 +198,8 @@ end
 
 --- Pay was clicked: spend the total the button shows.
 function FavorsView:Pay(pending)
+    -- The game let that price go for another item's.
+    if not IsOurs(pending) then return self:Cancel() end
     if type(GetMoney) == "function" then
         local ok, money = pcall(GetMoney)
         if ok and type(money) == "number" and pending.total and money < pending.total then
@@ -215,18 +229,43 @@ end
 -- What the game answers
 --------------------------------------------------------------------------------
 
+--- How long the game keeps the price it gave, in seconds.
+local function PriceLasts()
+    if Util.HasFunction("C_AuctionHouse.GetQuoteDurationRemaining") then
+        local ok, left = pcall(function() return C_AuctionHouse.GetQuoteDurationRemaining() + 0 end)
+        if ok and left > 0 then return left end
+    end
+    return FavorsView.PRICE_KEEP
+end
+
+--- A price came. Our own can come again, when cheaper ones sold meanwhile or
+--- in place of the buy: each is a new total to show, and Pay waits for a
+--- click on it.
 function FavorsView:PriceUpdated(total)
     local pending = self.pending
+    if not pending then return end
+    if not IsOurs(pending) then
+        -- Another item's price. Ours is gone, unless it is paid already.
+        if pending.phase ~= "buying" then self:Cancel() end
+        return
+    end
     total = tonumber(total)
-    if not (pending and total) then return end
+    if not total or total <= 0 then return end
     pending.total = math.floor(total)
     pending.phase = "quoted"
+    local token = {}
+    pending.token = token
     Moved()
+    After(PriceLasts(), function()
+        if FavorsView.pending == pending and pending.phase == "quoted" and pending.token == token then
+            FavorsView:Cancel()
+        end
+    end)
 end
 
 function FavorsView:Unavailable()
     local pending = self.pending
-    if not pending then return end
+    if not (pending and IsOurs(pending)) then return end
     self.pending = nil
     Moved()
     ns.Print(L.Format("Nobody is selling %d %s right now.", pending.count, ItemName(pending.itemID)))
@@ -248,7 +287,7 @@ end
 
 function FavorsView:Failed()
     local pending = self.pending
-    if not pending then return end
+    if not (pending and IsOurs(pending)) then return end
     self.pending = nil
     Moved()
     CouldNot(pending.itemID)
