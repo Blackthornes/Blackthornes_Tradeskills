@@ -65,10 +65,16 @@ end
 --- tell a lone low listing (IsLoneLow); a browse row cannot. So such a row
 --- keeps the price on record, counts as no odd scan, and is noted as
 --- `ignoredLow` until a search or a full scan settles it.
+--- Once one has, and the listings it read start near this row's price, the
+--- drop is real and the row counts (2026-12-22): the usual price takes three
+--- scans to follow, and until then every scan held the same item again.
 function Prices.BrowseLow(record, price)
     local market = type(record) == "table" and record.market
     if type(market) ~= "number" or market <= 0 or type(price) ~= "number" then return false end
-    return price * Prices.ODD_RATIO < market
+    if price * Prices.ODD_RATIO >= market then return false end
+    local ladder = record.ladder
+    local read = type(ladder) == "table" and tonumber(ladder[1])
+    return not (read and price * Prices.ODD_RATIO >= read)
 end
 
 -- Fraction of an item's listed quantity treated as "the market" when pricing.

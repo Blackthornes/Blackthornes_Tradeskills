@@ -1022,6 +1022,10 @@ end
 --- @param opts.whole true when the sweep read the whole auction house, so an
 ---   item it did not see has sold out. Partial sweeps leave the rest alone.
 ---   Passing true is the same as both.
+-- Seconds the next seller's price stands while your own listing is the
+-- cheapest and hides it from a page-by-page scan.
+Scanner.RIVAL_KEPT = 15 * 60
+
 -- Sweeps longer than this are recorded over several frames.
 Scanner.COMMIT_AT_ONCE = 100
 
@@ -1044,8 +1048,18 @@ function Scanner:CommitBrowseResults(results, opts)
 
     local items, skipped, implausible = CombineBrowseRows(results, seen)
     local scanned = {}
+    local crafts = Scanner.CraftItems()
 
     local function One(item)
+        -- Your listing is the cheapest, so the page says nothing about the
+        -- next seller, whose price on record may be days old. A craft sells
+        -- at that price, so it is searched when nothing read it lately.
+        local before = ns.Prices:Get(item.itemID)
+        if crafts[item.itemID] and not item.ask and item.ownMin and item.ownMin == item.price
+            and item.rivalMin and now - (before and before.ladderAt or 0) > Scanner.RIVAL_KEPT then
+            item.ask = true
+        end
+
         -- A browse row is one price, not a book, so market and minimum are
         -- the same figure here: the item's cheapest row.
         local _, held = ns.Prices:Record(item.itemID, item.price, item.price, item.quantity, now,
@@ -1089,7 +1103,7 @@ function Scanner:CommitBrowseResults(results, opts)
         end
 
         for _, itemID in ipairs(lonelyLow) do unsettled[#unsettled + 1] = itemID end
-        self:FollowUpOwned(unsettled)
+        self:FollowUpOwned(unsettled, crafts)
 
         local soldOut = 0
         if complete then
@@ -1824,40 +1838,138 @@ end
 -- background priority, never over a search the player is waiting on.
 local MAX_FOLLOW_UP = 8
 
-function Scanner:FollowUpOwned(itemIDs)
+-- The player's crafts and their materials are searched first, up to this
+-- many (players' reports, 2026-12-22): with eight in any order, prices that
+-- fell a lot stayed old on the Profit tab after every page-by-page scan,
+-- until each item was opened by hand. About 20 go out a minute. What is
+-- left goes first after the next scan.
+local MAX_CRAFT_FOLLOW_UP = 60
+
+-- Seconds a follow-up may wait for its turn, and how often one is asked for
+-- again when it lost its turn or got no answer.
+local FOLLOW_UP_WAIT = 60
+local FOLLOW_UP_AGAIN = 3
+
+-- Requests of the auction house's allowance a follow-up leaves for the
+-- player, whose own price check waits five seconds at most.
+local FOLLOW_UP_ROOM = 3
+
+-- When a follow-up last answered for each item, this session. An item only
+-- you sell has no listings to stamp on its record, and would otherwise be
+-- the longest unread on every scan.
+Scanner.followedAt = {}
+
+-- Seconds between redraws of the open tab while follow-ups come in.
+local FOLLOW_UP_REDRAW = 10
+
+--- What your characters make and what goes into it: { [itemID] = 1 } for
+--- the one playing, 2 for the others (the Profit tab's All Characters).
+function Scanner.CraftItems()
+    local wanted = {}
+    local recipes = ns.Recipes
+    local function Add(recipe, rank)
+        if type(recipe) ~= "table" then return end
+        if recipe.outputItemID then wanted[recipe.outputItemID] = wanted[recipe.outputItemID] or rank end
+        for _, reagent in ipairs(recipe.reagents or {}) do
+            if reagent.itemID then wanted[reagent.itemID] = wanted[reagent.itemID] or rank end
+        end
+    end
+    for _, recipe in pairs(recipes and recipes.GetAll and recipes:GetAll() or {}) do
+        if not (recipes.IsDropped and recipes:IsDropped(recipe)) then Add(recipe, 1) end
+    end
+    for _, recipe in ipairs(recipes and recipes.GetAccountWideOutputs and recipes:GetAccountWideOutputs() or {}) do
+        Add(recipe, 2)
+    end
+    return wanted
+end
+
+--- @param crafts Scanner.CraftItems(), searched ahead of the rest
+function Scanner:FollowUpOwned(itemIDs, crafts)
     if not itemIDs or #itemIDs == 0 then return end
 
-    self.followUp = {}
-    for i = 1, math.min(#itemIDs, MAX_FOLLOW_UP) do
-        self.followUp[i] = itemIDs[i]
+    local first, rest, taken = {}, {}, {}
+    for _, itemID in ipairs(itemIDs) do
+        if not taken[itemID] then
+            taken[itemID] = true
+            if crafts and crafts[itemID] then
+                first[#first + 1] = itemID
+            elseif #rest < MAX_FOLLOW_UP then
+                rest[#rest + 1] = itemID
+            end
+        end
     end
+    -- This character's crafts, then the ones whose listings were read
+    -- longest ago, so a long list gets through over a few scans.
+    local readAt = {}
+    for _, itemID in ipairs(first) do
+        local record = ns.Prices:Get(itemID)
+        readAt[itemID] = math.max(record and tonumber(record.ladderAt) or 0, self.followedAt[itemID] or 0)
+    end
+    table.sort(first, function(a, b)
+        if crafts[a] ~= crafts[b] then return crafts[a] < crafts[b] end
+        if readAt[a] ~= readAt[b] then return readAt[a] < readAt[b] end
+        return a < b
+    end)
+    for i = #first, MAX_CRAFT_FOLLOW_UP + 1, -1 do first[i] = nil end
+    for _, itemID in ipairs(rest) do first[#first + 1] = itemID end
 
+    self.followUp = first
+    self.followUpTries = {}
     self:NextFollowUp()
 end
 
-function Scanner:NextFollowUp()
+--- @param from  the list a waiting timer belongs to; it stops once a newer
+--   scan's list has taken over
+function Scanner:NextFollowUp(from)
     local list = self.followUp
+    if from and from ~= list then return end
     if not list or #list == 0 or not self.isAuctionHouseOpen then
         self.followUp = nil
         return
     end
 
-    -- Somebody is waiting on a search. Come back rather than take the slot.
-    if self.pendingItem then
-        C_Timer.After(3, function() Scanner:NextFollowUp() end)
+    -- Somebody is waiting on a search, on Check Places or on a buy's price.
+    -- Come back rather than take the slot.
+    if self.pendingItem or (ns.MyAuctions and ns.MyAuctions.checking)
+        or (ns.AHBuys and ns.AHBuys.IsBuying and ns.AHBuys:IsBuying()) then
+        C_Timer.After(3, function() Scanner:NextFollowUp(list) end)
+        return
+    end
+
+    local queue = ns.AHQueue
+    if queue and queue.RecentSendCount and queue:RecentSendCount() >= queue.BUDGET_MAX - FOLLOW_UP_ROOM then
+        C_Timer.After(1, function() Scanner:NextFollowUp(list) end)
         return
     end
 
     local itemID = table.remove(list, 1)
 
-    self:ScanItem(itemID, function(_, _, _, _, _, _, status)
-        -- Pushed aside by a click: the slot is busy, so wait before the next.
+    local started = self:ScanItem(itemID, function(_, _, _, _, _, _, status)
+        -- A newer scan's list has taken over.
+        local current = Scanner.followUp == list
+
+        -- Pushed aside by a click, or never answered: asked for again after
+        -- the others, since nothing else would read its price.
+        if current and (status == "superseded" or status == "unavailable") then
+            local tries = Scanner.followUpTries or {}
+            tries[itemID] = (tries[itemID] or 0) + 1
+            if tries[itemID] < FOLLOW_UP_AGAIN then list[#list + 1] = itemID end
+        end
+        if status == "fresh" or status == "empty" then
+            Scanner.followedAt[itemID] = time()
+            Scanner:RedrawAfterLearn(FOLLOW_UP_REDRAW)
+        end
+
+        if not current then return end
+        -- The slot is busy after a click, so wait before the next.
         if status == "superseded" then
-            C_Timer.After(3, function() Scanner:NextFollowUp() end)
+            C_Timer.After(3, function() Scanner:NextFollowUp(list) end)
         else
             Scanner:NextFollowUp()
         end
-    end, { priority = ns.AHQueue and ns.AHQueue.PRIORITY.scan, quiet = true })
+    end, { priority = ns.AHQueue and ns.AHQueue.PRIORITY.scan, quiet = true, expires = FOLLOW_UP_WAIT })
+    -- Never sent, so no answer will move the list on.
+    if not started then C_Timer.After(1, function() Scanner:NextFollowUp(list) end) end
 end
 
 --- Search for one item's real order book.
@@ -1897,6 +2009,10 @@ function Scanner:ScanItem(itemID, callback, opts)
     self.recentItemScans = self.recentItemScans or {}
 
     local last = self.recentItemScans[recentKey]
+    -- A follow-up for this very item is still out: the player's click has to
+    -- wait for a real answer, not the price from before it.
+    local out = self.pendingItem
+    if out and out.quiet and not opts.quiet and out.recentKey == recentKey then last = nil end
     if last and (GetTime() - last) < 20 then
         -- Answered from a search made moments ago. That is still a checked
         -- price, not a check that failed to happen, and the caller is told
@@ -2016,7 +2132,7 @@ function Scanner:ScanItem(itemID, callback, opts)
         name = ("price check for %s"):format(Util.GetItemLabel(itemID)),
         key = "item-search",
         priority = opts.priority or ns.AHQueue.PRIORITY.urgent,
-        expires = 6,
+        expires = opts.expires or 6,
     })
 
     return true
@@ -2345,22 +2461,35 @@ end
 
 --- Tabs that show what a listing costs right now, so a price read from the
 --- player's own search (or Blizzard's refresh button) is shown at once.
-Scanner.REDRAW_TABS = { disenchanting = true, deals = true }
+--- The Profit tab ranks every craft, so it waits longer for more prices and
+--- is worked out over frames (players' reports, 2026-12-22: a search fixed
+--- the price and the open tab kept the old one).
+Scanner.REDRAW_TABS = { disenchanting = 0.2, deals = 0.2, profit = 2 }
 
 --- A search the addon did not start taught a new price: redraw the tab
 --- showing it, once for a burst of results. Nothing redrew before, so
 --- Buy for on the Disenchanting tab kept a listing someone had bought
 --- until something else happened to redraw it.
-function Scanner:RedrawAfterLearn()
-    if self.learnRedrawQueued then return end
+--- @param slow seconds to wait instead, when many answers are coming: each
+---   redraw works the whole list out again
+function Scanner:RedrawAfterLearn(slow)
     local ui = ns.UI
-    if not (ui and ui.RefreshActiveTab and self.REDRAW_TABS[ui.activeTab]) then return end
+    local wait = ui and ui.RefreshActiveTab and self.REDRAW_TABS[ui.activeTab]
+    if not wait then return end
+    wait = slow or wait
     if not (C_Timer and C_Timer.After) then return end
 
-    self.learnRedrawQueued = true
-    C_Timer.After(0.2, function()
-        Scanner.learnRedrawQueued = false
-        if ns.UI and Scanner.REDRAW_TABS[ns.UI.activeTab] then pcall(ns.UI.RefreshActiveTab, ns.UI) end
+    -- One waiting that comes sooner covers this; a later one gives way.
+    local due = GetTime() + wait
+    if self.learnRedrawDue and self.learnRedrawDue <= due then return end
+    self.learnRedrawDue = due
+    C_Timer.After(wait, function()
+        if Scanner.learnRedrawDue ~= due then return end
+        Scanner.learnRedrawDue = nil
+        local now = ns.UI
+        if not (now and Scanner.REDRAW_TABS[now.activeTab]) then return end
+        local redraw = now.activeTab == "profit" and now.RefreshActiveTabOverFrames or now.RefreshActiveTab
+        pcall(redraw, now)
     end)
 end
 

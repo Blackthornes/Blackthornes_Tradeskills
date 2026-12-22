@@ -639,3 +639,11 @@ Check: A yield is often an average (1.5 with Master Chef). Put it in words
   with `Profit.YieldText` and `%s`, never `%d`, which cuts 1.5 to 1.
 Why: The Profit tab's hover said "Each craft makes 1." under a price marked
   x1.5, and SELLS was taken for an old price (2026-12-19).
+
+## A scan's price that is held back
+Lines: BrowseLow|FollowUpOwned|MAX_\w*FOLLOW_UP|REDRAW_TABS
+Check: A price a scan holds back is searched afterwards, crafts and their
+  materials first, and the open tab is redrawn when the answer comes. A
+  limit on those searches never leaves the same items out every time.
+Why: Only eight held items were searched after a page-by-page scan, so
+  crafts kept old prices scan after scan (2026-12-22).
