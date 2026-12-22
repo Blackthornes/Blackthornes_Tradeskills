@@ -20,6 +20,9 @@
 --   _G.BlackthornesButler.KeepHere:Effective(itemID)     -- how many Butler keeps here, its
 --                                                        -- restock list too, less the bank
 --                                                        -- (an older Butler: :Count)
+--   _G.BlackthornesButler.KeepHere:InBag(itemID, bag, slot)
+--                                                        -- the same for one bag slot, whole
+--                                                        -- for a kind Butler banks
 --   _G.BlackthornesButler.Verdicts:KeepLevelUpOn()       -- "Keep Level Up Materials:"
 --   _G.BlackthornesButler.Verdicts:Waiting(itemID, bag, slot)
 --                                                        -- { short, reason, cost, now, usual }
@@ -294,7 +297,7 @@ end
 --- How many to keep on the character playing ("Keep on This Character",
 --- Butler's or Tradeskills' own, Logic/KeepHere.lua), and why; or nil.
 --- Where both have a number, the bigger one wins (the owner, 2026-10-18).
-local function KeepHereHold(itemID, count)
+local function KeepHereHold(itemID, count, held)
     -- The number Butler keeps by, its restock list's too ("keep 20 water"
     -- held nothing here, 2026-11-30); an older Butler has only Count.
     -- Effective has the bank's copies off it already, and answers nothing
@@ -302,12 +305,17 @@ local function KeepHereHold(itemID, count)
     local keepHere = Sister("BlackthornesButler", "KeepHere")
     local number = Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
     local butler
-    if keepHere and type(keepHere.Effective) == "function" then
-        local ok, answer = pcall(keepHere.Effective, keepHere, itemID)
-        -- One that raises: hold the whole number.
-        if ok then butler = Number(answer) else butler = number end
-    else
+    -- InBag knows the kinds Butler only banks, whose number stays whole.
+    if type(held) == "table" and held.bag and held.slot then
+        butler = Number((Ask("BlackthornesButler", "KeepHere", "InBag", itemID, held.bag, held.slot)))
+    end
+    if not butler then
         butler = number
+        if keepHere and type(keepHere.Effective) == "function" then
+            -- One that raises: hold the whole number.
+            local ok, answer = pcall(keepHere.Effective, keepHere, itemID)
+            if ok then butler = Number(answer) end
+        end
     end
     local all = butler and butler > 0 and keepHere and type(keepHere.IsAll) == "function"
         and select(2, pcall(keepHere.IsAll, butler)) == true
@@ -327,11 +335,11 @@ end
 --- "Keep What Other Addons Need" is ticked: these are the player's own
 --- picks in Butler, and the Sell list should never offer what Butler
 --- says to keep.
-local function ButlerHold(itemID, count)
+local function ButlerHold(itemID, count, held)
     local whole = ButlerReason(itemID)
     if whole then return count, whole end
     local set, setWhy = SetHold(itemID, count)
-    local here, hereWhy = KeepHereHold(itemID, count)
+    local here, hereWhy = KeepHereHold(itemID, count, held)
     if set and (not here or set >= here) then return set, setWhy end
     return here, hereWhy
 end
@@ -502,7 +510,7 @@ function SisterKeeps.AltHold(itemID, count)
 end
 
 function SisterKeeps:Work(itemID, held, count, price)
-    local butler, butlerWhy = ButlerHold(itemID, count)
+    local butler, butlerWhy = ButlerHold(itemID, count, held)
     if butler and butler >= count then return count, butlerWhy end
     -- The player's own pick in Butler: held whether or not "Keep What
     -- Other Addons Need" is ticked, as Butler's lists are.

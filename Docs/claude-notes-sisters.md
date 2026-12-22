@@ -831,7 +831,10 @@ none in the bags. The Sell list's hold asks `KeepHere:InBags` (the number
 less `KeepHere:Banked`, the bank as last walked; never seen counts as
 empty; Keep All is never less). Butler's `KeepHere:Effective` has the bank
 off it already and answers nil when the bank holds it all, so `Count` is
-only asked of a Butler with no `Effective`. The row still says the whole
+only asked of a Butler with no `Effective`. The hold asks Butler's
+`KeepHere:InBag(itemID, bag, slot)` first: the same for one bag slot (0 for
+none, nil when it can't be read), but the whole number for a kind Butler
+banks, which Butler keeps in the bags. The row still says the whole
 number. Mail to another character is unchanged: `Kept` and `Spare` weigh
 bags and bank against the whole number. `KeepHere:Count` stays the
 player's own number in both addons.

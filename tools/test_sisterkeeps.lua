@@ -465,6 +465,11 @@ do
     BlackthornesButler.KeepHere.Effective = function() error("boom") end
     ns.SisterKeeps:Forget()
     check("Butler raising: its whole number held", Line() and Line().count, 5)
+    -- A kind Butler banks keeps its whole number in the bags.
+    BlackthornesButler.KeepHere = { Count = function() return 15 end, Effective = function() return nil end,
+        InBag = function(_, id, bag, slot) return id == HERE and bag and slot and 15 or nil end }
+    ns.SisterKeeps:Forget()
+    check("a kind Butler banks: fifteen held", Line() and Line().count, 5)
     BlackthornesButler.KeepHere = { CountsBankSaved = function() return false, 5 end }
     ns.SisterKeeps:Forget()
     check("Butler turned it off: fifteen held", Line() and Line().count, 5)
