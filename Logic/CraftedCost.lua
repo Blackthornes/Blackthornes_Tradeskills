@@ -175,6 +175,11 @@ local function RecipeFor(cache, itemID)
     return cache.recipeByItem[itemID]
 end
 
+--- The same, for other files.
+function CraftedCost:RecipeOf(itemID, cache)
+    return itemID and RecipeFor(cache or self:NewSaleCache(), itemID)
+end
+
 --- The profession that makes `itemID`, by the English name the addon keeps
 --- (Data/Recipes.lua's SKILL_LINE_PROFESSIONS), or nil when no recipe of
 --- yours makes it or its skill line is not known. Worked out as it is read,

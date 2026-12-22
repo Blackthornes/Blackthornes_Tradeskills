@@ -2144,7 +2144,6 @@ L["    |c%sand %d more|r"] = "    |c%sи ещё %d|r"
 
 -- Logic/MethodProfit.lua
 L["Crafted"] = "Созданное"
-L["sold at auction, made by you"] = "продано на аукционе, сделано тобой"
 L["Flipped"] = "Перепродажа"
 L["bought at auction, sold again"] = "куплено на аукционе, продано снова"
 L["Vendored"] = "Торговцу"
@@ -2245,7 +2244,7 @@ L["Puts the materials to reach yellow on your list to buy"] = "Кладёт в �
 L["How to Get It"] = "Как получить"
 L["To Make One"] = "На одно создание"
 L["Taught by"] = "Учит"
-L["Sold by"] = "Продаёт"
+L["Sold by"] = "Продавец"
 L["Where"] = "Где"
 L["Needs"] = "Нужно"
 L["At %d"] = "С %d"
@@ -3006,7 +3005,6 @@ L["Shows when a craft is an upgrade for one of your other characters."] = "По�
 
 -- Profit by method
 L["Farmed"] = "Добыто"
-L["sold at auction, looted or gathered by you"] = "продано на аукционе, а добыто или собрано тобой"
 L["A vendor pays more for everything here (%d item).\n\nSell it at a vendor."] = "Торговец платит больше за всё здесь (предметов: %d).\n\nПродай торговцу."
 L["A vendor pays more for everything here (%d items).\n\nSell them at a vendor."] = "Торговец платит больше за всё здесь (предметов: %d).\n\nПродай их торговцу."
 
@@ -4597,3 +4595,25 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "около 1 минуты"
 L["about %d minutes"] = "около %d мин."
+
+-- Trades with other players counted as sales (2026-12-21)
+L["made by you"] = "сделано тобой"
+L["looted or gathered"] = "добыто или собрано"
+L["Not Marked Yet"] = "Ещё не отмечено"
+L["Counted"] = "Учтено"
+L["Left Out"] = "Не учтено"
+L["Count as Sale"] = "Учесть как продажу"
+L["Leave Out"] = "Не учитывать"
+L["Count Fair Trades for Me:"] = "Учитывать честные обмены за меня:"
+L["Paid"] = "Заплачено"
+L["Auction price"] = "На аукционе"
+L["No trades in this time."] = "За это время обменов не было."
+L["%s also gave you an item"] = "%s: тебе также дали предмет"
+L["No price known for this item"] = "Цена этого предмета неизвестна"
+L["%s paid far more than it sells for"] = "%s: заплачено гораздо больше обычной цены"
+L["%s paid less than it cost to make"] = "%s: заплачено меньше, чем стоило изготовление"
+L["%s paid far less than it sells for"] = "%s: заплачено гораздо меньше обычной цены"
+L["From trades"] = "От обменов"
+L["Trades not marked yet"] = "Обмены без отметки"
+L["%d sold, %d of them in trade"] = "продано: %d, из них обменом: %d"
+L["%d sold in trade"] = "продано обменом: %d"

@@ -2140,7 +2140,6 @@ L["    |c%sand %d more|r"] = "    |c%s还有 %d 个|r"
 
 -- Logic/MethodProfit.lua
 L["Crafted"] = "制造的"
-L["sold at auction, made by you"] = "在拍卖行卖出，由你制造"
 L["Flipped"] = "倒卖的"
 L["bought at auction, sold again"] = "在拍卖行买入，再卖出"
 L["Vendored"] = "卖给商人的"
@@ -3002,7 +3001,6 @@ L["Shows when a craft is an upgrade for one of your other characters."] = "当�
 
 -- Profit by method
 L["Farmed"] = "自己刷的"
-L["sold at auction, looted or gathered by you"] = "在拍卖行卖掉、你自己拾取或采集的"
 L["A vendor pays more for everything here (%d item).\n\nSell it at a vendor."] = "这里的所有东西卖给商人都更值钱（%d 件物品）。\n\n把它卖给商人吧。"
 L["A vendor pays more for everything here (%d items).\n\nSell them at a vendor."] = "这里的所有东西卖给商人都更值钱（%d 件物品）。\n\n把它们卖给商人吧。"
 
@@ -4507,3 +4505,25 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "大约 1 分钟"
 L["about %d minutes"] = "大约 %d 分钟"
+
+-- Trades with other players counted as sales (2026-12-21)
+L["made by you"] = "由你制造"
+L["looted or gathered"] = "拾取或采集的"
+L["Not Marked Yet"] = "还没标记"
+L["Counted"] = "已计入"
+L["Left Out"] = "未计入"
+L["Count as Sale"] = "算作卖出"
+L["Leave Out"] = "不计入"
+L["Count Fair Trades for Me:"] = "自动计入公平交易："
+L["Paid"] = "付款"
+L["Auction price"] = "拍卖价"
+L["No trades in this time."] = "这段时间没有交易。"
+L["%s also gave you an item"] = "%s 还给了你一件物品"
+L["No price known for this item"] = "这件物品没有已知价格"
+L["%s paid far more than it sells for"] = "%s 付的钱远高于它的售价"
+L["%s paid less than it cost to make"] = "%s 付的钱低于制造成本"
+L["%s paid far less than it sells for"] = "%s 付的钱远低于它的售价"
+L["From trades"] = "来自交易"
+L["Trades not marked yet"] = "还没标记的交易"
+L["%d sold, %d of them in trade"] = "卖出 %d 件，其中 %d 件是交易"
+L["%d sold in trade"] = "交易卖出 %d 件"

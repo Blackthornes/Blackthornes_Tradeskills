@@ -7019,3 +7019,42 @@ loaded (`UI.ButlerLoaded`), whose windows have the same button.
   burst, only while the bank is open. Hidden in a fight.
 
 Tested in `tools/test_takematerials.lua`.
+
+## Trades with other players count as sales (2026-12-21)
+
+A player asked for items sold face to face to show in Profit by Method. The
+rule table and pictures are in the mockups; `Logic/TradeSales.lua` is the
+code.
+
+- **What it reads.** The snapshot is taken at `TRADE_ACCEPT_UPDATE`, because
+  the slots are empty once the window closes. A trade is written down only
+  when the game says it went through and the character's gold rose by what
+  the buyer put in. `/bts tradecheck` prints what the game does.
+- **Never written down:** a cancelled trade, one with your own characters,
+  gold with no item, an item with no gold, and anything while the GUID or
+  the realm can't be read.
+- **Saved keys, never rename:** `tradeSales[realm].list` (the fields are
+  listed at the top of the file) and the setting `countFairTrades` (on to
+  start). `s` is "counted", "out" or nil while it waits; `why` is the reason.
+  Kept 400 days, 3000 at most. The buyer's name is kept for the list alone.
+  `tradeSales` stays on this account: AccountLink, Transfer and Contribute
+  never send it.
+- **What counts by itself:** gold no more than 3 times the auction price, at
+  least what it cost for something you made, at least half the auction price
+  for anything else, and nothing given back. Materials the buyer handed over
+  in the last hour come off the cost first (`HandedOff`). The rest waits on the Trades page with its reason. Turning
+  the switch on counts the fair ones that wait; turning it off changes
+  nothing already marked.
+- **Where it goes:** only Profit by Method, through
+  `TradeSales:EachSale` in `MethodProfit:Summary` (`traded` on a group or
+  item, `tradedIn` on the total). Recent Sales, By Item and prices are the
+  auction house's own and leave trades out. Gold In and Out already had the
+  gold.
+- **The Trades page** is a view of `UI/Tab_Sales.lua`. Its rows share the
+  list with the other views, so `SetTradeMode(row, false)` puts back
+  everything a trade row moved.
+- Left for later: enchants paid for in the trade window and cash on delivery
+  mail.
+
+Tests: `tools/test_tradesales.lua` (the rules, event by event) and "The
+Trades page" in `tools/test_sales.lua`.

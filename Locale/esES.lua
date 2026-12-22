@@ -2143,7 +2143,6 @@ L["    |c%sand %d more|r"] = "    |c%sy %d más|r"
 
 -- Logic/MethodProfit.lua
 L["Crafted"] = "Fabricado"
-L["sold at auction, made by you"] = "vendido en subasta, hecho por ti"
 L["Flipped"] = "Reventa"
 L["bought at auction, sold again"] = "comprado en subasta y vendido otra vez"
 L["Vendored"] = "Al vendedor"
@@ -2244,7 +2243,7 @@ L["Puts the materials to reach yellow on your list to buy"] = "Pone en tu lista 
 L["How to Get It"] = "Cómo conseguirlo"
 L["To Make One"] = "Para hacer uno"
 L["Taught by"] = "Lo enseña"
-L["Sold by"] = "Lo vende"
+L["Sold by"] = "Vendedor"
 L["Where"] = "Dónde"
 L["Needs"] = "Necesita"
 L["At %d"] = "A %d"
@@ -3005,7 +3004,6 @@ L["Shows when a craft is an upgrade for one of your other characters."] = "Muest
 
 -- Profit by method
 L["Farmed"] = "Farmeado"
-L["sold at auction, looted or gathered by you"] = "vendido en subasta, despojado o recolectado por ti"
 L["A vendor pays more for everything here (%d item).\n\nSell it at a vendor."] = "Un vendedor paga más por todo lo de aquí (%d objeto).\n\nVéndelo a un vendedor."
 L["A vendor pays more for everything here (%d items).\n\nSell them at a vendor."] = "Un vendedor paga más por todo lo de aquí (%d objetos).\n\nVéndelos a un vendedor."
 
@@ -4596,3 +4594,25 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "un minuto más o menos"
 L["about %d minutes"] = "unos %d minutos"
+
+-- Trades with other players counted as sales (2026-12-21)
+L["made by you"] = "hecho por ti"
+L["looted or gathered"] = "despojado o recolectado"
+L["Not Marked Yet"] = "Sin marcar"
+L["Counted"] = "Contados"
+L["Left Out"] = "No contados"
+L["Count as Sale"] = "Contar como venta"
+L["Leave Out"] = "No contar"
+L["Count Fair Trades for Me:"] = "Contar los comercios justos por mí:"
+L["Paid"] = "Pagado"
+L["Auction price"] = "Precio de subasta"
+L["No trades in this time."] = "No hay comercios en este tiempo."
+L["%s also gave you an item"] = "%s también te dio un objeto"
+L["No price known for this item"] = "No se conoce el precio de este objeto"
+L["%s paid far more than it sells for"] = "%s pagó mucho más de lo que suele costar"
+L["%s paid less than it cost to make"] = "%s pagó menos de lo que costó fabricarlo"
+L["%s paid far less than it sells for"] = "%s pagó mucho menos de lo que suele costar"
+L["From trades"] = "De comercios"
+L["Trades not marked yet"] = "Comercios sin marcar"
+L["%d sold, %d of them in trade"] = "%d vendidos, %d de ellos en comercio"
+L["%d sold in trade"] = "%d vendidos en comercio"

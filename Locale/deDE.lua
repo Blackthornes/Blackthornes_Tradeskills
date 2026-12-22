@@ -2142,7 +2142,6 @@ L["    |c%sand %d more|r"] = "    |c%sund %d weitere|r"
 
 -- Logic/MethodProfit.lua
 L["Crafted"] = "Hergestellt"
-L["sold at auction, made by you"] = "im Auktionshaus verkauft, von dir hergestellt"
 L["Flipped"] = "Weiterverkauft"
 L["bought at auction, sold again"] = "im Auktionshaus gekauft, wieder verkauft"
 L["Vendored"] = "Beim Händler"
@@ -3004,7 +3003,6 @@ L["Shows when a craft is an upgrade for one of your other characters."] = "Zeigt
 
 -- Profit by method
 L["Farmed"] = "Gefarmt"
-L["sold at auction, looted or gathered by you"] = "im Auktionshaus verkauft, selbst erbeutet oder gesammelt"
 L["A vendor pays more for everything here (%d item).\n\nSell it at a vendor."] = "Ein Händler zahlt für alles hier mehr (%d Gegenstand).\n\nVerkauf ihn bei einem Händler."
 L["A vendor pays more for everything here (%d items).\n\nSell them at a vendor."] = "Ein Händler zahlt für alles hier mehr (%d Gegenstände).\n\nVerkauf sie bei einem Händler."
 
@@ -4594,3 +4592,25 @@ ns.TitleWords = {
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "etwa 1 Minute"
 L["about %d minutes"] = "etwa %d Minuten"
+
+-- Trades with other players counted as sales (2026-12-21)
+L["made by you"] = "von dir hergestellt"
+L["looted or gathered"] = "erbeutet oder gesammelt"
+L["Not Marked Yet"] = "Noch offen"
+L["Counted"] = "Gezählt"
+L["Left Out"] = "Ausgelassen"
+L["Count as Sale"] = "Als Verkauf zählen"
+L["Leave Out"] = "Auslassen"
+L["Count Fair Trades for Me:"] = "Fairen Handel für mich zählen:"
+L["Paid"] = "Bezahlt"
+L["Auction price"] = "Auktionspreis"
+L["No trades in this time."] = "Kein Handel in dieser Zeit."
+L["%s also gave you an item"] = "%s hat dir auch einen Gegenstand gegeben"
+L["No price known for this item"] = "Für diesen Gegenstand ist kein Preis bekannt"
+L["%s paid far more than it sells for"] = "%s hat viel mehr gezahlt, als es sonst einbringt"
+L["%s paid less than it cost to make"] = "%s hat weniger gezahlt, als die Herstellung gekostet hat"
+L["%s paid far less than it sells for"] = "%s hat viel weniger gezahlt, als es sonst einbringt"
+L["From trades"] = "Durch Handel"
+L["Trades not marked yet"] = "Handel noch offen"
+L["%d sold, %d of them in trade"] = "%d verkauft, davon %d im Handel"
+L["%d sold in trade"] = "%d im Handel verkauft"
