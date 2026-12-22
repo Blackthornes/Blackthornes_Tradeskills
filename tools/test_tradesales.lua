@@ -19,7 +19,7 @@ end
 
 local globals = { "time", "UnitName", "UnitGUID", "GetMoney", "GetTradePlayerItemInfo", "GetTradePlayerItemLink",
     "GetTradeTargetItemInfo", "GetTradeTargetItemLink", "GetPlayerTradeMoney", "GetTargetTradeMoney",
-    "ERR_TRADE_COMPLETE", "ERR_TRADE_CANCELLED", "issecretvalue", "C_Timer" }
+    "GetUnitName", "ERR_TRADE_COMPLETE", "ERR_TRADE_CANCELLED", "issecretvalue", "C_Timer" }
 local before = {}
 for _, name in ipairs(globals) do before[name] = _G[name] end
 
@@ -115,11 +115,24 @@ local function Trade(items, gold, got, opts)
         Fire("UI_INFO_MESSAGE", 225, ERR_TRADE_CANCELLED)
     else
         Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+        if opts.reread then
+            -- The gold is in and the window empty when it is read once more.
+            purse = purse + gold
+            mine, theirs, theirGold, myGold = {}, {}, 0, 0
+            Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+            purse = purse - gold
+        end
         if opts.released then Fire("TRADE_ACCEPT_UPDATE", 0, 0) end
+        if opts.slow then
+            purse = purse + gold
+            Fire("PLAYER_MONEY")
+            opts.slow()
+            gold = 0
+        end
         if not opts.quiet then Fire("UI_INFO_MESSAGE", 226, ERR_TRADE_COMPLETE) end
         -- The window empties as it closes.
         mine, theirs, theirGold, myGold = {}, {}, 0, 0
-        if not opts.late then purse = purse + gold - (opts.paid or 0) Fire("PLAYER_MONEY") end
+        if not opts.late and not opts.slow then purse = purse + gold - (opts.paid or 0) Fire("PLAYER_MONEY") end
         Fire("TRADE_CLOSED")
         Fire("TRADE_CLOSED")
         if opts.late then purse = purse + gold - (opts.paid or 0) Fire("PLAYER_MONEY") end
@@ -226,6 +239,32 @@ local shares = TS:Shares(Last())
 check("the cloak's part", shares[1], 7144)
 check("the rest", shares[2], 10001 - 7144)
 
+-- Spare materials handed back with the goods are not sold to them.
+Trade({}, 0, { { LINEN, 20 } }, { guid = OTHER, name = "Orsin Galebrook" })
+Why("the bag and the spare linen", nil, { { BAG, 1 }, { LINEN, 12 } }, 2000, nil,
+    { guid = OTHER, name = "Orsin Galebrook" })
+check("only the bag is sold", #Last().items, 1)
+check("for all of the gold", TS:Shares(Last())[1], 2000)
+check("and the linen used came off its cost", Last().items[1].c, 200)
+do
+    local kept = #List()
+    Trade({}, 0, { { LINEN, 5 } }, { guid = OTHER, name = "Orsin Galebrook" })
+    Trade({ { LINEN, 5 } }, 100, nil, { guid = OTHER, name = "Orsin Galebrook" })
+    check("all of it handed back is no sale", #List(), kept)
+end
+
+-- Bought, and no price known now: next to nothing for it is not fair.
+prices[SWORD] = nil
+Why("a sword worth 50s for a copper", "unknown", { { SWORD, 1 } }, 1)
+Why("and for a fair sum", nil, { { SWORD, 1 } }, 4500)
+prices[SWORD] = 6000
+
+-- The last name, when only the longer call gives it.
+GetUnitName = function() return "Maren Duskhollow" end
+Trade({ { BAG, 1 } }, 1500, nil, { name = "Maren" })
+check("the buyer's first and last name", Last().nm, "Maren Duskhollow")
+GetUnitName = nil
+
 -- The buyer handed over the linen first, thread was yours.
 Trade({}, 0, { { LINEN, 8 } }, { guid = OTHER, name = "Orsin Galebrook" })
 Why("a tip for work on their materials", nil, { { BAG, 1 } }, 500, nil, { guid = OTHER, name = "Orsin Galebrook" })
@@ -283,6 +322,10 @@ local count = #List()
 Trade({ { SWORD, 1 } }, 6000, nil, { released = true })
 check("presses let go at the end still count", #List(), count + 1)
 
+count = #List()
+Trade({ { SWORD, 1 } }, 6000, nil, { reread = true })
+check("a last look at an empty window loses nothing", #List(), count + 1)
+
 -- A side the client could not read is no place to keep a trade.
 local realmKey = ns.Config.GetRealmKey
 ns.Config.GetRealmKey = function() return "Realm-Neutral" end
@@ -318,6 +361,19 @@ do
     Fire("PLAYER_MONEY")
     RunTimers()
     check("a real sale to the vendor after it still counts", Vendored(), vendored + 1)
+
+    -- The message late: the gold was looked at first. The next sale to the
+    -- vendor must still be seen.
+    inBags[SWORD] = 2
+    Trade({ { SWORD, 1 } }, 6000, nil, { slow = function() inBags[SWORD] = 1 RunTimers() end })
+    local sofar = Vendored()
+    inBags[HERB], purse = 0, purse + 500
+    Fire("PLAYER_MONEY")
+    RunTimers()
+    check("a late message hides no sale to the vendor", Vendored(), sofar + 1)
+    inBags[SWORD], vendored = 2, Vendored() - 1
+    MP.buybackSeen = nil
+    MP:NoteBuyback(full, true)
 
     -- One of your own characters: no sale at all.
     trades, inBags[SWORD] = #List(), 1

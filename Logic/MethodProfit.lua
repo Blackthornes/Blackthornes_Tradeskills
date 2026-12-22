@@ -456,6 +456,10 @@ end
 function MethodProfit:LeaveOutTrade(trade)
     local visit = self.buybackSeen
     if not visit then return end
+    -- The gold was looked at before the game said the trade went through:
+    -- there is nothing of it left to take out.
+    self:GoldMoved()
+    if visit.goldIn < trade.gold or visit.goldOut < trade.paid then return end
     if visit.bags then
         for _, item in ipairs(trade.items) do
             visit.bags[item.id] = (visit.bags[item.id] or 0) - item.n

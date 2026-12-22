@@ -234,6 +234,12 @@ check("ninety days carried", #stats.days, 1)
 check("the key moves with the clock's hour",
     ns.ItemStats:Key(BOLT) ~= (function() clock = now + 2 * HOUR; return ns.ItemStats:Key(BOLT) end)(), true)
 clock = now
+do
+    local before = ns.ItemStats:Key(BOLT)
+    ns.TradeSales = { version = 1 }
+    check("and when a trade is marked", ns.ItemStats:Key(BOLT) ~= before, true)
+    ns.TradeSales = nil
+end
 
 -- Demand as numbers (a player asked, 2026-10-16): what the market does.
 do

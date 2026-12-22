@@ -4,7 +4,7 @@
 -- A trade at a fair price counts as a sale by itself. An odd one (paid far
 -- more than the item sells for, or less than it cost) waits on the Sales
 -- tab's Trades page until the player marks it. Counted trades go into Profit
--- by Method (Logic/MethodProfit.lua) and nowhere else: never into auction
+-- by Method (Logic/MethodProfit.lua) and what reads it, never into auction
 -- prices, how fast an item sells, Recent Sales or By Item.
 --
 -- A trade is written down only when the game said it went through, gold came
@@ -162,7 +162,7 @@ end
 -- @return a key of REASONS, or nil for a fair sale
 function TradeSales:Judge(items, gold, got, handed)
     local cache = ns.CraftedCost and ns.CraftedCost.NewSaleCache and ns.CraftedCost:NewSaleCache() or {}
-    local madeCost, value = 0, 0
+    local madeCost, value, unpriced = 0, 0, 0
     local allMade, allPriced, unknown = true, true, false
 
     for _, item in ipairs(items) do
@@ -189,7 +189,8 @@ function TradeSales:Judge(items, gold, got, handed)
             value = value + item.v
         else
             allPriced = false
-            if not item.c then unknown = true end
+            if not item.c then unknown = true
+            elseif item.k == "bought" then unpriced = unpriced + item.c end
         end
     end
 
@@ -198,6 +199,9 @@ function TradeSales:Judge(items, gold, got, handed)
     if allPriced and gold > value * self.FAR_MORE then return "more" end
     if gold < madeCost then return "cost" end
     if not allMade and gold < value * self.FAR_LESS then return "less" end
+    -- Bought, with no price known now: far under what it cost you is no sale
+    -- to count without asking.
+    if unpriced > 0 and gold < (value + unpriced) * self.FAR_LESS then return "unknown" end
     return nil
 end
 
@@ -258,6 +262,20 @@ function TradeSales:Record(trade)
     local known = self.handed[buyer]
     if known and known.t < now - self.HANDED_LIFE then
         self.handed[buyer], known = nil, nil
+    end
+
+    -- Their own materials handed back with the goods are not sold to them.
+    if known then
+        for i = #trade.items, 1, -1 do
+            local item = trade.items[i]
+            local back = math.min(item.n, known.items[item.id] or 0)
+            if back > 0 then
+                known.items[item.id] = known.items[item.id] - back
+                item.n = item.n - back
+                if item.n <= 0 then table.remove(trade.items, i) end
+            end
+        end
+        if #trade.items == 0 then return nil end
     end
 
     local why = self:Judge(trade.items, trade.gold, trade.got, known and known.items)
@@ -428,11 +446,23 @@ function TradeSales:Read()
     return { gold = gold, paid = paid, money = money, items = items, got = got }
 end
 
+--- The other player's first and last name, or whatever the game gives.
+local function BuyerName()
+    local first
+    for _, ask in ipairs({ { "UnitName", "NPC" }, { "GetUnitName", "NPC", true } }) do
+        local name = Ask(ask[1], ask[2], ask[3])
+        if type(name) == "string" and name ~= "" then
+            if name:find("%S %a") then return name end
+            first = first or name
+        end
+    end
+    return first
+end
+
 function TradeSales:OnShow()
-    local name = Ask("UnitName", "NPC")
     local guid = Ask("UnitGUID", "NPC")
     self.open = {
-        name = type(name) == "string" and name or nil,
+        name = BuyerName(),
         guid = type(guid) == "string" and guid:find("^Player%-") and guid or nil,
     }
 end
@@ -446,7 +476,14 @@ function TradeSales:OnAccept(mine, theirs)
     -- A press taken back leaves what was held: no trade goes through without
     -- another press, and that reads the window again.
     if ok and not accepted then return end
-    open.held = self:Read()
+    local held, now = open.held, self:Read()
+    if held and now then
+        -- Read again as the trade goes through, the window may be empty and
+        -- the gold already in the purse. What it held before stands.
+        if #now.items == 0 and #now.got == 0 and now.gold == 0 and now.paid == 0 then return end
+        now.money = math.min(now.money, held.money)
+    end
+    open.held = now
 end
 
 --- The game's own message that a trade went through. A cancelled trade never

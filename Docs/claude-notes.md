@@ -7034,6 +7034,9 @@ Tested in `tools/test_takematerials.lua`.
 
 ## Trades with other players count as sales (2026-12-21)
 
+**Not seen in game yet:** the events and the "Trade complete" message are
+retail's. If trades never show on the page, run `/bts tradecheck` first.
+
 A player asked for items sold face to face to show in Profit by Method. The
 rule table and pictures are in the mockups; `Logic/TradeSales.lua` is the
 code.
@@ -7054,12 +7057,15 @@ code.
 - **What counts by itself:** gold no more than 3 times the auction price, at
   least what it cost for something you made, at least half the auction price
   for anything else, and nothing given back. Materials the buyer handed over
-  in the last hour come off the cost first (`HandedOff`). The rest waits on the Trades page with its reason. Turning
+  in the last hour come off the cost first (`HandedOff`), and any handed
+  back with the goods are not sold. Something bought with no price known now
+  waits when the gold is under half what it cost. The rest waits on the Trades page with its reason. Turning
   the switch on counts the fair ones that wait; turning it off changes
   nothing already marked.
-- **Where it goes:** only Profit by Method, through
-  `TradeSales:EachSale` in `MethodProfit:Summary` (`traded` on a group or
-  item, `tradedIn` on the total). Recent Sales, By Item and prices are the
+- **Where it goes:** Profit by Method, through `TradeSales:EachSale` in
+  `MethodProfit:Summary` (`traded` on a group or item, `tradedIn` on the
+  total), and so the Stats tab's "Last 30 Days by Method", whose
+  `ItemStats:Key` holds `TradeSales.version`. Recent Sales, By Item and prices are the
   auction house's own and leave trades out. Gold In and Out already had the
   gold.
 - **At a vendor:** a trade made with the vendor's window open is taken out
