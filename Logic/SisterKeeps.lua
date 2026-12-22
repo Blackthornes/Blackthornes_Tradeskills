@@ -22,7 +22,7 @@
 --                                                        -- (an older Butler: :Count)
 --   _G.BlackthornesButler.KeepHere:InBag(itemID, bag, slot)
 --                                                        -- the same for one bag slot, whole
---                                                        -- for a kind Butler banks
+--                                                        -- for what Butler would only bank
 --   _G.BlackthornesButler.Verdicts:KeepLevelUpOn()       -- "Keep Level Up Materials:"
 --   _G.BlackthornesButler.Verdicts:Waiting(itemID, bag, slot)
 --                                                        -- { short, reason, cost, now, usual }
@@ -305,7 +305,7 @@ local function KeepHereHold(itemID, count, held)
     local keepHere = Sister("BlackthornesButler", "KeepHere")
     local number = Number((Ask("BlackthornesButler", "KeepHere", "Count", itemID)))
     local butler
-    -- InBag knows the kinds Butler only banks, whose number stays whole.
+    -- InBag knows what Butler would only bank, whose number stays whole.
     if type(held) == "table" and held.bag and held.slot then
         butler = Number((Ask("BlackthornesButler", "KeepHere", "InBag", itemID, held.bag, held.slot)))
     end
