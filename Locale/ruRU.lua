@@ -3772,7 +3772,7 @@ L["All Buys:"] = "Все покупки:"
 L["%d in %d buys"] = "%d за %d покупок"
 L["Click to search for it at the auction house."] = "Нажми, чтобы найти это на аукционе."
 L["yesterday"] = "вчера"
-L["Each craft makes %d."] = "Каждое создание даёт %d шт."
+L["Each craft makes %s."] = "Каждое создание даёт %s шт."
 
 -- The settings every Blackthornes addon shares (2026-11-16).
 L["All Addons"] = "Все аддоны"

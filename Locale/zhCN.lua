@@ -3768,7 +3768,7 @@ L["All Buys:"] = "全部购买："
 L["%d in %d buys"] = "%2$d 次购买共 %1$d"
 L["Click to search for it at the auction house."] = "点击在拍卖行搜索它。"
 L["yesterday"] = "昨天"
-L["Each craft makes %d."] = "每次制作产出 %d 个。"
+L["Each craft makes %s."] = "每次制作产出 %s 个。"
 
 -- The settings every Blackthornes addon shares (2026-11-16).
 L["All Addons"] = "全部插件"

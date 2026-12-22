@@ -475,6 +475,12 @@ and redraws the tab over frames; a late Bartering rank runs
 `CheckDiscount`. The probe's "legacy cooking" line shows the three raw
 fields. The real cause is not proven in game. Tested in
 `tools/test_masterchef.lua` (whole addon).
+SELLS read as an old price (two reports, 2026-12-19): with Master Chef at 5
+ranks SELLS is 1.5 times the auction price, since COST, SELLS and PROFIT are
+for one craft. The row's hover and the price's hover now both say "Each craft
+makes 1.5." (`Profit.YieldText`; "%d" had cut it to 1). The other report's
+old costs came from Prefer TSM Prices, which was on: TSM's DBMinBuyout, a day
+old, stood in for a scan made minutes before, as that switch is meant to.
 
 ## Rested cap with Well Rested
 

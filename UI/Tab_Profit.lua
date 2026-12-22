@@ -545,7 +545,7 @@ end
 --- so the profit (for the whole craft) adds up.
 local function WithYield(text, yield)
     if type(yield) == "number" and yield > 1 then
-        return text .. " x" .. yield
+        return text .. " x" .. ns.Profit.YieldText(yield)
     end
     return text
 end
@@ -611,6 +611,17 @@ local function AddWaysLines(analysis)
     end
     GameTooltip:Show()
     return true
+end
+
+--- How many one craft makes, when it is more than one: SELLS is for all of
+--- them, so 1.5 of a dish at 83s reads 1g 24s (a player took that for an old
+--- price, 2026-12-19).
+local function AddYieldLine(analysis)
+    local yield = analysis.yield
+    if not analysis.priceable or type(yield) ~= "number" or yield <= 1 or not GameTooltip:IsShown() then return end
+
+    GameTooltip:AddLine(L.Format("Each craft makes %s.", ns.Profit.YieldText(yield)), 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
 end
 
 --- The full name of who can make it, for the WHO column's tooltip.
@@ -1355,7 +1366,7 @@ local function BuildDetail(parent)
         local yield = detail.yield
         if not (type(yield) == "number" and yield > 1) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L.Format("Each craft makes %d.", yield), 1, 1, 1, 1, true)
+        GameTooltip:SetText(L.Format("Each craft makes %s.", ns.Profit.YieldText(yield)), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     yieldHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3711,6 +3722,7 @@ local function BuildCrafts(container)
                 Widgets.ShowItemOnly(row, analysis.outputItemID, analysis.name)
             end
             if not AddWaysLines(analysis) then AddDisenchantLine(analysis) end
+            AddYieldLine(analysis)
             AddTimeLines(analysis)
             AddPerDayLine(analysis)
             AddCooldownLines(analysis)
