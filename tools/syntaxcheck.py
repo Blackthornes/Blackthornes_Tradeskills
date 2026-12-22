@@ -16,6 +16,7 @@ Requires: python -m pip install --user lupa
 import codecs
 import glob
 import os
+import re
 import sys
 
 try:
@@ -57,7 +58,10 @@ def check_toc() -> int:
                           % (os.path.basename(path), number, entry))
                     continue
 
-                target = os.path.join(ROOT, entry.replace("\\", os.sep))
+                # A load mark after the file, "Name.lua [AllowLoadTextLocale
+                # enUS]", is the game's and no part of the name.
+                name = re.sub(r"\.lua \[[^\]]+\]$", ".lua", entry)
+                target = os.path.join(ROOT, name.replace("\\", os.sep))
 
                 if not os.path.isfile(target):
                     failures += 1
