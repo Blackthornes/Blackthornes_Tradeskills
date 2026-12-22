@@ -6427,6 +6427,27 @@ A browse row over 3 times under the usual price is still held for a search
 (`Prices.BrowseLow`), so a real drop that big on a page-by-page scan waits
 for it. Tested in `tools/test_scanmissed.lua`. Not seen in game.
 
+### Prices that fell and never came down (2026-12-22)
+
+Players' reports: after a page-by-page scan the Profit tab kept old prices,
+scan after scan, until an item's listings were opened by hand. A drop of
+more than 3 times is held for a search, and only eight held items were
+searched after a scan, in any order; one that lost its turn was let go.
+With another addon taking the quick scan, every scan is page by page.
+
+- `Scanner:FollowUpOwned(itemIDs, crafts)` searches what this character
+  makes and its materials (`Scanner.CraftItems`) first, up to 60, then eight
+  others. One pushed aside or unanswered is asked for again, three times at
+  most. Each may wait 60 seconds for its turn. They wait for a purchase
+  (`AHBuys:IsBuying`) and for Check Places.
+- While your own listing is the cheapest, a page hides the next seller, so
+  the price on record stood for days. For a craft or material it is searched
+  when no search or quick scan read it within `Scanner.RIVAL_KEPT`.
+- The Profit tab is redrawn when a search teaches a price, ours or the
+  player's (`Scanner.REDRAW_TABS`, 2 seconds apart, over frames).
+
+Tested in `tools/test_scandrops.lua`. Not seen in game.
+
 ## Enchant by the Sheet (2026-12-08)
 
 The owner's character sheet, the game's Enchanting window and the main

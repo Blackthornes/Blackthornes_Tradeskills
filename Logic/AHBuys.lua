@@ -311,6 +311,21 @@ function AHBuys:OnPriceUpdated(unitPrice, totalPrice)
     if quote and Now() - quote.at <= self.CONFIRM_WINDOW then quote.total = tonumber(totalPrice) end
 end
 
+-- Seconds a quoted price is given to be confirmed before background
+-- searches go on (Scanner:NextFollowUp).
+AHBuys.QUOTE_HOLD = 15
+
+--- True while a purchase is under way: a price was asked for moments ago,
+--- or the auction house has not answered a confirm yet.
+function AHBuys:IsBuying()
+    if self.quote and Now() - self.quote.at < self.QUOTE_HOLD then return true end
+    local now = Now()
+    for _, wait in ipairs(self.awaiting or {}) do
+        if now - (wait.at or 0) < self.CONFIRM_WINDOW then return true end
+    end
+    return false
+end
+
 --- Drop asks the client never answered, and price what was confirmed but
 --- saw no gold leave in time at its buyout or quote.
 function AHBuys:DropStale()
