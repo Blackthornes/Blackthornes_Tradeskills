@@ -752,6 +752,10 @@ function MerchantsFavor:GetPlan(goal, rows)
     goal = tonumber(goal) or MerchantsFavor.Goal()
     if not goal or goal <= 0 then return nil end
 
+    -- The auction house's Favors tab asks too, before the Favors and Writs
+    -- tab was ever opened.
+    self:FindCrates()
+
     local have = self:FavorHave()
     local plan = { goal = goal, have = have, need = math.max(0, goal - (have or 0)) }
     plan.reached = have ~= nil and have >= goal
