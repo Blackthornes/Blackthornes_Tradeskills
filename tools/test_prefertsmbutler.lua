@@ -128,8 +128,8 @@ check("so Butler has no old price to wait on", ButlerPrice(a), 900)
 
 Scan(3, 2000, 2400, 0.5)
 a = Butler:Advise(3)
-check("ticked, a scan under an hour old gives way to TSM too", a.auction, 900)
-check("and gives no price for today", a.auctionNow, nil)
+check("ticked, a scan under an hour old is the usual price", a.auction, 2000)
+check("and gives today's price", a.auctionNow, 2400)
 
 tsm = nil
 TSM:Forget()
@@ -176,6 +176,16 @@ check("ticked, Butler works from TSM's price", ButlerPrice(a), 900)
 check("ticked, the tooltip price is TSM's", (Prices:GetLinkValue(link, "market")), 900)
 check("ticked, the Sell list price is TSM's", Prices:GetSuffixOwnValue(link, "market"), 900)
 check("ticked, posting still undercuts the suffix's own listing", (Prices:GetLinkValue(link, "rival")), 3200)
+
+-- Its own suffix scanned minutes ago stands; another suffix's scan doesn't.
+priceTable[10].seen = time() - 60
+check("ticked, the item scanned now but not this suffix: TSM's", Prices:GetSuffixOwnValue(link, "market"), 900)
+check("and no price for today from the old listing", Butler:Advise(link).auctionNow, nil)
+priceTable[10].suffixes[MONKEY].seen = time() - 60
+check("ticked, this suffix scanned now: its own price", Prices:GetSuffixOwnValue(link, "market"), 3000)
+check("the tooltip price too", (Prices:GetLinkValue(link, "market")), 3000)
+check("and today's price", Butler:Advise(link).auctionNow, 3200)
+priceTable[10].seen, priceTable[10].suffixes[MONKEY].seen = time() - 5 * 3600, time() - 5 * 3600
 
 tsm = nil
 TSM:Forget()

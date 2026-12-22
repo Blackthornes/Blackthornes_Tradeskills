@@ -725,7 +725,8 @@ local function AuctionNow(itemID, auction, link)
     -- "Prefer TSM Prices:" has TSM's price standing in for this scan,
     -- so the scan's cheapest listing says nothing about today either, for
     -- a random suffix copy as much as any other.
-    if prices.GivesWayToTSM and prices:GivesWayToTSM(itemID) then return nil end
+    local suffix = link and prices.SuffixOf and prices.SuffixOf(link) or nil
+    if prices.GivesWayToTSM and prices:GivesWayToTSM(itemID, suffix) then return nil end
     local rival
     -- A random suffix copy compares with its own suffix's listings only:
     -- with none up, the player is the only seller and nothing has dropped.

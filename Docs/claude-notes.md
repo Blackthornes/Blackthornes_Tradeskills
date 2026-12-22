@@ -480,7 +480,7 @@ ranks SELLS is 1.5 times the auction price, since COST, SELLS and PROFIT are
 for one craft. The row's hover and the price's hover now both say "Each craft
 makes 1.5." (`Profit.YieldText`; "%d" had cut it to 1). The other report's
 old costs came from Prefer TSM Prices, which was on: TSM's DBMinBuyout, a day
-old, stood in for a scan made minutes before, as that switch is meant to.
+old, stood in for a scan made minutes before. That switch now waits an hour.
 
 ## Rested cap with Well Rested
 
@@ -2127,11 +2127,16 @@ Prefer TSM Prices (a player asked, the owner said build it from a mockup,
 2026-11-12): "Prefer TSM Prices:" under OTHER PRICE ADDONS on the Sharing
 page (`preferTsmPrices`, account wide, off unless ticked, never rename it;
 greyed while `tsmPrices` is off). Ticked, `Prices:PreferredTSM` gives TSM's
-price in `GetValue` whenever TSM has one, at any scan age (the owner,
-2026-12-04; it waited 4 hours at first, then 1 hour), and
+price in `GetValue` once your own scan of the item is an hour old
+(`Prices.TSM_WAITS`, `Prices:ScannedLately`; the owner, 2026-12-22, after a
+player's craft costs stayed at TSM's day-old price minutes after a scan. It
+waited 4 hours at first, then 1 hour, then from 2026-12-04 not at all).
+Under an hour the switch changes nothing for that item; a scan that found
+none listed doesn't count, and a random suffix goes by its own reading.
+`Prices:TouchWhenHourOld` counts a price change when the hour is up. Then
 the other account, guild, realm and Auctionator are not asked. A price set
 by hand still applies; "rival" never comes from TSM; no TSM price, the usual
-way. Hover: "Uses TSM's price whenever TSM has one.
+way. Hover: "Uses TSM's price once your own scan is an hour old.
 Posting prices still come from your scans." No status line. Never word it as
 one source going first. Tested in `tools/test_prefertsm.lua`.
 Butler's answer (2026-12-04, a player's report): while TSM's price stands in

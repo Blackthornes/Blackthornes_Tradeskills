@@ -405,7 +405,7 @@ function OnePage.pricing(kit)
     end)
     local tsmRows = {}
     local preferRow, prefer = kit:Switch(L["Prefer TSM Prices:"],
-        L["Uses TSM's price whenever TSM has one. Posting prices still come from your scans."],
+        L["Uses TSM's price once your own scan is an hour old. Posting prices still come from your scans."],
         OffKey("preferTsmPrices"), function(on) ns.Prices:SetPrefersTSM(on); Redraw() end)
     tsmRows[#tsmRows + 1] = { preferRow, prefer }
     local function Source(key)
