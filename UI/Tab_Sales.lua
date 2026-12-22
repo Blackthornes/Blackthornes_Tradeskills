@@ -674,10 +674,17 @@ local function ShowFold(fold, folded)
     end
 end
 
+--- A trade's item by name. One the client has no name for yet draws the
+--- page again when it arrives.
+local function TradeItemLabel(item)
+    if item.id and not Util.GetItemQualityColor(item.id) then awaitingItemData = true end
+    return ItemLabel(item.id, item.nm)
+end
+
 --- "Healing Potion (5)", in the item's own colour.
-local function CountedLabel(itemID, count)
-    local label = ItemLabel(itemID)
-    if (tonumber(count) or 1) > 1 then label = ("%s (%d)"):format(label, count) end
+local function CountedLabel(item)
+    local label = TradeItemLabel(item)
+    if (tonumber(item.n) or 1) > 1 then label = ("%s (%d)"):format(label, item.n) end
     return label
 end
 
@@ -799,7 +806,7 @@ local function UpdateTradeRow(row, data)
     end
     row.TradeLit()
 
-    local name = ItemLabel(first.id)
+    local name = TradeItemLabel(first)
     if #entry.items > 1 then name = name .. " " .. L.Format("and %d more", #entry.items - 1) end
     if out and Util.Uncolored then name = Util.Uncolored(name) end
     row.name:ClearAllPoints()
@@ -1105,13 +1112,13 @@ local function SetLines(detail, lines)
                 end
                 line.value:SetWidth(wide)
                 line.label:SetPoint("RIGHT", -(wide > 2 and wide + 4 or 0), 0)
-                line.label:SetTextColor(Theme.Unpack(content.fit == "name" and "text" or "muted"))
                 line:SetHeight(16)
                 if Theme.SetRowName then
                     Theme.SetRowName(line.label, content[1], "small")
                     line:SetHeight(math.max(16, (rawget(line.label, "rowNeed") or 0) + 4))
                 end
             end
+            line.label:SetTextColor(Theme.Unpack(content.fit == "name" and "text" or "muted"))
             line.label:SetText(content[1])
             line.value:SetText(content[2])
             line.value:SetTextColor(Theme.Unpack(content[3] or "text"))
@@ -1675,13 +1682,13 @@ local function ShowTrade(entry)
     local lines = {}
     local function Blank() if #lines > 0 then lines[#lines + 1] = { " ", "", fit = true } end end
     if #items == 1 then
-        detail.title:SetText(CountedLabel(items[1].id, items[1].n))
+        detail.title:SetText(CountedLabel(items[1]))
         ApplyNameColor(detail.title, items[1].id)
     else
         detail.title:SetText(L.Format("%d items", #items))
         local shares = ns.TradeSales:Shares(entry)
         for index, item in ipairs(items) do
-            lines[#lines + 1] = { CountedLabel(item.id, item.n), Util.FormatMoney(shares[index]), fit = "name" }
+            lines[#lines + 1] = { CountedLabel(item), Util.FormatMoney(shares[index]), fit = "name" }
         end
         Blank()
     end
@@ -1701,7 +1708,7 @@ local function ShowTrade(entry)
         Blank()
         lines[#lines + 1] = { L.Format("%s also gave you an item", entry.nm or ""), "", fit = true }
         for _, item in ipairs(entry.got) do
-            lines[#lines + 1] = { CountedLabel(item.id, item.n), "", fit = "name" }
+            lines[#lines + 1] = { CountedLabel(item), "", fit = "name" }
         end
     end
     SetLines(detail, lines)
@@ -2233,7 +2240,8 @@ local function Build(container)
             if data.methodRow or data.professionRow or data.tradeHead then return end
             if data.trade then
                 row.TradeLit(true)
-                Widgets.ShowItemOnly(row, data.trade.items[1] and data.trade.items[1].id)
+                local item = data.trade.items[1] or {}
+                Widgets.ShowItemOnly(row, item.id, item.nm)
                 return
             end
             if data.haul then

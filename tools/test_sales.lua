@@ -69,6 +69,8 @@ end
 local frames = {}
 CreateFrame = function()
     local frame = Stub({ CreateTexture = function() return Stub() end })
+    frame.scripts = {}
+    frame.SetScript = function(self, event, fn) self.scripts[event] = fn end
     frames[#frames + 1] = frame
     return frame
 end
@@ -840,7 +842,7 @@ do
         METHODS = { { key = "crafted", text = "Crafted" } },
         Range = function(period) seen.period = period return 0, NOW * 2 end,
         Summary = function() return { methods = { crafted = crafted },
-            total = { n = 2, income = 500, cost = 100, unknown = 0, profit = 400, tradedIn = 300 } } end,
+            total = { n = 2, income = 500, cost = 100, unknown = 0, profit = 400, tradedIn = seen.tradedIn or 300 } } end,
     }
     local function Trade(age, id, why, mark)
         return { t = NOW - age, w = "Bob-Realm", nm = "Ann Ash", g = id * 100, why = why, s = mark,
@@ -905,17 +907,42 @@ do
     selectView("methods")
     local waits = LabelStartingWith("Trades not marked yet")
     check("Profit by Method names the trades that wait", waits ~= nil, true)
-    local brought
+    local brought, clicked
     for _, label in ipairs(labels) do
         if tostring(label.text):find("From trades", 1, true) then brought = true end
     end
     check("and what trades brought in", brought, true)
+    -- One line fewer, so the one clicked is one a trade fills too.
+    seen.tradedIn = 0
+    tab.refresh()
     for _, frame in ipairs(frames) do
-        local open = rawget(frame, "click")
-        if open then open() break end
+        if rawget(frame, "click") then
+            clicked = frame
+            frame.scripts.OnEnter(frame)
+            check("its words turn gold under the mouse", frame.label.color[1], "accent")
+            frame.scripts.OnMouseUp(frame)
+            -- A stub answers a field it lacks with a function; a frame says nil.
+            if rawget(frame, "click") == nil then frame.click = false end
+            frame.scripts.OnLeave(frame)
+            break
+        end
     end
     check("a click opens the Trades page", listData[1] and listData[1].text, "Not Marked Yet")
     check("on every trade there is", seen.period, "all")
+    check("and the line it used is not left gold", clicked.label.color[1] ~= "accent", true)
+
+    -- A name the client has yet to send draws the page again when it comes,
+    -- for a second item too.
+    ns.TradeSales:List()[2].items[2] = { id = 777, n = 1 }
+    local colors, queued, wasAfter = ns.Util.GetItemQualityColor, 0, C_Timer.After
+    ns.Util.GetItemQualityColor = function(id) if id ~= 777 then return 1, 1, 1 end end
+    C_Timer.After = function() queued = queued + 1 end
+    clickRow(listData[2])
+    tab.refresh()
+    for _, data in ipairs(listData) do if data.trade == fair then clickRow(data) end end
+    registeredEvents.GET_ITEM_INFO_RECEIVED()
+    check("a name still to come draws the page again", queued, 1)
+    ns.Util.GetItemQualityColor, C_Timer.After = colors, wasAfter
     ns.MethodProfit, ns.TradeSales, ns.db.tradeSales = nil, nil, nil
     selectView("sales")
 end

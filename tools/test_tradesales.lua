@@ -60,7 +60,8 @@ ns.db = {
         [BAG] = { cost = 1000, at = now - 500 }, [POTION] = { cost = 400, at = now - 500 },
     } },
 }
-ns.Mail = { GetLedger = function() return { entries = {} } end, NameIndex = function() return {} end }
+ns.Mail = { GetLedger = function() return { entries = {} } end, NameIndex = function() return {} end,
+    SuffixName = function(_, name) return name:find(" of the ") and name or nil end }
 local prices = { [BAG] = 2000, [POTION] = 760, [CLOAK] = 10000, [LINEN] = 100, [THREAD] = 200, [HERB] = 50, [SWORD] = 6000 }
 ns.Prices = { GetLinkValue = function(_, link)
     return prices[tonumber(tostring(link):match("item:(%d+)"))]
@@ -85,9 +86,9 @@ UnitGUID = function(unit) if unit == "NPC" then return whoGUID end return ME end
 GetMoney = function() return purse end
 GetPlayerTradeMoney = function() return myGold end
 GetTargetTradeMoney = function() return theirGold end
-local function Info(side) return function(slot) local i = side()[slot] if i then return "Item", 1, i[2] end end end
+local function Info(side) return function(slot) local i = side()[slot] if i then return i[3] or "Item", 1, i[2] end end end
 local function Link(side) return function(slot) local i = side()[slot]
-    if i then return ("|cffffffff|Hitem:%d::::|h[Item]|h|r"):format(i[1]) end end end
+    if i then return ("|cffffffff|Hitem:%d::::|h[%s]|h|r"):format(i[1], i[3] or "Item") end end end
 GetTradePlayerItemInfo, GetTradePlayerItemLink = Info(function() return mine end), Link(function() return mine end)
 GetTradeTargetItemInfo, GetTradeTargetItemLink = Info(function() return theirs end), Link(function() return theirs end)
 ERR_TRADE_COMPLETE, ERR_TRADE_CANCELLED = "Trade complete.", "Trade cancelled."
@@ -114,6 +115,7 @@ local function Trade(items, gold, got, opts)
         Fire("UI_INFO_MESSAGE", 225, ERR_TRADE_CANCELLED)
     else
         Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+        if opts.released then Fire("TRADE_ACCEPT_UPDATE", 0, 0) end
         if not opts.quiet then Fire("UI_INFO_MESSAGE", 226, ERR_TRADE_COMPLETE) end
         -- The window empties as it closes.
         mine, theirs, theirGold, myGold = {}, {}, 0, 0
@@ -267,6 +269,26 @@ check("the Character menu lists who sold in a trade", (function()
     local sellers = MP:Sellers()
     return #sellers == 1 and sellers[1].key
 end)(), ME)
+
+-- Two copies of one item with other random suffixes are two items.
+Trade({ { SWORD, 1, "Item of the Bear" }, { SWORD, 1, "Item of the Owl" }, { SWORD, 1, "Item of the Owl" } }, 18000)
+check("two suffixes are two items", #Last().items, 2)
+check("the second by its whole name", Last().items[2].nm, "Item of the Owl")
+check("the same one twice is one", Last().items[2].n, 2)
+Trade({ { SWORD, 1 } }, 6000)
+check("a plain item keeps no name", Last().items[1].nm, nil)
+
+-- The game may take both presses back as the trade goes through.
+local count = #List()
+Trade({ { SWORD, 1 } }, 6000, nil, { released = true })
+check("presses let go at the end still count", #List(), count + 1)
+
+-- A side the client could not read is no place to keep a trade.
+local realmKey = ns.Config.GetRealmKey
+ns.Config.GetRealmKey = function() return "Realm-Neutral" end
+Trade({ { SWORD, 1 } }, 6000)
+check("nothing is kept under an unread side", #List(), 0)
+ns.Config.GetRealmKey = realmKey
 
 -- Kept 400 days.
 now = now + 401 * DAY

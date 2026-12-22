@@ -19,8 +19,9 @@
 --   nm    the other player's name
 --   g     gold paid, in copper
 --   items { { id, n, c = what they cost in all, k = "made" | "bought",
---            v = what they sell for in all at auction } }
---   got   { { id, n } }, what the other player gave as well
+--            v = what they sell for in all at auction,
+--            nm = its name when it has a random suffix } }
+--   got   { { id, n, nm } }, what the other player gave as well
 --   why   the reason it waits, a key of TradeSales.REASONS, nil when fair
 --   s     "counted" | "out", nil while it waits
 
@@ -70,8 +71,8 @@ end
 
 local function Keep(entry)
     local realm = ns.Config:GetRealmKey()
-    -- A realm the client couldn't read is no place to keep one.
-    if type(realm) ~= "string" or realm:find("^UnknownRealm") then return false end
+    -- A realm or side the client couldn't read is no place to keep one.
+    if type(realm) ~= "string" or realm:find("^UnknownRealm") or realm:find("%-Neutral$") then return false end
     if type(ns.db.tradeSales) ~= "table" then ns.db.tradeSales = {} end
     local log = ns.db.tradeSales[realm]
     if type(log) ~= "table" then
@@ -200,6 +201,12 @@ function TradeSales:Judge(items, gold, got, handed)
     return nil
 end
 
+--- The whole name of a random suffix copy, nil for a plain item.
+local function SuffixName(item)
+    local mail = ns.Mail
+    return item.name and mail and mail.SuffixName and mail.SuffixName(item.id, item.name) or nil
+end
+
 --- Is this player one of your own characters, on this account or a linked
 --- one?
 local function IsOwn(guid, name)
@@ -256,11 +263,12 @@ function TradeSales:Record(trade)
     local why = self:Judge(trade.items, trade.gold, trade.got, known and known.items)
     local entry = { t = now, w = who, nm = trade.name, g = trade.gold, why = why, items = {} }
     for _, item in ipairs(trade.items) do
-        entry.items[#entry.items + 1] = { id = item.id, n = item.n, c = item.c, k = item.k, v = item.v }
+        entry.items[#entry.items + 1] = { id = item.id, nm = SuffixName(item), n = item.n,
+            c = item.c, k = item.k, v = item.v }
     end
     if #trade.got > 0 then
         entry.got = {}
-        for _, item in ipairs(trade.got) do entry.got[#entry.got + 1] = { id = item.id, n = item.n } end
+        for _, item in ipairs(trade.got) do entry.got[#entry.got + 1] = { id = item.id, nm = SuffixName(item), n = item.n } end
     end
     if not why and self:CountsFair() then entry.s = "counted" end
 
@@ -383,9 +391,10 @@ local function Ask(name, ...)
     return result[2], result[3], result[4], result[5]
 end
 
---- One side's items, the same item once. nil when any can't be read.
+--- One side's items, the same item once; copies with other random suffixes
+--- ("of the Monkey") each on their own. nil when any can't be read.
 local function ReadSide(infoName, linkName)
-    local items, byID = {}, {}
+    local items, known = {}, {}
     for slot = 1, TradeSales.SLOTS do
         local name, _, count = Ask(infoName, slot)
         local link = Ask(linkName, slot)
@@ -393,11 +402,13 @@ local function ReadSide(infoName, linkName)
         if id then
             count = tonumber(count)
             if not count or count < 1 then return nil end
-            if byID[id] then
-                byID[id].n = byID[id].n + count
+            if type(name) ~= "string" then name = nil end
+            local key = id .. ":" .. (name or "")
+            if known[key] then
+                known[key].n = known[key].n + count
             else
-                byID[id] = { id = id, n = count, link = link }
-                items[#items + 1] = byID[id]
+                known[key] = { id = id, n = count, link = link, name = name }
+                items[#items + 1] = known[key]
             end
         elseif type(name) == "string" and name ~= "" then
             return nil
@@ -432,7 +443,10 @@ function TradeSales:OnAccept(mine, theirs)
     local open = self.open
     if not open or open.closed then return end
     local ok, accepted = pcall(function() return mine == 1 or theirs == 1 or mine == true or theirs == true end)
-    open.held = ok and accepted and self:Read() or nil
+    -- A press taken back leaves what was held: no trade goes through without
+    -- another press, and that reads the window again.
+    if ok and not accepted then return end
+    open.held = self:Read()
 end
 
 --- The game's own message that a trade went through. A cancelled trade never
