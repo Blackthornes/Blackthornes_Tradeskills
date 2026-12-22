@@ -155,7 +155,10 @@ local ns = {
     Get = function(_, key) return settings[key] end,
     Set = function(_, key, value) settings[key] = value end,
   },
-  Util = { FormatMoney = function(c) return c .. "c" end },
+  Util = {
+    FormatMoney = function(c) return c .. "c" end,
+    UnitPriceFromStack = function(_, buyout, quantity) return math.floor(buyout / (quantity or 1)) end,
+  },
 }
 local modules = {}
 ns.NewModule = function(name) local m = {} modules[name] = m ns[name] = m return m end

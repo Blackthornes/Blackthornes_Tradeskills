@@ -124,5 +124,28 @@ do
 end
 check("cloth over a stack is still priced by the piece", (Scanned(true, CLOTH, 4000, 40)), 100)
 
+print("\nquick buy on the Disenchanting tab")
+local function Offered(itemID, buyout, quantity, most)
+    local game = NewGame(true)
+    game.listings[itemID] = { Row(buyout, quantity) }
+    local Q = game.ns.DisenchantQuickBuy
+    Q.current = { itemID = itemID, key = { itemID = itemID }, most = most, tried = {}, listings = {},
+        phase = "asking", sent = true, bought = 0, spent = 0 }
+    Q:Read()
+    local listing = Q:Next()
+    return listing and listing.total
+end
+check("an 84s belt is not offered under a 10s limit", Offered(BELT, 8400, 120, 1000), nil)
+check("it is when the limit allows the whole 84s", Offered(BELT, 8400, 120, 8400), 8400)
+check("a stack is still held to the limit by the piece", Offered(CLOTH, 2000, 20, 100), 2000)
+
+print("\npercent of value on the game's own rows")
+local function RowPrice(itemID, buyout, quantity)
+    local row = { itemKey = { itemID = itemID }, buyoutAmount = buyout, quantity = quantity }
+    return (NewGame(true).ns.PercentOfValue.PriceOf("item", row))
+end
+check("a belt's percent is worked out from 84s", RowPrice(BELT, 8400, 120), 8400)
+check("a stack's from the price of one", RowPrice(CLOTH, 2000, 20), 100)
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end

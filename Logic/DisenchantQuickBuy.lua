@@ -231,8 +231,10 @@ function QuickBuy:Read(looking)
         if ok and type(info) == "table" and info.auctionID and not info.containsOwnerItem
             and not cur.tried[info.auctionID] then
             local buyout, qty = info.buyoutAmount, info.quantity or 1
-            if type(buyout) == "number" and buyout > 0 and qty > 0
-                and cur.most and buyout / qty <= cur.most then
+            -- A count beside gear is no stack: it costs its whole buyout, and
+            -- that is what the limit is held to.
+            if type(buyout) == "number" and buyout > 0 and type(qty) == "number" and qty > 0
+                and cur.most and Util.UnitPriceFromStack(cur.itemID, buyout, qty) <= cur.most then
                 listings[#listings + 1] = { auctionID = info.auctionID, total = buyout }
             end
         end

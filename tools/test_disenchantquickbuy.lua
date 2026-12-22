@@ -18,6 +18,7 @@ ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.Util = {
     HasFunction = function() return true end,
     FormatMoney = function(c) return tostring(c) end,
+    UnitPriceFromStack = function(_, buyout, quantity) return math.floor(buyout / (quantity or 1)) end,
 }
 local printed = {}
 ns.Print = function(text) printed[#printed + 1] = text end
