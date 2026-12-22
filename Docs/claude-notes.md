@@ -7019,3 +7019,50 @@ loaded (`UI.ButlerLoaded`), whose windows have the same button.
   burst, only while the bank is open. Hidden in a fight.
 
 Tested in `tools/test_takematerials.lua`.
+
+## Tabs are built when first opened (2026-12-21)
+
+`UI:BuildTabs` makes each tab's empty frame at login; `UI:NeedTab(key)`
+builds what is in it, once, and `UI:SelectTab` calls it. Login work in the
+test game went from about 180 ms to 38 ms, and frames, textures and strings
+made at login from 5,387 to 753.
+
+- Code outside a tab's file that reads a tab's widgets calls
+  `UI:NeedTab(key)` first. `UI.tabs[key].container` is there from login.
+- Nothing may lean on a tab's build having run. The Deals tab's build used
+  to fill the Merchant's Favor crates; `MerchantsFavor:GetPlan` does now.
+- `tools/test_tabsbuiltlate.lua` opens every tab from every other way in.
+
+## Sales to a vendor (2026-12-21)
+
+Profit by Method used to compare the vendor's buyback list before and after
+a sale. The list holds 12, so once it was full of one item a sale looked
+like no change. `MethodProfit:Settle` (`Logic/MethodProfit.lua`) now looks
+0.4 seconds after the last bag, coin or buyback event at the list, the bags
+and the gold together. A full list is made up from what left the bags and
+the gold nothing else explains. An item bought back comes off the count.
+Tested in `tools/test_vendorsales.lua`.
+
+## Almost There, and Profit's first pick (2026-12-22)
+
+On My Crafts the crafts that almost pay fill the room the paying ones leave,
+under the heading "Almost There".
+
+- `Profit.AlmostPays`: loses gold, but under a tenth of its cost. At most
+  eight, smallest loss first, whatever heading sorts the crafts that pay.
+  Search, the profession and every filter hold for them too.
+- `Profit:GetRanked({ near = true })` hands them back as a second list, so
+  Queue All, Crafts That Pay and every other caller see paying crafts only.
+- `FillList` shows whole rows only, never enough to need a scroll bar, and
+  fits them again when the list changes size. With nothing paying and
+  minimums hiding crafts that do pay, the message about minimums shows
+  instead.
+- The heading is a row of the list (`NEAR_HEADING`). `isHeading` in
+  `Widgets.CreateScrollList` keeps it from lighting up or taking clicks.
+- `Profit.PaysWhen` names the costliest material and the price at which the
+  craft breaks even. A shop's price is never named, since it doesn't move.
+- The tab opens on its top craft once a session (`state.picked`). From then
+  on the pick is the player's. The name under Best Right Now picks that
+  craft.
+
+Tested in `tools/test_almostthere.lua`.
