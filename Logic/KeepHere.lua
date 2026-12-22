@@ -12,6 +12,7 @@
 --   _G.BlackthornesTS.KeepHere.IsAll(count)    -- true for Keep All
 --
 --   _G.BlackthornesTS.KeepHere:OutOfCraftsSaved() -- on, when it was set
+--   _G.BlackthornesTS.KeepHere:CountsBankSaved()  -- on, when it was set
 --
 -- Keep both stable; if one changes, change Butler's Logic/KeepHere.lua too.
 --
@@ -22,6 +23,15 @@
 -- each saves its own `keepOutOfCrafts` and `keepOutOfCraftsAt` (account
 -- wide, never renamed) and reads the other's, the newest winning, so a
 -- switch flipped while the other addon was off still counts.
+--
+-- "Keep Counts the Bank:" (the owner, 2026-12-22, on by default): the
+-- Sell list holds only what the bank doesn't already (InBags), so with 10
+-- banked a keep of 10 holds none in the bags. The bank is what was last
+-- seen there; one never seen counts as empty, so more is held, never less.
+-- Mail to another character still weighs bags and bank against the whole
+-- number (Kept, Spare). One switch for both addons, as above:
+-- `keepCountsBank` (nil reads as on) and `keepCountsBankAt` (never
+-- renamed), read through CountsBankSaved.
 --
 -- Saved account wide, by character GUID, never renamed:
 --   keepOnCharacter = { [GUID] = { [itemID] = count } }
@@ -175,6 +185,65 @@ function KeepHere:SetOutOfCrafts(on)
     ns.db.keepOutOfCrafts = on and true or false
     ns.db.keepOutOfCraftsAt = math.max(type(time) == "function" and time() or 0, mine + 1, theirs + 1)
     KeepHere.version = KeepHere.version + 1
+end
+
+--- This addon's own "Keep Counts the Bank:": on, and when it was set (0
+--- for never). Butler reads it, read only.
+function KeepHere:CountsBankSaved()
+    local db = ns.db
+    if type(db) ~= "table" then return true, 0 end
+    return db.keepCountsBank ~= false, tonumber(db.keepCountsBankAt) or 0
+end
+
+-- Butler's switch: on, and when it was set (0 for never or not loaded).
+local function ButlerCountsBank()
+    local butler = _G.BlackthornesButler
+    local theirs = type(butler) == "table" and type(butler.KeepHere) == "table" and butler.KeepHere
+    if not (theirs and type(theirs.CountsBankSaved) == "function") then return true, 0 end
+    local ok, on, at = pcall(theirs.CountsBankSaved, theirs)
+    if not ok then return true, 0 end
+    return on ~= false, tonumber(at) or 0
+end
+
+--- True while the bank counts toward the keep: this addon's switch or
+--- Butler's, whichever was set last.
+function KeepHere:CountsBank()
+    local on, at = self:CountsBankSaved()
+    local theirOn, theirAt = ButlerCountsBank()
+    if theirAt > at then return theirOn end
+    return on
+end
+
+--- Turn "Keep Counts the Bank:" on or off, for both addons.
+function KeepHere:SetCountsBank(on)
+    if type(ns.db) ~= "table" then return end
+    local _, mine = self:CountsBankSaved()
+    local _, theirs = ButlerCountsBank()
+    ns.db.keepCountsBank = on and true or false
+    ns.db.keepCountsBankAt = math.max(type(time) == "function" and time() or 0, mine + 1, theirs + 1)
+    KeepHere.version = KeepHere.version + 1
+    if ns.SisterKeeps then ns.SisterKeeps:Forget() end
+    if ns.Posting then ns.Posting.changes = (ns.Posting.changes or 0) + 1 end
+end
+
+--- How many of an item this character's bank held when last seen, 0 when
+--- it never was. The walk of the bank only: the client's own count can
+--- take a worn copy for a banked one.
+function KeepHere:Banked(itemID)
+    local record = ns.Recipes and ns.Recipes.GetCharacterRecord and ns.Recipes:GetCharacterRecord(false)
+    local bank = type(record) == "table" and record.bank
+    return type(bank) == "table" and math.max(0, tonumber(bank[itemID]) or 0) or 0
+end
+
+--- How many of an item the bags must hold for this addon's own number:
+--- the number less what the bank holds, while the bank counts. nil for
+--- none. Keep All is never less.
+function KeepHere:InBags(itemID)
+    local count = self:Count(itemID)
+    if not count or self.IsAll(count) or not self:CountsBank() then return count end
+    count = count - self:Banked(itemID)
+    if count > 0 then return count end
+    return nil
 end
 
 --- Keep `count` of an item on the character playing. 0 or nil takes it off
