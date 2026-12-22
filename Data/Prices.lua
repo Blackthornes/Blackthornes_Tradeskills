@@ -1343,7 +1343,10 @@ function Prices:ScannedLately(itemID, suffix)
         -- your side's record.
         record = self:ReadRecord(itemID)
     end
-    if type(record) ~= "table" or not (record.min or record.rivalMin or record.ownMin) then return false end
+    if type(record) ~= "table" or not (record.market or record.min) then return false end
+    -- 0 is a look that found none. A buy can clear min and rivalMin too
+    -- (NoteBought), and the scan still stands then.
+    if tonumber(record.quantity) == 0 then return false end
     local seen = tonumber(record.seen)
     return seen ~= nil and time() - seen < Prices.TSM_WAITS
 end

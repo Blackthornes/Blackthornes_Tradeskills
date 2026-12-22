@@ -89,7 +89,7 @@ check("59 minutes: still the scan's", Prices:GetValue(6) == 500)
 Scan(6, 500, 1)
 check("an hour: TSM's", Prices:GetValue(6) == 900)
 Scan(6, 500, 0)
-priceTable[6].min, priceTable[6].rivalMin = nil, nil
+Prices:RecordEmpty(6, time())
 check("a scan that found none has no price to use: TSM's", Prices:GetValue(6) == 900)
 
 settings.staleAfterSeconds = 600
@@ -132,6 +132,12 @@ check("no TSM price, a fresh scan stays", Prices:GetValue(2) == 500)
 TSM_API.GetCustomPriceValue = function() return 900 end
 TSM:Forget()
 
+-- Buying the cheapest leaves no cheapest on file; the scan still stands.
+Prices:Record(13, 500, 500, 40, time(), 500)
+Prices:NoteBought(13, 500, 1, time())
+check("a buy left no cheapest on file", priceTable[13].min == nil)
+check("after a buy the fresh scan still stands", Prices:GetValue(13) == 500)
+
 -- A goblin house open, with no reading of the item there: your side's scan.
 do
     local neutral, home, own = Prices.AtNeutralHouse, Prices.GetHomeTable, priceTable
@@ -145,6 +151,7 @@ end
 
 -- When the hour is up, lists and Butler hear of it (a price change), for
 -- each reading in turn: a search, a scan five minutes on, a search at 55.
+Prices.hourTimer, Prices.hourSteps = nil, {}
 local timers = {}
 C_Timer = { After = function(wait, fn) timers[#timers + 1] = { wait, fn } end }
 local function Changes() return Prices.changes or 0 end

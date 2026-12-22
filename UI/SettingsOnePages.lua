@@ -372,6 +372,8 @@ function OnePage.pricing(kit)
         if ns.TSMPrices then ns.TSMPrices:Forget() end
         if ns.AuctionatorPrices then ns.AuctionatorPrices:Forget() end
         if ns.Prices and ns.Prices.Touch then ns.Prices:Touch() end
+        -- With TSM Prices back on, Prefer TSM Prices waits for scans' hours again.
+        if ns.Prices and ns.Prices.WaitForHours then ns.Prices:WaitForHours() end
         Redraw()
         kit:Sync()
     end
