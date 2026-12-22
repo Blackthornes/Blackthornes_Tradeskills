@@ -4,6 +4,24 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.80.0
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Trades count as sales:** Items you sell to another player in the trade window count in Profit by method. The Sales tab has a new Trades page. Trades with an odd price wait there for you to pick Count as Sale or Leave Out. Count Fair Trades for Me starts on.
+- **Take Materials:** A button over the bank takes out what your queued crafts still need. With Blackthornes Butler on, its own bank button does this.
+- **Almost There:** When there is room, My Crafts also lists crafts that lose only a little. Pick one to see what its costliest material must cost for it to pay.
+- **Speed:** Tradeskills does less work at login. Each tab is built the first time you open it, and only your own language is loaded.
+- **Prefer TSM Prices:** It uses TSM's price once your own scan is an hour old.
+- **Profit:** Hover a row to see how many each craft makes, when it makes more than one.
+- **My Crafts:** It opens on its top craft. A click on the name under Best Right Now picks that craft.
+- **Fix.** Chat says a transmute is ready once, not after every craft.
+- **Fix.** Sales and Profit by method count every sale to a vendor. An item you buy back comes off the count.
+- **Fix.** The Pay button for a Favor goal keeps its own item's price when you click another item at the auction house.
+- **Fix.** In the craft queue, the line under a name is grey, or gold when queued. It is no longer red.
+- **Fix.** The price's hover says 1.5 when a craft makes 1.5. It said 1.
+- **Fix.** In the glass look, notes that float at the top of the screen have a dark back.
+
 ## 1.79.11
 
 For WoW: Forever (interface 16001). Restart the game fully after updating.
