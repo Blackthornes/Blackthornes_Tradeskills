@@ -4480,7 +4480,7 @@ L["None. Click the x on a find in Snipe."] = "没有。在“捡漏”里点击�
 -- Percent of Auction Value on the auction house (2026-12-09).
 L["Show Percent of Value:"] = "显示占价值的百分比："
 L["Profit at Average Price:"] = "按平均价算利润："
-L["Uses the week's average price, not today's cheapest listing."] = "使用本周的平均价格，而不是今天最便宜的挂单。"
+L["Uses the week's average price, or today's cheapest listing when that is lower."] = "使用本周的平均价格；如果今天最便宜的挂单更低，就用那个价格。"
 L["Average price this week"] = "本周平均价格"
 
 -- The glass look as a Window Style, and its one-time card (2026-12-17)

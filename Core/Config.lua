@@ -739,8 +739,8 @@ local DEFAULTS = {
         -- Recipes to Learn. Off by default. Never rename.
         profitHideCamp = false,
         -- "Profit at Average Price:" (2026-12-10): the Profit tab counts the
-        -- week's average price, not today's cheapest listing. Off by
-        -- default. Never rename.
+        -- week's average price, or today's cheapest listing when that is
+        -- lower. Off by default. Never rename.
         profitAverage = false,
         -- Gold an hour, buying the parts or making them (Logic/HourPlans.lua).
         profitGoldAnHour = false,

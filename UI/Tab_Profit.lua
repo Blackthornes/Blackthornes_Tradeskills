@@ -95,9 +95,10 @@ local COLUMNS = {
 -- Any column but the craft's name can be hidden as well (UI/Columns.lua).
 ns.Columns:Register("profit", L["Profit"], COLUMNS)
 
-local MARGIN_COLUMN
+local MARGIN_COLUMN, SELLS_COLUMN
 for _, column in ipairs(COLUMNS) do
     if column.key == "margin" then MARGIN_COLUMN = column end
+    if column.key == "sells" then SELLS_COLUMN = column end
 end
 
 -- Bumped whenever the visible column set changes, so recycled rows know to
@@ -550,6 +551,33 @@ local function WithYield(text, yield)
     return text
 end
 
+--- SELLS: the price of one, then "x1.5" when one craft makes more, as the
+--- craft's pane says it (the owner, 2026-12-22). The coins give way first.
+local function YieldMark(analysis)
+    local mark = WithYield("", analysis.yield)
+    if mark == "" then return nil end
+    return ("|c%s%s|r"):format(ns.COLORS.muted, mark:sub(2))
+end
+
+--- SELLS holds a whole amount with the longest "x1.5" listed after it, and
+--- is no wider when every craft makes one. True when its width changed.
+local function FitSells(...)
+    if not (Widgets.FitColumns and Widgets.MONEY_SAMPLE) then return false end
+    local longest = ""
+    for _, rows in ipairs({ ... }) do
+        for _, analysis in ipairs(rows) do
+            local mark = analysis.priceable and YieldMark(analysis)
+            if mark and #mark > #longest then longest = mark end
+        end
+    end
+    local sample = longest ~= "" and (Widgets.MONEY_SAMPLE .. " " .. longest) or nil
+    if sample == SELLS_COLUMN.sample then return false end
+    SELLS_COLUMN.sample = sample
+    local before = SELLS_COLUMN.width
+    Widgets.FitColumns({ SELLS_COLUMN })
+    return SELLS_COLUMN.width ~= before
+end
+
 local function StockLine(analysis)
     local stock = analysis.stock or 0
     if analysis.postLimit and analysis.postLimit > 0 then
@@ -613,9 +641,8 @@ local function AddWaysLines(analysis)
     return true
 end
 
---- How many one craft makes, when it is more than one: SELLS is for all of
---- them, so 1.5 of a dish at 83s reads 1g 24s (a player took that for an old
---- price, 2026-12-19).
+--- How many one craft makes, when it is more than one: the "x1.5" after the
+--- price under SELLS, in words.
 local function AddYieldLine(analysis)
     local yield = analysis.yield
     if not analysis.priceable or type(yield) ~= "number" or yield <= 1 or not GameTooltip:IsShown() then return end
@@ -804,7 +831,8 @@ local function UpdateRow(row, analysis)
     Theme.SetMoneyText(cells.cost, analysis.totalCost, { short = true })
     cells.cost:SetTextColor(Theme.Unpack("muted"))
 
-    Theme.SetMoneyText(cells.sells, analysis.revenue, { short = true })
+    Theme.SetMoneyText(cells.sells, analysis.unitRevenue or analysis.revenue,
+        { short = true, suffix = YieldMark(analysis) })
     cells.sells:SetTextColor(Theme.Unpack("text"))
 
     Theme.SetMoneyText(cells.profit, analysis.profit, { short = true })
@@ -2068,7 +2096,9 @@ function UpdateDetail(analysis)
         local toEnchanter = analysis.priceBasis == "disenchant"
 
         detail.postLabel:SetText(toVendor and L["Vendor Pays:"]
-            or toEnchanter and L["Disenchants To:"] or L["You Post At:"])
+            or toEnchanter and L["Disenchants To:"]
+            -- List At: Average Price lists it higher than what is counted.
+            or analysis.countsCheapest and L["Sells For:"] or L["You Post At:"])
         detail.postValue:SetText(WithYield(Util.FormatMoney(analysis.unitRevenue), analysis.yield))
         detail.postValue:SetTextColor(Theme.Unpack("accent"))
 
@@ -3147,6 +3177,11 @@ function Draw(data)
         ApplyHeadingLayout()
     end
 
+    if FitSells(data, state.near or {}) then
+        layoutVersion = layoutVersion + 1
+        ApplyHeadingLayout()
+    end
+
     -- GOLD/HR follows "Gold an Hour:", which is ticked on the Settings tab.
     local goldHour = ns.HourPlans ~= nil and ns.HourPlans:IsOn()
     if goldHour ~= state.goldHour then
@@ -3657,10 +3692,9 @@ local function BuildCrafts(container)
     for key, heading in pairs(widgets.headings) do sortLabels[key] = heading end
     widgets.sorter = Widgets.SortableHeadings and Widgets.SortableHeadings(sortLabels, {
         name = function(a) return a.name end,
-        -- What the cells show: one craft's cost and what it sells for. Per
-        -- item, a craft that makes several sorted out of step with its row.
+        -- What the cells show: one craft's cost, and the price of one.
         cost = function(a) return a.priceable and a.totalCost or nil end,
-        sells = function(a) return a.priceable and a.revenue or nil end,
+        sells = function(a) return a.priceable and (a.unitRevenue or a.revenue) or nil end,
         profit = function(a) return a.priceable and a.profit or nil end,
         margin = function(a) return a.priceable and a.margin or nil end,
         age = function(a) return a.age end,

@@ -1610,9 +1610,23 @@ function Profit:Analyse(recipeID, characterKey, method)
     -- On, the Profit tab counts the week's average instead (AveragePrice).
     -- Off by default. Only for the tab (method given), never for the sale
     -- the Sell tab would make, and never for what gets listed.
+    --
+    -- An average over the cheapest listing is not a sale anyone makes today
+    -- (a player's report, 2026-12-22: a bar listed at 7s 94c counted at
+    -- 48s 05c). So the tab counts that listing instead, with this switch or
+    -- List At: Average Price, and the listing itself stays as set. A price
+    -- the player set for the item is left alone.
+    local sellsAt = method ~= nil and competitor and unitRevenue and Profit.RIVAL_BASES[basis]
+        and math.max(1, math.floor(competitor)) or nil
+    if sellsAt and basis == "average" and sellsAt < unitRevenue then
+        unitRevenue, basis = sellsAt, "undercut"
+        analysis.countsCheapest = true
+    end
     if method ~= nil and unitRevenue and self:CountsAverage() then
         local average, from = self:AveragePrice(recipe.outputItemID)
-        if average then
+        if average and sellsAt and sellsAt < average then
+            unitRevenue = math.min(unitRevenue, sellsAt)
+        elseif average then
             unitRevenue, basis, uncertain = average, "average", nil
             analysis.listsAt = nil
             analysis.priceAverage = from

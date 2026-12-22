@@ -22,6 +22,9 @@
 --      used again for a plain craft goes back to one line.
 --   5. "Keep in Stock:" never runs under its box.
 --   6. The craft pane's words before a craft is picked stay in the pane.
+--   7. SELLS is the price of one, with "x1.5" after it when a craft makes
+--      more (players took the whole craft's sale for an old price,
+--      2026-12-22). The column is wider only while such a craft is listed.
 
 local function noop() end
 
@@ -349,6 +352,9 @@ local function LayOut(code, textSize, room, glass)
     local ns, made = Game(code, textSize, nil, glass)
     local list = Analyses()
     ns.Profit.BeginRanked = nil
+    ns.Profit.Analyse = function(_, recipeID)
+        for _, analysis in ipairs(list) do if analysis.recipeID == recipeID then return analysis end end
+    end
     ns.Profit.GetRanked = function() return list end
     ns.Profit.RollRange = function(_, analysis)
         if analysis and analysis.roll then return 2400, 15000 end
@@ -515,6 +521,32 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             local cell = row.cells.profit
             check(where .. ": a plain craft's profit is one line again",
                 cell.size == Theme.sizes.small and not cell.wrap and rawget(cell, "rowNeed") == nil)
+
+            -- 7. A craft that makes 1.5: the price of one, then x1.5.
+            local plainWidth = row.cells.sells.width
+            local dish = { name = "Dragonbreath Chili", recipeID = 350, outputItemID = 350, priceable = true,
+                yield = 1.5, unitRevenue = 98325, totalCost = 111304, revenue = 147488, profit = 28810,
+                profitPerUnit = 19207, margin = 0.26, isMine = true, age = 780, via = "ah", craftableNow = 1,
+                cost = { reagents = {} } }
+            analyses[#analyses + 1] = dish
+            made.tab.refresh()
+            opts.updateRow(row, dish)
+            local sells = row.cells.sells
+            local bare = tostring(sells.text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            check(where .. ": SELLS is the price of one, every coin, then x1.5",
+                bare == (ns.Util.FormatMoney(98325, { short = true }):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) .. " x1.5",
+                bare)
+            check(where .. ": and shows whole", not CutShort(sells))
+            check(where .. ": clear of the profit", not Overlap(Words(sells), Words(row.cells.profit)))
+            check(where .. ": and of the cost", not row.cells.cost.shown
+                or not Overlap(Words(sells), Words(row.cells.cost)))
+            opts.updateRow(row, plain)
+            check(where .. ": a craft that makes one has no x", not tostring(sells.text):find(" x%d"), tostring(sells.text))
+            analyses[#analyses] = nil
+            made.tab.refresh()
+            opts.updateRow(row, plain)
+            check(where .. ": with none listed the column is as narrow as before", sells.width == plainWidth,
+                ("%s, was %s"):format(tostring(sells.width), tostring(plainWidth)))
 
             -- 5. Keep in Stock: and its box.
             local limit
