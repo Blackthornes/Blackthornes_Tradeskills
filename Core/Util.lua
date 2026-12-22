@@ -572,6 +572,25 @@ function Util.GetMaxStackSize(itemID)
     return maxStack
 end
 
+-- Kinds of item that never stack, by class ID: bags, weapons, armor, recipes
+-- and quivers.
+local ONE_EACH_CLASSES = { [1] = true, [2] = true, [4] = true, [9] = true, [11] = true }
+local WEAPON_CLASS, THROWN_SUBCLASS = 2, 16
+
+--- Is this a kind of item that never stacks (gear, a bag, a recipe)?
+--
+-- The client knows an item's kind before it has loaded the rest of it, so
+-- this answers when GetMaxStackSize can't. Thrown weapons do stack.
+function Util.NeverStacks(itemID)
+    if not itemID or not Util.HasFunction("C_Item.GetItemInfoInstant") then return false end
+    local ok, never = pcall(function()
+        local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
+        if classID == WEAPON_CLASS and subclassID == THROWN_SUBCLASS then return false end
+        return ONE_EACH_CLASSES[classID] == true
+    end)
+    return ok and never or false
+end
+
 -- Enum.ItemBind values that bind an item the moment it exists: 1 is bind on
 -- pickup, 4 is a quest item. Written out rather than read from Enum.ItemBind,
 -- the same as Logic/Posting.lua, because this client's Enum tables have been
@@ -612,15 +631,18 @@ end
 -- instead: 241 Linen Bags on offer, one 3s listing, 300 / 241 = 1, and the
 -- sell list offered a bag for a copper.
 --
--- Two things prove a quantity is not a stack count, and either means the price
--- is already per unit:
+-- Three things prove a quantity is not a stack count, and any one means the
+-- price is already per unit:
 --
 --   * it is more than the item can stack to at all -- a Linen Bag stacks to 1,
 --     so 241 of them is a market, not a stack;
 --   * the whole listing costs less than the number of items in it, so the
---     division would round to nothing.
+--     division would round to nothing;
+--   * the stack size is not cached, but the item is a kind that never stacks
+--     (NeverStacks). A belt at 84s in a row that said 120 came out under a
+--     silver each, so the sell list offered it at 1s.
 --
--- When the stack size is not cached the old behaviour stands and the division
+-- When the stack size is not cached for any other item the old behaviour stands and the division
 -- happens. That is the case worth watching, which is why `/bts listings`
 -- prints the stack size it managed to read.
 --
@@ -633,6 +655,7 @@ function Util.UnitPriceFromStack(itemID, totalPrice, quantity, maxStack)
     if maxStack == nil then maxStack = Util.GetMaxStackSize(itemID) end
     maxStack = maxStack or nil
     if maxStack and quantity > maxStack then return totalPrice end
+    if not maxStack and Util.NeverStacks(itemID) then return totalPrice end
 
     return math.floor(totalPrice / quantity)
 end

@@ -243,6 +243,14 @@ Why: Snipe asked with an ID, read every material as sold one at a time and
   waited on the wrong event, so Buy It sat on "Asking..." and bought
   nothing (2026-11-23).
 
+## A listing's price divided by its count
+Lines: buyout\w*\s*/|/\s*(quantity|qty)\b|UnitPriceFromStack|NeverStacks|GetMaxStackSize
+Check: The count beside a listing may not be a stack. Ask
+  `Util.UnitPriceFromStack`, and never divide the price of gear, a bag or a
+  recipe (`Util.NeverStacks`), also while the client has not loaded its stack
+  size. `tools/test_onepiece.lua` holds it.
+Why: A belt listed at 84s could be offered at 1s (2026-12-22).
+
 ## A piece of ours inside a game window
 Lines: CreateFrame\([^)]*(ProfessionsFrame|RecipeList|SchematicForm|AuctionHouseFrame|MerchantFrame|MailFrame|CharacterFrame|SettingsPanel)|RegisterCanvasLayoutCategory
 Check: A button or box we put inside a game window gets

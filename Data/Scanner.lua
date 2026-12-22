@@ -1532,9 +1532,13 @@ function Scanner:ReadReplicateResults(numItems, reread)
             -- row that does is a commodity's. Read as an item auction, the
             -- stack-size guard kept its whole price as the price of one, and
             -- Wool Cloth at 1s each was stored at 40s.
+            --
+            -- Gear, bags and recipes never stack and are never commodities, so a
+            -- count over one says nothing about the price: it is left whole.
             local unitPrice
             if RowIsCommodity(itemID)
-                or (quantity > 1 and quantity > (StackOf(itemID) or quantity)) then
+                or (quantity > 1 and quantity > (StackOf(itemID) or quantity)
+                    and not Util.NeverStacks(itemID)) then
                 commodities[itemID] = true
                 if quantity > 1 and buyoutPrice >= quantity then
                     unitPrice = math.floor(buyoutPrice / quantity + 0.5)
