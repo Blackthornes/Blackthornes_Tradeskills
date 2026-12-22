@@ -1840,9 +1840,8 @@ local MAX_FOLLOW_UP = 8
 -- The player's crafts and their materials are searched first, up to this
 -- many (players' reports, 2026-12-22): with eight in any order, prices that
 -- fell a lot stayed old on the Profit tab after every page-by-page scan,
--- until each item was opened by hand. About 32 go out a minute, and more
--- would hold up a player at the auction house for too long. The next scan
--- finds what is left.
+-- until each item was opened by hand. About 20 go out a minute. What is
+-- left goes first after the next scan.
 local MAX_CRAFT_FOLLOW_UP = 60
 
 -- Seconds a follow-up may wait for its turn, and how often one is asked for
@@ -1850,17 +1849,30 @@ local MAX_CRAFT_FOLLOW_UP = 60
 local FOLLOW_UP_WAIT = 60
 local FOLLOW_UP_AGAIN = 3
 
---- What this character makes and what goes into it: { [itemID] = true }.
+-- Requests of the auction house's allowance a follow-up leaves for the
+-- player, whose own price check waits five seconds at most.
+local FOLLOW_UP_ROOM = 3
+
+-- Seconds between redraws of the Profit tab while follow-ups come in.
+local FOLLOW_UP_REDRAW = 10
+
+--- What your characters make and what goes into it: { [itemID] = 1 } for
+--- the one playing, 2 for the others (the Profit tab's All Characters).
 function Scanner.CraftItems()
     local wanted = {}
-    local recipes = ns.Recipes and ns.Recipes.GetAll and ns.Recipes:GetAll()
-    for _, recipe in pairs(recipes or {}) do
-        if not (ns.Recipes.IsDropped and ns.Recipes:IsDropped(recipe)) then
-            if recipe.outputItemID then wanted[recipe.outputItemID] = true end
-            for _, reagent in ipairs(recipe.reagents or {}) do
-                if reagent.itemID then wanted[reagent.itemID] = true end
-            end
+    local recipes = ns.Recipes
+    local function Add(recipe, rank)
+        if type(recipe) ~= "table" then return end
+        if recipe.outputItemID then wanted[recipe.outputItemID] = wanted[recipe.outputItemID] or rank end
+        for _, reagent in ipairs(recipe.reagents or {}) do
+            if reagent.itemID then wanted[reagent.itemID] = wanted[reagent.itemID] or rank end
         end
+    end
+    for _, recipe in pairs(recipes and recipes.GetAll and recipes:GetAll() or {}) do
+        if not (recipes.IsDropped and recipes:IsDropped(recipe)) then Add(recipe, 1) end
+    end
+    for _, recipe in ipairs(recipes and recipes.GetAccountWideOutputs and recipes:GetAccountWideOutputs() or {}) do
+        Add(recipe, 2)
     end
     return wanted
 end
@@ -1874,12 +1886,25 @@ function Scanner:FollowUpOwned(itemIDs, crafts)
         if not taken[itemID] then
             taken[itemID] = true
             if crafts and crafts[itemID] then
-                if #first < MAX_CRAFT_FOLLOW_UP then first[#first + 1] = itemID end
+                first[#first + 1] = itemID
             elseif #rest < MAX_FOLLOW_UP then
                 rest[#rest + 1] = itemID
             end
         end
     end
+    -- This character's crafts, then the ones whose listings were read
+    -- longest ago, so a long list gets through over a few scans.
+    local readAt = {}
+    for _, itemID in ipairs(first) do
+        local record = ns.Prices:Get(itemID)
+        readAt[itemID] = record and tonumber(record.ladderAt) or 0
+    end
+    table.sort(first, function(a, b)
+        if crafts[a] ~= crafts[b] then return crafts[a] < crafts[b] end
+        if readAt[a] ~= readAt[b] then return readAt[a] < readAt[b] end
+        return a < b
+    end)
+    for i = #first, MAX_CRAFT_FOLLOW_UP + 1, -1 do first[i] = nil end
     for _, itemID in ipairs(rest) do first[#first + 1] = itemID end
 
     self.followUp = first
@@ -1902,6 +1927,12 @@ function Scanner:NextFollowUp()
         return
     end
 
+    local queue = ns.AHQueue
+    if queue and queue.RecentSendCount and queue:RecentSendCount() >= queue.BUDGET_MAX - FOLLOW_UP_ROOM then
+        C_Timer.After(1, function() Scanner:NextFollowUp() end)
+        return
+    end
+
     local itemID = table.remove(list, 1)
 
     self:ScanItem(itemID, function(_, _, _, _, _, _, status)
@@ -1915,7 +1946,7 @@ function Scanner:NextFollowUp()
             tries[itemID] = (tries[itemID] or 0) + 1
             if tries[itemID] < FOLLOW_UP_AGAIN then list[#list + 1] = itemID end
         end
-        if status == "fresh" or status == "empty" then Scanner:RedrawAfterLearn() end
+        if status == "fresh" or status == "empty" then Scanner:RedrawAfterLearn(FOLLOW_UP_REDRAW) end
 
         if not current then return end
         -- The slot is busy after a click, so wait before the next.
@@ -2421,11 +2452,14 @@ Scanner.REDRAW_TABS = { disenchanting = 0.2, deals = 0.2, profit = 2 }
 --- showing it, once for a burst of results. Nothing redrew before, so
 --- Buy for on the Disenchanting tab kept a listing someone had bought
 --- until something else happened to redraw it.
-function Scanner:RedrawAfterLearn()
+--- @param slow seconds the Profit tab waits, when many answers are coming:
+---   each redraw ranks every craft from the start
+function Scanner:RedrawAfterLearn(slow)
     if self.learnRedrawQueued then return end
     local ui = ns.UI
     local wait = ui and ui.RefreshActiveTab and self.REDRAW_TABS[ui.activeTab]
     if not wait then return end
+    if slow and ui.activeTab == "profit" then wait = slow end
     if not (C_Timer and C_Timer.After) then return end
 
     self.learnRedrawQueued = true

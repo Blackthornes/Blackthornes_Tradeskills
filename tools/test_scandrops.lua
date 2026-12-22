@@ -22,8 +22,9 @@ end
 
 local RECIPES, ITEMS = 12, 200
 
-local function Visit()
-    local db, items, slots = Full.Save({ recipes = RECIPES, items = ITEMS })
+local function Visit(recipes, items, change)
+    local db, items, slots = Full.Save({ recipes = recipes or RECIPES, items = items or ITEMS })
+    if change then change(db) end
     local now = 1796300000 + 1000
     db.lastFullScanByRealm["Test Realm-Horde"] = now
     db.lastReplicateRequest = now
@@ -115,8 +116,8 @@ do
     local rows = Crash(game)
     game:Sweep(rows)
     check("held until searched: every craft item is at its old price", Wrong(game), RECIPES * 2)
-    game:Wait(90)
-    check("a minute and a half later every craft's prices are today's", Wrong(game), 0)
+    game:Wait(110)
+    check("two minutes later every craft's prices are today's", Wrong(game), 0)
     local analysis = game.ns.Profit:Analyse(50001, nil, "auction")
     check("the made item sells at today's price", analysis.unitRevenue, math.floor((180 + (ITEMS - 1) * 7) / 5))
     check("its material costs today's price", analysis.totalCost, math.floor(187 / 5))
@@ -140,7 +141,7 @@ do
     game:Sweep(rows)
     game:Wait(30)
     game.ah.busy = false
-    game:Wait(90)
+    game:Wait(110)
     check("nothing is let go: every price is today's", Wrong(game), 0)
 end
 
@@ -151,8 +152,62 @@ do
     game:Sweep(rows)
     game:Wait(1)
     game.ns.Scanner:ScanItem(1100, function() end)
-    game:Wait(95)
+    game:Wait(115)
     check("the item pushed aside is searched again", Wrong(game), 0)
+end
+
+print("\nmore crafts than one scan's searches")
+do
+    local many = 45
+    local game = Visit(many)
+    local rows = Crash(game)
+    game:Sweep(rows)
+    game:Wait(230)
+    local first = Wrong(game)
+    check("some are left after the first scan", first > 0, true)
+    game:Sweep(rows)
+    game:Wait(130)
+    check("the next scan gets the rest", Wrong(game), 0)
+    game.ah.searched = {}
+    game:Sweep(rows)
+    game:Wait(30)
+    check("a drop a search has seen is not held again", #game.ah.searched <= 8, true)
+end
+
+print("\nthe player's own price check in the middle of it")
+do
+    local game = Visit()
+    game:Sweep(Crash(game))
+    local slowest = 0
+    for _ = 1, 8 do
+        game:Wait(2.6)
+        local answered
+        game.ns.Scanner:ScanItem(1100, function(_, _, _, _, _, _, status) answered = status end)
+        game.ns.Scanner.recentItemScans[1100] = nil
+        local waited = 0
+        while not answered and waited < 10 do game:Wait(0.2); waited = waited + 0.2 end
+        slowest = math.max(slowest, waited)
+    end
+    check("it is answered before its five seconds are up", slowest < 5, true)
+end
+
+print("\na bank character, with the crafts on another")
+do
+    local game = Visit(nil, nil, function(db)
+        local cook = db.characters["Player-1-00000001"]
+        db.characters["Player-1-00000002"] = { guid = "Player-1-00000002", name = "Cook", realm = "Test Realm",
+            faction = "Horde", recipes = cook.recipes, professions = cook.professions,
+            professionLines = cook.professionLines, inventory = {} }
+        cook.recipes, cook.professions, cook.professionLines = {}, {}, {}
+    end)
+    local rows = Crash(game)
+    game:Sweep(rows)
+    game:Wait(110)
+    local wrong = 0
+    for index = 1, RECIPES do
+        if game.ns.Prices:GetValue(1000 + index, "lowest") ~= math.floor((180 + index * 7) / 5) then wrong = wrong + 1 end
+    end
+    check("their materials are searched too", wrong, 0)
 end
 
 print("\nbuying, and Check Places, go first")
@@ -172,7 +227,7 @@ do
     -- The one already waiting its turn still goes out.
     check("nor while Check Places runs", #game.ah.searched <= before + 1, true)
     game.ns.MyAuctions.checking = nil
-    game:Wait(95)
+    game:Wait(115)
     check("and every price still gets there", Wrong(game), 0)
 end
 
@@ -203,7 +258,7 @@ do
     game:Book(1001, { 40, 40, 41 })
     game:Sweep({ game:Row(1001, 40) })
     redraws = 0
-    game:Wait(10)
+    game:Wait(15)
     check("the prices searched after the scan redraw it", redraws > 0, true)
     redraws = 0
     game:Book(1002, { 77, 78 })

@@ -6435,9 +6435,11 @@ more than 3 times is held for a search, and only eight held items were
 searched after a scan, in any order; one that lost its turn was let go.
 With another addon taking the quick scan, every scan is page by page.
 
-- `Scanner:FollowUpOwned(itemIDs, crafts)` searches what this character
-  makes and its materials (`Scanner.CraftItems`) first, up to 60, then eight
-  others. One pushed aside or unanswered is asked for again, three times at
+- `Scanner:FollowUpOwned(itemIDs, crafts)` searches what your
+  characters make and its materials (`Scanner.CraftItems`) first, the one
+  playing ahead of the rest and the longest unread first, up to 60, then
+  eight others. They leave three requests of the allowance for the player.
+  A drop a search has seen is not held again (`Prices.BrowseLow`). One pushed aside or unanswered is asked for again, three times at
   most. Each may wait 60 seconds for its turn. They wait for a purchase
   (`AHBuys:IsBuying`) and for Check Places.
 - While your own listing is the cheapest, a page hides the next seller, so
