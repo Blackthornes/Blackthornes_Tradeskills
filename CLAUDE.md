@@ -247,9 +247,8 @@ These hold for every job in every addon, so a brief need not repeat them
 - **Speed work** (the owner, 2026-12-21): measure first and fix the biggest
   cause. Keep the change only if it is clearly faster and all tests pass.
   Show the times before and after.
-- **The art review panel gets at most two rounds** (the owner, 2026-12-21,
-  on trial). If a design still does not pass, show the owner what is left
-  instead of running more rounds.
+- **The art review panel has no limit on rounds** (the owner, 2026-12-23).
+  While it still finds things to improve, fix them and have it look again.
 - **Commit and push each step,** so a new session can pick up from the
   branch.
 
