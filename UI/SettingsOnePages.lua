@@ -915,7 +915,7 @@ function OnePage.mail(kit)
         function(on) if ns.VendorPins then ns.VendorPins:SetOn(on) else Put("vendorMapPins", on) end end)
 
     kit:Section(L["At the Bank"])
-    kit:Switch(L["Take Materials Button:"], L["Shows only without Butler."], OnKey("takeMaterialsButton"),
+    kit:Switch(L["Take Materials Button:"], L["Hidden while Butler is on."], OnKey("takeMaterialsButton"),
         Writes("takeMaterialsButton", function() if ns.TakeMaterials then ns.TakeMaterials:Update() end end))
 
     kit:Section(L["Recipes"])
