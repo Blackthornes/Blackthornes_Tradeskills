@@ -915,7 +915,7 @@ function OnePage.mail(kit)
         function(on) if ns.VendorPins then ns.VendorPins:SetOn(on) else Put("vendorMapPins", on) end end)
 
     kit:Section(L["At the Bank"])
-    kit:Switch(L["Take Materials Button:"], L["Butler has its own."], OnKey("takeMaterialsButton"),
+    kit:Switch(L["Take Materials Button:"], L["Shows only without Butler."], OnKey("takeMaterialsButton"),
         Writes("takeMaterialsButton", function() if ns.TakeMaterials then ns.TakeMaterials:Update() end end))
 
     kit:Section(L["Recipes"])
@@ -1265,13 +1265,13 @@ function OnePage.panels(kit)
             if value and goal and math.floor(goal / 10000) == value then return end
             ns.GoldGoal:SetGoalGold(value)
         end)
-    kit:Switch(L["Goal Reached Window:"], nil, OnKey("goldGoalWindow"),
-        Writes("goldGoalWindow", function() if ns.GoldGoalUI then ns.GoldGoalUI:WindowChanged() end end))
     kit:Pick(L["See-Through:"], nil, SEE_THROUGH, function()
         return ns.GoldGoalUI and ns.GoldGoalUI.SeeThroughLevel() or tonumber(Get("goldTrackerSeeThrough")) or 0
     end, function(value)
         if ns.GoldGoalUI then ns.GoldGoalUI:SetSeeThrough(value) else Put("goldTrackerSeeThrough", value) end
     end)
+    kit:Switch(L["Goal Reached Window:"], nil, OnKey("goldGoalWindow"),
+        Writes("goldGoalWindow", function() if ns.GoldGoalUI then ns.GoldGoalUI:WindowChanged() end end))
 
     kit:Section(L["Columns"])
     local listOptions = {}
