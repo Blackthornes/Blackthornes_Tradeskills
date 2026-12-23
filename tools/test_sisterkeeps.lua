@@ -41,6 +41,7 @@ C_Container = {
             itemID = entry.itemID,
             stackCount = entry.stackCount,
             isLocked = entry.isLocked and true or false,
+            hyperlink = entry.link,
         }
     end,
 }
@@ -663,6 +664,52 @@ do
     check("SisterKeeps never names that call", text:find("GetItemLocations", 1, true), nil)
 end
 C_EquipmentSet, GetInventoryItemID = nil, savedWorn
+
+print("\ngear Butler keeps until an alt is close to its level is never listed")
+for _, on in ipairs({ true, false }) do
+    Reset()
+    sisterKeepsOn, altUpgradesOn = on, nil
+    local label = on and " (ticked)" or " (unticked)"
+    local askedFor = {}
+    BlackthornesButler = { Verdicts = { HeldForAlt = function(_, id, bag, slot)
+        askedFor[id] = (askedFor[id] or 0) + 1
+        if id == ALTGEAR and bag and slot then return 1, "Kept until Ana Stormwood is level 20", "Ana Stormwood" end
+    end } }
+    local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
+    check("dimmed, in Butler's words" .. label, LineFor(lines, ALTGEAR).held, "Kept until Ana Stormwood is level 20")
+    check("asked once an item" .. label, askedFor[ALTGEAR], 1)
+    Posting:GetPostable({ includeAll = true, showHeld = true })
+    check("and not again while the bags are the same" .. label, askedFor[ALTGEAR], 1)
+    local offered = false
+    for _, line in ipairs(lines) do offered = offered or (line.itemID == ALTGEAR and not line.held) end
+    check("List All never picks it" .. label, offered, false)
+    check("off the list that leaves held rows out" .. label,
+        LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR), nil)
+
+    local butler = BlackthornesButler
+    Reset()
+    sisterKeepsOn, altUpgradesOn, BlackthornesButler = on, nil, butler
+    for _ = 1, 2 do table.insert(bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
+    local line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
+    check("two spare copies still sell" .. label, line and line.count, 2)
+    check("one waits" .. label, line and line.kept, 1)
+    check("and says why" .. label, line and line.keptWhy, "Kept until Ana Stormwood is level 20")
+    local suffix = ns.Util.LinkSuffix
+    ns.Util.LinkSuffix = function() return 12 end
+    ns.SisterKeeps:Forget()
+    for _, entry in ipairs(bags[0]) do if entry.itemID == ALTGEAR then entry.link = "item:" .. ALTGEAR end end
+    line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
+    check("copies in versions all wait, so the held one can't go" .. label, line and line.held,
+        "Kept until Ana Stormwood is level 20")
+    ns.Util.LinkSuffix = suffix
+end
+for name, answer in pairs({ ["an older Butler"] = false, ["one that raises"] = function() error("boom") end,
+    ["a wrong answer"] = function() return "x", {} end }) do
+    Reset()
+    altUpgradesOn = nil
+    BlackthornesButler = { Verdicts = { HeldForAlt = answer or nil } }
+    check(name .. " holds nothing", LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR) ~= nil, true)
+end
 
 BlackthornesFarmer, BlackthornesEquipment, BlackthornesPets, BlackthornesButler = nil, nil, nil, nil
 sisterKeepsOn = nil
