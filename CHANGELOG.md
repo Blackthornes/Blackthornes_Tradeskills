@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.84.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Boats and Skycutters:** Take Me There knows more rides: Stormwind Harbor to Auberdine, Menethil Harbor to Southshore and Feathermoon Stronghold to the Forgotten Coast for the Alliance, and Steamwheedle Port to Powderfuse Port for both sides. It also knows the skycutters to Zephras Isle, from Dalaran for the Alliance and from Mulgore for the Horde.
+- **Fix.** The wait shown for a boat or zeppelin goes by how long the ship's round trip really takes.
+- **Fix.** A trip from Orgrimmar to Undercity takes the zeppelin that goes straight there, not the one to Grom'gol.
+- **Fix.** Take Me There keeps your trip and its steps while you are out at sea.
+
 ## 1.83.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
