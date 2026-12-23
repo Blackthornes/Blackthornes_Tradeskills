@@ -5626,38 +5626,51 @@ new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
   as switches; both in `SETTING_KEYS` and on the shared choices board
   (`UI/SharedChoices.lua`).
 
-## Boat and zeppelin waits (2026-12-01)
+## Boat and zeppelin waits (2026-12-01, new timetable 2026-12-23)
 
-Guided travel step 5 (the owner approved the plan and mockup 2026-12-01:
-`Docs/handoff/guided-travel-plan.md`, `Docs/mockups/guided-travel-steps-1-6.html`).
-Shared files: `Logic/Travel.lua` (FILE_VERSION 7) and test
-`tools/test_travelboats.lua`, the same in all five. No switch, no new file.
+Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 10),
+`Data/Travel.lua`, `tools/make_travel.py`, `tools/test_travelboats.lua`.
 
-- The game has no timetables and no "on a boat" call, so a ride is told by
-  where you stand. A ticker (`Travel:DockTick`, a look every 2 s within
-  500 yards of a dock, else 10 s; skipped on a flight, as a ghost and in a
-  dungeon) keeps when you were last within 120 yards of each dock
-  (`seenDocks`, session only). Coming to a dock fresh within 30 to 900 s
-  of being at the other end of its ride counts a ride
-  (`Travel:WatchDocks`, `NoteRide`): left at the last moment seen at the
-  first dock, in at the first moment at the second. A flight, Hearthstone
-  or teleport between clears it.
-- Kept account wide in `travelBoats["a>b"]` (a and b as `Data/Travel.lua`
-  lists the ride; never rename): `leave` (a time it left a, server
-  seconds from `GetServerTime`), `ride`, `loop`, `seen`, `at`, `fitted`.
-  Leaving b counts as half a loop after leaving a. The first loop is a
-  guess (both rides plus 60 s at each dock); a later ride fits it when only
-  one count of loops comes within 25% (5% once fitted). The newest kept by
-  any loaded copy is read (`Travel:Timetable`).
-- The step's small line: "Leaves in about N minutes" (or "1 minute") for
-  the one you can catch, counting the walk to the dock; before a ride
-  "Wait times show after your first ride"; at the dock before a ride, still
-  "Get on when it stops". `Travel:Search` with `more.now` costs a known
-  ride as its wait from when you reach the dock plus the ride, so trips
-  pick the boat that comes soonest.
-- Not yet seen in game: the dock spots are the docks' NPCs, so a boat may
-  berth farther than 120 yards. The arrow check prints "boat and zeppelin
-  times known: N of 7" (`Travel:RideCheck`).
+What was wrong: the loop was guessed from one ride (both rides plus a
+minute at each dock) and never put right. A real save had 270 seconds after 11
+rides for a loop of 356, so an hour after a ride the wait was random. The
+search believed it and sent a player from Orgrimmar to Undercity by way of
+Grom'gol. The docks were signs and flight masters, up to 320 yards from the
+ship, so most boats could not be learned at all.
+
+- **The loop comes from the client's tables.** `make_travel.py` works out
+  each ship's loop from its path in TaxiPathNode: 30 yards a second, gaining
+  1 yard a second each second (the game's own object cache gives these for
+  both Orgrimmar zeppelins), along the smooth curve through the points, a
+  minute at each end. A path is cut at each jump or change of continent, and
+  the first and last point of a piece only bend the curve. In
+  `Data/Travel.lua` a ride is `{ a, b, kind, side, loop, there, back }`.
+- **Each ride has a dock of its own at each end**, where the ship stops
+  (`undercity` and `undercitygromgol`), so the arrow leads to the right
+  platform. A harbor's docks share its name.
+- **A ride only says where in its loop the ship is.** Dock to dock must take
+  what the tables say, within 20 seconds (`RIDE_SLACK`), or it was another way
+  there. Kept in `travelBoats["a>b@realm"]` (never rename; realm is the number
+  in your GUID): `leave`, `ride`, `loop`, `seen`, `at`. Read for 6 hours
+  (`RIDE_FRESH`), since a server restart starts every ship anew. Rows with no
+  realm are from older versions: never read, never deleted.
+- With no fresh ride the step gives no time ("Wait times show after your
+  first ride" only before the first), and a trip counts half a loop.
+- **Never two ships in a row to a harbor one ship sails to**
+  (`Travel.OneShip` in `Search`), even when the clock says it is sooner.
+- **On board** (`Travel:RideTick`): carried with no speed of your own soon
+  after standing at a dock. The trip holds, the step says where the ship goes,
+  no walk or border crossing is learned, and the trip is worked out
+  afresh when it docks.
+- Out at sea the client may name no zone. The trip used to be dropped there
+  and its steps counted from 1 again; it is kept for 2 minutes
+  (`NO_ZONE_KEEP`).
+- The boat between Menethil Harbor and Auberdine has two paths in the tables,
+  one by way of Southshore. Which one sails is not seen yet, so
+  it has no loop and gives no time.
+- Not yet seen in game: whether `GetUnitSpeed` is 0 on a moving ship, and
+  whether all layers of a realm share one loop. The arrow check prints "boat
+  and zeppelin times known: N of 7".
 
 ## Learned paths (2026-12-01)
 

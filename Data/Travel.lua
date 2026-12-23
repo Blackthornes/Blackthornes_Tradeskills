@@ -157,27 +157,32 @@ ns.TRAVEL_DATA = {
 
     -- [key] = { name, continent, north, west, zone }
     docks = {
-        auberdine = { "Auberdine", 1, 6509.1, 799.2, "Darkshore" },
-        bootybay = { "Booty Bay", 0, -14444.3, 509.6, "Stranglethorn Vale" },
-        gromgol = { "Grom'gol", 0, -12418.8, 235.4, "Stranglethorn Vale" },
-        menethil = { "Menethil Harbor", 0, -3776.2, -731.8, "Wetlands" },
+        auberdine = { "Auberdine", 1, 6406.2, 823.1, "Darkshore" },
+        auberdineruttheran = { "Auberdine", 1, 6594.4, 759.8, "Darkshore" },
+        bootybay = { "Booty Bay", 0, -14277.7, 582.9, "Stranglethorn Vale" },
+        gromgol = { "Grom'gol", 0, -12464.0, 231.6, "Stranglethorn Vale" },
+        gromgolundercity = { "Grom'gol", 0, -12406.9, 211.8, "Stranglethorn Vale" },
+        menethil = { "Menethil Harbor", 0, -3905.2, -585.8, "Wetlands" },
+        menethilauberdine = { "Menethil Harbor", 0, -3709.5, -575.1, "Wetlands" },
         orgrimmar = { "Orgrimmar", 1, 1325.4, -4648.5, "Durotar" },
         orgrimmargromgol = { "Orgrimmar", 1, 1357.1, -4638.0, "Durotar" },
-        ratchet = { "Ratchet", 1, -954.0, -3760.7, "The Barrens" },
-        ruttheran = { "Rut'theran Village", 1, 8643.6, 841.0, "Teldrassil" },
-        theramore = { "Theramore", 1, -3791.7, -4507.1, "Dustwallow Marsh" },
+        ratchet = { "Ratchet", 1, -1005.6, -3841.6, "The Barrens" },
+        ruttheran = { "Rut'theran Village", 1, 8532.0, 1023.7, "Teldrassil" },
+        theramore = { "Theramore", 1, -4016.4, -4740.6, "Dustwallow Marsh" },
         undercity = { "Undercity", 0, 2066.1, 290.5, "Tirisfal Glades" },
+        undercitygromgol = { "Undercity", 0, 2062.6, 235.3, "Tirisfal Glades" },
     },
 
-    -- { a, b, kind, side }: both ways.
+    -- { a, b, kind, side, loop, there, back }: both ways. Seconds: the ship's
+    -- whole loop, under way from a to b, and from b to a (none: not known).
     rides = {
-        { "menethil", "theramore", "boat", "A" },
-        { "menethil", "auberdine", "boat", "A" },
-        { "auberdine", "ruttheran", "boat", "A" },
-        { "bootybay", "ratchet", "boat", "AH" },
-        { "orgrimmar", "undercity", "zeppelin", "H" },
-        { "orgrimmargromgol", "gromgol", "zeppelin", "H" },
-        { "undercity", "gromgol", "zeppelin", "H" },
+        { "menethil", "theramore", "boat", "A", 329.3, 103.7, 105.6 },
+        { "menethilauberdine", "auberdine", "boat", "A" },
+        { "auberdineruttheran", "ruttheran", "boat", "A", 316.1, 91.8, 104.3 },
+        { "bootybay", "ratchet", "boat", "AH", 350.8, 123.9, 106.9 },
+        { "orgrimmar", "undercity", "zeppelin", "H", 356.3, 130.9, 105.4 },
+        { "orgrimmargromgol", "gromgol", "zeppelin", "H", 303.5, 78.4, 105.0 },
+        { "undercitygromgol", "gromgolundercity", "zeppelin", "H", 333.0, 96.0, 117.0 },
     },
 
     -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }

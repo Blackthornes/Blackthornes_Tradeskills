@@ -9,8 +9,8 @@ as CSV, one file per table, in one folder:
 It reads TaxiNodes (each flight master: its name, continent, spot and side),
 TaxiPath (the flights between them), TaxiPathNode (the points each flight
 goes through, for how long it is; looked for beside the tables or in their
-extra/ folder) and GameObjects (the signs on the docks and zeppelin towers,
-for where a boat or zeppelin leaves from). What it writes:
+extra/ folder, and also where each boat and zeppelin waits and how long its loop
+is). What it writes:
 
 - flights[id] = { name, side, continent, north, west, zone }: every flight
   master of the Alliance ("A"), the Horde ("H") or both ("AH"). Rows the
@@ -22,11 +22,10 @@ for where a boat or zeppelin leaves from). What it writes:
   its points, one a pair in the same order; 0 when the tables have no points
   for it (the arrow then guesses from the straight line).
 - docks[key] = { name, continent, north, west, zone }: where each boat and
-  zeppelin leaves from, read from the sign or flight master that stands
-  there (DOCKS below names which), or the boarding spot seen in game on a
+  zeppelin waits (DOCKS below), or the boarding spot seen in game on a
   zone's map, which beats the tables' row. Never a made up spot.
-- rides = { { a, b, kind, side }, ... }: the boats and zeppelins between
-  docks, both ways.
+- rides = { { a, b, kind, side, loop, there, back }, ... }: the boats and
+  zeppelins between docks, both ways, with the seconds the ship's loop takes.
 - tram = { map, ends }: the Deeprun Tram, its own map in the tables (Map),
   and each end { key, name, zone, continent, north, west }. The Stormwind
   end is where the tables put a ghost who died on the tram (Map's corpse
@@ -49,6 +48,7 @@ Never edit the output by hand; rerun this when the client's tables change.
 """
 
 import csv
+import math
 import sys
 from pathlib import Path
 
@@ -61,37 +61,49 @@ CONTINENTS = (0, 1)
 ALLIANCE, HORDE = 1, 2
 LEFT_OUT = ("Transport,", "Generic,", "Quest Path", "zzOLD", "Programmer Isle")
 
-# Where each ride leaves from: the table row that stands there. "go" is a
-# GameObjects ID (a dock's sign), "taxi" a TaxiNodes ID (the flight master
-# or transport point at that dock, where the table has no sign). "seen" is
+# Where each ride leaves from. "stop" is where the ship itself waits, from
+# its path in TaxiPathNode: (path ID, which of its waits). "seen" is
 # the boarding spot read off the game's map in play, (UiMap ID, x, y) in
-# percent; a spot seen in game beats the tables' row, which can be a road
-# sign some way off.
+# percent; a spot seen in game beats the tables' row. A dock's sign or
+# flight master is no use: they stand up to 320 yards from the ship.
+# Each ride has a dock of its own at each end, so two ships at one harbor or
+# tower are told apart; the name is the same.
 DOCKS = [
-    ("auberdine", "Auberdine", "Darkshore", ("go", 176364)),
-    ("menethil", "Menethil Harbor", "Wetlands", ("go", 176369)),
-    ("theramore", "Theramore", "Dustwallow Marsh", ("go", 21065)),
-    ("ratchet", "Ratchet", "The Barrens", ("sign", "Maiden's Fancy")),
-    ("bootybay", "Booty Bay", "Stranglethorn Vale", ("taxi", 18)),
-    ("ruttheran", "Rut'theran Village", "Teldrassil", ("taxi", 27)),
-    # The Orgrimmar tower has a platform for each zeppelin (2026-10-23).
+    ("auberdine", "Auberdine", "Darkshore", ("stop", (295, 1))),
+    ("auberdineruttheran", "Auberdine", "Darkshore", ("stop", (293, 1))),
+    ("menethil", "Menethil Harbor", "Wetlands", ("stop", (292, 0))),
+    ("menethilauberdine", "Menethil Harbor", "Wetlands", ("stop", (295, 0))),
+    ("theramore", "Theramore", "Dustwallow Marsh", ("stop", (292, 1))),
+    ("ratchet", "Ratchet", "The Barrens", ("stop", (241, 0))),
+    ("bootybay", "Booty Bay", "Stranglethorn Vale", ("stop", (241, 1))),
+    ("ruttheran", "Rut'theran Village", "Teldrassil", ("stop", (293, 0))),
     ("orgrimmar", "Orgrimmar", "Durotar", ("seen", (1411, 50.8, 13.7))),
     ("orgrimmargromgol", "Orgrimmar", "Durotar", ("seen", (1411, 50.6, 12.8))),
-    # The Undercity tower's Orgrimmar platform; its Grom'gol one is on the
-    # same tower and waits for a spot seen in game.
     ("undercity", "Undercity", "Tirisfal Glades", ("seen", (1420, 60.7, 58.8))),
-    ("gromgol", "Grom'gol", "Stranglethorn Vale", ("taxi", 47)),
+    ("undercitygromgol", "Undercity", "Tirisfal Glades", ("stop", (301, 1))),
+    ("gromgol", "Grom'gol", "Stranglethorn Vale", ("stop", (285, 0))),
+    ("gromgolundercity", "Grom'gol", "Stranglethorn Vale", ("stop", (301, 0))),
 ]
 
+# { a, b, kind, side, (path ID, which of its waits is a) }. The path gives
+# the ship's loop. Menethil Harbor and Auberdine have two paths in the
+# tables, one of them by way of Southshore, and which one sails is not
+# seen yet, so that boat has none.
 RIDES = [
-    ("menethil", "theramore", "boat", "A"),
-    ("menethil", "auberdine", "boat", "A"),
-    ("auberdine", "ruttheran", "boat", "A"),
-    ("bootybay", "ratchet", "boat", "AH"),
-    ("orgrimmar", "undercity", "zeppelin", "H"),
-    ("orgrimmargromgol", "gromgol", "zeppelin", "H"),
-    ("undercity", "gromgol", "zeppelin", "H"),
+    ("menethil", "theramore", "boat", "A", (292, 0)),
+    ("menethilauberdine", "auberdine", "boat", "A", None),
+    ("auberdineruttheran", "ruttheran", "boat", "A", (293, 1)),
+    ("bootybay", "ratchet", "boat", "AH", (241, 1)),
+    ("orgrimmar", "undercity", "zeppelin", "H", (302, 0)),
+    ("orgrimmargromgol", "gromgol", "zeppelin", "H", (285, 1)),
+    ("undercitygromgol", "gromgolundercity", "zeppelin", "H", (301, 1)),
 ]
+
+# How a ship moves, as the game gives it for every boat and zeppelin
+# (30 yards a second, gaining 1 yard a second each second). In
+# TaxiPathNode's Flags, 1 is a jump to the next point and 2 a wait.
+SHIP_SPEED, SHIP_GAIN = 30.0, 1.0
+JUMP, WAIT = 1, 2
 
 
 # The Deeprun Tram: its map and its two ends, by the zone each opens into.
@@ -202,12 +214,90 @@ def seen_spot(maps, ui_map, x, y):
     return int(row["MapID"]), round(north, 1), round(west, 1)
 
 
+def ship_points(folder, wanted):
+    """The points of each ship's path in order: { path ID: rows }."""
+    points = {}
+    for row in path_nodes(folder):
+        if int(row["PathID"]) in wanted:
+            points.setdefault(int(row["PathID"]), []).append(row)
+    for path in wanted:
+        if path not in points:
+            raise SystemExit(f"make_travel: no points for the ship's path {path}")
+        points[path].sort(key=lambda row: int(row["NodeIndex"]))
+    return points
+
+
+def spot_of(row):
+    return tuple(float(row[f"Loc_{axis}"]) for axis in range(3))
+
+
+def curve(before, start, end, after, steps=60):
+    """Yards along the smooth curve from start to end, which the points on
+    either side bend."""
+    def at(t):
+        return tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+                            + (3 * b - a - 3 * c + d) * t ** 3)
+                     for a, b, c, d in zip(before, start, end, after))
+    spots = [at(step / steps) for step in range(steps + 1)]
+    return sum(math.dist(one, two) for one, two in zip(spots, spots[1:]))
+
+
+def ship_loop(points):
+    """The ship's waits in order, [(row, seconds waiting, seconds under way to
+    the next wait)], which together are its loop. A path is cut at each jump
+    or change of continent, and the ends of each piece only bend
+    the curve: the ship is never there."""
+    pieces = [[]]
+    for row, after in zip(points, points[1:] + [None]):
+        pieces[-1].append(row)
+        if after and (int(row["Flags"]) & JUMP or row["ContinentID"] != after["ContinentID"]):
+            pieces.append([])
+    legs = []
+    for piece in pieces:
+        for index in range(1, len(piece) - 1):
+            yards = 0.0
+            if index < len(piece) - 2:
+                yards = curve(*(spot_of(piece[at]) for at in range(index - 1, index + 3)))
+            legs.append((piece[index], yards))
+    waits = [index for index, (row, _) in enumerate(legs) if int(row["Flags"]) & WAIT]
+    gaining = SHIP_SPEED * SHIP_SPEED / SHIP_GAIN    # yards to reach full speed and stop again
+    out = []
+    for index, first in enumerate(waits):
+        last = waits[(index + 1) % len(waits)]
+        yards, at = 0.0, first
+        while True:
+            yards += legs[at][1]
+            at = (at + 1) % len(legs)
+            if at == last:
+                break
+        if yards > gaining:
+            seconds = 2 * SHIP_SPEED / SHIP_GAIN + (yards - gaining) / SHIP_SPEED
+        else:
+            seconds = 2 * math.sqrt(yards / SHIP_GAIN)
+        out.append((legs[first][0], int(legs[first][0]["Delay"]), seconds))
+    return out
+
+
+def read_loops(folder):
+    """{ (a, b): (loop, there, back) }, seconds: the whole loop, under way
+    from a to b, and from b to a."""
+    wanted = {ride[4][0] for ride in RIDES if ride[4]}
+    points = ship_points(folder, wanted)
+    loops = {}
+    for a, b, _, _, ship in RIDES:
+        if not ship:
+            continue
+        stops = ship_loop(points[ship[0]])
+        if len(stops) != 2 or stops[0][1] != stops[1][1]:
+            raise SystemExit(f"make_travel: {a} to {b} is not two waits of the same length")
+        there, back = stops[ship[1]], stops[1 - ship[1]]
+        loops[(a, b)] = tuple(round(value, 1) for value in (
+            there[1] + there[2] + back[1] + back[2], there[2], back[2]))
+    return loops
+
+
 def read_docks(folder):
-    signs = {int(row["ID"]): row for row in rows(folder, "GameObjects")}
-    by_name = {}
-    for row in signs.values():
-        by_name.setdefault(row["Name_lang"].split(" - ")[0].strip(), row)
-    nodes = {int(row["ID"]): row for row in rows(folder, "TaxiNodes")}
+    points = ship_points(folder, {ref[0] for _, _, _, (kind, ref) in DOCKS if kind == "stop"})
     maps = {
         int(row["UiMapID"]): row
         for row in rows(folder, "UiMapAssignment")
@@ -222,18 +312,10 @@ def read_docks(folder):
                 raise SystemExit(f"make_travel: no map for the {name} dock ({kind} {ref})")
             docks[key] = (name,) + spot + (zone,)
             continue
-        if kind == "go":
-            row = signs.get(ref)
-            continent = row and int(row["OwnerID"])
-        elif kind == "sign":
-            row = by_name.get(ref)
-            continent = row and int(row["OwnerID"])
-        else:
-            row = nodes.get(ref)
-            continent = row and int(row["ContinentID"])
-        if not row:
-            raise SystemExit(f"make_travel: no row for the {name} dock ({kind} {ref})")
-        docks[key] = (name, continent, round(float(row["Pos_0"]), 1), round(float(row["Pos_1"]), 1), zone)
+        waits = [row for row in points[ref[0]] if int(row["Flags"]) & WAIT]
+        row = waits[ref[1]]
+        north, west, _ = spot_of(row)
+        docks[key] = (name, int(row["ContinentID"]), round(north, 1), round(west, 1), zone)
     return docks
 
 
@@ -291,7 +373,7 @@ def lua_string(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def write(build, flights, paths, lengths, docks, tram, teleports):
+def write(build, flights, paths, lengths, docks, loops, tram, teleports):
     out = [
         "-- Blackthornes Farmer -- Data/Travel.lua",
         "-- Generated by tools/make_travel.py from the Forever client's game tables",
@@ -322,9 +404,11 @@ def write(build, flights, paths, lengths, docks, tram, teleports):
     for key in sorted(docks):
         name, continent, north, west, zone = docks[key]
         out.append(f"        {key} = {{ {lua_string(name)}, {continent}, {north}, {west}, {lua_string(zone)} }},")
-    out += ["    },", "", "    -- { a, b, kind, side }: both ways.", "    rides = {"]
-    for a, b, kind, side in RIDES:
-        out.append(f"        {{ \"{a}\", \"{b}\", \"{kind}\", \"{side}\" }},")
+    out += ["    },", "", "    -- { a, b, kind, side, loop, there, back }: both ways. Seconds: the ship's",
+            "    -- whole loop, under way from a to b, and from b to a (none: not known).", "    rides = {"]
+    for a, b, kind, side, _ in RIDES:
+        times = "".join(f", {value}" for value in loops.get((a, b), ()))
+        out.append(f"        {{ \"{a}\", \"{b}\", \"{kind}\", \"{side}\"{times} }},")
     out += ["    },", "",
             "    -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }",
             "    -- An end with no spot is learned in play.",
@@ -364,7 +448,8 @@ def main(argv):
     docks = read_docks(folder)
     tram = read_tram(folder)
     teleports = read_teleports(folder)
-    write(build, flights, paths, lengths, docks, tram, teleports)
+    loops = read_loops(folder)
+    write(build, flights, paths, lengths, docks, loops, tram, teleports)
     print(f"make_travel: {len(flights)} flight masters, {len(paths)} flights "
           f"({len(lengths)} with their real length), {len(docks)} docks, "
           f"{len(teleports)} teleports -> {OUT}")
