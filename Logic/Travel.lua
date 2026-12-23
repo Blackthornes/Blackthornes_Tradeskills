@@ -71,7 +71,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 10
+Travel.FILE_VERSION = 11
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -79,7 +79,9 @@ Travel.WALK_DETOUR = 1.25
 Travel.FLIGHT_SPEED = 32
 Travel.FLIGHT_DETOUR = 1.3
 Travel.FLIGHT_WAIT = 20
-Travel.RIDE_COST = { boat = 300, zeppelin = 240 }
+Travel.RIDE_COST = { boat = 300, zeppelin = 240, skycutter = 300 }
+-- The kinds of step a ship takes you on.
+Travel.SHIPS = Travel.RIDE_COST
 -- Boat and zeppelin waits: you are at a dock within DOCK_YARDS of it, which
 -- a ship is DOCK_EDGE seconds after it leaves and before it stops. A ride
 -- counts when it took what the tables say, give or take RIDE_SLACK
@@ -665,8 +667,9 @@ end
 --------------------------------------------------------------------------------
 
 -- Every ship sails a fixed loop, and Data/Travel.lua has how long each one
--- is and how long it is under way each way. The rest of the loop it waits,
--- as long at one end as at the other. Where a ship is in its loop no call
+-- is, how long you are on board each way, and when it leaves each end after
+-- it left the other (the boat with three stops has a third wait in there,
+-- and not every ship waits as long at both ends). Where it is now no call
 -- tells, so that comes from your rides. The game has no "on a boat" call
 -- either, so a ride is told by where you are: seen at one dock, then at the
 -- other end after as long as that ship takes, with no flight, Hearthstone or
@@ -674,7 +677,7 @@ end
 -- other say when the ship left. Each ride keeps, account wide in
 -- `travelBoats["a>b@realm"]` (a and b as Data/Travel.lua lists them, realm
 -- the number in your GUID, since each realm's ships run on their own):
--- `leave` (a time it left a, server seconds), `ride` (seconds under way from a
+-- `leave` (a time it left a, server seconds), `ride` (seconds on board from a
 -- to b), `loop`, `seen` (rides counted) and `at` (when last learned). The
 -- newest kept by any loaded copy is used, for RIDE_FRESH seconds. Older
 -- saves have rows with no realm and a guessed loop ("a>b"): never read,
@@ -711,7 +714,7 @@ function Travel.RideStore(key)
     return realm and (key .. "@" .. realm) or nil
 end
 
---- Seconds under way on `ride` (its row), from a to b when `forward`, else
+--- Seconds on board `ride` (its row), from a to b when `forward`, else
 --- back, and its whole loop; nil when the tables don't have them.
 function Travel.RideTimes(ride, forward)
     local loop = ride and tonumber(ride[5])
@@ -746,8 +749,8 @@ function Travel:RideWait(from, to, at)
     local kept = length and self:Timetable(key)
     if not kept then return nil end
     local leave = tonumber(kept.leave)
-    -- It leaves b once it has sailed there and waited.
-    if not forward then leave = leave + ride[6] + (loop - ride[6] - ride[7]) / 2 end
+    -- When it leaves b, from the tables.
+    if not forward then leave = leave + ride[8] end
     return (leave - at) % loop, length
 end
 
@@ -777,7 +780,7 @@ function Travel:NoteRide(from, to, leftAt, arrivedAt)
     if type(DB()) ~= "table" then return nil end
     -- Both ends say when it left; the middle of the two.
     local leave = leftAt - Travel.DOCK_EDGE + (took - length) / 2
-    if not forward then leave = leave - ride[6] - (loop - ride[6] - ride[7]) / 2 end
+    if not forward then leave = leave - ride[8] end
     local kept = self:Timetable(key, true)
     local seen = kept and math.min(tonumber(kept.seen) or 1, Travel.RIDE_KEEP - 1) or 0
     local boats = Store("travelBoats")
@@ -805,7 +808,7 @@ function Travel:WatchDocks(here, now)
                     for _, ride in ipairs(DATA.rides or {}) do
                         local other = (ride[1] == key and ride[2]) or (ride[2] == key and ride[1]) or nil
                         local left = other and seen[other]
-                        if left and self:NoteRide(other, key, left, now) then seen[other] = nil end
+                        if left then self:NoteRide(other, key, left, now) end
                     end
                 end
                 seen[key] = now
@@ -1725,7 +1728,7 @@ end
 
 --- The quickest way from `from` to `to` (each { continent, north, west,
 --- zone }): a list of legs { kind, from, to, cost }, kind "walk", "fly",
---- "boat", "zeppelin", "tram", "hearth" or "teleport" (cost in seconds
+--- "boat", "zeppelin", "skycutter", "tram", "hearth" or "teleport" (cost in seconds
 --- each), and the whole cost. Nil when there is no way the character can
 --- take. `more` may give `tram` (Travel:TramEnds), `teleports`
 --- (Travel:Teleports), `danger` (Travel:Danger) and `now` (Travel.Now):
@@ -1792,7 +1795,7 @@ function Travel:Search(from, to, side, known, hearth, more)
         -- after it.
         local before = rides[current] and current
         while before and how[before] == "walk" do before = back[before] end
-        before = before and (how[before] == "boat" or how[before] == "zeppelin") and stops[back[before]] or nil
+        before = before and Travel.SHIPS[how[before]] and stops[back[before]] or nil
         for _, ride in ipairs(rides[current] or {}) do
             local extra = ride.cost
             if ride.dock and ride.dockTo then
@@ -2085,6 +2088,8 @@ function Travel.StepWords(step, atStop, onTaxi)
     elseif step.kind == "zeppelin" then
         if atStop then return L.Format("Wait here for the zeppelin to %s", to), L["Get on when it stops"] end
         return L.Format("Take the zeppelin to %s", to), ""
+    elseif step.kind == "skycutter" then
+        return L.Format("Fly to %s", to), atStop and L["Get on when it stops"] or ""
     elseif step.kind == "tram" then
         local from = step.from and Travel.ShortName(step.from.name) or "?"
         return L.Format("Take the tram to %s", to), L.Format("Get on at the %s station", from)
@@ -2130,7 +2135,7 @@ function Travel:Use(target, here, clock)
 
     local step = plan.steps[1]
     local trip = { index = plan.done + 1, count = plan.done + #plan.steps, step = step, plan = plan, onTaxi = onTaxi }
-    if riding and (step.kind == "boat" or step.kind == "zeppelin") then
+    if riding and Travel.SHIPS[step.kind] then
         -- On board: nothing to walk to and nothing to wait for. Two ships
         -- can share a tower, so nothing says this one is the right one.
         trip.line = Travel.StepWords(step)
@@ -2161,7 +2166,7 @@ function Travel:Use(target, here, clock)
         end
     end
     trip.line, trip.small = Travel.StepWords(step, atStop and step.kind ~= "walk", onTaxi)
-    if (step.kind == "boat" or step.kind == "zeppelin") and step.from and step.to then
+    if Travel.SHIPS[step.kind] and step.from and step.to then
         -- When the one you can catch leaves, counted from now.
         local walk = 0
         if not atStop and aim and aim.continent == here.continent then

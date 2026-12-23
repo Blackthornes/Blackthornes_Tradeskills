@@ -5628,7 +5628,7 @@ new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
 
 ## Boat and zeppelin waits (2026-12-01, new timetable 2026-12-23)
 
-Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 10),
+Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 11),
 `Data/Travel.lua`, `tools/make_travel.py`, `tools/test_travelboats.lua`.
 
 What was wrong: the loop was guessed from one ride (both rides plus a
@@ -5641,10 +5641,11 @@ ship, so most boats could not be learned at all.
 - **The loop comes from the client's tables.** `make_travel.py` works out
   each ship's loop from its path in TaxiPathNode: 30 yards a second, gaining
   1 yard a second each second (the game's own object cache gives these for
-  both Orgrimmar zeppelins), along the smooth curve through the points, a
-  minute at each end. A path is cut at each jump or change of continent, and
+  both Orgrimmar zeppelins), along the smooth curve through the points, plus
+  its waits. A path is cut at each jump or change of continent, and
   the first and last point of a piece only bend the curve. In
-  `Data/Travel.lua` a ride is `{ a, b, kind, side, loop, there, back }`.
+  `Data/Travel.lua` a ride is `{ a, b, kind, side, loop, there, back, turn }`:
+  on board each way, and from leaving a until it leaves b.
 - **Each ride has a dock of its own at each end**, where the ship stops
   (`undercity` and `undercitygromgol`), so the arrow leads to the right
   platform. A harbor's docks share its name.
@@ -5665,12 +5666,20 @@ ship, so most boats could not be learned at all.
 - Out at sea the client may name no zone. The trip used to be dropped there
   and its steps counted from 1 again; it is kept for 2 minutes
   (`NO_ZONE_KEEP`).
-- The boat between Menethil Harbor and Auberdine has two paths in the tables,
-  one by way of Southshore. Which one sails is not seen yet, so
-  it has no loop and gives no time.
+- **The newer ships** (FILE_VERSION 11): boats Stormwind Harbor to Auberdine,
+  Feathermoon to the Forgotten Coast (Alliance) and Steamwheedle Port to
+  Powderfuse Port (both sides), and a skycutter for each side to Zephras Isle
+  (from Dalaran, and from Mulgore). A skycutter is a ship like the rest
+  (`Travel.SHIPS`), with the words "Fly to ...".
+- **One boat, three stops:** Menethil Harbor, Southshore, Auberdine and
+  straight back to Menethil Harbor (path 11167), so it is three rides. The tables
+  also hold its old path, 295, without Southshore; 11167 was made for this
+  game and has the same two docks, so that is the one used.
+- The newer ships, their docks and who may ride them come from the tables. None
+  has been ridden to check yet.
 - Not yet seen in game: whether `GetUnitSpeed` is 0 on a moving ship, and
   whether all layers of a realm share one loop. The arrow check prints "boat
-  and zeppelin times known: N of 7".
+  and zeppelin times known: N of 14".
 
 ## Learned paths (2026-12-01)
 

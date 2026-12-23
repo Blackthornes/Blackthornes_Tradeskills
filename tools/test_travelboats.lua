@@ -34,6 +34,8 @@
 --  11. The shipped docks and loops: Orgrimmar to Undercity never goes by
 --      Grom'gol, and each ship has a dock of its own.
 --  12. Out at sea, where the client names no zone, the trip goes on.
+--  13. The newer boats and the skycutters, each for its own side, and the
+--      boat with three stops.
 
 local GLOBALS = { "GetTime", "GetServerTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID",
     "C_Map", "GetBindLocation", "C_Timer", "UnitLevel", "UnitIsGhost", "C_DeathInfo", "GetCorpseMapPosition", "GetUnitSpeed", "IsFalling" }
@@ -72,8 +74,8 @@ local ns = {
             south = { "South Dock", 1, -3000, 0, "South" },
         },
         rides = {
-            { "west", "east", "boat", "AH", 400, 150, 130 },
-            { "west", "south", "boat", "AH", 600, 120, 200 },
+            { "west", "east", "boat", "AH", 400, 150, 130, 210 },
+            { "west", "south", "boat", "AH", 600, 120, 200, 260 },
         },
     },
     TRAVEL_ZONES = { maps = {}, borders = {}, inside = {}, aliases = {}, levels = {}, sides = {} },
@@ -366,20 +368,67 @@ local way = T:Search(tower, { continent = 0, north = -12400, west = 150, zone = 
     "H", {}, nil, { now = now })
 check("Grom'gol itself is one zeppelin too", way and Kinds(way):find("zeppelin:gromgol") ~= nil
     and not Kinds(way):find("undercity"), Kinds(way))
-local used, shared = {}, nil
+local used, shared, wrong = {}, nil, nil
 for _, ride in ipairs(data.rides) do
+    -- One ship calls at Menethil Harbor, Southshore and Auberdine, so its
+    -- three rides share those docks: they have the same loop.
     for index = 1, 2 do
         check("a dock for " .. ride[index], data.docks[ride[index]] ~= nil)
-        if used[ride[index]] and ride[index] ~= "menethil" then shared = ride[index] end
-        used[ride[index]] = true
+        if used[ride[index]] and used[ride[index]] ~= ride[5] then shared = ride[index] end
+        used[ride[index]] = ride[5]
     end
-    local loop, there, back = ride[5], ride[6], ride[7]
-    if loop then
-        check(ride[1] .. " to " .. ride[2] .. " waits a minute at each end", math.abs(loop - there - back - 120) < 0.3,
-            loop - there - back)
-    end
+    -- It waits at b before it leaves b, and at a before the loop is over.
+    local loop, there, back, turn = ride[5], ride[6], ride[7], ride[8]
+    if not (turn - there >= 29.9 and loop - turn - back >= 29.9) then wrong = ride[1] .. " to " .. ride[2] end
 end
+check("every ship waits at both ends", wrong == nil, wrong)
 check("each ship has a dock of its own", shared == nil, shared)
+
+-- 13. The newer boats and the skycutters.
+local function Way(side, from, to)
+    return Kinds(T:Search(from, to, side, {}, nil, { now = now }))
+end
+local function Spot(continent, north, west, zone) return { continent = continent, north = north, west = west, zone = zone, name = zone } end
+local stormwind, darkshore = Spot(0, -8833, 628, "Stormwind City"), Spot(1, 6400, 500, "Darkshore")
+local isle, hills = Spot(2991, 2100, 740, "Zephras Isle"), Spot(0, -850, -570, "Hillsbrad Foothills")
+local tanaris, glades = Spot(1, -7200, -3800, "Tanaris"), Spot(0, -8200, -5600, "Riverglades")
+check("Stormwind to Darkshore is one boat", Way("A", stormwind, darkshore):find("boat:auberdinestormwind", 1, true) ~= nil,
+    Way("A", stormwind, darkshore))
+check("not for the Horde", not Way("H", stormwind, darkshore):find("stormwind", 1, true), Way("H", stormwind, darkshore))
+check("Southshore has its boat", Way("A", hills, darkshore):find("boat:auberdine", 1, true) ~= nil, Way("A", hills, darkshore))
+for _, side in ipairs({ "A", "H" }) do
+    check("Tanaris to Riverglades for side " .. side, Way(side, tanaris, glades):find("boat:powderfuse", 1, true) ~= nil,
+        Way(side, tanaris, glades))
+end
+check("the Alliance skycutter to Zephras Isle", Way("A", hills, isle):find("skycutter:valanaardalaran", 1, true) ~= nil,
+    Way("A", hills, isle))
+check("and the Horde's", Way("H", Spot(1, -1200, 30, "Thunder Bluff"), isle):find("skycutter:valanaarmulgore", 1, true) ~= nil,
+    Way("H", Spot(1, -1200, 30, "Thunder Bluff"), isle))
+
+-- The three-stop boat, with Southshore between: a ride all the way counts,
+-- though Southshore's dock was seen on the way, and tells both ends' times.
+real.db.travelBoats = {}
+T.seenDocks = nil
+local gone = 7000000
+local function Dock(key) local row = data.docks[key] return { continent = row[2], north = row[3], west = row[4] } end
+T:WatchDocks(Dock("menethilauberdine"), gone + EDGE)
+for at = 142 - EDGE, 202 + EDGE, 2 do T:WatchDocks(Dock("southshore"), gone + at) end
+T:WatchDocks(Dock("auberdine"), gone + 287 - EDGE)
+local whole = real.db.travelBoats["menethilauberdine>auberdine@1"]
+check("a ride by way of Southshore is kept", whole ~= nil and math.abs(whole.leave - gone) <= 1, whole and whole.leave)
+check("so is each part of it", real.db.travelBoats["menethilauberdine>southshore@1"] ~= nil
+    and real.db.travelBoats["southshore>auberdine@1"] ~= nil)
+local back = T:RideWait("auberdine", "menethilauberdine", gone + 300)
+check("Auberdine's boat leaves after its minute there", back and math.abs(back - 46.7) <= 1, back)
+check("no ride where the tables list none", T:RideWait("southshore", "stormwindharbor", gone) == nil)
+back = T:RideWait("southshore", "menethilauberdine", gone + 150)
+check("Southshore's boat back goes by Auberdine", back and math.abs(back - 52.1) <= 1, back)
+
+-- The skycutter's words.
+local flight = { kind = "skycutter", from = { name = "Dalaran" }, to = { name = "Valanaar Skydocks" } }
+local line, small = T.StepWords(flight, true)
+check("a skycutter flies", line == "Fly to Valanaar Skydocks", line)
+check("and you get on when it stops", small == "Get on when it stops", small)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 _G.BlackthornesTravel = savedShared

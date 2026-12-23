@@ -409,7 +409,7 @@ end
 --- What the second line says when the arrow gives nothing.
 function TravelCard.SubLine(step)
     if step.kind == "fly" then return L["Talk to the flight master"] end
-    if step.kind == "boat" or step.kind == "zeppelin" then return L["Get on when it stops"] end
+    if step.kind == "boat" or step.kind == "zeppelin" or step.kind == "skycutter" then return L["Get on when it stops"] end
     if step.kind == "hearth" or step.kind == "teleport" then
         return L.Format("It takes you to %s", ns.Travel.ShortName(step.to and step.to.name) or "?")
     end

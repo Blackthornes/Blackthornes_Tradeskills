@@ -24,7 +24,7 @@ is). What it writes:
 - docks[key] = { name, continent, north, west, zone }: where each boat and
   zeppelin waits (DOCKS below), or the boarding spot seen in game on a
   zone's map, which beats the tables' row. Never a made up spot.
-- rides = { { a, b, kind, side, loop, there, back }, ... }: the boats and
+- rides = { { a, b, kind, side, loop, there, back, turn }, ... }: the boats and
   zeppelins between docks, both ways, with the seconds the ship's loop takes.
 - tram = { map, ends }: the Deeprun Tram, its own map in the tables (Map),
   and each end { key, name, zone, continent, north, west }. The Stormwind
@@ -69,10 +69,10 @@ LEFT_OUT = ("Transport,", "Generic,", "Quest Path", "zzOLD", "Programmer Isle")
 # Each ride has a dock of its own at each end, so two ships at one harbor or
 # tower are told apart; the name is the same.
 DOCKS = [
-    ("auberdine", "Auberdine", "Darkshore", ("stop", (295, 1))),
+    ("auberdine", "Auberdine", "Darkshore", ("stop", (11167, 2))),
     ("auberdineruttheran", "Auberdine", "Darkshore", ("stop", (293, 1))),
     ("menethil", "Menethil Harbor", "Wetlands", ("stop", (292, 0))),
-    ("menethilauberdine", "Menethil Harbor", "Wetlands", ("stop", (295, 0))),
+    ("menethilauberdine", "Menethil Harbor", "Wetlands", ("stop", (11167, 0))),
     ("theramore", "Theramore", "Dustwallow Marsh", ("stop", (292, 1))),
     ("ratchet", "Ratchet", "The Barrens", ("stop", (241, 0))),
     ("bootybay", "Booty Bay", "Stranglethorn Vale", ("stop", (241, 1))),
@@ -83,20 +83,38 @@ DOCKS = [
     ("undercitygromgol", "Undercity", "Tirisfal Glades", ("stop", (301, 1))),
     ("gromgol", "Grom'gol", "Stranglethorn Vale", ("stop", (285, 0))),
     ("gromgolundercity", "Grom'gol", "Stranglethorn Vale", ("stop", (301, 0))),
+    ("southshore", "Southshore", "Hillsbrad Foothills", ("stop", (11167, 1))),
+    ("auberdinestormwind", "Auberdine", "Darkshore", ("stop", (11616, 0))),
+    ("stormwindharbor", "Stormwind Harbor", "Stormwind City", ("stop", (11616, 1))),
+    ("feathermoon", "Feathermoon Stronghold", "Feralas", ("stop", (303, 0))),
+    ("forgottencoast", "The Forgotten Coast", "Feralas", ("stop", (303, 1))),
+    ("steamwheedle", "Steamwheedle Port", "Tanaris", ("stop", (11391, 0))),
+    ("powderfuse", "Powderfuse Port", "Riverglades", ("stop", (11391, 1))),
+    ("dalaran", "Dalaran", "Alterac Mountains", ("stop", (11398, 0))),
+    ("valanaardalaran", "Valanaar Skydocks", "Zephras Isle", ("stop", (11398, 1))),
+    ("mulgore", "Mulgore", "Mulgore", ("stop", (11457, 0))),
+    ("valanaarmulgore", "Valanaar Skydocks", "Zephras Isle", ("stop", (11457, 1))),
 ]
 
-# { a, b, kind, side, (path ID, which of its waits is a) }. The path gives
-# the ship's loop. Menethil Harbor and Auberdine have two paths in the
-# tables, one of them by way of Southshore, and which one sails is not
-# seen yet, so that boat has none.
+# { a, b, kind, side, (path ID, which of its waits is a, which is b) }. The
+# path gives the ship's loop. The boat from Menethil Harbor goes on by
+# Southshore to Auberdine and straight back, so it is three rides. (The tables
+# still hold its old path, 295, without Southshore.)
 RIDES = [
-    ("menethil", "theramore", "boat", "A", (292, 0)),
-    ("menethilauberdine", "auberdine", "boat", "A", None),
-    ("auberdineruttheran", "ruttheran", "boat", "A", (293, 1)),
-    ("bootybay", "ratchet", "boat", "AH", (241, 1)),
-    ("orgrimmar", "undercity", "zeppelin", "H", (302, 0)),
-    ("orgrimmargromgol", "gromgol", "zeppelin", "H", (285, 1)),
-    ("undercitygromgol", "gromgolundercity", "zeppelin", "H", (301, 1)),
+    ("menethil", "theramore", "boat", "A", (292, 0, 1)),
+    ("menethilauberdine", "auberdine", "boat", "A", (11167, 0, 2)),
+    ("menethilauberdine", "southshore", "boat", "A", (11167, 0, 1)),
+    ("southshore", "auberdine", "boat", "A", (11167, 1, 2)),
+    ("stormwindharbor", "auberdinestormwind", "boat", "A", (11616, 1, 0)),
+    ("auberdineruttheran", "ruttheran", "boat", "A", (293, 1, 0)),
+    ("feathermoon", "forgottencoast", "boat", "A", (303, 0, 1)),
+    ("bootybay", "ratchet", "boat", "AH", (241, 1, 0)),
+    ("steamwheedle", "powderfuse", "boat", "AH", (11391, 0, 1)),
+    ("orgrimmar", "undercity", "zeppelin", "H", (302, 0, 1)),
+    ("orgrimmargromgol", "gromgol", "zeppelin", "H", (285, 1, 0)),
+    ("undercitygromgol", "gromgolundercity", "zeppelin", "H", (301, 1, 0)),
+    ("valanaardalaran", "dalaran", "skycutter", "A", (11398, 1, 0)),
+    ("valanaarmulgore", "mulgore", "skycutter", "H", (11457, 1, 0)),
 ]
 
 # How a ship moves, as the game gives it for every boat and zeppelin
@@ -275,24 +293,33 @@ def ship_loop(points):
         else:
             seconds = 2 * math.sqrt(yards / SHIP_GAIN)
         out.append((legs[first][0], int(legs[first][0]["Delay"]), seconds))
+    # A loop can start and end in the middle of one wait: two waits with
+    # no way between them are one.
+    if len(out) > 2 and out[-1][2] < 1:
+        last = out.pop()
+        out[0] = (out[0][0], last[1] + out[0][1], out[0][2])
     return out
 
 
 def read_loops(folder):
-    """{ (a, b): (loop, there, back) }, seconds: the whole loop, under way
-    from a to b, and from b to a."""
-    wanted = {ride[4][0] for ride in RIDES if ride[4]}
-    points = ship_points(folder, wanted)
+    """{ (a, b): (loop, there, back, turn) }, seconds: the whole loop, on
+    board from a to b, on board from b to a, and from leaving a until it
+    leaves b."""
+    points = ship_points(folder, {ride[4][0] for ride in RIDES})
     loops = {}
-    for a, b, _, _, ship in RIDES:
-        if not ship:
-            continue
-        stops = ship_loop(points[ship[0]])
-        if len(stops) != 2 or stops[0][1] != stops[1][1]:
-            raise SystemExit(f"make_travel: {a} to {b} is not two waits of the same length")
-        there, back = stops[ship[1]], stops[1 - ship[1]]
-        loops[(a, b)] = tuple(round(value, 1) for value in (
-            there[1] + there[2] + back[1] + back[2], there[2], back[2]))
+    for a, b, _, _, (path, first, second) in RIDES:
+        stops = ship_loop(points[path])
+        loop = sum(wait + sail for _, wait, sail in stops)
+
+        def on_board(start, end):
+            seconds, at = stops[start][2], (start + 1) % len(stops)
+            while at != end:
+                seconds += stops[at][1] + stops[at][2]
+                at = (at + 1) % len(stops)
+            return seconds
+
+        there, back = on_board(first, second), on_board(second, first)
+        loops[(a, b)] = tuple(round(value, 1) for value in (loop, there, back, there + stops[second][1]))
     return loops
 
 
@@ -404,10 +431,11 @@ def write(build, flights, paths, lengths, docks, loops, tram, teleports):
     for key in sorted(docks):
         name, continent, north, west, zone = docks[key]
         out.append(f"        {key} = {{ {lua_string(name)}, {continent}, {north}, {west}, {lua_string(zone)} }},")
-    out += ["    },", "", "    -- { a, b, kind, side, loop, there, back }: both ways. Seconds: the ship's",
-            "    -- whole loop, under way from a to b, and from b to a (none: not known).", "    rides = {"]
+    out += ["    },", "", "    -- { a, b, kind, side, loop, there, back, turn }: both ways. Seconds: the",
+            "    -- ship's whole loop, on board from a to b, from b to a, and from leaving",
+            "    -- a until it leaves b.", "    rides = {"]
     for a, b, kind, side, _ in RIDES:
-        times = "".join(f", {value}" for value in loops.get((a, b), ()))
+        times = "".join(f", {value}" for value in loops[(a, b)])
         out.append(f"        {{ \"{a}\", \"{b}\", \"{kind}\", \"{side}\"{times} }},")
     out += ["    },", "",
             "    -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }",
