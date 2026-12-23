@@ -909,8 +909,14 @@ function OnePage.mail(kit)
     kit:Section(L["At Vendors"])
     kit:Switch(L["Sell Button at Vendors:"], L["Up to 12 a visit."], OnKey("sellMarkedButton"),
         Writes("sellMarkedButton", function() if ns.SellMarked then ns.SellMarked:Update() end end))
+    kit:Switch(L["Buy Button at Vendors:"], nil, OnKey("buyMaterialsButton"),
+        Writes("buyMaterialsButton", function() UI:AttachToMerchant() end))
     kit:Switch(L["Vendor Map Pins:"], L["Vendors that sell what your queue needs for less."], OffKey("vendorMapPins"),
         function(on) if ns.VendorPins then ns.VendorPins:SetOn(on) else Put("vendorMapPins", on) end end)
+
+    kit:Section(L["At the Bank"])
+    kit:Switch(L["Take Materials Button:"], L["Butler has its own."], OnKey("takeMaterialsButton"),
+        Writes("takeMaterialsButton", function() if ns.TakeMaterials then ns.TakeMaterials:Update() end end))
 
     kit:Section(L["Recipes"])
     kit:Switch(L["Recipe Wishlist:"], L["Star recipes you want to learn. A vendor or trainer that teaches one will tell you."],
@@ -1029,6 +1035,7 @@ function OnePage.chat(kit)
     kit:Switch(L["Disenchants in Chat:"], nil, OnKey("disenchantChat"), function(on)
         if ns.DisenchantLog then ns.DisenchantLog:SetChat(on) else Put("disenchantChat", on) end
     end)
+    kit:Switch(L["Disenchants on Screen:"], nil, OnKey("disenchantNotes"), Writes("disenchantNotes"))
     kit:Switch(L["Crafts in Chat:"], nil, OnKey("craftChat"), Writes("craftChat"))
 end
 
@@ -1258,6 +1265,8 @@ function OnePage.panels(kit)
             if value and goal and math.floor(goal / 10000) == value then return end
             ns.GoldGoal:SetGoalGold(value)
         end)
+    kit:Switch(L["Goal Reached Window:"], nil, OnKey("goldGoalWindow"),
+        Writes("goldGoalWindow", function() if ns.GoldGoalUI then ns.GoldGoalUI:WindowChanged() end end))
     kit:Pick(L["See-Through:"], nil, SEE_THROUGH, function()
         return ns.GoldGoalUI and ns.GoldGoalUI.SeeThroughLevel() or tonumber(Get("goldTrackerSeeThrough")) or 0
     end, function(value)

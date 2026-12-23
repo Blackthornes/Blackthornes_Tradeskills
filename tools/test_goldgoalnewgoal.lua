@@ -148,6 +148,35 @@ busy = false
 local run = timers[#timers]
 if run then run() end
 check("then asks",                                       ask.shown, true)
+
+-- "Goal Reached Window:" off: the bar cheers, no window and no ask.
+ask:Hide()
+local windowOn = false
+ns.Config = { Get = function(_, key) if key == "goldGoalWindow" then return windowOn end end }
+UI.goalWindow.reached = nil
+UI.goalWindow:Hide()
+local opened = 0
+local real = UI.ShowGoalWindow
+UI.ShowGoalWindow = function(...) opened = opened + 1 return real(...) end
+local apply, refresh, play, track = UI.Apply, UI.Refresh, UI.Play, UI.trackWidth
+local played
+UI.Apply, UI.Refresh, UI.Play = function() end, function() end, function(kind) played = kind end
+ns.Motion = ns.Motion or { Level = function() return "off" end }
+UI:Cheer({ kind = "goal", goal = 5000000, took = 60 })
+check("off: no goal window",                             opened, 0)
+check("the bar still cheers",                            played, "goal")
+check("and nothing asks",                                ask.shown, false)
+windowOn = true
+UI:Cheer({ kind = "goal", goal = 5000000, took = 60 })
+check("on: the goal window",                             opened, 1)
+windowOn = false
+UI:WindowChanged()
+check("turned off while up: it goes",                    UI.goalWindow.shown, false)
+check("and still nothing asks",                          ask.shown, false)
+UI:ShowAsk("change")
+UI:WindowChanged()
+check("Change Goal opened by hand stays",                ask.shown, true)
+UI.ShowGoalWindow, UI.Apply, UI.Refresh, UI.Play = real, apply, refresh, play
 ask.notNow.scripts.OnClick(ask.notNow)
 
 -- Right-click the bar: the menu with Change Goal.

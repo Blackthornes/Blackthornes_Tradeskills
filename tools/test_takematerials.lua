@@ -276,5 +276,20 @@ do
     game:Clean()
 end
 
+print("== 9. Take Materials Button off")
+do
+    local game = NewGame({ [6] = { [1] = { CLOTH, 20 } } })
+    game.ns.Config:Set("takeMaterialsButton", false)
+    game:Open()
+    check("no button", game:Shown(), false)
+    game.ns.Config:Set("takeMaterialsButton", true)
+    game.ns.TakeMaterials:Update()
+    check("turned on at the bank, it comes up", game:Shown(), true)
+    game.ns.Config:Set("takeMaterialsButton", false)
+    game.ns.TakeMaterials:Update()
+    check("turned off at the bank, it goes", game:Shown(), false)
+    game:Clean()
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 assert(failed == 0, failed .. " failed")

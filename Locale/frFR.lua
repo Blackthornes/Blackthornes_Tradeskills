@@ -4620,3 +4620,11 @@ L["%d sold in trade"] = "%d vendus par échange"
 -- Crafts that almost pay on the Profit tab (2026-12-22)
 L["Almost There"] = "Presque rentable"
 L["Pays when %s costs %s or less."] = "Rentable quand %s coûte %s ou moins."
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Goal Reached Window:"] = "Fenêtre d'objectif atteint :"
+L["Disenchants on Screen:"] = "Désenchantements à l'écran :"
+L["Buy Button at Vendors:"] = "Bouton Acheter chez les marchands :"
+L["At the Bank"] = "À la banque"
+L["Take Materials Button:"] = "Bouton Prendre les composants :"
+L["Butler has its own."] = "Butler a le sien."

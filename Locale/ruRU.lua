@@ -4622,3 +4622,11 @@ L["%d sold in trade"] = "продано обменом: %d"
 -- Crafts that almost pay on the Profit tab (2026-12-22)
 L["Almost There"] = "Почти выгодно"
 L["Pays when %s costs %s or less."] = "Выгодно, если %s стоит не дороже %s."
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Goal Reached Window:"] = "Окно «Цель достигнута»:"
+L["Disenchants on Screen:"] = "Распыления на экране:"
+L["Buy Button at Vendors:"] = "Кнопка покупки у торговцев:"
+L["At the Bank"] = "В банке"
+L["Take Materials Button:"] = "Кнопка «Забрать материалы»:"
+L["Butler has its own."] = "У Butler есть своя."

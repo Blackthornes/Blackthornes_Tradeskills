@@ -7173,3 +7173,17 @@ Tested in `tools/test_almostthere.lua`.
   Post At:".
 
 Tested in `tools/test_profitaverage.lua` and `tools/test_mycraftsfit.lua`.
+
+## An off switch for every window that opens by itself (2026-12-23)
+
+Anything that comes up by itself has a switch in Settings, on to start with
+so nothing changed for players. A new pop-up needs one too.
+
+- `goldGoalWindow`: the Goal reached! window and the new goal window after
+  it. Off, the bar still cheers.
+- `disenchantNotes`: Learned, Lucky and New find on screen. Chat and sound
+  have their own switches.
+- `buyMaterialsButton` and `takeMaterialsButton`: the Buy Materials button
+  at a vendor and the Take Materials button at the bank.
+- One-time cards (Welcome, A New Look) have no switch: they end for good
+  once answered.
