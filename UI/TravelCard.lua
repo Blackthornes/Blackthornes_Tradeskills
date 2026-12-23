@@ -445,7 +445,8 @@ function TravelCard.Lines(state)
     if type(title) ~= "string" or title == "" then title = trip.line or (ns.Travel.StepWords(step)) end
     local sub = state.note
     if type(sub) ~= "string" or sub == "" then sub = trip.small end
-    if type(sub) ~= "string" or sub == "" then sub = TravelCard.SubLine(step) end
+    -- On board a ship there is nothing left to get on.
+    if (type(sub) ~= "string" or sub == "") and not trip.riding then sub = TravelCard.SubLine(step) end
     local index = trip.index or ((plan.done or 0) + 1)
     local count = trip.count or ((plan.done or 0) + #(plan.steps or {}))
     local where

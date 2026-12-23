@@ -5659,7 +5659,7 @@ ship, so most boats could not be learned at all.
 - **Never two ships in a row to a harbor one ship sails to**
   (`Travel.OneShip` in `Search`), even when the clock says it is sooner.
 - **On board** (`Travel:RideTick`): carried with no speed of your own soon
-  after standing at a dock. The trip holds, the step says where the ship goes,
+  after standing at a dock. The trip holds, the step gives no time,
   no walk or border crossing is learned, and the trip is worked out
   afresh when it docks.
 - Out at sea the client may name no zone. The trip used to be dropped there

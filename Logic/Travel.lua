@@ -2131,9 +2131,10 @@ function Travel:Use(target, here, clock)
     local step = plan.steps[1]
     local trip = { index = plan.done + 1, count = plan.done + #plan.steps, step = step, plan = plan, onTaxi = onTaxi }
     if riding and (step.kind == "boat" or step.kind == "zeppelin") then
-        -- On board: nothing to walk to and nothing to wait for.
+        -- On board: nothing to walk to and nothing to wait for. Two ships
+        -- can share a tower, so nothing says this one is the right one.
         trip.line = Travel.StepWords(step)
-        trip.small = L.Format("It takes you to %s", step.to and Travel.ShortName(step.to.name) or "?")
+        trip.small, trip.riding = "", true
         return trip
     end
 
