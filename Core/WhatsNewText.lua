@@ -5,6 +5,10 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.82.0", lines = {
+        "Gear for Alts: Gear Blackthornes Butler is keeping until an alt is close to its level stays out of the Sell list, List All and List Next.",
+        "Common Gear: With Butler's new Sell Common Gear Drops on, white gear Butler will sell to a vendor stays out of them too.",
+    } },
     { version = "1.81.0", lines = {
         "Keep on This Character: On the Sell list, what the character has in the bank counts toward the number, so fewer copies are held back. Keep Counts the Bank on the Queue page in Settings starts on. Turn it off to keep the whole number in your bags.",
     } },
@@ -14,9 +18,5 @@ ns.WHATS_NEW = {
         "Almost There: When there is room, My Crafts also lists crafts that lose only a little. Pick one to see what its costliest material must cost for it to pay.",
         "Speed: Tradeskills does less work at login. Each tab is built the first time you open it, and only your own language is loaded.",
         "Prefer TSM Prices: It uses TSM's price once your own scan is an hour old.",
-    } },
-    { version = "1.79.0", lines = {
-        "Glass is the new default look: smoked glass with a thin gold rim. If you already had a look, a card asks once if you want to try it. You can switch any time with Window Style in Settings.",
-        "In the glass look, money shows as coin pictures.",
     } },
 }
