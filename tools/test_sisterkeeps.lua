@@ -711,6 +711,43 @@ for name, answer in pairs({ ["an older Butler"] = false, ["one that raises"] = f
     check(name .. " holds nothing", LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR) ~= nil, true)
 end
 
+print("\ncommon gear Butler sells to a vendor is never listed")
+for _, on in ipairs({ true, false }) do
+    Reset()
+    sisterKeepsOn, altUpgradesOn = on, nil
+    local label = on and " (ticked)" or " (unticked)"
+    local drops, wait = 1, nil
+    local butler = { Verdicts = {
+        DropsToVendor = function(_, id, bag, slot)
+            if id == ALTGEAR and bag and slot then return drops, "Common drop" end
+        end,
+        HeldForAlt = function(_, id) if id == ALTGEAR and wait then return wait, "Kept until later" end end,
+    } }
+    BlackthornesButler = butler
+    local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
+    check("held, and says where it goes" .. label, LineFor(lines, ALTGEAR).held, "Sell to a vendor")
+    check("off the list that leaves held rows out" .. label,
+        LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR), nil)
+    Reset()
+    sisterKeepsOn, altUpgradesOn, BlackthornesButler = on, nil, butler
+    for _ = 1, 2 do table.insert(bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
+    local line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
+    check("two the player had still list" .. label, line and line.count, 2)
+    check("one goes to a vendor" .. label, line and line.kept, 1)
+    -- Butler's number counts the ones kept for an alt besides.
+    drops, wait = 2, 1
+    ns.SisterKeeps:Forget()
+    line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
+    check("one kept for an alt and one to a vendor leave one" .. label, line and line.count, 1)
+end
+for name, answer in pairs({ ["an older Butler"] = false, ["one that raises"] = function() error("boom") end,
+    ["a wrong answer"] = function() return "x" end, ["nothing to sell"] = function() return 0 end }) do
+    Reset()
+    altUpgradesOn = nil
+    BlackthornesButler = { Verdicts = { DropsToVendor = answer or nil } }
+    check(name .. " holds nothing", LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR) ~= nil, true)
+end
+
 BlackthornesFarmer, BlackthornesEquipment, BlackthornesPets, BlackthornesButler = nil, nil, nil, nil
 sisterKeepsOn = nil
 
