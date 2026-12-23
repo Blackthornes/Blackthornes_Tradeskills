@@ -5675,6 +5675,10 @@ ship, so most boats could not be learned at all.
   straight back to Menethil Harbor (path 11167), so it is three rides. The tables
   also hold its old path, 295, without Southshore; 11167 was made for this
   game and has the same two docks, so that is the one used.
+  Its minute at the stop in between does not end the ride (`AtStopBetween`).
+- **An island on its own continent** (`DATA.islands`, `ISLANDS` in the tool):
+  a walk on or off costs `SWIM_COST` more, or the straight line over the
+  water beats Feathermoon's boat every time.
 - The newer ships, their docks and who may ride them come from the tables. None
   has been ridden to check yet.
 - Not yet seen in game: whether `GetUnitSpeed` is 0 on a moving ship, and

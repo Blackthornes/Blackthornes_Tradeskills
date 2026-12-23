@@ -395,6 +395,12 @@ local tanaris, glades = Spot(1, -7200, -3800, "Tanaris"), Spot(0, -8200, -5600, 
 check("Stormwind to Darkshore is one boat", Way("A", stormwind, darkshore):find("boat:auberdinestormwind", 1, true) ~= nil,
     Way("A", stormwind, darkshore))
 check("not for the Horde", not Way("H", stormwind, darkshore):find("stormwind", 1, true), Way("H", stormwind, darkshore))
+local strait, island = Spot(1, -4400, 1500, "Feralas"), Spot(1, -4400, 3250, "Feralas")
+check("the Forgotten Coast boat, not a swim", Way("A", strait, island):find("boat:feathermoon", 1, true) ~= nil,
+    Way("A", strait, island))
+check("and back", Way("A", island, strait):find("boat:forgottencoast", 1, true) ~= nil, Way("A", island, strait))
+check("a walk on the island is a walk", Way("A", island, Spot(1, -4300, 3300, "Feralas")) == "walk:goal",
+    Way("A", island, Spot(1, -4300, 3300, "Feralas")))
 check("Southshore has its boat", Way("A", hills, darkshore):find("boat:auberdine", 1, true) ~= nil, Way("A", hills, darkshore))
 for _, side in ipairs({ "A", "H" }) do
     check("Tanaris to Riverglades for side " .. side, Way(side, tanaris, glades):find("boat:powderfuse", 1, true) ~= nil,
@@ -423,6 +429,32 @@ check("Auberdine's boat leaves after its minute there", back and math.abs(back -
 check("no ride where the tables list none", T:RideWait("southshore", "stormwindharbor", gone) == nil)
 back = T:RideWait("southshore", "menethilauberdine", gone + 150)
 check("Southshore's boat back goes by Auberdine", back and math.abs(back - 52.1) <= 1, back)
+
+-- On board from Menethil Harbor to Auberdine: the minute at Southshore is
+-- not the end of the ride, and standing still at Auberdine is.
+local tick, aboard = 0, nil
+T.Host.Here = function() return aboard end
+local function Look(key, off)
+    tick, server, speed = tick + 2, server + 2, 0
+    aboard = Dock(key)
+    aboard.north = aboard.north + (off or 0)
+    T:RideTick(tick)
+end
+local function Ends(to)
+    T.plan = { steps = { { kind = "boat", from = { dock = "menethilauberdine" }, to = { dock = to } } } }
+    T.riding, T.rideSpot = tick, nil
+    Look("southshore", 30)
+    Look("southshore")
+    for _ = 1, 30 do Look("southshore") end
+    return T.riding == nil
+end
+check("Southshore's stop is on the way to Auberdine", not Ends("auberdine"))
+Look("auberdine", 30)
+Look("auberdine")
+Look("auberdine")
+check("Auberdine is the end", T.riding == nil)
+check("Southshore is the end when you go there", Ends("southshore"))
+T.plan, T.riding = nil, nil
 
 -- The skycutter's words.
 local flight = { kind = "skycutter", from = { name = "Dalaran" }, to = { name = "Valanaar Skydocks" } }

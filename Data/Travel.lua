@@ -204,6 +204,11 @@ ns.TRAVEL_DATA = {
         { "valanaarmulgore", "mulgore", "skycutter", "H", 319.7, 146.8, 82.9, 206.8 },
     },
 
+    -- { continent, north, west, yards }: a walk on or off is a swim.
+    islands = {
+        { 1, -4373.8, 3338.6, 650 },
+    },
+
     -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }
     -- An end with no spot is learned in play.
     tram = {

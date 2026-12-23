@@ -31,6 +31,7 @@ is). What it writes:
   end is where the tables put a ghost who died on the tram (Map's corpse
   spot), which is the door you go in by. An end the tables don't place has
   no spot here; the addon learns it the first time you come out there.
+- islands = { { continent, north, west, yards }, ... }: ISLANDS below.
 - teleports[spell] = { name, side, continent, north, west, zone }: the Mage
   and Druid "Teleport:" spells a class learns (SpellName and
   SkillLineAbility on the Arcane and Balance lines), side from the races
@@ -116,6 +117,10 @@ RIDES = [
     ("valanaardalaran", "dalaran", "skycutter", "A", (11398, 1, 0)),
     ("valanaarmulgore", "mulgore", "skycutter", "H", (11457, 1, 0)),
 ]
+
+# Islands with a boat to the rest of their own continent, where the straight
+# line on foot is a swim: a flight master on it, and yards round them.
+ISLANDS = [(41, 650)]
 
 # How a ship moves, as the game gives it for every boat and zeppelin
 # (30 yards a second, gaining 1 yard a second each second). In
@@ -437,6 +442,10 @@ def write(build, flights, paths, lengths, docks, loops, tram, teleports):
     for a, b, kind, side, _ in RIDES:
         times = "".join(f", {value}" for value in loops[(a, b)])
         out.append(f"        {{ \"{a}\", \"{b}\", \"{kind}\", \"{side}\"{times} }},")
+    out += ["    },", "", "    -- { continent, north, west, yards }: a walk on or off is a swim.", "    islands = {"]
+    for node, yards in ISLANDS:
+        _, _, continent, north, west, _ = flights[node]
+        out.append(f"        {{ {continent}, {north}, {west}, {yards} }},")
     out += ["    },", "",
             "    -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }",
             "    -- An end with no spot is learned in play.",

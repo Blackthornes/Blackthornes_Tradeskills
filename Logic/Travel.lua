@@ -82,6 +82,9 @@ Travel.FLIGHT_WAIT = 20
 Travel.RIDE_COST = { boat = 300, zeppelin = 240, skycutter = 300 }
 -- The kinds of step a ship takes you on.
 Travel.SHIPS = Travel.RIDE_COST
+-- What walking onto or off an island (DATA.islands) costs more: it is a
+-- swim, so a boat wins even when you wait for it.
+Travel.SWIM_COST = 600
 -- Boat and zeppelin waits: you are at a dock within DOCK_YARDS of it, which
 -- a ship is DOCK_EDGE seconds after it leaves and before it stops. A ride
 -- counts when it took what the tables say, give or take RIDE_SLACK
@@ -107,7 +110,7 @@ Travel.RIDE_KEEP = 10
 Travel.CARRY_YARDS = 2
 Travel.CARRY_LOOKS = 2
 Travel.CARRY_DOCK = 60
-Travel.CARRY_LONGEST = 300
+Travel.CARRY_LONGEST = 360
 -- A zone the client has no name for (out at sea) keeps the trip this long.
 Travel.NO_ZONE_KEEP = 120
 Travel.HEARTH_COST = 40
@@ -829,9 +832,26 @@ function Travel:LookAtDocks()
     return self:WatchDocks(Host.Here(), Travel.Now())
 end
 
+--- Whether `spot` is at a dock the ship you ride only calls at on the way
+--- to where your step goes (Southshore, from Menethil Harbor to Auberdine).
+function Travel:AtStopBetween(spot)
+    local step = self.plan and self.plan.steps and self.plan.steps[1]
+    local from, to = step and step.from and step.from.dock, step and step.to and step.to.dock
+    if not (from and to) then return false end
+    for key, row in pairs(DATA.docks or {}) do
+        if key ~= from and key ~= to and row[2] == spot.continent
+            and Distance(spot, { north = row[3], west = row[4] }) <= Travel.DOCK_YARDS
+            and Travel.RideKey(from, key) and Travel.RideKey(key, to) then
+            return true
+        end
+    end
+    return false
+end
+
 --- Whether a boat or zeppelin carries you now, looked at each beat at
 --- `clock` (GetTime): you move with no speed of your own, soon after
---- standing at a dock. Over once you stand still or walk ashore, and
+--- standing at a dock. Over once you stand still or walk ashore, but not
+--- where the ship only calls on the way to your stop, and
 --- then the trip is worked out afresh.
 function Travel:RideTick(clock)
     if not self.riding and not next(self.seenDocks or {}) then
@@ -858,7 +878,8 @@ function Travel:RideTick(clock)
                         if now - at <= Travel.CARRY_DOCK then self.riding = clock end
                     end
                 end
-            elseif speed and yards <= speed * seconds * 1.3 + Travel.CARRY_YARDS then
+            elseif speed and yards <= speed * seconds * 1.3 + Travel.CARRY_YARDS
+                and not (self.riding and self:AtStopBetween(spot)) then
                 spot.carried, self.riding = 0, nil
             end
         end
@@ -1629,8 +1650,17 @@ function Travel.PastTown(danger, here, aim)
         west = town.west + offW / off * reach }, town
 end
 
+--- The island `spot` is on (its place in DATA.islands), or nil.
+local function IslandOf(spot)
+    for index, row in ipairs(DATA.islands or {}) do
+        if row[1] == spot.continent and Distance(spot, { north = row[2], west = row[3] }) <= row[4] then return index end
+    end
+    return nil
+end
+
 local function WalkCost(a, b, danger)
     local cost = Distance(a, b) * Travel.WALK_DETOUR / Travel.WALK_SPEED
+    if IslandOf(a) ~= IslandOf(b) then cost = cost + Travel.SWIM_COST end
     if not danger then return cost end
     -- Walks between flight masters and docks stay the same while your level
     -- does, so they are kept; ones from where you stand are not.
