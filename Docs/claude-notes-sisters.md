@@ -794,8 +794,10 @@ goes under Sell there. `SisterKeeps:Work` asks
 `Verdicts:DropsToVendor(itemID, bag, slot)` (inside the usual pcall, once per
 item, kept with the other answers) and holds that many copies back from the
 Sell list, List All and List Next, as "Sell to a vendor", whether or not
-"Keep What Other Addons Need" is ticked. The number counts the copies Butler
-keeps or holds for an alt besides, so the biggest hold wins and they are never added up. A click
+"Keep What Other Addons Need" is ticked. The number counts the copies in an
+equipment set and the ones Butler keeps or holds for an alt besides,
+whichever slot is asked about, so the biggest hold wins and they are never
+added up. A copy listed at auction leaves Butler's drops counted. A click
 on a held row still lists it. Blackthornes UI's auction house lists through
 the same path. Tested in `tools/test_sisterkeeps.lua`.
 
