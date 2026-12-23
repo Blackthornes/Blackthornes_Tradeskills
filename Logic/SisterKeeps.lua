@@ -29,6 +29,10 @@
 --   _G.BlackthornesButler.Verdicts:HeldForAlt(itemID, bag, slot)
 --                                                        -- how many copies wait for an alt's
 --                                                        -- level ("Mail Upgrades Within:"), why
+--   _G.BlackthornesButler.Verdicts:DropsToVendor(itemID, bag, slot)
+--                                                        -- how many copies are common gear
+--                                                        -- it sells to a vendor ("Sell Common
+--                                                        -- Gear Drops:")
 --   _G.BlackthornesButler.Verdicts:SellAnyway(itemID)    -- the drawer's Sell Anyway
 --   _G.BlackthornesButler.Verdicts:AltLevelUpOn()        -- "Send Level Up Materials to Alts:"
 --   _G.BlackthornesButler.Verdicts:AltRecipesOn()        -- "Mail Recipes to Who Can Learn Them:"
@@ -525,6 +529,16 @@ local function LevelHold(itemID, count, held)
     return math.min(count, copies), why
 end
 
+--- Common gear Butler puts under Sell ("Sell Common Gear Drops:",
+--- 2026-12-23): how many of the copies carried go to a vendor, so they
+--- aren't listed too, and why; or nil.
+local function DropHold(itemID, count, held)
+    if type(held) ~= "table" or not held.bag or not held.slot then return nil end
+    local copies = Number((Ask("BlackthornesButler", "Verdicts", "DropsToVendor", itemID, held.bag, held.slot)))
+    if not copies or copies <= 0 then return nil end
+    return math.min(count, copies), L["Sell to a vendor"]
+end
+
 function SisterKeeps:Work(itemID, held, count, price)
     local butler, butlerWhy = ButlerHold(itemID, count, held)
     if butler and butler >= count then return count, butlerWhy end
@@ -534,6 +548,8 @@ function SisterKeeps:Work(itemID, held, count, price)
     if alt and alt > (butler or 0) then butler, butlerWhy = alt, altWhy end
     local wait, waitWhy = LevelHold(itemID, count, held)
     if wait and wait > (butler or 0) then butler, butlerWhy = wait, waitWhy end
+    local drops, dropsWhy = DropHold(itemID, count, held)
+    if drops and drops > (butler or 0) then butler, butlerWhy = drops, dropsWhy end
     if butler and butler >= count then return count, butlerWhy end
 
     local craftWhy = self:CraftReason(itemID, count, price)
