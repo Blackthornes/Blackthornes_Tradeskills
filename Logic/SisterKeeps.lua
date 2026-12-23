@@ -26,6 +26,9 @@
 --   _G.BlackthornesButler.Verdicts:KeepLevelUpOn()       -- "Keep Level Up Materials:"
 --   _G.BlackthornesButler.Verdicts:Waiting(itemID, bag, slot)
 --                                                        -- { short, reason, cost, now, usual }
+--   _G.BlackthornesButler.Verdicts:HeldForAlt(itemID, bag, slot)
+--                                                        -- how many copies wait for an alt's
+--                                                        -- level ("Mail Upgrades Within:"), why
 --   _G.BlackthornesButler.Verdicts:SellAnyway(itemID)    -- the drawer's Sell Anyway
 --   _G.BlackthornesButler.Verdicts:AltLevelUpOn()        -- "Send Level Up Materials to Alts:"
 --   _G.BlackthornesButler.Verdicts:AltRecipesOn()        -- "Mail Recipes to Who Can Learn Them:"
@@ -509,6 +512,19 @@ function SisterKeeps.AltHold(itemID, count)
     return nil
 end
 
+--- Gear Butler keeps until another character is close to its level
+--- ("Mail Upgrades Within:", 2026-12-23): how many to hold back, and why in
+--- Butler's own words; or nil. One slot is asked about, so when the item
+--- comes in versions ("of the Bear") every copy waits with the one held.
+local function LevelHold(itemID, count, held)
+    if type(held) ~= "table" or not held.bag or not held.slot then return nil end
+    local copies, why = Ask("BlackthornesButler", "Verdicts", "HeldForAlt", itemID, held.bag, held.slot)
+    copies = Number(copies)
+    if not copies or copies <= 0 or type(why) ~= "string" or why == "" then return nil end
+    if held.link and ns.Util and ns.Util.LinkSuffix and ns.Util.LinkSuffix(held.link) then return count, why end
+    return math.min(count, copies), why
+end
+
 function SisterKeeps:Work(itemID, held, count, price)
     local butler, butlerWhy = ButlerHold(itemID, count, held)
     if butler and butler >= count then return count, butlerWhy end
@@ -516,6 +532,8 @@ function SisterKeeps:Work(itemID, held, count, price)
     -- Other Addons Need" is ticked, as Butler's lists are.
     local alt, altWhy = SisterKeeps.AltHold(itemID, count)
     if alt and alt > (butler or 0) then butler, butlerWhy = alt, altWhy end
+    local wait, waitWhy = LevelHold(itemID, count, held)
+    if wait and wait > (butler or 0) then butler, butlerWhy = wait, waitWhy end
     if butler and butler >= count then return count, butlerWhy end
 
     local craftWhy = self:CraftReason(itemID, count, price)
