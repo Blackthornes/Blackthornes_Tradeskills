@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.83.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Goal Reached Window:** A new switch on the Settings Panels page turns off the window that opens when you reach your gold goal, and the new goal window after it. The bar still cheers.
+- **Disenchants on Screen:** A new switch on the Chat page turns off the notes that show when you disenchant.
+- **Buy Button at Vendors:** A new switch on the Mail & Vendors page hides the Buy Materials button at vendors.
+- **Take Materials Button:** A new switch on the Mail & Vendors page hides the Take Materials button at the bank.
+- All four switches are on to start.
+
 ## 1.82.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

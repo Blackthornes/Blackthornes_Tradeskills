@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.83.0
+
+- The window for reaching your gold goal has an off switch. It is Goal Reached Window, on the Panels page in Settings.
+- Disenchants on Screen, on the Chat page, turns off the notes that show when you disenchant.
+- Buy Button at Vendors and Take Materials Button, on the Mail & Vendors page, hide those two buttons.
+- All four are on to start.
+
 ## 1.82.0
 
 - Gear for Alts: Gear Blackthornes Butler is keeping until an alt is close to its level stays out of the Sell list, List All and List Next.
