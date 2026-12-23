@@ -131,6 +131,11 @@ check("free, with the close gem", TravelCard.where == "free" and TravelCard.clos
 -- 3. The small dial.
 check("the small dial points", TravelCard.blade:IsShown() and not TravelCard.dot:IsShown())
 TravelCard:Update({ trip = trip, mode = "trip" })
+trip.riding = true
+TravelCard:Update({ trip = trip, mode = "trip" })
+check("on board, not told to get on", (TravelCard.sub:GetText() or "") == "", TravelCard.sub:GetText())
+trip.riding = nil
+TravelCard:Update({ trip = trip, mode = "trip" })
 check("no way to point: a dot", TravelCard.dot:IsShown() and not TravelCard.blade:IsShown())
 check("no arrow words: the step's own small line", TravelCard.sub:GetText() == "Get on when it stops",
     TravelCard.sub:GetText())

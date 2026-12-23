@@ -29,7 +29,7 @@ local DARK = { 0, 0, 0, 0.7 }
 -- Line widths as a share of the map's width.
 local GOLD_WIDTH, DARK_WIDTH = 0.0028, 0.006
 -- Dashes as a share of the map's width: { drawn, gap }.
-TravelMap.DASHES = { fly = { 0.004, 0.006 }, boat = { 0.016, 0.01 }, zeppelin = { 0.016, 0.01 } }
+TravelMap.DASHES = { fly = { 0.004, 0.006 }, boat = { 0.016, 0.01 }, zeppelin = { 0.016, 0.01 }, skycutter = { 0.016, 0.01 } }
 -- Most line pieces drawn.
 TravelMap.MAX_PIECES = 600
 -- Yards you move before the line from you is drawn again.

@@ -157,27 +157,56 @@ ns.TRAVEL_DATA = {
 
     -- [key] = { name, continent, north, west, zone }
     docks = {
-        auberdine = { "Auberdine", 1, 6509.1, 799.2, "Darkshore" },
-        bootybay = { "Booty Bay", 0, -14444.3, 509.6, "Stranglethorn Vale" },
-        gromgol = { "Grom'gol", 0, -12418.8, 235.4, "Stranglethorn Vale" },
-        menethil = { "Menethil Harbor", 0, -3776.2, -731.8, "Wetlands" },
+        auberdine = { "Auberdine", 1, 6406.2, 823.1, "Darkshore" },
+        auberdineruttheran = { "Auberdine", 1, 6594.4, 759.8, "Darkshore" },
+        auberdinestormwind = { "Auberdine", 1, 6548.3, 942.2, "Darkshore" },
+        bootybay = { "Booty Bay", 0, -14277.7, 582.9, "Stranglethorn Vale" },
+        dalaran = { "Dalaran", 0, 544.8, 424.2, "Alterac Mountains" },
+        feathermoon = { "Feathermoon Stronghold", 1, -4197.3, 3286.6, "Feralas" },
+        forgottencoast = { "The Forgotten Coast", 1, -4347.8, 2444.4, "Feralas" },
+        gromgol = { "Grom'gol", 0, -12464.0, 231.6, "Stranglethorn Vale" },
+        gromgolundercity = { "Grom'gol", 0, -12406.9, 211.8, "Stranglethorn Vale" },
+        menethil = { "Menethil Harbor", 0, -3905.2, -585.8, "Wetlands" },
+        menethilauberdine = { "Menethil Harbor", 0, -3709.5, -575.1, "Wetlands" },
+        mulgore = { "Mulgore", 1, -802.0, 366.5, "Mulgore" },
         orgrimmar = { "Orgrimmar", 1, 1325.4, -4648.5, "Durotar" },
         orgrimmargromgol = { "Orgrimmar", 1, 1357.1, -4638.0, "Durotar" },
-        ratchet = { "Ratchet", 1, -954.0, -3760.7, "The Barrens" },
-        ruttheran = { "Rut'theran Village", 1, 8643.6, 841.0, "Teldrassil" },
-        theramore = { "Theramore", 1, -3791.7, -4507.1, "Dustwallow Marsh" },
+        powderfuse = { "Powderfuse Port", 0, -8232.3, -5800.8, "Riverglades" },
+        ratchet = { "Ratchet", 1, -1005.6, -3841.6, "The Barrens" },
+        ruttheran = { "Rut'theran Village", 1, 8532.0, 1023.7, "Teldrassil" },
+        southshore = { "Southshore", 0, -1102.6, -554.7, "Hillsbrad Foothills" },
+        steamwheedle = { "Steamwheedle Port", 1, -6932.6, -4950.8, "Tanaris" },
+        stormwindharbor = { "Stormwind Harbor", 0, -8654.5, 1344.4, "Stormwind City" },
+        theramore = { "Theramore", 1, -4016.4, -4740.6, "Dustwallow Marsh" },
         undercity = { "Undercity", 0, 2066.1, 290.5, "Tirisfal Glades" },
+        undercitygromgol = { "Undercity", 0, 2062.6, 235.3, "Tirisfal Glades" },
+        valanaardalaran = { "Valanaar Skydocks", 2991, 1848.3, 569.1, "Zephras Isle" },
+        valanaarmulgore = { "Valanaar Skydocks", 2991, 1952.5, 1019.1, "Zephras Isle" },
     },
 
-    -- { a, b, kind, side }: both ways.
+    -- { a, b, kind, side, loop, there, back, turn }: both ways. Seconds: the
+    -- ship's whole loop, on board from a to b, from b to a, and from leaving
+    -- a until it leaves b.
     rides = {
-        { "menethil", "theramore", "boat", "A" },
-        { "menethil", "auberdine", "boat", "A" },
-        { "auberdine", "ruttheran", "boat", "A" },
-        { "bootybay", "ratchet", "boat", "AH" },
-        { "orgrimmar", "undercity", "zeppelin", "H" },
-        { "orgrimmargromgol", "gromgol", "zeppelin", "H" },
-        { "undercity", "gromgol", "zeppelin", "H" },
+        { "menethil", "theramore", "boat", "A", 329.3, 103.7, 105.6, 163.7 },
+        { "menethilauberdine", "auberdine", "boat", "A", 486.2, 286.7, 79.5, 346.7 },
+        { "menethilauberdine", "southshore", "boat", "A", 486.2, 142.1, 224.1, 202.1 },
+        { "southshore", "auberdine", "boat", "A", 486.2, 84.6, 281.6, 144.6 },
+        { "stormwindharbor", "auberdinestormwind", "boat", "A", 247.1, 59.8, 67.3, 119.8 },
+        { "auberdineruttheran", "ruttheran", "boat", "A", 316.1, 91.8, 104.3, 151.8 },
+        { "feathermoon", "forgottencoast", "boat", "A", 317.0, 60.1, 136.9, 120.1 },
+        { "bootybay", "ratchet", "boat", "AH", 350.8, 123.9, 106.9, 183.9 },
+        { "steamwheedle", "powderfuse", "boat", "AH", 271.0, 76.5, 74.6, 136.5 },
+        { "orgrimmar", "undercity", "zeppelin", "H", 356.3, 130.9, 105.4, 190.9 },
+        { "orgrimmargromgol", "gromgol", "zeppelin", "H", 303.5, 78.4, 105.0, 138.4 },
+        { "undercitygromgol", "gromgolundercity", "zeppelin", "H", 333.0, 96.0, 117.0, 156.0 },
+        { "valanaardalaran", "dalaran", "skycutter", "A", 358.8, 131.2, 107.6, 191.2 },
+        { "valanaarmulgore", "mulgore", "skycutter", "H", 319.7, 146.8, 82.9, 206.8 },
+    },
+
+    -- { continent, north, west, yards }: a walk on or off is a swim.
+    islands = {
+        { 1, -4373.8, 3338.6, 650 },
     },
 
     -- The Deeprun Tram: its map, and each end { key, name, zone, continent, north, west }
