@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.82.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Gear for Alts:** Gear Blackthornes Butler is keeping until an alt is close to its level stays out of the Sell list, List All and List Next.
+- **Common Gear:** With Butler's new Sell Common Gear Drops on, white gear Butler will sell to a vendor stays out of them too.
+
 ## 1.81.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
