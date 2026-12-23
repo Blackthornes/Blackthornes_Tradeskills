@@ -179,9 +179,14 @@ function TakeMaterials:Hide()
     if self.button then self.button:Hide() end
 end
 
+--- "Take Materials Button:" in Settings.
+function TakeMaterials:IsOn()
+    return not (ns.Config and ns.Config:Get("takeMaterialsButton") == false)
+end
+
 --- Show, hide and word the button for what the bank holds now.
 function TakeMaterials:Update()
-    if not self:BankOpen() or InCombat() or ns.UI.ButlerLoaded() then return self:Hide() end
+    if not self:IsOn() or not self:BankOpen() or InCombat() or ns.UI.ButlerLoaded() then return self:Hide() end
 
     local items
     if not self.taking then
@@ -235,7 +240,7 @@ end
 --- The bank, the bags or the queue changed: look again in a moment. Only at
 --- the bank, and never with Butler loaded.
 function TakeMaterials:Changed()
-    if self.waiting or not (ns.Inventory and ns.Inventory.bankOpen) or ns.UI.ButlerLoaded() then return end
+    if self.waiting or not self:IsOn() or not (ns.Inventory and ns.Inventory.bankOpen) or ns.UI.ButlerLoaded() then return end
     self.waiting = true
     C_Timer.After(self.WAIT, function()
         TakeMaterials.waiting = false

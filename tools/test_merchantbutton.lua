@@ -350,6 +350,27 @@ check("without Butler, nothing needed still shows", Shown(), true)
 check("reading Nothing needed here", UI.merchantButton.label:GetText(), "Nothing needed here")
 Close()
 
+print("")
+print("Buy Button at Vendors off")
+do
+    local config, off = ns.Config, true
+    ns.Config = setmetatable({ Get = function(self, key)
+        if key == "buyMaterialsButton" then return not off end
+        return config and config.Get and config:Get(key)
+    end }, { __index = config })
+    inBags = 0
+    Open()
+    check("no button with materials to buy", Shown(), false)
+    off = false
+    UI:AttachToMerchant()
+    check("turned on at the vendor, it comes up", Shown(), true)
+    off = true
+    UI:AttachToMerchant()
+    check("turned off at the vendor, it goes", Shown(), false)
+    Close()
+    ns.Config = config
+end
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")

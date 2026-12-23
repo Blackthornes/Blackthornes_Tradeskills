@@ -348,6 +348,12 @@ Log:Miss("test")
 check("with the box unticked nothing is said in chat", #printed == p0)
 check("the screen notes still show", #flashed > f0)
 check("and the sound still plays", #sounds > s0)
+settings.disenchantNotes = false
+f0, s0 = #flashed, #sounds
+Log:Announce(1002, { [STRANGE_DUST] = 5 }, CHEST_KEY, learnedBand, 100, { SMALL_GLIMMERING }, nil)
+check("Disenchants on Screen off: no note on screen", #flashed == f0)
+check("the sound still plays without the note", #sounds > s0)
+settings.disenchantNotes = nil
 
 Log:SetChat(true)
 p0 = #printed

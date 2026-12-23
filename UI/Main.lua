@@ -2312,6 +2312,12 @@ function UI:UpdateMerchantButton()
         return
     end
 
+    -- "Buy Button at Vendors:" in Settings.
+    if ns.Config and ns.Config:Get("buyMaterialsButton") == false then
+        ShowMerchantButton(button, false)
+        return
+    end
+
     if ns.Vendor:IsBuying() then
         ShowMerchantButton(button, true)
         MerchantWords(button, L["Buying"])

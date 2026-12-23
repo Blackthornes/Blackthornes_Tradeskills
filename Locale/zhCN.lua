@@ -4532,3 +4532,11 @@ L["%d sold in trade"] = "交易卖出 %d 件"
 -- Crafts that almost pay on the Profit tab (2026-12-22)
 L["Almost There"] = "快要赚钱"
 L["Pays when %s costs %s or less."] = "当%s的价格不超过%s时就能赚钱。"
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Goal Reached Window:"] = "目标达成窗口："
+L["Disenchants on Screen:"] = "分解在屏幕上："
+L["Buy Button at Vendors:"] = "商人处购买按钮："
+L["At the Bank"] = "在银行"
+L["Take Materials Button:"] = "取出材料按钮："
+L["Hidden while Butler is on."] = "启用 Butler 时隐藏。"

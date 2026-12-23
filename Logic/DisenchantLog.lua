@@ -192,6 +192,8 @@ end
 --- A note on screen, in the shared note slot so it never lands on another
 --- addon's; the game's quest update line when the slot isn't loaded.
 local function Flash(text)
+    -- "Disenchants on Screen:" in Settings.
+    if ns.Config and ns.Config:Get("disenchantNotes") == false then return end
     if ns.Notice and ns.Notice.Show then
         pcall(ns.Notice.Show, ns.Notice, text, { key = "disenchant" })
         return

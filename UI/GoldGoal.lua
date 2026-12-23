@@ -1172,6 +1172,24 @@ local function StepCheer(self, cheer)
     end
 end
 
+--- "Goal Reached Window:" in Settings: the Goal reached! window and the new
+--- goal window that follows it. Off, the bar still cheers.
+function GoldGoalUI.WindowOn()
+    return not (ns.Config and ns.Config:Get("goldGoalWindow") == false)
+end
+
+--- Turned off with one of them up or waiting: both go, and nothing asks.
+function GoldGoalUI:WindowChanged()
+    if GoldGoalUI.WindowOn() then return end
+    self.askFor = nil
+    if self.goalWindow then
+        self.goalWindow.reached = nil
+        self.goalWindow:Hide()
+    end
+    -- Change Goal, opened by hand, stays.
+    if self.askWindow and self.askWindow.mode == "reached" then self:CloseAsk() end
+end
+
 --- A cheer from Logic/GoldGoal.lua.
 function GoldGoalUI:Cheer(cheer)
     if not cheer then return end
@@ -1182,7 +1200,7 @@ function GoldGoalUI:Cheer(cheer)
     if cheer.kind == "goal" then
         GoldGoalUI.Play("goal")
         Burst(self, self.trackWidth - 8, 12)
-        self:ShowGoalWindow(cheer)
+        if GoldGoalUI.WindowOn() then self:ShowGoalWindow(cheer) end
     else
         GoldGoalUI.Play("step")
         StepCheer(self, cheer)

@@ -473,6 +473,8 @@ local DEFAULTS = {
         -- See Logic/GoldGoal.lua and UI/GoldGoal.lua.
         goldTracker = false,
         goldTrackerSound = true,
+        -- The Goal reached! window and the new goal window after it.
+        goldGoalWindow = true,
         goldTrackerScale = 100,
         goldTrackerX = nil,
         goldTrackerY = nil,
@@ -565,6 +567,8 @@ local DEFAULTS = {
         disenchantSound = true,
         -- What each disenchant gave, said in chat (Logic/DisenchantLog.lua).
         disenchantChat = true,
+        -- The notes on screen: Learned, Lucky and New find.
+        disenchantNotes = true,
         -- Disenchants at an Arcane Salvager go in their own record
         -- (Logic/DisenchantLog.lua, `salvagerLog`). On to start with (the
         -- owner, 2026-11-24); Config:SalvagerApartOnOnce.
@@ -634,6 +638,10 @@ local DEFAULTS = {
         -- The vendor window's Sell marked button, for items the queue made
         -- on Vendor (2026-10-07). It only shows when something is marked.
         sellMarkedButton = true,
+        -- The Buy Materials button at a vendor (UI/Main.lua) and the Take
+        -- Materials button at the bank (UI/TakeMaterials.lua).
+        buyMaterialsButton = true,
+        takeMaterialsButton = true,
         -- Picking a material the Buy list searched for fills the auction
         -- house's quantity box with what the queue still needs (2026-10-06).
         -- See UI/BuyQuantity.lua.
