@@ -886,6 +886,18 @@ L["No scans in the last 24 hours. Scan the auction house to start the line."] = 
 L["Prices are saved every hour for what you craft and its materials. Star this item to save its prices too."] = "Preise werden jede Stunde für das gespeichert, was du herstellst, und seine Materialien. Markiere diesen Gegenstand mit einem Stern, um auch seine Preise zu speichern."
 L["Best times: star it to start learning"] = "Beste Zeiten: Stern setzen, um zu lernen"
 L["Best times: star it"] = "Beste Zeiten: Stern setzen"
+L["Best times: learning (%d of %d hours, %d of %d days)"] = "Beste Zeiten: lernt noch (%d von %d Stunden, %d von %d Tagen)"
+L["Best times: still learning"] = "Beste Zeiten: lernt noch"
+L["Scan at different times of day to learn when the price is lowest and highest. It needs scans in %d different hours, on %d days in the last week, with each hour scanned on two of those days."] = "Scanne zu verschiedenen Tageszeiten, um zu lernen, wann der Preis am niedrigsten und am höchsten ist. Dafür braucht es Scans in %d verschiedenen Stunden an %d Tagen der letzten Woche, jede Stunde an zwei dieser Tage."
+L["So far: %s and %s."] = "Bisher: %s und %s."
+L["Scan again at hours you have seen before, so they can be compared."] = "Scanne noch einmal zu Stunden, die du schon gescannt hast, damit sie verglichen werden können."
+L["Best times: none, it costs about the same all day"] = "Beste Zeiten: keine, es kostet den ganzen Tag etwa gleich viel"
+L["Steady all day"] = "Den ganzen Tag etwa gleich"
+L["Over the last week no hour ran more than %d%% from another, so it does not matter when you buy or sell."] = "In der letzten Woche lag keine Stunde mehr als %d%% von einer anderen entfernt, also ist es egal, wann du kaufst oder verkaufst."
+L["Cheapest around %s (-%d%%), highest around %s (+%d%%)"] = "Am günstigsten gegen %s (-%d%%), am teuersten gegen %s (+%d%%)"
+L["Cheapest around %s, highest around %s"] = "Am günstigsten gegen %s, am teuersten gegen %s"
+L["Buy ~%s, sell ~%s"] = "Kaufen ~%s, verkaufen ~%s"
+L["From %d days of scans in %d different hours. Around %s it ran %d%% under that day's average, and around %s %d%% over. A pattern, not a promise: a big seller can change it any day."] = "Aus %d Tagen mit Scans in %d verschiedenen Stunden. Gegen %s lag der Preis %d%% unter dem Durchschnitt des Tages, gegen %s %d%% darüber. Ein Muster, kein Versprechen: Ein großer Verkäufer kann es jeden Tag ändern."
 
 -- ======================================================================
 -- Disenchanting

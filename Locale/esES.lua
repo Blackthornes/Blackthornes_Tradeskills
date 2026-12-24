@@ -887,6 +887,18 @@ L["No scans in the last 24 hours. Scan the auction house to start the line."] = 
 L["Prices are saved every hour for what you craft and its materials. Star this item to save its prices too."] = "Los precios se guardan cada hora para lo que fabricas y sus materiales. Ponle estrella a este objeto para guardar también sus precios."
 L["Best times: star it to start learning"] = "Mejores momentos: ponle estrella para empezar a aprender"
 L["Best times: star it"] = "Mejores momentos: ponle estrella"
+L["Best times: learning (%d of %d hours, %d of %d days)"] = "Mejores momentos: aprendiendo (%d de %d horas, %d de %d días)"
+L["Best times: still learning"] = "Mejores momentos: aprendiendo"
+L["Scan at different times of day to learn when the price is lowest and highest. It needs scans in %d different hours, on %d days in the last week, with each hour scanned on two of those days."] = "Escanea a distintas horas del día para saber cuándo el precio es más bajo y más alto. Hacen falta escaneos en %d horas distintas, en %d días de la última semana, con cada hora escaneada en dos de esos días."
+L["So far: %s and %s."] = "Hasta ahora: %s y %s."
+L["Scan again at hours you have seen before, so they can be compared."] = "Vuelve a escanear a horas que ya hayas escaneado, para poder compararlas."
+L["Best times: none, it costs about the same all day"] = "Mejores momentos: ninguno, cuesta más o menos lo mismo todo el día"
+L["Steady all day"] = "Estable todo el día"
+L["Over the last week no hour ran more than %d%% from another, so it does not matter when you buy or sell."] = "En la última semana ninguna hora se alejó más de un %d%% de otra, así que da igual cuándo compres o vendas."
+L["Cheapest around %s (-%d%%), highest around %s (+%d%%)"] = "Más barato hacia las %s (-%d%%), más caro hacia las %s (+%d%%)"
+L["Cheapest around %s, highest around %s"] = "Más barato hacia las %s, más caro hacia las %s"
+L["Buy ~%s, sell ~%s"] = "Compra ~%s, vende ~%s"
+L["From %d days of scans in %d different hours. Around %s it ran %d%% under that day's average, and around %s %d%% over. A pattern, not a promise: a big seller can change it any day."] = "De %d días de escaneos en %d horas distintas. Hacia las %s estuvo un %d%% por debajo de la media del día, y hacia las %s un %d%% por encima. Es una tendencia, no una promesa: un gran vendedor puede cambiarla cualquier día."
 
 -- ======================================================================
 -- Disenchanting

@@ -21,6 +21,8 @@
 
 local _, ns = ...
 
+local L = ns.L
+
 local PriceHistory = ns.NewModule("PriceHistory")
 
 local DAY = 24 * 3600
@@ -410,6 +412,14 @@ function PriceHistory:GetBestTimes(itemID, now, suffix)
     return result
 end
 
+--- "1 hour", "5 hours", "1 day" or "5 days", in the player's language.
+local function Hours(count)
+    return count == 1 and L["1 hour"] or L.Format("%d hours", count)
+end
+local function Days(count)
+    return count == 1 and L["1 day"] or L.Format("%d days", count)
+end
+
 --- The best times in words, longest first, for Theme.FitText; and a longer
 --- explanation for a tooltip.
 function PriceHistory:DescribeBestTimes(itemID, now, suffix)
@@ -419,28 +429,25 @@ function PriceHistory:DescribeBestTimes(itemID, now, suffix)
         local hoursLeft = math.max(0, self.NEED_HOURS - best.hours)
         local daysLeft = math.max(0, self.NEED_DAYS - best.days)
         local texts = {
-            ("Best times: learning (%d of %d hours, %d of %d days)"):format(
+            L.Format("Best times: learning (%d of %d hours, %d of %d days)",
                 math.min(best.hours, self.NEED_HOURS), self.NEED_HOURS,
                 math.min(best.days, self.NEED_DAYS), self.NEED_DAYS),
-            "Best times: still learning",
+            L["Best times: still learning"],
         }
-        local why = ("Scan at different times of day to learn when the price is lowest and highest. "
-            .. "It needs scans in %d different hours, on %d days in the last week, "
-            .. "with each hour scanned on two of those days.\n\nSo far: %d hour%s and %d day%s.")
-            :format(self.NEED_HOURS, self.NEED_DAYS,
-                best.hours, best.hours == 1 and "" or "s", best.days, best.days == 1 and "" or "s")
+        local why = L.Format("Scan at different times of day to learn when the price is lowest and highest. It needs scans in %d different hours, on %d days in the last week, with each hour scanned on two of those days.", self.NEED_HOURS, self.NEED_DAYS)
+            .. "\n\n" .. L.Format("So far: %s and %s.", Hours(best.hours), Days(best.days))
         if hoursLeft == 0 and daysLeft == 0 then
-            why = why .. "\n\nScan again at hours you have seen before, so they can be compared."
+            why = why .. "\n\n" .. L["Scan again at hours you have seen before, so they can be compared."]
         end
         return texts, why, best
     end
 
     if best.steady then
         return {
-            "Best times: none, it costs about the same all day",
-            "Steady all day",
-        }, ("Over the last week no hour ran more than %d%% from another, so it does not matter when you buy or sell.")
-            :format(math.floor(self.STEADY * 100)), best
+            L["Best times: none, it costs about the same all day"],
+            L["Steady all day"],
+        }, L.Format("Over the last week no hour ran more than %d%% from another, so it does not matter when you buy or sell.",
+            math.floor(self.STEADY * 100)), best
     end
 
     local buy, sell = self.HourText(best.buyHour), self.HourText(best.sellHour)
@@ -448,12 +455,11 @@ function PriceHistory:DescribeBestTimes(itemID, now, suffix)
     local above = math.floor(best.sellAbove * 100 + 0.5)
 
     return {
-        ("Cheapest around %s (-%d%%), highest around %s (+%d%%)"):format(buy, below, sell, above),
-        ("Cheapest around %s, highest around %s"):format(buy, sell),
-        ("Buy ~%s, sell ~%s"):format(buy, sell),
-    }, ("From %d days of scans in %d different hours. Around %s it ran %d%% under that day's average, "
-        .. "and around %s %d%% over. A pattern, not a promise: a big seller can change it any day.")
-        :format(best.days, best.hours, buy, below, sell, above), best
+        L.Format("Cheapest around %s (-%d%%), highest around %s (+%d%%)", buy, below, sell, above),
+        L.Format("Cheapest around %s, highest around %s", buy, sell),
+        L.Format("Buy ~%s, sell ~%s", buy, sell),
+    }, L.Format("From %d days of scans in %d different hours. Around %s it ran %d%% under that day's average, and around %s %d%% over. A pattern, not a promise: a big seller can change it any day.",
+        best.days, best.hours, buy, below, sell, above), best
 end
 
 --------------------------------------------------------------------------------
