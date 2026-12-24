@@ -884,6 +884,7 @@ L["No scans in the last 24 hours. Scan the auction house to start the line."] = 
 L["Prices are saved every hour for what you craft and its materials. Star this item to save its prices too."] = "你制造的东西和它们的材料每小时都会保存价格。给这件物品加星，它的价格也会保存。"
 L["Best times: star it to start learning"] = "最佳时间：加星开始学习"
 L["Best times: star it"] = "最佳时间：加星"
+L["%d%s"] = "%3$d点"
 L["Best times: learning (%d of %d hours, %d of %d days)"] = "最佳时间：学习中（%d/%d 小时，%d/%d 天）"
 L["Best times: still learning"] = "最佳时间：学习中"
 L["Scan at different times of day to learn when the price is lowest and highest. It needs scans in %d different hours, on %d days in the last week, with each hour scanned on two of those days."] = "在一天里不同的时间扫描，就能知道价格什么时候最低、什么时候最高。需要扫描 %d 个不同的小时，分布在最近一周的 %d 天里，每个小时都要在其中两天扫描过。"
