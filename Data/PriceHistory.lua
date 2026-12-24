@@ -424,7 +424,7 @@ function PriceHistory:DescribeBestTimes(itemID, now, suffix)
                 math.min(best.days, self.NEED_DAYS), self.NEED_DAYS),
             "Best times: still learning",
         }
-        local why = ("Scan at different times of day to learn when it is cheapest and dearest. "
+        local why = ("Scan at different times of day to learn when the price is lowest and highest. "
             .. "It needs scans in %d different hours, on %d days in the last week, "
             .. "with each hour scanned on two of those days.\n\nSo far: %d hour%s and %d day%s.")
             :format(self.NEED_HOURS, self.NEED_DAYS,
@@ -448,8 +448,8 @@ function PriceHistory:DescribeBestTimes(itemID, now, suffix)
     local above = math.floor(best.sellAbove * 100 + 0.5)
 
     return {
-        ("Cheapest around %s (-%d%%), dearest around %s (+%d%%)"):format(buy, below, sell, above),
-        ("Cheapest around %s, dearest around %s"):format(buy, sell),
+        ("Cheapest around %s (-%d%%), highest around %s (+%d%%)"):format(buy, below, sell, above),
+        ("Cheapest around %s, highest around %s"):format(buy, sell),
         ("Buy ~%s, sell ~%s"):format(buy, sell),
     }, ("From %d days of scans in %d different hours. Around %s it ran %d%% under that day's average, "
         .. "and around %s %d%% over. A pattern, not a promise: a big seller can change it any day.")
