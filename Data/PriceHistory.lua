@@ -329,12 +329,14 @@ function PriceHistory.Average(points)
     return math.floor(sum / count + 0.5)
 end
 
---- An hour of the day as it reads on a clock: "4am", "12pm", "8pm".
+--- An hour of the day as players of each language write it: "8pm" in
+--- English, "20 Uhr" in German. A translation takes the third value, the
+--- hour from 0 to 23; one with no line here shows the English.
 function PriceHistory.HourText(hour)
     local suffix = hour < 12 and "am" or "pm"
     local twelve = hour % 12
     if twelve == 0 then twelve = 12 end
-    return twelve .. suffix
+    return L.Format("%d%s", twelve, suffix, hour)
 end
 
 --- When in the day an item is cheapest and dearest, from the last seven days.

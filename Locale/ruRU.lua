@@ -888,6 +888,7 @@ L["No scans in the last 24 hours. Scan the auction house to start the line."] = 
 L["Prices are saved every hour for what you craft and its materials. Star this item to save its prices too."] = "Цены сохраняются каждый час для того, что ты создаёшь, и его материалов. Отметь этот предмет звездой, чтобы сохранять и его цены."
 L["Best times: star it to start learning"] = "Лучшее время: отметь звездой, чтобы начать узнавать"
 L["Best times: star it"] = "Лучшее время: отметь звездой"
+L["%d%s"] = "%3$d:00"
 L["Best times: learning (%d of %d hours, %d of %d days)"] = "Лучшее время: ещё узнаём (%d из %d ч., %d из %d дн.)"
 L["Best times: still learning"] = "Лучшее время: ещё узнаём"
 L["Scan at different times of day to learn when the price is lowest and highest. It needs scans in %d different hours, on %d days in the last week, with each hour scanned on two of those days."] = "Сканируй в разное время дня, чтобы узнать, когда цена самая низкая и самая высокая. За последнюю неделю нужно разных часов: %d, разных дней: %d, и каждый час надо просканировать в два из этих дней."

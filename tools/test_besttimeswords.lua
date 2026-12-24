@@ -53,7 +53,7 @@ local function Describe(locale, hours, days, price)
     end
     ns.PriceHistory.GetPoints = function() return points end
     local texts, why, best = ns.PriceHistory:DescribeBestTimes(1, now)
-    return texts, why, best
+    return texts, why, best, ns.PriceHistory.HourText
 end
 
 local STATES = {
@@ -104,6 +104,40 @@ check("English one day", english["one scan"].why:find("So far: 2 hours and 1 day
     english["one scan"].why)
 check("English best line", english["best hours"].texts[1]:find(
     "^Cheapest around %d+[ap]m %(%-%d+%%%), highest around %d+[ap]m %(%+%d+%%%)$"), english["best hours"].texts[1])
+
+-- Each language writes the hour its own way: 1am, noon, 8pm and midnight.
+-- They read "4am" and "8pm" in every language.
+local HOURS = {
+    enUS = { "1am", "12pm", "8pm", "12am" },
+    deDE = { "1 Uhr", "12 Uhr", "20 Uhr", "0 Uhr" },
+    frFR = { "1 h", "12 h", "20 h", "0 h" },
+    esES = { "1:00", "12:00", "20:00", "0:00" },
+    ruRU = { "1:00", "12:00", "20:00", "0:00" },
+    zhCN = { "1点", "12点", "20点", "0点" },
+}
+local BEST = {
+    enUS = "Cheapest around 10am, highest around 10pm",
+    deDE = "Am günstigsten gegen 10 Uhr, am teuersten gegen 22 Uhr",
+    frFR = "Le moins cher vers 10 h, le plus cher vers 22 h",
+    esES = "Hora más barata: 10:00, más cara: 22:00",
+    ruRU = "Дешевле всего около 10:00, дороже всего около 22:00",
+    zhCN = "10点左右最便宜，22点左右最贵",
+}
+for locale, want in pairs(HOURS) do
+    local texts, why, _, HourText = Describe(locale, 12, 6, STATES[4].price)
+    for index, hour in ipairs({ 1, 12, 20, 0 }) do
+        check(locale .. " writes hour " .. hour, HourText(hour) == want[index], HourText(hour))
+    end
+    check(locale .. " best hours sentence", texts[2] == BEST[locale], texts[2])
+    check(locale .. " best hours hover", why:find(HourText(10), 1, true) and why:find(HourText(22), 1, true), why)
+end
+-- Spanish says "la 1:00" but "las 2:00", so no article may sit before the hour.
+do
+    local texts, why = Describe("esES", 12, 6, STATES[4].price)
+    for _, text in ipairs({ texts[1], texts[2], texts[3], why }) do
+        check("esES no article before an hour", not text:find("las? %d+:00"), text)
+    end
+end
 
 _G.GetLocale, _G.time, _G.date = savedLocale, savedTime, savedDate
 print(("%d passed, %d failed"):format(passed, failed))
