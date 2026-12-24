@@ -510,7 +510,7 @@ function Draw.heat(card, stats, width)
 
     local caption
     if heat.buyHour and heat.sellHour then
-        caption = L.Format("Cheapest around %s, dearest around %s.", HourWord(heat.buyHour), HourWord(heat.sellHour))
+        caption = L.Format("Cheapest around %s, highest around %s.", HourWord(heat.buyHour), HourWord(heat.sellHour))
     elseif heat.steady then
         caption = L["It costs about the same all day."]
     else
@@ -881,7 +881,7 @@ end
 -- Each card's hover says what it shows (a player asked what the cards mean).
 local CARDS = {
     { key = "heat",     heading = L["Cheapest Times This Week"], height = 150,
-      hint = L["Green squares are the cheapest times of day and gold ones the dearest. Buy in the green and sell in the gold."] },
+      hint = L["Green squares are the cheapest times of day and gold ones the highest. Buy in the green and sell in the gold."] },
     { key = "cost",     heading = L["Where Each Sale Goes"],     height = 142,
       hint = L["What one sale pays, split into the materials, the auction house's cut, the deposit and what you keep."] },
     { key = "weeks",    heading = L["Sales by Week"],            height = 150,
