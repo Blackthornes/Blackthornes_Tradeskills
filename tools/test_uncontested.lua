@@ -1,7 +1,7 @@
 -- What to charge when you are the only seller.
 --
 -- Asked 2026-09-24: with nobody else selling an item, its price goes up to
--- 50% over what the materials cost, not the market value.
+-- 50% over what the materials cost when the market value is lower.
 --
 -- Market value counts your own listings, so with nobody competing it is
 -- mostly a reflection of what you charged last time. Holding at it means
