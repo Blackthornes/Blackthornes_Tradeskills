@@ -266,6 +266,14 @@ PATTERNS = [
         "bad": "if buyout / qty <= cur.most then",
         "good": "if Util.UnitPriceFromStack(cur.itemID, buyout, qty) <= cur.most then",
     },
+    {
+        "id": "bare-item-info",
+        "why": "This client has no GetItemInfo or GetItemInfoInstant of its own, only C_Item's, so the call never ran and nothing said so.",
+        "found": "Farmer rare drops shown in English and junk counted as fish (2026-12-25)",
+        "regex": r"\bpcall\(\s*GetItemInfo(Instant)?\b",
+        "bad": "local ok, name = pcall(GetItemInfo, id)",
+        "good": "local ok, name = pcall(C_Item.GetItemInfo, id)",
+    },
 ]
 
 
