@@ -3751,8 +3751,7 @@ landed in `UI/SharedWindow.lua` (FILE_VERSION 8, the same file in all five;
   Order is `SHELF_ORDER` by kind; an unknown kind gets 80. Call
   `SharedWindow.ShelfPlace(frame, shelf, piece)` only when the piece has
   no saved spot: a dragged piece keeps its spot and leaves the shelf.
-  Re-laid after a fight, never on a timer. `SharedWindow.Layer(frame,
-  kind)` is the one ladder: panel LOW, popup MEDIUM, window DIALOG.
+  Re-laid after a fight, never on a timer.
   Pieces: Farmer arrow, recap, rank-up; Equipment quest arrow, banner,
   Upgrade Done, Upgrade Tracker, quest panel; Pets arrow, Pet XP bar,
   Shard Tracker; Tradeskills gold bar, auctions, mail tally, arrow;

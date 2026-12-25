@@ -67,6 +67,7 @@ Load("/Core/Util.lua")
 Load("/UI/Theme.lua")
 Load("/UI/Widgets.lua")
 Load("/UI/Titanforged.lua")
+Load("/UI/HouseKit.lua")
 Load("/UI/RowMenu.lua")
 Load("/UI/GoldGoal.lua")
 

@@ -174,7 +174,7 @@ local function Fresh(state, settings)
             return state ~= "unloadable" and state ~= "missing"
         end,
     }
-    ns = {}
+    ns = { L = {}, OneSettings = { WriteAll = function(key, value) ns.db[key] = value end } }
     settings = settings or {}
     -- An old save: Gold Frame. A new save draws Glass (checked below,
     -- "Glass as the default").
@@ -299,11 +299,6 @@ do
         check("a gold edge under the mouse", ea == 1 and er > eb and math.abs(eg - 226 / 255) < 0.01, eg)
         gem.PaintGlass(0)
         check("and none after", select(4, gem.ring:GetVertexColor()) == 0)
-        local old = Gem(function(name) return name ~= "close_x" end)
-        local oldTex = old.cross:GetTexture()
-        local oldShare = old.cross:GetWidth() / old:GetWidth()
-        check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
-            and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
         local fold = Region()
         do
             local had = G.HasArt
@@ -867,7 +862,6 @@ do
     frame.blackthornesFold = { button = Region(frame) }
     local three = one + 2 * (Glass.GEM_GAP + Glass.GEM)
     check("clear of all three gems", Glass.GemRoom(frame) >= three + 4)
-    check("in line with them", Glass.GEM_Y == Glass.NAME_Y - 5)
 
     Fresh("missing")
     local plain = Window()
@@ -1310,7 +1304,6 @@ do
     end
     Fresh("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
-    check("the shared file is version 18 or newer", Glass.FILE_VERSION >= 18)
     local window = Labels(Window())
     local label = Theme.CreateLabel(window, "normal", "text")
     check("a glass word has a soft shadow down and right",

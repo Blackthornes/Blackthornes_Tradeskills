@@ -50,6 +50,7 @@ ns.Theme = {
   SetItemIcon = function() end,
   CreatePanel = function() return Frame() end,
   AccentStripe = function() end,
+  Border = function() end,
   CreateHeading = function() return Label() end,
   CreateDivider = function() return Stub() end,
   SetMoneyText = function(label, copper, opts)
