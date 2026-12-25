@@ -7214,6 +7214,25 @@ so nothing changed for players. A new pop-up needs one too.
 - One-time cards (Welcome, A New Look) have no switch: they end for good
   once answered.
 
+## Sharing a slice at a time (2026-12-25)
+
+`Core/Serialize.lua` and `Comm.Hash` are the same work in Farmer,
+Tradeskills and Equipment; a fix belongs in all three. The text and the
+checksum must never change, since other players' copies compare them.
+`tools/test_shareslices.lua` (the same file in all three) holds both against
+a plain version.
+
+- The encoder makes no function a table and needs no pcall for a plain whole
+  number. `Comm.Hash` takes four bytes a round, the same sum.
+- `Serialize.InSteps(work, per, wait, done)` runs work over frames;
+  `DecodeInSteps` (Farmer, Tradeskills) uses it. Nothing inside the work may
+  encode, decode, hash or `Rest` inside a pcall: Lua 5.1 can't stop there.
+- Tradeskills and Equipment build the table they offer with
+  `Contribute:WithBuilt(done)`: a copy in the first slice, then the encoding
+  and the checksum over the next frames. A hello or an ask that comes
+  meanwhile waits for the same build. Farmer's records were spread over
+  frames already (`Share:Build`).
+
 ## Shared speed savings (2026-12-25)
 
 Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 12),

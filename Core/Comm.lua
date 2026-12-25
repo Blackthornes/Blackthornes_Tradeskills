@@ -70,9 +70,17 @@ end
 --- A 32-bit hash of a string, the same on every client. For telling
 --- whether a character changed since it was last sent, never for security.
 function Comm.Hash(text)
-    local hash = 5381
-    for i = 1, #text do
-        hash = (hash * 33 + text:byte(i)) % 4294967296
+    -- Four bytes a round: the same sum as one at a time, still exact in a
+    -- double (4294967295 * 33^4 is under 2^53).
+    local hash, size, byte = 5381, #text, string.byte
+    local whole = size - size % 4
+    for i = 1, whole, 4 do
+        local a, b, c, d = byte(text, i, i + 3)
+        hash = (hash * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 4294967296
+        if i % 4096 == 1 then ns.Serialize.Rest(64) end
+    end
+    for i = whole + 1, size do
+        hash = (hash * 33 + byte(text, i)) % 4294967296
     end
     return Comm.ToBase36(hash)
 end
