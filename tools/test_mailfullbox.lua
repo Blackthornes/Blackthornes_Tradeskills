@@ -346,6 +346,21 @@ local function Scenes()
     end
     check("it is written down",                             priced, 1)
 
+    print("a sale with no amount yet pushes out one like it, and more are sold")
+    Reset()
+    Sale()
+    for _ = 1, 49 do Letter() end
+    Look()
+    local held = Sale()
+    held.money = 0
+    Look()
+    local later = { Sale(), Sale(), Sale() }
+    Look()
+    for _, sale in ipairs(later) do Take(sale) Mail:Read() end
+    held.money = 300
+    Look()
+    check("the later ones don't wait for it",               Written() >= 4, true)
+
     print("stacks taken from the last return in a full box")
     Reset()
     local three = Expired()

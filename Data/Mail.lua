@@ -1123,6 +1123,19 @@ local function StillThere(box, mails, ends)
     return still
 end
 
+--- Is there a sale of this fingerprint with no amount yet? Counted as new, it
+--- would hold back every sale like it until its gold came, and those taken
+--- before then would never be written down.
+local function AnyUnpriced(mails, key)
+    for _, mail in ipairs(mails) do
+        if not mail.pending and Fingerprint(mail) == key and Mail:Classify(mail) == "sold"
+            and SaleAmount(mail, Mail:ReadInvoice(mail.index)) == nil then
+            return true
+        end
+    end
+    return false
+end
+
 --- Set `seen` right for the mails that left the box or came back to it.
 -- @return what KeepBox needs once the reading is written down
 local function SettleBox(ledger, who, mails, total, seen)
@@ -1142,7 +1155,9 @@ local function SettleBox(ledger, who, mails, total, seen)
 
     -- One pushed out is not in the box, so a new look-alike is a new sale.
     for _, key in ipairs(pushed) do
-        if seen[key] then seen[key] = seen[key] > 1 and seen[key] - 1 or nil end
+        if seen[key] and not AnyUnpriced(mails, key) then
+            seen[key] = seen[key] > 1 and seen[key] - 1 or nil
+        end
     end
 
     -- One that came back was written down before, but never so many that a
@@ -1180,6 +1195,7 @@ local function SettleBox(ledger, who, mails, total, seen)
         local passed = math.min(count, (seen[key] or 0) - there)
         if passed > 0 then
             local write = math.max(0, math.min(passed, spare[key] or 0))
+            if write > 0 and AnyUnpriced(mails, key) then write = 0 end
             if write > 0 then seen[key] = there + passed - write end
             spare[key] = (spare[key] or 0) - passed
         end
