@@ -217,6 +217,37 @@ Fire("BAG_UPDATE_DELAYED")
 check("away from the auction house nothing is asked", #waiting, 0)
 ns.Scanner.isAuctionHouseOpen = true
 
+-- A tab picked in the drawer drew the list, and the next look drew the very
+-- same one again. And a tab picked in the main window built it anew.
+print("")
+print("no second build for one change")
+UI.window = { IsShown = function() return true end }
+UI.activeTab = "queue"
+Tick()
+local quiet = builds
+UI.activeTab = "profit"
+Tick()
+check("a tab of the main window builds nothing", builds, quiet)
+
+clock = 300
+ns.Prices.changes = 2
+ns.PostPanel.readKey = UI.SellListKey()
+Tick()
+check("the drawer drew from this already: nothing", builds, quiet)
+ns.Prices.changes = 3
+Tick()
+check("the next price builds it", builds, quiet + 1)
+
+-- Just open, the game may still say "not yet" to what the drawer asked.
+UI.visitAt = clock - 1
+ns.Prices.changes = 4
+ns.PostPanel.readKey = UI.SellListKey()
+Tick()
+check("in a visit's first seconds it builds all the same", builds, quiet + 2)
+UI.visitAt = 0
+ns.PostPanel.readKey = nil
+UI.window = nil
+
 -- The wait labels (2026-12-01): four times a second every Sell row's
 -- button had its words set again, changed or not. Now only when they
 -- change, read from the button itself, so words set some other way (a row
