@@ -1081,7 +1081,7 @@ function Butler:MakersOf(item)
         local records = Characters()
         local byRecipe, best = {}, nil
         local who = ns.Characters
-        for _, character in ipairs(recipes:GetCharacters()) do
+        for _, character in ipairs(recipes:GetCharacters(true)) do
             local record = records[character.key]
             if type(record) == "table" and not character.linkedFrom and type(record.recipes) == "table"
                 and not (who and who.InReach and not who:InReach(character.key)) then
@@ -1242,7 +1242,7 @@ local function Holdings()
     if not (recipes and recipes.GetCharacters) then return list end
     local listed, listedAt = Listed()
 
-    for _, character in ipairs(recipes:GetCharacters()) do
+    for _, character in ipairs(recipes:GetCharacters(true)) do
         local record = records[character.key]
         if type(record) == "table" then
             local entry = {
