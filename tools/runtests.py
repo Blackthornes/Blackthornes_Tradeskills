@@ -13,8 +13,8 @@ test is a new file and nothing else.
 It also found two suites that were passing and being skipped -- test_persist
 and test_serialize were never added to the list.
 
-A suite fails by raising, which is what the assert and error calls in each file
-do. All of them run regardless, so one failure does not hide the rest.
+A suite fails when one of its checks misses (tools/suite.lua) or when it raises.
+All of them run regardless, so one failure does not hide the rest.
 """
 
 import glob

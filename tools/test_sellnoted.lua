@@ -207,7 +207,3 @@ do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true, showNoted = true })
     check("restored, it comes back", LineFor(lines, HIDDEN) ~= nil, true)
 end
-
-print("")
-
-print("PASS -- only hidden items leave the Sell list")

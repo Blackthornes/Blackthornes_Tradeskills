@@ -367,12 +367,10 @@ end
 
 print("")
 print("My Crafts laid out")
-local tried = 0
 for _, glass in ipairs({ false, true }) do
 for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     for _, textSize in ipairs({ "normal", "larger" }) do
         for _, room in ipairs({ 1080, 960 }) do
-            tried = tried + 1
             local where = ("%s %s %s %d"):format(glass and "glass" or "house", code, textSize, room)
             local ns, made, Theme, container, toolbar, analyses = LayOut(code, textSize, room, glass)
             local L = ns.L

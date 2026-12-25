@@ -430,7 +430,3 @@ do
     check("nothing seen this visit, nothing kept", LineFor(Sell(), CRAFTED), nil)
     C_AuctionHouse = nil
 end
-
-print("")
-
-print("PASS -- the Post tab offers the bag, and still refuses what it should")

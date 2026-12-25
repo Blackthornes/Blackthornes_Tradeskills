@@ -364,8 +364,3 @@ AHQueue:Flush("the auction house closed")
 
 Check("every waiter heard about it", flushed, 3)
 Check("nothing left queued", AHQueue:GetPendingCount(), 0)
-
---------------------------------------------------------------------------------
-
-print("")
-print("PASS -- requests are paced, capped, deferred to the player, and never orphaned")

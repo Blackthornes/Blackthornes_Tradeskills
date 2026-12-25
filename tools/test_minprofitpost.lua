@@ -108,5 +108,3 @@ price, basis = Profit:ChoosePostPrice(5, nil, nil, true)
 check("armor still lists at the least", price, 13685)
 check("armor's basis is minprofit", basis, "minprofit")
 C_Item = nil
-
-print("PASS -- crafts list at the least that still makes Minimum Profit")

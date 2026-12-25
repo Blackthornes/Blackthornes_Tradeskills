@@ -304,5 +304,3 @@ Mail:FillItemID(VIAL)
 check("the game loading it fills in the item",  nameOnly.itemID, VIAL)
 check("and the sale counts for that item",      Mail:GetSummary(VIAL).sold, 1)
 Mail.isOpen = false
-
---------------------------------------------------------------------------------

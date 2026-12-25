@@ -180,7 +180,3 @@ do
     local nextLine = Posting:GetNextPostable({ includeAll = true }, lines)
     check("List all picks the white item", nextLine and nextLine.itemID, WHITE)
 end
-
-print("")
-
-print("PASS -- greys stay with the vendor")

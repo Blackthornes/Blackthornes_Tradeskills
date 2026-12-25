@@ -238,7 +238,3 @@ C_Item.GetItemInfo, C_Item.GetItemMaxStackSizeByID = realInfo, nil
 
 -- Every suite shares one Lua state; leave no item lookup behind for the next.
 C_Item, maxStacks = nil, nil
-
-print("")
-
-print("PASS -- copies of an item that does not stack list in one click")

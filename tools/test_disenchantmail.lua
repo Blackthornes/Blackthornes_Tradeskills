@@ -267,7 +267,3 @@ ns.db.characters["Player-ENZO"] = nil
 
 C_Container = nil
 UnitName, GetRealmName = oldUnitName, oldRealmName
-
-print("")
-
-print("PASS -- the disenchanter gets the gear asked for and nothing else")

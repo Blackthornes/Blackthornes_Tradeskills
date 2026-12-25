@@ -1,14 +1,10 @@
 -- The one Settings window (UI/OneSettings.lua, 2026-12-04) with
 -- Tradeskills joined: its rows on the All Addons pages Tooltips, Sounds and
 -- Sharing write the saved keys they always have, and every row of the old
--- pages has a place on the new ones. The fake game is test_uifit.lua's.
+-- pages has a place on the new ones. The fake game is tools/fitgame.lua.
 
 _G.BlackthornesOneSettings = nil
 _G.BlackthornesWindow = nil
---      keeps the place. "now" for an age under a minute.
---  10. Characters: each side under its heading, the side playing first;
---      two professions and how many more, the tooltip lists them all; a
---      click opens the best crafts, leaving out a dropped profession's.
 
 local game = dofile(lfs_cwd .. "/tools/fitgame.lua")
 local noop, NOW = game.noop, game.NOW

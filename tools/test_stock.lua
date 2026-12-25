@@ -287,7 +287,3 @@ check("counted in the backpack",             inBackpack, 20)
 check("with its size reported",              backpackSlots, 2)
 check("and counted in the reagent bag",      inReagent, 40)
 check("an empty container reports zero",     Inventory:CountInBag(1, CLOTH), 0)
-
-print("")
-
-print("PASS -- every container you carry is counted, and only those")

@@ -332,7 +332,3 @@ do
     check("two low listings are a real price", Prices:Get(WOOL).ignoredLow, nil)
     check("and wool costs 5c", (Cost:GetReagentUnitCost(WOOL)), 5)
 end
-
---------------------------------------------------------------------------------
-print("")
-print("PASS -- with nobody competing, the price rises to materials plus the markup")

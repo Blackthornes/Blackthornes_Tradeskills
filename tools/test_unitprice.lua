@@ -105,7 +105,3 @@ check("an uncached item still divides",
     UnitPriceFromStack(UNCACHED, 300, 20), 15)
 check("and still refuses the impossible division",
     UnitPriceFromStack(UNCACHED, 15, 20), 15)
-
-print("")
-
-print("PASS -- a price is only divided by a number that could be a stack")

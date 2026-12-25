@@ -130,7 +130,3 @@ check("listing over vendor is not",                IsLoss(14, 2589, nil), false)
 check("listing exactly at vendor is not a loss",   IsLoss(10, 2589, nil), false)
 check("an unpriced item is not a loss",            IsLoss(nil, 2589, nil), false)
 check("an unknown item is never flagged",          IsLoss(1, 9999, nil), false)
-
-print("")
-
-print("PASS -- a listing is measured against the better of cost and vendor price")

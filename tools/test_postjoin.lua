@@ -279,7 +279,3 @@ check("on its own", Posting.pending.quantity, 1)
 
 Posting.pending = nil
 C_AuctionHouse, C_Timer, C_Item, C_Container, ItemLocation, maxStacks = nil, nil, nil, nil, nil, nil
-
-print("")
-
-print("PASS -- copies of one item go up back to back and are checked together")

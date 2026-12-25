@@ -219,5 +219,3 @@ check("import brings Disenchanting back", ok and ns.db.professionMinimums.Disenc
     and ns.db.professionMinimums.Disenchanting.profit == 2000, true)
 Profit:ClearProfessionMinimums(Profit.DISENCHANTING)
 check("x puts Disenchanting back to the usual", (Profit:DisenchantMinimums()), 500)
-
-print("PASS -- each profession can have its own minimums")

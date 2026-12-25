@@ -127,6 +127,3 @@ check("room for less than one craft still offers one", MaxButton(20, 3, FIVE_EAC
 check("0/3 learned fills in 3", ns.Profit.MaxCrafts(0, nil, 3), 3)
 check("at the learned number, 0", ns.Profit.MaxCrafts(20, nil, 0), 0)
 check("a typed number still wins", ns.Profit.MaxCrafts(20, 2, 3), 2)
-
-print("")
-print("PASS -- room under a posted limit is counted in crafts, not in items")

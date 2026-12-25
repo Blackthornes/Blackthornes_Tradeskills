@@ -173,6 +173,3 @@ check("the worn belt is not read as banked",     Inventory:GetSellableBankCount(
 room, onHand = Room(BELT)
 check("so it is not on hand",                    onHand, 0)
 C_Item.GetItemCount = plain
-
-print("")
-print("PASS -- Keep in Stock counts only copies you could sell")

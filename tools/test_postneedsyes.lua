@@ -286,7 +286,3 @@ check("nothing raised", Said("refused the listing"), false)
 
 Posting.pending, Posting.others = nil, nil
 C_AuctionHouse, C_Timer, C_Item, C_Container, ItemLocation, maxStacks = nil, nil, nil, nil, nil, nil
-
-print("")
-
-print("PASS -- a listing the game wants a yes for is confirmed and goes up")

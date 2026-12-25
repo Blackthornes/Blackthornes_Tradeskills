@@ -160,4 +160,3 @@ check("recipe not in the book", SkillUp:ColorSteps(52), nil)
 ns.RecipeBook, ns.Recipes, SkillUp.levelsAt = savedBook, savedRecipes, savedTTL
 
 print("")
-print(string.format("  all skill-up checks passed"))

@@ -302,7 +302,3 @@ check("a stack the queue needs all of is kept", LineFor(LINEN), nil)
 
 ns.Recipes.GetAccountWide = function() return {} end
 ns.Queue.GetReservedItems = nil
-
-print("")
-
-print("PASS -- a listing lists the amount asked for, clamped to what can go up")

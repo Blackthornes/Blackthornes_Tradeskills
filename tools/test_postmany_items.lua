@@ -315,7 +315,3 @@ check("so the next may go", (Posting:CanPost(HERB)), true)
 
 Posting.pending, Posting.others = nil, nil
 C_AuctionHouse, C_Timer, C_Item, C_Container, ItemLocation, maxStacks = nil, nil, nil, nil, nil, nil
-
-print("")
-
-print("PASS -- different items go up a second apart and are confirmed on their own")

@@ -289,4 +289,3 @@ ChatFrame1, NUM_CHAT_WINDOWS = nil, nil
 ChatFrame_AddMessageEventFilter, ns.Mail = nil, nil
 
 print("")
-print(string.format("  all sale alarm checks passed"))

@@ -346,7 +346,3 @@ do
     local analysis = Profit:Analyse(POTION_RECIPE)
     check("once scanned, the flag is gone", analysis.priceDerived, nil)
 end
-
---------------------------------------------------------------------------------
-print("")
-print("PASS -- a craft with no auction price is valued off its materials, and says so")

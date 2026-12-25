@@ -266,6 +266,3 @@ check("still up: matches yours", (ForSale(BRACERS)), 120 * SILVER)
 -- Your auctions not read yet for this character: the scan's word stands.
 ownReading = nil
 check("not read yet: matches yours as before", (ForSale(BRACERS)), 120 * SILVER)
-
-print("")
-print("PASS -- a new listing never goes above your own cheapest one")

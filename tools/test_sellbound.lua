@@ -205,5 +205,3 @@ print("")
 
 -- The suites share one Lua state: leave no auction house for the next one.
 C_AuctionHouse = nil
-
-print("PASS -- a soulbound copy hides only itself")

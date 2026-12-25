@@ -295,5 +295,3 @@ inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", 
     items = { { itemID = CLOTH, count = 20 } } } }
 Mail:Read()
 check("a new return of another size is written down",   #ledger.entries, 2)
-
---------------------------------------------------------------------------------

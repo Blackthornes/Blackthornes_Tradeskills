@@ -71,6 +71,3 @@ check("the price table keeps its three", (function()
     for _ in pairs(priceTable) do n = n + 1 end
     return n
 end)(), 3)
-
-print("")
-print("PASS -- Equipment reads what the recent scans saw listed")

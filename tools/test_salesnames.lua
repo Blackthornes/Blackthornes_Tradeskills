@@ -294,5 +294,3 @@ itemNames[SHARD] = "Large Glimmering Shard"
 Mail:FillItemID(SHARD)
 check("the game loading it fills in the item",    nameOnly.itemID, SHARD)
 Mail.isOpen = false
-
---------------------------------------------------------------------------------

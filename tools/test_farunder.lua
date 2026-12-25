@@ -184,6 +184,3 @@ check("it lists without asking", posted and posted.price, 18400)
 check("and no box", shown, nil)
 postAnyway = nil
 check("unticked again, it asks again", Posting:FarUnderUsual(HERB, 18400), true)
-
-print("")
-print("PASS -- a price far under the usual one asks first")

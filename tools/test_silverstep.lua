@@ -336,7 +336,3 @@ check("a real loss keeps its sign",
     Util.FormatMoney(-150, { noColor = true }), "-1s 50c")
 check("and rounds like a gain",
     Util.FormatMoney(-0.6, { noColor = true }), "-1c")
-
---------------------------------------------------------------------------------
-print("")
-print("PASS -- item auctions are priced in whole silver, commodities in copper")

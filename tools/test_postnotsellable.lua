@@ -306,6 +306,3 @@ check("soulbound does not say still listing", Said("Still listing"), false)
 check("soulbound passed over", Posting:IsPassedOver(GREEN), true)
 
 PutBack()
-
-print("")
-print("PASS -- a short no while the last listing goes up keeps the item")

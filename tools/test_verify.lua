@@ -362,7 +362,3 @@ RunUntil(120)
 check("and only one", queries, 2)
 C_AuctionHouse.QueryOwnedAuctions = function() end
 GetTime = savedGetTime
-
-print("")
-
-print("PASS -- a listing is settled by what we can read, never by waiting to be told")

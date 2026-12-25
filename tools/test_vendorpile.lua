@@ -344,7 +344,3 @@ do
     bags[0][#bags[0]] = nil
     prices[BELT], vendorPaid[BELT], qualities[BELT], commodities[BELT] = nil, nil, nil, nil
 end
-
-print("")
-
-print("PASS -- the vendor gets what it pays more for")

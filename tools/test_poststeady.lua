@@ -231,7 +231,3 @@ check("and says why", reason, "still confirming the last listing")
 
 Posting.pending, Posting.others = nil, nil
 C_AuctionHouse, C_Timer, C_Item, C_Container, ItemLocation, maxStacks = nil, nil, nil, nil, nil, nil
-
-print("")
-
-print("PASS -- a steady run of listings keeps going and every one is confirmed")

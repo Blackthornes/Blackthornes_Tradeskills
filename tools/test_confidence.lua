@@ -119,7 +119,3 @@ check("just now stands alone", Util.FormatAgeAgo(5), "just now")
 check("never stands alone", Util.FormatAgeAgo(nil), "never")
 check("a real age gets the word", Util.FormatAgeAgo(600), "10m ago")
 check("and so does a long one", Util.FormatAgeAgo(3 * 86400), "3d ago")
-
---------------------------------------------------------------------------------
-print("")
-print("PASS -- confidence blames something only when something is to blame")
