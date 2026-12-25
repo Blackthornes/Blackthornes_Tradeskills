@@ -118,8 +118,8 @@ series, kind = G.Series(PLAIN, "day", now, BEAR)
 check("it falls back to the suffix's readings", kind, "market")
 check("which are the suffix's prices", series[1] and series[1].p, 7001)
 
--- Starred after its scans (a player's report, 2026-11-25: "several suffixes
--- show no data"): kept from now on, but with under two hourly prices yet.
+-- Starred after its scans (a player's report, 2026-11-25: some suffixes had
+-- no data): kept from now on, but with under two hourly prices yet.
 -- Its own readings still draw until the hourly line has two points.
 local STARRED = 8888
 P:Record(STARRED, 600, 500, 3, now - 3 * HOUR)
@@ -164,8 +164,8 @@ ns.StatsUI:Pick(CHEST)
 picked, suffix = ns.UI._StatsPicked()
 check("the plain item clears the suffix", suffix, nil)
 
--- Stats lists each suffix (a player's report, 2026-11-25: "the Stats page
--- doesn't show suffixes"), the way the Prices tab does.
+-- Stats lists each suffix (a player's report, 2026-11-25), the way the
+-- Prices tab does.
 print("Stats lists each suffix")
 local function Kids(rows)
     local kids = {}

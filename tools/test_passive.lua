@@ -360,7 +360,7 @@ check("a passive browse still sends nothing", #sent == 0)
 --------------------------------------------------------------------------------
 -- Sold out since the last scan
 --
--- Asked 2026-09-29: "Full scans should clear items that sold out." A sweep
+-- Asked 2026-09-29: a full scan clears items that sold out. A sweep
 -- that read the whole auction house marks every item it did not see as having
 -- nothing listed. One cut short leaves the rest alone.
 --------------------------------------------------------------------------------

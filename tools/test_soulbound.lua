@@ -1,7 +1,7 @@
 -- Crafts whose output binds on pickup are not recommended for sale.
 --
--- Asked 2026-09-23: "soulbound items cannot be sold on the AH so they should
--- not be recommended to craft to sell". A bind-on-pickup item is soulbound the
+-- Asked 2026-09-23: a soulbound item can't be sold, so it is not
+-- recommended as a craft to sell. A bind-on-pickup item is soulbound the
 -- moment it is made, so any profit the Profit tab showed for one was revenue
 -- that could never arrive, and a skill-up star on it said "this pays" about
 -- something that cannot be sold at all.

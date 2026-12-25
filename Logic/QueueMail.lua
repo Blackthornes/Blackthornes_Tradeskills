@@ -442,16 +442,13 @@ end
 -- this character's own crafts use.
 --
 -- Finished crafts go in a delivery of their own (`crafts = true`), ahead of
--- the materials for the same character. Asked 2026-10-06: "if your alt is
--- doing a craft and completes it, when they go back to the mail there
--- should be a button to send their alt craft to the character that needs
--- it". A craft is what this character can make and the other one's queued
+-- the materials for the same character (asked 2026-10-06).
+-- A craft is what this character can make and the other one's queued
 -- crafts use (bolts for Ana's bag), or what it made from a craft another
 -- character queued (`owed`).
 --
 -- All of it is offered whether or not alts are given sub-crafts (asked the
--- same day: "also if they hold a material that other character needs to
--- complete something in the queue"). The queue is shared either way, so a
+-- same day). The queue is shared either way, so a
 -- craft only an alt knows is the alt's to make with the setting off too,
 -- and the materials for it can be in another character's bags. The setting
 -- only decides whether sub-crafts are handed to alts.
@@ -583,8 +580,8 @@ end
 -- Gear for the disenchanter
 --------------------------------------------------------------------------------
 
--- Asked 2026-10-04: "Setting a disenchant character to mail all BoEs to
--- (with threshold option, like only greens, or maybe only green and blues)".
+-- Asked 2026-10-04: one character gets the gear to disenchant by mail, up to
+-- a quality the player picks.
 -- The name is typed in Settings, so it can be any character, one on another
 -- account included. What goes: green and better armour and weapons that can
 -- be disenchanted, up to the quality picked, never a soulbound copy, never
@@ -766,7 +763,7 @@ local function UpgradeForMe(itemID, link)
 end
 
 --- Made by a profession (any recipe, learned or not)? Crafted gear stays
---- with the player (the owner, 2026-10-11: "disenchantable, non-crafted").
+--- with the player (the owner, 2026-10-11).
 local function Crafted(itemID)
     local book = ns.RecipeBook
     if not (book and book.IsCrafted) then return false end

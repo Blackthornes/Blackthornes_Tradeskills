@@ -1,9 +1,7 @@
--- The queue shared across characters (2026-10-03): "the queue kept
--- up with the character that initiated the craft queue, and the other
--- characters that can craft the other subcrafts for cheaper then show the
--- other character they're crafting to help and when you go to the mail it
--- should allow you to auto send materials this character has to the one
--- that needs it".
+-- The queue shared across characters (asked 2026-10-03): it remembers who
+-- queued a craft, hands a sub-craft to the character that makes it for less,
+-- says who it is for, and the mailbox offers the materials to whoever needs
+-- them.
 --
 -- Bob queues a Woolen Reagent Bag. He cannot make Bolt of Woolen Cloth;
 -- his tailor Loom can, for less than buying them. So Loom is given the

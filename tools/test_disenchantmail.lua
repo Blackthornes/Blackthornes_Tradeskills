@@ -1,6 +1,5 @@
--- Gear for the disenchanter (2026-10-04): "Setting a disenchant
--- character to mail all BoEs to (with threshold option, like only greens, or
--- maybe only green and blues)".
+-- Gear for the disenchanter (asked 2026-10-04): one character gets the gear
+-- to disenchant by mail, up to a quality the player picks.
 --
 -- Drives the real Logic/QueueMail.lua with a bag of gear: what goes on the
 -- disenchanter's mail, at each quality setting, and what never does.
@@ -150,7 +149,7 @@ check("never what cannot be disenchanted", QueueMail:GoesToDisenchanter(WAND, 2)
 check("never white", QueueMail:GoesToDisenchanter(CLOTH, 1), false)
 check("not an item", QueueMail:GoesToDisenchanter(nil, 2), false)
 
--- Crafted gear stays (the owner, 2026-10-11: "non-crafted items").
+-- Crafted gear stays (the owner, 2026-10-11).
 ns.RecipeBook = { IsCrafted = function(_, itemID) return itemID == GREEN_BOOTS end }
 check("crafted gear is never sent", QueueMail:GoesToDisenchanter(GREEN_BOOTS, 2), false)
 Reset()

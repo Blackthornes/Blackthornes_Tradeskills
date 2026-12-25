@@ -1,5 +1,4 @@
--- The report after a mailbox visit (2026-09-28: "better mail tracking
--- and reporting after mails are collected ... keep with the dopamine hits").
+-- The report after a mailbox visit (asked 2026-09-28).
 --
 -- Logic/MailHaul.lua works out what was collected from the difference between
 -- one reading of the inbox and the next, because mail has no id. What matters

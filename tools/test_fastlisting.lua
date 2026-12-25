@@ -1,7 +1,7 @@
 -- Fast listing: one search checks the Sell list, then each click lists.
 --
--- Asked 2026-10-14: "can we speed up the posting speed on the AH instead of
--- waiting 5 seconds". Every click used to search for its one item, wait for
+-- Asked 2026-10-14: listing without the five second wait.
+-- Every click used to search for its one item, wait for
 -- the answer and then ask Yes or No. Now:
 --
 -- What must hold:

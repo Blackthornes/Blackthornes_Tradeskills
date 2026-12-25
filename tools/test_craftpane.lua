@@ -461,9 +461,8 @@ end
 -- Clearing the profession tabs on the window's right-hand edge
 --------------------------------------------------------------------------------
 
--- Asked 2026-09-21: "the Craft queue is also overlapping the buttons to the
--- right of the blizzard UI. There are Profession buttons on the right hand
--- side of the blizzard UI". Blizzard anchors those tabs OUTSIDE the frame's
+-- Reported 2026-09-21: the pane covered the profession buttons on the right
+-- of the game's window. Blizzard anchors those tabs OUTSIDE the frame's
 -- own rectangle, so GetRight() reports the window and not the tabs, and
 -- docking at TOPRIGHT + a small gap lands straight on them.
 local function FrameWithChildren(right, childRights)
@@ -581,7 +580,7 @@ end
 -- Row text stops clear of the controls beside it
 --------------------------------------------------------------------------------
 
--- Same report: "the words on teh Craft queue extend under the buttons".
+-- Same report: a row's words ran under its buttons.
 -- The two lines used to take a width worked out from PANEL_WIDTH, but a row is
 -- narrower than the panel -- the list is inset 14 either side and the scroll
 -- bar takes 10 more -- so the text was laid out 214 wide in a 194 space, or

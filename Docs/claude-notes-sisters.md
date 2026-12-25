@@ -461,8 +461,8 @@ making it frees, `Crafting:SlotsFreed`; nil with "Craft what frees bag space
 first" off), which Butler's `Jobs.Order` sorts its plain crafts by (the
 owner, 2026-10-15). Keep it stable.
 
-Butler's step list for jobs on other characters (the owner asked
-2026-10-11: "craft Medium Leather on another, then send it back") calls
+Butler's step list for jobs on other characters (2026-10-11: craft on
+another character, then send it back) calls
 two more, inside a pcall:
 
 ```lua
@@ -556,7 +556,7 @@ reads them. From 2026-10-18 the Buy materials button over the vendor
 window hid while Butler was loaded with `openAtVendor` on, trusting Butler's
 Buy row; but that row is out of sight when Butler's window is shut, folded
 or on All Characters, and players lost Buy. Since 2026-11-21 (the owner
-tapped "Build A and B") the button stays at `MerchantFrame`'s top right
+said yes) the button stays at `MerchantFrame`'s top right
 whether Butler is loaded or not; with Butler loaded (`UI.ButlerLoaded`) it
 only hides when this vendor has nothing the queue needs, instead of the
 grey "Nothing needed here". Butler's own bar shows a "Buy %d" button at

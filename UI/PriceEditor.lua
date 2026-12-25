@@ -3,9 +3,8 @@
 --
 -- Asked 2026-10-08: a player wanted to sell under market value to get rid of
 -- a bad buy, and was going back to the plain auction house to type the price.
--- "Some way to super easily see the suggested price, 7s 21c, and change that
--- to 6s. Then I can easily see 6 units * 6s = 36s total. Or change the 43s 26c
--- to 40s and have it broken up by unit."
+-- They wanted to see the suggested price, change it for one, and see the
+-- total at once.
 --
 -- So: the price each, how many, and the total, all three editable and kept in
 -- step, with the suggested price beside them and one click back to it. The

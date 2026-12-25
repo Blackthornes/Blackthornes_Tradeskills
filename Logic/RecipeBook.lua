@@ -1,9 +1,8 @@
 -- Blackthornes Tradeskills -- Logic/RecipeBook.lua
 -- Every recipe, learned or not, and what each is worth making.
 --
--- Asked 2026-10-05 by a player: "is there a way to see make costs and
--- disenchants for a recipe you haven't learnt yet? Would love to know if
--- it's worth it to get a recipe or not at a glance", at the auction house
+-- A player asked (2026-10-05) what a recipe not learned yet would cost to
+-- make and disenchant for, to tell if it is worth buying: at the auction house
 -- and as a list of every recipe a profession has.
 --
 -- The rest of the addon only knows recipes a character has learned, read
@@ -86,7 +85,7 @@ end
 
 -- Skill levels Forever changed from Classic, as players reported them
 -- before a recipe item's tooltip had been read on this account (a player
--- on Discord, 2026-10-09: "Seems levels have changed a bit?"). Keyed by
+-- noticed the change, 2026-10-09). Keyed by
 -- the recipe's name in lower case. What the game's own tooltip says wins
 -- over these (RecipeBook:LearnSkill).
 local FOREVER_SKILLS = {
@@ -549,7 +548,7 @@ end
 
 --- Is this item made by a profession? Any recipe in the book or seen in a
 --- profession window, learned or not. The disenchanter's mail leaves these
---- out (the owner, 2026-10-11: "disenchantable, non-crafted items").
+--- out (the owner, 2026-10-11).
 function RecipeBook:IsCrafted(itemID)
     itemID = tonumber(itemID)
     if not itemID then return false end

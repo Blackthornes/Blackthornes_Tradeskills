@@ -218,9 +218,8 @@ local PANEL_MIN_HEIGHT = 200
 local COLLAPSE_KEY = "postPanelCollapsed"
 
 -- The Sell and Buy switch under the title. Buy is the craft queue's shopping
--- list, the one beside the profession window (2026-10-01: "could we
--- have a shopping list also appear on the actual AH UI somewhere that's not
--- in the way?"). Sharing this panel puts it at the auction house without
+-- list, the one beside the profession window (asked 2026-10-01).
+-- Sharing this panel puts it at the auction house without
 -- taking any more of the screen.
 local SWITCH_HEIGHT = 28
 local SHOPPING_ROW_HEIGHT = 28
@@ -3069,8 +3068,8 @@ function PostPanel:UpdateSearchAll(lines)
     button.tooltipText = L["Searches the auction house for everything on this list. Pick one and how many you need fills in."]
 end
 
--- Clicking the row searched already, but nothing said so. Asked for: "a button
--- would be clearer to a new user". The same size as the sell list's List
+-- Clicking the row searched already, but nothing said so. A button is
+-- clearer to someone new. The same size as the sell list's List
 -- (BUTTON_WIDTH, measured by LayMetrics).
 
 --- The craft pane's shopping row, with a Search button at its right end and

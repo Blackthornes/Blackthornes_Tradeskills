@@ -2512,8 +2512,8 @@ end
 -- Queued crafts, beside the pane
 --------------------------------------------------------------------------------
 
--- Asked 2026-09-28: "show the crafting queue out to the right of this Craft
--- queue window once things are queued." The queue itself, in the order it is
+-- Asked 2026-09-28: the queue in a strip to the right of the craft pane,
+-- once something is queued. The queue itself, in the order it is
 -- worked through, each entry with its own Craft button, so nothing here needs
 -- the main window. A child of the pane, so it hides whenever the pane does.
 

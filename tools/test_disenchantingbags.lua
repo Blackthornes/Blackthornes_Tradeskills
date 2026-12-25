@@ -1,7 +1,7 @@
 -- The Disenchanting tab's bags list, drawn without a game client.
 --
--- Asked 2026-09-29: "Can we setup a way to Disenchant items in your bag
--- under the Disenchant tab?" What this pins down:
+-- Asked 2026-09-29: disenchant what is in the bags from this tab.
+-- What this pins down:
 --   * the tab still opens on the auction house deals, as before;
 --   * the My Bags page lists the bag rows with their own columns;
 --   * the top row is picked by itself and the Disenchant button is armed on

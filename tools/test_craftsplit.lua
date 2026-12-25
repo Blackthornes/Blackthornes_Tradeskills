@@ -127,8 +127,8 @@ check("the extra with one more item is not a craft", quantity(500) == 2)
 
 print("\nsub-crafts say one line for the batch")
 
--- The owner's chat, 2026-12-04: "BTS made 1 of [Bolt of Mageweave], as
--- materials for another craft" after every "You create", four times over.
+-- Seen 2026-12-04: a sub-craft wrote its own chat line after every cast of
+-- the batch.
 settle()
 -- The sub-craft's parent is left out here, so it is not worked out again.
 local rebuild = Queue.RebuildDependencies

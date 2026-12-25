@@ -1,7 +1,6 @@
 -- A craft learned after weeks of scans still graphs those weeks (a
--- player's report, 2026-11-29: "I learned some new recipes in the last 24
--- hours and the price history for those crafts only goes back 24 hrs,
--- despite running multiple full scans each day").
+-- player's report, 2026-11-29: the graph of a craft just learned went back
+-- one day, after many days of full scans).
 --
 -- Every scan keeps one market value a day, for two weeks, for every item
 -- it sees. Only once a character can craft an item does it also keep an

@@ -946,7 +946,7 @@ Queue and Level Up tabs still show them. `Cooldowns.seenVersion` (in the
 road's key) moves only when a craft is first seen waiting. Tested in
 `tools/test_roadto300.lua`.
 
-Road choices (players' asks, the owner said "Do 1-10" on the 2026-11-26
+Road choices (players' asks, the owner said build them from the 2026-11-26
 improvement mockups, `ts-improve-5-road-choices`, which covers its words):
 - **Stop At: 150 / 225 / 300** on the road's bar (`RoadPlan.StopAt`,
   `RoadPlan.STOPS`; `roadStopAt` account wide, 300 unless picked, never
@@ -1481,7 +1481,7 @@ in either order. Without Butler nothing changes. Tested in
 `tools/test_sharedwindow.lua` (all five) and Butler's `tools/test_onewindow.lua`.
 
 
-Window per place (ts-improve-2, the owner said "Do 1-10" on the
+Window per place (ts-improve-2, the owner said build it from the
 mockups, 2026-11-26): "At The Auction House:", "At A Profession:" and
 "At The Mailbox:" on the Windows page, each Full Window, Slim Panel,
 Round Button or Stay Closed. Saved account wide as `windowAtAuction`,
@@ -1786,8 +1786,8 @@ while Equipment is loaded.
 ## Craft First on the Sell list
 
 A player's Truesilver Ore kept coming up on the Sell tab while Butler said
-smelt it (2026-11-17). The owner said build it, off unless ticked: "I don't
-want to put in more things that prevent people from selling on the AH."
+smelt it (2026-11-17). The owner said build it, off unless ticked, so
+nothing new keeps an item off the auction house by itself.
 "Craft First:" on the Pricing page, under Keep Upgrades for Alts, saved as
 `sellHoldsCraftFirst` (never rename it). While ticked,
 `SisterKeeps:CraftReason` asks `Butler:CraftFor` (the same check Butler's
@@ -1818,7 +1818,7 @@ already names the Queue tab (a noun in German). Tested in
 
 ## Keep on this character
 
-A player asked (2026-10-18, the owner said build it, "bigger number"):
+A player asked (2026-10-18, the owner said build it):
 the Sell list's x hides an item on every character, so there was no way
 to keep a few potions on one character and sell the rest on another.
 Right-click a row on the Sell list (`UI/KeepBox.lua`, the house frame,
@@ -2548,9 +2548,8 @@ minutes asks nothing. Canceling by wheel was not worked on. Tested in
 `tools/test_wheelpass.lua`, `tools/test_auctionwheel.lua` and
 `tools/test_fastlisting.lua`.
 
-No search after a recent scan (the owner, 2026-11-23: rechecking after a
-quick scan "is just adding too much time and extra clunkiness to posting
-items", Sell tab only): `ScannedLately` now holds for `SCAN_FRESH_FOR`
+No search after a recent scan (the owner, 2026-11-23: checking again after a
+quick scan slows listing down, Sell tab only): `ScannedLately` now holds for `SCAN_FRESH_FOR`
 (900, the quick scan's own wait). It
 also reads the saved stamp `Prices:GetLastScan()` (a full scan, or a sweep
 that ran to the page limit, for this realm and faction), so a /reload or
@@ -3199,8 +3198,8 @@ stays quiet. The row's badge shows "Pay X" for a planned buy too. Tested in
 `UI/FavorsView.lua` ask the scanner's memory first too (2026-11-24, see
 "Buy Sets").
 
-To Disenchant with an empty pool (2026-11-23, a player's report: "Nothing
-to snipe yet. Scan the auction house first." after a scan). Disenchant
+To Disenchant with an empty pool (2026-11-23, a player's report: it still
+asked for a scan right after one). Disenchant
 reads no new item while the auction house is open, and Snipe only runs
 there, so scanned gear with no saved facts was never watched.
 `Disenchant:ReadHeld(itemID)` reads an item the client already holds and
@@ -3552,7 +3551,7 @@ the same.
 ### No title plate across a window's top
 
 The owner (2026-12-02, on the Zone Board): the diamond title plate was not needed; the Kills & Loot panel looks better without one, and the same for every window
-with that bar. He picked "Take it off everywhere". `Titanforged:Dress`
+with that bar, so it is gone everywhere. `Titanforged:Dress`
 (`UI/Titanforged.lua`) no longer draws the pointed plate: `title` is now
 plain gold words in the top left corner, as Kills & Loot names itself,
 kept as `trim.plate` (`.label`, `:SetTitle`) so callers and the folded bar
@@ -3654,7 +3653,7 @@ same.
   items.
 - **CurseForge descriptions are features only.** Leave out privacy or
   "your data stays yours" notes and any explanation of public emotes or their
-  switches: "they don't care to know this." Those belong in the README and
+  switches: players don't need them there. Those belong in the README and
   CHANGELOG.
 - **Smooth play comes first, but never at the cost of looks** (the owner,
   2026-10-09, after a hitch while crafting). Nothing on a timer or
@@ -3735,7 +3734,7 @@ holds for every word a player reads.
 
 ## Shelves, dock places and the All Addons page (2026-11-16)
 
-The owner said "build them all" for the UI cleanup ideas (2026-11-16). What
+The owner said yes to all the UI cleanup ideas (2026-11-16). What
 landed in `UI/SharedWindow.lua` (FILE_VERSION 8, the same file in all five;
 `UI/WhatsNew.lua` stays FILE_VERSION 7):
 
@@ -4922,7 +4921,7 @@ the days since the pair before), unpacked in place on first read
 `record.trend`. The trend itself and Tradeskills' own graph still read 7
 or 14 days. Tested in `tools/test_trendpack.lua`.
 
-Step two (the owner picked "build it as the mockup", 2026-11-26), on the
+Step two (built as the mockup, 2026-11-26), on the
 Data page under Remove Old Prices: "Saved Data:" shows about how big the
 save is (`TidyUp:Measure`, added up over frames, measured again after ten
 minutes or a tidy) with a Tidy Up button, and "Keep Price History For:"
@@ -5802,7 +5801,7 @@ seller) and the "kept" part of `tools/test_recipebookview.lua`.
 
 ## Items the game won't disenchant (2026-12-02)
 
-The owner: "Dreambough Wands cannot be Disenchanted." Forever added it as an
+The Dreambough Wand can't be disenchanted. Forever added it as an
 Enchanting craft; it looks like any green wand, so the lists took it for
 disenchantable. `Disenchant:IsDisenchantable` now says no to:
 
@@ -6119,8 +6118,7 @@ What holds a vendor material back (`Vendor:GetNeeded`):
 What changed:
 
 - The button is never greyed for a material that is cheaper at the
-  auction house (the owner, 2026-12-04: "It should be available for the
-  player to use if they so chose"). When every material this vendor sells
+  auction house (the owner, 2026-12-04: the player decides). When every material this vendor sells
   is cheaper there, `Vendor:GetNeeded` returns those as its lines, each
   marked `cheaperAtAuction`, so the button, Butler's Buy row and
   `/bts buy` all buy them here. The hover lists them and ends with the
@@ -6313,7 +6311,7 @@ The Ready to Sell redesign (PR 1670) moved each row's deposit into its hover. A 
 
 ## Keep on Hand (2026-12-05)
 
-A player asked on Discord for "keep in stock for me" (camping gear); the
+A player asked for a way to keep crafts for their own use (camping gear); the
 owner said build it from the mockup. Apart from the auction house's Keep in
 Stock on purpose: that one refills after a sale, this one keeps copies for
 the player's own use.

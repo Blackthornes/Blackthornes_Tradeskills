@@ -74,8 +74,8 @@ local COLUMNS = {
 -- Any column but the name can be hidden (UI/Columns.lua).
 ns.Columns:Register("deals", L["Deals"], COLUMNS)
 
--- The flips are put away for now (the owner, 2026-10-13: "get rid of Flips
--- under Deals for now"), so the tab is Favors and Writs. Their code, lists
+-- The flips are put away for now (the owner,
+-- 2026-10-13), so the tab is Favors and Writs. Their code, lists
 -- and saved settings all stay; setting ns.DEALS_FLIPS before this file
 -- loads brings them back as the first view (the tests do).
 local SHOW_FLIPS = ns.DEALS_FLIPS == true

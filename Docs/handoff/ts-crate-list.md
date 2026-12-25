@@ -1,6 +1,6 @@
 # Crate Shopping List (design handoff)
 
-The owner asked for this on 2026-11-16 and said "build it", which also
+The owner asked for this on 2026-11-16 and said to build it, which also
 approved the words below. Mockup: project files
 `previews/ts-crate-list/index.html` and `crate-list-mockup.png`.
 

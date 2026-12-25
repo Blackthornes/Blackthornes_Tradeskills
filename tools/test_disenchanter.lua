@@ -1,6 +1,5 @@
 -- The Enchanting tab's Disenchant button, as far as it can be seen without a
--- game client (2026-09-27: "we also need ... disenchanting items in
--- inventory").
+-- game client (asked 2026-09-27).
 --
 -- The cast itself needs the game. What this pins down is everything around
 -- it: when the button is offered at all, that it is aimed at the right bag
