@@ -120,6 +120,17 @@ check("Wool to the one who needs most", needs and needs[WOOL] and needs[WOOL].to
 needs[LINEN].count = 1
 check("a fresh table each time", Butler:AltLevelUp()[LINEN].count, full)
 
+-- What the alt's road queued is asked for by the alt's own key (a player's
+-- report, 2026-12-25), so what is mailed is what it bought the rest of.
+local asked = {}
+ns.Queue = { version = 1, RoadKept = function(_, line, who) asked[who] = line return {} end }
+Alt:Forget()
+Butler:AltLevelUp()
+check("the alt's queued road is read", asked[MIRA], 197)
+check("never the one playing's", asked[ME], nil)
+ns.Queue = nil
+Alt:Forget()
+
 -- 2.
 records[MIRA].inventory = { [LINEN] = 10 }
 records[MIRA].inventoryAt = 2

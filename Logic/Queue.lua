@@ -2083,6 +2083,24 @@ DropBuysFor = function(itemID)
     return RemoveBuysWhere(function(line) return line.forItem == itemID end)
 end
 
+-- Keep the stretch of skill a queued craft (or a line to buy for it) is
+-- for, so Road to 300 stays on what it queued when prices move:
+-- `roadSpans` = { { by (character), line, pick (Pick By), from, to } }
+-- (never rename it). It goes when the craft or line goes. A newer stretch
+-- takes the place of one it overlaps.
+local function KeepRoadSpan(held, span)
+    if not (span and span.by and span.from and span.to and span.from < span.to) then return end
+    local spans = {}
+    for _, old in ipairs(held.roadSpans or {}) do
+        if old.by ~= span.by or old.line ~= span.line or old.pick ~= span.pick
+            or old.to <= span.from or old.from >= span.to then
+            spans[#spans + 1] = old
+        end
+    end
+    spans[#spans + 1] = { by = span.by, line = span.line, pick = span.pick, from = span.from, to = span.to }
+    held.roadSpans = spans
+end
+
 --- Have `count` of an item on the shopping list for a piece of gear. Set,
 --- not added, so a second click on the same gear changes nothing.
 -- @param itemID   what to buy
@@ -2094,7 +2112,7 @@ end
 --   so it stays until its x or Clear all. With `crafts` (Road to 300's Queue
 --   Step), the line is kept with how many crafts it was for, and once the
 --   character learns the recipe Queue:QueueLearned queues them and lets the
---   line go.
+--   line go. `span`: the stretch of the road it is for (KeepRoadSpan).
 -- @return true, or nil and why
 function Queue:EnsureBuy(itemID, count, forItem, forRecipe)
     itemID, forItem = tonumber(itemID), tonumber(forItem)
@@ -2116,6 +2134,7 @@ function Queue:EnsureBuy(itemID, count, forItem, forRecipe)
             and line.forRecipe == recipeID and MineToSee(line, selfKey) then
             local crafts = recipeID and tonumber(forRecipe.crafts) or nil
             if crafts then line.forCrafts = math.max(tonumber(line.forCrafts) or 0, math.floor(crafts)) end
+            if recipeID then KeepRoadSpan(line, forRecipe.span) end
             if line.count == count then return true end
             line.count = count
             self:Notify()
@@ -2129,6 +2148,7 @@ function Queue:EnsureBuy(itemID, count, forItem, forRecipe)
         forCrafts = recipeID and tonumber(forRecipe.crafts) and math.floor(tonumber(forRecipe.crafts)) or nil,
         owner = selfKey, addedAt = time(),
     }
+    if recipeID then KeepRoadSpan(buys[#buys], forRecipe.span) end
     self:Notify()
     return true
 end
@@ -2205,6 +2225,7 @@ function Queue:QueueLearned()
                 order[#order + 1] = have
             end
             have.crafts = math.max(have.crafts, math.floor(tonumber(line.forCrafts)))
+            have.spans = have.spans or line.roadSpans
         end
     end
 
@@ -2214,6 +2235,8 @@ function Queue:QueueLearned()
         if mine and want.crafts > 0 then
             local ok, done = pcall(self.Ensure, self, want.recipeID, want.crafts)
             if ok and done then
+                local _, entry = self:Find(want.recipeID, true)
+                for _, span in ipairs(entry and want.spans or {}) do KeepRoadSpan(entry, span) end
                 RemoveBuysWhere(function(line) return line.forRecipe == want.recipeID end)
                 want.name = mine.name or want.name
                 queued[#queued + 1] = want
@@ -2255,11 +2278,57 @@ end
 --- earlier step for more bag space: a later step may give no points yet
 --- (a player on Discord, 2026-12-02). `forRoadStep` holds the skill line;
 --- never rename it.
-function Queue:MarkRoadStep(recipeID, line)
+-- @param span  optional: the stretch of skill it is for (KeepRoadSpan)
+function Queue:MarkRoadStep(recipeID, line, span)
     local _, entry = self:Find(tonumber(recipeID), true)
     if not entry then return false end
     entry.forRoadStep = line or true
+    KeepRoadSpan(entry, span)
     return true
+end
+
+--- Let go of the stretches one character's road was queued for, before
+--- Queue To queues the road again. The crafts themselves stay queued.
+function Queue:ForgetRoad(line, who, pick)
+    if not who then return end
+    for _, list in ipairs({ self:GetAll(), Buys(false) }) do
+        for _, held in ipairs(list) do
+            local spans = type(held) == "table" and held.roadSpans
+            for index = #(spans or {}), 1, -1 do
+                local span = spans[index]
+                if span.line == line and span.pick == pick and SameCharacter(span.by, who) then
+                    table.remove(spans, index)
+                end
+            end
+            if spans and #spans == 0 then held.roadSpans = nil end
+        end
+    end
+end
+
+--- What a character's road has queued: { [recipeID] = { crafts, spans } },
+--- the crafts still to make and the stretches of skill they are for.
+--- Materials listed for a recipe still to learn count too.
+function Queue:RoadKept(line, who, pick)
+    local kept = {}
+    if not who then return kept end
+    local function Take(held, recipeID, crafts)
+        if not recipeID or (tonumber(crafts) or 0) <= 0 then return end
+        for _, span in ipairs(held.roadSpans or {}) do
+            if span.line == line and span.pick == pick and SameCharacter(span.by, who) then
+                local have = kept[recipeID] or { crafts = 0, spans = {} }
+                kept[recipeID] = have
+                have.crafts = math.max(have.crafts, tonumber(crafts))
+                have.spans[#have.spans + 1] = span
+            end
+        end
+    end
+    for _, entry in ipairs(self:GetAll()) do
+        if not entry.isDependency then Take(entry, entry.recipeID, entry.quantity) end
+    end
+    for _, buy in ipairs(Buys(false)) do
+        if type(buy) == "table" then Take(buy, buy.forRecipe, buy.forCrafts) end
+    end
+    return kept
 end
 
 --- A craft is queued now: lines put on the list to buy for that recipe
