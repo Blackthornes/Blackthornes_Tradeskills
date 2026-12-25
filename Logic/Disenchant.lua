@@ -1369,6 +1369,21 @@ function Disenchant:GetBestEnchanter()
     return best, who
 end
 
+--- Does any of your characters have Enchanting? GetBestEnchanter's test,
+--- stopping at the first one: every craft analysed asks this.
+function Disenchant:AnyEnchanter()
+    local characters = ns.db and ns.db.characters
+    if type(characters) ~= "table" then return false end
+    for _, record in pairs(characters) do
+        for _, profession in ipairs(type(record) == "table" and record.professions or {}) do
+            if type(profession) == "table" and profession.learned ~= false and IsEnchanting(profession) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 --- Weapons and armour only, asked of the instant lookup, which answers
 --- without the item being cached. Saves asking the client to load thousands
 --- of scanned items that could never be disenchanted.

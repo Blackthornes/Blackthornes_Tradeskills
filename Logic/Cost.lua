@@ -551,6 +551,11 @@ end
 --   (Logic/RecipeBook.lua). Not carried down to sub-crafts, which are
 --   always ones this character can make.
 --
+-- @param opts.units  an empty table to hand to a run of calls made at one
+--   moment (Butler asks about every bag item in a row): each material's unit
+--   cost is kept in it, so one a dozen crafts use is priced once. The caller
+--   throws it away when a price could have changed.
+--
 -- @return result table:
 --   total        copper cost of a single craft, or nil when unpriceable
 --   perUnit      cost per output item
@@ -592,7 +597,15 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
     for _, reagent in ipairs(recipe.reagents or {}) do
         local itemID, quantity = reagent.itemID, reagent.quantity
 
-        local unitCost, source = self:GetReagentUnitCost(itemID)
+        local unitCost, source
+        local units = opts and opts.units
+        local unit = units and units[itemID]
+        if unit then
+            unitCost, source = unit.cost, unit.source
+        else
+            unitCost, source = self:GetReagentUnitCost(itemID)
+            if units then units[itemID] = { cost = unitCost, source = source } end
+        end
         local crafted = false
         local subCost
         -- The other character who makes it, when it is not made here.

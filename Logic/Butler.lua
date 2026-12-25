@@ -938,10 +938,11 @@ end
 
 --- What one craft of a recipe puts in the pocket, sold the best way: copper,
 --- or nil when it has no real price.
-local function CraftNet(recipeID)
+-- @param cost  the recipe's costing, when it is the one Analyse would make
+local function CraftNet(recipeID, cost)
     local profit = ns.Profit
     if not (profit and profit.Analyse) then return nil end
-    local ok, analysis = pcall(profit.Analyse, profit, recipeID, SelfKey(), "best")
+    local ok, analysis = pcall(profit.Analyse, profit, recipeID, SelfKey(), "best", nil, { cost = cost })
     if not ok or type(analysis) ~= "table" or not analysis.priceable then return nil end
     local way = analysis.ways and analysis.via and analysis.ways[analysis.via]
     if type(way) ~= "table" or not way.revenue then return nil end
@@ -954,8 +955,19 @@ local function CraftNet(recipeID)
     return net
 end
 
+--- The materials' unit costs a run of Weigh calls shares: Butler asks about
+--- every bag item in one go, and the same cloth is in dozens of crafts. Only
+--- for that one frame, and only while no price or setting changes in it.
+local function Units(kept)
+    local now, prices, settings = Now(), ns.Prices and ns.Prices.changes, ns.Config and ns.Config.changes
+    if not kept.units or kept.unitsAt ~= now or kept.unitsPrices ~= prices or kept.unitsSettings ~= settings then
+        kept.units, kept.unitsAt, kept.unitsPrices, kept.unitsSettings = {}, now, prices, settings
+    end
+    return kept.units
+end
+
 --- One recipe weighed for one item, or nil.
-local function Weigh(itemID, recipeID, carried)
+local function Weigh(itemID, recipeID, carried, units)
     local recipe = ns.Recipes:Get(recipeID)
     if not recipe then return nil end
     local per = 0
@@ -966,11 +978,15 @@ local function Weigh(itemID, recipeID, carried)
     local crafts = math.floor(carried / per)
     if crafts < 1 then return nil end
 
-    local net = CraftNet(recipeID)
-    if not net then return nil end
-
-    local okCost, cost = pcall(ns.Cost.GetCraftCost, ns.Cost, recipeID, nil, nil, { valueOwned = true })
+    -- Costed once: with "Charge for Own Materials" on, as it comes, this is
+    -- the costing the profit is worked out from too.
+    local okCost, cost = pcall(ns.Cost.GetCraftCost, ns.Cost, recipeID, nil, nil,
+        { valueOwned = true, units = units })
     if not okCost or type(cost) ~= "table" or not cost.priceable then return nil end
+
+    local charged = ns.Config and ns.Config.Get and ns.Config:Get("valueOwnedMaterials")
+    local net = CraftNet(recipeID, charged and cost or nil)
+    if not net then return nil end
 
     local others, needs, uses = 0, {}, {}
     for _, line in ipairs(cost.reagents or {}) do
@@ -1032,7 +1048,7 @@ function Butler:CraftFor(item, carried)
                 local key = recipeID .. ":" .. itemID .. ":" .. have
                 local weighed = kept.crafts[key]
                 if weighed == nil then
-                    weighed = Weigh(itemID, recipeID, have) or false
+                    weighed = Weigh(itemID, recipeID, have, Units(kept)) or false
                     kept.crafts[key] = weighed
                 end
                 if weighed and (not best or weighed.perItem > best.perItem) then best = weighed end
