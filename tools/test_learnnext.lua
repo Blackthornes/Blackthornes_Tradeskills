@@ -57,7 +57,7 @@ ns.RECIPE_BOOK = {
     [3] = { 165, 120, 103, 1, 1, { LEATHER, 2 }, "Vendor Belt" },
     [4] = { 165, 95, 104, 1, 1, { LEATHER, 1 }, "Known Gloves", t = 100 },
     [5] = { 165, 60, 105, 1, 1, { LEATHER, 1 }, "Grey Cap", t = 50 },
-    [6] = { 165, 110, 106, 1, 1, { LEATHER, 1 }, "Soon Cloak", t = 900 },
+    [6] = { 165, 110, 106, 1, 1, { THREAD, 2 }, "Soon Cloak", t = 900 },
     [7] = { 165, 100, 107, 1, 1, { LEATHER, 1 }, "Dropped Vest" },
     [8] = { 165, 150, 108, 1, 1, { LEATHER, 1 }, "Far Kilt", t = 2000 },
     [9] = { 165, 160, 109, 1, 1, { LEATHER, 1 }, "Expert Hood", t = 3000 },
@@ -89,7 +89,6 @@ ns.LEARN_SPOTS = {
       { "Expert Ed", "Ironforge", 35, 35, "A", 225 },
     },
   },
-  MATERIALS = { [6] = { THREAD, 2 } },
   MADE = { [6] = 206 },
   VENDORS = { ["Alli|Wetlands"] = { 25, 25 }, ["Hordey|Orgrimmar"] = { 1, 1 } },
 }

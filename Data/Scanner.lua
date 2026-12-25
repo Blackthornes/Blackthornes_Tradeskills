@@ -2078,6 +2078,10 @@ function Scanner:ScanItem(itemID, callback, opts)
             local refused = Scanner.pendingItem
             Scanner.pendingItem = nil
 
+            -- Never sent, so the next click has to ask again rather than be
+            -- told the price was just checked.
+            Scanner.recentItemScans[recentKey] = nil
+
             ns.Warn(L["the game refused the search"])
 
             -- Say so now rather than leaving the caller to time out. A button

@@ -165,3 +165,13 @@ check("the worn belt is not read as banked",     Inventory:GetSellableBankCount(
 room, onHand = Room(BELT)
 check("so it is not on hand",                    onHand, 0)
 C_Item.GetItemCount = plain
+
+print("")
+print("a bank with tabs: bag -1 still answers, with items nobody can take out")
+equipped, bags = {}, { [0] = {}, [6] = { { itemID = CLOTH, stackCount = 7 } } }
+bankSlots, bank = { { itemID = BELT, stackCount = 1 } }, {}
+Enum.BagIndex.CharacterBankTab_1 = 6
+Inventory:SnapshotBank()
+check("the ghost belt is not in the bank count",  record.bank and record.bank[BELT], nil)
+check("the tab's cloth is",                       record.bank and record.bank[CLOTH], 7)
+Enum.BagIndex.CharacterBankTab_1 = nil

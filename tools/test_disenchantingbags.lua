@@ -93,7 +93,7 @@ local function ResetBags()
           sellsAt = "auction", gain = 400, beatsSale = true,
           breakdown = { facts = { itemLevel = 20, qualityName = "uncommon", skill = 1 }, outcomes = {} } },
         { kind = "bag", itemID = 22, name = "Boots", count = 1, value = 300, sells = 900,
-          sellsAt = "vendor", gain = -600, beatsSale = false,
+          sellsAt = "vendor", gain = -615, beatsSale = false,
           breakdown = { facts = {}, outcomes = {} } },
     }
 end
@@ -198,7 +198,8 @@ check("and how many are carried", row.cells[4].text == "2")
 check("the auction columns are hidden", row.cells[5].shown == false and row.cells[6].shown == false)
 
 list.opts.updateRow(row, bagRows[2])
-check("an item that sells better shows the loss in red", row.cells[1].text == "-600"
+-- 300 less the auction cut on the materials is 285, against 900.
+check("an item that sells better shows the loss in red", row.cells[1].text == "-615"
     and row.cells[1].color == "loss")
 check("and what a vendor pays when that is more", row.cells[3].text == "900")
 

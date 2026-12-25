@@ -989,7 +989,19 @@ function Snipe:DropMet()
     end
     if #kept ~= #pool then
         pool = kept
-        if cursor > #pool then cursor = 1 end
+        -- Out of this pass too, or the next search still asks for them.
+        local left, at, unasked = {}, cursor, 0
+        for i, row in ipairs(lane) do
+            if Snipe.Need(row.want, row.id) > 0 then
+                left[#left + 1] = row
+            elseif i < cursor then
+                at = at - 1
+            else
+                unasked = unasked + 1
+            end
+        end
+        lane, cursor = left, at
+        if self.pass then self.pass.total = math.max(0, self.pass.total - unasked) end
     end
     local finds, dropped = {}, false
     for _, find in ipairs(self.finds) do
@@ -1095,7 +1107,10 @@ function Snipe:OnBrowseResults()
     for id, hit in pairs(cheapest) do
         local worth = mine.batch[id]
         if Snipe.IsDealFor(hit.price, worth, kind, pct) and Snipe.Fits(hit.price, self:Left())
-            and not self:WasGone(id, hit.price) then
+            and not self:WasGone(id, hit.price)
+            -- Got enough while the search was out: no find any more.
+            and (kind ~= "lists" or Snipe.Need(mine.wants and mine.wants[id], id) > 0
+                or (self.pending and self.pending.find and self.pending.find == byItem[id])) then
             local find = byItem[id]
             local want = mine.wants and mine.wants[id] or nil
             if find and find.kind == kind then

@@ -505,6 +505,8 @@ function GuildPrices:OnPrices(sender, body, channel)
         if itemID and itemID > 0 and itemID <= self.MAX_ITEM_ID and itemID == math.floor(itemID)
             and ns.Prices.IsCredible(market) and ns.Prices.IsCredible(lowest)
             and not TooFar(itemID, market) then
+            -- A cheapest listing too far off is left out, the rest kept.
+            if TooFar(itemID, lowest) then lowest = market end
             -- Counted as a change only when it moves a price a list
             -- reads (Prices:SharedMoved).
             local prices = ns.Prices

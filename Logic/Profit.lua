@@ -1627,8 +1627,10 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
                 unitRevenue = sellsAt
             end
         elseif average then
+            -- What is counted, not what it lists at: the pane and /bts why
+            -- show the two apart (countsCheapest).
+            analysis.countsCheapest, analysis.listsAt = true, analysis.listsAt or unitRevenue
             unitRevenue, basis, uncertain = average, "average", nil
-            analysis.listsAt = nil
             analysis.priceAverage = from
         end
     end
@@ -2008,7 +2010,14 @@ local function SaleNote(analysis)
     if basis == "uncontested" then return L["What it last sold for"] end
     if basis == "derived" then return L["Materials plus your markup"] end
     if analysis.priceAverage then return L["Average price this week"] end
-    return L["The lowest posting right now"]
+    if analysis.countsCheapest then return L["The lowest posting right now"] end
+    if basis == "average" then return Profit.AVERAGE_WHY end
+    if basis == "mine" then return L["Your own price"] end
+    -- Nobody else has one listed, so it is the market value.
+    if basis == "market" then return L["What it last sold for"] end
+    if basis == "undercut" or basis == "match" or basis == "yours" then return L["The lowest posting right now"] end
+    -- Raised, lowered or overcut: not the lowest posting, so nothing is said.
+    return nil
 end
 
 --- Low and high profit for a craft whose output comes with random rolls
@@ -2645,7 +2654,7 @@ ns.RegisterCommand("why", L["<name, link or row number>: full cost breakdown"], 
         ns.PrintRaw(L.Format("  |c%syou already have the cheapest listing, so staying at market price|r",
             ns.COLORS.profit))
         ns.PrintRaw(L.Format("  you post at     %s  (makes %.1f)",
-            Util.FormatMoney(analysis.unitRevenue), analysis.yield))
+            Util.FormatMoney(analysis.listsAt or analysis.unitRevenue), analysis.yield))
     elseif analysis.priceDerived then
         -- Said before the number, not after it: this one is the addon's own
         -- estimate and reading it as a market price is the mistake to avoid.
@@ -2655,7 +2664,7 @@ ns.RegisterCommand("why", L["<name, link or row number>: full cost breakdown"], 
             Util.FormatMoney(analysis.unitRevenue), analysis.yield))
     else
         ns.PrintRaw(L.Format("  none listed     posting at market %s  (makes %.1f)",
-            Util.FormatMoney(analysis.unitRevenue), analysis.yield))
+            Util.FormatMoney(analysis.listsAt or analysis.unitRevenue), analysis.yield))
     end
     if analysis.priceBasis == "vendor" then
         ns.PrintRaw(L.Format("  |c%sno auction cut or deposit on a vendor sale|r", ns.COLORS.muted))

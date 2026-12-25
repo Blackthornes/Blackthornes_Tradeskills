@@ -155,3 +155,16 @@ check("and plays nothing more", #sounds, 1)
 ns.db.queue = { { recipeID = 20, quantity = 1, crafter = "alt", owner = "alt" } }
 Crafting:NoteQueueMade(1)
 check("only an alt's craft left still counts as done", Crafting:QueueDoneText(), "Queue done. 1 craft made.")
+
+-- An enchant makes no item, so its cast counts it. It never showed the done
+-- line: its crafts were not counted, and the queue it emptied read as
+-- emptied by hand.
+RECIPES[50] = { name = "Enchant Bracer", reagents = {} }
+Crafting.isTradeSkillOpen = true
+ns.db.queue = { { recipeID = 50, quantity = 2, crafter = "me" } }
+local soundsBefore = #sounds
+Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 50)
+check("one enchant left: not done", Crafting:QueueDoneText(), nil)
+Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 50)
+check("the last enchant says the queue is done", Crafting:QueueDoneText(), "Queue done. 2 crafts made.")
+check("and plays the sound", #sounds, soundsBefore + 1)

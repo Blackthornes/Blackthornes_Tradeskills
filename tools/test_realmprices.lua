@@ -395,6 +395,10 @@ do
     check("a bit over 5% is taken", (Realm:GetValue(2600)), 60)
     Send("Fay-Realm", 2600, 12000)
     check("over 10 times his old price is refused", (Realm:GetValue(2600)), 60)
+    bob.ns.Prices:GetTable()[2650] = { market = 1000, minBuyout = 1000, seen = rig.clock - 10 * 86400 }
+    Realm:OnPrices("Gus-Realm", Comm.ToBase36(rig.clock) .. ":" .. Comm.ToBase36(2650) .. ","
+        .. Comm.ToBase36(900) .. "," .. Comm.ToBase36(1) .. ";", "CHANNEL", "BTSPricesA", "4. BTSPricesA")
+    check("a cheapest listing of 1c with a fair market price is left out", (Realm:GetValue(2650, "lowest")), 900)
     check("his old price gives way to one player's newer one", bob.ns.Prices:GetValue(2600), 60)
 
     bob.ns.GuildPrices.GetValue = function(_, itemID) if itemID == 2601 then return 2000, rig.clock end end

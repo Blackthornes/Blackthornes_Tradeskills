@@ -492,6 +492,12 @@ end
 -- The ledger
 --------------------------------------------------------------------------------
 
+--- The part of it that reads the same before the attachments have loaded.
+local function Prefix(mail)
+    return table.concat({ tostring(mail.sender or "?"), tostring(mail.subject or "?"),
+        tostring(mail.cod or 0) }, "|")
+end
+
 --- A stable identity for one mail.
 --
 -- Mail has no id, and indices shuffle as mail is taken, so identity has to be
@@ -504,11 +510,7 @@ end
 -- after, and the ledger wrote the sale down twice. Identity has to be the
 -- things about a mail that cannot change while it sits in the box.
 local function Fingerprint(mail)
-    local parts = {
-        tostring(mail.sender or "?"),
-        tostring(mail.subject or "?"),
-        tostring(mail.cod or 0),
-    }
+    local parts = { Prefix(mail) }
 
     -- Attachments in a fixed order, so the same mail fingerprints the same way
     -- however the client happens to hand back its slots.
@@ -986,6 +988,15 @@ function Mail:Reconcile(mails, complete)
     for key, count in pairs(seen) do
         if count > (inBox[key] or 0) then gone[key] = count - (inBox[key] or 0) end
     end
+    -- Mails still loading, by sender and subject: any mail missing from this
+    -- reading may be one of them.
+    local loading = {}
+    for _, mail in ipairs(mails) do
+        if mail.pending then
+            local start = Prefix(mail)
+            loading[start] = (loading[start] or 0) + 1
+        end
+    end
     -- How many of each old fingerprint turned out to be a shrunk mail.
     local shrunk = {}
 
@@ -1108,9 +1119,11 @@ function Mail:Reconcile(mails, complete)
 
     -- Whatever is in the box now is what has been seen. Taking a mail drops the
     -- count back, so an identical one arriving later reads as new rather than
-    -- as one already recorded.
+    -- as one already recorded. Not for a mail that may only be loading: let
+    -- go here, the next full reading wrote it down again.
     for key, count in pairs(present) do
-        seen[key] = count
+        local start = key:match("^(.*)|[^|]*$")
+        seen[key] = math.max(count, math.min(seen[key] or 0, count + (loading[start] or 0)))
     end
 
     -- A mail that shrank lives on under its new fingerprint, so its old one

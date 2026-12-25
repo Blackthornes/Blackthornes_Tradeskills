@@ -201,6 +201,26 @@ Profit.Analyse = realAnalyse
 check("a price Analyse took from a vendor is labelled as one", vendorCrafts[1001].sells == 50
     and vendorCrafts[1001].sellsAt == "vendor")
 
+print("\na vendor's price against what the materials bring after the cut")
+-- 1200 from a vendor is 1200. Materials worth 1250 sell for 1188.
+local function Worth(value)
+    local realValue = Disenchant.GetValue
+    Disenchant.GetValue = function() return value, false end
+    local craft, bag = CraftRows(false)[1011], nil
+    for _, row in ipairs(Disenchant:GetBagRows({ beatsOnly = false })) do
+        if row.itemID == 1011 then bag = row end
+    end
+    Disenchant.GetValue = realValue
+    return craft, bag
+end
+local craft, bag = Worth(1250)
+check("the vendor pays most", craft.sellsAt == "vendor" and bag.sellsAt == "vendor")
+check("a craft: selling to the vendor pays more", craft.beatsSale == false)
+check("your bags: the same", bag.beatsSale == false)
+check("and it says by how much", bag.gain == 1188 - 1200)
+craft, bag = Worth(1400)
+check("1330 after the cut beats 1200", craft.beatsSale == true and bag.beatsSale == true and bag.gain == 130)
+
 print("\na dropped profession")
 check("its crafts are left out", crafts[1012] == nil)
 check("the others stay", crafts[1001] ~= nil and crafts[1002] ~= nil)

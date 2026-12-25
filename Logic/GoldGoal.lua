@@ -676,9 +676,12 @@ ns.RegisterCommand("gold", L["Goblin Gold: your gold on this realm and side (on,
         if gold and gold > 0 then
             GoldGoal:SetGoalGold(gold)
             ns.Print(L.Format("Goblin Gold: your goal is %s.", ns.Util.FormatMoney(gold * COPPER_PER_GOLD)))
-        else
+        elseif gold == 0 or rest == "" or rest == "off" or rest == "none" then
             GoldGoal:SetGoal(nil)
             ns.Print(L["Goblin Gold: no goal now."])
+        else
+            -- A number it can't read ("5k") leaves the goal alone.
+            ns.Print(L["Goblin Gold: your gold on this realm and side (on, off, goal 5000, reset, transparent)"])
         end
     elseif word == "test" then
         -- Typed only, never in the help line: shows a cheer without

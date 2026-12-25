@@ -200,3 +200,21 @@ owned = {}
 Visit(nil)
 check("and a neutral visit leaves it alone", Auctions:GetPostedCount(BOLT), 5)
 check("the old key is where it was", record.byCharacter[who].items[BOLT], 5)
+
+print("")
+print("a goblin talked to in town, with no auction house open")
+
+Auctions:OnHouseClosed()
+ns.Scanner.isAuctionHouseOpen = false
+auctioneer = nil
+check("is not the neutral house", Auctions:CurrentHouse(), "home")
+ns.Scanner.isAuctionHouseOpen = true
+auctioneer = "Alliance"
+check("and home is still home at the next visit", Auctions:CurrentHouse(), "home")
+Auctions:OnHouseClosed()
+ns.Scanner.isAuctionHouseOpen = false
+auctioneer = "Alliance"
+Auctions:CurrentHouse()
+ns.Scanner.isAuctionHouseOpen = true
+auctioneer = nil
+check("nor is a guess in town kept for the goblin house", Auctions:CurrentHouse(), "neutral")

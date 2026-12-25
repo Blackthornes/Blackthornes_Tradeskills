@@ -173,4 +173,23 @@ settings.sharedChatNotice = false
 Wait(1200)
 check("nothing is said", #said, 0)
 
+
+--------------------------------------------------------------------------------
+print("\nthe chat notice and who shared a scan are kept apart")
+settings.sharedChatNotice = true
+said = {}
+Realm.heard = nil
+Realm:OnAnnounce("Ivy Reed-Realm", Comm.ToBase36(clock), "CHANNEL", "BTSPricesA", "4. BTSPricesA")
+local announced = 0
+for _ in pairs(Realm.heard or {}) do announced = announced + 1 end
+check("one player said they share a scan", announced, 1)
+FromRealm("Jon Pike-Realm", 8000, 5)
+local apart = Realm:Covering(clock) == 1 and Realm.heard.items == nil
+check("prices coming in leave that alone", apart, true)
+if not apart then Realm.heard = nil end
+Wait(1200)
+check("and are still said in chat", said[1], "Got prices for 5 items from 1 player on your realm.")
+check("saying so forgets nobody", Realm:Covering(clock - 1200), 1)
+settings.sharedChatNotice = false
+
 for name, value in pairs(saved) do _G[name] = value end

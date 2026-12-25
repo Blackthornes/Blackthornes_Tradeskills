@@ -537,6 +537,10 @@ check("a newer price over 10 times his fresh one is refused", bob.ns.Prices:GetV
 GuildPrices:OnPrices("Eve-Realm", Comm.ToBase36(clock) .. ":" .. Comm.ToBase36(2589) .. ","
     .. Comm.ToBase36(15000000) .. ";", "GUILD")
 check("a price 10,000 times his own is refused", (GuildPrices:GetValue(2589)), 1100)
+Scan(bob, { [2589] = 1500, [2590] = 2000, [2650] = 1000 }, clock)
+GuildPrices:OnPrices("Ivy-Realm", Comm.ToBase36(clock + 60) .. ":" .. Comm.ToBase36(2650) .. ","
+    .. Comm.ToBase36(900) .. "," .. Comm.ToBase36(1) .. ";", "GUILD")
+check("a cheapest listing of 1c with a fair market price is left out", (GuildPrices:GetValue(2650, "lowest")), 900)
 -- A guildmate sending item IDs no item has, without end, used to grow the
 -- save with every one of them.
 GuildPrices:OnPrices("Eve-Realm", Comm.ToBase36(clock) .. ":" .. Comm.ToBase36(GuildPrices.MAX_ITEM_ID + 1) .. ","

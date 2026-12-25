@@ -1134,7 +1134,7 @@ Prices.SCAN_SLACK = 10 * 60
 function Prices:OthersStandIn(itemID)
     if self:GivesWayToTSM(itemID) then return true, nil end
 
-    local record = itemID and self:GetTable()[itemID]
+    local record = self:ReadRecord(itemID)
     local seen = type(record) == "table" and tonumber(record.seen) or 0
 
     local link = ns.AccountLink
@@ -1592,7 +1592,7 @@ function Prices:GetLinkedValue(itemID, which, scanned)
     local shared, sharedAt = link:PriceFor(itemID, which)
     if not shared then return nil end
     if scanned == nil then scanned = self:GetScanValue(itemID, which) end
-    local record = self:GetTable()[itemID]
+    local record = self:ReadRecord(itemID)
     local seen = type(record) == "table" and tonumber(record.seen) or 0
     if not scanned or (sharedAt or 0) > seen then return shared, sharedAt end
     return nil
@@ -1632,7 +1632,7 @@ function Prices:GetValue(itemID, which)
     if not filled and guild and guild.IsOn and guild:IsOn() then
         local since
         if scanned then
-            local record = self:GetTable()[itemID]
+            local record = self:ReadRecord(itemID)
             since = type(record) == "table" and tonumber(record.seen) or 0
         end
         local shared = guild:GetValue(itemID, which, nil, since)
@@ -1648,7 +1648,7 @@ function Prices:GetValue(itemID, which)
     if not filled and realm and realm.IsOn and realm:IsOn() and (not scanned or self:IsStale(itemID)) then
         local shared, sharedAt = realm:GetValue(itemID, which)
         if shared then
-            local record = self:GetTable()[itemID]
+            local record = self:ReadRecord(itemID)
             local seen = type(record) == "table" and record.seen or 0
             if not scanned or (self:IsStale(itemID) and sharedAt > seen) then
                 scanned = shared
@@ -2705,8 +2705,10 @@ function Prices:HoldsLowest(itemID)
     return record.rivalMin == nil or record.ownMin < record.rivalMin
 end
 
+--- How old your own scan of an item is, read as GetScanValue reads its
+--- price: a goblin house with no scan of it uses your side's.
 function Prices:GetAge(itemID)
-    local record = self:GetTable()[itemID]
+    local record = self:ReadRecord(itemID)
     if not record or not record.seen then return nil end
     return time() - record.seen
 end

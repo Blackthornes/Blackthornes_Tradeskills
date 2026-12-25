@@ -53,6 +53,18 @@ local a = Profit:Analyse(RECIPE, nil, "auction")
 local sum = Profit:Sum(a)
 check("sold at the AH, it starts with Sells For", sum.lines[1].label, "Sells For")
 check("which is the lowest posting", sum.lines[1].note, "The lowest posting right now")
+local function Note(basis, average)
+    return Profit:Sum({ priceable = true, profit = 1, unitRevenue = 1, yield = 1, reagents = {},
+        priceBasis = basis, priceAverage = average }).lines[1].note
+end
+check("your own price is not the lowest posting", Note("mine"), "Your own price")
+check("nobody lists it: what it last sold for", Note("market"), "What it last sold for")
+check("List At: Average Price says so", Note("average"), Profit.AVERAGE_WHY)
+check("undercutting is from the lowest posting", Note("undercut"), "The lowest posting right now")
+check("overcutting, but counted at the cheapest one", Profit:Sum({ priceable = true, profit = 1,
+    unitRevenue = 1, yield = 1, reagents = {}, priceBasis = "overcut", countsCheapest = true }).lines[1].note,
+    "The lowest posting right now")
+check("a price raised to your floor claims nothing", Note("floor"), nil)
 check("the cut is 5% of the sale", Line(sum, "Auction Cut").note, "5% of the sale")
 check("the deposit is there", Line(sum, "Deposit").amount, -100)
 check("the linen is one line", Line(sum, "7 item 2589").amount, -70)

@@ -633,6 +633,8 @@ function RealmPrices:OnPrices(sender, body, channel, channelName, target)
         if itemID and itemID > 0 and itemID <= self.MAX_ITEM_ID and itemID == math.floor(itemID)
             and ns.Prices.IsCredible(market) and ns.Prices.IsCredible(lowest)
             and not TooFar(itemID, market) then
+            -- A cheapest listing too far off is left out, the rest kept.
+            if TooFar(itemID, lowest) then lowest = market end
             -- Counted as a change only when it moves a price a list
             -- reads (Prices:SharedMoved).
             local prices = ns.Prices
@@ -659,10 +661,11 @@ end
 function RealmPrices:NoteHeard(who, items, now)
     if not self:NoticeOn() then return end
     now = now or time()
-    local batch = self.heard
+    -- Apart from `heard`, which holds who announced a scan (OnAnnounce).
+    local batch = self.noticeBatch
     if not batch then
         batch = { items = {}, count = 0, players = {}, playerCount = 0 }
-        self.heard = batch
+        self.noticeBatch = batch
     end
     for itemID in pairs(items) do
         if not batch.items[itemID] then
@@ -692,9 +695,9 @@ end
 
 --- Say what came in from the realm in one line and forget it.
 function RealmPrices:SayHeard(now)
-    local batch = self.heard
+    local batch = self.noticeBatch
     if not batch then return end
-    self.heard = nil
+    self.noticeBatch = nil
     if batch.count > 0 and self:NoticeOn() then
         self.lastNotice = now or time()
         if batch.playerCount == 1 then

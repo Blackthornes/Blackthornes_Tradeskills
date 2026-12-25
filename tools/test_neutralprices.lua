@@ -102,6 +102,15 @@ check("an item with no goblin scan reads your side's price", Prices:GetScanValue
 check("Get reads it the same way", Prices:Get(ORE) and Prices:Get(ORE).market == 500)
 check("the goblin scan's stamp is the goblin house's", Prices:GetLastFullScan() == 2000)
 check("sharing reads your side's price there", Prices:GetHomeTable()[HERB].market == 1800)
+-- The parts that say how old a price is, or whether to trust it, read the
+-- same record the price came from.
+local realTime = time
+time = function() return 2100 end
+check("the age is that of your side's scan it reads", Prices:GetAge(ORE) == 1100)
+check("so it is not called old for having no goblin scan", Prices:IsStale(ORE) == Prices:IsStale(HERB))
+check("a price seen through a link reads the same record", Prices:GetValue(ORE, "market") == 480
+    or Prices:GetValue(ORE, "market") == 500)
+time = realTime
 check("the goblin scan stays off the price graph", #graph == graphed)
 check("the goblin price is saved apart", ns.db.neutralPrices["Realm-Horde"][HERB].market == 2400)
 check("and never holds your side's item", ns.db.neutralPrices["Realm-Horde"][ORE] == nil)

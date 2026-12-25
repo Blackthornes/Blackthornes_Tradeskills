@@ -115,6 +115,15 @@ Book:NoteSeen(2160, { name = "Embossed Leather Vest", outputItemID = VEST, quant
 check("a read with no materials throws it away", Book.merged, nil)
 check("and the book's materials stay", Book:Get(2160).reagents[1].quantity, 7)
 
+print("\nwhat makes an item follows a rebuild")
+Book:NoteSeen(2160, { name = "Embossed Leather Vest", outputItemID = VEST, quantityMin = 1,
+  reagents = { { itemID = LEATHER, quantity = 7 } }, skillLineID = 165 })
+Book:GetAll()
+check("nothing made this pouch yet", Book:IsMadeBy(300002, 165) or false, false)
+Book:NoteSeen(1263001, { name = "Forever Pouch", outputItemID = 300002, quantityMin = 1,
+  reagents = { { itemID = LEATHER, quantity = 5 } }, skillLineID = 2945 })
+check("a new recipe's item is known to be crafted", next(Book:MadeIndex()[300002] or {}) ~= nil, true)
+
 print("\na recipe item's skill is mended in place")
 local tooltips = {
   [PATTERN_BOOTS] = { lines = { { leftText = "Requires Leatherworking (75)" } } },

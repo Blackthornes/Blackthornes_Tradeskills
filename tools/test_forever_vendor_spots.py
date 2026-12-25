@@ -25,6 +25,7 @@ BlackthornesTSDB = {
         [190001] = { ["costs"] = { { ["name"] = "Merchant's Favor", ["amount"] = 25, ["currency"] = 3001 } },
           ["faction"] = "Azeroth Commerce Authority", ["standing"] = "Honored" },
         [190002] = { ["gold"] = 5000 },
+        [190004] = { ["gold"] = 900, ["off"] = 0.1 },
         [190003] = { ["gold"] = "lots", ["costs"] = { { ["name"] = 5 } } },
       } },
   },
@@ -72,6 +73,7 @@ check("a recipe sold for a currency is kept",
       '[190001] = { costs = { { name = "Merchant\'s Favor", amount = 25, currency = 3001 } }, '
       'faction = "Azeroth Commerce Authority", standing = "Honored" }' in text, True)
 check("a recipe sold for gold is kept", "[190002] = { gold = 5000 }" in text, True)
+check("one seen at 10% off is shipped at full price", "[190004] = { gold = 1000 }" in text, True)
 check("a recipe with nothing readable is skipped", "190003" in text, False)
 check("a shipped vendor keeps its recipes", "[190009] = { gold = 700 }" in text, True)
 

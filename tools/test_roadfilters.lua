@@ -78,7 +78,7 @@ ns.LEARN_SPOTS = {
     [2544] = { 1, 50, 100 },
     [1263067] = { 300, 300, 300 },
   },
-  TRAINERS = {}, MATERIALS = {}, MADE = {}, VENDORS = {},
+  TRAINERS = {}, MADE = {}, VENDORS = {},
 }
 
 -- The gloves' dust is cheapest, then the bracer's and cloak's; the bass's

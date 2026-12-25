@@ -672,3 +672,11 @@ Check: Listings found by one suffix's key or name are that suffix's alone.
   They never replace the item's count or average, its cheapest only moves
   for that suffix's own listings, and what they leave out is not sold.
 Why: A check of one "of the Wolf" copy read as the whole item (2026-12-25).
+
+## One field, one use
+Lines: self\.[a-z]\w* = (self\.\w+ or )?\{
+Check: Before a module keeps a table on itself, grep the file for that name.
+  Two features that share one field break each other.
+Why: The realm price notice and the list of who shared a scan both used
+  `RealmPrices.heard`, so with the notice on, prices raised an error or the
+  list was wiped (2026-12-25).

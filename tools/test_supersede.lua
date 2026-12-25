@@ -158,3 +158,17 @@ warned = {}
 Posting.pending = { itemID = 2589, postedBefore = 3, idsBefore = nil }
 Posting:ResolvePending(0, false)
 check("nothing listed at all still warns", #warned > 0)
+
+-- The game refused the search, so nothing was checked: the next click has to
+-- ask again, not be told the price was just checked.
+print("\na search the game refuses")
+Scanner:ClearSearchState()
+Scanner.recentItemScans = {}
+Posting.requesting = {}
+local send = C_AuctionHouse.SendSearchQuery
+C_AuctionHouse.SendSearchQuery = function() error("refused") end
+pcall(Scanner.ScanItem, Scanner, 2589, nil)
+C_AuctionHouse.SendSearchQuery = send
+local sentBefore = searches
+Scanner:ScanItem(2589, nil)
+check("the next one goes out", searches == sentBefore + 1)
