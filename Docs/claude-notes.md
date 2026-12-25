@@ -7346,3 +7346,37 @@ Ladders under `LADDER_PACK_FROM` numbers stay tables. Materials in
 Tried and left out: item facts sharing what their kind says through a
 metatable (1.6 MB less). A failed logout step would have saved them without
 the shared fields.
+
+## Lighter and faster, round three (2026-12-25)
+
+**Pages made when first shown, and a warm-up.** The Bank page (Characters),
+Bought and Gold (Sales) and the Snipe tab are built by their first look
+(`ShowView`, `NeedBought`, `NeedGold`, `PostPanel:BuildSnipe`). Code that
+reads their widgets must allow for nil. `Cost.WARM_AFTER` and
+`Demand.WARM_AFTER` lay out the recipe index and your own sales in two quiet
+frames after login, never in a fight. `tools/test_loginandtabs.lua`,
+`test_bankview.lua`.
+
+**Prices rows.** A row in `UI/Tab_Prices.lua` holds seven fields, eight with
+a name, which is what a Lua table of eight places takes. A ninth, a nil
+inside the braces, or setting a field it lacks to nil doubles it, for every
+priced item, all session. `age` is worked out when asked and never kept;
+`name` (empty unless names are wanted) and a closed `open` come from the
+rows' shared fallback: read by field, never with `pairs`. Sort by
+`record.seen`. Set the kept rows only through `KeepRows`, which drops the
+list of rows with suffixes. The search notes items ruled out by real name
+and packed suffixes. `tools/test_tabstall.lua`, `test_pricesearch.lua`.
+
+**Crafting and typing.** `Crafting.landing` is true while a finished craft
+changes the queue; `UI:OnQueueUpdated` then leaves a tab with
+`refreshPicked` to the bags' redraw. `Queue:KeptProfit(recipeID, method)` is
+shared over one `Queue:Keeping`: never write to it. `Cost:Notes()` gives a
+pass's notes; `Auctions:GetRoom` keeps the queue there for one frame, so
+change the queue only with `Queue.version`. `MakersByOutput` answers by
+item: never walk it. Level Up picks Learn Next's rows from the last built
+until a price, the bags, a setting or a skill moves.
+`tools/test_craftspeed.lua`, `test_learnfilters.lua`.
+
+After a full scan and a visit to the auction house the addon itself holds
+about 2 MB more than before it. Tried and left out: reading each item's buys
+once in `Mail:GetItems` (1 ms).
