@@ -619,6 +619,9 @@ local function SpellReady(spell)
             start = Number(Read(function() return info.startTime end))
             duration = Number(Read(function() return info.duration end))
         end
+    elseif type(_G.GetSpellCooldown) == "function" then
+        local a, b = Read(_G.GetSpellCooldown, spell)
+        start, duration = Number(a), Number(b)
     end
     start, duration = start or 0, duration or 0
     if start > 0 and duration > 2 and start + duration - Clock() > 1 then return false end
