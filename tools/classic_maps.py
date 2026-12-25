@@ -16,19 +16,8 @@ Classic spot once moved, Thunder Bluff's too. Every other zone the game
 showed vendors in already matched, so only Mulgore is listed.
 
 make_learn_spots.py and make_vendor_spots.py call forever_spot() on every
-spot they write. To move the spots in files written before that:
-
-    python tools/classic_maps.py
-
-It changes only Mulgore's numbers, and only once: a moved file says so in
-its header and is left alone after that.
+spot they write, and put MARK in the file's header.
 """
-
-import re
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
 
 # zone: (Classic's bounds, Forever's bounds)
 MOVED = {
@@ -49,66 +38,3 @@ def forever_spot(zone, x, y):
     world_y = cl - x / 100 * (cl - cr)
     world_x = ct - y / 100 * (ct - cb)
     return (fl - world_y) / (fl - fr) * 100, (ft - world_x) / (ft - fb) * 100
-
-
-def _moved(x, y, style):
-    nx, ny = forever_spot("Mulgore", float(x), float(y))
-    nx, ny = round(nx, 1), round(ny, 1)
-    return style(nx), style(ny)
-
-
-def _keep_dot(v):
-    return f"{v:.1f}"
-
-
-def _plain(v):
-    return str(int(v)) if v == int(v) else str(v)
-
-
-NUM = r"(-?\d+(?:\.\d+)?)"
-PATTERNS = {
-    # Data/LearnSpots.lua: trainers and vendors, written with a dot always.
-    "Data/LearnSpots.lua": (
-        [
-            re.compile(r'(\{ "[^"]*", "Mulgore", )' + NUM + ", " + NUM),
-            re.compile(r'(\["[^"]*\|Mulgore"\] = \{ )' + NUM + ", " + NUM),
-        ],
-        _keep_dot,
-    ),
-    # Data/VendorSpots.lua: whole numbers written without one.
-    "Data/VendorSpots.lua": (
-        [re.compile(r'(\{ "[^"]*", "Mulgore", )' + NUM + ", " + NUM)],
-        _plain,
-    ),
-}
-
-
-def move_file(rel):
-    path = ROOT / rel
-    text = path.read_text(encoding="utf-8")
-    if MARK in text:
-        return 0
-    patterns, style = PATTERNS[rel]
-    count = 0
-
-    def swap(m):
-        nonlocal count
-        count += 1
-        x, y = _moved(m.group(2), m.group(3), style)
-        return f"{m.group(1)}{x}, {y}"
-
-    for pattern in patterns:
-        text = pattern.sub(swap, text)
-    text = text.replace("\nlocal _, ns = ...", "\n" + MARK + "\n\nlocal _, ns = ...", 1)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return count
-
-
-def main():
-    for rel in PATTERNS:
-        print(f"{rel}: {move_file(rel)} Mulgore spot(s) moved")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -30,33 +30,13 @@ import sys
 from lupa import lua51
 from lupa.lua51 import lua_type
 
+from forever_vendor_spots import keys, load_shipped, lua_string, num, read_save
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "ForeverWritCustomers.lua")
 WRITS = os.path.join(ROOT, "Data", "CraftsmansWrits.lua")
 MOST_WORDS = 60
 MOST_MAP = 100000
-
-# A save is read as data: run in an empty table with nothing to call, so a
-# file that is not what it seems can reach neither the disk nor Python.
-# Compiled chunks are refused, since they could get round that.
-READ_SAVE = """
-function(text)
-    if text:sub(1, 1) == "\\27" then return nil, "a compiled file, not a save" end
-    local chunk, err = loadstring(text, "=save")
-    if not chunk then return nil, err end
-    local env = {}
-    setfenv(chunk, env)
-    local ok, why = pcall(chunk)
-    if not ok then return nil, why end
-    return env.BlackthornesTSDB, false
-end
-"""
-
-
-def keys(table):
-    """A Lua table's keys. Never its truth: a table keyed by IDs has no
-    length, so lupa calls it false."""
-    return list(table.keys()) if lua_type(table) == "table" else []
 
 
 def words(value):
@@ -84,11 +64,8 @@ def whole(value, low, high):
 
 def writ_items(lua):
     """The item IDs the shipped writ list asks for."""
-    lua.execute("ns = {}")
-    chunk = lua.eval("function(path) return assert(loadfile(path)) end")(WRITS)
-    chunk("Blackthornes_TS", lua.eval("ns"))
     found = set()
-    writs = lua.eval("ns.CRAFTSMANS_WRITS")
+    writs = load_shipped(lua, WRITS)["CRAFTSMANS_WRITS"]
     for i in keys(writs):
         writ = writs[i]
         if lua_type(writ) == "table" and writ["item"] is not None:
@@ -119,14 +96,6 @@ def clean(item_id, row, items, short=False):
         return None
     from_log = (row["l"] if short else row["fromLog"]) is True
     return {"name": name, "zone": zone, "mapID": map_id, "x": x, "y": y, "fromLog": from_log}
-
-
-def read_save(lua, path):
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
-    return db
 
 
 def from_save(db, items):
@@ -165,10 +134,7 @@ def shipped(lua, items):
     """What Data/ForeverWritCustomers.lua already holds."""
     if not os.path.exists(OUTPUT):
         return {}
-    lua.execute("ns = {}")
-    chunk = lua.eval("function(path) return assert(loadfile(path)) end")(OUTPUT)
-    chunk("Blackthornes_TS", lua.eval("ns"))
-    data = lua.eval("ns.WRIT_CUSTOMERS")
+    data = load_shipped(lua, OUTPUT)["WRIT_CUSTOMERS"]
     found = {}
     for item_id in keys(data):
         row = clean(item_id, data[item_id], items)
@@ -185,15 +151,6 @@ def merge(customers, found):
         if old and row["fromLog"] and not old["fromLog"]:
             continue
         customers[item] = row
-
-
-def lua_string(s):
-    s = s.replace("\\", "\\\\").replace('"', '\\"')
-    return '"' + s.replace("\n", "\\n").replace("\r", "\\r") + '"'
-
-
-def num(x):
-    return ("%.1f" % x).rstrip("0").rstrip(".")
 
 
 def render(customers):

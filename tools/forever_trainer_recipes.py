@@ -24,26 +24,10 @@ import sys
 
 from lupa import lua51
 
+from forever_vendor_spots import load_shipped, read_save
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "ForeverTrainerRecipes.lua")
-
-# A save is read as data: run in an empty table with nothing to call, so a
-# file that is not what it seems can reach neither the disk nor Python.
-# Compiled chunks are refused, since they could get round that.
-READ = """
-function(text, name)
-    if text:sub(1, 1) == "\\27" then return nil, "a compiled file" end
-    local chunk, err = loadstring(text, "=file")
-    if not chunk then return nil, err end
-    local env = {}
-    if name == "shipped" then env.ns = {} end
-    setfenv(chunk, env)
-    local ok, why = pcall(chunk, nil, env.ns)
-    if not ok then return nil, why end
-    if name == "shipped" then return env.ns.FOREVER_TRAINER_RECIPES, false end
-    return env.BlackthornesTSDB, false
-end
-"""
 
 HEADER = """-- Blackthornes Tradeskills -- Data/ForeverTrainerRecipes.lua
 -- What profession trainers teach on Forever: recipe ID -> { skill the
@@ -68,21 +52,12 @@ def whole(value, low=0, high=10 ** 9):
     return int(value)
 
 
-def read(lua, path, name):
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        text = handle.read()
-    table, why = lua.eval(READ)(text, name)
-    if table is None:
-        raise SystemExit("could not read %s: %s" % (path, why))
-    return table
-
-
 def shipped(lua):
     """{ recipeID: (skill, cost, 0) } from the file as it stands."""
     found = {}
     if not os.path.exists(OUTPUT):
         return found
-    table = read(lua, OUTPUT, "shipped") or {}
+    table = load_shipped(lua, OUTPUT)["FOREVER_TRAINER_RECIPES"]
     for key in list(table.keys()):
         row = table[key]
         recipe = whole(key, 1)
@@ -95,8 +70,10 @@ def shipped(lua):
 def from_save(lua, path):
     """{ recipeID: (skill, cost, seen at) } from one save."""
     found = {}
-    db = read(lua, path, "save")
-    table = db and db["trainerRecipes"]
+    db = read_save(lua, path, errors="replace")
+    if db is None:
+        raise SystemExit("no account data in %s" % path)
+    table = db["trainerRecipes"]
     if lua51.lua_type(table) != "table":
         return found
     for key in list(table.keys()):

@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as folder:
     with open(tool.OUTPUT, encoding="utf-8") as f:
         text = f.read()
 
-check("the save's spot replaces the shipped one",
+check("the save's spot replaces the shipped one, with no recipe table when it sells none",
       '[340] = { "Kendor Kabonka", 1453, 70.1, 30.2, "A", { [2678] = true } },' in text, True)
 check("a shipped spot the save lacks stays", '[99] = { "Old Shop", 1429, 1, 2, "", {} },' in text, True)
 check("a spot off the map is skipped", "Bad Spot" in text, False)
@@ -74,8 +74,6 @@ check("a recipe sold for a currency is kept",
 check("a recipe sold for gold is kept", "[190002] = { gold = 5000 }" in text, True)
 check("a recipe with nothing readable is skipped", "190003" in text, False)
 check("a shipped vendor keeps its recipes", "[190009] = { gold = 700 }" in text, True)
-check("a vendor with no recipes has no recipe table",
-      '[340] = { "Kendor Kabonka", 1453, 70.1, 30.2, "A", { [2678] = true } },' in text, True)
 
 # Recipe sellers from the game's data: added only where no save and no
 # shipped row has the NPC; gold only; a bad row is skipped.

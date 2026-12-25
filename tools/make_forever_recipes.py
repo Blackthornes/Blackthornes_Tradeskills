@@ -29,9 +29,7 @@ so is one whose name says it is a test or unused.
 
 A recipe that makes or takes an item with no ItemSparse row is left out
 too: the game has no such item, so the recipe is a leftover from another
-season that no player can learn or make. A player's report, 2026-12-18:
-Glowing Chitin Armor Kit (its kit and Chitin material have no row) was
-offered as an upgrade. So is a recipe that only a recipe item with no
+season that no player can learn or make. So is a recipe that only a recipe item with no
 ItemSparse row teaches. Items a server update adds have their row laid in
 the tables before this runs, so a new item is not lost.
 
@@ -44,9 +42,7 @@ be offered to an alchemist.
 A Classic recipe the book marks as coming with the profession (s = 1)
 that the client says a trainer teaches (AcquireMethod 0 on every one of
 its rows) is no starter on Forever: the file takes the mark off (trained
-below). A player's report, 2026-12-04: Forever's trainer teaches Elixir of
-Lion's Strength (Elixir of Minor Strength in game) at Alchemy 15, and
-Road to 300 told a new alchemist to make 37 of them.
+below).
 
 A Classic recipe the client still has takes its profession (from
 SkillLineAbility) and its materials (from SpellReagents) from the client
@@ -131,23 +127,20 @@ def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
-def book_recipes(path, rows_out=None):
+def book_recipes(path, rows_out):
     """The recipes Data/RecipeBook.lua already has ({ ID: name }) and the
-    recipe items it already has ({ item ID: recipe ID }). With rows_out, also
-    fills it with each recipe's skill line and materials ({ ID: (line,
+    recipe items it already has ({ item ID: recipe ID }). Fills rows_out with
+    each recipe's skill line and materials ({ ID: (line,
     [item, count, ...]) })."""
     text = open(path, encoding="utf-8").read()
     split = text.index("Book.ITEMS")
     recipes = {}
     for m in re.finditer(r"^\s+\[(\d+)\] = \{ \d+,[^\n]*?\"((?:[^\"\\]|\\.)*)\"", text[:split], re.M):
         recipes[int(m.group(1))] = m.group(2)
-    for m in re.findall(r"^\s+\[(\d+)\] = \{ \d+,", text[:split], re.M):
-        recipes.setdefault(int(m), "")
-    if rows_out is not None:
-        for m in re.finditer(r"^\s+\[(\d+)\] = \{ (\d+), -?\d+, -?\d+, -?\d+, -?\d+, \{([^}]*)\}",
-                             text[:split], re.M):
-            mats = [int(v) for v in re.findall(r"-?\d+", m.group(3))]
-            rows_out[int(m.group(1))] = (int(m.group(2)), mats)
+    for m in re.finditer(r"^\s+\[(\d+)\] = \{ (\d+), -?\d+, -?\d+, -?\d+, -?\d+, \{([^}]*)\}",
+                         text[:split], re.M):
+        mats = [int(v) for v in re.findall(r"-?\d+", m.group(3))]
+        rows_out[int(m.group(1))] = (int(m.group(2)), mats)
     items = {int(a): int(b) for a, b in re.findall(r"^\s+\[(\d+)\] = \{ (\d+),", text[split:], re.M)}
     return recipes, items
 
@@ -179,8 +172,7 @@ def trained_starters(folder, starters, gone=None):
             if spell not in gone and seen == {0}}
 
 
-def collect(folder, book, book_items, book_rows=None):
-    book_rows = book_rows or {}
+def collect(folder, book, book_items, book_rows):
     names = {number(r["ID"]): r["Name_lang"] for r in rows(folder, "SpellName")}
 
     effects = collections.defaultdict(list)

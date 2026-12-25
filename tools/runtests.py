@@ -5,13 +5,7 @@
     python tools/runtests.py -v uifit        print every check as it runs
 
 Every tools/test_*.lua is run, in name order. There is deliberately no list of
-test files here: one used to exist, and because each new test appended to it,
-any two branches adding tests collided on the same line. Four merges in one day
-conflicted on nothing but that list. Discovering the files instead means a new
-test is a new file and nothing else.
-
-It also found two suites that were passing and being skipped -- test_persist
-and test_serialize were never added to the list.
+test files here: two branches that each add a test would conflict on it.
 
 A suite fails when one of its checks misses (tools/suite.lua) or when it raises.
 All of them run regardless, so one failure does not hide the rest.
@@ -31,10 +25,9 @@ def test_files():
     return sorted(glob.glob(pattern), key=os.path.basename)
 
 
-# Lua's print is swapped for one that keeps each suite's lines in a list. A
-# full run used to print every passing check, about 590 KB, which nobody reads
-# and which fills a terminal, a CI log or an assistant's working memory. Now a
+# Lua's print is swapped for one that keeps each suite's lines in a list: a
 # suite that passes prints nothing, and one that fails prints its last lines.
+# A full run printed whole is about 590 KB.
 CAPTURE = """
 __lines = {}
 function print(...)
