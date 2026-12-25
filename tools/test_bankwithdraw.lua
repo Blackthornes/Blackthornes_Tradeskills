@@ -134,14 +134,7 @@ Inventory:OnEnable()
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local BOLT = 2996
 
@@ -241,9 +234,3 @@ check("the first bank bag",                     Inventory.IsBankContainer(6), tr
 check("the backpack is not",                    Inventory.IsBankContainer(0), false)
 check("nor the fourth bag",                     Inventory.IsBankContainer(4), false)
 check("nor nothing at all",                     Inventory.IsBankContainer(nil), false)
-
-print("")
-if failures > 0 then
-    error(("%d bank withdrawal check(s) failed"):format(failures))
-end
-print("  bank withdrawal: all checks passed")

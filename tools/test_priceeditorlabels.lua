@@ -4,15 +4,7 @@
 -- "Use Suggested" that read as broken (2026-11-05). The labels now widen to
 -- the longest one; the button shows only once a price of your own is typed.
 
-local failures = 0
-local function check(name, got, want)
-    if got == want then
-        print("  ok   " .. name)
-    else
-        failures = failures + 1
-        print(("  FAIL %s: got %s, want %s"):format(name, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -51,10 +43,3 @@ local source = io.open("UI/PriceEditor.lua"):read("*a")
 check("shown only for a price of your own",
     source:find('self.reset:SetShown(line.priceBasis == "chosen")', 1, true) ~= nil, true)
 check("never greyed out", source:find("self.reset:SetEnabledState", 1, true), nil)
-
-print("")
-if failures > 0 then
-    print(("%d check(s) failed"):format(failures))
-    os.exit(1)
-end
-print("all checks passed")

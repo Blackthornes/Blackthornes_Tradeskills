@@ -160,14 +160,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --- Walk up to the mailbox: what the MAIL_SHOW handlers do.
 local function Open()
@@ -791,10 +784,3 @@ do
 end
 
 MailHaul:InvalidateMatchers()
-
-if failures > 0 then
-    error(("%d mail report check(s) failed"):format(failures))
-end
-
-print("")
-print("  mail report: all checks passed")

@@ -15,9 +15,7 @@
 --      copies past it (Discord, 2026-12-11: kept items still showed on My
 --      Bags).
 
-local GLOBALS = { "C_Item", "C_Container", "GetTime", "CreateFrame", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Item", "C_Container", "GetTime", "CreateFrame", "time" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -145,12 +143,7 @@ ns.SkillUp.GetForRecipe = function() return nil end
 
 local Disenchant, Profit = ns.Disenchant, ns.Profit
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function CraftRows(beatsOnly)
     local byID = {}
@@ -270,7 +263,3 @@ butlerKeeps[1001] = nil
 _G.BlackthornesButler.Verdicts.Choice = function() error("broken") end
 check("a Butler that errors hides nothing", BagRows()[1002] ~= nil)
 _G.BlackthornesButler = savedButler
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

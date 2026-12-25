@@ -19,16 +19,7 @@ ns.Util = {
     HasFunction = function(path) return path == "BuyMerchantItem" end,
 }
 
-local passed, failed = 0, 0
-local function expect(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s: expected %s, got %s"):format(label, tostring(want), tostring(got)))
-    end
-end
+local expect = Suite.Same
 
 local WOOD, ESSENCE = 4470, 10938
 local STACKS = { [WOOD] = 20, [ESSENCE] = 10 }
@@ -176,7 +167,3 @@ end
 
 settings.mailBatchTake = false
 expect("setting off: nothing offered", QueueMail:GetMailBatch(), nil)
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error("bag batch tests failed") end

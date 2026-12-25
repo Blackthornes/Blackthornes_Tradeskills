@@ -73,12 +73,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- The drawer's foot, as Build leaves it.
 local refreshed = 0
@@ -158,5 +153,3 @@ check("Prices has ShowItem", prices:find("function PricesUI:ShowItem(itemID, lin
 check("it opens on Details", prices:find('self:ShowView("details")', 1, true) ~= nil)
 check("it leaves the filters alone", select(2, prices:find("function PricesUI:ShowItem.-\nend\n")) ~= nil
     and not prices:match("function PricesUI:ShowItem.-\nend\n"):find("state.search =", 1, true))
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -68,14 +68,7 @@ ns.CraftTime = { GetCast = function() return 3 end }
 
 local Queue = ns.Queue
 
-local checks = 0
-local function check(label, got, want)
-    checks = checks + 1
-    if got ~= want then
-        error(("FAILED: %s (got %s, wanted %s)"):format(label, tostring(got), tostring(want)), 2)
-    end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Same
 
 ns.db = { queue = {} }
 ns.Cost:InvalidateIndex()
@@ -96,5 +89,3 @@ scanned = true
 check("the row counts it again", Queue:GetEntryCosts()[row].profit, 2 * (1900 - 1000))
 check("so does the footer", Queue:GetTotals().profit, 2 * 900)
 check("the Queue tab counts it", Queue.ProfitCounts(Queue:EntryProfit(row)), true)
-
-print(("\n%d check(s) passed\n"):format(checks))

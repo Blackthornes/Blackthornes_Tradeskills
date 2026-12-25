@@ -10,10 +10,8 @@
 --   3. With only the older options call, that one is used.
 --   4. With neither, or one that raises, login goes on as before.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time",
-    "Settings", "InterfaceOptions_AddCategory" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time",
+    "Settings", "InterfaceOptions_AddCategory" })
 
 local function noop() end
 local function NewFrame()
@@ -72,13 +70,7 @@ UI.OpenSettings = function()
 end
 UI.SettingsShown = function() return settingsUp end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- 1. The game's own list.
 local made, added = {}, {}
@@ -133,11 +125,3 @@ check("nothing to join: no error", (pcall(UI.RegisterGameOptions, UI)), true)
 UI.optionsPanel = nil
 Settings = { RegisterCanvasLayoutCategory = function() error("no") end, RegisterAddOnCategory = noop }
 check("the call raises: login goes on", (pcall(UI.OnEnable, UI)), true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("%d check(s) failed", failed))
-end
-print("all checks passed")

@@ -95,12 +95,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\neach row shows its deposit")
 local row = Stub({ icon = Stub() })
@@ -192,5 +187,3 @@ check("and is empty when none is known", PostPanel.footNote.text == "")
 local source = assert(io.open(lfs_cwd .. "/UI/PostPanel.lua")):read("*a")
 check("the Sell list fills the total each time it draws",
     source:find("self:ShowDepositTotal(lines)", 1, true) ~= nil)
-
-print(("\n%d check(s) passed\n"):format(checks))

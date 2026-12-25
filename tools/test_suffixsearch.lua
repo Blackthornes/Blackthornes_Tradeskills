@@ -9,16 +9,10 @@
 --      gives that copy; an item with no suffix searches as before.
 --   3. One suffix's search is never served as another's recent check.
 
-local GLOBALS = { "time", "GetTime", "Enum", "UnitName", "GetRealmName", "C_Timer",
-    "C_AuctionHouse", "C_Container", "ItemLocation" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "Enum", "UnitName", "GetRealmName", "C_Timer",
+    "C_AuctionHouse", "C_Container", "ItemLocation" })
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %s"):format(condition and "ok" or "WRONG", label))
-end
+local check = Suite.Check
 
 print("\nreading the suffix from a link")
 
@@ -359,11 +353,3 @@ do
     Look(true)
     check("a price its own suffix sells at is not far under", not Posting:FarUnderUsual(LEAD_BAND, 5400))
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(("FAIL -- %d of %d suffix checks wrong"):format(failed, passed + failed))
-end
-print(("PASS -- suffix items are searched by their own suffix (%d checks)"):format(passed))

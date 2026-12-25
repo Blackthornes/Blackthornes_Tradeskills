@@ -98,12 +98,7 @@ assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 
 local Queue, Keep, Actions = ns.Queue, ns.KeepOnHand, ns.QueueActions
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function quantity(id)
     local _, entry = Queue:Find(id)
@@ -286,4 +281,3 @@ _G.BlackthornesButler = nil
 for _, key in ipairs({ "GetTime", "C_Timer", "UnitGUID", "UnitCastingInfo", "GetItemInfo", "C_Item" }) do
     _G[key] = saved[key]
 end
-print(("keeponhand: %d checks passed"):format(checks))

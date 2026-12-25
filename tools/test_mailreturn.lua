@@ -10,14 +10,12 @@
 -- "3 more" at the end; the BEST EVER tag squeezed the best sale's name; a
 -- stack's sale ("Linen Cloth (20)") found no item for its icon and colour.
 
-local GLOBALS = { "GetMoney", "time", "date", "GetTime", "GetInboxNumItems", "GetInboxHeaderInfo",
+Suite.Keep({ "GetMoney", "time", "date", "GetTime", "GetInboxNumItems", "GetInboxHeaderInfo",
     "GetInboxItem", "GetInboxItemLink", "GetInboxInvoiceInfo", "ATTACHMENTS_MAX_RECEIVE",
     "AUCTION_SOLD_MAIL_SUBJECT", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
     "AUCTION_WON_MAIL_SUBJECT", "AUCTION_OUTBID_MAIL_SUBJECT", "C_Item", "C_Timer", "CreateFrame",
     "UIParent", "UISpecialFrames", "tinsert", "GameTooltip", "PlaySoundFile", "PlaySound",
-    "hooksecurefunc", "ReturnInboxItem", "InboxItemCanDelete", "MailFrame" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "hooksecurefunc", "ReturnInboxItem", "InboxItemCanDelete", "MailFrame" })
 
 local function noop() end
 
@@ -200,13 +198,7 @@ local Mail, MailHaul, MailReport = ns.Mail, ns.MailHaul, ns.MailReport
 
 MailHaul:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-56s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Open()
     Mail.isOpen = true
@@ -383,9 +375,3 @@ check("no tag without a record",                       heading and heading.tag.s
 MailReport.frame:Hide()
 MailHaul:InvalidateMatchers()
 Mail:InvalidateMatchers()
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "mail return and report checks failed")

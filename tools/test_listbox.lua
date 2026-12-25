@@ -138,14 +138,7 @@ local function Lines()
     return lines
 end
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 --- Type 5 into the first row's box, click List, then scroll and press Enter.
 local function Exercise(list, Posting, requested)
@@ -235,9 +228,4 @@ do
     check("then what it will list", GameTooltip.text:find("List 20 of 20", 1, true) ~= nil, true)
 end
 
-
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "LIST box checks failed")

@@ -49,15 +49,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 -- 1.
 local list = {}
@@ -179,8 +171,3 @@ check("a raising Level Up gives nil", Butler:NextSkillUp(), nil)
 ns.LevelUp = nil
 ns.Queue.version = 3
 check("no Level Up gives nil", Butler:NextSkillUp(), nil)
-
-if failures > 0 then
-  error(("%d check(s) failed"):format(failures))
-end
-print("butlerskillup: all checks passed")

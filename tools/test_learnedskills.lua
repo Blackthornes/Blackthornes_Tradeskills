@@ -7,12 +7,7 @@
 -- carries them wins, and the last good read saved for the character fills
 -- in while the client has none.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Ana" end
 UnitGUID = function() return "Player-1-A" end
@@ -156,5 +151,3 @@ check("and saved for the Characters tab", fishing ~= nil and fishing.skillLevel 
 C_TradeSkillUI.GetProfessionInfoBySkillLineID = function() error("secret") end
 check("a client that raises gives no made-up level", pcall(Recipes.GetLearnedProfessions, Recipes))
 check("nor raises in the main list", pcall(Recipes.GetProfessions, Recipes))
-
-print(("\n%d checks passed"):format(checks))

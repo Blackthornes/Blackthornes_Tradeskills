@@ -134,14 +134,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 print("")
@@ -339,11 +332,3 @@ do
     check("two low listings are a real price", Prices:Get(WOOL).ignoredLow, nil)
     check("and wool costs 5c", (Cost:GetReagentUnitCost(WOOL)), 5)
 end
-
---------------------------------------------------------------------------------
-print("")
-if failures > 0 then
-    error(("%d uncontested-price check(s) failed"):format(failures), 0)
-end
-print("PASS -- with nobody competing, the price rises to materials plus the markup")
-print("")

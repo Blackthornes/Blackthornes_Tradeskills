@@ -94,12 +94,7 @@ Posting.Confirm = function(_, itemID, quantity, unitPrice, check)
     confirmed[#confirmed + 1] = { itemID = itemID, price = unitPrice, state = check and check.state }
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\na price check that answers after its five-second fallback")
 
@@ -142,5 +137,3 @@ Scanner.recentItemScans = {}
 Scanner:ScanItem(4306, nil)
 check("someone else's search is not dropped", not Scanner:AbandonItemScan(function() end)
     and Scanner.pendingItem and Scanner.pendingItem.itemID == 4306)
-
-print(("\n%d check(s) passed\n"):format(checks))

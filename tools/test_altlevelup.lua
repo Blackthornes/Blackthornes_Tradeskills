@@ -99,15 +99,7 @@ assert(loadfile(lfs_cwd .. "/Logic/AltLevelUp.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Alt, Butler = ns.AltLevelUp, ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 -- 3.
 local names = {}
@@ -265,6 +257,3 @@ check("worked out over a few frames", runs > 1, true)
 check("Butler was told", told, 1)
 check("the answer is in", Butler:AltLevelUp()[WOOL] ~= nil, true)
 C_Timer, _G.BlackthornesButler = nil, nil
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("All AltLevelUp checks passed.")

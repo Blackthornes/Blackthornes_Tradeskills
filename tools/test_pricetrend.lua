@@ -9,15 +9,7 @@
 --   3. It reads "+24%" in green, "-12%" in red, "0%" plain.
 --   4. The tooltip line follows the picked days and can be turned off.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local DAY, HOUR = 86400, 3600
 local NOW = 20000 * DAY + 20 * HOUR
@@ -97,7 +89,6 @@ check("down reads with a minus", Prices.TrendText(-0.12), "-12%")
 check("under half a percent is level", Prices.TrendText(0.004), "0%")
 check("no trend, no text", Prices.TrendText(nil), nil)
 
-
 --------------------------------------------------------------------------------
 print("\nthe tooltip")
 --------------------------------------------------------------------------------
@@ -128,5 +119,3 @@ settings.tooltipTrend = false
 check("no line when turned off", ItemTooltip:TrendLine(1), nil)
 
 time = realTime
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_pricetrend: ok")

@@ -36,12 +36,7 @@ do
     chunk("Blackthornes_TS", ns)
 end
 
-local failures = 0
-
-local function check(label, condition, detail)
-    print(string.format("  %-44s %s", label, condition and "ok" or ("FAIL " .. tostring(detail))))
-    if not condition then failures = failures + 1 end
-end
+local check = Suite.Check
 
 print("")
 
@@ -96,10 +91,3 @@ local market, min = Prices:Summarise({
     { unitPrice = 120, quantity = 5, isOwn = false },
 })
 check("a sane book still summarises", market ~= nil and min == 100, tostring(market))
-
-print("")
-if failures > 0 then
-    error(failures .. " price guard failure(s)")
-end
-print("all price guard tests passed")
-print("")

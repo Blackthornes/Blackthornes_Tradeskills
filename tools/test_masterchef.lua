@@ -17,13 +17,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local CHEF, DISH = 110289, 50001
 local GUID = "Player-1-00000001"
@@ -111,7 +105,3 @@ do
     local game = NewGame(function() return { ranksPurchased = 0, currentRank = 0, activeRank = 0 } end)
     check("no ranks: the dish sells at its vendor price", VendorAnalysis(game).revenue, game.vendor)
 end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "master chef checks failed")

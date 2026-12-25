@@ -11,9 +11,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Timer" })
 
 local function noop() end
 
@@ -50,13 +48,7 @@ ns.PostPanel = {
     Refresh = function() count.post = count.post + 1 end,
 }
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Reset()
     count.tab, count.craft, count.post = 0, 0, 0
@@ -104,9 +96,3 @@ ns.CraftPanel, ns.PostPanel = nil, nil
 Upgrades:RedrawSoon()
 ok = pcall(RunTimers)
 check("without the panels it still redraws the tab", ok and count.tab, 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "upgrade redraw checks failed")

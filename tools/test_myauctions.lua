@@ -79,12 +79,7 @@ ns.db = { deposits = { [1] = { unit = 2.4 }, [4] = { unit = 3 } } }
 assert(loadfile(lfs_cwd .. "/Logic/MyAuctions.lua"))("Blackthornes_TS", ns)
 local MyAuctions = ns.MyAuctions
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- 1
 local state, rival, gap = MyAuctions:Judge(1, 48)
@@ -179,5 +174,3 @@ check("one heading a group, in order", #headings == 4 and headings[1] == "UNDERC
     and headings[4] == "On Your Other Characters")
 local texts = ns.AuctionsView.DetailTexts({ state = "undercut", quantity = 5, unit = 48, rival = 40, gap = 8, left = 60 })
 check("the detail line has shorter wordings to fall back on", #texts >= 3 and #texts[1] > #texts[#texts])
-
-print(("%d checks passed"):format(checks))

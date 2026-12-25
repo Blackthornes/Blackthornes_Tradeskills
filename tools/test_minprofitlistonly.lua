@@ -8,9 +8,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item" })
 
 local function noop() end
 
@@ -90,13 +88,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Cost, Profit, Posting = ns.Cost, ns.Profit, ns.Posting
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-12s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- Wool at 30c, so ten of it is 3s of materials, and 4s 50c with the 50%
 -- markup. Every listing of the bag is yours, at 2s.
@@ -131,9 +123,3 @@ check("at a price that covers the 3s of materials and 1s profit", onPrice ~= nil
 local tabPrice = Profit:ChoosePostPrice(BAG)
 check("a craft list asking the price still sees what others ask", tabPrice, 199)
 settings.postAtMinProfit = false
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "post at minimum profit list-only checks failed")

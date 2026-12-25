@@ -9,13 +9,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/UI/WayArrow.lua"))("Blackthornes_TS", ns)
 local ArrowUI, db = ns.WayArrowUI, ns.db
 
-local failures = 0
-local function check(label, ok)
-    if not ok then
-        failures = failures + 1
-        print("  FAIL arrow size: " .. label)
-    end
-end
+local check = Suite.Check
 
 check("full size until one is picked", ArrowUI.Scale() == 1 and ArrowUI.Size() == 100)
 ArrowUI:SetSize(75)
@@ -85,8 +79,3 @@ do
     ArrowUI.Draw, ArrowUI.frame = realDraw, realFrame
     ArrowUI.settled, ArrowUI.drawnKey, ArrowUI.drawnFacing = nil, nil, nil
 end
-
-
-if failures > 0 then error(string.format("%d arrow size check(s) failed", failures)) end
-print("  all arrow size checks passed")
-print("")

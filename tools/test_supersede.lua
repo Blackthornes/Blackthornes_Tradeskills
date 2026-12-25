@@ -89,12 +89,7 @@ Posting.Confirm = function(_, itemID, quantity, unitPrice, check)
     confirmed[#confirmed + 1] = { itemID = itemID, price = unitPrice, state = check and check.state }
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\na price check pushed aside by another")
 
@@ -163,5 +158,3 @@ warned = {}
 Posting.pending = { itemID = 2589, postedBefore = 3, idsBefore = nil }
 Posting:ResolvePending(0, false)
 check("nothing listed at all still warns", #warned > 0)
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -29,15 +29,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local items = { { itemID = 730, count = 5 }, { itemID = 731, count = 3 } }
 
@@ -86,10 +78,3 @@ check("a missing count is one", single[3] and single[3].quantity, 1)
 ns.UI.SearchAuctionHouse = function() error("boom") end
 ok = Butler:SearchAuctions({ { itemID = 732 } })
 check("never raises", ok, false)
-
-print("")
-if failures > 0 then
-  error(string.format("%d Butler search check(s) failed", failures))
-end
-print("  all Butler search checks passed")
-print("")

@@ -2,13 +2,7 @@
 -- chat as before, and what it printed is also saved as lastProbe in the
 -- account save, so it can be read from the saved file after a /reload.
 
-local failures = 0
-local function check(label, ok, detail)
-    if not ok then
-        failures = failures + 1
-        print(("FAIL: keepcheck: %s  -> %s"):format(label, tostring(detail)))
-    end
-end
+local check = Suite.Check
 
 -- Just enough client for Core/Init.lua to load.
 local function Frame()
@@ -87,6 +81,3 @@ if body then
 end
 
 for key, old in pairs(saved) do _G[key] = old end
-
-if failures > 0 then error(("keepcheck: %d failure(s)"):format(failures), 0) end
-print("  keepcheck: all checks passed")

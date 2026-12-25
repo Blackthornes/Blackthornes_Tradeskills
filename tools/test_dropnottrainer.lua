@@ -8,23 +8,13 @@
 --   3. The Apothecarium's trainers are placed in Undercity, on its own map,
 --      not on Silverpine's map above ground.
 
-local GLOBALS = { "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
+Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
   "C_Timer", "C_Map", "C_TooltipInfo", "IsTradeskillTrainer", "GetNumTrainerServices",
   "GetTrainerServiceInfo", "GetTrainerServiceCost", "GetTrainerServiceSkillReq",
   "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter", "GetTrainerServiceNumAbilityReq",
-  "GetTrainerServiceAbilityReq", "IsPlayerSpell" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+  "GetTrainerServiceAbilityReq", "IsPlayerSpell" })
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Fresh()
   local ns = {}
@@ -103,7 +93,3 @@ check("named Undercity", ns.LearnNext.ZoneName(place), "Undercity")
 local lesserPlace = lesser and lesser.place
 check("the road's trainer step is in Undercity", lesserPlace and ns.LearnNext.ZoneName(lesserPlace), "Undercity")
 check("and on Undercity's map", lesserPlace and lesserPlace.zone, "Undercity")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\n  Drop recipes and the Apothecarium: all checks passed")

@@ -48,13 +48,7 @@ ns.Theme.Border = function() end
 assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 local Widgets = ns.Widgets
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-18s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Left(segment) return segment.points[1][4] end
 
@@ -104,7 +98,3 @@ check("Stock From Sales keeps the drop-down", rawget(fromSales, "isPickBar"), ni
 
 local switch = Widgets.CreateSwitch(Frame(), "Show Descriptions")
 check("a switch makes room for its words", switch.width >= #"Show Descriptions" * CHAR, true)
-
-print("")
-if failed > 0 then error(("%d check(s) failed"):format(failed), 0) end
-print(("all %d pick bar width checks passed"):format(passed))

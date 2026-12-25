@@ -1,18 +1,10 @@
 -- The auction house asks for less: the same answers as before, for fewer
 -- questions. Counts, never times.
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %-62s %s"):format(ok and "ok  " or "FAIL", label,
-        ok and "" or ("got " .. tostring(got) .. ", want " .. tostring(want))))
-end
+local check = Suite.Same
 
-local GLOBALS = { "C_Container", "C_Item", "C_AuctionHouse", "C_Timer", "ItemLocation", "CreateFrame",
-    "GetTime", "time", "hooksecurefunc", "AuctionHouseFrame" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Container", "C_Item", "C_AuctionHouse", "C_Timer", "ItemLocation", "CreateFrame",
+    "GetTime", "time", "hooksecurefunc", "AuctionHouseFrame" })
 
 local function noop() end
 local function Load(ns, file) return assert(loadfile(lfs_cwd .. "/" .. file))("Blackthornes_TS", ns) end
@@ -301,7 +293,3 @@ do
     Frame()
     check("stopped in between, it never starts", started, 1)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(failed .. " auction house check(s) failed") end

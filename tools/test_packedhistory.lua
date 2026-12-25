@@ -15,15 +15,7 @@ local now = 1790000000
 local oldTime, oldTimer = time, C_Timer
 time = function() return now end
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(("  FAIL  %-60s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    else
-        print(("  ok    %-60s %s"):format(label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -154,6 +146,3 @@ local short = #('\t\t\t\t["history"] = "' .. P.PackHistory(Flat(12)) .. '",\n')
 check("under a third of the size", short * 3 < long, true)
 
 time, C_Timer = oldTime, oldTimer
-
-if failures > 0 then error(("%d packed price history check(s) failed"):format(failures)) end
-print("\n  packed price history: all checks passed")

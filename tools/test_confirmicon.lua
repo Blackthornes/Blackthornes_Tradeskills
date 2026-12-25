@@ -58,12 +58,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Prices, Posting = ns.Prices, ns.Posting
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function lines(text)
     local out = {}
@@ -93,5 +88,3 @@ check("the text is still exactly four lines", #l == 4
     and l[4] == "List it at this price, or skip it.")
 
 ns.PostConfirm = nil
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -16,11 +16,7 @@ local saved = {
 -- Item 3300 is grey: priced at vendor only, so no number.
 C_Item = { GetItemInfo = function(id) return "item", nil, id == 3300 and 0 or 1 end }
 
-local function check(label, got, want)
-  if got ~= want then
-    error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- The fake client
@@ -339,4 +335,3 @@ AuctionHouseFrame = nil
 check("no auction house", P:Hook(), false)
 
 for key, value in pairs(saved) do _G[key] = value end
-print("test_percentofvalue: all checks passed")

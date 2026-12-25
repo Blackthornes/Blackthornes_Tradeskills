@@ -30,10 +30,8 @@ local function noop() end
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
-    "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
+    "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" })
 
 --------------------------------------------------------------------------------
 -- A small layout engine: frames keep their anchors and sizes, and Rect works
@@ -191,13 +189,7 @@ end
 -- Checks
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-local function check(label, ok, detail)
-    if ok then passed = passed + 1 else
-        failed = failed + 1
-        print("  WRONG  " .. label .. (detail and ("  (" .. detail .. ")") or ""))
-    end
-end
+local check = Suite.Check
 
 -- Each language's words, read from its locale file.
 local function LocaleWords(code)
@@ -375,12 +367,10 @@ end
 
 print("")
 print("My Crafts laid out")
-local tried = 0
 for _, glass in ipairs({ false, true }) do
 for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     for _, textSize in ipairs({ "normal", "larger" }) do
         for _, room in ipairs({ 1080, 960 }) do
-            tried = tried + 1
             local where = ("%s %s %s %d"):format(glass and "glass" or "house", code, textSize, room)
             local ns, made, Theme, container, toolbar, analyses = LayOut(code, textSize, room, glass)
             local L = ns.L
@@ -575,9 +565,3 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     end
 end
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed (%d layouts)", passed, failed, tried))
-if failed > 0 then error(failed .. " check(s) failed") end

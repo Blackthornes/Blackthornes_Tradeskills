@@ -42,13 +42,7 @@ assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 local Prices = ns.Prices
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 -- 1.
 local list, at = Prices:OnSale()
@@ -77,10 +71,3 @@ check("the price table keeps its three", (function()
     for _ in pairs(priceTable) do n = n + 1 end
     return n
 end)(), 3)
-
-print("")
-if failures > 0 then
-    error(("%d on-sale check(s) failed"):format(failures), 0)
-end
-print("PASS -- Equipment reads what the recent scans saw listed")
-print("")

@@ -14,15 +14,7 @@ local now = 1790000000
 local oldTime, oldTimer = time, C_Timer
 time = function() return now end
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(("  FAIL  %-60s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    else
-        print(("  ok    %-60s %s"):format(label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -141,6 +133,3 @@ check("every old record laid out", left, 0)
 check("nothing left to do", P:FlattenSoon(), 0)
 
 time, C_Timer = oldTime, oldTimer
-
-if failures > 0 then error(("%d flat price history check(s) failed"):format(failures)) end
-print("\n  flat price history: all checks passed")

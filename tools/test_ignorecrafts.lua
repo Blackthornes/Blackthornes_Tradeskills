@@ -102,12 +102,7 @@ local savedButler = rawget(_G, "BlackthornesButler")
 BlackthornesButler = { Verdicts = { Changed = function() butlerTold = butlerTold + 1 end } }
 ns.db = { postLimits = { [500] = 3 } }
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function ids(list)
     local seen = {}
@@ -168,5 +163,3 @@ check("it is not a setting, so Reset to defaults leaves it alone",
     Config.DEFAULTS.settings.ignoredCrafts == nil)
 
 C_Item, GetTime = saved.C_Item, saved.GetTime
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -58,15 +58,7 @@ assert(loadfile(lfs_cwd .. "/Logic/CraftRequests.lua"))("Blackthornes_TS", ns)
 local CR = ns.CraftRequests
 CR:OnEnable()
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-    else
-        print(string.format("  ok    %-52s %s", label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local function Trade(text, sender, guid, channelID)
     local before = #printed
@@ -136,8 +128,3 @@ ns.commands.requests("off")
 check("off", settings.tradeRequests, false)
 ns.commands.requests("")
 check("toggled on", settings.tradeRequests, true)
-
-print("")
-if failures > 0 then error(string.format("%d craft request check(s) failed", failures)) end
-print("  all craft request checks passed")
-print("")

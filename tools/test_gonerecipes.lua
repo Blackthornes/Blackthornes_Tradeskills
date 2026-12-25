@@ -8,15 +8,7 @@
 --   2. Forever's First Aid healing potions are there, under First Aid.
 --   3. Recipes and items Forever kept are untouched.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-60s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-60s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local ns = {}
 assert(loadfile(lfs_cwd .. "/Data/RecipeBook.lua"))("Blackthornes_TS", ns)
@@ -67,6 +59,3 @@ for id, row in pairs(book.RECIPES) do
 end
 check("Classic Alchemy recipes still listed", alchemy > 80, true)
 check("Classic recipes of other professions still listed", others > 500, true)
-
-if failures > 0 then error(("%d gone recipe check(s) failed"):format(failures)) end
-print("\n  Gone recipes: all checks passed")

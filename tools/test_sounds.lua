@@ -8,9 +8,7 @@
 --      craft or a run that made nothing does not.
 --   4. Every sound has a default of on.
 
-local GLOBALS = { "GetTime", "time", "PlaySound", "C_Container", "SOUNDKIT", "UnitCastingInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "PlaySound", "C_Container", "SOUNDKIT", "UnitCastingInfo" })
 
 local function noop() end
 local now = 100
@@ -46,13 +44,7 @@ ns.Inventory = {
 assert(loadfile(lfs_cwd .. "/Logic/BagsFull.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("bags full")
 
@@ -153,11 +145,3 @@ do
     end
     check("the sale alarm starts on the cash register", defaults.saleSound, "register")
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d sound checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- every sound has a switch and plays when it should (%d checks)", passed))

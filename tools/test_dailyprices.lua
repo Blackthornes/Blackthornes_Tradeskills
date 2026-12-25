@@ -15,15 +15,7 @@
 --      under 10%, "Sells in about 5 days.", and nothing when nothing is
 --      known.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local DAY, HOUR = 86400, 3600
 local NOW = 20000 * DAY
@@ -301,5 +293,3 @@ priceTable[BOLT], priceTable[SILK], LIST[BOLT], LIST[SILK] = nil, nil, nil, nil
 
 time, GetTime = saved.time, saved.GetTime
 _G.BlackthornesPrices, C_Item, IsShiftKeyDown = saved.BlackthornesPrices, saved.C_Item, saved.IsShiftKeyDown
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_dailyprices: ok")

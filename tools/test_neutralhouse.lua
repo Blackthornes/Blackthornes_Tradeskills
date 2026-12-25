@@ -8,13 +8,11 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_AuctionHouse",
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_AuctionHouse",
     "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink",
     "GetInboxInvoiceInfo", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_SOLD_MAIL_SUBJECT",
     "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
-    "UnitExists", "UnitFactionGroup", "UnitGUID" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "UnitExists", "UnitFactionGroup", "UnitGUID" })
 
 local function noop() end
 
@@ -108,20 +106,10 @@ assert(loadfile(lfs_cwd .. "/Logic/AuctionTracker.lua"))("Blackthornes_TS", ns)
 
 local Auctions, Mail = ns.Auctions, ns.Mail
 
-local passed, failed = 0, 0
-local function check(label, got, expected)
-    if got == expected then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s: %s, expected %s"):format(label, tostring(got), tostring(expected)))
-    end
-end
+local check = Suite.Same
 
 local BOLT = 2996
 local HOUR, DAY = 3600, 86400
-
 
 Visit = function(kind)
     auctioneer = kind
@@ -216,9 +204,3 @@ owned = {}
 Visit(nil)
 check("and a neutral visit leaves it alone", Auctions:GetPostedCount(BOLT), 5)
 check("the old key is where it was", record.byCharacter[who].items[BOLT], 5)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "neutral auction house checks failed")

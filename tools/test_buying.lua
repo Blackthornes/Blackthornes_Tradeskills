@@ -97,12 +97,7 @@ print("")
 -- auction house. With nothing listed, or too few, the vendor still buys it.
 --------------------------------------------------------------------------------
 
-local function expect(label, got, want)
-    if got ~= want then
-        error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
-    end
-    print(("  ok  %s"):format(label))
-end
+local expect = Suite.Same
 
 -- The real reading of the book, borrowed from Data/Prices.lua, so the lone
 -- low rule is the one the rest of the addon uses.

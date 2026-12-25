@@ -18,10 +18,8 @@
 --   6. Opened again on the same profession, the rows it showed stay up and
 --      fresh ones are worked out over frames, none in the opening frame.
 
-local GLOBALS = { "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
-    "UISpecialFrames", "tinsert", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
+    "UISpecialFrames", "tinsert", "GetTime", "time" })
 
 local function noop() end
 
@@ -141,7 +139,6 @@ Load("/UI/SharedWindow.lua")
 ns.Queue = { Keeping = function(_, draw, ...) return draw(...) end }
 Load("/UI/Main.lua")
 
-
 local UI, Tabs, SW = ns.UI, ns.TSTabs, ns.SharedWindow
 ns.PostPanel = { Reflow = noop, IntoOne = noop, OutOfOne = noop, Attach = noop }
 local drawn = {}
@@ -163,11 +160,7 @@ ns.CraftPanel = {
 local mail = { work = false }
 ns.QueueMailPanel = { HasWork = function() return mail.work end, IntoOne = noop, OutOfOne = noop, BackBeside = noop }
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %s", label, ok and "ok" or "WRONG"))
-end
+local check = Suite.Check
 local function Clear() for key in pairs(drawn) do drawn[key] = nil end end
 local function Reset()
     pcall(SW.Close)
@@ -316,7 +309,3 @@ CP.frame:Hide()
 CP.frame:Show()
 CP:RefreshOnOpen()
 check("another profession is worked out at once", worked == before + 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(string.format("\n%d passed, %d failed", passed, failed))
-assert(failed == 0, "profession open checks failed")

@@ -147,15 +147,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
-
+local check = Suite.Same
 
 local WRIT, BRACERS = 7357, 3928    -- an item auction and a commodity
 local SILVER, GOLD = 100, 10000
@@ -274,9 +266,3 @@ check("still up: matches yours", (ForSale(BRACERS)), 120 * SILVER)
 -- Your auctions not read yet for this character: the scan's word stands.
 ownReading = nil
 check("not read yet: matches yours as before", (ForSale(BRACERS)), 120 * SILVER)
-
-print("")
-if failures > 0 then
-    error(("%d own-listing check(s) failed"):format(failures), 0)
-end
-print("PASS -- a new listing never goes above your own cheapest one")

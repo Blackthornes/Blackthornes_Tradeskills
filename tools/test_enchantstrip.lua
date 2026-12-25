@@ -11,12 +11,7 @@ ns.Util = { FormatMoney = function(c) return c .. "c" end }
 assert(loadfile(lfs_cwd .. "/UI/EnchantWindow.lua"))("Blackthornes_TS", ns)
 local UI = ns.EnchantWindowUI
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function F(shown, fields)
     local f = fields or {}
@@ -82,5 +77,3 @@ check("names the frame it anchored to", (find("enchant strip") or ""):find("Sche
 check("says how far it lifted", find("enchant strip lift") ~= nil)
 check("says what it follows", (find("enchant strip pick") or ""):find("hook", 1, true) ~= nil)
 _G.ProfessionsFrame = nil
-
-print(("\n%d check(s) passed\n"):format(checks))

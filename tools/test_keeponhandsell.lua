@@ -151,15 +151,7 @@ ns.Profit.Analyse = function(_, recipeID)
     return recipeID and { costPerUnit = 1 } or nil
 end
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-30s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
-
+local check = Suite.Same
 
 local WHEEL, PLAIN = 4400, 2770
 
@@ -217,10 +209,3 @@ end
 
 UnitGUID = nil
 sisterKeepsOn, postAnyway, altHeld = nil, nil, nil
-
-print("")
-if failures > 0 then
-    print(("%d check(s) failed"):format(failures))
-    error(("%d check(s) failed"):format(failures), 0)
-end
-print("all checks passed")

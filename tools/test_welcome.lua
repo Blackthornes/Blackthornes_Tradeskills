@@ -10,19 +10,9 @@
 --      first.
 --   4. It changes no setting.
 
-local GLOBALS = { "CreateFrame", "UIParent", "UISpecialFrames", "tinsert", "BlackthornesTSCharDB" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "UISpecialFrames", "tinsert", "BlackthornesTSCharDB" })
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local function Frame()
   local frame = { shown = true, height = 0, scripts = {} }
@@ -154,10 +144,3 @@ BlackthornesTSCharDB = {}
 check("due again for a new character", Welcome:Due(), true)
 Welcome:MarkSeen()
 check("kept in the character's own save", BlackthornesTSCharDB.welcomeSeen, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d welcome check(s) failed", failures)) end
-print("  all welcome checks passed")
-print("")

@@ -133,12 +133,7 @@ ns.SkillUp.GetForRecipe = function() return nil end
 
 local Disenchant, Profit = ns.Disenchant, ns.Profit
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nwhat can be disenchanted")
 
@@ -301,5 +296,3 @@ check("a material is named the way the game names it",
 check("an item that isn't a material has no material name", Disenchant:MaterialName(1001) == nil)
 
 C_Item, GetTime, CreateFrame = saved.C_Item, saved.GetTime, saved.CreateFrame
-
-print(("\n%d check(s) passed\n"):format(checks))

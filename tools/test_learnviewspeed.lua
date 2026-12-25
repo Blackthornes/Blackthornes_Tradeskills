@@ -18,13 +18,7 @@ local GLOBALS = { "time", "UnitFactionGroup", "C_Map" }
 local saved = {}
 for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Load(spots)
     local ns = { db = {} }
@@ -180,6 +174,4 @@ end
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")
-print(("%d passed, %d failed"):format(passed, failed))
 GetTime = realGetTime
-assert(failed == 0, "Learn Next speed checks failed")

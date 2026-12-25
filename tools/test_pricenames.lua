@@ -47,12 +47,7 @@ local ns = {
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Tab_Prices.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-14s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Label()
     return { text = "", SetText = function(self, t) self.text = t end, SetTextColor = function() end }
@@ -127,6 +122,3 @@ loaded[OTHER] = "Mystery Box"
 NameArrived(OTHER, true)
 RunTimers()
 check("nothing is drawn", redraws, 0)
-
-if failures > 0 then error(("%d price name check(s) failed"):format(failures)) end
-print("  price names: all checks passed")

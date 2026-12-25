@@ -100,12 +100,7 @@ ns.SkillUp.GetForRecipe = function() skills = skills + 1; return nil end
 
 local Profit = ns.Profit
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nthe same number as the whole analysis")
 
@@ -143,5 +138,3 @@ Profit:Analyse(200)
 check("the whole analysis still reads them", rooms > 0 and skills > 0 and breaks > 0)
 
 C_Item, GetTime = saved.C_Item, saved.GetTime
-
-print(("\n%d checks passed"):format(checks))

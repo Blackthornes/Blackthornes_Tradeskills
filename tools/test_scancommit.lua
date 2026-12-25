@@ -14,9 +14,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
 local function noop() end
 
@@ -86,7 +84,6 @@ assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 
 local Prices, Scanner = ns.Prices, ns.Scanner
 
-
 -- A worker that runs only when stepped, as the frame worker does.
 local workers = {}
 ns.Util.NewWorker = function(opts)
@@ -142,16 +139,7 @@ local function Count(table_)
     return n
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 print("")
 print("a few items a frame")
@@ -240,9 +228,3 @@ Begin(SNAPSHOT)
 workers[1]:Step(3)
 Scanner:CancelScan()
 check("stopped while reading, they are let go too", Scanner.worker == nil and Scanner.isReading == false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "scan commit checks failed")

@@ -36,12 +36,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 ns.Auctions.GetPostedCount = function() return 0 end
 
 local A = ns.Auctions
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- Off: unchanged from before.
 bags[ITEM] = 2
@@ -107,5 +102,3 @@ check("box off: no extra", A:GetRoom(ITEM) == 0)
 config.fastSellerBoost, config.restockWhenLow, config.restockAt = true, true, 0
 bags[ITEM] = 0
 check("fast seller at none: room 8", A:GetRoom(ITEM) == 8)
-
-print(("restock: %d checks passed"):format(checks))

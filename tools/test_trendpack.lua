@@ -29,15 +29,7 @@ local oldTime, oldTimer = time, C_Timer
 time = function() return clock end
 C_Timer = nil
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(("  FAIL  %-60s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    else
-        print(("  ok    %-60s %s"):format(label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local realm, other = "Forever-Alliance", "Forever-Horde"
 local ns = {}
@@ -271,6 +263,3 @@ local blade = G:Window(BLADE, 7 * DAY, now, "|cff1eff00|Hitem:15012::::::::18:14
 check("the suffix's own prices", blade and blade.points[#blade.points] and blade.points[#blade.points].p, 7000)
 
 time, C_Timer = oldTime, oldTimer
-
-if failures > 0 then error(("%d trend pack check(s) failed"):format(failures)) end
-print("\n  trend kept thirty days and packed: all checks passed")

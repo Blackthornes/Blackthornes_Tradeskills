@@ -11,23 +11,13 @@
 --      the character's own visit wins.
 --   5. Only a profession trainer is read.
 
-local GLOBALS = { "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
+Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
   "C_Timer", "C_Map", "C_TooltipInfo", "IsTradeskillTrainer", "GetNumTrainerServices",
   "GetTrainerServiceInfo", "GetTrainerServiceCost", "GetTrainerServiceSkillReq",
   "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter", "GetTrainerServiceNumAbilityReq",
-  "GetTrainerServiceAbilityReq", "IsPlayerSpell" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+  "GetTrainerServiceAbilityReq", "IsPlayerSpell" })
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Fresh()
   local ns = {}
@@ -302,7 +292,3 @@ local ns3 = Fresh()
 IsTradeskillTrainer = function() return false end
 check("a class trainer is not read", ns3.TrainerRecipes:Read(), 0)
 check("nothing saved", ns3.db.trainerRecipes, nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(("%d trainer recipe check(s) failed"):format(failures)) end
-print("\n  Trainer recipes: all checks passed")

@@ -34,12 +34,7 @@ C_Timer = { After = function() end, NewTimer = function() return { Cancel = func
 assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 local Scanner = ns.Scanner
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function fresh()
     Scanner.playerName, Scanner.playerFullName = nil, nil
@@ -63,5 +58,3 @@ fresh()
 check("the first name still matches", Scanner:IsOwnAuction("Bob", nil))
 check("so does name and realm", Scanner:IsOwnAuction(nil, "Bob-TestRealm"))
 check("someone else is not you", not Scanner:IsOwnAuction("Grimble", "Grimble-TestRealm"))
-
-print(("\n%d check(s) passed\n"):format(checks))

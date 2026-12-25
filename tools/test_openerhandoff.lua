@@ -16,10 +16,8 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "InCombatLockdown", "GetTime", "C_Timer",
-    "C_TradeSkillUI", "C_Spell", "GameTooltip", "GetSpellInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "InCombatLockdown", "GetTime", "C_Timer",
+    "C_TradeSkillUI", "C_Spell", "GameTooltip", "GetSpellInfo" })
 
 local function noop() end
 
@@ -90,14 +88,7 @@ C_TradeSkillUI = {
 assert(loadfile(lfs_cwd .. "/UI/ProfessionOpener.lua"))("Blackthornes_TS", ns)
 local Opener = ns.ProfessionOpener
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local tailoring, blacksmithing = Opener:ProfessionFor(1), Opener:ProfessionFor(2)
 
@@ -156,11 +147,3 @@ do
     Opener:Disarm()
     check("and takes clicks once put away", button.mouse, true)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d open-profession hand-over checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- no Craft button is left without the mouse (%d checks)", passed))

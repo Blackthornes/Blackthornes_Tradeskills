@@ -10,15 +10,7 @@
 --   4. Each priced material says what one is worth, as the disenchant value
 --      prices it; one never priced shows its chance alone (2026-11-02).
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local saved = { IsShiftKeyDown = IsShiftKeyDown }
 
@@ -150,5 +142,3 @@ check("Shift down: shown", #Lines(1), 3)
 ns.TooltipShift = nil
 
 IsShiftKeyDown = saved.IsShiftKeyDown
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_disenchantresults: ok")

@@ -10,9 +10,7 @@
 --   3. Unticked ("craftFreesSpaceFirst" false), it is the queue's order.
 --   4. The slots are worked out again when the bags change.
 
-local GLOBALS = { "GetTime", "time", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer" })
 
 local function noop() end
 GetTime = function() return 100 end
@@ -64,13 +62,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 local Crafting = ns.Crafting
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Moved()
     ns.Inventory.changes = ns.Inventory.changes + 1
@@ -135,10 +127,3 @@ config.craftFreesSpaceFirst = nil
 check("ticked again picks D", (Next()), "D")
 
 ns.db.queue = {}
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d free-space-first checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- Craft next frees bag space first (%d checks)", passed))

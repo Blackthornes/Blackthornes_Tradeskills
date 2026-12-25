@@ -78,12 +78,7 @@ _G.C_Timer = nil
 assert(loadfile(lfs_cwd .. "/Logic/CraftOrFarm.lua"))("Blackthornes_TS", ns)
 local CraftOrFarm = ns.CraftOrFarm
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 0.01 end
 
 print("\ncraft or farm")
@@ -152,5 +147,3 @@ _G.BlackthornesFarmer = nil
 check("without Farmer it says so", not CraftOrFarm:HasFarmer())
 local alone = CraftOrFarm:Work(ns.Profit:Analyse(100), {})
 check("without Farmer the farm ways are unknown", alone and alone.farmCraft == nil and alone.farmSell == nil)
-
-print(("\n%d checks passed"):format(checks))

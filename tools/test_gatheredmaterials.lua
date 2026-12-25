@@ -9,9 +9,7 @@
 -- vendor only. A real craft (a bag) keeps its cost.
 
 -- Tests share one Lua state, so every global replaced here is put back.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item" })
 
 local function noop() end
 
@@ -101,13 +99,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Cost, Profit, Posting = ns.Cost, ns.Profit, ns.Posting
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-12s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 current = "Skinner"
 byCharacter = { Skinner = {
@@ -146,9 +138,3 @@ print("a real craft still keeps its cost")
 
 check("the bag under its 3s of wool is held back", Posting:BelowCost(BAG, 200), 300)
 check("its price still comes from its materials", (Profit:ChoosePostPrice(BAG)), 450)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "gathered material checks failed")

@@ -31,17 +31,8 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/SkillUp.lua"))
 chunk("Blackthornes_TS", ns)
 
 local SkillUp = ns.SkillUp
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s",
-      label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nreading a difficulty")
 
@@ -168,9 +159,4 @@ check("recipe not in the book", SkillUp:ColorSteps(52), nil)
 
 ns.RecipeBook, ns.Recipes, SkillUp.levelsAt = savedBook, savedRecipes, savedTTL
 
-print("")
-if failures > 0 then
-  error(string.format("%d skill-up check(s) failed", failures))
-end
-print(string.format("  all skill-up checks passed"))
 print("")

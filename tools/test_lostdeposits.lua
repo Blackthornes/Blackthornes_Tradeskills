@@ -157,13 +157,7 @@ end }
 ns.Util.GetMaxStackSize = function() return 20 end
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-54s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Reset()
     inbox = {}
@@ -269,9 +263,3 @@ check("kept with its loss",                  #MP:GetLog().lost, 1)
 s = MP:Summary(now - 3600, now + 3600)
 check("counted with the rest",               s.methods.crafted.items[VIAL].lost, 55)
 check("outside the period: not counted",     MP:Summary(now - 50, now + 3600).methods.crafted.items[VIAL].lost, 35)
-
-print("")
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures))
-end
-print("all lost deposit checks passed")

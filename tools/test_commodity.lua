@@ -81,12 +81,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local Scanner, Prices, Profit = ns.Scanner, ns.Prices, ns.Profit
 Scanner.isAuctionHouseOpen = true
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\ncommodity status")
 
@@ -143,5 +138,3 @@ warnings = 0
 Scanner:GetCommodityStatus(5498)
 Scanner:GetCommodityStatus(5499)
 check("a refused status call warns once", warnings == 1)
-
-print(("\n%d check(s) passed\n"):format(checks))

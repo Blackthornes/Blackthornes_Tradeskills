@@ -86,13 +86,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/QueueMail.lua"))("Blackthornes_TS", ns)
 local QueueMail = ns.QueueMail
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Count(delivery, itemID)
     for _, item in ipairs(delivery and delivery.items or {}) do
@@ -273,11 +267,3 @@ ns.db.characters["Player-ENZO"] = nil
 
 C_Container = nil
 UnitName, GetRealmName = oldUnitName, oldRealmName
-
-print("")
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-
-print("PASS -- the disenchanter gets the gear asked for and nothing else")

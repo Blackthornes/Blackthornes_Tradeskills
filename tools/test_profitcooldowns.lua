@@ -17,10 +17,8 @@
 --
 -- Drives the real Cost.lua, Cooldowns.lua, CraftTime.lua and Profit.lua.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
-    "GetSpellCooldown", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
+    "GetSpellCooldown", "C_Timer" })
 
 local function noop() end
 
@@ -123,14 +121,7 @@ ns.Prices.GetValue = function(_, id) return auction[id] end
 ns.Prices.GetUnitsSoldPerDay = function() return 4 end
 ns.Profit.GetCraftableCount = function() return 6 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if type(got) == "number" and type(want) == "number" then ok = math.abs(got - want) < 1e-6 end
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-12s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("A DAY counts one per wait")
@@ -252,9 +243,3 @@ lines = Profit.CooldownLines(Profit:Analyse(MOON_RECIPE, nil, "auction"), false,
 check("ready: the last line says Ready", lines[3] and lines[3].text, "Ready")
 check("in green", lines[3] and lines[3].ready, true)
 check("a plain craft has no lines", #Profit.CooldownLines(belt, false, true), 0)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("  %d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " cooldown craft check(s) failed") end

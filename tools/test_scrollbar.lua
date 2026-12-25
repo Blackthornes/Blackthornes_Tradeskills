@@ -72,13 +72,7 @@ do
     Widgets = ns.Widgets
 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("the scroll list's bar")
@@ -158,7 +152,3 @@ sbar:GetScript("OnMouseUp")(sbar)
 check("dragging to the bottom scrolls to the end", scrolled, 300)
 sbar:SetValue(100)
 check("code moving the bar scrolls the frame", scrolled, 100)
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " scroll bar check(s) failed") end

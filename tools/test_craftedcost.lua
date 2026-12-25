@@ -79,16 +79,8 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/CraftedCost.lua"))
 chunk("Blackthornes_TS", ns)
 
 local CC = ns.CraftedCost
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nremembering crafts")
 check("nothing known before a craft", CC:Get(BOLT), nil)
@@ -214,5 +206,3 @@ realm = "Realm-B"
 check("another realm knows nothing", CC:Get(BOLT), nil)
 realm = "Realm-A"
 check("and this one still does", CC:Get(BOLT).cost, 1200)
-
-if failures > 0 then error(failures .. " failure(s)") end

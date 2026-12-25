@@ -25,15 +25,7 @@ InCombatLockdown = function() return fighting end
 C_Item = nil
 C_Timer = { After = function(delay, fn) timers[#timers + 1] = { at = clock + delay, fn = fn } end }
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(("  FAIL  %-60s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    else
-        print(("  ok    %-60s %s"):format(label, tostring(got):sub(1, 40)))
-    end
-end
+local check = Suite.Same
 
 local HOUR, DAY = 3600, 86400
 local KEY = "Forever-Alliance"
@@ -552,6 +544,3 @@ end
 
 time, C_Timer, InCombatLockdown = kept.time, kept.C_Timer, kept.InCombatLockdown
 C_Item = kept.C_Item
-
-if failures > 0 then error(("%d packed suffix check(s) failed"):format(failures)) end
-print("\n  packed suffix rows: all checks passed")

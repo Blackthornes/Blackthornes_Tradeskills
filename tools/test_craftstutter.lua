@@ -82,13 +82,7 @@ Load("UI/EnchantWindow.lua")
 Load("UI/CraftProfitCard.lua")
 local CP, RV, Card = ns.CraftProfit, ns.RecipeValue, ns.CraftProfitCard
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(("FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- 1. A burst of list redraws is one refresh
@@ -248,6 +242,3 @@ do
 end
 
 _G.C_Timer, _G.GetTime, _G.C_Item, _G.hooksecurefunc = saved.C_Timer, saved.GetTime, saved.C_Item, saved.hooksecurefunc
-
-if failures > 0 then error(("test_craftstutter: %d failure(s)"):format(failures)) end
-print("test_craftstutter: ok")

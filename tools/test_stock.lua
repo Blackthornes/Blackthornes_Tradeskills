@@ -114,14 +114,7 @@ local Inventory = ns.Inventory
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local LINEN_BAG, CLOTH = 4238, 2589
 
@@ -294,13 +287,3 @@ check("counted in the backpack",             inBackpack, 20)
 check("with its size reported",              backpackSlots, 2)
 check("and counted in the reagent bag",      inReagent, 40)
 check("an empty container reports zero",     Inventory:CountInBag(1, CLOTH), 0)
-
-print("")
-
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-
-print("PASS -- every container you carry is counted, and only those")
-print("")

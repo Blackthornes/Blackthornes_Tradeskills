@@ -5,10 +5,7 @@
 -- labels showed on every auction house tab and the tabs after it broke.
 -- Every method LayStrip calls on a box must be one the box has.
 
-local failures = 0
-local function check(name, ok)
-    if ok then print("  ok   " .. name) else failures = failures + 1; print("  FAIL " .. name) end
-end
+local check = Suite.Check
 
 -- Strict frames: only the methods a real frame has that these files use.
 local function Frame()
@@ -42,10 +39,3 @@ check("LayStrip calls methods on its boxes", next(used) ~= nil)
 for method in pairs(used) do
     check("money boxes answer " .. method, type(money[method]) == "function")
 end
-
-print("")
-if failures > 0 then
-    print(failures .. " failure(s)")
-    os.exit(1)
-end
-print("all checks passed")

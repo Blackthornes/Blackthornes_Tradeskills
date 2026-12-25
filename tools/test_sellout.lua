@@ -58,12 +58,7 @@ ns.Mail = {
 assert(loadfile(lfs_cwd .. "/Logic/SellOut.lua"))("Blackthornes_TS", ns)
 local S = ns.SellOut
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function sold(itemID, character)
     ledger.entries[#ledger.entries + 1] = { t = now, kind = "sold", itemID = itemID, who = character or who }
@@ -225,5 +220,3 @@ end)())
 S:Reset(POTION)
 check("Reset of a raised usual number goes back to the usual", ns.db.postLimits[POTION] == nil)
 check("nothing left changed", #S:Changed() == 0)
-
-print(("test_sellout: %d checks passed"):format(checks))

@@ -9,9 +9,7 @@
 -- later guess said 1s a belt. Now the biggest listing gives the share and
 -- the smallest says where the floor is.
 
-local GLOBALS = { "time", "GetTime", "C_Timer", "Enum" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "C_Timer", "Enum" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -36,12 +34,7 @@ Enum = Enum or { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 local Posting = ns.Posting
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-50s %-10s %s"):format(label, tostring(got), ok and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local BELT, CLOTH = 5000, 2589
 
@@ -120,9 +113,3 @@ settings.postDuration = 8
 check("no guess for 8 hours yet", Posting:EstimateDeposit(BELT, 1), nil)
 Posting:CacheUnitDeposit(BELT, 300, 1, 8)
 check("one at 8 hours", Posting:EstimateDeposit(BELT, 1), 300)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "deposit floor checks failed")

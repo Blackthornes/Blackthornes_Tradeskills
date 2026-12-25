@@ -145,12 +145,7 @@ local QA, SellMarked = ns.QueueActions, ns.SellMarked
 QA:OnEnable()
 SellMarked:OnEnable()
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nthe row's action")
 
@@ -352,7 +347,5 @@ ns.settings.sellMarkedButton = nil
 
 events.MERCHANT_CLOSED(SellMarked, "MERCHANT_CLOSED")
 check("closing the vendor hides it", not button:IsShown())
-
-print(("\n%d passed, 0 failed"):format(checks))
 
 for key, value in pairs(saved) do _G[key] = value end

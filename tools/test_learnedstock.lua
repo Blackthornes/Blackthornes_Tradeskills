@@ -89,12 +89,7 @@ ns.Auctions.GetPostedCount = function() return 0 end
 ns.UI = { OnQueueUpdated = function() end }
 
 local Auctions, Queue, SaleAlarm = ns.Auctions, ns.Queue, ns.SaleAlarm
-local checks = 0
-local function check(label, condition, detail)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s %s"):format(label, tostring(detail or "")), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function queued(recipeID)
     local _, entry = Queue:Find(recipeID, true)
     return entry and entry.quantity or 0
@@ -229,5 +224,3 @@ check("and chat says so once", printed[#printed]
     == "Boots sold while you were away: queued more to keep your stock up.", printed[#printed])
 check("nothing new: nothing said", SaleAlarm:RestockFromMail({}) == 0)
 ns.db.postLimits[BOOTS] = nil
-
-print(("%d checks passed"):format(checks))

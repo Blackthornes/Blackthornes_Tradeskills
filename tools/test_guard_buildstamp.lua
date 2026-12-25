@@ -21,12 +21,7 @@ local GAME_FACTS = {
     itemFacts = { file = "Logic/Disenchant.lua", record = "local facts = { n = name" },
 }
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local root = lfs_cwd .. "/"
 local function Read(path)
@@ -86,5 +81,3 @@ for name, facts in pairs(GAME_FACTS) do
     check(name .. ": a record is written", writes > 0)
     check(name .. ": each of the " .. writes .. " keeps b = ClientBuild()", stamped == writes)
 end
-
-print(("\n%d checks passed"):format(checks))

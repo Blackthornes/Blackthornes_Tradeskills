@@ -18,12 +18,7 @@
 
 local fullgame = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %-10s %s", label, tostring(got),
-        got == want and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- Craft 40 takes one of item 1040, Craft 41 one of item 1041; the made-up
 -- save carries 1001 to 1030, so neither is in the bags.
@@ -290,6 +285,3 @@ do
     check("turned off at the bank, it goes", game:Shown(), false)
     game:Clean()
 end
-
-print(string.format("%d passed, %d failed", passed, failed))
-assert(failed == 0, failed .. " failed")

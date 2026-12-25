@@ -22,10 +22,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
 local Lists = ns.ShoppingLists
 
-local function check(label, condition)
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local stopped = 0
 ns.ListSets = { Stop = function(self) self.run = nil; stopped = stopped + 1 end }

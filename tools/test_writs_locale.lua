@@ -90,12 +90,7 @@ local Writs = ns.Writs
 UnitFactionGroup = UnitFactionGroup or function() return "Alliance" end
 Writs:OnEnable()
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local overalls = Writs.WritForItem(OVERALLS)
 
@@ -140,5 +135,3 @@ check("and finds them as before", Writs.WritForName(items[264152]).item == 11128
 for _, key in ipairs({ "C_Item", "GetTime", "C_Timer", "GetLocale", "UnitFactionGroup" }) do
     _G[key] = saved[key]
 end
-
-print(("\n%d checks passed"):format(checks))

@@ -8,9 +8,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item", "UIParent" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "UIParent" })
 
 local function noop() end
 
@@ -106,13 +104,7 @@ ns.Disenchant = {
     GetItemFacts = function() return { skill = 50 } end,
 }
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Printed(fragment)
     for _, line in ipairs(printed) do
@@ -255,7 +247,6 @@ check("and the card shows it under the profit", rows[#rows].range, Card.RangeTex
 a = Profit:Analyse(RECIPE, nil, "vendor")
 check("sold to a vendor there is no range", Profit:RollRange(a), nil)
 
-
 print("")
 print("the card opens, in the fake game")
 
@@ -309,9 +300,3 @@ check("the Profit tab's rows", Source("UI/Tab_Profit.lua"):find("ns.ProfitCard:S
 check("the detail pane's Profit line", Source("UI/Tab_Profit.lua"):find("ns.ProfitCard:ShowRecipe(selected.recipeID", 1, true) ~= nil, true)
 check("the Queue's rows", Source("UI/Tab_Queue.lua"):find("ns.ProfitCard:ShowRecipe(entry.recipeID", 1, true) ~= nil, true)
 check("the card is in the TOC", Source("Blackthornes_TS.toc"):find("UI\\ProfitCard.lua", 1, true) ~= nil, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "profit sum checks failed")

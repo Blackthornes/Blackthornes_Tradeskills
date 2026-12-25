@@ -50,12 +50,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
 local Lists = ns.ShoppingLists
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nshopping lists")
 
@@ -258,4 +253,3 @@ id, count = View.ParseAdd("5 wool")
 check("how many first, part of a name", id == 2592 and count == 5)
 
 C_Item, C_AuctionHouse = nil, nil
-print(("\n%d check(s) passed\n"):format(checks))

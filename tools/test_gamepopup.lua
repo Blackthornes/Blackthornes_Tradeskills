@@ -15,11 +15,9 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
+Suite.Keep({ "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
     "StaticPopupDialogs", "StaticPopup_Show", "StaticPopup_Hide", "StaticPopup_Visible",
-    "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "C_AuctionHouse" })
 
 local function noop() end
 
@@ -144,14 +142,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 local Posting = ns.Posting
 Posting:OnEnable()
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Said(fragment)
     for _, line in ipairs(said) do
@@ -159,7 +150,6 @@ local function Said(fragment)
     end
     return false
 end
-
 
 -- Tradeskills' own question window, as far as Posting uses it.
 local asked
@@ -247,9 +237,3 @@ do
     end
     check("files that call the game's pop-up", table.concat(found, ", "), "")
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "game pop-up checks failed")

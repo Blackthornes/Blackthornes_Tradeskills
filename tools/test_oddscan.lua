@@ -8,15 +8,7 @@
 --   3. An ordinary scan in between starts the count again.
 --   4. Ordinary scans average in as before; a new item takes its first scan.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -115,6 +107,3 @@ do
     for i = 1, 3 do Prices:Record(7, 400, 400, 5, 4000 + i, 400, nil) end
     check("three high browse rows still move it up", store[7].market, 400)
 end
-
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_oddscan: ok")

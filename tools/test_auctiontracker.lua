@@ -35,15 +35,7 @@ ns.Util = { GetItemName = function(id) return names[id] end }
 local chunk = assert(loadfile(lfs_cwd .. "/Logic/AuctionTracker.lua"))
 chunk("Blackthornes_TS", ns)
 local AT = ns.AuctionTracker
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nsettings")
 check("off until ticked", AT:IsOn(), false)
@@ -148,8 +140,3 @@ check("x count", n, 5)
 plain, n = AT.ParseItem("|cffffffffLinen Cloth|r (3)")
 check("bracket count through colour", n, 3)
 date = realDate
-
-print("")
-if failures > 0 then error(string.format("%d auction tracker check(s) failed", failures)) end
-print("  all auction tracker checks passed")
-print("")

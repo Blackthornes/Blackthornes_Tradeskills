@@ -132,15 +132,7 @@ local function Load(ns, path)
     assert(loadfile(lfs_cwd .. path))("Blackthornes_TS", ns)
 end
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
-
+local check = Suite.Same
 
 print("")
 print("Rows stay put when nothing moved")
@@ -216,7 +208,3 @@ for name, value in pairs(saved) do _G[name] = value end
 for _, name in ipairs({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime" }) do
     if saved[name] == nil then _G[name] = nil end
 end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " check(s) failed") end

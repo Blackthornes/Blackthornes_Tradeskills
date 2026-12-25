@@ -81,7 +81,6 @@ ns.Widgets = {
     CreateButton = function() return Stub() end,
 }
 
-
 ns.Util = { GetItemQualityColor = function() end, FormatMoney = function(c) return tostring(c) end }
 ns.COLORS = { profit = "ff4fd18b", warn = "ffe8c15a" }
 
@@ -95,12 +94,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local DisenchantFor = PostPanel._DisenchantFor
 
@@ -154,5 +148,3 @@ do
     check("a deposit under the sale is not over it", not Over({ deposit = 100, postTotal = 120 }))
     check("a deposit over the sale is", Over({ deposit = 100, postTotal = 78 }))
 end
-
-print(("\n%d check(s) passed\n"):format(checks))

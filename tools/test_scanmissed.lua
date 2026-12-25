@@ -22,9 +22,7 @@
 --
 -- Drives the real Prices.lua, Scanner.lua, Cost.lua and Profit.lua.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
 local function noop() end
 
@@ -111,16 +109,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local Prices, Scanner, Profit = ns.Prices, ns.Scanner, ns.Profit
 ns.Util.NewWorker = nil     -- every sweep here is written at once
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok  %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAILED: %s (got %s, wanted %s)"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local DAY = 86400
 
@@ -233,8 +222,3 @@ priceTable[WOOL] = { market = 100, seen = now - 5 * DAY }
 ns.db.lastFullScanByRealm, ns.db.lastCappedScanByRealm = nil, nil
 ns.db.lastFullScan = nil
 check("with no scan on record nothing is marked", Prices:MissedByScan(WOOL), false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed, %d failed\n"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

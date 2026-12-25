@@ -43,12 +43,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 
 local Queue, Crafting = ns.Queue, ns.Crafting
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nqueue reconciliation from the bags")
 
@@ -97,5 +92,3 @@ ns.db.queue = { { recipeID = 400, quantity = 3 } }
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 400)
 _, enchant = Queue:Find(400)
 check("with no profession window and nothing crafting, nothing counts", enchant.quantity == 3)
-
-print(("\n%d check(s) passed\n"):format(checks))

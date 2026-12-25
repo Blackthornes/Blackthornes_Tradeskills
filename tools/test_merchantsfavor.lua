@@ -138,12 +138,7 @@ assert(loadfile(lfs_cwd .. "/Logic/MerchantsFavor.lua"))("Blackthornes_TS", ns)
 
 local MerchantsFavor = ns.MerchantsFavor
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Row(rows, key)
     for _, row in ipairs(rows) do
@@ -720,5 +715,3 @@ check("asking for the flips still shows the favor", dropdowns[1].shown == false 
 for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "GameTooltip", "C_Timer", "C_CurrencyInfo", "GetMoney" }) do
     _G[key] = saved[key]
 end
-
-print(("\n%d checks passed"):format(checks))

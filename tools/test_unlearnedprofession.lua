@@ -6,12 +6,7 @@
 -- %s." line (and the Unlearn button's AbandonSkill call) now marks it
 -- dropped, and the mark holds until a read shows other levels.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Bob" end
 UnitGUID = function() return "Player-1-A" end
@@ -113,5 +108,3 @@ ERR_SPELL_UNLEARNED_S = "Ihr habt %s verlernt."
 check("the German line is matched", ("Ihr habt Lederverarbeitung verlernt."):match(Recipes.UnlearnedPattern()) == "Lederverarbeitung")
 ERR_SPELL_UNLEARNED_S = "Vous avez désappris %1$s."
 check("a numbered slot is matched", ("Vous avez désappris Couture."):match(Recipes.UnlearnedPattern()) == "Couture")
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -38,13 +38,7 @@ ns.Recipes = { GetAny = function() return { outputItemID = 5 } end }
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local Profit = ns.Profit
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got),
-        ok and "ok" or ("EXPECTED " .. tostring(expected))))
-end
+local check = Suite.Same
 
 -- Costs 12000, Minimum Profit 1000, 5% cut: (12000 + 1000) / 0.95 = 13684.2
 local price, basis = Profit:ChoosePostPrice(5)
@@ -114,8 +108,3 @@ price, basis = Profit:ChoosePostPrice(5, nil, nil, true)
 check("armor still lists at the least", price, 13685)
 check("armor's basis is minprofit", basis, "minprofit")
 C_Item = nil
-
-if failures > 0 then
-    error(string.format("%d minimum profit post check(s) failed", failures), 0)
-end
-print("PASS -- crafts list at the least that still makes Minimum Profit")

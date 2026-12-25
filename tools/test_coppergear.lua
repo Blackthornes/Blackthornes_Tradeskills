@@ -83,14 +83,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 print("prices on their own")
@@ -152,9 +145,3 @@ do
     check("never under the rival", price >= 24537, true)
 end
 Util.wholeSilverOnly = false
-
-print("")
-if failures > 0 then
-    error(failures .. " copper gear check(s) failed")
-end
-print("all copper gear checks passed")

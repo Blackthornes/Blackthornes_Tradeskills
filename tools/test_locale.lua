@@ -3,15 +3,7 @@
 -- and a word with no line falls back to its English key. L.Format puts values named by place ("%2$s ... %1$d") in
 -- order, which the tests' Lua 5.1 cannot do itself.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 --- The locale files as the TOC loads them, on a client in `locale`.
 local function Load(locale)
@@ -57,5 +49,3 @@ ns = Load("itIT")
 check("a language with no file shows English", ns.L["Queue"], "Queue")
 
 _G.GetLocale = nil
-if failures > 0 then error(failures .. " locale check(s) failed") end
-print("locale: all checks passed")

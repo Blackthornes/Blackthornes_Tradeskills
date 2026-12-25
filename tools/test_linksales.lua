@@ -60,12 +60,7 @@ assert(loadfile(lfs_cwd .. "/Logic/AccountLink.lua"))("Blackthornes_TS", ns)
 
 local Mail, AccountLink = ns.Mail, ns.AccountLink
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function count(t)
     local n = 0
@@ -318,5 +313,3 @@ end
 C_Timer = savedTimer
 ns.Serialize = savedSerialize
 ns.Comm.SendTable = nil
-
-print(("\n%d checks passed"):format(checks))

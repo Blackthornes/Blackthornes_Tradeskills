@@ -110,15 +110,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nbefore the click")
 local trip = Butler:TripFor(GLOVES, 100)
@@ -190,10 +182,3 @@ check("bind on pickup gear", Butler:TripFor(GLOVES, 100), nil)
 bop[GLOVES] = nil
 ns.Queue.GetAll = function() error("boom") end
 check("never raises", Butler:TripFor(GLOVES, 100), nil)
-
-print("")
-if failures > 0 then
-  error(string.format("%d trip check(s) failed", failures))
-end
-print("  all trip checks passed")
-print("")

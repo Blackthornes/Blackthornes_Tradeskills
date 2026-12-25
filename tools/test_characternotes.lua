@@ -15,22 +15,11 @@
 --      163% is not full; at 180% it is. With no rank read, no cap is told,
 --      so the tab never says Full for it.
 
-local GLOBALS = { "time", "GetTime", "C_Timer", "UnitRace", "UnitClass", "UnitLevel", "UnitXP",
+Suite.Keep({ "time", "GetTime", "C_Timer", "UnitRace", "UnitClass", "UnitLevel", "UnitXP",
     "UnitXPMax", "GetXPExhaustion", "IsResting", "GetRealZoneText", "GetZoneText",
-    "RequestTimePlayed", "GetMaxPlayerLevel", "GetMaxLevelForPlayerExpansion", "MAX_PLAYER_LEVEL" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "RequestTimePlayed", "GetMaxPlayerLevel", "GetMaxLevelForPlayerExpansion", "MAX_PLAYER_LEVEL" })
 
-local passed, failed = 0, 0
-local function check(name, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-52s %s"):format(name, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-52s got %s, want %s"):format(name, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local now, clock = 1000000, 500
 time = function() return now end
@@ -190,9 +179,3 @@ Recipes:AddNotes(old, { name = "Old", inventoryAt = now - 60 })
 check("a record from before the notes: no side", old.faction, nil)
 check("seen falls back to the last bag read", old.seenAt, now - 60)
 check("and no rested", old.rested, nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "character notes checks failed")

@@ -57,15 +57,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local mats = Butler:LevelUpMaterials()
 -- 1.
@@ -95,6 +87,3 @@ record.recipesCachedAt = 3
 check("nil when it raises", Butler:LevelUpMaterials(), nil)
 ns.Recipes = nil
 check("nil without Recipes", Butler:LevelUpMaterials(), nil)
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("All LevelUpMaterials checks passed.")

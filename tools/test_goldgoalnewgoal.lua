@@ -4,9 +4,7 @@
 -- never in a fight, and Escape doesn't close it. Right-click on the bar opens
 -- a menu with Change Goal, which opens the same window.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert", "C_Timer" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -82,13 +80,7 @@ Load("/UI/Titanforged.lua")
 Load("/UI/RowMenu.lua")
 Load("/UI/GoldGoal.lua")
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local UI = ns.GoldGoalUI
 local bar = UI:Build()
@@ -194,6 +186,3 @@ check("Cancel puts it away",                             ask.shown, false)
 
 bar.scripts.OnMouseUp(bar, "LeftButton")
 check("left-click opens no menu",                        true, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(failures .. " check(s) failed") end

@@ -12,15 +12,7 @@
 --      Leatherworking's skill.
 --   6. "5 Aufladungen" is read as five charges.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- What a German client answers.
 local GERMAN = {
@@ -33,10 +25,8 @@ local lines = { 2940, 333, 2945, 165, 2933 }
 local levels = { [2940] = 225, [333] = 225, [2945] = 150, [165] = 150, [2933] = 1 }
 
 -- Put back afterwards: every suite runs in the same Lua.
-local GLOBALS = { "C_TradeSkillUI", "C_Spell", "C_TooltipInfo", "ITEM_MIN_SKILL", "ITEM_SPELL_CHARGES",
-  "CreateFrame" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_TradeSkillUI", "C_Spell", "C_TooltipInfo", "ITEM_MIN_SKILL", "ITEM_SPELL_CHARGES",
+  "CreateFrame" })
 
 C_TradeSkillUI = {
   GetAllProfessionTradeSkillLines = function() return lines end,
@@ -179,8 +169,3 @@ check("German singular", SellPriceWith("1 Aufladung", "%d |4Aufladung:Aufladunge
 check("English with the client's format", SellPriceWith("3 Charges", "%d |4Charge:Charges;"), 3)
 check("English without it", SellPriceWith("2 Charges", nil), 2)
 check("not a charges line", SellPriceWith("Benötigt Stufe 5", "%d |4Aufladung:Aufladungen;"), nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(("%d German client check(s) failed"):format(failures)) end
-print("\n  German client: all checks passed")

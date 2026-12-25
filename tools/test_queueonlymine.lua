@@ -33,13 +33,7 @@ ns.db = { queue = {
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 local Queue = ns.Queue
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-24s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 local function IDs(list)
     local ids = {}
     for i, entry in ipairs(list) do ids[i] = tostring(entry.recipeID) end
@@ -65,5 +59,3 @@ selfKey = nil
 check("unsure who is playing: nothing hidden", IDs(Queue:Shown()), "10,20,30")
 
 C_Timer = saved.C_Timer
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " failed") end

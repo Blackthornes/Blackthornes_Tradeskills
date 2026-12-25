@@ -69,12 +69,7 @@ assert(loadfile(lfs_cwd .. "/Logic/AccountLink.lua"))("Blackthornes_TS", ns)
 
 local Queue, QueueMail, AccountLink = ns.Queue, ns.QueueMail, ns.AccountLink
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- Loom's account, logged in as Loom.
 local function loomAccount()
@@ -199,5 +194,3 @@ check("once Loom reads the mailbox, the new needs stand alone", woolTo(LOOM) == 
 
 ns.db.characters[LOOM].queueNeeds = nil
 check("needs met, nothing is offered", woolTo(LOOM) == 0)
-
-print(("\n%d checks passed"):format(checks))

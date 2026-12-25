@@ -71,12 +71,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -199,5 +194,3 @@ for _, mode in ipairs({ "one character", "shared with alts" }) do
     check("Buy instead on the old row still works", Queue:BuyInstead(stale) == true)
     check("no light leather row is left after", entryFor(30) == nil)
 end
-
-print(("\n%d checks passed"):format(checks))

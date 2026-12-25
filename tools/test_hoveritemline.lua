@@ -35,13 +35,7 @@ do
 end
 local Widgets = ns.Widgets
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-50s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("a material line")
@@ -61,9 +55,3 @@ line.scripts.OnEnter(line)
 check("the 'and N more' line shows nothing", #shown, 1)
 
 check("no line is no error", Widgets.HoverItemLine(nil), nil)
-
-print("")
-if failed > 0 then
-    error(("%d hover line check(s) failed"):format(failed))
-end
-print(("  hover item line: all %d checks passed"):format(passed))

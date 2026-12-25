@@ -127,15 +127,7 @@ assert(loadfile(lfs_cwd .. "/UI/HouseKit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/RecipeBookView.lua"))("Blackthornes_TS", ns)
 local View = ns.RecipeBookView
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 View.Build(Frame())
 View.Refresh()
@@ -631,6 +623,3 @@ do
   check("and a minute passing, all the same", valued, 4)
   ns.RecipeBook.List, time, ns.Prices.changes = savedList, savedTime, savedChanges
 end
-
-if failures > 0 then error(("%d recipes view check(s) failed"):format(failures)) end
-print("\n  recipes to learn view: all checks passed")

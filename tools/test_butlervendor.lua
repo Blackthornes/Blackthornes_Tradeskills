@@ -34,15 +34,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 check("no vendor open, no offer", Butler:VendorOffer(), nil)
 ns.Vendor.isMerchantOpen = true
@@ -92,10 +84,3 @@ check("a vendor's price for one", Butler:VendorPrice(2320), 10)
 check("an item no vendor sells has none", Butler:VendorPrice(4306), nil)
 check("not an item, no price", Butler:VendorPrice("nope"), nil)
 check("VendorPrice never raises", Butler:VendorPrice(666), nil)
-
-print("")
-if failures > 0 then
-  error(string.format("%d Butler vendor check(s) failed", failures))
-end
-print("  all Butler vendor checks passed")
-print("")

@@ -60,12 +60,7 @@ do
 end
 ItemTooltip.fired, ItemTooltip.counts, ItemTooltip.seen = {}, {}, 0
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Text(lines)
     local parts = {}
@@ -153,5 +148,3 @@ ItemTooltip:LinesFor(2589, 1)
 check("every draw builds", asked == before + 2)
 
 C_Item, GetTime, IsShiftKeyDown = saved.C_Item, saved.GetTime, saved.IsShiftKeyDown
-
-print(("\n%d checks passed"):format(checks))

@@ -31,15 +31,7 @@ end }
 assert(loadfile(lfs_cwd .. "/Logic/Upgrades.lua"))("Blackthornes_TS", ns)
 local Upgrades = ns.Upgrades
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-    else
-        print(string.format("  ok    %-52s %s", label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local CHEST, BOOTS, RING, MINE, STRANGER = 101, 102, 103, 104, 105
 local asked = 0
@@ -97,6 +89,3 @@ check("a raise costs the line, not an error", Upgrades:AltText(CHEST), nil)
 
 BlackthornesEquipment = savedEquipment
 Upgrades:Forget()
-
-if failures > 0 then error(("%d check(s) failed"):format(failures), 0) end
-print("all checks passed")

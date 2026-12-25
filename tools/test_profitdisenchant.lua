@@ -131,13 +131,7 @@ ns.Prices = { Count = function() return 1 end }
 ns.Auctions = { SetLimit = function() end }
 ns.Config = { Get = function() return 0 end }
 
-
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 --------------------------------------------------------------------------------
 -- What the Profit tab took over from the Enchanting tab (2026-10-07)
@@ -266,5 +260,3 @@ showing = { analyses[2] }
 tabs.profit.refresh()
 profitList.opts.updateRow(profitRow, analyses[2])
 check("an alchemist's list carries no DISENCHANT column", profitRow.cells.disenchant.hidden == true)
-
-print(("\n%d check(s) passed\n"):format(checks))

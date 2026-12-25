@@ -14,11 +14,7 @@ UnitFactionGroup = function() return "Horde" end
 GetRealmName = function() return "Forever PvE" end
 time = function() return 1000 end
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-52s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 local function Load(db)
     local ns = {}
@@ -186,5 +182,3 @@ local reallyNew = BootWithCVars()
 Check("with no earlier count it still is", reallyNew.Config:IsFirstRun() == true)
 C_CVar = savedCVar
 BlackthornesTSDB, BlackthornesTSCharDB = savedAccount, savedChar
-
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end

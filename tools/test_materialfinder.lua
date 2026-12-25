@@ -137,7 +137,6 @@ ns.Util = {
     Round = function(v) return v end,
 }
 
-
 local SHARD, DUST = 11178, 10
 
 local clock = 100
@@ -224,12 +223,7 @@ _G.BlackthornesFarmer = { DisenchantFarm = {
 assert(loadfile(lfs_cwd .. "/Logic/MaterialFinder.lua"))("Blackthornes_TS", ns)
 local Finder = ns.MaterialFinder
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nodds")
 local chance, each, expected = Finder.Odds({ { itemID = 5, chance = 0.5, min = 1, max = 3 } }, 5)
@@ -350,5 +344,3 @@ check("another material lists its own", #only == 4 and only[2].itemID == 70 and 
 
 pages.onSelect("auction")
 check("back to the auction house", list.data == auctionRows)
-
-print(("\n%d check(s) passed\n"):format(checks))

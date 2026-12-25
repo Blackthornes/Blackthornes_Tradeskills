@@ -16,9 +16,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "GetTime", "time", "C_Timer", "UnitCastingInfo", "C_TradeSkillUI" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "UnitCastingInfo", "C_TradeSkillUI" })
 
 local function noop() end
 
@@ -80,14 +78,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 local Queue, Crafting = ns.Queue, ns.Crafting
 Crafting:OnEnable()
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Left()
     local _, entry = Queue:Find(BOLT_RECIPE)
@@ -166,10 +157,3 @@ do
 end
 
 ns.db.queue = {}
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d last-craft checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- the last craft of a batch leaves the queue (%d checks)", passed))

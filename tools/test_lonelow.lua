@@ -30,12 +30,7 @@ time = time or os.time
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 local Prices = ns.Prices
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function L(price, quantity, own)
     return { unitPrice = price, quantity = quantity or 1, isOwn = own or false }
@@ -118,5 +113,3 @@ check("only a lone low one listed is not taken as the lowest", Prices:GetValue(3
 priceTable[4306] = { market = 1100, scans = 1, history = {} }
 Prices:CommitScan({ [4306] = { L(1000), L(5000, 5) } })
 check("a full scan uses the stored market value", priceTable[4306].rivalMin == 1000 and priceTable[4306].ignoredLow == nil)
-
-print(("\n%d check(s) passed\n"):format(checks))

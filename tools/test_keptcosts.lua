@@ -8,13 +8,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %-8s %s", label, tostring(got):sub(1, 60), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want):sub(1, 60))))
-end
+local check = Suite.Same
 
 local guid = "Player-1-00000001"
 local db, items, slots = Full.Save({ recipes = 60, items = 300 })
@@ -133,6 +127,3 @@ Profit.GetCraftableCount = function(self, id, ...) counted = counted + 1 return 
 LevelUp:GetRanked({})
 check("how many can be made is asked of each all the same", counted >= 60, true)
 check("no errors along the way", #game.errors, 0)
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error("kept costs checks failed") end

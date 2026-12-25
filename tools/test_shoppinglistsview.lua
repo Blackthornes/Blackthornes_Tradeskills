@@ -136,12 +136,7 @@ assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/ShoppingListsView.lua"))("Blackthornes_TS", ns)
 local Lists, View = ns.ShoppingLists, ns.ShoppingListsView
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nshopping lists view")
 
@@ -453,5 +448,3 @@ do
     View:ToggleWindow()
     check("closing it puts the lists away", not win:IsShown() and not View.shown)
 end
-
-print(("\n%d check(s) passed\n"):format(checks))

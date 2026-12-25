@@ -10,9 +10,7 @@
 --   3. "On other characters" in the queue and gather lists
 --      (Inventory:GetAltCounts and :GetAltTotal) counts only this side.
 
-local GLOBALS = { "CreateFrame", "C_TradeSkillUI" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "C_TradeSkillUI" })
 
 local function noop() end
 CreateFrame = function()
@@ -54,15 +52,7 @@ local function Load()
     return ns, CraftPanel
 end
 
-local failures = 0
-local function check(label, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-    else
-        print(string.format("  ok    %-56s %s", label, tostring(got)))
-    end
-end
+local check = Suite.Same
 
 local ns, CraftPanel = Load()
 local C = ns.Characters
@@ -127,8 +117,3 @@ print("\nnot sure who's playing (a dungeon)")
 ns.Config.GetCharacterKey = function() return nil end
 check("nothing is hidden", C:InReach(ALLY), true)
 ns.Config.GetCharacterKey = function() return ME end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(("%d one side check(s) failed"):format(failures)) end
-print("one side: all checks passed")

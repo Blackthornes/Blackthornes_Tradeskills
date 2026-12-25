@@ -3,9 +3,7 @@
 -- away, with Escape and its words as before. Since 2026-11-14 it only
 -- cheers: the new goal is asked for in its own small window.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -61,13 +59,7 @@ Load("/UI/Widgets.lua")
 Load("/UI/Titanforged.lua")
 Load("/UI/GoldGoal.lua")
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local UI = ns.GoldGoalUI
 UI:ShowGoalWindow({ goal = 10000000, took = 3600 })
@@ -88,6 +80,3 @@ check("Escape still closes it",                          escape, true)
 check("the Next Goal box is gone",                      rawget(window, "box") == nil, true)
 check("a Done button",                                  window.done ~= nil, true)
 check("the three lines are still there",                 #window.lines, 3)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(failures .. " check(s) failed") end

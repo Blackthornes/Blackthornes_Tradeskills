@@ -32,12 +32,7 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 
 assert(loadfile(lfs_cwd .. "/UI/Tab_Prices.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Found(rows, itemID)
     for _, row in ipairs(rows) do if row.itemID == itemID then return true end end
@@ -97,6 +92,3 @@ table1 = other
 names[COD] = "Copper Cod"
 check("another house's prices start over",             #List("copper c"), 1)
 List("")
-
-if failures > 0 then error(("%d price search check(s) failed"):format(failures)) end
-print("  price search: all checks passed")

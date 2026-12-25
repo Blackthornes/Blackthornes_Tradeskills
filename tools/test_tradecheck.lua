@@ -2,20 +2,12 @@
 -- player, saves it as lastProbe once the trade has closed, and never keeps
 -- the other player's name or GUID.
 
-local failures = 0
-local function check(label, ok, detail)
-    if not ok then
-        failures = failures + 1
-        print(("FAIL: tradecheck: %s  -> %s"):format(label, tostring(detail)))
-    end
-end
+local check = Suite.Check
 
-local names = { "C_AddOns", "CreateFrame", "BlackthornesTS", "DEFAULT_CHAT_FRAME", "date", "GetTime", "GetMoney",
+Suite.Keep({ "C_AddOns", "CreateFrame", "BlackthornesTS", "DEFAULT_CHAT_FRAME", "date", "GetTime", "GetMoney",
     "UnitName", "UnitGUID", "UnitIsPlayer", "C_Timer", "GetTradePlayerItemInfo", "GetTradePlayerItemLink",
     "GetTradeTargetItemInfo", "GetTradeTargetItemLink", "GetPlayerTradeMoney", "GetTargetTradeMoney",
-    "ERR_TRADE_COMPLETE", "issecretvalue" }
-local saved = {}
-for _, name in ipairs(names) do saved[name] = _G[name] end
+    "ERR_TRADE_COMPLETE", "issecretvalue" })
 
 local frames, chat, timers = {}, {}, {}
 C_AddOns = { GetAddOnMetadata = function() return "v1.2.3" end }
@@ -143,8 +135,3 @@ for _ = 1, 40 do
 end
 local lines = ns.db.global.lastProbe.lines
 check("a full record says so once", lines[#lines] == "full, later lines left out" and #lines == 402, #lines)
-
-for _, name in ipairs(names) do _G[name] = saved[name] end
-
-if failures > 0 then error(("tradecheck: %d failure(s)"):format(failures), 0) end
-print("  tradecheck: all checks passed")

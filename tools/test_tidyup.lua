@@ -10,19 +10,9 @@
 --   5. Confirm saves the choice and tidies; the next login tidies again.
 --   6. The save's size is measured over frames.
 
-local GLOBALS = { "CreateFrame", "UIParent", "UISpecialFrames", "tinsert", "time", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "UISpecialFrames", "tinsert", "time", "C_Timer" })
 
-local failures = 0
-local function check(label, got, want)
-    if got == want then
-        print("  ok   " .. label)
-    else
-        failures = failures + 1
-        print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local now = 1790000000
 local DAY = 86400
@@ -294,7 +284,3 @@ check("false", TidyUp.NumberSize(false), 5)
 check("reads in MB", TidyUp.FormatSize(21.4 * 1024 * 1024), "21 MB")
 check("reads small sizes", TidyUp.FormatSize(3.2 * 1024 * 1024), "3.2 MB")
 check("reads KB", TidyUp.FormatSize(2048), "2 KB")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(("%d tidy up check(s) failed"):format(failures)) end
-print("\n  tidy up: all checks passed")

@@ -81,7 +81,6 @@ ns.Widgets = {
     CreateButton = function() return Stub() end,
 }
 
-
 ns.Util = { GetItemQualityColor = function() end, FormatMoney = function(c) return tostring(c) end }
 ns.COLORS = { profit = "ff4fd18b" }
 
@@ -95,12 +94,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local lines = {
     { itemID = 1, atALoss = false },
@@ -149,5 +143,3 @@ panel.summary = FakeSummary(0)
 panel.hideLosses = nil
 panel:SetSummary(nil)
 check("with no box it still keeps a line", panel.summary.height == PostPanel.SUMMARY_LEAST)
-
-print(("\n%d check(s) passed\n"):format(checks))

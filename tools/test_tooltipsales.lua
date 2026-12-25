@@ -8,15 +8,7 @@
 --   4. The lines show always, or only with Shift when that is ticked, and
 --      Demand then leaves the share of stock to them.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local DAY, HOUR = 86400, 3600
 local NOW = 20000 * DAY + 20 * HOUR
@@ -215,5 +207,3 @@ for height in ItemTooltip.Bars({ 1, 5, 9 }):gmatch("|T[^:]+:(%d+):") do tallest 
 check("the bars fit a tooltip line", tallest <= 10 and tallest == ItemTooltip.BAR_HEIGHT, true)
 
 time = realTime
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_tooltipsales: ok")

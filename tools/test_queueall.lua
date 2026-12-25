@@ -66,12 +66,7 @@ local notified = 0
 ns.UI = { OnQueueUpdated = function() notified = notified + 1 end }
 
 local Queue = ns.Queue
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function queued(recipeID)
     local _, entry = Queue:Find(recipeID, true)
@@ -114,5 +109,3 @@ check("every row reported as having no limit", noLimit == 6)
 ns.db.postLimits[BOOTS] = 2
 crafts = Queue:AddUpToLimit(rows)
 check("per-item limit of 2 less 1 listed", crafts == 1 and queued(1) == 1)
-
-print(("%d checks passed"):format(checks))

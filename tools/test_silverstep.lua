@@ -103,14 +103,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 print("")
@@ -343,11 +336,3 @@ check("a real loss keeps its sign",
     Util.FormatMoney(-150, { noColor = true }), "-1s 50c")
 check("and rounds like a gain",
     Util.FormatMoney(-0.6, { noColor = true }), "-1c")
-
---------------------------------------------------------------------------------
-print("")
-if failures > 0 then
-    error(("%d silver-step check(s) failed"):format(failures), 0)
-end
-print("PASS -- item auctions are priced in whole silver, commodities in copper")
-print("")

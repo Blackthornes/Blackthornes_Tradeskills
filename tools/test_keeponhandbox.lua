@@ -82,12 +82,7 @@ assert(loadfile(lfs_cwd .. "/UI/KeepOnHandBox.lua"))("Blackthornes_TS", ns)
 local Box = ns.KeepOnHandBox
 Box:OnEnable()
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 events.TRADE_SKILL_SHOW()
 settle()
@@ -128,4 +123,3 @@ check("switched off: hidden", not Box.frame.shown)
 for key, value in pairs(saved) do _G[key] = value end
 CreateFrame, C_Timer, ProfessionsFrame, TradeSkillFrame, hooksecurefunc =
     saved.CreateFrame, saved.C_Timer, saved.ProfessionsFrame, saved.TradeSkillFrame, saved.hooksecurefunc
-print(("keeponhandbox: %d checks passed"):format(checks))

@@ -35,13 +35,7 @@ ns.Theme.CreatePanel = function() return Frame() end
 assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 local Widgets = ns.Widgets
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local reported = {}
 local box = Widgets.CreateNumberBox(Frame(), {
@@ -85,7 +79,3 @@ armedButton.scripts.OnLeave(armedButton)
 check("and so does leaving",                    edge[armedButton], "loss")
 armedButton:SetConfirming(false)
 check("back to normal once disarmed",           edge[armedButton], "border")
-
-print("")
-if failed > 0 then error(("%d check(s) failed"):format(failed), 0) end
-print(("all %d number box checks passed"):format(passed))

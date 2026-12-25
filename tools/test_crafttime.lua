@@ -13,10 +13,8 @@
 --   * the Profit tab's analysis carries the time and gold per hour, with a
 --     disenchant cast added when the profit is for disenchanting.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
-    "UnitCastingInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
+    "UnitCastingInfo" })
 
 local function noop() end
 
@@ -91,13 +89,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local CraftTime, Profit = ns.CraftTime, ns.Profit
 CraftTime:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("one cast")
@@ -109,7 +101,6 @@ local seconds, source = CraftTime:GetCast(BELT_RECIPE)
 check("the game's spell data, in seconds", seconds, 5)
 check("said to be the game's", source, "game")
 check("a cast time of 0 from the game is not believed", CraftTime:GetCast(BOLT_RECIPE), nil)
-
 
 CraftTime:NoteCast(BELT_RECIPE, 4.96)
 seconds, source = CraftTime:GetCast(BELT_RECIPE)
@@ -283,9 +274,3 @@ check("65 seconds", CraftTime.Format(65), "1m 05s")
 check("an hour and five minutes", CraftTime.Format(3900), "1h 05m")
 check("unknown", CraftTime.Format(nil), "?")
 check("no gold an hour without a time", CraftTime.PerHour(100, nil), nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

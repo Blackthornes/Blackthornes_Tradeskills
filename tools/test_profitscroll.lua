@@ -7,9 +7,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "IsShiftKeyDown" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "IsShiftKeyDown" })
 
 local function noop() end
 
@@ -56,13 +54,7 @@ GameTooltip = NewFrame()
 C_Timer = { After = noop, NewTicker = function() return { Cancel = noop } end }
 GetTime = function() return 1000 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-14s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -200,7 +192,6 @@ end
 
 local function Shown(text) return Label(text).shown end
 
-
 local function Shown(text) return Label(text).shown end
 local bar = function() return list.sideways end
 
@@ -332,9 +323,3 @@ check("Per Day off and wide: no bar", bar():IsShown(), false)
 
 Resize(0)
 check("a width not known yet: no bar", bar():IsShown(), false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " check(s) failed") end

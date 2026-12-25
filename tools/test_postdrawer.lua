@@ -72,12 +72,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- 1
 local AH = { GetTop = function() return 1091 end, GetBottom = function() return 551 end,
@@ -310,5 +305,3 @@ check("no crates: no group", crates == 0 and data == shopping and not PostPanel.
 settings.crateShoppingList = nil
 GetTime = savedGetTime
 ns.MerchantsFavor = nil
-
-print(("\n%d check(s) passed\n"):format(checks))

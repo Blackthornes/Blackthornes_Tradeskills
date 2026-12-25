@@ -4,11 +4,7 @@
 -- starts from a fresh login in the whole addon.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
-local failures = 0
-local function check(label, ok, note)
-  if not ok then failures = failures + 1 end
-  print(string.format("  %-4s  %s%s", ok and "ok" or "FAIL", label, (not ok and note) and ("  " .. tostring(note)) or ""))
-end
+local check = Suite.Check
 
 local ALL = { "profit", "queue", "gather", "disenchanting", "levelup", "deals", "prices", "sales", "characters" }
 
@@ -112,5 +108,3 @@ local find = ns3.MerchantsFavor.FindCrates
 ns3.MerchantsFavor.FindCrates = function(...) looked = looked + 1 return find(...) end
 ns3.MerchantsFavor:GetPlan(500)
 check("a favor plan looks for them with the tab never opened", looked == 1 and ns3.MerchantsFavor.searched == true)
-
-if failures > 0 then error(failures .. " failure(s)") end

@@ -111,15 +111,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 
 local Disenchant = ns.Disenchant
 
-local checks = 0
-
-
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(rows, itemID)
     for _, row in ipairs(rows) do
@@ -228,4 +220,3 @@ check("Plain puts the bags back on plain", bagBelt.value == 1025 and not bagBelt
 
 ns.Inventory = nil
 for name, value in pairs(saved) do _G[name] = value end
-print(("\n%d checks passed"):format(checks))

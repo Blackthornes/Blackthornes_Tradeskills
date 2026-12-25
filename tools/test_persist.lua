@@ -57,11 +57,7 @@ local function DeepEqual(a, b, path)
     return true
 end
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-38s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 --- Lay down chunks the way versions before 2026-10-09 wrote them.
 local function WriteOldStore(db)
@@ -120,6 +116,3 @@ warnings = {}
 local broken = Persist:LoadAll()
 Check("missing chunk refuses to load", broken == nil, "returned data anyway")
 Check("missing chunk warns", #warnings > 0)
-
-print(failures == 0 and "\nall persistence tests passed" or ("\n" .. failures .. " failure(s)"))
-if failures > 0 then error(failures .. " persistence failure(s)") end

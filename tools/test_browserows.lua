@@ -12,9 +12,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "GetTime", "time", "C_Timer", "C_AuctionHouse", "AuctionHouseFrame" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "C_AuctionHouse", "AuctionHouseFrame" })
 
 local function noop() end
 
@@ -85,16 +83,7 @@ Scanner.FollowUpOwned = function(_, itemIDs)
     if itemIDs and #itemIDs > 0 then followedUp = itemIDs end
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 local function Reset()
     for key in pairs(priceTable) do priceTable[key] = nil end
@@ -237,9 +226,3 @@ clock = clock + 61
 AHQueue:Drain()
 check("a page never asked for ends the sweep with what was read",
     Scanner.isBrowsing == false and Said("scan stopped early: 100 items"))
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "browse row checks failed")

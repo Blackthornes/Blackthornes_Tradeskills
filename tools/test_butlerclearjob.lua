@@ -102,12 +102,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 
 local Queue, Cost, QueueMail, Butler = ns.Queue, ns.Cost, ns.QueueMail, ns.Butler
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -269,5 +264,3 @@ Queue:Add(30, 1)
 loginAs(ALT, {})
 check("a line with a craft can be cleared", jobOf(MAIN).canClear == true)
 Butler:ClearQueueFor(MAIN)
-
-print(("\n%d passed, 0 failed"):format(checks))

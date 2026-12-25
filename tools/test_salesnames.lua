@@ -163,14 +163,7 @@ end }
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-54s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --- Start again with an empty mailbox and an empty ledger.
 local function Reset()
@@ -301,11 +294,3 @@ itemNames[SHARD] = "Large Glimmering Shard"
 Mail:FillItemID(SHARD)
 check("the game loading it fills in the item",    nameOnly.itemID, SHARD)
 Mail.isOpen = false
-
---------------------------------------------------------------------------------
-
-print("")
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures), 0)
-end
-print("all sales name checks passed")

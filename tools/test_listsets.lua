@@ -46,12 +46,7 @@ assert(loadfile(lfs_cwd .. "/Logic/ListSets.lua"))("Blackthornes_TS", ns)
 local ListSets = ns.ListSets
 ListSets:OnEnable()
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nbuy sets")
 
@@ -414,4 +409,3 @@ do
 end
 
 C_Timer = oldTimer
-print(("%d check(s) passed"):format(checks))

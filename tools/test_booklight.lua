@@ -25,15 +25,7 @@ for _, file in ipairs({ "Data/RecipeBook.lua", "Data/ForeverRecipes.lua", "Data/
 end
 local Book, Raw, Spots = ns.RecipeBook, ns.RECIPE_BOOK, ns.LEARN_SPOTS
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local merged = Book:GetAll()
 local recipes, wrong, over, first = 0, 0, 0, nil
@@ -124,5 +116,3 @@ check("also where it differs from the book", Text(seen[unlike].reagents), was[un
 check("the record reads the saved ones", Book:GetAll()[unlike].reagents == seen[unlike].reagents, true)
 check("the same material is one table", seen[alike].reagents[1] == bookList[1]
   and seen[unlike].reagents[1] == bookList[1], true)
-
-if failures > 0 then error(failures .. " check(s) failed") end

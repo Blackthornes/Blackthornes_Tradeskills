@@ -9,19 +9,9 @@
 --   5. A sub-craft on the Queue tab is left alone.
 --   6. The hovers say how many, or say none in grey.
 
-local GLOBALS = { "IsShiftKeyDown" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "IsShiftKeyDown" })
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local shift = false
 _G.IsShiftKeyDown = function() return shift end
@@ -227,8 +217,3 @@ check("craft pane hover adds the line", pane:find(".. \"\\n\" .. CraftPanel.Shif
 local tab = Source("/UI/Tab_Queue.lua")
 check("Queue tab + clicks through QueuePlus", tab:find("function() QueuePlus.Click(row) end", 1, true) ~= nil, true)
 check("Queue tab + hover through QueuePlus", tab:find("return QueuePlus.Tooltip(row, tooltip)", 1, true) ~= nil, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("\nall Shift-click queue checks passed")

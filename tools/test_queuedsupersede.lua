@@ -108,12 +108,7 @@ Posting.Confirm = function(_, itemID, quantity, unitPrice, check)
     confirmed[#confirmed + 1] = { itemID = itemID, price = unitPrice, state = check and check.state }
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\na price check replaced in the queue before it was sent")
 
@@ -137,5 +132,3 @@ check("the second search went out", #searched == 1 and searched[1] == 4306)
 -- still waiting on the search it sent, so its fallback is honest about that.
 for _, fn in ipairs(timers) do fn() end
 check("the first fallback listed nothing", #confirmed == 1 and confirmed[1].itemID == 4306)
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -11,15 +11,7 @@
 --      and count as the city when one is picked.
 --   3. A spot out in Mulgore (Bloodhoof Village) is still no city.
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local function Load(path)
   local ns = {}
@@ -125,8 +117,3 @@ for _, list in pairs(learn.TRAINERS) do
     end
   end
 end
-
-print("")
-if failures > 0 then error(string.format("%d bluff spot check(s) failed", failures)) end
-print("  all bluff spot checks passed")
-print("")

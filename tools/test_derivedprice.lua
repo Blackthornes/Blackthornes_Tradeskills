@@ -134,14 +134,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 print("")
@@ -353,11 +346,3 @@ do
     local analysis = Profit:Analyse(POTION_RECIPE)
     check("once scanned, the flag is gone", analysis.priceDerived, nil)
 end
-
---------------------------------------------------------------------------------
-print("")
-if failures > 0 then
-    error(("%d derived-price check(s) failed"):format(failures), 0)
-end
-print("PASS -- a craft with no auction price is valued off its materials, and says so")
-print("")

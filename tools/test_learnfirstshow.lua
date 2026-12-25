@@ -158,15 +158,7 @@ assert(loadfile(lfs_cwd .. "/UI/HouseKit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/RecipeBookView.lua"))("Blackthornes_TS", ns)
 local View = ns.RecipeBookView
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local learn = View.New({ order = "skill", showSkill = true })
 local mainDraws = 0
@@ -250,6 +242,3 @@ for _, words in ipairs({
     type(width) == "number" and width > 0 and width <= 300 - 24, true)
   check("and wrapped: " .. words:sub(1, 30), found and rawget(found, "wrap"), true)
 end
-
-if failures > 0 then error(("%d learn first show check(s) failed"):format(failures)) end
-print("\n  learn first show: all checks passed")

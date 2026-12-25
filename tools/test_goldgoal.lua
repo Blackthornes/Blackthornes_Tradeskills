@@ -17,10 +17,8 @@
 --   7. The typed command sets and clears a goal; the next goal offered is
 --      a round number past what you have; the words read right.
 
-local GLOBALS = { "GetMoney", "GetRealmName", "UnitFactionGroup", "InCombatLockdown",
-    "GetUIPanel", "C_Timer", "time", "date" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetMoney", "GetRealmName", "UnitFactionGroup", "InCombatLockdown",
+    "GetUIPanel", "C_Timer", "time", "date" })
 
 local GOLD = 10000
 local money = 500 * GOLD
@@ -84,12 +82,7 @@ ns.GoldGoalUI = {
 assert(loadfile(lfs_cwd .. "/Logic/GoldGoal.lua"))("Blackthornes_TS", ns)
 local GoldGoal = ns.GoldGoal
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\ngoblin gold: the total")
 
@@ -234,7 +227,3 @@ local today = tonumber(os.date("%Y%m%d", now))
 check("a best day this week by its name", UI.BestDayText(612 * GOLD, today, now):find("^%a+day, 612g$") ~= nil)
 local old = tonumber(os.date("%Y%m%d", now - 12 * 86400))
 check("an older one by how long ago", UI.BestDayText(612 * GOLD, old, now) == "612g, 12 days ago")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

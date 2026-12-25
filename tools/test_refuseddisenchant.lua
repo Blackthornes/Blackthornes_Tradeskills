@@ -11,17 +11,10 @@
 --      cannot be disenchanted (a player's report, 2026-12-05: 18s profit
 --      on the Disenchanting tab).
 
-local GLOBALS = { "C_Item", "C_Container", "GetTime", "CreateFrame", "SpellIsTargeting",
-  "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Item", "C_Container", "GetTime", "CreateFrame", "SpellIsTargeting",
+  "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED", "time" })
 
-local checks = 0
-local function check(label, condition)
-  checks = checks + 1
-  if not condition then error(("FAILED: %s"):format(label), 2) end
-  print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local DREAMBOUGH, MOB_WAND, MOB_WAND_2 = 249234, 5001, 5002
 
@@ -112,6 +105,3 @@ check("Enchanting still makes the wand", ns.RecipeBook:IsMadeBy(DREAMBOUGH, 333)
 check("so it still cannot be disenchanted", Disenchant:IsDisenchantable(DREAMBOUGH) == false)
 check("and has no disenchant worth", Disenchant:GetValue(DREAMBOUGH) == nil)
 check("asking by the second line works too", ns.RecipeBook:IsMadeBy(DREAMBOUGH, 2940))
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d check(s) passed\n"):format(checks))

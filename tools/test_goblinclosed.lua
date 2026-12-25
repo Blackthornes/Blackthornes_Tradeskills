@@ -16,10 +16,8 @@
 --
 -- Every suite shares one Lua state: whatever this file replaces, it puts back.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse",
-    "UnitExists", "UnitFactionGroup" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse",
+    "UnitExists", "UnitFactionGroup" })
 
 local function noop() end
 local function Blank()
@@ -140,16 +138,7 @@ local function HouseNow()
     return nil
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 local function Open(side)
     npcSide = side
@@ -291,8 +280,3 @@ check("as the goblin house's", Goblin(IRON) == 5555 and Home(IRON) == 600)
 Close()
 
 Scanner.COMMIT_AT_ONCE = commitAtOnce
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "goblin auction house scan checks failed")

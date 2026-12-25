@@ -9,13 +9,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/UI/WayArrow.lua"))("Blackthornes_TS", ns)
 local ArrowUI = ns.WayArrowUI
 
-local failures = 0
-local function check(label, ok)
-    if not ok then
-        failures = failures + 1
-        print("  FAIL way arrow glass: " .. label)
-    end
-end
+local check = Suite.Check
 
 local function Tex()
     return {
@@ -51,6 +45,3 @@ check("arrived: the rim line shows in the color", body.seeEdges[1].alpha == 1
     and body.seeEdges[1].color[2] == 0.8 and body.seeEdges[5].vertex[2] == 0.8)
 ArrowUI.TintGlassRim(body, nil)
 check("back to plain: the line is put out", body.seeEdges[1].alpha == 0 and body.seeEdges[5].alpha == 0)
-
-if failures == 0 then print("  way arrow glass: all checks passed") end
-assert(failures == 0, "way arrow glass checks failed")

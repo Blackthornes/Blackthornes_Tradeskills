@@ -164,15 +164,7 @@ end }
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-54s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
-
+local check = Suite.Same
 
 Mail.inboxUpdatedThisVisit = true
 
@@ -214,9 +206,3 @@ inbox = {}
 Mail:Read()
 check("nothing soonest", characterRecord.mailExpiry.soonest, nil)
 check("nothing soon", characterRecord.mailExpiry.soon, 0)
-
-print("")
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures), 0)
-end
-print("all mail running out checks passed")

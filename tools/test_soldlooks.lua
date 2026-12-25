@@ -72,12 +72,7 @@ assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 local Prices, Scanner = ns.Prices, ns.Scanner
 Scanner.isAuctionHouseOpen = true
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 0.5 end
 
 -- 12 readings over 0.84 days, as in the save.
@@ -159,5 +154,3 @@ priceTable[4000] = { scans = 3, history = { 0, 10, 150, false, false, false, 720
 check("a save with a look's count already in it still reads", near(Prices:GetUnitsSoldPerDay(4000), 130 / (7200 / 86400)))
 priceTable[4001] = { scans = 2, history = { { t = 0, q = 150 }, { t = 7200, m = 10 }, { t = 14400, q = 140 } } }
 check("a reading with no count is passed over", near(Prices:GetUnitsSoldPerDay(4001), 10 / (14400 / 86400)))
-
-print(("\n%d check(s) passed\n"):format(checks))

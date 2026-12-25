@@ -135,10 +135,7 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 
 assert(loadfile(lfs_cwd .. "/UI/Tab_Profit.lua"))("Blackthornes_TS", ns)
 
-local function check(label, condition)
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Offered()
     local byValue = {}
@@ -204,4 +201,3 @@ check("All professions here is shared", select(2, side.Profit.PickedProfession()
 
 ns.db = nil
 C_TradeSkillUI = nil
-print("test_profitprofessions: ok")

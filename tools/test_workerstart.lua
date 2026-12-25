@@ -5,12 +5,7 @@
 -- worker's onDone or onItem started another worker, adding a key to that
 -- list mid-walk. Now each frame steps a copy of the list.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local onUpdate
 local savedCreateFrame, savedProfile, savedGetTime, savedHandler =
@@ -78,4 +73,3 @@ check("the cancelled worker stays stopped", not cancelled:IsRunning())
 
 CreateFrame, debugprofilestop, GetTime, geterrorhandler =
     savedCreateFrame, savedProfile, savedGetTime, savedHandler
-print(("worker start: %d checks passed"):format(checks))

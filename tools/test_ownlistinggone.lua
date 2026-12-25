@@ -94,9 +94,6 @@ ns.Scanner = {
 
 ns.Posting = { GetCachedUnitDeposit = function() return nil end }
 
-
-
-
 -- What a vendor PAYS, read by Util.GetVendorSellPrice through the client's
 -- own item cache. sellPrice is the eleventh return.
 C_Item = {
@@ -149,15 +146,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
-
+local check = Suite.Same
 
 local function Scan(itemID, market, rival, own, at)
     local low = math.min(rival or own, own or rival)
@@ -212,6 +201,3 @@ owned = { Own(POT, 1 * GOLD, 31) }
 owned[1].quantity = 20
 ns.Auctions:ReadOwned({ final = true })
 check("all 20 are counted", ns.Auctions.live[1].quantity, 20)
-
-print(("\n%d failure(s)"):format(failures))
-assert(failures == 0, "own listing checks failed")

@@ -74,12 +74,7 @@ end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function row(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -212,5 +207,3 @@ check("short with sub-crafts off, the bolts are still bought",
     Queue:GetTotals().cost == 3090 + 4885 + 90)
 config.autoQueueSubCrafts = nil
 bags[BOLT] = nil
-
-print(("\n%d check(s) passed\n"):format(checks))

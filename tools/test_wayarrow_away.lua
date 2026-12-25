@@ -6,13 +6,7 @@
 -- Before, the pill came back in each case, so the arrow seemed impossible to
 -- remove. The same fix as Butler's (its PRs 414, 416 and 417).
 
-local failures = 0
-local function check(label, ok)
-    if not ok then
-        failures = failures + 1
-        print("  FAIL arrow away: " .. label)
-    end
-end
+local check = Suite.Check
 
 local clock = 100
 _G.GetTime = function() return clock end
@@ -215,6 +209,3 @@ ns.db.useTomTom, ns.db.arrowBy = nil, nil
 Arrow:Clear()
 
 _G.TomTom = nil
-if failures > 0 then error(string.format("%d arrow away check(s) failed", failures)) end
-print("  all arrow away checks passed")
-print("")

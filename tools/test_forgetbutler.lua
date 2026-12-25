@@ -2,12 +2,7 @@
 -- character too, and lets them go by GUID when the player forgets one here.
 -- Without Butler, or with an older one, nothing happens and nothing raises.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Bob" end
 UnitGUID = function() return "Player-1-A" end
@@ -57,5 +52,3 @@ local tab = io.open(lfs_cwd .. "/UI/Tab_Characters.lua"):read("*a")
 check("Forget Character tells Butler after a forget that worked",
     tab:find("if ns.Recipes:ForgetCharacter(key) then ns.Recipes:TellButlerForgot(key) end", 1, true) ~= nil)
 _G.BlackthornesButler = nil
-
-print(("\n  %d checks passed\n"):format(checks))

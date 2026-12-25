@@ -84,12 +84,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Cooldowns.lua"))("Blackthornes_TS", ns)
 
 local Cost = ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function line(recipeID, itemID)
     local cost = Cost:GetCraftCost(recipeID)
@@ -159,5 +154,3 @@ Cost:InvalidateIndex()
 bolt = line(10, BOLT)
 check("made here, no stamp", bolt.crafted and bolt.madeBy == nil and bolt.unitCost == 3 * 295)
 ns.db.characters[BOB].recipes[20] = nil
-
-print(("\n%d passed, 0 failed"):format(checks))

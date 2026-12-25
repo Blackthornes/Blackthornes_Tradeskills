@@ -92,14 +92,7 @@ ns.Crafting = {
 -- Harness
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-  local ok = got == want
-  if ok then passed = passed + 1 else failed = failed + 1 end
-  print(string.format("  %-56s %-10s %s", label, tostring(got), ok and "ok" or
-    ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function names(rows)
   local out = {}
@@ -1414,10 +1407,3 @@ do
   check("once scanned, its profit shows and leads", rows[1].name, "Tooled Leather Epaulets")
   RECIPES[105], ANALYSIS[105] = nil, nil
 end
-
-print("")
-if failed > 0 then
-  error(string.format("FAIL -- %d of %d craft pane checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- the craft pane lists and orders correctly (%d checks)", passed))
-print("")

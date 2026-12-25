@@ -13,13 +13,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-62s %s"):format(label, ok and "ok" or
-        ("WRONG, got " .. tostring(got) .. ", expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local BELT, KNIFE, CLOTH, KNOWN_BELT = 910001, 910002, 910003, 910004
 local ARMOR, WEAPON, TRADE, THROWN = 4, 2, 7, 16
@@ -146,6 +140,3 @@ local function RowPrice(itemID, buyout, quantity)
 end
 check("a belt's percent is worked out from 84s", RowPrice(BELT, 8400, 120), 8400)
 check("a stack's from the price of one", RowPrice(CLOTH, 2000, 20), 100)
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then os.exit(1) end

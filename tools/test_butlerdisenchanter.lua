@@ -25,15 +25,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 -- 1.
 check("an empty box is nil", Butler:Disenchanter(), nil)
@@ -61,6 +53,3 @@ ns.Config.Get = function() error("broken") end
 ns.Config.Set = function() error("broken") end
 check("a broken read is nil", Butler:Disenchanter(), nil)
 check("a broken write is false", (Butler:SetDisenchanter("Mira Vale")), false)
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("All Butler disenchanter checks passed.")

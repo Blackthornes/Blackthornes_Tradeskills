@@ -17,13 +17,7 @@ ns.Util = {}
 assert(loadfile(lfs_cwd .. "/Core/Config.lua"))("Blackthornes_TS", ns)
 local Config = ns.Config
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("keep salvager results apart, on once")
@@ -46,5 +40,3 @@ Config:SalvagerApartOnOnce(fresh)
 check("a new save stays on", fresh.settings.salvagerApart, true)
 
 ns.db = nil
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error("salvager apart on once: " .. failed .. " failed") end

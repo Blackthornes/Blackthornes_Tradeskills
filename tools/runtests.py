@@ -13,8 +13,8 @@ test is a new file and nothing else.
 It also found two suites that were passing and being skipped -- test_persist
 and test_serialize were never added to the list.
 
-A suite fails by raising, which is what the assert and error calls in each file
-do. All of them run regardless, so one failure does not hide the rest.
+A suite fails when one of its checks misses (tools/suite.lua) or when it raises.
+All of them run regardless, so one failure does not hide the rest.
 """
 
 import glob
@@ -61,6 +61,7 @@ def main() -> int:
     lua = luamod.LuaRuntime(unpack_returned_tuples=True)
     lua.execute("package.path = [[%s/?.lua;]] .. package.path" % ROOT.replace("\\", "/"))
     lua.execute("lfs_cwd = [[%s]]" % ROOT.replace("\\", "/"))
+    lua.execute("dofile([[%s/tools/suite.lua]])" % ROOT.replace("\\", "/"))
     if not verbose:
         lua.execute(CAPTURE)
 
@@ -90,7 +91,7 @@ def main() -> int:
         elif path not in report:
             lua.execute("__print = print; print = function() end")
         try:
-            lua.execute("dofile([[%s]])" % path.replace("\\", "/"))
+            lua.execute("Suite.Run([[%s]])" % path.replace("\\", "/"))
         except Exception as error:          # a Lua error, surfaced as LuaError
             if path in report:
                 failed.append(name)

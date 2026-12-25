@@ -22,11 +22,7 @@ local builds = { costs = 0, shopping = 0 }
 function Queue:BuildEntryCosts() builds.costs = builds.costs + 1; return { n = builds.costs } end
 function Queue:BuildShoppingList() builds.shopping = builds.shopping + 1; return { n = builds.shopping } end
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    if ok then passed = passed + 1; print("  ok  " .. label)
-    else failed = failed + 1; print("  FAIL  " .. label) end
-end
+local check = Suite.Check
 
 -- Outside a redraw every ask builds afresh.
 Queue:GetShoppingList(); Queue:GetShoppingList()
@@ -76,6 +72,3 @@ check("errors are passed on", not ok)
 builds.shopping = 0
 Queue:GetShoppingList(); Queue:GetShoppingList()
 check("and nothing stays kept after one", builds.shopping == 2)
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d kept redraw check(s) failed"):format(failed)) end

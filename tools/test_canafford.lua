@@ -61,15 +61,7 @@ ns.Vendor = { GetUnitPrice = function() return nil end, GetSellPrice = function(
 assert(loadfile(lfs_cwd .. "/Logic/LevelUp.lua"))("Blackthornes_TS", ns)
 local LevelUp = ns.LevelUp
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 print("\nwhat buying the missing materials costs")
 check("only what is short", LevelUp.ToBuy(details[1]), 800)
@@ -116,6 +108,3 @@ check("its toBuy is passed on", first.toBuy, 800)
 config.levelUpCanAfford = true
 first = ns.Butler:NextSkillUp()[1]
 check("on: a pick the purse covers", first.name ~= "Pricey", true)
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("\nall Can afford checks passed")

@@ -88,10 +88,7 @@ chunk("Blackthornes_TS", ns)
 
 local LevelUp = ns.LevelUp
 
-local function check(label, condition)
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function names(rows)
     local out = {}
@@ -350,5 +347,3 @@ check("a craft this character knows too is not named after the alt", bolt and bo
 check("an alt's craft nobody uses is not a sub-craft", not names(all):find("Mana Draught", 1, true))
 ns.Recipes.GetAny, ns.Profit.GetCraftableCount = savedGetAny, savedCount
 ns.db = nil
-
-print("\n  all level up checks passed\n")

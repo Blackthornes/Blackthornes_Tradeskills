@@ -13,11 +13,7 @@ local now = 1790000000
 local oldTime = time
 time = function() return now end
 
-local failures = 0
-local function check(label, ok)
-    if not ok then failures = failures + 1 end
-    print(("  %s  %s"):format(ok and "ok   " or "FAIL ", label))
-end
+local check = Suite.Check
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -168,4 +164,3 @@ prices[2] = { history = realHistory(prices[1].history) }
 check("a fraction is read the old way", P:GetSalesPerDay(1) ~= nil and P:GetSalesPerDay(1) == P:GetSalesPerDay(2))
 
 time = oldTime
-if failures > 0 then error(("%d packed add check(s) failed"):format(failures)) end

@@ -1,10 +1,7 @@
 -- What the Snipe view says for a deal made ready before the click
 -- (UI/SnipeView.lua BuyState, SetShown, BuyTop).
 
-local failures = 0
-local function check(name, ok)
-    if ok then print("  ok   " .. name) else failures = failures + 1; print("  FAIL " .. name) end
-end
+local check = Suite.Check
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -74,5 +71,3 @@ check("nothing ready: Buy It asks for the list's top", asked == finds[1])
 
 View:SetShown(false)
 check("hidden: no more readying for the view", ns.Snipe.viewShown == false and ns.Snipe.topFn == nil)
-
-if failures > 0 then error(failures .. " check(s) failed") end

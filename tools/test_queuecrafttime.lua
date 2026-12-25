@@ -9,19 +9,9 @@
 --   5. The hover lists each character, most time first, "You" for the one
 --      playing, then "Not timed yet" with its count.
 
-local GLOBALS = { "CreateFrame", "GameTooltip", "UIParent" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GameTooltip", "UIParent" })
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local function Stub()
   return setmetatable({}, { __index = function() return function() return Stub() end end })
@@ -100,6 +90,3 @@ if type(Each) == "function" then
   check("6. a profit for 2, each", Each(14767, 2), 7384)
   check("6. no count, no each", Each(500, 0), nil)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(failures .. " check(s) failed") end

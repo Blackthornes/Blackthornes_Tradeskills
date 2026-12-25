@@ -8,19 +8,9 @@
 --   4. A craft the player queued is never asked about.
 --   5. Both x buttons (Queue tab, craft pane) go through the box.
 
-local GLOBALS = { "CreateFrame", "UIParent", "UISpecialFrames", "tinsert" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "UISpecialFrames", "tinsert" })
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local function Frame()
   local frame = { shown = true, height = 0 }
@@ -120,8 +110,3 @@ for _, path in ipairs({ "/UI/Tab_Queue.lua", "/UI/CraftPanel.lua" }) do
   file:close()
   check(path .. " asks first", text:find("ns.NeverMakeBox.Click(row.data, row.remove)", 1, true) ~= nil, true)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("\nall NeverMakeBox checks passed")

@@ -15,7 +15,6 @@
 --      the queue counts only what is past the keep, and Butler's switch,
 --      set last, wins over this one's.
 
-
 local function noop() end
 
 local CORE, BAR, SCOPE = 10558, 3577, 10546
@@ -73,13 +72,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 local Queue, KeepHere = ns.Queue, ns.KeepHere
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Line(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -262,8 +255,3 @@ end
 
 _G.BlackthornesButler = nil
 ns.db.keepOnCharacter = nil
-
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d keep for crafts checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- kept items still count for your own crafts (%d checks)", passed))

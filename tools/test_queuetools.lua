@@ -9,10 +9,8 @@
 --   3. A learned skip goes when you move to another zone or subzone.
 --   4. GetNextReady passes over it.
 
-local GLOBALS = { "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
-    "GetSubZoneText", "SPELL_FAILED_REQUIRES_SPELL_FOCUS" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
+    "GetSubZoneText", "SPELL_FAILED_REQUIRES_SPELL_FOCUS" })
 
 local function noop() end
 local now = 100
@@ -52,13 +50,7 @@ local Crafting = ns.Crafting
 Crafting.isTradeSkillOpen = true
 config.craftFreesSpaceFirst = false
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-24s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Next()
     local entry = Crafting:GetNextReady()
@@ -100,10 +92,3 @@ check("a new subzone looks again", (Crafting:GetReadiness(10)), true)
 check("and Craft Next goes back to it", Next(), "Bolt")
 
 ns.db.queue = {}
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d queue tool checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- Craft Next skips crafts that need a tool (%d checks)", passed))

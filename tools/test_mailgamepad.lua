@@ -61,12 +61,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/QueueMail.lua"))("Blackthornes_TS", ns)
 local QueueMail = ns.QueueMail
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Reset(isController, onSendTab)
     controller, sendShown, clicks, focusOurs = isController, onSendTab, 0, false
@@ -106,5 +101,3 @@ ok = QueueMail:Fill(delivery, function() end)
 check("no controller code: the Send Mail tab opens", ok == true and clicks == 1)
 
 for _, name in ipairs(names) do _G[name] = saved[name] end
-
-print(("\n%d passed, 0 failed"):format(checks))

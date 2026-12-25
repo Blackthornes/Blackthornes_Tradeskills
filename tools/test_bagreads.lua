@@ -15,9 +15,7 @@
 --   4. Coins alone read no slot, save the gold, and still tell the windows.
 --   5. Coins and a bag change together are read once.
 
-local GLOBALS = { "GetTime", "time", "C_Timer", "C_Container", "GetMoney" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "C_Container", "GetMoney" })
 
 local function noop() end
 
@@ -66,13 +64,7 @@ assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
 local Inventory = ns.Inventory
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function RunTimer()
     local timer = table.remove(timers, 1)
@@ -171,8 +163,3 @@ check("the bags are read once", slotReads, 16)
 check("the loot is saved", record.inventory[2318], 1)
 check("with the gold", record.gold, 900)
 check("the windows are told once", redraws, 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d bag read check(s) failed"):format(failed)) end

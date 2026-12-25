@@ -13,10 +13,8 @@
 --      with only the tabs that help there, Settings last; leaving gives
 --      the drawer and the usual tabs back.
 
-local GLOBALS = { "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
-    "UISpecialFrames", "tinsert", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
+    "UISpecialFrames", "tinsert", "GetTime", "time" })
 
 local function noop() end
 
@@ -141,11 +139,7 @@ UI.minimapButton = {}
 UI:JoinSharedMinimap()
 local hub = _G.BlackthornesWindow
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %s", label, ok and "ok" or "WRONG"))
-end
+local check = Suite.Check
 
 print("")
 check("Tradeskills joins with its tabs", hub.entries.tradeskills and hub.entries.tradeskills.host == Tabs.host)
@@ -459,7 +453,3 @@ ns.FoldWindow, C_Timer = keptFold, keptTimer
 
 SW.SetOn(false)
 _G.BlackthornesWindow = nil
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-assert(failed == 0, "one window checks failed")

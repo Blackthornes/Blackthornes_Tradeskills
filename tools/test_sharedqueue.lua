@@ -101,12 +101,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost, QueueMail = ns.Queue, ns.Cost, ns.QueueMail
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function row(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -484,5 +479,3 @@ loginAs(LOOM, {})
 Queue:RefreshForCharacter()
 check("Loom buys the wool for the bolts", buys(WOOL) == 9)
 check("and not Bob's thread", buys(THREAD) == nil)
-
-print(("\n%d passed, 0 failed"):format(checks))

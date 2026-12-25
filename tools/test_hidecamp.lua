@@ -15,9 +15,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime" })
 
 local function noop() end
 
@@ -61,13 +59,7 @@ GameTooltip = NewFrame()
 C_Timer = { After = noop, NewTicker = function() return { Cancel = noop } end }
 GetTime = function() return 1000 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-14s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -119,7 +111,6 @@ assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 -- The real Profit module, for MaxCrafts; the list and the analyses are
 -- this test's own.
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-
 
 -- The real ranking, with this test's own analyses.
 local STATIONS = { [202] = 2248 }      -- 202 needs a Loom; 201 and 203 don't
@@ -252,9 +243,3 @@ if ok then
     check("on: recipes needing a camp station leave", Names(ns.RecipeBookView.WithoutCamp(rows)), "201")
     settings.profitHideCamp = nil
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " check(s) failed") end

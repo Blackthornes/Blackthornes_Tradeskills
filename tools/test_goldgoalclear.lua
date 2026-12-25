@@ -9,9 +9,7 @@
 --   4. Off puts the glass and the words' shadows back as they were.
 --   5. The level is saved, and a level it lacks is refused.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "time", "date", "UISpecialFrames", "tinsert" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "time", "date", "UISpecialFrames", "tinsert" })
 
 local noop = function() end
 local mouseOver = false
@@ -143,13 +141,7 @@ ns.GoldLog = { DayKey = function() return 20261018 end }
 assert(loadfile(lfs_cwd .. "/UI/GoldGoal.lua"))("Blackthornes_TS", ns)
 local UI = ns.GoldGoalUI
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
-
+local check = Suite.Check
 
 local function Tick(seconds)
     local script = UI.seeWatch and UI.seeWatch.scripts.OnUpdate
@@ -218,6 +210,3 @@ round.scripts.OnClick(round)
 check("and back to the last level", settings.goldTrackerSeeThrough == 3)
 UI:SetSeeThrough(0)
 check("a change from Settings dims it too", round.half.alpha < 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d checks passed"):format(checks))

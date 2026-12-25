@@ -5,12 +5,7 @@
 -- because it stays open (only faded, with no mouse) and the casts name the
 -- recipe outright.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local saved = {}
 for _, name in ipairs({ "CreateFrame", "UIParent", "InCombatLockdown", "C_TradeSkillUI", "ItemLocation",
@@ -376,4 +371,3 @@ Fire("TRADE_SKILL_SHOW")
 check("switched off: it never shows", not Sheet:IsUp() and game:GetAlpha() == 1)
 
 for name, value in pairs(saved) do _G[name] = value end
-print(("\n%d checks passed"):format(checks))

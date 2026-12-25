@@ -73,12 +73,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -150,5 +145,3 @@ print("\nan old never-made mark")
 Cost:SetSubCraftChoice(20, "make")
 Cost:SetNeverSubCraft(20, true)
 check("never-made clears Make", ns.db.alwaysSubCrafts[20] == nil and Cost:SubCraftChoice(20) == "buy")
-
-print(("\n%d checks passed"):format(checks))

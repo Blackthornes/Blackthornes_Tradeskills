@@ -4,12 +4,7 @@
 -- Items forgets one character's saved bags, bank, mail and gold, and
 -- nothing else; never the character playing.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Bob" end
 UnitGUID = function() return "Player-1-A" end
@@ -73,5 +68,3 @@ print("\nnever the character playing")
 check("refused", Recipes:ClearItems(SELF) == false)
 check("its bags stay", ns.db.characters[SELF].inventory[1] == 5)
 check("a character not on record is refused", Recipes:ClearItems("Nobody") == false)
-
-print(("\n  %d checks passed\n"):format(checks))

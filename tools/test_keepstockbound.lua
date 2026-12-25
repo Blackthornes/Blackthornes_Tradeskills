@@ -107,13 +107,7 @@ ns.Auctions.GetPostedCount = function() return 0 end
 
 local Inventory, Auctions = ns.Inventory, ns.Auctions
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 local function Room(itemID)
     local room, _, onHand = Auctions:GetRoom(itemID)
     return room, onHand
@@ -179,11 +173,3 @@ check("the worn belt is not read as banked",     Inventory:GetSellableBankCount(
 room, onHand = Room(BELT)
 check("so it is not on hand",                    onHand, 0)
 C_Item.GetItemCount = plain
-
-print("")
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-print("PASS -- Keep in Stock counts only copies you could sell")
-print("")

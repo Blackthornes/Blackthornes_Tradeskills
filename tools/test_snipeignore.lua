@@ -17,10 +17,7 @@
 --   6. Each row's x sits past Buy, and the drawer grows by its room on
 --      the Snipe tab only.
 
-local failures = 0
-local function check(name, ok)
-    if ok then print("  ok   " .. name) else failures = failures + 1; print("  FAIL " .. name) end
-end
+local check = Suite.Check
 
 local savedTimer, savedTime, savedFrame, savedItem, savedAH =
     C_Timer, GetTime, AuctionHouseFrame, C_Item, C_AuctionHouse
@@ -281,5 +278,3 @@ do
 end
 
 C_Timer, GetTime, AuctionHouseFrame, C_Item, C_AuctionHouse = savedTimer, savedTime, savedFrame, savedItem, savedAH
-assert(failures == 0, failures .. " snipe ignore check(s) failed")
-print("test_snipeignore: all passed")

@@ -23,10 +23,8 @@ local printed = {}
 ns.Print = function(text) printed[#printed + 1] = text end
 ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 
-local GLOBALS = { "C_Item", "GetTime", "C_TooltipInfo", "C_MerchantFrame", "GetNumBuybackItems",
-                  "GetBuybackItemInfo", "GetBuybackItemLink", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Item", "GetTime", "C_TooltipInfo", "C_MerchantFrame", "GetNumBuybackItems",
+                  "GetBuybackItemInfo", "GetBuybackItemLink", "C_Timer" })
 
 GetTime = function() return 1 end
 time = time or os.time
@@ -93,12 +91,7 @@ assert(loadfile(lfs_cwd .. "/Logic/VendorFlips.lua"))("Blackthornes_TS", ns)
 
 local Vendor, VendorFlips = ns.Vendor, ns.VendorFlips
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(rows, itemID)
     for _, row in ipairs(rows) do
@@ -192,7 +185,3 @@ print("\n/bts sellprice says what a vendor paid")
 printed = {}
 commands.sellprice(tostring(LESSER_OIL))
 check("it names the payout and the charges", printed[1]:find("a vendor paid you") and printed[1]:find("5 charges"))
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d checks passed"):format(checks))

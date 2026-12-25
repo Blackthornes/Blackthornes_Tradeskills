@@ -123,13 +123,7 @@ local vendor = {}
 ns.Util.GetVendorSellPrice = function(itemID) return vendor[itemID] end
 ns.Prices.Get = function() return nil end
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local HERB = 2447
 prices = { [HERB] = { market = 94000 } }   -- usual about 9g 40s
@@ -190,10 +184,3 @@ check("it lists without asking", posted and posted.price, 18400)
 check("and no box", shown, nil)
 postAnyway = nil
 check("unticked again, it asks again", Posting:FarUnderUsual(HERB, 18400), true)
-
-print("")
-if failures > 0 then
-    error(("%d far-under check(s) failed"):format(failures), 0)
-end
-print("PASS -- a price far under the usual one asks first")
-print("")

@@ -17,11 +17,9 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "MerchantFrame", "C_Timer", "C_MerchantFrame",
+Suite.Keep({ "CreateFrame", "UIParent", "MerchantFrame", "C_Timer", "C_MerchantFrame",
     "GetMerchantNumItems", "GetMerchantItemLink", "time", "BuyMerchantItem", "GetMoney",
-    "BlackthornesButler", "BlackthornesButlerDB" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "BlackthornesButler", "BlackthornesButlerDB" })
 
 local function noop() end
 
@@ -142,13 +140,7 @@ assert(loadfile(lfs_cwd .. "/UI/Main.lua"))("Blackthornes_TS", ns)
 local Vendor, UI = ns.Vendor, ns.UI
 Vendor:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Shown()
     return UI.merchantButton ~= nil and UI.merchantButton:IsShown()
@@ -370,9 +362,3 @@ do
     Close()
     ns.Config = config
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "merchant button checks failed")

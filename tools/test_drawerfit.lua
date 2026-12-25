@@ -26,10 +26,8 @@ local function noop() end
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
-    "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
+    "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" })
 
 --------------------------------------------------------------------------------
 -- A small layout engine: frames keep their anchors and sizes, and Rect works
@@ -191,13 +189,7 @@ local function Grow(box, dx, dy) return { box[1] - dx, box[2] + dx, box[3] + dy,
 -- Checks
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-local function check(label, ok, detail)
-    if ok then passed = passed + 1 else
-        failed = failed + 1
-        print("  WRONG  " .. label .. (detail and ("  (" .. detail .. ")") or ""))
-    end
-end
+local check = Suite.Check
 
 -- Each language's words, read from its locale file.
 local function LocaleWords(code)
@@ -495,8 +487,3 @@ for _, path in ipairs({ "/UI/PostPanel.lua", "/UI/SnipeView.lua", "/UI/AuctionsV
     file:close()
     check(path .. " measures at the size in use", #stale == 0, "lines " .. table.concat(stale, ", "))
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed, %d wrong\n"):format(passed, failed))
-if failed > 0 then error(("%d check(s) wrong"):format(failed)) end

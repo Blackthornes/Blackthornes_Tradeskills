@@ -6,13 +6,7 @@
 -- read "vv0.2.0". Straight from the repository the keyword arrives untouched,
 -- and the version shown is the changelog's newest (ns.RELEASED_VERSION).
 
-local failures = 0
-local function check(label, ok, detail)
-    if not ok then
-        failures = failures + 1
-        print(("FAIL: version: %s  -> %s"):format(label, tostring(detail)))
-    end
-end
+local check = Suite.Check
 
 -- Just enough client for Core/Init.lua to load.
 local function Frame()
@@ -104,6 +98,3 @@ ran = {}
 ns.eventFrame.OnEvent(ns.eventFrame, "PLAYER_REGEN_ENABLED")
 check("and the one that left is gone next time",
     table.concat(ran, ",") == "second,third", table.concat(ran, ","))
-
-if failures > 0 then error(("version: %d failure(s)"):format(failures), 0) end
-print("  version and help: all checks passed")

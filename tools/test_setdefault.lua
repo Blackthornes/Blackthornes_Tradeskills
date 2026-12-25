@@ -28,12 +28,7 @@ ns.Queue = { RebuildDependencies = noop, Notify = noop }
 local L = setmetatable({}, { __index = function(_, k) return k end })
 assert(loadstring("local UI, ns, L = ...\n" .. keeps .. "\n" .. also .. "\n" .. body))(UI, ns, L)
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-50s %-8s %s", label, tostring(got), ok and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("a fresh save")
@@ -58,7 +53,3 @@ local at, bankAt = ns.db.keepOutOfCraftsAt, ns.db.keepCountsBankAt
 UI:ResetSettings()
 check("its time is left alone", ns.db.keepOutOfCraftsAt, at)
 check("the bank switch's too", ns.db.keepCountsBankAt, bankAt)
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " checks failed") end

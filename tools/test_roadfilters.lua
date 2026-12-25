@@ -10,10 +10,8 @@
 --   3. Until that rod can be learned, the enchant stays off the road.
 --   4. The rod's step says to keep it.
 
-local GLOBALS = { "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale",
-  "UnitLevel", "C_Timer", "C_Map" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale",
+  "UnitLevel", "C_Timer", "C_Map" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -120,15 +118,7 @@ assert(loadfile(lfs_cwd .. "/Logic/RoadPlan.lua"))("Blackthornes_TS", ns)
 ns.LevelUp = { GetReturns = function() return nil end }
 
 local Road = ns.RoadPlan
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Names(list)
   local names = {}
@@ -233,10 +223,3 @@ print("\nmasks")
 check("Silver does Copper's work", Road.Covers(3, 1), true)
 check("Copper doesn't do Silver's", Road.Covers(1, 3), false)
 check("no rod at all", Road.Covers(0, 1), false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d road filter check(s) failed", failures)) end
-print("  all road filter checks passed")
-print("")

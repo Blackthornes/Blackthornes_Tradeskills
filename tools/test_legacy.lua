@@ -2,17 +2,9 @@
 -- C_Traits, Master Chef's rank raises a cooking recipe's yield for the
 -- character playing, and nothing read leaves everything as it was.
 
-local GLOBALS = { "C_Traits", "C_ClassTalents", "C_Spell", "C_CurrencyInfo", "C_Timer", "Enum", "C_TooltipInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Traits", "C_ClassTalents", "C_Spell", "C_CurrencyInfo", "C_Timer", "Enum", "C_TooltipInfo" })
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function noop() end
 local ns = {}
@@ -180,9 +172,3 @@ check("no C_Traits: cooking is as before", Legacy:CookingYield(), 1)
 check("no C_Traits: no skill up bonus", Legacy:SkillUpBonus(), 0)
 check("no C_Traits: no favor bonus", Legacy:FavorBonus(), 0)
 check("and so is the cost", ns.Cost:GetCraftCost(9).yield, 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "legacy checks failed")

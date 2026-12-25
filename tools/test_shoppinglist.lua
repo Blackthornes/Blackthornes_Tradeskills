@@ -34,14 +34,7 @@ ns.db = { characters = {
   ["Crafter-Realm"] = { inventory = { [20] = 2 } },
 } }
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-  local ok = got == want
-  if ok then passed = passed + 1 else failed = failed + 1 end
-  print(string.format("  %-56s %-14s %s", label, tostring(got), ok and "ok" or
-    ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("Shopping list lines")
 
@@ -312,10 +305,3 @@ do
   check("but it is fresh again two seconds on", built, 2)
   _G.GetTime = nil
 end
-
-print("")
-if failed > 0 then
-  error(string.format("FAIL -- %d of %d shopping list checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- the shopping list reads correctly (%d checks)", passed))
-print("")

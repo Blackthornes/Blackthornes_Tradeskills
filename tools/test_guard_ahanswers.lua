@@ -60,12 +60,7 @@ local NAMES_ONLY = {
     ["Probe/Probe.lua"] = true, -- /bts probe says whether the client knows each event
 }
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local root = lfs_cwd .. "/"
 local function Exists(path)
@@ -134,5 +129,3 @@ end
 table.sort(stale)
 if #stale > 0 then print("  " .. table.concat(stale, "\n  ")) end
 check("every entry still listens, and its suite is there", #stale == 0)
-
-print(("\n%d checks passed"):format(checks))

@@ -62,12 +62,7 @@ local ns = {
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Tab_Prices.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-22s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Names(rows)
     local out = {}
@@ -171,6 +166,3 @@ local leatherRow = Row()
 updateRow(leatherRow, rows[2])
 check("an item without suffixes has no +", leatherRow.fold.shown, false)
 check("and its name where it always was", leatherRow.name.x, 46)
-
-if failures > 0 then error(("%d suffix row check(s) failed"):format(failures)) end
-print("  suffix rows: all checks passed")

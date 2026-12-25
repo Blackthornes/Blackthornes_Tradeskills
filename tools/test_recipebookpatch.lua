@@ -47,15 +47,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/Logic/RecipeBook.lua"))("Blackthornes_TS", ns)
 local Book = ns.RecipeBook
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- Same values all the way down; tables compared by what they hold.
 local function Same(a, b, seen)
@@ -171,6 +163,3 @@ Book:LearnSkill(400006)
 check("out of a sweep it rebuilds at once", Book.merged, nil)
 
 C_TooltipInfo, C_Item, ns.Util.HasFunction = oldTooltip, oldItem, oldHas
-
-if failures > 0 then error(("%d recipe book patch check(s) failed"):format(failures)) end
-print("\n  recipe book patch: all checks passed")

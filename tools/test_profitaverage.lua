@@ -16,9 +16,7 @@
 --      switch or List At: Average Price (a player's report, 2026-12-22: a
 --      bar listed at 7s 94c counted at 48s 05c). What gets listed stays.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item" })
 
 local function noop() end
 
@@ -84,13 +82,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 
 local Profit, Prices = ns.Profit, ns.Prices
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- Linen at 10c: 70c of materials. Today one oil is listed, at 75s.
 Prices:Record(LINEN, 10, 10, 500, NOW, 10, nil)
@@ -184,9 +176,3 @@ for days = 1, 4 do Prices.AddReading(priceTable[OIL], NOW - days * DAY, 700, 5) 
 a = Profit:Analyse(RECIPE, nil, "best")
 check("a lower average still counts", a.unitRevenue, 700)
 settings.profitAverage, settings.listAt = false, nil
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "profit average checks failed")

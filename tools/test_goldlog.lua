@@ -52,16 +52,8 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/GoldLog.lua"))
 chunk("Blackthornes_TS", ns)
 
 local GL = ns.GoldLog
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- Noon on a fixed day, so hours and days are known.
 local NOW = os.time({ year = 2026, month = 10, day = 6, hour = 12 })
@@ -322,4 +314,3 @@ ns.Config.GetCharacterKey = nil
 
 GetInboxHeaderInfo, InRepairMode = nil, nil
 time, date = savedTime, savedDate
-if failures > 0 then error(failures .. " failure(s)") end

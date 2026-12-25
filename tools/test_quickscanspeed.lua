@@ -10,10 +10,8 @@
 -- The read now looks in the bags once, asks each item and each seller once,
 -- and prices come out the same.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse",
-    "C_Container", "ItemLocation", "UnitName", "GetRealmName" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse",
+    "C_Container", "ItemLocation", "UnitName", "GetRealmName" })
 
 local function noop() end
 
@@ -130,16 +128,7 @@ Scanner.IsOwnAuction = function(...)
     return IsOwnAuction(...)
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 Scanner.isScanning = true
 Scanner.scanStartedWall = time()
@@ -167,9 +156,3 @@ check("an item nobody holds is priced from its rows", first ~= nil and first.min
 check("and is not taken for a commodity", ns.db.commodity[FIRST_ITEM] == nil)
 local last = Prices:Get(FIRST_ITEM + ITEMS - 1)
 check("an item the client hasn't cached is priced too", last ~= nil and last.min == 1000 + ITEMS - 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "quick scan speed checks failed")

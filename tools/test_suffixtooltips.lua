@@ -13,20 +13,12 @@
 --   4. Sales names each suffix as the mail did, on its own row in By item,
 --      and picking one lights its own sales.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "GameTooltipTextLeft1", "C_Timer",
-    "GetTime", "time", "C_Item", "GetItemInfo", "GetLocale" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "GameTooltipTextLeft1", "C_Timer",
+    "GetTime", "time", "C_Item", "GetItemInfo", "GetLocale" })
 
 local function noop() end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %s", label, ok and "ok" or
-        ("WRONG: got " .. tostring(got) .. ", wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Frame()
     local f = { text = "", scripts = {} }
@@ -366,9 +358,3 @@ do
     listOpts.onClick(byName["Royal Cape of the Sorcerer"])
     check("picked from By item, its own sale is lit", listOpts.isSelected(sorcererSale), true)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "suffix tooltip checks failed")

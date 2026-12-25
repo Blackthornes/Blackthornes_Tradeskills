@@ -119,16 +119,8 @@ assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/RecipeBook.lua"))("Blackthornes_TS", ns)
 
 local Book = ns.RecipeBook
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Line(lines, label)
   for _, line in ipairs(lines) do if line[1] == label then return line end end
@@ -472,6 +464,3 @@ check("a free row leaves the mark", Book:GetAll()[2881].starter, true)
 ns.TrainerRecipes = nil
 ns.RECIPE_BOOK.RECIPES[2881] = nil
 Book:Invalidate()
-
-if failures > 0 then error(("%d recipe book check(s) failed"):format(failures)) end
-print("\n  recipe book: all checks passed")

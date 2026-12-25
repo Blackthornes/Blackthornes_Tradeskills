@@ -9,15 +9,7 @@
 --   4. The real hooks: an item tooltip and an enchant tooltip hold their
 --      lines back for Shift, and give them back on the redraw with it down.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- The test run shares one Lua state, so the shared table and Shift start fresh.
 local savedShared, savedShiftDown = _G.BlackthornesTooltipShift, IsShiftKeyDown
@@ -333,5 +325,3 @@ check("the frame still finds the handler", _G.BlackthornesTooltipShift.OnModifie
 _G.GameTooltip, _G.C_TooltipInfo = savedGameTooltip, savedTooltipInfo
 
 _G.BlackthornesTooltipShift, IsShiftKeyDown = savedShared, savedShiftDown
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("\ntest_tooltipshift: ok")

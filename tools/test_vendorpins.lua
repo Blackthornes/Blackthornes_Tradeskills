@@ -21,10 +21,8 @@
 --      items, and names only zoomed in or with four pins or fewer.
 
 -- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "time", "GetLocale", "UnitGUID", "UnitName", "UnitFactionGroup",
-  "C_Map", "C_Item", "UiMapPoint", "C_SuperTrack", "TomTom", "CreateFrame", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetLocale", "UnitGUID", "UnitName", "UnitFactionGroup",
+  "C_Map", "C_Item", "UiMapPoint", "C_SuperTrack", "TomTom", "CreateFrame", "C_Timer" })
 CreateFrame, C_Timer = nil, nil
 
 local now = 1000
@@ -95,15 +93,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Waypoints.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/VendorPins.lua"))("Blackthornes_TS", ns)
 
 local VP = ns.VendorPins
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Names(vendors)
   local names = {}
@@ -432,10 +422,3 @@ commands.vendorpins("off")
 check("off", settings.vendorMapPins, false)
 commands.vendorpins("")
 check("alone, it turns it round", settings.vendorMapPins, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d vendor pin check(s) failed", failures)) end
-print("  all vendor pin checks passed")
-print("")

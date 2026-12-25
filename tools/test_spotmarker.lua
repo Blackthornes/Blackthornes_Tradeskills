@@ -8,16 +8,9 @@
 --      goes with the pin; a zone-only marker stays.
 --   4. Waves only with Effects Full; Subtle and Off hold still.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GetTime", "WorldMapFrame", "C_Map" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GetTime", "WorldMapFrame", "C_Map" })
 
-local failures = 0
-local function check(name, got, want)
-  local good = got == want
-  if not good then failures = failures + 1 end
-  print(("  %s  %-52s %s"):format(good and "ok  " or "FAIL", name, tostring(got)))
-end
+local check = Suite.Same
 
 -- A frame or texture that takes any call and keeps what matters.
 local function Stub(fields)
@@ -104,10 +97,3 @@ check("waves go out on Full", #Marker.Look(1, "full").waves > 0, true)
 check("then only the glow breathes", #Marker.Look(Marker.WAVE_FOR + 1, "full").waves, 0)
 check("Subtle has no waves", #Marker.Look(1, "subtle").waves, 0)
 check("Off holds still", #Marker.Look(1, "off").waves, 0)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d spot marker check(s) failed", failures)) end
-print("  all spot marker checks passed")
-print("")

@@ -10,15 +10,9 @@
 --   4. Browse rows for one suffix keep that suffix's cheapest.
 --   5. Only green or better weapons and armour are asked for their link.
 
-local GLOBALS = { "time", "GetTime", "C_Item", "GetItemInfoInstant" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "C_Item", "GetItemInfoInstant" })
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %s"):format(condition and "ok" or "WRONG", label))
-end
+local check = Suite.Check
 
 local now = 1000000
 time = function() return now end
@@ -176,8 +170,3 @@ check("cloth is not", Scanner.MayHaveSuffix(2589, 3, memo) == false)
 C_Item = { GetItemInfoInstant = function() error("not now") end }
 check("the answer is kept per item", Scanner.MayHaveSuffix(BAND, 2, memo) == true)
 check("an error asks for nothing", Scanner.MayHaveSuffix(26, 2, {}) == false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

@@ -3,11 +3,7 @@
 -- its top craft. Played out in the whole addon.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
-local failures = 0
-local function check(label, ok, note)
-  if not ok then failures = failures + 1 end
-  print(string.format("  %-4s  %s%s", ok and "ok" or "FAIL", label, (not ok and note ~= nil) and ("  " .. tostring(note)) or ""))
-end
+local check = Suite.Check
 
 local COST = 4000 -- four of one material at 1000 each
 local ROW = 22
@@ -341,5 +337,3 @@ made.buttons["Ignore"]()
 made.game:Frames(60)
 check("a craft ignored is not swapped for another", Picked(made) == nil, Picked(made))
 check("no errors", #made.game.errors == 0, made.game.errors[1])
-
-if failures > 0 then error(failures .. " check(s) failed") end

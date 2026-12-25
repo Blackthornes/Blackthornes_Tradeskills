@@ -50,12 +50,7 @@ ns.Config = {
     GetCharacterKey = function() return "me" end,
 }
 
-local checks = 0
-local function check(label, condition, detail)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s %s"):format(label, tostring(detail or "")), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local ok, err = pcall(function()
     ---------------------------------------------------------------------------
@@ -187,4 +182,3 @@ end)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 if not ok then error(err, 0) end
-print(("test_soldnotcancelled: %d checks passed"):format(checks))

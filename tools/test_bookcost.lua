@@ -9,13 +9,7 @@ local game = Full.New({ db = db, items = items, slots = slots })
 local ns = game.ns
 game:Login()
 
-local failures = 0
-local function check(what, got, want)
-    if got ~= want then
-        failures = failures + 1
-        print("  FAIL  " .. what .. ": " .. tostring(got) .. ", not " .. tostring(want))
-    end
-end
+local check = Suite.Same
 
 local bags = ns.Inventory.GetBagCount
 ns.Inventory.GetBagCount = function(self, id, ...) if id == 1010 then return 50 end return bags(self, id, ...) end
@@ -37,6 +31,3 @@ for _, charged in ipairs({ true, false }) do
 end
 check("owned free: the undercut pays", select(2, ns.Profit:ChooseRivalPostPrice(made)), "undercut")
 check("a plain costing is not apart", ns.Cost:GetCraftCost(50001).apart, nil)
-
-if failures > 0 then error(failures .. " check(s) failed") end
-print("  all checks passed")

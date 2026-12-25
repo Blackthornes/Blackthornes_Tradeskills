@@ -49,13 +49,7 @@ ns.db = { queue = {} }
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 local Queue = ns.Queue
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-12s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- 1. Each change tells Butler.
 check("queued", Queue:Add(10, 2), true)
@@ -88,9 +82,3 @@ check("and nothing raises", (pcall(RunTimers)), true)
 
 ns.db.queue = {}
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d queue-tells-Butler checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- the queue tells Butler when it changes (%d checks)", passed))
