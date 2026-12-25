@@ -256,6 +256,20 @@ check("then the craft queue group", data[6].kind == "group" and data[6].label ==
     and data[6].total == 80 and data[7].kind == "heading" and data[8] == shopping[1])
 check("both groups can be bought", #lines == 5)
 
+-- A crate line's hover says once what a click does.
+do
+    local tip, said = _G.GameTooltip, 0
+    local names = { ns.Widgets.ShowItemTooltip, PostPanel.CanSearch }
+    _G.GameTooltip = { AddDoubleLine = function() end, Show = function() end, AddLine = function(_, text)
+        if text == "Click to search the auction house" then said = said + 1 end
+    end }
+    ns.Widgets.ShowItemTooltip = function() end
+    PostPanel.CanSearch = function() return true end
+    PostPanel.ShowShoppingTooltip({}, crateLines[1])
+    check("a crate line's hover names the click once", said == 1)
+    _G.GameTooltip, ns.Widgets.ShowItemTooltip, PostPanel.CanSearch = tip, names[1], names[2]
+end
+
 many = nil
 ns.ShoppingLists.SearchMany = function(_, ids, counts) many = { ids = ids, counts = counts }; return true end
 PostPanel:SearchAll()
