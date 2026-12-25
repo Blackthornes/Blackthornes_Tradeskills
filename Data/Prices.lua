@@ -1569,13 +1569,14 @@ function Prices:GetValue(itemID, which)
 
     -- Then your realm's (Logic/RealmPrices.lua, off unless ticked), the same
     -- way, only where your guild had nothing to give.
+    -- Asked before whether yours is stale: most items have no realm price.
     local realm = ns.RealmPrices
-    if not filled and realm and realm.IsOn and realm:IsOn() and (not scanned or self:IsStale(itemID)) then
+    if not filled and realm and realm.IsOn and realm:IsOn() then
         local shared, sharedAt = realm:GetValue(itemID, which)
-        if shared then
+        if shared and (not scanned or self:IsStale(itemID)) then
             local record = self:GetTable()[itemID]
             local seen = type(record) == "table" and record.seen or 0
-            if not scanned or (self:IsStale(itemID) and sharedAt > seen) then
+            if not scanned or sharedAt > seen then
                 scanned = shared
                 filled = true
             end
@@ -1585,11 +1586,13 @@ function Prices:GetValue(itemID, which)
     -- Auctionator's price also takes over from your own price once that
     -- has gone stale, when Auctionator saw the item more recently, as guild
     -- and realm prices may, whichever Price Order is picked.
-    -- Asked only for a stale price nobody else replaced.
-    if scanned and not filled and self:IsStale(itemID) then
-        local auctionator = ns.AuctionatorPrices
+    -- Asked only for a stale price nobody else replaced, and only while it
+    -- is loaded and can say when it saw an item.
+    local auctionator = not filled and scanned and ns.AuctionatorPrices
+    if auctionator and auctionator.NewerThan and (not auctionator.AgeCall or auctionator.AgeCall())
+        and self:IsStale(itemID) then
         local age = self:GetAge(itemID)
-        if age and auctionator and auctionator.NewerThan and auctionator:NewerThan(itemID, age) then
+        if age and auctionator:NewerThan(itemID, age) then
             local newer = auctionator:GetValue(itemID, which)
             if newer then
                 scanned = newer
