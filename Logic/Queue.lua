@@ -4,12 +4,10 @@
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
---- A craft's profit as the Profit tab counts it (Profit:Counted); a Profit
---- without it (an older test stub) gives the plain sale.
+--- A craft's profit as the Profit tab counts it (Profit:Counted), worked out
+--- once in a redraw.
 local function CountedProfit(recipeID)
-    local Profit = ns.Profit
-    if Profit.Counted then return Profit:Counted(recipeID) end
-    return Profit:Analyse(recipeID)
+    return ns.Queue:KeptProfit(recipeID, "counted")
 end
 
 --- One queued craft's profit for one craft. A row whose AH, DE or Vendor
@@ -20,7 +18,7 @@ local function EntryProfit(entry)
     local actions = ns.QueueActions
     if entry and entry.action and actions and actions.Get then
         local action, chosen = actions:Get(entry)
-        if action and chosen then return ns.Profit:Analyse(entry.recipeID, nil, action) end
+        if action and chosen then return ns.Queue:KeptProfit(entry.recipeID, action) end
     end
     return CountedProfit(entry.recipeID)
 end
@@ -407,35 +405,46 @@ local function CooldownLeftOut(recipeID, recipe)
     return cost:IsCooldownCraft(recipeID, recipe) == true
 end
 
---- Every recipe every character knows, by the item it makes.
+--- Every recipe every character knows, by the item it makes. Whether one may
+--- be a sub-craft is asked, and an item's list put in order, the first time
+--- that item is looked up: a queue needs a handful of the hundreds known, and
+--- every craft made asked it of all of them. Look items up, never walk it.
 local function MakersByOutput()
-    local byOutput = {}
+    local known = {}
 
     for _, characterKey in ipairs(SortedCharacterKeys()) do
         local record = CharacterRecord(characterKey)
         for recipeID, recipe in pairs(record.recipes or {}) do
             local itemID = type(recipe) == "table" and recipe.outputItemID
-            local dropped = itemID and ns.Recipes.IsDropped
-                and ns.Recipes:IsDropped(recipe, characterKey)
-            -- Nor a craft marked never to make as a sub-craft (Cost.lua).
-            local never = ns.Cost.IsNeverSubCraft and ns.Cost:IsNeverSubCraft(recipeID)
-            if itemID and not dropped and not never and not CooldownLeftOut(recipeID, recipe) then
-                local list = byOutput[itemID] or {}
+            if itemID then
+                local list = known[itemID]
+                if not list then list = {}; known[itemID] = list end
                 list[#list + 1] = { characterKey = characterKey, recipeID = recipeID, recipe = recipe }
-                byOutput[itemID] = list
             end
         end
     end
 
-    -- pairs() gives a character's recipes in no fixed order.
-    for _, list in pairs(byOutput) do
-        table.sort(list, function(a, b)
+    return setmetatable({}, { __index = function(byOutput, itemID)
+        local makers
+        for _, maker in ipairs(known[itemID] or {}) do
+            local dropped = ns.Recipes.IsDropped
+                and ns.Recipes:IsDropped(maker.recipe, maker.characterKey)
+            -- Nor a craft marked never to make as a sub-craft (Cost.lua).
+            local never = ns.Cost.IsNeverSubCraft and ns.Cost:IsNeverSubCraft(maker.recipeID)
+            if not dropped and not never and not CooldownLeftOut(maker.recipeID, maker.recipe) then
+                makers = makers or {}
+                makers[#makers + 1] = maker
+            end
+        end
+        if not makers then return nil end
+        -- pairs() gives a character's recipes in no fixed order.
+        table.sort(makers, function(a, b)
             if a.characterKey ~= b.characterKey then return a.characterKey < b.characterKey end
             return a.recipeID < b.recipeID
         end)
-    end
-
-    return byOutput
+        byOutput[itemID] = makers
+        return makers
+    end })
 end
 
 --- What mailing a material costs for each one made, when the one making it
@@ -2391,7 +2400,25 @@ end
 --- most once for it. Passes fn's results and errors on.
 function Queue:Keeping(fn, ...)
     keeping = keeping + 1
+    -- What each material costs is noted for the redraw too (Cost:Keeping).
+    if keeping == 1 and ns.Cost and ns.Cost.Keeping then
+        return Done(pcall(ns.Cost.Keeping, ns.Cost, {}, fn, ...))
+    end
     return Done(pcall(fn, ...))
+end
+
+--- One craft's profit, worked out once in a redraw: a row asks for its
+--- profit, its button for the best way, and the costs for it again. The
+--- redraw's callers share the table, so never write to it.
+-- @param method  as Profit:Analyse takes it, or "counted" for Profit:Counted
+function Queue:KeptProfit(recipeID, method)
+    return Kept(("profit:%s:%s"):format(tostring(recipeID), method), function()
+        local Profit = ns.Profit
+        if method ~= "counted" then return Profit:Analyse(recipeID, nil, method) end
+        -- A Profit without it (an older test stub) gives the plain sale.
+        if Profit.Counted then return Profit:Counted(recipeID) end
+        return Profit:Analyse(recipeID)
+    end)
 end
 
 --- One queued craft's profit for one craft, the way its row counts it:

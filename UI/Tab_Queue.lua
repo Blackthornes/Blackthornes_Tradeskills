@@ -18,6 +18,7 @@ end
 --- A craft's profit as the Profit tab counts it (Profit:Counted); a Profit
 --- without it (an older test stub) gives the plain sale.
 local function CountedProfit(recipeID)
+    if ns.Queue.KeptProfit then return ns.Queue:KeptProfit(recipeID, "counted") end
     local Profit = ns.Profit
     if Profit.Counted then return Profit:Counted(recipeID) end
     return Profit:Analyse(recipeID)
@@ -1770,7 +1771,11 @@ UI:RegisterTab({
     text = L["Queue"],
     order = 2,
     build = Build,
-    refresh = Refresh,
+    -- One build of the costs and the list, as RedrawQueue makes.
+    refresh = function()
+        if ns.Queue.Keeping then return ns.Queue:Keeping(Refresh) end
+        return Refresh()
+    end,
 })
 
 --- Marks changed, or the bags did: re-aim Disenchant next and Sell marked.
@@ -1781,29 +1786,34 @@ function UI:OnQueueMarksChanged()
     if ns.SellMarked then ns.SellMarked:Update() end
 end
 
-function UI:OnQueueUpdated()
+--- @param landing  the change came from a craft that finished, not a click.
+---   Left out, Crafting says (Crafting.landing).
+function UI:OnQueueUpdated(landing)
+    if landing == nil then landing = ns.Crafting ~= nil and ns.Crafting.landing == true end
     -- A finished sub-craft changes the queue twice in one frame, and each
     -- redraw prices the whole queue. The first redraws at once (a click
     -- answers at once); any more in the same frame make one on the next.
     local now = type(GetTime) == "function" and GetTime() or nil
     if now and self.queueRedrawnAt == now then
+        if not landing then self.queueRedrawClicked = true end
         if not self.queueRedrawSoon and C_Timer and C_Timer.After then
             self.queueRedrawSoon = true
             C_Timer.After(0, function()
-                UI.queueRedrawSoon = false
+                local clicked = UI.queueRedrawClicked
+                UI.queueRedrawSoon, UI.queueRedrawClicked = false, nil
                 UI.queueRedrawnAt = nil
-                UI:OnQueueUpdated()
+                UI:OnQueueUpdated(not clicked)
             end)
         end
         return
     end
     self.queueRedrawnAt = now
-    ns.Queue:Keeping(UI.RedrawQueue, self)
+    ns.Queue:Keeping(UI.RedrawQueue, self, landing)
 end
 
 --- The craft pane and the Queue tab (or the tab showing), sharing one
 --- build of the costs and the shopping list (Queue:Keeping).
-function UI:RedrawQueue()
+function UI:RedrawQueue(landing)
     -- The craft pane beside the profession window shows the same queue, and
     -- is usually the thing that just changed it.
     if ns.CraftPanel then ns.CraftPanel:OnQueueChanged() end
@@ -1815,6 +1825,15 @@ function UI:RedrawQueue()
         Refresh()
     else
         -- The Gather tab is derived from the queue, so it goes stale too.
-        self:RefreshActiveTab()
+        -- A craft that finished also moves the bags, and the bags redraw the
+        -- tab a moment later (UI:OnInventoryUpdated): a tab with a long list
+        -- (refreshPicked) waits for that, where each craft made with the
+        -- Profit tab up ranked every recipe twice, once in a single frame.
+        local tab = landing and self.tabs and self.tabs[self.activeTab]
+        if tab and tab.refreshPicked then
+            if not (ns.Inventory and ns.Inventory.snapshotTimer) then self:RefreshActiveTabOverFrames() end
+        else
+            self:RefreshActiveTab()
+        end
     end
 end

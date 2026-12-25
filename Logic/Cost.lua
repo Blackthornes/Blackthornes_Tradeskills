@@ -139,6 +139,12 @@ function Cost:Keeping(pass, fn, ...)
     return Finish(self, pcall(fn, ...))
 end
 
+--- The notes of the pass under way (Cost:Keeping), or nil outside one. For
+--- other modules' own notes, under a name of their own.
+function Cost:Notes()
+    return self.kept
+end
+
 local function UnitCost(self, itemID)
     local kept = self.kept
     if not kept or itemID == nil then return self:GetReagentUnitCost(itemID) end

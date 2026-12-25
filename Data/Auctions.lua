@@ -640,6 +640,53 @@ function Auctions:HasOverride(itemID)
     return ns.db and ns.db.postLimits and ns.db.postLimits[itemID] ~= nil
 end
 
+--- What one queued craft will add to stock: the item and how many, or nil.
+local function QueuedStock(entry)
+    -- A sub-craft queued for another craft is used up by it, so it is
+    -- not stock: 30 bolts queued for 10 bags left none to sell, yet hid
+    -- bolts from the Profit tab as "at your limit".
+    if entry.isDependency then return nil end
+    local recipe = ns.Recipes:GetAny(entry.recipeID)
+    if not (recipe and recipe.outputItemID) then return nil end
+    return recipe.outputItemID, entry.quantity * math.max(1, recipe.quantityMin or 1)
+end
+
+--- How many of an item the queue will make, leaving out one recipe.
+-- While a list is worked out (Cost:Keeping) the queue is read once a frame:
+-- each craft on the list walked all of it again for its room.
+local function QueuedCount(itemID, ignoreRecipeID)
+    local queue, total = ns.Queue:GetAll(), 0
+    local notes = ns.Cost and ns.Cost.Notes and ns.Cost:Notes()
+    if not notes or type(GetTime) ~= "function" then
+        for _, entry in ipairs(queue) do
+            if entry.recipeID ~= ignoreRecipeID then
+                local made, units = QueuedStock(entry)
+                if made == itemID then total = total + units end
+            end
+        end
+        return total
+    end
+
+    local now, version = GetTime(), ns.Queue.version
+    local kept = notes.queued
+    if not kept or kept.at ~= now or kept.version ~= version or kept.count ~= #queue then
+        kept = { at = now, version = version, count = #queue, byItem = {} }
+        for _, entry in ipairs(queue) do
+            local made, units = QueuedStock(entry)
+            if made then
+                local lines = kept.byItem[made]
+                if not lines then lines = {}; kept.byItem[made] = lines end
+                lines[#lines + 1] = { recipeID = entry.recipeID, units = units }
+            end
+        end
+        notes.queued = kept
+    end
+    for _, line in ipairs(kept.byItem[itemID] or {}) do
+        if line.recipeID ~= ignoreRecipeID then total = total + line.units end
+    end
+    return total
+end
+
 --- How many more you could usefully make.
 --
 -- The limit covers everything you already have, because an item sitting in your
@@ -690,20 +737,7 @@ function Auctions:GetRoom(itemID, ignoreRecipeID, useLearned)
             or inventory:GetBankCount(itemID))
     local inMail = ns.Inventory:GetMailCount(itemID)
 
-    local queued = 0
-    for _, entry in ipairs(ns.Queue:GetAll()) do
-        -- A sub-craft queued for another craft is used up by it, so it is
-        -- not stock: 30 bolts queued for 10 bags left none to sell, yet hid
-        -- bolts from the Profit tab as "at your limit".
-        if entry.recipeID ~= ignoreRecipeID and not entry.isDependency then
-            local recipe = ns.Recipes:GetAny(entry.recipeID)
-
-            if recipe and recipe.outputItemID == itemID then
-                local perCraft = math.max(1, recipe.quantityMin or 1)
-                queued = queued + (entry.quantity * perCraft)
-            end
-        end
-    end
+    local queued = QueuedCount(itemID, ignoreRecipeID)
 
     if limit <= 0 then
         return nil, posted, onHand, queued, 0, inMail
