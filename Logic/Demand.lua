@@ -85,6 +85,18 @@ local function OwnByItem()
     return byItem
 end
 
+-- The fold is made in a quiet frame this long after login, a second after
+-- Cost's, so opening the auction house doesn't wait for it (2026-12-25).
+Demand.WARM_AFTER = 9
+
+function Demand:OnEnable()
+    if not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(Demand.WARM_AFTER, function()
+        if InCombatLockdown and InCombatLockdown() then return end
+        if ns.db then OwnByItem() end
+    end)
+end
+
 --- Forget the cached fold. Tests call it; the cache key catches real changes.
 function Demand:Forget()
     ownCache, ownCount, ownLast, ownCutoff = nil, nil, nil, nil
