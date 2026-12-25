@@ -226,7 +226,8 @@ local function KeptRows(key, changes)
         if now > row.suffixHolds then
             local count, holds = ns.Prices:SuffixCount(row.itemID)
             row.suffixCount, row.suffixHolds = count or 0, holds or math.huge
-            row.open = nil
+            -- Asked first: clearing a field a row lacks still takes a slot.
+            if rawget(row, "open") ~= nil then row.open = nil end
         end
     end
     return rows, suffixed
@@ -355,6 +356,10 @@ local function BuildList(spread)
             -- Never kept: it moves with the clock.
             local seen = row.record.seen
             return seen and time() - seen or math.huge
+        elseif key == "name" then
+            return ""
+        elseif key == "open" then
+            return false
         end
         return nil
     end }
@@ -381,17 +386,21 @@ local function BuildList(spread)
             if not onlySuffixes then return end
         end
 
-        rows[#rows + 1] = setmetatable({
+        -- Eight fields and no more: a ninth, or a nil inside the braces,
+        -- doubles what each of the thousands of rows kept here takes. A row
+        -- built without names reads "" for its own (lazy).
+        local row = setmetatable({
             itemID = itemID,
             record = record,
             market = record.market or 0,
             min = record.min or 0,
             quantity = record.quantity or 0,
-            name = name,
             suffixCount = suffixCount,
             suffixHolds = suffixHolds or math.huge,
-            onlySuffixes = onlySuffixes,
         }, lazy)
+        if wantNames then row.name = name end
+        if onlySuffixes then row.onlySuffixes = onlySuffixes end
+        rows[#rows + 1] = row
     end
 
     -- Only a few items' prices moved since the kept rows were built: their
@@ -667,7 +676,7 @@ function AddSuffixRows(rows, suffixed)
         if row.suffixCount and row.suffixCount > 0 then
             local open = state.open[row.itemID]
             if open == nil then open = searching end
-            row.open = open
+            if open or rawget(row, "open") then row.open = open or nil end
             anyOpen = anyOpen or open
         end
     end

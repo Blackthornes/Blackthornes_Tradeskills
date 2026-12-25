@@ -131,6 +131,36 @@ do
     prices[5].suffixes = nil
     built = ITEMS
 
+    -- Eight fields fill a Lua table's eight places; a ninth, or a nil in the
+    -- braces or cleared after, doubles it, in thousands of rows kept as long
+    -- as you play (2026-12-25).
+    do
+        local most = 0
+        for _, row in ipairs(again) do
+            local count = 0
+            for _ in next, row do count = count + 1 end
+            most = math.max(most, count)
+        end
+        -- One row read how fast it moves above, which is a field of its own.
+        check("a kept row holds seven fields, one more once asked", most, 8)
+        check("a row built without names reads an empty one", again[2].name, "")
+        check("and holds none", rawget(again[2], "name"), nil)
+
+        -- Drawn anew, looked at again, then let go: the bytes a row took.
+        first, again = nil, nil
+        ns.Prices.changes = ns.Prices.changes + 1
+        List("")
+        clock = clock + 60
+        List("")
+        collectgarbage() collectgarbage()
+        local held = collectgarbage("count")
+        ns.UI._PricesForget()
+        collectgarbage() collectgarbage()
+        local each = (held - collectgarbage("count")) * 1024 / ITEMS
+        check("so each takes half the room it did", each < 500, true)
+        built = ITEMS
+    end
+
     -- A scan priced one item.
     prices[7].market = 99999
     ns.Prices.changes = ns.Prices.changes + 1

@@ -368,6 +368,88 @@ check("the trend is there", #game.Prices.Trend(record8), 2)
 game.events.PLAYER_LOGOUT()
 check("logout leaves none packed", CountPacked(game), 0)
 
+print("\nevery saved table, and a logout half way")
+do
+    -- An alt's realm and a goblin house beside the one in use, and an old
+    -- save whose histories were never packed.
+    clock, timers = 0, {}
+    local function Many()
+        local many, made = Game(Records())
+        many.db.prices["Other-Horde"] = Records()
+        many.db.neutralPrices = { ["Other-Neutral"] = Records() }
+        return many, made
+    end
+    local function Loose(many)
+        local left = 0
+        for _, tbl in many.Prices.EachPriceTable(true) do
+            for _, record in pairs(tbl) do
+                if type(record.suffixes) == "table" then left = left + 1 end
+                if record.suffixes and type(record.history) == "table" then left = left + 1 end
+            end
+        end
+        return left
+    end
+    local function Whole(many)
+        many.events.PLAYER_LOGOUT()
+        return Text({ many.db.prices, many.db.neutralPrices })
+    end
+
+    local plainly = Many()
+    plainly.Prices:OnEnable()
+    local want = Whole(plainly)
+
+    local half, halfWorkers = Many()
+    half.Prices:OnEnable()
+    Wait(100)
+    check("every table is on the list", #halfWorkers[1].items, 3 * ITEMS)
+    halfWorkers[1]:Step(ITEMS)
+    -- A fight stops it, a reading comes in the fight, and it goes on after.
+    fighting = true
+    halfWorkers[1]:Step(1)
+    for _ = 1, 5 do Wait(200) end
+    check("nothing is packed in a long fight", Loose(half), 2 * 2 * ITEMS)
+    check("and it still waits its turn", #timers > 0, true)
+    fighting = false
+    Wait(200)
+    halfWorkers[1]:Step(ITEMS)
+    check("half way", Loose(half), 2 * ITEMS)
+    check("a logout then saves what it would have", Whole(half) == want, true)
+
+    halfWorkers[1]:Cancel()
+    Wait(200)
+    -- Scan after scan: it waits each out, then packs all of it.
+    clock, timers = 0, {}
+    local often, oftenWorkers = Many()
+    often.Prices:OnEnable()
+    for _ = 1, 6 do
+        often.Scanner.isReading = true
+        Wait(200)
+        often.Scanner.isReading = false
+        Wait(60)
+        if oftenWorkers[1] then oftenWorkers[1]:Step(5) end
+        for itemID = 8001, 8003 do often.Prices:Record(itemID, 520, 510, 3, now, 510) end
+    end
+    for _ = 1, 3 do
+        Wait(200)
+        if oftenWorkers[1] then oftenWorkers[1]:Step(4 * ITEMS) end
+    end
+    check("many scans leave nothing loose", Loose(often), 0)
+    check("and nothing waiting", #timers, 0)
+
+    -- The first login: no price saved yet.
+    local empty, emptyWorkers = Game({})
+    empty.Prices:OnEnable()
+    Wait(200)
+    check("an empty save starts nothing", #emptyWorkers == 0 and #timers == 0, true)
+    empty.Prices:Record(8001, 500, 480, 3, now, 480)
+    empty.Prices:RecordSuffix(8001, 1481, 2500, 2400, nil, 7, now)
+    Wait(200)
+    emptyWorkers[1]:Step(2)
+    check("its first prices are packed", CountPacked(empty), 1)
+    empty.events.PLAYER_LOGOUT()
+    check("and saved as tables", CountPacked(empty), 0)
+end
+
 print("\nladders and the seven days")
 do
     local P = Game({}).Prices
