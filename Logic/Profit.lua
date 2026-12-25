@@ -1067,16 +1067,19 @@ end
 --- Sell list (Posting.VendorPaysMore) and Butler's `auction` read this one
 --- answer, so the two never disagree on the same item.
 function Profit:NetAfterRisk(itemID, unitPrice)
-    local ok, net = pcall(Profit.NetFromListing, Profit, itemID, unitPrice)
-    if not ok or type(net) ~= "number" then net = unitPrice end
-    local okLost, lost = pcall(Profit.LostListings, itemID)
-    if okLost and type(lost) == "number" and lost < 1 then
-        local okEach, each = pcall(Profit.LostDepositEach, itemID)
-        if okEach and type(each) == "number" and each > 0 then
-            net = net - each
-        end
-    end
-    return net
+    local ok, keep, off = pcall(Profit.RiskOf, itemID)
+    if not ok then return unitPrice end
+    return unitPrice * keep - off
+end
+
+--- NetAfterRisk's two numbers for an item: the share of a price kept after
+--- the cut, and the deposits that come off. They don't turn on the price, so
+--- a caller weighing two prices for one item (Butler) asks once.
+-- @return keep, off  -- the net is unitPrice * keep - off
+function Profit.RiskOf(itemID)
+    local cut = ns.Config:Get("auctionCut") or 0.05
+    local lost = Profit.LostListings(itemID)
+    return 1 - cut, Profit.LostDepositEach(itemID) * math.max(1, lost)
 end
 
 --- What one unit's share of a lost deposit is: the remembered share, but

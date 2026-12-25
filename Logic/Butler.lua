@@ -602,7 +602,11 @@ end
 --- still lacks for a sure point: { recipe, material, materialName, short,
 --- yield }, or nil. Never crafted gear.
 local function ForEnchanting(itemID, kept, quality, canDisenchant)
-    if quality ~= 2 or canDisenchant ~= true or next(kept.enchanting) == nil then return nil end
+    if quality ~= 2 or canDisenchant ~= true then return nil end
+    -- Costs every orange enchant, so only once a green asks (about half of a
+    -- fresh lookup, and most items are no green).
+    kept.enchanting = kept.enchanting or EnchantingShort(kept.selfSkill)
+    if next(kept.enchanting) == nil then return nil end
     local book = ns.RecipeBook
     if book and book.IsCrafted and book:IsCrafted(itemID) then return nil end
     local disenchant = ns.Disenchant
@@ -640,12 +644,10 @@ end
 
 local function Build()
     local selfKey = SelfKey()
-    local selfSkill = EnchantingSkill(Characters()[selfKey])
     return {
         need = OwnNeeds(selfKey),
         mail = MailTargets(),
-        selfSkill = selfSkill,
-        enchanting = EnchantingShort(selfSkill),
+        selfSkill = EnchantingSkill(Characters()[selfKey]),
         knows = KnowsDisenchant(),
         enchanters = Enchanters(selfKey),
         chosen = Chosen(),
@@ -687,8 +689,17 @@ end
 
 --- One unit's worth listed at a price, as the Sell list weighs it against
 --- a vendor (Profit:NetAfterRisk), else after the cut alone.
-local function Net(itemID, price)
+-- @param risk optional: kept for the one answer, so the cut and the deposits
+--   (Profit.RiskOf) are asked once for the usual price and today's
+local function Net(itemID, price, risk)
     local profit = ns.Profit
+    if risk and profit.RiskOf then
+        if risk.keep == nil then
+            local ok, keep, off = pcall(profit.RiskOf, itemID)
+            risk.keep, risk.off = ok and keep or 1, ok and off or 0
+        end
+        return price * risk.keep - risk.off
+    end
     if profit.NetAfterRisk then return profit:NetAfterRisk(itemID, price) end
     return profit:NetFromListing(itemID, price)
 end
@@ -703,7 +714,7 @@ local function PriceOf(itemID, link, which)
     return prices:GetValue(itemID, which)
 end
 
-local function Auction(itemID, quality, link)
+local function Auction(itemID, quality, link, risk)
     if quality == nil or quality == GREY then return nil end
     local util = ns.Util
     if util and util.IsBoundOnPickup and util.IsBoundOnPickup(itemID) == true then return nil end
@@ -711,13 +722,13 @@ local function Auction(itemID, quality, link)
     local price = PriceOf(itemID, link, "market")
     if not price or price <= 0 then return nil end
 
-    local net = Net(itemID, price)
+    local net = Net(itemID, price, risk)
     return math.max(0, math.floor(net + 0.5))
 end
 
 --- What one fetches at the cheapest listing that is not the player's, after
 --- the cut and the deposit, only while the scan is fresh.
-local function AuctionNow(itemID, auction, link)
+local function AuctionNow(itemID, auction, link, risk)
     if not auction then return nil end
     local prices = ns.Prices
     if not (prices and prices.GetScanValue and prices.IsStale) then return nil end
@@ -738,7 +749,7 @@ local function AuctionNow(itemID, auction, link)
         rival = PriceOf(itemID, link, "rival")
     end
     if not rival or rival <= 0 then return nil end
-    local net = Net(itemID, rival)
+    local net = Net(itemID, rival, risk)
     return math.max(0, math.floor(net + 0.5))
 end
 
@@ -749,6 +760,14 @@ local function BelowCost(itemID, auction)
     if not auction then return nil end
     local posting, cost, made = ns.Posting, ns.Cost, ns.CraftedCost
     if not (posting and posting.BelowCost and posting.GetPostPrice) then return nil end
+    -- With selling at a loss allowed and "Never below what I paid" off (both
+    -- as they come), neither guard below holds anything back, so the price
+    -- and the cost are not worked out to find that.
+    local config = ns.Config
+    if config and config.Get and config:Get("allowPostingAtALoss") == true
+        and config:Get("neverBelowCraftedCost") ~= true then
+        return nil
+    end
     local craft = cost and cost.FindAnyRecipeForItem and cost:FindAnyRecipeForItem(itemID)
     if not craft and not (made and made.Get and made:Get(itemID)) then return nil end
 
@@ -848,10 +867,11 @@ local function Answer(itemID, link)
     local disenchant, canDisenchant, enchanter = Breaking(itemID, kept, quality)
     local mail = kept.mail[itemID]
 
-    local auction = Auction(itemID, quality, link)
+    local risk = {}
+    local auction = Auction(itemID, quality, link, risk)
     return {
         auction = auction,
-        auctionNow = AuctionNow(itemID, auction, link),
+        auctionNow = AuctionNow(itemID, auction, link, risk),
         belowCost = BelowCost(itemID, auction),
         fast = Fast(itemID),
         disenchant = disenchant,
