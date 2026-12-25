@@ -386,9 +386,21 @@ end
 -- Returns the value and true when every segment resolves.
 local function Index(tbl, key) return tbl[key] end
 
+-- The names in each path asked for, split once. A full scan asks for the
+-- same few paths for every listing. What a path finds is never kept.
+local pathNames = {}
+
 function Util.ResolvePath(path)
+    local names = pathNames[path]
+    if not names then
+        names = {}
+        for segment in path:gmatch("[^%.]+") do names[#names + 1] = segment end
+        pathNames[path] = names
+    end
+
     local current = _G
-    for segment in path:gmatch("[^%.]+") do
+    for at = 1, #names do
+        local segment = names[at]
         if type(current) ~= "table" then return nil, false end
 
         -- No function made for each segment: lists ask this for every row.
@@ -581,13 +593,15 @@ local WEAPON_CLASS, THROWN_SUBCLASS = 2, 16
 --
 -- The client knows an item's kind before it has loaded the rest of it, so
 -- this answers when GetMaxStackSize can't. Thrown weapons do stack.
+local function IsOneEach(itemID)
+    local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
+    if classID == WEAPON_CLASS and subclassID == THROWN_SUBCLASS then return false end
+    return ONE_EACH_CLASSES[classID] == true
+end
+
 function Util.NeverStacks(itemID)
     if not itemID or not Util.HasFunction("C_Item.GetItemInfoInstant") then return false end
-    local ok, never = pcall(function()
-        local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
-        if classID == WEAPON_CLASS and subclassID == THROWN_SUBCLASS then return false end
-        return ONE_EACH_CLASSES[classID] == true
-    end)
+    local ok, never = pcall(IsOneEach, itemID)
     return ok and never or false
 end
 
@@ -668,23 +682,21 @@ end
 -- Forever leaves that field empty and names the suffix with a bonus ID
 -- further along (item:15012::::::::18:1485:::1:12722, "of the Bear"), after
 -- unique, level, spec, modifiers, context and the count of bonuses.
-local function LinkFields(link, most)
-    if type(link) ~= "string" then return nil end
-    local body = link:match("item:([%-%d:]+)")
-    if not body then return nil end
+-- Read in place with patterns, with no table of fields: a full scan reads
+-- the link of every piece of green or better gear listed.
+local SUFFIX_FIELD = "^" .. ("[%-%d]*:"):rep(6) .. "([%-%d]*)"
+local BONUS_COUNT = "^" .. ("[%-%d]*:"):rep(12) .. "([%-%d]*)()"
 
-    local fields, index = {}, 0
-    for field in (body .. ":"):gmatch("([^:]*):") do
-        index = index + 1
-        fields[index] = field
-        if index >= most then break end
-    end
-    return fields
+-- Where the fields after "item:" start, or nil.
+local function FieldsAt(link)
+    if type(link) ~= "string" then return nil end
+    local _, last = link:find("item:[%-%d:]")
+    return last
 end
 
 local function ParseSuffix(link)
-    local fields = LinkFields(link, 7)
-    local suffix = fields and tonumber(fields[7] or "")
+    local at = FieldsAt(link)
+    local suffix = at and tonumber(link:match(SUFFIX_FIELD, at) or "")
     if not suffix or suffix == 0 then return nil end
     return suffix
 end
@@ -694,10 +706,13 @@ local BONUS_MOST = 16
 
 local function ParseBonuses(link)
     local bonuses = {}
-    local fields = LinkFields(link, 13 + BONUS_MOST)
-    local count = fields and tonumber(fields[13] or "") or 0
-    for index = 1, math.min(count, BONUS_MOST) do
-        local bonus = tonumber(fields[13 + index] or "")
+    local at = FieldsAt(link)
+    if not at then return bonuses end
+    local text, position = link:match(BONUS_COUNT, at)
+    for _ = 1, math.min(tonumber(text or "") or 0, BONUS_MOST) do
+        text, position = link:match("^:([%-%d]*)()", position)
+        if not text then break end
+        local bonus = tonumber(text)
         if bonus and bonus ~= 0 then bonuses[#bonuses + 1] = bonus end
     end
     return bonuses

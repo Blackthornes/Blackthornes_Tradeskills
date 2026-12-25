@@ -324,6 +324,9 @@ function Scanner:GetCommodityStatus(itemID, location, held)
     local known = CommodityStore()[itemID]
     if known ~= nil then return known end
 
+    -- Most of a full scan's items stop here.
+    if held and not location and not held[itemID] then return nil end
+
     if not Util.HasFunction("C_AuctionHouse.GetItemCommodityStatus") then
         return nil
     end
@@ -331,7 +334,6 @@ function Scanner:GetCommodityStatus(itemID, location, held)
     if not location then
         local missedAt = notHeld[itemID]
         if missedAt and (GetTime() - missedAt) < NOT_HELD_SECONDS then return nil end
-        if held and not held[itemID] then return nil end
 
         location = LocateInBags(itemID)
         if not location then
@@ -1157,12 +1159,15 @@ function Scanner:CommitBrowseResults(results, opts)
     if #items > Scanner.COMMIT_AT_ONCE and Util.NewWorker then
         self.isScanning = true
         self.committing = true
+        local commit
         local function Done()
             self.committing = nil
+            -- Every listing read is held by it: let them go.
+            if self.worker == commit then self.worker = nil end
             self.isScanning = false
             Finish()
         end
-        local commit = Util.NewWorker({
+        commit = Util.NewWorker({
             budgetMs = ns.Config:Get("scanBudgetMs") or 8,
             onItem = One,
             onDone = Done,
@@ -1381,11 +1386,15 @@ function Scanner:ReadReplicateResults(numItems, reread)
             or (ownerFullName ~= nil and type(ownerFullName) ~= "string") then
             return self:IsOwnAuction(owner, ownerFullName)
         end
-        local key = (owner or "") .. "\1" .. (ownerFullName or "")
-        local own = ownBy[key]
+        local byFull = ownBy[owner or ""]
+        if not byFull then
+            byFull = {}
+            ownBy[owner or ""] = byFull
+        end
+        local own = byFull[ownerFullName or ""]
         if own == nil then
             own = self:IsOwnAuction(owner, ownerFullName) == true
-            ownBy[key] = own
+            byFull[ownerFullName or ""] = own
         end
         return own
     end
@@ -1458,6 +1467,7 @@ function Scanner:ReadReplicateResults(numItems, reread)
         for itemID in pairs(observations) do ids[#ids + 1] = itemID end
 
         local recorded = 0
+        local commit
         local function One(itemID)
             local isCommodity = commodities[itemID]
             local record = table_ and table_[itemID]
@@ -1476,6 +1486,8 @@ function Scanner:ReadReplicateResults(numItems, reread)
 
         local function Done()
             self.committing = nil
+            -- Every listing read is held by it: let them go.
+            if self.worker == commit then self.worker = nil end
             ns.Prices:SetLastFullScan(now)
             if ns.Posting and ns.Posting.NoteScanned then ns.Posting:NoteScanned(observations, true) end
             -- Nothing is left to read on the next visit.
@@ -1484,7 +1496,7 @@ function Scanner:ReadReplicateResults(numItems, reread)
         end
 
         self.committing = true
-        local commit = Util.NewWorker({
+        commit = Util.NewWorker({
             budgetMs = ns.Config:Get("scanBudgetMs") or 8,
             onItem = One,
             onDone = Done,
@@ -1588,12 +1600,6 @@ function Scanner:ReadReplicateResults(numItems, reread)
                 return
             end
 
-            local listings = observations[itemID]
-            if not listings then
-                listings = {}
-                observations[itemID] = listings
-            end
-
             local listing = {
                 unitPrice = unitPrice,
                 quantity = quantity,
@@ -1601,7 +1607,12 @@ function Scanner:ReadReplicateResults(numItems, reread)
                 -- Only counted, for the Stats tab's sellers (Data/StatsLog.lua).
                 seller = type(owner) == "string" and owner or nil,
             }
-            listings[#listings + 1] = listing
+            local listings = observations[itemID]
+            if listings then
+                listings[#listings + 1] = listing
+            else
+                observations[itemID] = { listing }
+            end
 
             -- The same listing under its random suffix too, when it has one.
             if not commodities[itemID] and Scanner.MayHaveSuffix(itemID, quality, suffixGear) then
@@ -1613,11 +1624,11 @@ function Scanner:ReadReplicateResults(numItems, reread)
                         suffixObservations[itemID] = bySuffix
                     end
                     local own = bySuffix[suffix]
-                    if not own then
-                        own = {}
-                        bySuffix[suffix] = own
+                    if own then
+                        own[#own + 1] = listing
+                    else
+                        bySuffix[suffix] = { listing }
                     end
-                    own[#own + 1] = listing
                 end
             end
         end,
@@ -1694,6 +1705,7 @@ function Scanner:ReadReplicateResults(numItems, reread)
         end,
 
         onCancel = function()
+            self.worker = nil
             -- Keep the rows read so far (see KeepRead).
             local recorded = next(observations) and KeepRead(time(), true) or 0
             local elapsed = GetTime() - (self.scanStartedAt or GetTime())
