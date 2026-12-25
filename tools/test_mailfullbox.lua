@@ -278,6 +278,56 @@ local function Scenes()
     Mail:Read()
     check("written down once",                              Written("expired"), 1)
 
+    print("a sale taken and one like it listed before the box is read")
+    Reset()
+    Sale()
+    for _ = 1, 48 do Letter() end
+    first = Sale()
+    Look()
+    Letter()
+    Look()
+    Take(first)
+    Sale(60)
+    Look()
+    while #server > 0 do
+        for _ = 1, #rig.inbox do Take(rig.inbox[1]) Mail:Read() end
+        Look()
+    end
+    check("all three sales count",                          Written(), 3)
+
+    print("the same, and the new one is pushed out")
+    Reset()
+    for _ = 1, 49 do Letter() end
+    first = Sale()
+    Look()
+    Take(first)
+    Sale(60)
+    Look()
+    for _ = 1, 50 do newest = Letter() Look() end
+    Take(newest) Look()
+    check("both sales count",                               Written(), 2)
+
+    print("a sale taken while a return is loading, then one like it")
+    Reset()
+    Sale()
+    for _ = 1, 47 do Letter() end
+    Expired()
+    first = Sale()
+    Look()
+    slow = Expired()
+    slow.loading = true
+    Look()
+    Take(first) Mail:Read()
+    Sale()
+    Look()
+    slow.loading = nil
+    Mail:Read()
+    while #server > 0 do
+        for _ = 1, #rig.inbox do Take(rig.inbox[1]) Mail:Read() end
+        Look()
+    end
+    check("all three sales count",                          Written(), 3)
+
     print("stacks taken from the last return in a full box")
     Reset()
     local three = Expired()
@@ -358,7 +408,20 @@ local function AnyOrder(seed)
         end
         if Roll(3) > 1 then List() Read() end
     end
-    return missed, again
+    -- Emptied, a list at a time: how many of each name were never written down.
+    while #server > 0 do
+        List() Read()
+        while #rig.inbox > 0 do Take(rig.inbox[1]) Read() end
+    end
+    local short = {}
+    for mail in pairs(shown) do
+        local name = mail.subject:match(": (.*)$")
+        short[name] = (short[name] or 0) + 1
+    end
+    for _, entry in ipairs(Mail:GetLedger().entries) do
+        if short[entry.name] then short[entry.name] = short[entry.name] - 1 end
+    end
+    return missed, again, short
 end
 
 local first, last = tonumber(rawget(_G, "BOX_FIRST")) or 1, tonumber(rawget(_G, "BOX_LAST")) or 8
@@ -370,12 +433,15 @@ for _, atOnce in ipairs({ true, false }) do
     local worse, less, more, lost, lostBefore = 0, 0, 0, 0, 0
     for seed = first, last do
         noTotal = true
-        local missedBefore, againBefore = AnyOrder(seed * 7919)
+        local missedBefore, againBefore, shortBefore = AnyOrder(seed * 7919)
         noTotal = false
-        local missed, again = AnyOrder(seed * 7919)
+        local missed, again, short = AnyOrder(seed * 7919)
         for look, count in ipairs(missed) do
             if count > missedBefore[look] then worse = worse + 1 end
             lost, lostBefore = lost + count, lostBefore + missedBefore[look]
+        end
+        for name, count in pairs(short) do
+            if count > math.max(0, shortBefore[name]) then worse = worse + 1 end
         end
         less, more = less + again, more + againBefore
     end

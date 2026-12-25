@@ -4114,6 +4114,9 @@ all the server holds (`total` from `GetInboxNumItems`). See the comment above
   `tools/test_mailfullbox.lua` runs both ways.
 - Never tell two mails apart by when they run out alone: like sales land
   seconds apart.
+- A sale can also pass as a look-alike taken in the same reading. That was
+  missed before too, but a mail counted twice later made up for it. `spare`
+  keeps that balance, so the total never ends up lower than it did.
 - Still open: with more than 50 waiting at first look, a new sale just like
   the ones shown can pass as one of them.
 

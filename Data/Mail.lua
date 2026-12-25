@@ -980,16 +980,23 @@ end
 --
 -- `ledger.boxBy[who]` (never rename):
 --   shown   the box as last read, newest first: { key, ends } for each mail,
---           key false when it was not written down yet. Nil when not known.
---   hidden  the same for the mails out of sight, newest first
+--           key false when it was not written down yet
+--   hidden  the same for the mails out of sight, newest first. Nil when not
+--           known
 --   newest  when the newest mail seen so far runs out
 --   most    the most mails the box has listed
---   count, total  the last reading's
+--   total   the last reading's total
+--   spare   by fingerprint, how many that came back were not counted again,
+--           less the mails passed over as an old look-alike that had just
+--           been taken. Above 0, the next such mail is written down. Below
+--           0, the next to come back counts as new. So the count never ends
+--           up lower than if every mail that came back counted as new
 
 -- Two readings of when one mail runs out can differ by this many seconds.
 local SAME_MAIL = 120
 -- And by this many when both were taken just after the server's list came in.
 local JITTER = 10
+local SAME_LIST = 2
 -- A list with a mail this close to running out is dropped: once it is gone the
 -- places below it have moved.
 local RUNNING_OUT = 600
@@ -1070,11 +1077,57 @@ local function OutOfSight(box, mails, ends, total)
     return now, {}, pushed
 end
 
+-- The days left as last read this session, by character: { [daysLeft] = true }.
+local lastLeft = {}
+
+--- Is this a new list from the server? If the client keeps the days left as
+--- the server sent them, an old list read again gives the very same numbers,
+--- and its mails seem to run out later than they do.
+local function NewList(who, mails)
+    local before, now, new = lastLeft[who], {}, false
+    for _, mail in ipairs(mails) do
+        if mail.daysLeft then
+            now[mail.daysLeft] = true
+            if not (before and before[mail.daysLeft]) then new = true end
+        end
+    end
+    if new or not before then lastLeft[who] = now end
+    return new
+end
+
+--- How many of each fingerprint this list shows that the last reading didn't.
+local function FirstShown(box, mails, ends)
+    local before, first = {}, {}
+    for _, noted in ipairs(box.shown or {}) do
+        if noted.key and noted.ends then
+            before[noted.key] = before[noted.key] or {}
+            table.insert(before[noted.key], noted.ends)
+        end
+    end
+    for index, mail in ipairs(mails) do
+        if not mail.pending and ends[index] then
+            local key, found = Fingerprint(mail), nil
+            for i, at in ipairs(before[key] or {}) do
+                local apart = math.abs(at - ends[index])
+                if apart <= SAME_LIST and not (found and found.apart <= apart) then
+                    found = { i = i, apart = apart }
+                end
+            end
+            if found then
+                table.remove(before[key], found.i)
+            else
+                first[key] = (first[key] or 0) + 1
+            end
+        end
+    end
+    return first
+end
+
 --- Set `seen` right for the mails that left the box or came back to it.
 -- @return what KeepBox needs once the reading is written down
 local function SettleBox(ledger, who, mails, total, seen)
     ledger.boxBy = ledger.boxBy or {}
-    local box = ledger.boxBy[who] or { most = 0 }
+    local box = ledger.boxBy[who] or { most = 0, spare = {} }
     ledger.boxBy[who] = box
 
     local ends = {}
@@ -1084,6 +1137,7 @@ local function SettleBox(ledger, who, mails, total, seen)
     end
 
     local hidden, back, pushed = OutOfSight(box, mails, ends, total)
+    local newList, spare, loading = NewList(who, mails), box.spare, {}
 
     -- One pushed out is not in the box, so a new look-alike is a new sale.
     for _, key in ipairs(pushed) do
@@ -1092,24 +1146,47 @@ local function SettleBox(ledger, who, mails, total, seen)
 
     -- One that came back was written down before, but never so many that a
     -- mail sent since the last list passes as an old one.
-    local room = {}
+    local old, inBox = {}, {}
+    local first = newList and box.shown and FirstShown(box, mails, ends) or {}
     for index, mail in ipairs(mails) do
-        if not mail.pending and ends[index] and box.newest and ends[index] < box.newest - JITTER then
+        if not mail.pending then
             local key = Fingerprint(mail)
-            room[key] = (room[key] or 0) + 1
+            inBox[key] = (inBox[key] or 0) + 1
+            if ends[index] and box.newest and ends[index] < box.newest - JITTER then
+                old[key] = (old[key] or 0) + 1
+            end
         end
     end
-    local loading = {}
     for mail, key in pairs(back) do
-        if mail.pending then
-            loading[key] = (loading[key] or 0) + 1
-        elseif (seen[key] or 0) < (room[key] or 0) then
-            seen[key] = (seen[key] or 0) + 1
+        if mail.pending or (seen[key] or 0) < (old[key] or 0) then
+            if (spare[key] or 0) >= 0 then
+                if mail.pending then
+                    loading[key] = (loading[key] or 0) + 1
+                else
+                    seen[key] = (seen[key] or 0) + 1
+                    if first[key] then first[key] = first[key] - 1 end
+                end
+            end
+            spare[key] = (spare[key] or 0) + 1
         end
     end
     for key, count in pairs(loading) do seen[key] = (seen[key] or 0) + count end
 
-    return { box = box, ends = ends, hidden = hidden, back = back, loading = loading }
+    -- First shown now, and about to pass as look-alikes no longer there.
+    for key, count in pairs(first) do
+        local there = inBox[key] - count + (loading[key] or 0)
+        local passed = math.min(count, (seen[key] or 0) - there)
+        if passed > 0 then
+            local write = math.max(0, math.min(passed, spare[key] or 0))
+            if write > 0 then seen[key] = there + passed - write end
+            spare[key] = (spare[key] or 0) - passed
+        end
+    end
+    for key, count in pairs(spare) do
+        if count == 0 then spare[key] = nil end
+    end
+
+    return { box = box, ends = ends, hidden = hidden, back = back, loading = loading, newList = newList }
 end
 
 --- Note the box as it stands.
@@ -1121,9 +1198,8 @@ local function KeepBox(settled, mails, total, noted)
     -- All of it is listed, so nothing is out of sight.
     if total and total <= count then hidden = {} end
 
-    -- Only a new list from the server can hold a newer mail. Read again later,
-    -- an old mail can seem to run out later than it does.
-    if not box.newest or not box.total or count > box.count or (total or 0) > box.total then
+    -- Only a new list from the server can hold a newer mail.
+    if settled.newList then
         for index, mail in ipairs(mails) do
             if ends[index] and mail.daysLeft <= AUCTION_MAIL_DAYS + 0.001 then
                 box.newest = math.max(box.newest or 0, ends[index])
@@ -1133,11 +1209,8 @@ local function KeepBox(settled, mails, total, noted)
 
     local before = box.shown
     local same = before and #before == count and box.total == total
-    box.shown, box.hidden = nil, nil
-    box.count, box.total = count, total
-    if not hidden then return end
-
-    box.most = math.max(box.most, count)
+    box.total = total
+    if hidden then box.most = math.max(box.most, count) end
     box.hidden, box.shown = hidden, {}
     for index, mail in ipairs(mails) do
         local key = noted[mail] or settled.back[mail] or false
