@@ -1855,7 +1855,10 @@ function UI.SellListKey()
     local panel = ns.PostPanel
     local frame = panel and panel.frame
     local shown = frame and frame:IsShown() and (tostring(panel.view) .. tostring(panel:IsCollapsed())) or "hidden"
-    local tab = UI.window and UI.window:IsShown() and tostring(UI.activeTab) or "closed"
+    -- The window's tab matters to the Post Crafted button alone. The drawer
+    -- shows the same on every tab, and a click on one built it all again.
+    local tab = not UI.postButton and "-"
+        or UI.window and UI.window:IsShown() and tostring(UI.activeTab) or "closed"
 
     return table.concat({
         shown, tab,
