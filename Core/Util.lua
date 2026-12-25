@@ -274,6 +274,7 @@ local function StepWorker(worker, frameDeadline)
     if frameDeadline and frameDeadline < deadline then deadline = frameDeadline end
     local items = worker.items
     local total = #items
+    local before = worker.index
 
     while worker.index < total do
         worker.index = worker.index + 1
@@ -292,6 +293,10 @@ local function StepWorker(worker, frameDeadline)
     if worker.onProgress then
         worker.onProgress(worker:GetProgress(), worker.index, total, worker)
     end
+
+    -- A finish with much to do waits for a frame that did no items. Stopped
+    -- in between, the worker is still running and onCancel is told.
+    if worker.doneAlone and worker.index > before then return end
 
     if worker.index >= total then
         worker.running = false
@@ -361,6 +366,7 @@ workerFrame:Hide()
 --               onProgress = function(fraction, index, total, worker),
 --               onDone = function(worker),
 --               onCancel = function(worker),
+--               doneAlone = true to call onDone in a frame of its own,
 --               budgetMs = milliseconds of each frame to spend (default 8) }
 function Util.NewWorker(opts)
     assert(type(opts) == "table" and type(opts.onItem) == "function",
@@ -372,6 +378,7 @@ function Util.NewWorker(opts)
         onDone     = opts.onDone,
         onCancel   = opts.onCancel,
         budgetMs   = opts.budgetMs or 8,
+        doneAlone  = opts.doneAlone,
         items      = {},
         index      = 0,
         running    = false,

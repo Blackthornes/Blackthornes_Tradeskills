@@ -1171,6 +1171,7 @@ function Scanner:CommitBrowseResults(results, opts)
             budgetMs = ns.Config:Get("scanBudgetMs") or 8,
             onItem = One,
             onDone = Done,
+            doneAlone = true,
             onCancel = function(stopped)
                 for i = (stopped.index or 0) + 1, #items do
                     local ok, err = pcall(One, items[i])
@@ -1500,6 +1501,7 @@ function Scanner:ReadReplicateResults(numItems, reread)
             budgetMs = ns.Config:Get("scanBudgetMs") or 8,
             onItem = One,
             onDone = Done,
+            doneAlone = true,
             onCancel = function(stopped)
                 for i = (stopped.index or 0) + 1, #ids do
                     local ok, err = pcall(One, ids[i])
