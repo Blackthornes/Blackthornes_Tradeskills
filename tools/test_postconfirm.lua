@@ -11,10 +11,8 @@
 --      skipped.
 --   6. Escape knows it by name.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert",
-    "BlackthornesTSConfirmPost" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert",
+    "BlackthornesTSConfirmPost" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -65,13 +63,7 @@ Load("/UI/Titanforged.lua")
 Load("/UI/PostConfirm.lua")
 ns.Util.GetItemIcon = function(itemID) if itemID == 2589 then return 132889 end return nil end
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local PostConfirm = ns.PostConfirm
 local listed, skipped = {}, {}
@@ -144,8 +136,3 @@ check("a listing gets List It back", window.listIt.label.text, "List It")
 check("and Skip", window.skip.label.text, "Skip")
 check("and its icon", window.icon.shown, true)
 Click(window.skip)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-assert(failures == 0, failures .. " check(s) failed")

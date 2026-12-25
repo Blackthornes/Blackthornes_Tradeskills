@@ -12,15 +12,9 @@
 --      Butler has nothing to compare and never says Wait on a price drop.
 --   3. A plain copy, and a suffix that is listed, keep their rival.
 
-local GLOBALS = { "time", "GetTime", "C_Item", "GetItemInfo", "GetLocale", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "C_Item", "GetItemInfo", "GetLocale", "C_AuctionHouse" })
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %s"):format(condition and "ok" or "WRONG", label))
-end
+local check = Suite.Check
 
 local now = 1000000
 time = function() return now end
@@ -147,8 +141,3 @@ Prices:LearnSuffix(BANDIT, BANDIT_KEY)
 ns.Prices.IsStale = function() return true end
 answer = ns.Butler:Advise(BANDIT)
 check("its suffix was just checked, so it has a price today", answer and answer.auctionNow ~= nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

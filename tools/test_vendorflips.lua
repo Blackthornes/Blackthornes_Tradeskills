@@ -122,12 +122,7 @@ assert(loadfile(lfs_cwd .. "/Logic/VendorFlips.lua"))("Blackthornes_TS", ns)
 
 local VendorFlips = ns.VendorFlips
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(rows, itemID)
     for _, row in ipairs(rows) do
@@ -709,5 +704,3 @@ for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "PlaySound", "SOUNDKI
                       "GameTooltip", "C_Timer", "C_TooltipInfo" }) do
     _G[key] = saved[key]
 end
-
-print(("\n%d checks passed"):format(checks))

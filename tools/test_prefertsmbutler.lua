@@ -16,9 +16,7 @@
 --      own suffix's scan sets neither price (a player's report, 2026-12-05).
 --      Off, its suffix's own price stands as before.
 
-local GLOBALS = { "TSM_API", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "TSM_API", "GetTime" })
 
 local SELF = "Player-1"
 local ns = {}
@@ -84,14 +82,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local checks = 0
-local function check(label, got, want)
-    checks = checks + 1
-    if got ~= want then
-        error(("FAILED: %s (got %s, wanted %s)"):format(label, tostring(got), tostring(want)), 2)
-    end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Same
 
 local function Scan(itemID, market, rival, hoursOld)
     priceTable[itemID] = { market = market, min = rival, rivalMin = rival,
@@ -152,7 +143,6 @@ check("on is saved", settings.preferTsmPrices, true)
 check("and counts as a price change too", (Prices.changes or 0) > before, true)
 check("on, TSM's price is back", Butler:Advise(1).auction, 900)
 
-
 print("\nA random green")
 local MONKEY = 77
 -- Its own suffix sold for much more in a scan five hours ago.
@@ -194,6 +184,3 @@ check("ticked, no TSM price: the suffix's scan stands", a.auction, 3000)
 check("and so does today's price", a.auctionNow, 3200)
 tsm = 900
 TSM:Forget()
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d check(s) passed\n"):format(checks))

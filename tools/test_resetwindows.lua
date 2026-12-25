@@ -10,9 +10,7 @@
 --      again at it; one never built is left alone.
 --   5. The command is registered and does the same.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" })
 
 local function noop() end
 local function NewFrame()
@@ -56,13 +54,7 @@ ns.AuctionTrackerUI = { ResetPlace = Count("trackerReset") }
 ns.WayArrowUI = { frame = NewFrame(), RestorePosition = Count("arrowRestore") }
 ns.TravelCard = { frame = NewFrame(), RestorePlace = Count("cardRestore") }
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then passed = passed + 1 else
-        failed = failed + 1
-        print(string.format("FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local function Fresh()
     ns.db = {
@@ -121,10 +113,3 @@ check("command says so", printed[#printed], "Every window is back in its first s
 Fresh()
 commands.resetwindows("")
 check("the older word still works", ns.db.windowPosition, nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(string.format("test_resetwindows: %d passed, %d failed", passed, failed))
-if failed > 0 then
-    error(string.format("%d check(s) failed", failed))
-end

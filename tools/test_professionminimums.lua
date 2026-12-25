@@ -82,13 +82,7 @@ ns.Cost = {
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local Profit = ns.Profit
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(string.format("  %-62s %-12s %s", label, tostring(got),
-        ok and "ok" or ("EXPECTED " .. tostring(expected))))
-end
+local check = Suite.Same
 
 -- Nothing set: every craft uses the usual numbers.
 local profit, margin, named = Profit:MinimumsFor(recipesByID[1])
@@ -226,7 +220,4 @@ check("import brings Disenchanting back", ok and ns.db.professionMinimums.Disenc
 Profit:ClearProfessionMinimums(Profit.DISENCHANTING)
 check("x puts Disenchanting back to the usual", (Profit:DisenchantMinimums()), 500)
 
-if failures > 0 then
-    error(string.format("%d minimums by profession check(s) failed", failures), 0)
-end
 print("PASS -- each profession can have its own minimums")

@@ -18,11 +18,9 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "InCombatLockdown",
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "InCombatLockdown",
     "GetTime", "time", "IsPlayerSpell", "IsSpellKnown", "C_Container", "C_Spell",
-    "GetSpellInfo", "C_SpellBook" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "GetSpellInfo", "C_SpellBook" })
 
 local function noop() end
 
@@ -398,12 +396,7 @@ local de = {
 
 de.view.select = function(value) de.view.onSelect(value) end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 --- The item the secure button would disenchant now, or nil when it is down.
 local function Armed()
@@ -629,6 +622,3 @@ check("it wears the primary button's gold edge", Disenchanter.overlay.borderKey 
     and Disenchanter.overlay.borderAlpha == 0.55)
 
 window:Hide()
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

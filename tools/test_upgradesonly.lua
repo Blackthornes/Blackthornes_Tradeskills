@@ -16,11 +16,7 @@ local saved = {
   InCombatLockdown = InCombatLockdown,
 }
 
-local function check(label, got, want)
-  if got ~= want then
-    error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- The fake client
@@ -318,4 +314,3 @@ ns.Compat.KeepWaitingOffGamepad()
 check("nothing marked twice", ignored[later], 1)
 
 for key, value in pairs(saved) do _G[key] = value end
-print("test_upgradesonly: all checks passed")

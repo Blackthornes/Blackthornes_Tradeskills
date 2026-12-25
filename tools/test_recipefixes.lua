@@ -5,15 +5,7 @@
 --   2. A recipe Forever moved to another profession sits under it.
 --   3. A recipe the client agrees with is untouched.
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-60s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-60s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function mats(row)
   local out = {}
@@ -42,6 +34,3 @@ check("Wildthorn Mail sits under Leatherworking", book.RECIPES[16650][1], 165)
 
 print("\nuntouched")
 check("Rough Sharpening Stone keeps its materials", book.RECIPES[2660] and mats(book.RECIPES[2660]), untouched)
-
-if failures > 0 then error(("%d recipe fix check(s) failed"):format(failures)) end
-print("\n  Recipe fixes: all checks passed")

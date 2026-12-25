@@ -96,15 +96,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nthe best known craft for the item")
 local wool = Butler:CraftFor(WOOL)
@@ -215,10 +207,3 @@ local ok, why = Butler:QueueCraft(77, 1)
 check("refused: false", ok, false)
 check("and why", why, "no such recipe")
 check("raises: false", (Butler:QueueCraft(78, 1)), false)
-
-print("")
-if failures > 0 then
-  error(string.format("%d CraftFor check(s) failed", failures))
-end
-print("  all CraftFor checks passed")
-print("")

@@ -9,9 +9,7 @@
 --   * Bought With: Snipe and Show: pick the buys;
 --   * an empty ledger says how to start.
 
-local GLOBALS = { "time", "CreateFrame", "C_Timer", "GameTooltip" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "CreateFrame", "C_Timer", "GameTooltip" })
 
 local clock = 2000000
 time = function() return clock end
@@ -116,11 +114,7 @@ assert(loadfile(cwd .. "/Logic/DisenchantLedger.lua"))("Blackthornes_TS", ns)
 assert(loadfile(cwd .. "/UI/DisenchantLedgerView.lua"))("Blackthornes_TS", ns)
 local Ledger, View = ns.DisenchantLedger, ns.DisenchantLedgerView
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-end
+local check = Suite.Check
 
 View:Build(Shown(), Shown())
 local list, buyList = lists[1], lists[2]
@@ -192,6 +186,3 @@ periodPick.onSelect("today")
 check("Today leaves out older buys", #list.data == 1)
 periodPick.onSelect("all")
 check("All brings them back", #list.data == 2)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("disenchantledgerview: %d checks passed"):format(checks))

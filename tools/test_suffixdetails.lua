@@ -24,16 +24,7 @@ local now = 1790000000
 local clock = now
 time = function() return clock end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-62s %s"):format(label, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-62s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local realm = "Forever-Alliance"
 local CHEST, PLAIN = 7527, 9999
@@ -251,6 +242,3 @@ ns.db.suffixHistory, ns.db.suffixListed = nil, nil
 check("an old save reads as no suffix points", #H:GetPoints(CHEST, nil, clock, WRATH), 0)
 H:Prune(clock)
 check("and is not given a table by pruning", ns.db.suffixHistory, nil)
-
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d suffix details check(s) failed"):format(failed)) end

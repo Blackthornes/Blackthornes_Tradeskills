@@ -49,16 +49,8 @@ ns.GoldLog = {
 
 assert(loadfile(lfs_cwd .. "/Logic/MethodProfit.lua"))("Blackthornes_TS", ns)
 local MP = ns.MethodProfit
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("costs")
 check("nothing bought: no cost", MP:BuyCost(CLOTH), nil)
@@ -311,5 +303,3 @@ check("old events go", #log.events, before - 1)
 log.sold = { { t = now - 500 * 86400, id = LOOT, net = 1 }, { t = now - 86400, id = LOOT, net = 1 } }
 MP:Prune()
 check("old auction sales go too", #log.sold, 1)
-
-if failures > 0 then error(failures .. " failure(s)") end

@@ -102,15 +102,7 @@ chunk("Blackthornes_TS", ns)
 local AHQueue = ns.AHQueue
 assert(AHQueue, "AHQueue did not register itself")
 
-local failures = 0
-
-local function Check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-
-    print(string.format("  %-52s %-8s %s",
-        label, tostring(got), ok and "ok" or ("FAIL, expected " .. tostring(expected))))
-end
+local Check = Suite.Same
 
 --- Put the queue back to a known state between tests.
 local function Reset()
@@ -376,7 +368,4 @@ Check("nothing left queued", AHQueue:GetPendingCount(), 0)
 --------------------------------------------------------------------------------
 
 print("")
-if failures > 0 then
-    error(string.format("FAIL -- %d check(s) failed", failures), 0)
-end
 print("PASS -- requests are paced, capped, deferred to the player, and never orphaned")

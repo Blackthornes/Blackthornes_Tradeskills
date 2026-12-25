@@ -9,9 +9,7 @@
 --      and raises nothing.
 --   4. Theme.SetItemIcon passes the link through, so the arrow follows it.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Texture", "C_Timer", "BlackthornesEquipment" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Texture", "C_Timer", "BlackthornesEquipment" })
 C_Timer = nil
 
 local function Region(parent)
@@ -47,12 +45,7 @@ assert(loadfile(lfs_cwd .. "/UI/Theme.lua"))("Blackthornes_TS", ns)
 
 local Upgrades, Theme = ns.Upgrades, ns.Theme
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local MONKEY = "|cff1eff00|Hitem:15210::::::-12:1:60|h[Raider Shortsword of the Monkey]|h|r"
 local EAGLE = "|cff1eff00|Hitem:15210::::::-19:1:60|h[Raider Shortsword of the Eagle]|h|r"
@@ -126,7 +119,3 @@ Theme.SetItemIcon(icon, 15210, MONKEY)
 check("with the Monkey's link: the arrow", ArrowShown() == true)
 Theme.SetItemIcon(icon, 15210, EAGLE)
 check("with the Eagle's: none", ArrowShown() == false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

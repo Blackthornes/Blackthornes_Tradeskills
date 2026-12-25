@@ -29,16 +29,7 @@ for _, name in ipairs({ "time", "GetTime", "UnitName", "C_ChatInfo", "C_Timer", 
     saved[name] = _G[name]
 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-60s %s"):format(label, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-60s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local clock, uptime = 1790000000, 1000
 time = function() return clock end
@@ -628,6 +619,3 @@ do
 end
 
 for name, value in pairs(saved) do _G[name] = value end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d realm price check(s) failed"):format(failed)) end

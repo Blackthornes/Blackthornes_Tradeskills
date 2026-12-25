@@ -45,15 +45,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Prices, Posting = ns.Prices, ns.Posting
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-
-    print(string.format("  %-46s %-8s %s", label, tostring(got),
-        ok and "ok" or ("EXPECTED " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 
@@ -93,8 +85,4 @@ check("deposit: cached stack keeps its figure", Posting:GetDeposit(777, 20), 393
 Posting:CacheUnitDeposit(778, 3, 20, 2)
 check("deposit: a cheap stack pays its own 3c (1c least since 2026-11-10)", Posting:GetDeposit(778, 20), 3)
 
-if failures > 0 then
-    error(string.format("%d post-price check(s) failed", failures), 0)
-end
 print("PASS -- an empty auction house clears the rival instead of undercutting it")
-print("")

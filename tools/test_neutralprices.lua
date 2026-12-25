@@ -12,12 +12,7 @@
 --
 -- Every suite shares one Lua state: whatever this file replaces, it puts back.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Source(path)
     local handle = assert(io.open(lfs_cwd .. "/" .. path, "r"))
@@ -132,5 +127,3 @@ for _, path in ipairs({ "Logic/GuildPrices.lua", "Logic/AccountLink.lua", "Logic
 end
 
 UnitExists, UnitFactionGroup = saved.UnitExists, saved.UnitFactionGroup
-
-print(("\n%d check(s) passed\n"):format(checks))

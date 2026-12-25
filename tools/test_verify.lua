@@ -123,14 +123,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 print("a reply that lands while we are still reading")
@@ -372,10 +365,4 @@ GetTime = savedGetTime
 
 print("")
 
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-
 print("PASS -- a listing is settled by what we can read, never by waiting to be told")
-print("")

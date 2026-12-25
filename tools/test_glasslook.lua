@@ -42,7 +42,6 @@ for _, name in ipairs({ "CreateFrame", "UIParent", "CreateColor", "GameTooltip",
 -- Art the pretend client lacks.
 local missing = {}
 
-
 -- Whether this client can desaturate a texture (SetDesaturated's answer).
 local desaturates = false
 
@@ -178,9 +177,6 @@ UIParent = Region()
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = Region()
 
-
-
-
 --- Load the look's files with Blackthornes UI in the state given:
 --- "loaded", "enabled" (on, loads later), "unloadable", "off" or "missing".
 local function Fresh(state, settings)
@@ -217,12 +213,7 @@ local function Fresh(state, settings)
     return ns
 end
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    ok = ok and true or false
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %s", label, ok and "ok" or "WRONG"))
-end
+local check = Suite.Check
 
 local function Window()
     local window = Region()
@@ -1526,7 +1517,3 @@ end
 
 if ns.Motion and ns.Motion.FinishAll then ns.Motion:FinishAll() end
 for key in pairs(saved) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-assert(failed == 0, "glass look tests failed")

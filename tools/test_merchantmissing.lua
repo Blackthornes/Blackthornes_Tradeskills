@@ -20,13 +20,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- Craft 50 uses one Thing 50 (item 1050), which is not in the bags. The
 -- last scan saw 25 of it on the auction house from 5s 30c, going at 5s 50c.
@@ -189,7 +183,3 @@ do
     check("the button still comes up", game:Shown(), true)
     check("reading Buy Materials", game:Words(), "Buy Materials")
 end
-
-print("")
-print(("merchant missing: %d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(failed .. " merchant missing check(s) failed", 0) end

@@ -24,16 +24,7 @@ local now = 1790000000 - (1790000000 % DAY) + 20 * HOUR
 local clock = now
 time = function() return clock end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-62s %s"):format(label, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-62s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local realm = "Forever-Alliance"
 local ns = {}
@@ -144,6 +135,3 @@ check("none of them daily", Count(day, true), 0)
 print("an item crafted all along")
 local old = G.Series(OLD, "fortnight", now)
 check("only its hourly line", #old, 6)
-
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error("test_pricegraphlearned failed") end

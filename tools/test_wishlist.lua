@@ -21,23 +21,13 @@
 --      the place still holds that recipe.
 
 -- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "UnitGUID", "C_Timer", "GetNumTrainerServices", "GetTrainerServiceInfo",
+Suite.Keep({ "UnitGUID", "C_Timer", "GetNumTrainerServices", "GetTrainerServiceInfo",
   "GetTrainerServiceCost", "GetTrainerServiceSkillReq", "IsTradeskillTrainer",
   "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter", "C_TooltipInfo",
   "BuyMerchantItem", "BuyTrainerService", "C_MerchantFrame", "C_Spell", "GetSpellInfo",
-  "BlackthornesButler" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+  "BlackthornesButler" })
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.NewModule = function(name) local m = { moduleName = name } ns[name] = m return m end
@@ -323,11 +313,3 @@ tipLines = {}
 tip:AddWishlistLine(tipLines, 9100)
 check("off, no line", #tipLines, 0)
 settings.recipeWishlistOn = true
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then
-  error(string.format("%d wishlist check(s) failed", failures))
-end
-print("  all wishlist checks passed")

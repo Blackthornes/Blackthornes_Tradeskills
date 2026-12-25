@@ -52,12 +52,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 ns.Auctions.GetPostedCount = function() return 0 end
 
 local A = ns.Auctions
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- Nothing set by profession: the usual number, as before.
 local limit, source = A:GetLimit(POTION)
@@ -155,5 +150,3 @@ local ok = ns.Transfer:Import(code)
 check("import brings them back",
     ok and A:GetProfessionLimit("Alchemy") == 10 and A:GetProfessionLimit("First Aid") == 5
         and A:GetLimit(SWORD) == 7)
-
-print(("%d checks passed"):format(checks))

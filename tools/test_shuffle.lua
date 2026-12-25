@@ -85,12 +85,7 @@ end }
 assert(loadfile(lfs_cwd .. "/Logic/Shuffle.lua"))("Blackthornes_TS", ns)
 local Shuffle = ns.Shuffle
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(ways, name)
     for _, way in ipairs(ways) do
@@ -260,5 +255,3 @@ do
     check("a bind on pickup item has no auction price", not ah and vendor == 9)
     ns.Util.IsBoundOnPickup = nil
 end
-
-print(("\n%d checks passed"):format(checks))

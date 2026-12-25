@@ -12,10 +12,8 @@
 --      own sound only when Queue Done Sound is ticked. Emptying the queue by
 --      hand stays quiet.
 
-local GLOBALS = { "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
-    "GetSubZoneText", "UnitGUID" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
+    "GetSubZoneText", "UnitGUID" })
 
 local function noop() end
 GetTime = function() return 100 end
@@ -68,13 +66,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 local Queue, Crafting = ns.Queue, ns.Crafting
 Crafting.isTradeSkillOpen = true
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-24s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Name(entry) return entry and RECIPES[entry.recipeID].name end
 local function Next() return Name((Crafting:GetNextReady())) end
@@ -163,7 +155,3 @@ check("and plays nothing more", #sounds, 1)
 ns.db.queue = { { recipeID = 20, quantity = 1, crafter = "alt", owner = "alt" } }
 Crafting:NoteQueueMade(1)
 check("only an alt's craft left still counts as done", Crafting:QueueDoneText(), "Queue done. 1 craft made.")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " failed") end

@@ -7,11 +7,7 @@
 --   2. A button already wide enough keeps its width.
 
 local lfs_cwd = os.getenv("PWD") or "."
-local failures = 0
-local function check(name, got, want)
-  if got == want then print("  ok   " .. name)
-  else failures = failures + 1 print(string.format("  FAIL %s: got %s, want %s", name, tostring(got), tostring(want))) end
-end
+local check = Suite.Same
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
@@ -108,7 +104,3 @@ ns.RecipeBook = { Get = function(_, id) if id == 3 then return { name = "Belt" }
 local names = RV.SkippedNames(164)
 check("by the book's name", names[1], "Belt")
 check("else the name kept", names[2], "Old Name")
-print("")
-if failures > 0 then error(string.format("%d road button check(s) failed", failures)) end
-print("  all road button checks passed")
-print("")

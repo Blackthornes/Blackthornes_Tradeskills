@@ -7,15 +7,7 @@
 -- moves items, gold and its list the way the game does.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-62s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-62s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local BRACERS, CLOTH, THREAD, JUNK = 2868, 2589, 2320, 7000
 
@@ -225,4 +217,3 @@ V:Say()
 check("and is not a new sale when it reads again", V:Count(), 6)
 
 check("no errors", #(V.game.errors or {}), 0)
-if failures > 0 then error(failures .. " failure(s)") end

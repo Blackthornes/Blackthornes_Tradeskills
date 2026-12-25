@@ -69,12 +69,7 @@ ns.Cost.FindAnyRecipeForItem = function() return nil end
 
 local Prices, Cost, Profit = ns.Prices, ns.Cost, ns.Profit
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-10s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local SILK, BOLT, VIAL, NEVER = 4306, 4305, 3371, 9999
 
@@ -252,7 +247,6 @@ check("item auction: basis", basis, "highest")
 Prices:SetMine(BOLT, nil)
 commodity = true
 
-
 -- Each suffix its own price (a player's report, the owner chose it,
 -- 2026-11-24): a floor set on one suffix was every suffix's.
 print("a price for one suffix")
@@ -290,5 +284,3 @@ check("the other suffix has none again", Prices:GetMine(GEAR, TIGER), nil)
 Prices:SetMine(GEAR, nil, nil, nil, MAGIC)
 check("clearing the last suffix leaves nothing saved", ns.db.myPrices[realm][GEAR], nil)
 check("and nothing priced", Prices:HasMine(GEAR), false)
-
-if failures > 0 then error(("%d my-price check(s) failed"):format(failures)) end

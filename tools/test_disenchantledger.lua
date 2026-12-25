@@ -18,9 +18,7 @@
 --   7. At most 2000 buys a realm, finished ones dropped first.
 --   8. Nothing else saved is renamed or touched.
 
-local GLOBALS = { "time", "GetMoney", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetMoney", "C_Timer" })
 
 local clock = 1000000
 time = function() return clock end
@@ -68,15 +66,7 @@ ns.Recipes = { GetCharacterRecord = function() return record end }
 
 ns.db = { characters = { [SELF] = { mail = {}, ahBuys = {} } } }
 
-local passed, failed = 0, 0
-local function check(name, got, want)
-    if got == want then
-        passed = passed + 1
-    else
-        failed = failed + 1
-        print(("  FAIL %s: got %s, want %s"):format(name, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local cwd = lfs_cwd or "."
 assert(loadfile(cwd .. "/Logic/DisenchantBuys.lua"))("Blackthornes_TS", ns)
@@ -211,8 +201,3 @@ realm = "Other-Alliance"
 check("another realm has no view", Ledger:Has(), false)
 check("a disenchant there matches nothing", Ledger:Broke(WAND, { [DUST] = 1 }), nil)
 realm = "Realm-Horde"
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("disenchantledger: %d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d disenchant ledger checks failed"):format(failed)) end

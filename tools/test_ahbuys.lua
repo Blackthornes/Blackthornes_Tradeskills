@@ -28,10 +28,8 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "time", "GetMoney", "GetInboxHeaderInfo", "AUCTION_WON_MAIL_SUBJECT",
-    "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetMoney", "GetInboxHeaderInfo", "AUCTION_WON_MAIL_SUBJECT",
+    "C_AuctionHouse" })
 
 local function noop() end
 
@@ -114,14 +112,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/AHBuys.lua"))("Blackthornes_TS", ns)
 local Queue, AHBuys = ns.Queue, ns.AHBuys
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Line(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -735,10 +726,3 @@ do
 end
 
 ns.db.queue = {}
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d auction buy checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- auction buys in the mail count toward the queue (%d checks)", passed))

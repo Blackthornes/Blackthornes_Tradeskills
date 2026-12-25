@@ -2,15 +2,7 @@
 -- where the glass look is on, and the words as before in every other look
 -- (Util.Titled, Util.Heading in Core/Util.lua; ns.TitleWords per Locale file).
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 --- Locale files and Util as the TOC loads them, on a client in `locale`,
 --- with the glass look on or off.
@@ -87,5 +79,3 @@ ns = Load("enUS", false)
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.GlassLook.Coin = function(kind) return "|Tcoin_" .. kind .. "|t" end
 check("off: gold is a letter", ns.Util.FormatMoney(12345):find("coin_", 1, true), nil)
-
-if failures > 0 then error(failures .. " check(s) failed") end

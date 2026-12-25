@@ -16,21 +16,13 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip",
+Suite.Keep({ "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip",
     "GetCursorPosition", "C_Timer", "UISpecialFrames", "tinsert", "GetTime", "time",
-    "AuctionHouseFrame", "BlackthornesWindow" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "AuctionHouseFrame", "BlackthornesWindow" })
 
 local function noop() end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-64s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- 1. Prices
@@ -870,9 +862,3 @@ do
     check("in its own words", tostring(err):find("this tab broke", 1, true) ~= nil, true)
     check("and leaves nothing kept", keeping, 0)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then error(("%d tab stall check(s) failed"):format(failed)) end
-print(("  tab stall: all %d checks passed"):format(passed))

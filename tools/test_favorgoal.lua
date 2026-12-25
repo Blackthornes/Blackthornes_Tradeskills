@@ -2,7 +2,6 @@
 -- drawer's Favors view (UI/FavorsView.lua): the plan, its steps, the chime
 -- each tenth, the shopping list and Buy Next, one listing a click.
 
-
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -122,12 +121,7 @@ assert(loadfile(lfs_cwd .. "/Logic/MerchantsFavor.lua"))("Blackthornes_TS", ns)
 local saved2 = { C_AuctionHouse = C_AuctionHouse, PlaySound = PlaySound }
 local MerchantsFavor = ns.MerchantsFavor
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- Merchant's Favor as the game lists it, before its ID is known.
 local favor = 40
@@ -374,5 +368,3 @@ for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "GameTooltip", "C_Tim
 end
 C_AuctionHouse, PlaySound = saved2.C_AuctionHouse, saved2.PlaySound
 ns.ShoppingLists, ns.UI = nil, nil
-
-print(("\n%d checks passed"):format(checks))

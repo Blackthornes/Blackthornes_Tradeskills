@@ -3,14 +3,7 @@
 -- remembered in settings, and that the sell list and craft pane ask for the
 -- title strip's height while folded rather than their measured one.
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-  local ok = got == want
-  if ok then passed = passed + 1 else failed = failed + 1 end
-  print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-    ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local settings = {}
 
@@ -204,6 +197,3 @@ check("craft pane folded: the title carries the queue count",
 
 CraftPanel:ApplyHeight()
 check("craft pane folded: title strip height", CraftPanel.frame.height, Collapse.HEIGHT)
-
-print(("\ncollapse: %d checks passed, %d wrong"):format(passed, failed))
-if failed > 0 then error(("collapse: %d check(s) wrong"):format(failed)) end

@@ -11,9 +11,7 @@
 --   6. Today pulses only on Full and only while it beats your best day.
 --   7. The total counts up bright on Full and settles to its own colour.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "time", "date", "UISpecialFrames", "tinsert" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "time", "date", "UISpecialFrames", "tinsert" })
 
 local noop = function() end
 local withAnimations = true
@@ -125,12 +123,7 @@ ns.GoldLog = { DayKey = function() return 20261018 end }
 assert(loadfile(lfs_cwd .. "/UI/GoldGoal.lua"))("Blackthornes_TS", ns)
 local UI = ns.GoldGoalUI
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Playing(group) return group and group.playing end
 
@@ -223,7 +216,3 @@ UI.shownTotal = nil
 state.total = 500 * 10000
 local ok, problem = pcall(function() UI:Apply() UI:Refresh(true) end)
 check("builds without animations", ok and UI.frame and UI.breath == nil and UI.spark.shown or error(problem))
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

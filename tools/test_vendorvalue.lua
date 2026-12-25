@@ -10,9 +10,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item" })
 
 local function noop() end
 
@@ -86,13 +84,7 @@ ns.Posting = { MIN_DEPOSIT = 100, GetCachedUnitDeposit = function() return 3 end
 
 local Profit = ns.Profit
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Printed(fragment)
     for _, line in ipairs(printed) do
@@ -161,9 +153,3 @@ check("the vendor's price still values it", a.unitRevenue, 80)
 check("as a vendor sale", a.priceBasis, "vendor")
 check("not as an estimate", a.priceDerived, nil)
 check("so it can be ranked", a.priceable, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "vendor value checks failed")

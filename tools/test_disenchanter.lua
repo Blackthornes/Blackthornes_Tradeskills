@@ -81,12 +81,7 @@ assert(loadfile(lfs_cwd .. "/UI/Disenchanter.lua"))("Blackthornes_TS", ns)
 
 local Disenchanter = ns.Disenchanter
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nwhen the button is offered")
 
@@ -140,5 +135,3 @@ check("and aims at nothing", overlay:GetAttribute("target-slot") == nil)
 
 CreateFrame, C_Container, InCombatLockdown = saved.CreateFrame, saved.C_Container, saved.InCombatLockdown
 IsPlayerSpell, UIParent, GetTime = saved.IsPlayerSpell, saved.UIParent, saved.GetTime
-
-print(("\n%d check(s) passed\n"):format(checks))

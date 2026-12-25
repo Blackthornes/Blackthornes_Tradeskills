@@ -4,9 +4,7 @@
 -- sell-through of everything, while the item's tooltip said 58. The footer
 -- and the Everything panel now count only what the search shows.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time" })
 
 local function noop() end
 
@@ -89,13 +87,7 @@ local function footer()
     end
 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-46s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("the footer follows the search")
@@ -117,9 +109,3 @@ check("searching wool: 25% sell-through", text:match("(%d+)%% sold through"), "2
 onSearch("")
 text = footer() or ""
 check("search cleared: every sale again", text:match("^(%d+) sold"), "4")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "sales search checks failed")

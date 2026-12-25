@@ -26,15 +26,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got == want then
-    print("  ok   " .. label)
-  else
-    failures = failures + 1
-    print(("  FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 -- 1.
 local lists, version = Butler:Lists()
@@ -61,8 +53,3 @@ ns.ShoppingLists.Readable = function() error("broken") end
 check("a raising module gives nil", Butler:Lists(), nil)
 ns.ShoppingLists = nil
 check("no lists module gives nil", Butler:Lists(), nil)
-
-if failures > 0 then
-  error(("%d check(s) failed"):format(failures))
-end
-print("butlerlists: all checks passed")

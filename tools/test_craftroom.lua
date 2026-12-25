@@ -43,14 +43,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 
 local RoomInCrafts = ns.Profit.RoomInCrafts
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(string.format("  %-58s %-8s %s", label, tostring(got), ok and "ok"
-        or ("WRONG, wanted " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local ONE_EACH = { quantityMin = 1 }
 local FIVE_EACH = { quantityMin = 5 }
@@ -136,8 +129,4 @@ check("at the learned number, 0", ns.Profit.MaxCrafts(20, nil, 0), 0)
 check("a typed number still wins", ns.Profit.MaxCrafts(20, 2, 3), 2)
 
 print("")
-if failures > 0 then
-    error(string.format("%d craft-room check(s) failed", failures), 0)
-end
 print("PASS -- room under a posted limit is counted in crafts, not in items")
-print("")

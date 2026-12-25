@@ -110,13 +110,7 @@ local function Reset()
     clock = 2000000
 end
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 print("overcutting off")
@@ -202,7 +196,3 @@ settings.overcutting = false
 check("with it off, it is undercut as before", (MyAuctions:Judge(SILK, 9489)), "undercut")
 
 time, GetTime, CreateFrame, C_Item = savedTime, savedGetTime, savedCreateFrame, savedItem
-
-print("")
-assert(failures == 0, failures .. " overcutting check(s) failed")
-print("all overcutting checks passed")

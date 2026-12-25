@@ -56,11 +56,7 @@ ns.Auctions = {
 assert(loadfile(lfs_cwd .. "/Logic/MyAuctions.lua"))("Blackthornes_TS", ns)
 local MyAuctions = ns.MyAuctions
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-end
+local check = Suite.Check
 
 -- 1: item 1, suffix 7, at 5500. Ahead of auction 11: two others at 5500 of
 -- suffix 7 (a cheaper one, a dearer one, another suffix and your own 14 don't
@@ -205,5 +201,3 @@ answer()
 check("and it ends", MyAuctions.checking == nil)
 ns.Scanner.isAuctionHouseOpen = false
 check("not away from the auction house", MyAuctions:CheckPlaces() == false)
-
-print(("%d checks passed"):format(checks))

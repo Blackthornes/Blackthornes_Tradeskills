@@ -8,20 +8,11 @@
 --   4. The switch counts the fair ones that wait; off changes nothing.
 --   5. Nothing is written when the character's GUID can't be read.
 
-local failures, checks = 0, 0
-local function check(label, got, want)
-    checks = checks + 1
-    if got ~= want then
-        failures = failures + 1
-        print(("  FAIL  %-60s got %s, wanted %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
-local globals = { "time", "UnitName", "UnitGUID", "GetMoney", "GetTradePlayerItemInfo", "GetTradePlayerItemLink",
+Suite.Keep({ "time", "UnitName", "UnitGUID", "GetMoney", "GetTradePlayerItemInfo", "GetTradePlayerItemLink",
     "GetTradeTargetItemInfo", "GetTradeTargetItemLink", "GetPlayerTradeMoney", "GetTargetTradeMoney",
-    "GetUnitName", "ERR_TRADE_COMPLETE", "ERR_TRADE_CANCELLED", "issecretvalue", "C_Timer" }
-local before = {}
-for _, name in ipairs(globals) do before[name] = _G[name] end
+    "GetUnitName", "ERR_TRADE_COMPLETE", "ERR_TRADE_CANCELLED", "issecretvalue", "C_Timer" })
 
 local DAY = 86400
 local now = 10000000
@@ -405,7 +396,3 @@ end
 now = now + 401 * DAY
 TS:Prune()
 check("old trades go", #List(), 0)
-
-for _, name in ipairs(globals) do _G[name] = before[name] end
-if failures > 0 then error(("tradesales: %d of %d failed"):format(failures, checks), 0) end
-print(("  tradesales: all %d checks passed"):format(checks))

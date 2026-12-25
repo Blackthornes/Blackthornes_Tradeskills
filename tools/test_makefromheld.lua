@@ -66,12 +66,7 @@ local Queue, Cost = ns.Queue, ns.Cost
 local choice = {}
 Cost.ItemChoice = function(_, itemID) return choice[itemID] end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -147,5 +142,3 @@ for _, mode in ipairs({ "one character", "shared with alts" }) do
     check("the 2 bars still short are smelted", smelt ~= nil and smelt.quantity == 2)
     check("no bars to buy", row(BAR) == nil or row(BAR).shortfall == 0)
 end
-
-print(("\n%d checks passed"):format(checks))

@@ -127,12 +127,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/QueueMail.lua"))("Blackthornes_TS", ns)
 local QueueMail = ns.QueueMail
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Mailed(itemID)
     local total = 0
@@ -276,5 +271,3 @@ check("a stale link with two versions takes neither", #QueueMail:PlanStacks(BOOT
 Reset({ ["0:2"] = { BOOTS, 1, BEAR } })
 check("a stale link with one version there takes it", #QueueMail:PlanStacks(BOOTS, 1, {}, stale) == 1)
 check("no link takes any version", #QueueMail:PlanStacks(BOOTS, 1, {}) == 1)
-
-print(("\n%d passed, 0 failed"):format(checks))

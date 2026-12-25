@@ -78,13 +78,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 local Scanner, Prices, Posting = ns.Scanner, ns.Prices, ns.Posting
 Scanner.isAuctionHouseOpen = true
 
-
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- Colour codes are left out, so the words can be compared exactly.
 local function plain(text)
@@ -154,5 +148,3 @@ ns.Profit.UnitCostForSale = function() return 600 end
 local loss = lines(Posting:BuildConfirmText(3530, 1, 240, { state = "fresh" }))
 check("a loss adds one line", #loss == 5 and loss[4]:find("Below the 600 it cost to make", 1, true) ~= nil)
 check("and the question stays last", loss[5] == "List it at this price, or skip it.")
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -43,14 +43,7 @@ Load("/UI/Widgets.lua")
 
 local Theme, Widgets = ns.Theme, ns.Widgets
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Same(color, key)
     local r, g, b = Theme.Unpack(key)
@@ -118,7 +111,3 @@ check("the old one goes back to its band", Same(list.rows[2].background.color, "
 
 list.rows[3].scripts.OnLeave(list.rows[3])
 check("the mouse leaving keeps the selected edge", list.rows[3].hoverEdge.shown, true)
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "glow up checks failed")

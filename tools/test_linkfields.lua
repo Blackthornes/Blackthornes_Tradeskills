@@ -7,20 +7,14 @@
 --      again every time: a function that comes, goes or changes is seen.
 --   3. Kinds that never stack are told as before.
 
-local GLOBALS = { "CreateFrame", "GetTime", "C_Item", "C_LinkFieldsTest" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "C_Item", "C_LinkFieldsTest" })
 
 CreateFrame = function()
     return setmetatable({}, { __index = function() return function() end end })
 end
 GetTime = function() return 1000 end
 
-local failures = 0
-local function check(label, ok)
-    if not ok then failures = failures + 1 end
-    print(("  %s  %s"):format(ok and "ok   " or "FAIL ", label))
-end
+local check = Suite.Check
 
 local ns = { COLORS = {}, NewModule = function() return {} end }
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
@@ -103,6 +97,3 @@ check("a throwing knife does", Util.NeverStacks(2) == false)
 check("cloth does", Util.NeverStacks(3) == false)
 check("a recipe never stacks", Util.NeverStacks(4) == true)
 check("one the game raises on is not said to", Util.NeverStacks(5) == false and Util.NeverStacks(nil) == false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(("%d link field check(s) failed"):format(failures)) end

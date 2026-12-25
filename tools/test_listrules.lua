@@ -43,12 +43,7 @@ assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/ListRules.lua"))("Blackthornes_TS", ns)
 local Lists, Rules = ns.ShoppingLists, ns.ListRules
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local PEACE, MAGE, SILK, BAND = 2447, 785, 4306, 900
 
@@ -308,7 +303,6 @@ do
     C_AuctionHouse, AuctionHouseFrame = savedHouse, savedFrame
 end
 
-
 print("\nthe Rules window")
 
 -- Frames that remember what is set on them and answer anything else.
@@ -404,5 +398,3 @@ Rules:Set(herbs, "floor", 700)
 UI:Open(herbs)
 check("opened again, it reads what is saved", UI.floorKind:GetValue() == "floor"
     and UI.floor.value == 700)
-
-print(("\n%d checks passed"):format(checks))

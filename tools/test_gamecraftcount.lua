@@ -8,9 +8,7 @@
 -- count for the character playing is asked too and the larger one wins, and a
 -- reagent it showed it does not need is left out for the rest of the session.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_TradeSkillUI" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_TradeSkillUI" })
 
 local function noop() end
 CreateFrame = function()
@@ -63,13 +61,7 @@ C_TradeSkillUI = {
     end,
 }
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("profession window open, the game says 5")
@@ -177,9 +169,3 @@ check("a recipe not known: nothing", Profit:MissingMaterials(12345), nil)
 Profit.notNeeded = { [ME] = { [POISON] = { [VIAL] = 32 } } }
 check("a reagent the game showed it skips is not missing", #Profit:MissingMaterials(POISON).missing, 0)
 Profit.notNeeded = nil
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " checks failed") end

@@ -18,10 +18,8 @@
 --   6. Queue materials puts enough on the list to craft until yellow.
 
 -- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale",
-  "C_Map", "UiMapPoint", "C_SuperTrack", "TomTom", "IsPlayerSpell" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale",
+  "C_Map", "UiMapPoint", "C_SuperTrack", "TomTom", "IsPlayerSpell" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -134,15 +132,7 @@ ns.LevelUp = {
 }
 
 local LN, Book = ns.LearnNext, ns.RecipeBook
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Names(rows)
   local names = {}
@@ -728,10 +718,3 @@ do
   UnitFactionGroup = function() return "Alliance" end
   zoneHere = "Elwynn Forest"
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d learn next check(s) failed", failures)) end
-print("  all learn next checks passed")
-print("")

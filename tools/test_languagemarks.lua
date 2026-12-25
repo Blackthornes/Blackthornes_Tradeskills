@@ -4,13 +4,7 @@
 -- players in English.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
-local failures = 0
-local function check(label, got, want)
-  local ok = got == want
-  if not ok then failures = failures + 1 end
-  print(string.format("  %-4s  %s%s", ok and "ok" or "FAIL", label,
-    ok and "" or ("  got " .. tostring(got) .. ", want " .. tostring(want))))
-end
+local check = Suite.Same
 
 local MARKS = {}
 for line in io.lines(lfs_cwd .. "/Blackthornes_TS.toc") do
@@ -43,5 +37,3 @@ for locale, word in pairs(WORDS) do
   check(locale .. " says", game.ns.L["Almost There"], word)
   check(locale .. " loads with no error", #game.loadFailed, 0)
 end
-
-if failures > 0 then error(failures .. " check(s) failed") end

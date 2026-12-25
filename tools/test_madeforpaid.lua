@@ -85,16 +85,8 @@ assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/CraftedCost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/MethodProfit.lua"))("Blackthornes_TS", ns)
 local CC, MP = ns.CraftedCost, ns.MethodProfit
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function MadeFor(itemID)
   local record = CC:Get(itemID)
@@ -138,9 +130,3 @@ print("a material nobody lists, but you bought")
 check("not priced before a buy", CC:NoteCraft(3), nil)
 MP:NoteBought(RARE, 1, 7 * G)
 check("priced at what was paid", CC:NoteCraft(3), 7 * G + 100)
-
-if failures > 0 then
-  print(string.format("\n%d FAILED", failures))
-  os.exit(1)
-end
-print("\nall passed")

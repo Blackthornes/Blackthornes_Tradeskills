@@ -10,10 +10,8 @@
 --   2. Crafts queued by hand still go by bag space, as before.
 --   3. Once the first step is not ready, the next road step is picked.
 
-local GLOBALS = { "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
-    "GetSubZoneText", "UnitGUID" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer", "C_TradeSkillUI", "GetZoneText",
+    "GetSubZoneText", "UnitGUID" })
 
 local function noop() end
 GetTime = function() return 100 end
@@ -62,13 +60,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 local Queue, Crafting = ns.Queue, ns.Crafting
 Crafting.isTradeSkillOpen = true
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-12s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 local function Name(entry) return entry and RECIPES[entry.recipeID].name end
 local function Next() return Name((Crafting:GetNextReady())) end
 
@@ -110,7 +102,3 @@ Crafting.CanCraftNext = function(self, entry)
 end
 check("with the robe not ready, the pants are next", Next(), "Pants")
 Crafting.CanCraftNext = can
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " road queue order checks failed") end

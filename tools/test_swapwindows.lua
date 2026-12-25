@@ -17,10 +17,8 @@
 --      UIParent's MEDIUM, under the HIGH craft queue, and a click could not
 --      bring it forward (Discord, 2026-12-05).
 
-local GLOBALS = { "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
-    "UISpecialFrames", "tinsert", "GetTime", "time", "AuctionHouseFrame" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "ProfessionsFrame", "MailFrame", "CreateFrame", "UIParent", "GameTooltip", "GetCursorPosition", "C_Timer",
+    "UISpecialFrames", "tinsert", "GetTime", "time", "AuctionHouseFrame" })
 
 local function noop() end
 
@@ -176,11 +174,7 @@ UI.minimapButton = {}
 UI:JoinSharedMinimap()
 local hub = _G.BlackthornesWindow
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %s", label, ok and "ok" or "WRONG"))
-end
+local check = Suite.Check
 
 -- Butler, with its own window open.
 local butlerOwn, butlerDb = Region(), {}
@@ -287,7 +281,3 @@ check("and still comes forward on a click", UI.window.toplevel == true)
 
 SW.SetOn(false)
 _G.BlackthornesWindow = nil
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-assert(failed == 0, "swap gem checks failed")

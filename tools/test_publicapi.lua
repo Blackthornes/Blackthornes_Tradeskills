@@ -18,12 +18,7 @@ ns.Prices = {
 assert(loadfile(lfs_cwd .. "/Logic/PublicAPI.lua"))("Blackthornes_TS", ns)
 local API = BlackthornesTS_API
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\npublic price API")
 
@@ -55,4 +50,3 @@ ns.Prices = nil
 check("with prices not loaded yet, nil", API.GetPrice(2589) == nil)
 
 _G.BlackthornesTS_API = saved
-print(("\n%d check(s) passed\n"):format(checks))

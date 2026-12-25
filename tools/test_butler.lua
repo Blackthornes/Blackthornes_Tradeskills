@@ -102,15 +102,7 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))
 chunk("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nauction and demand")
 local a = Butler:Advise(1)
@@ -484,10 +476,3 @@ ns.QueueMailPanel = realPanel
 print("\nnever raises")
 ns.Prices.GetValue = function() error("boom") end
 check("an error inside gives nil", Butler:Advise(1), nil)
-
-print("")
-if failures > 0 then
-  error(string.format("%d Butler check(s) failed", failures))
-end
-print("  all Butler checks passed")
-print("")

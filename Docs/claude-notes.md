@@ -4001,6 +4001,12 @@ TSM Sold a Day). The same in every addon; keep them the same.
 - **Three tries, then ask.** A check still failing after three rounds stops
   the work. Never skip, loosen or rerun a test to get green.
 
+A new suite takes its checks from `tools/suite.lua`, which the runner loads:
+`local check = Suite.Check` (label, condition) or `Suite.Same` (label, got,
+wanted), and `Suite.Keep({ ... })` for the globals it sets. It writes no
+counter and no closing lines. `tools/fitgame.lua` is a fake game whose words
+have widths, for tests of what fits.
+
 ## Craft Cost and Profit in the profession window: keeping it smooth (2026-11-17)
 
 A player saw crafting stutter with "Craft Cost and Profit:" ticked (18 to 25%

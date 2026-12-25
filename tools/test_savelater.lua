@@ -69,11 +69,7 @@ Persist.SaveAll = function(self, ...)
     return RealSaveAll(self, ...)
 end
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-52s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 print("\nsaving inside the minute")
 
@@ -95,6 +91,3 @@ Check("and only once", writes == 2, writes)
 -- Nothing pending afterwards.
 Advance(600)
 Check("no stray timer keeps writing", writes == 2, writes)
-
-if failures > 0 then error(failures .. " save-later failure(s)") end
-print("\nall save-later tests passed")

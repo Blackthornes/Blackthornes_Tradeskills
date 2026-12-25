@@ -140,12 +140,7 @@ end
 Scanner.IsCommodity = function(_, itemID) return itemID == LINEN end
 Scanner.GetCommodityStatus = function(_, itemID) return itemID == LINEN end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- What the old reading left behind: a market 16 times too high.
 priceTable[LINEN] = { market = 1338, min = 83, scans = 5, history = {}, seen = 1 }
@@ -168,5 +163,3 @@ Scanner:ReadReplicateResults(#rows)
 check("a later scan averages instead of starting afresh", Prices:Get(LINEN).market > 45)
 local sword = Prices:Get(SWORD)
 check("an item auction of one is still its buyout", sword and sword.min == 5000)
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -11,10 +11,8 @@
 --     only be bought;
 --   * a cast never timed gives no plan.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
-    "UnitCastingInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "C_Spell", "GetSpellInfo",
+    "UnitCastingInfo" })
 
 local function noop() end
 
@@ -90,13 +88,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 
 local HourPlans, Profit = ns.HourPlans, ns.Profit
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 local function near(a, b) return a ~= nil and b ~= nil and math.abs(a - b) < 0.01 end
 
 -- Stone 5c, powder 30c listed, dynamite 200c. Making a powder (5c) beats
@@ -179,9 +171,3 @@ ns.db.castTimes[POWDER_RECIPE] = 5
 ns.db.castTimes[DYN_RECIPE] = nil
 check("the craft never cast: no plans", Profit:Analyse(DYN_RECIPE, nil, "auction").hourPlans, nil)
 ns.db.castTimes[DYN_RECIPE] = 5
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

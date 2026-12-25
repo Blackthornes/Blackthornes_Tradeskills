@@ -112,12 +112,7 @@ assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 local Prices, Scanner = ns.Prices, ns.Scanner
 Scanner.isAuctionHouseOpen = true
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function addPage(n)
     for i = 1, 50 do
@@ -179,5 +174,3 @@ ui.result = "untouched"
 Scanner:CancelScan()
 check("a cancelled scan leaves no status", Scanner:GetScanStatus() == nil)
 check("and gives the UI no result to celebrate", ui.result == nil)
-
-print(("\n  scan status: %d checks passed"):format(checks))

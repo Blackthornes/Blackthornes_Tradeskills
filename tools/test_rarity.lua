@@ -163,14 +163,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function checkColor(label, got, want)
     got = got or {}
@@ -280,9 +273,3 @@ updateRow(row, {
 })
 
 check("and a recycled row does not keep one", row.mark.tier, false)
-
-print("")
-print(string.format("  %d passed, %d failed", passed, failed))
-print("")
-
-if failed > 0 then error("test_rarity.lua: " .. failed .. " failure(s)", 0) end

@@ -2,12 +2,7 @@
 -- design: no rows of number tiles, no "a · b · c" strings, notes on hovers.
 -- This guards each screen once it is built, so an old look can't creep back.
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-12s %s", label, tostring(got), ok and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Source(file)
     local handle = assert(io.open(lfs_cwd .. "/" .. file, "r"))
@@ -58,7 +53,3 @@ check("each piece a sentence", Util.Sentences("you make this for Ann", "ready to
     "You make this for Ann. Ready to craft.")
 check("empty pieces left out", Util.Sentences("", "paused", nil), "Paused.")
 check("a stop is not doubled", Util.Sentences("Done."), "Done.")
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-assert(failed == 0, "less AI screens checks failed")

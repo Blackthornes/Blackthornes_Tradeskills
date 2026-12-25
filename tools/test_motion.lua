@@ -141,14 +141,7 @@ Load("/UI/Widgets.lua")
 
 local Theme, Widgets, Motion = ns.Theme, ns.Widgets, ns.Motion
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 end
 
@@ -511,7 +504,3 @@ check("ticked from code it is simply there", Motion:Running(box.tick, "pop"), fa
 Motion:FinishAll()
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "motion checks failed")

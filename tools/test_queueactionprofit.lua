@@ -79,14 +79,7 @@ ns.CraftTime = { GetCast = function() return 3 end }
 
 local Queue, Actions = ns.Queue, ns.QueueActions
 
-local checks = 0
-local function check(label, got, want)
-    checks = checks + 1
-    if got ~= want then
-        error(("FAILED: %s (got %s, wanted %s)"):format(label, tostring(got), tostring(want)), 2)
-    end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Same
 
 ns.db = { queue = {} }
 ns.Cost:InvalidateIndex()
@@ -118,5 +111,3 @@ check("left alone it counts the vendor", Queue:GetEntryCosts()[row].profit, 100 
 Actions:Set(row, "auction")
 check("picked AH, it counts the auction house", Queue:GetEntryCosts()[row].profit, 100 * 65)
 method = nil
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -60,14 +60,7 @@ do
     Widgets = ns.Widgets
 end
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local ROW = 22
 
@@ -191,9 +184,3 @@ list.scrollbar:SetValue(max)
 local last
 for _, row in ipairs(list.rows) do if row.shown and row.data then last = row.data end end
 check("scrolled to the end, the last tall row shows", last and last.name, "row 6")
-
-print("")
-if failed > 0 then
-    error(("%d scroll list check(s) failed"):format(failed))
-end
-print("  scroll list: all checks passed")

@@ -111,12 +111,7 @@ assert(loadfile(lfs_cwd .. "/Logic/DisenchantLog.lua"))("Blackthornes_TS", ns)
 
 local Disenchant, Log = ns.Disenchant, ns.DisenchantLog
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local SPELL = 13262
 
@@ -544,7 +539,6 @@ Log._Report("")
 check("/bts delog prints the buffs at the last disenchant", Said("buffs at the last disenchant", p2 + 1) ~= nil)
 check("and the Salvager count", Said("Salvager: 9 recorded apart", p2 + 1) ~= nil)
 
-
 print("\nold plain results (Settings: Plain Disenchant Results)")
 do
     local db = ns.db
@@ -593,5 +587,3 @@ SpellIsTargeting, GetNumLootItems = saved.SpellIsTargeting, saved.GetNumLootItem
 GetLootSlotLink, GetLootSlotInfo, GetLootSourceInfo =
     saved.GetLootSlotLink, saved.GetLootSlotInfo, saved.GetLootSourceInfo
 UIErrorsFrame, PlaySound, SOUNDKIT = saved.UIErrorsFrame, saved.PlaySound, saved.SOUNDKIT
-
-print(("\n%d check(s) passed\n"):format(checks))

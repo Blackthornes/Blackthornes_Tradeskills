@@ -27,17 +27,8 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/FarmerGoals.lua"))
 chunk("Blackthornes_TS", ns)
 
 local FarmerGoals = ns.FarmerGoals
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s",
-      label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function last() return printed[#printed] or "" end
 
@@ -236,10 +227,3 @@ shopping = {}
 FarmerGoals:QueueChanged()
 check("off the queue for real, the goal goes", goals["Copper Ore"], nil)
 ns.Queue.GetAll, ns.Queue.Reachable, ns.Recipes = nil, nil, nil
-
-print("")
-if failures > 0 then
-  error(string.format("%d Farmer goal check(s) failed", failures))
-end
-print("  all Farmer goal checks passed")
-print("")

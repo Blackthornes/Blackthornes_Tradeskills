@@ -59,12 +59,7 @@ ns.db = { queue = {}, queueBuys = {} }
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 local Queue = ns.Queue
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Line(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -236,5 +231,3 @@ Queue:EnsureBuy(VIAL, 3, nil, { recipeID = BELT_RECIPE or 99, name = "Belt", cra
 Queue:SetRoadBuys(197, {}, "Tailoring")
 check("nor does it take a recipe's line off", #ns.db.queueBuys == 1 and ns.db.queueBuys[1].forRecipe ~= nil)
 ns.db.queueBuys, ns.db.queue = {}, {}
-
-print(("\n%d checks passed"):format(checks))

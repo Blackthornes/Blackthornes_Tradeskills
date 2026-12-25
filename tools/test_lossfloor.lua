@@ -63,14 +63,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Util, Posting = ns.Util, ns.Posting
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 print("reading what a vendor pays")
@@ -140,10 +133,4 @@ check("an unknown item is never flagged",          IsLoss(1, 9999, nil), false)
 
 print("")
 
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-
 print("PASS -- a listing is measured against the better of cost and vendor price")
-print("")

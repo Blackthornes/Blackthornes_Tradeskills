@@ -9,9 +9,7 @@
 --   5. A TSM error, a non-number or a silly number counts as no price.
 --   6. Answers are kept for a while, so a redraw does not ask TSM again.
 
-local GLOBALS = { "TSM_API", "GetTime", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "TSM_API", "GetTime", "C_Item" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -43,12 +41,7 @@ assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/TSMPrices.lua"))("Blackthornes_TS", ns)
 local Prices, TSM = ns.Prices, ns.TSMPrices
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nTSM prices")
 
@@ -201,6 +194,3 @@ check("and reads the TSM Price Source", Prices:GetValue(4001) == 999)
 settings.tsmGearPriceSource, settings.tsmPriceSource = nil, nil
 TSM_API = nil
 check("without TSM no gear source is refused", not TSM:GearSourceRefused())
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d check(s) passed\n"):format(checks))

@@ -7,12 +7,7 @@
 -- harvest stops when the window opens, closes or changes profession, and
 -- waits (a little, never for good) while the window is still settling.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Ana" end
 UnitGUID = function() return "Player-1-A" end
@@ -263,5 +258,3 @@ Fire("TRADE_SKILL_SHOW")
 RunTimers()
 check("opening the window again reads it", worker ~= nil and worker.running)
 GetTime = nil
-
-print(("\n%d checks passed"):format(checks))

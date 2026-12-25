@@ -10,9 +10,7 @@
 --   2. With both known, the tooltip's Profit Now is the Profit tab's.
 --   3. With only Reloaded known, the tooltip shows no Profit Now.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Item", "UIParent" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "UIParent" })
 
 local function noop() end
 
@@ -84,13 +82,7 @@ ns.Posting = { MIN_DEPOSIT = 1, GetCachedUnitDeposit = function() return 0 end }
 ns.Util.GetItemLabel = function(itemID) return "item " .. itemID end
 assert(loadfile(lfs_cwd .. "/Logic/CraftedCost.lua"))("Blackthornes_TS", ns)
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 -- Tubes 20s, bars 5s, powder 2s: 70s a mortar made. A rival lists one
 -- at 2g 88s 13c.
@@ -144,9 +136,3 @@ local lines = CC:Lines(MORTAR)
 local hasProfit = false
 for _, line in ipairs(lines) do if line[1] == "Profit now" then hasProfit = true end end
 check("and no Profit Now line", hasProfit, false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " checks failed") end

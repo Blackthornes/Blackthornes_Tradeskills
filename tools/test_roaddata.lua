@@ -12,20 +12,10 @@
 --   4. Kor'gar in Riverglades sells the Thorium Tube schematic.
 --   5. A seller the game showed stays as the game showed it.
 
-local GLOBALS = { "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
-  "C_Timer", "C_Map" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
+  "C_Timer", "C_Map" })
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Fresh()
   local ns = {}
@@ -142,7 +132,3 @@ check("Pexmit sells the Runecloth Cuffs pattern",
 local nyalah = known[257006]
 check("a seller the game showed keeps its spot", nyalah and nyalah.x, 60.7)
 check("and its own wares", nyalah and nyalah.items and nyalah.items[159], true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(failures == 0 and "\nroad data: all passed" or ("\nroad data: " .. failures .. " FAILED"))
-if failures > 0 then error(failures .. " road data checks failed") end

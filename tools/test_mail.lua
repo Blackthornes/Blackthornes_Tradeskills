@@ -164,14 +164,7 @@ end }
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-54s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --- Start again with an empty mailbox and an empty ledger.
 local function Reset()
@@ -1192,9 +1185,3 @@ inbox = {
 Mail:Read()
 check("a COD mail's cloth is not on hand",     Inventory:GetMailCount(CLOTH), 0)
 check("a free mail's vials still are",         Inventory:GetMailCount(VIAL), 5)
-
-print("")
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures), 0)
-end
-print("all mailbox checks passed")

@@ -24,12 +24,7 @@ local NAMES = { "CreateFrame", "UIParent", "CreateColor", "GameTooltip", "C_AddO
 local saved = {}
 for _, name in ipairs(NAMES) do saved[name] = rawget(_G, name) end
 
-local passed, failed = 0, 0
-local function check(label, ok)
-    ok = ok and true or false
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %s", label, ok and "ok" or "WRONG"))
-end
+local check = Suite.Check
 
 -- A frame or texture that keeps what is set on it. Reads of a field nobody
 -- set are nil; any other method does nothing.
@@ -128,7 +123,6 @@ local function Window()
     frame:SetSize(400, 300)
     return frame
 end
-
 
 -- 1. The pictures on disk: width and height from the TGA header.
 local function Size(name)
@@ -271,7 +265,6 @@ do
     check("the file is version 21 or newer", SW.FILE_VERSION >= 21)
 end
 
-
 -- 4. Goblin Gold's See-Through gem.
 print("")
 print("the See-Through gem")
@@ -409,7 +402,3 @@ do
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
-
-print("")
-print(string.format("icon fixes: %d passed, %d failed", passed, failed))
-if failed > 0 then error("icon fixes: " .. failed .. " failed") end

@@ -4,9 +4,7 @@
 -- amount when you post; these checks are about the guesses Tradeskills
 -- makes away from the auction house, for profit.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time" })
 
 local function noop() end
 CreateFrame = function()
@@ -43,13 +41,7 @@ Util.GetMaxStackSize = function(itemID)
     if itemID == BAG then return 1 end
 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 local function Tenths(v) return math.floor(v * 10 + 0.5) end
 
 print("")
@@ -80,9 +72,3 @@ settings.expectedRelists = 1
 cached[BAG] = 5
 check("sold first time, nothing is lost", Tenths(Profit:NetFromListing(BAG, 300)), 2850)
 settings.expectedRelists = 2
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "minimum deposit checks failed")

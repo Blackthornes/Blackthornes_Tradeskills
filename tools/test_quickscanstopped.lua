@@ -9,9 +9,7 @@
 -- out, it is not stamped as a full scan, its counts stay out of Sold a Day,
 -- and posting still searches first rather than trust a half read book.
 
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
 local function noop() end
 local function Blank()
@@ -100,16 +98,7 @@ ns.Util.NewWorker = function(opts)
     return w
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 -- A price from an earlier scan, for an item the stopped scan never reaches.
 Prices:Record(OLD, 500, 500, 30, 90000)
@@ -158,9 +147,3 @@ Scanner:ReadReplicateResults(#rows)
 check("it is stamped as a full scan", ns.db.lastFullScanByRealm["TestRealm-Alliance"] == time())
 check("posting is told the whole house was read", noted and noted.whole == true)
 check("the third row is read too", Prices:Get(SILVER).min == 800)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "stopped quick scan checks failed")

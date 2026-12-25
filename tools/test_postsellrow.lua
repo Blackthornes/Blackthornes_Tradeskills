@@ -187,12 +187,7 @@ local function Overlap(a, b)
     return a.l < b.r - 0.5 and b.l < a.r - 0.5 and a.b < b.t - 0.5 and b.b < a.t - 0.5
 end
 
-local passed, failed = 0, 0
-
-local function check(label, ok, detail)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %s", label, ok and "ok" or ("WRONG " .. (detail or ""))))
-end
+local check = Suite.Check
 
 local function Look(lang, count, inOneWidth)
     local ns = NewNamespace()
@@ -267,7 +262,3 @@ end
 check("one window, wide: all on one line as before", Look("enUS", 3, 760))
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "Sell row checks failed")

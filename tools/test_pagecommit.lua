@@ -14,9 +14,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
 local function noop() end
 
@@ -86,7 +84,6 @@ assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 
 local Prices, Scanner = ns.Prices, ns.Scanner
 
-
 -- A worker that runs only when stepped, as the frame worker does.
 local workers = {}
 ns.Util.NewWorker = function(opts)
@@ -122,7 +119,6 @@ ns.UI = { OnScanComplete = function(_, result) finished[#finished + 1] = result 
 local noted
 ns.Posting = { NoteScanned = function(_, items, whole) noted = { items = items, whole = whole } end }
 
-
 local function Sweep(count)
     local results = {}
     for i = 1, count do
@@ -144,16 +140,7 @@ local function Count(table_)
     return n
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 print("")
 print("a short sweep, at once")
@@ -218,9 +205,3 @@ check("the finish is told once", #finished == 1 and finished[1].items == LONG)
 check("the scan is over", Scanner.isScanning == false and Scanner.committing == nil)
 workers[1]:Step(10)
 check("the stopped pass writes nothing more", #finished == 1)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "page scan commit checks failed")

@@ -120,15 +120,7 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/YourTimeView.lua"))("Blackthornes_TS", ns)
 local View = ns.YourTimeView
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 View.Build(Frame())
 View.Refresh()
@@ -210,6 +202,3 @@ local entry = { outputItemID = 11, yield = 2, bought = 100, farmSeconds = 1700, 
 check("an hour farming and crafting at the average", View.PerHourAt(entry, 500), 1800)
 check("no farming time, no line", View.PerHourAt({ outputItemID = 11, craftSeconds = 5 }, 500), nil)
 check("no average, no line", View.PerHourAt(entry, nil), nil)
-
-print(("\n%s"):format(failures == 0 and "all checks passed" or (failures .. " failure(s)")))
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end

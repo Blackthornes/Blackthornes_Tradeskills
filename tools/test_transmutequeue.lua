@@ -65,12 +65,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -134,5 +129,3 @@ check("set to Make, the alt transmutes it", entryFor(11480) and entryFor(11480).
 settings.queueAltCrafting = false
 check("and the alt is suggested for it", Queue:GetAltCraftOffer(TRUESILVER, 16, 1000) ~= nil)
 Cost:SetSubCraftChoice(11480, nil)
-
-print(("\n%d checks passed"):format(checks))

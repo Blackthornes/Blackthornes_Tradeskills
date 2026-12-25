@@ -33,14 +33,7 @@ for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 local Util, Theme = ns.Util, ns.Theme
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-52s %-14s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Plain(text)
     return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
@@ -129,7 +122,3 @@ check("and keeps every word", name.text, "Deviate Scale Cloak of the Monkey")
 Theme.SetRowName(name, "Camp Chair")
 check("the next short one is back on one line", name.wrap, false)
 check("in the row's size again", name.size, Theme.sizes.small)
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "money fitting checks failed")

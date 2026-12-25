@@ -6,9 +6,7 @@
 -- rebuilds only when something the lists are made from changed, and the
 -- quiet seconds only put the panel back in place.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" })
 
 local function noop() end
 local function NewFrame()
@@ -91,13 +89,7 @@ for _, ticker in ipairs(tickers) do
 end
 assert(postTicker, "no one-second ticker at the auction house")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Tick(times)
     for _ = 1, times or 1 do postTicker.fn() end
@@ -292,8 +284,3 @@ do
     UI.ApplyWaitLabel(plain, "List")
     check("a button that can't be read is set each time", plain.sets, 2)
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(failed .. " sell ticker check(s) failed") end

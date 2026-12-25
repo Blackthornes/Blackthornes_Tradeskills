@@ -10,12 +10,7 @@ ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) ret
 assert(loadfile(lfs_cwd .. "/UI/CraftStrip.lua"))("Blackthornes_TS", ns)
 local Strip = ns.CraftStrip
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nwhen the pane has no room")
 check("folded under the character sheet", Strip.NoRoom("fold") == true)
@@ -53,5 +48,3 @@ check("only as many as you can make", state.count == 3)
 check("keeps the entry for the button", state.entry and state.entry.recipeID == 7)
 ns.CraftPanel = { GetNextReadyHere = function() return nil, 1 end }
 check("nothing ready here", Strip:State().entry == nil and not Strip:State().empty)
-
-print(("\n%d checks passed"):format(checks))

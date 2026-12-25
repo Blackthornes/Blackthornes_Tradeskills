@@ -70,16 +70,8 @@ ns.GoldLog = {
 assert(loadfile(lfs_cwd .. "/Logic/CraftedCost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/MethodProfit.lua"))("Blackthornes_TS", ns)
 local CC, MP = ns.CraftedCost, ns.MethodProfit
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- The way Data/Mail.lua writes a sale down, at the moment it is read.
 local function RecordSale(itemID, units, net)
@@ -171,9 +163,3 @@ check("no craft cost for bought stock", CC:ForStock(LEATHER), nil)
 now = now + 60
 CC:NoteCraft(1)
 check("made again: held back again", CC:Refuses(LEATHER, 152) ~= nil, true)
-
-if failures > 0 then
-  print(string.format("%d check(s) failed", failures))
-  os.exit(1)
-end
-print("all flip cost checks passed")

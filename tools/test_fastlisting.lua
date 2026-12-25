@@ -26,10 +26,8 @@
 --  10. One search for the whole list counts as tried only once it is sent,
 --      so one given up in the queue is asked again on the next click.
 
-local GLOBALS = { "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
-    "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
+    "C_AuctionHouse" })
 
 local function noop() end
 
@@ -191,13 +189,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 local Posting = ns.Posting
 Posting:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Said(fragment)
     for _, line in ipairs(said) do
@@ -562,9 +554,3 @@ check("for every item asked about", Posting:BulkTried(OIL), true)
 check("not one left out", Posting:BulkTried(RING), false)
 Posting.checkAll = nil
 check("answered, the stamp still holds for five minutes", Posting:BulkTried(POTION), true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "fast listing checks failed")

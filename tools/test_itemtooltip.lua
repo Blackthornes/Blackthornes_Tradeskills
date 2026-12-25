@@ -140,11 +140,7 @@ local function Tooltip(itemID)
   return tooltip
 end
 
-local function check(label, got, want)
-  if got ~= want then
-    error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- Reading an item out of a link
@@ -623,7 +619,6 @@ function keyTip:GetPrimaryTooltipInfo() error("secret") end
 check("a key that raises costs nothing", ItemTooltip.KeySuffix(keyTip), nil)
 time = realTime
 
-
 -- Your other account's scan (the account link): a second account that
 -- never scans was sent prices, but its tooltips said "not scanned yet"
 -- on every item, so players thought sharing did nothing (2026-11-18).
@@ -698,5 +693,3 @@ do
   check("no TSM price: your old scan shows with its age", got[1][2], "<1500>  (3h ago)")
   prices.GetScanValue, prices.PreferredTSM = nil, nil
 end
-
-print("test_itemtooltip: ok")

@@ -29,12 +29,7 @@ time = time or os.time
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 local Prices = ns.Prices
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nscan watchers")
 
@@ -61,5 +56,3 @@ Prices:WatchScans(function() error("boom") end)
 Prices:WatchScans(function() after = after + 1 end)
 Prices:ScanFinished({ items = 5 })
 check("a watcher that raises never stops the others", after == 1)
-
-print(("\n%d check(s) passed\n"):format(checks))

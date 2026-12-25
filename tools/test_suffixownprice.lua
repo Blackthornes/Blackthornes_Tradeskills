@@ -14,11 +14,7 @@
 --   3. A price the player set on that suffix still wins.
 --   4. A plain copy, with no suffix, keeps the item's price.
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %s"):format(condition and "ok" or "WRONG", label))
-end
+local check = Suite.Check
 
 local savedTime, savedGetTime, savedItem, savedGetItemInfo, savedLocale =
     time, GetTime, C_Item, GetItemInfo, GetLocale
@@ -130,6 +126,3 @@ check("never the item's", Prices:GetSuffixOwnValue(BEAR, "market") == nil)
 check("a plain copy is not a suffix", Prices:GetSuffixOwnValue(PLAIN, "market") == nil)
 
 time, GetTime, C_Item, GetItemInfo, GetLocale = savedTime, savedGetTime, savedItem, savedGetItemInfo, savedLocale
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

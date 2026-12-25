@@ -44,15 +44,7 @@ ns.db = { characters = {
     [ALT] = { inventory = {}, bank = {}, mail = {} },
 } }
 
-local passed, failed = 0, 0
-local function check(name, got, want)
-    if got == want then
-        passed = passed + 1
-    else
-        failed = failed + 1
-        print(("  FAIL %s: got %s, want %s"):format(name, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local lfs_cwd = lfs_cwd or "."
 assert(loadfile(lfs_cwd .. "/Logic/DisenchantBuys.lua"))("Blackthornes_TS", ns)
@@ -152,9 +144,3 @@ check("Butler can unmark", Buys:Count(WAND), 0)
 check("a bad item ID is refused", (Butler:SetBoughtToDisenchant("x", true)), false)
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d bought-to-disenchant checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- items bought to disenchant keep their mark (%d checks)", passed))

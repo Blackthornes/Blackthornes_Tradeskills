@@ -42,15 +42,7 @@ ns.RECIPE_BOOK = {
   ITEMS = {},
 }
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-60s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-60s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nthe shipped file")
 local real = { PROFESSIONS = {}, RECIPES = { [1244431] = "kept" }, ITEMS = {} }
@@ -115,6 +107,3 @@ bracers = Book:Get(1255019)
 check("the window's materials win", bracers.reagents[1].quantity, 6)
 check("still Forever's", bracers.forever, true)
 check("and seen in game", bracers.seenInGame, true)
-
-if failures > 0 then error(("%d Forever recipe check(s) failed"):format(failures)) end
-print("\n  Forever recipes: all checks passed")

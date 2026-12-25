@@ -60,13 +60,7 @@ assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 local Widgets = ns.Widgets
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-14s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local headings = NewFrame()
 local labels = { name = NewFrame(headings), profit = NewFrame(headings), stock = NewFrame(headings) }
@@ -219,9 +213,3 @@ tightSorter.buttons.trend.scripts.OnClick(tightSorter.buttons.trend)
 check("a fitted column sorting keeps its words whole", tight.width, 30 + Widgets.HEADING_SLACK)
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d heading sort checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- clicking a heading sorts the list (%d checks)", passed))

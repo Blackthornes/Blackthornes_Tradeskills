@@ -12,13 +12,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-66s %s"):format(label, ok and "ok" or
-        ("WRONG, got " .. tostring(got) .. ", wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local RECIPES, ITEMS = 12, 200
 
@@ -352,6 +346,3 @@ do
     game:Wait(5)
     check("and gets a real answer", status, "fresh")
 end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "scan drops checks failed")

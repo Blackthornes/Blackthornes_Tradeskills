@@ -88,15 +88,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Cooldowns.lua"))("Blackthornes_TS", ns)
 local Cooldowns = ns.Cooldowns
 Cooldowns:OnEnable()
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nreading the character playing")
 -- Arcanite was made an hour ago; its cooldown is a day, shared with Air to Fire.
@@ -298,10 +290,3 @@ Cooldowns:NoteRecipe(18560, { name = "Mooncloth" })
 check("the profession window saying ready is believed",
   ns.db.professionCooldowns[WITHER]["spell:18560"].readyAt, now)
 selfKey = ANA
-
-print("")
-if failures > 0 then
-  error(string.format("%d cooldown check(s) failed", failures))
-end
-print("  all cooldown checks passed")
-print("")

@@ -19,11 +19,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, ok, got)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %s", label, ok and "ok" or ("WRONG" .. (got ~= nil and (", got " .. tostring(got)) or ""))))
-end
+local check = Suite.Check
 
 local HINT = "Click to see its price history"
 local SEARCH = "Click to search the auction house"
@@ -202,6 +198,3 @@ if listSpot then
 end
 
 check("no errors in the game", #game.errors == 0, game.errors[1])
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

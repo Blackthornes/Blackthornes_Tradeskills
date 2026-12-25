@@ -33,13 +33,7 @@ ns.RegisterCommand = function(name, _, fn) commands[name] = fn end
 assert(loadfile(lfs_cwd .. "/Core/Config.lua"))("Blackthornes_TS", ns)
 local Config = ns.Config
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local account
 local characters = { A = {}, B = {}, C = {} }
@@ -112,7 +106,3 @@ check("a restored file with more sessions warns nobody", Login("A") or Login("B"
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 ns.db = nil
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "fresh start checks failed")

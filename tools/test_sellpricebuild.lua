@@ -19,10 +19,8 @@ ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
-local GLOBALS = { "C_Item", "GetTime", "C_TooltipInfo", "GetBuildInfo", "GetNumBuybackItems", "GetBuybackItemInfo",
-                  "GetBuybackItemLink" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Item", "GetTime", "C_TooltipInfo", "GetBuildInfo", "GetNumBuybackItems", "GetBuybackItemInfo",
+                  "GetBuybackItemLink" })
 
 GetTime = function() return 1 end
 time = time or os.time
@@ -84,12 +82,7 @@ assert(loadfile(lfs_cwd .. "/Logic/VendorFlips.lua"))("Blackthornes_TS", ns)
 
 local Disenchant, VendorFlips = ns.Disenchant, ns.VendorFlips
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(rows, itemID)
     for _, row in ipairs(rows) do
@@ -166,7 +159,3 @@ assert(loadfile(lfs_cwd .. "/Data/Vendor.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 check("the saved price stands", ns.Disenchant:GetSellPrice(CHUNK) == 5000)
 check("and so does a saved payout", ns.Vendor:GetPaid(STONE) == 7000)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d checks passed"):format(checks))

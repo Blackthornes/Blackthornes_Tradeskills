@@ -106,12 +106,7 @@ local function reset()
     for k in pairs(ownListings) do ownListings[k] = nil end
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\npassive capture from the player's own searches")
 
@@ -506,7 +501,6 @@ check("the same book twice is not kept twice",
     #(Prices:GetSuffixEntry(HOOP, SORCERER).history or {}) == readings)
 ns.Util.LinkSuffix = nil
 
-
 -- Buy for on the Disenchanting tab followed the player's own refresh only
 -- now and then: a price read from a search the addon did not start was kept
 -- but nothing redrew the tab, so it showed a listing already bought until
@@ -551,5 +545,3 @@ do
     C_Timer.After = oldAfter
     ns.UI = nil
 end
-
-print(("\n%d check(s) passed\n"):format(checks))

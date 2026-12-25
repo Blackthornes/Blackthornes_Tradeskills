@@ -102,12 +102,7 @@ ns.SkillUp.GetForRecipe = function() return { tier = "optimal" } end
 
 local Profit = ns.Profit
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nreading the binding")
 
@@ -232,5 +227,3 @@ check("the star list follows the Profit tab's choice", ids(ns.SkillUp:GetRecomme
 ns.Disenchant = nil
 
 C_Item, GetTime = saved.C_Item, saved.GetTime
-
-print(("\n%d check(s) passed\n"):format(checks))

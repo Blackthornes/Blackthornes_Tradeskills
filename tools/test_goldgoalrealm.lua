@@ -18,11 +18,9 @@
 --   4. With the side unread for a moment, the goal is not filed under
 --      "Neutral": it goes under the side the character's record names.
 
-local GLOBALS = { "GetMoney", "GetRealmName", "UnitFactionGroup", "InCombatLockdown",
+Suite.Keep({ "GetMoney", "GetRealmName", "UnitFactionGroup", "InCombatLockdown",
     "GetUIPanel", "C_Timer", "time", "date", "CreateFrame", "UIParent", "GameTooltip",
-    "UISpecialFrames", "tinsert" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "UISpecialFrames", "tinsert" })
 
 local GOLD = 10000
 local now = 1800000000
@@ -98,13 +96,7 @@ local GoldGoal, UI = ns.GoldGoal, ns.GoldGoalUI
 local bar = UI:Build()
 bar.shown = true
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-60s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Fresh(record)
     ns.db = { characters = { ["Player-6935-AAA"] = record } }
@@ -168,6 +160,3 @@ check("  not under Neutral", ns.db.goldGoals["Forever-Neutral"], nil)
 -- The side reads again: the same goal.
 faction, realmKey = "Horde", "Forever-Horde"
 check("  the same goal once the side reads", GoldGoal:Goal(), 5000 * GOLD)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(failures .. " check(s) failed") end

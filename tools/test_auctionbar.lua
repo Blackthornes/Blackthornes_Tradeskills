@@ -60,13 +60,7 @@ assert(loadfile(lfs_cwd .. "/UI/Main.lua"))("Blackthornes_TS", ns)
 
 local UI = ns.UI
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("the bar asked for before the drawer is built")
@@ -120,7 +114,3 @@ check("updating it does nothing and raises nothing", UI.postButton, nil)
 UI.auctionButton = nil
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "auction bar checks failed")

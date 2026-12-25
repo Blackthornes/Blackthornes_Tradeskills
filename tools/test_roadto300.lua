@@ -150,15 +150,7 @@ ns.LevelUp = {
 }
 
 local Road = ns.RoadPlan
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nthe chance of a point")
 local belt = ns.RecipeBook:Get(3)
@@ -764,7 +756,6 @@ check("seen: Roasted Kodo Meat on the road", kodo, true)
 check("seen: goes past 75", (cookPlan.stuck or 300) > 75, true)
 ns.db.seenRecipes = nil
 ns.RecipeBook:Invalidate()
-
 
 print("\nfishing: the road")
 check("1 to 75 is a catch a point", Road.FishCatches(1, 75), 74)
@@ -1545,8 +1536,3 @@ C_TooltipInfo, C_Item, C_Reputation = nil, nil, nil
 ns.VendorPins = nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d road to 300 check(s) failed", failures)) end
-print("  all road to 300 checks passed")
-print("")

@@ -3,9 +3,7 @@
 -- auction house and the craft pane beside a profession window, as before.
 -- Unticked, nothing comes up until the player opens it on that visit.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" })
 
 local function noop() end
 local function NewFrame()
@@ -74,13 +72,7 @@ UI.AttachToAuctionHouse = function(self) pcall(realAttach, self) end
 
 UI:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Visit()
     ns.Scanner.isAuctionHouseOpen = true
@@ -131,11 +123,3 @@ check("unticked: it stays shut", panes, 1)
 settings.openAtProfessions = true
 Fire("TRADE_SKILL_SHOW")
 check("ticked again: it opens", panes, 2)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("%d check(s) failed", failed))
-end
-print("all checks passed")

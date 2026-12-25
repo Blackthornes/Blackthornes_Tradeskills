@@ -6,7 +6,6 @@
 -- session, the guard against a fifth of market stands aside for it, the vendor
 -- floor does not, and nothing saved changes unless asked.
 
-
 local ns = {}
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -123,14 +122,7 @@ local Posting = ns.Posting
 local vendor = {}
 ns.Util.GetVendorSellPrice = function(itemID) return vendor[itemID] end
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-56s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function LineFor(itemID)
     for _, line in ipairs(Posting:GetPostable({ includeAll = true })) do
@@ -328,10 +320,3 @@ do
 
     Posting.GetPostPrice = realPrice
 end
-
-print("")
-if failures > 0 then
-    print(("%d check(s) failed"):format(failures))
-    os.exit(1)
-end
-print("all checks passed")

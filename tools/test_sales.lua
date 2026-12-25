@@ -268,14 +268,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-14s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function contains(label, haystack, needle)
     -- Colour codes left out, so a coloured figure reads as its text.
@@ -948,11 +941,4 @@ do
     ns.Util.GetItemQualityColor, C_Timer.After = colors, wasAfter
     ns.MethodProfit, ns.TradeSales, ns.db.tradeSales = nil, nil, nil
     selectView("sales")
-end
-
-print("")
-print(string.format("%d passed, %d failed", passed, failed))
-
-if failed > 0 then
-    error(string.format("test_sales: %d check(s) failed", failed))
 end

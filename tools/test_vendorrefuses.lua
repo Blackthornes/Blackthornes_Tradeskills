@@ -25,11 +25,9 @@ local handlers = {}
 ns.RegisterEvent = function(owner, event, fn) handlers[event] = function(...) return fn(owner, event, ...) end end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
-local GLOBALS = { "C_Item", "GetTime", "C_TooltipInfo", "C_Container", "GetCursorInfo", "GetMouseFoci",
+Suite.Keep({ "C_Item", "GetTime", "C_TooltipInfo", "C_Container", "GetCursorInfo", "GetMouseFoci",
                   "GetMouseFocus", "ERR_VENDOR_DOESNT_BUY", "GetNumBuybackItems", "GetBuybackItemInfo",
-                  "GetBuybackItemLink", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+                  "GetBuybackItemLink", "C_Timer" })
 
 GetTime = function() return 100 end
 time = time or os.time
@@ -106,12 +104,7 @@ assert(loadfile(lfs_cwd .. "/Logic/VendorFlips.lua"))("Blackthornes_TS", ns)
 local Vendor, VendorFlips = ns.Vendor, ns.VendorFlips
 Vendor:OnEnable()
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Find(itemID)
     for _, row in ipairs(VendorFlips:GetAuctionRows()) do
@@ -213,7 +206,3 @@ GetBuybackItemLink = function() return ("|Hitem:%d::::|h[x]|h"):format(HERB) end
 check("the sale is read", Vendor:ReadBuyback() == 1)
 check("the herb pays 3s again", Vendor:GetPaid(HERB) == 300 and select(2, Vendor:GetPaid(HERB)) == "sold")
 check("and is a flip again", Find(HERB) and Find(HERB).gain == 200)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d checks passed"):format(checks))

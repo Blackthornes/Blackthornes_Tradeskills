@@ -26,11 +26,7 @@ local ledger = { entries = {} }
 Mail.GetLedger = function() return ledger end
 Mail.GetHeardList = function() return ns.db.heardSales.Test end
 
-local failures = 0
-local function check(label, ok)
-    if not ok then failures = failures + 1 end
-    print(("  %s  %s"):format(ok and "ok   " or "FAIL ", label))
-end
+local check = Suite.Check
 
 local KEEP = 31 * 86400
 local NAMES = { "Linen Belt", "Wool Cape", "Iron Rod" }
@@ -112,4 +108,3 @@ check("thirty still waiting", #Mail:SettleHeard() == 30)
 check("each ledger entry looked at once", reads == 500)
 
 time = oldTime
-if failures > 0 then error(("%d heard walk check(s) failed"):format(failures)) end

@@ -68,15 +68,7 @@ ns.Recipes = { GetCharacterName = function() return "Ana Blackthorne" end }
 assert(loadfile(lfs_cwd .. "/Logic/Cooldowns.lua"))("Blackthornes_TS", ns)
 local Cooldowns = ns.Cooldowns
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function Saved(entries) ns.db.professionCooldowns = { [ANA] = entries } end
 local function ByGroup()
@@ -183,6 +175,3 @@ Saved({})
 windowLeft = { [IRON_GOLD] = 1.5 }
 Cooldowns:NoteRecipe(IRON_GOLD, { name = "Transmute: Iron to Gold" })
 check("kept as ready", Cooldowns:ReadyHere(IRON_GOLD), true)
-
-if failures > 0 then error(failures .. " lesser transmute check(s) failed") end
-print("\nall lesser transmute checks passed")

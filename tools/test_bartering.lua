@@ -4,18 +4,10 @@
 -- the discount of that moment, so it is moved to today's, never cut twice.
 -- What vendors pay for what you sell does not change.
 
-local GLOBALS = { "C_Traits", "C_ClassTalents", "C_Spell", "C_Timer", "Enum",
-    "C_MerchantFrame", "GetMerchantNumItems", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "C_Traits", "C_ClassTalents", "C_Spell", "C_Timer", "Enum",
+    "C_MerchantFrame", "GetMerchantNumItems", "time" })
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-10s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function noop() end
 local ns = {}
@@ -136,9 +128,3 @@ check("and a marked price as seen", Vendor:GetUnitPrice(VIAL), 18)
 check("no Legacy file: full price", (function()
     local keep = ns.Legacy; ns.Legacy = nil
     local p = Vendor:GetUnitPrice(DYE); ns.Legacy = keep; return p end)(), 25)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "bartering checks failed")

@@ -15,12 +15,10 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink",
+Suite.Keep({ "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink",
     "GetInboxInvoiceInfo", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_SOLD_MAIL_SUBJECT",
     "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "C_Item", "C_Container",
-    "C_Timer", "CreateFrame", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+    "C_Timer", "CreateFrame", "GetTime", "time" })
 
 local function noop() end
 
@@ -115,14 +113,7 @@ local Mail = ns.Mail
 
 --------------------------------------------------------------------------------
 
-local passed, failed = 0, 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-58s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --- A sale. `money` is what the mail pays now, 0 while the gold is held; the
 --- invoice says what it went for. No `bid` means no invoice yet.
@@ -306,9 +297,3 @@ Mail:Read()
 check("a new return of another size is written down",   #ledger.entries, 2)
 
 --------------------------------------------------------------------------------
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "look-alike mail checks failed")

@@ -67,15 +67,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local failures = 0
-local function check(label, got, want)
-    if got == want then
-        print("  ok   " .. label)
-    else
-        failures = failures + 1
-        print(string.format("  FAIL %s: got %s, want %s", label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local function line(list, itemID)
     for _, l in ipairs(list or {}) do
@@ -169,5 +161,3 @@ if type(Pick) == "table" then
     Pick.Clear()
     check("5. Show All puts all back", Pick.Find(rows), nil)
 end
-
-if failures > 0 then error(failures .. " check(s) failed") end

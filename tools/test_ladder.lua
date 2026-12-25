@@ -22,10 +22,8 @@
 --      such a shop while the list showed the auction house's 3s 60c).
 
 -- Tests share one Lua state, so every global replaced here is put back.
-local GLOBALS = { "time", "GetMoney", "GetInboxHeaderInfo", "AUCTION_WON_MAIL_SUBJECT",
-    "C_AuctionHouse", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetMoney", "GetInboxHeaderInfo", "AUCTION_WON_MAIL_SUBJECT",
+    "C_AuctionHouse", "GetTime" })
 
 local function noop() end
 
@@ -89,14 +87,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/AHBuys.lua"))("Blackthornes_TS", ns)
 local Prices, Cost, Queue, AHBuys = ns.Prices, ns.Cost, ns.Queue, ns.AHBuys
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-60s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Listing(price, quantity, own)
     return { unitPrice = price, quantity = quantity, isOwn = own or false }
@@ -303,8 +294,3 @@ check("between steps, the cheaper ones", Prices.CountAtOrBelow(book, 19), 8)
 check("a lone cheap listing", Prices.CountAtOrBelow({ ladder = { 5, 1, 30, 40 } }, 5), 1)
 check("no book read, no count", Prices.CountAtOrBelow({ quantity = 12 }, 10), nil)
 check("no price, no count", Prices.CountAtOrBelow(book, nil), nil)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d ladder check(s) failed"):format(failed)) end

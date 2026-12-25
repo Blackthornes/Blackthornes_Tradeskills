@@ -6,15 +6,7 @@
 -- pane the graph sits in (276 wide), since nothing shorter is left to try.
 
 local savedLocale, savedTime, savedDate = _G.GetLocale, _G.time, _G.date
-local passed, failed = 0, 0
-local function check(label, ok, got)
-    if ok then
-        passed = passed + 1
-    else
-        failed = failed + 1
-        print(("  FAIL  %s: %s"):format(label, tostring(got)))
-    end
-end
+local check = Suite.Check
 
 local HOUR, DAY = 3600, 24 * 3600
 local now = 1760000000
@@ -140,5 +132,3 @@ do
 end
 
 _G.GetLocale, _G.time, _G.date = savedLocale, savedTime, savedDate
-print(("%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(failed .. " checks failed", 0) end

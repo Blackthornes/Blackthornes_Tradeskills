@@ -38,12 +38,7 @@ ns.RegisterEvent = function() end
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 local Util = ns.Util
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-52s %-32s %s", label, tostring(got), ok and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local GREEN_CODE = "|cff1fff00"
 
@@ -162,9 +157,3 @@ do
 end
 
 for _, name in ipairs(GLOBALS) do _G[name] = saved[name].value end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d rarity colour checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- item names in their rarity colour (%d checks)", passed))

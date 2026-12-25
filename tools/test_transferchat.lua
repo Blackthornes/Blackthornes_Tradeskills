@@ -7,9 +7,7 @@
 -- now opens the paste window instead, with a line saying why; a short one,
 -- including any code from an older version, still imports from chat.
 
-local GLOBALS = { "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time" })
 
 local function noop() end
 
@@ -60,13 +58,7 @@ ns.UI = {
 
 assert(loadfile(lfs_cwd .. "/Logic/Transfer.lua"))("Blackthornes_TS", ns)
 
-local passed, failed = 0, 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Clear()
     for index = #queue, 1, -1 do queue[index] = nil end
@@ -126,9 +118,3 @@ Clear()
 commands.import("")
 check("a bare /bts import opens the window",           dialogs[1], "import")
 check("and says nothing about length",                 #said, 0)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "chat import checks failed")

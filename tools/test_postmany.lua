@@ -129,14 +129,7 @@ local Posting = ns.Posting
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --- The one postable line for an item, from a real GetPostable run.
 local function LineFor(itemID)
@@ -247,9 +240,5 @@ C_Item.GetItemInfo, C_Item.GetItemMaxStackSizeByID = realInfo, nil
 C_Item, maxStacks = nil, nil
 
 print("")
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
 
 print("PASS -- copies of an item that does not stack list in one click")

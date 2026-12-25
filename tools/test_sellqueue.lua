@@ -107,12 +107,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Lines()
     return {
@@ -239,5 +234,3 @@ local queueAt = page:find('L["Queue From Sell List:"]', 1, true)
 check("the row sits right under Craft Instead of Selling", craftAt and queueAt and queueAt > craftAt)
 check("it greys while Craft Instead of Selling is off",
     page:find('Grey(queueRow, queueSwitch, Get("sellHoldsCraftFirst") ~= true)', 1, true) ~= nil)
-
-print(("\n%d check(s) passed\n"):format(checks))

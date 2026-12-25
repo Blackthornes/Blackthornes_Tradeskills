@@ -81,13 +81,7 @@ Load("UI/EnchantWindow.lua")
 Load("UI/CraftProfitCard.lua")
 local Card = ns.CraftProfitCard
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(("FAIL %s: got %s, want %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- Figures
@@ -195,6 +189,3 @@ do
   check("bind on pickup: vendor only", f.sellsWay, "vendor")
   check("bind on pickup: vendor price", f.sells, 60)
 end
-
-if failures > 0 then error(("test_craftprofit: %d failure(s)"):format(failures)) end
-print("test_craftprofit: ok")

@@ -192,12 +192,7 @@ local function Words(code)
     return setmetatable(words, { __index = function(_, key) return key end })
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nshopping list rows fit")
 
@@ -335,5 +330,3 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     View.mode = nil
     ns.Theme.CreateLabel = plainLabel
 end
-
-print(("\n%d check(s) passed\n"):format(checks))

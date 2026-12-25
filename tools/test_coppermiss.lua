@@ -31,13 +31,7 @@ ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Util = ns.Util
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(string.format("  %-52s %-8s %s", label, tostring(got),
-        ok and "ok" or ("EXPECTED " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("")
 print("a gear listing at 1g 80s 09c that did not show up")
@@ -45,7 +39,3 @@ Util.wholeSilverOnly = false
 check("whole silver stays off", Util.wholeSilverOnly, false)
 check("the next price keeps its copper", Util.ItemAuctionPriceUp(18009), 18009)
 check("a copper price is still one the game takes", Util.IsItemAuctionPrice(18009), true)
-
-print("")
-if failures > 0 then error(failures .. " copper miss check(s) failed") end
-print("all copper miss checks passed")

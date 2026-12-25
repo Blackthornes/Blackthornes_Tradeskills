@@ -40,12 +40,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Order(lines)
     local ids = {}
@@ -171,5 +166,3 @@ check("rows make room for the wider bar", widgets:find("-(barWidth + 2)", 1, tru
 
 local main = assert(io.open(lfs_cwd .. "/UI/Main.lua")):read("*a")
 check("the one-second look lets go of the order", main:find("PostPanel:LetGoOfOrder()", 1, true) ~= nil)
-
-print(("\n%d check(s) passed\n"):format(checks))

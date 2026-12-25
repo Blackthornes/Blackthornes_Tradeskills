@@ -144,12 +144,7 @@ C_AuctionHouse.GetReplicateItemInfo = function(index)
         "Rival", "Rival-TestRealm", 0, row[3], true
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function said(text)
     for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
     return false
@@ -359,4 +354,3 @@ Scanner.isBrowsing, Scanner.isScanning = false, false
 ns.Util.HasFunction = savedHas
 
 InCombatLockdown = savedCombat
-print(("\n%d checks passed"):format(checks))

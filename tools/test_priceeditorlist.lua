@@ -20,13 +20,7 @@
 --   6. List It in the List It window lists before it closes, and a newer
 --      question the listing asked stays up.
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-60s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- A click, and what spends it
@@ -84,10 +78,8 @@ local function Region()
     end })
 end
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert",
-    "BlackthornesTSConfirmPost", "C_Item" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "tinsert",
+    "BlackthornesTSConfirmPost", "C_Item" })
 
 CreateFrame = function() return Region() end
 UIParent = Region()
@@ -253,11 +245,3 @@ Click(window.listIt)
 check("a newer question the listing asked stays up", PostConfirm:IsShown(), true)
 check("and is not skipped", asked, 0)
 PostConfirm:Close()
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures))
-end
-print("all checks passed")

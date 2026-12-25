@@ -19,11 +19,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, ok, got)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %s", label, ok and "ok" or ("WRONG" .. (got ~= nil and (", got " .. tostring(got)) or ""))))
-end
+local check = Suite.Check
 
 local LIST = { 1250, 1251, 1252 }
 
@@ -353,6 +349,3 @@ do
     check("the first row is not searched again", RowSearches(ah) == 1, RowSearches(ah))
     check("the results show the newer click", ah.shown == "browse Thing 251", ah.shown)
 end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " check(s) failed") end

@@ -116,15 +116,7 @@ ns.SkillUp.GetForRecipe = function() skills = skills + 1 return nil end
 ns.Cost:InvalidateIndex()
 local Butler, Profit, Cost = ns.Butler, ns.Profit, ns.Cost
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-58s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-58s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 print("\nwhat a listing is worth")
 for _, case in ipairs({ { 1, "some" }, { 1, "low" }, { 3, "some" } }) do
@@ -239,8 +231,3 @@ check("until it owes a craft", Clear("Mia"), true)
 for key, value in pairs(saved) do _G[key] = value end
 if saved.C_Item == nil then C_Item = nil end
 if saved.GetTime == nil then GetTime = nil end
-
-print("")
-if failures > 0 then error(string.format("%d check(s) failed", failures)) end
-print("  all checks passed")
-print("")

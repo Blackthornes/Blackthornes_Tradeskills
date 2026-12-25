@@ -1,9 +1,6 @@
 -- Each Snipe row's own Buy button (UI/SnipeView.lua RowBuyState, RowBuy).
 
-local failures = 0
-local function check(name, ok)
-    if ok then print("  ok   " .. name) else failures = failures + 1; print("  FAIL " .. name) end
-end
+local check = Suite.Check
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -107,5 +104,3 @@ snipe.Progress = function() return 420, 1240, 185 end
 ns.Util.FormatAge = function(sec) return math.floor(sec / 60) .. "m" end
 check("progress line", View.ProgressText() == "Checked 420 of 1240. A full pass takes about 3m.")
 snipe.Progress = nil
-
-if failures > 0 then error(failures .. " snipe buy row checks failed") end

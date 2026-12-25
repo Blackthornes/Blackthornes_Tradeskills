@@ -5,16 +5,9 @@
 -- room. Drives the real Queue, Auctions, Cost notes and Queue tab, and counts
 -- the work.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime" })
 
-local failures = 0
-local function check(label, got, want)
-    local ok = got == want
-    if not ok then failures = failures + 1 end
-    print(("  %-62s %-8s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(want))))
-end
+local check = Suite.Same
 
 local clock = 100
 GetTime = function() return clock end
@@ -173,7 +166,3 @@ UI:OnQueueUpdated()
 atOnce, overFrames = 0, 0
 later[1]()
 check("a craft and a click in one frame: at once", atOnce .. "/" .. overFrames, "1/0")
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-if failures > 0 then error(("%d craft speed check(s) failed"):format(failures)) end
-print("  craft speed: all checks passed")

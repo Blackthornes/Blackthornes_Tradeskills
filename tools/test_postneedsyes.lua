@@ -163,8 +163,6 @@ C_AuctionHouse = {
     QueryOwnedAuctions = function() queries = queries + 1 end,
 }
 
-
-
 ns.db = {}
 ns.Config = {
     Get = function(_, k)
@@ -194,7 +192,6 @@ ns.Queue = { GetShoppingList = function() return {} end, GetAll = function() ret
 ns.Cost = { FindRecipeForItem = function() return nil end }
 ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 
-
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 ns.Util.HasFunction = function(path)
     return path == "C_AuctionHouse.GetNumOwnedAuctions"
@@ -212,13 +209,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 
 local Posting, Auctions = ns.Posting, ns.Auctions
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Said(pattern)
     for _, text in ipairs(said) do
@@ -297,8 +288,5 @@ Posting.pending, Posting.others = nil, nil
 C_AuctionHouse, C_Timer, C_Item, C_Container, ItemLocation, maxStacks = nil, nil, nil, nil, nil, nil
 
 print("")
-if failures > 0 then
-    error(("FAIL -- %d check(s) failed"):format(failures))
-end
 
 print("PASS -- a listing the game wants a yes for is confirmed and goes up")

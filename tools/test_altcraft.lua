@@ -95,12 +95,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost = ns.Queue, ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function row(itemID)
     for _, line in ipairs(Queue:GetShoppingList()) do
@@ -175,7 +170,6 @@ Queue:Add(10, 1)
 check("the bolts are queued here instead, no swap needed", row(BOLT) == nil
     and Queue:Find(20) ~= nil)
 
-
 print("\nnever touched, so on by default")
 
 settings.suggestOtherCharacters = nil
@@ -209,5 +203,3 @@ Queue:RefreshForCharacter()
 check("back on the bag maker, the bolt crafts are gone", Queue:Find(20) == nil)
 check("and the bolts are to buy again, with the swap suggested", row(BOLT)
     and row(BOLT).shortfall == 3 and row(BOLT).altCraft ~= nil)
-
-print(("\n%d check(s) passed\n"):format(checks))

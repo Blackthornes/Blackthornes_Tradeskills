@@ -6,9 +6,7 @@
 -- the sale built a "?name" key instead: nothing was selected, and the item's
 -- sales were never lit when it was picked from By item.
 
-local GLOBALS = { "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time" })
 
 local function noop() end
 
@@ -83,14 +81,7 @@ assert(loadfile(lfs_cwd .. "/UI/Tab_Sales.lua"))("Blackthornes_TS", ns)
 tab.build(Frame())
 tab.refresh()
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("")
 print("a sale recorded by name only")
@@ -108,9 +99,3 @@ check("clicking again lets it go", listOpts.isSelected(sale), false)
 
 for _, item in ipairs(ns.Mail:GetItems()) do listOpts.onClick(item) end
 check("picked from By item, its sale is lit", listOpts.isSelected(sale), true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "sales selection checks failed")

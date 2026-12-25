@@ -59,13 +59,7 @@ ns.Posting = {
     end,
 }
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 print("\na listing that went up while another of the same item sold")
 
@@ -106,9 +100,3 @@ ns.Posting.pending = {
 resolved = nil
 Auctions:ReadOwned({})
 check("an early read with nothing new waits", resolved, nil)
-
-print("")
-if failures > 0 then
-    error(("%d new-listing check(s) failed"):format(failures))
-end
-print("all new-listing checks passed")

@@ -75,12 +75,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Cooldowns.lua"))("Blackthornes_TS", ns)
 
 local Cost = ns.Cost
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function line(recipeID, itemID)
     local cost = Cost:GetCraftCost(recipeID)
@@ -179,5 +174,3 @@ ns.Recipes.GetAccountWide = own
 fresh()
 Cost:SetSubCraftChoice(11479, "make", "Transmute: Iron to Gold")
 check("set to Make, it is made", Cost:FindRecipeToMake(GOLD) == 11479)
-
-print(("\n%d checks passed"):format(checks))

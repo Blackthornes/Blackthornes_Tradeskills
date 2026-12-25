@@ -12,16 +12,7 @@
 --   8. Long exports come in parts that each import on their own.
 --   9. Only recent credible prices of the book are exported.
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-62s %s"):format(label, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-62s got %s, want %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local saved_time = time
 local clock = 1790000000
@@ -175,5 +166,3 @@ check("every item arrived", count, 601)
 check("last message names the part", message:find("(part 1 of " .. #parts .. ")", 1, true) ~= nil, true)
 
 time = saved_time
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then os.exit(1) end

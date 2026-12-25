@@ -143,13 +143,7 @@ assert(loadfile(lfs_cwd .. "/UI/HouseKit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/RecipeBookView.lua"))("Blackthornes_TS", ns)
 local View = ns.RecipeBookView
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-  local ok = got == want
-  if ok then passed = passed + 1 else failed = failed + 1 end
-  print(string.format("  %-58s %-24s %s", label, tostring(got), ok and "ok" or
-    ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Skills()
   local out = {}
@@ -227,6 +221,3 @@ for key, button in pairs(second._widgets.sorter.buttons) do
     check(key .. " clicks only while its heading shows", button:IsShown(), button.label:IsShown())
   end
 end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " checks failed") end

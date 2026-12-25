@@ -99,12 +99,7 @@ ns.Profit = { Analyse = function() return { priceable = false } end }
 
 local Queue, Cost, QueueMail = ns.Queue, ns.Cost, ns.QueueMail
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function entryFor(recipeID)
     for _, entry in ipairs(Queue:GetAll()) do
@@ -168,5 +163,3 @@ cost = Cost:GetCraftCost(30)
 line = nil
 for _, r in ipairs(cost.reagents) do if r.itemID == OIL then line = r end end
 check("bought at its listed price", line and line.crafted == false and line.unitCost == 5000)
-
-print(("\n%d passed, 0 failed"):format(checks))

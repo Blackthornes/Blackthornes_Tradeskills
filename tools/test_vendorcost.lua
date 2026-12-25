@@ -12,9 +12,7 @@
 --   5. With "Charge market price" unticked, bag materials are free once
 --      across the whole queue, not once per craft queued.
 
-local GLOBALS = { "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time" })
 
 local function noop() end
 GetTime = function() return 100 end
@@ -66,13 +64,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 local Cost, Queue, Vendor = ns.Cost, ns.Queue, ns.Vendor
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("vendor-sold materials")
 
@@ -180,10 +172,3 @@ do
 end
 
 ns.db.queue = {}
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d vendor cost checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- vendor-sold materials cost the vendor price (%d checks)", passed))

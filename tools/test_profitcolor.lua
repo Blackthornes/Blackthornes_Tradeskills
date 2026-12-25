@@ -29,13 +29,7 @@ for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 local Util, CP = ns.Util, ns.CraftProfit
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(("  FAIL %s\n    got:  %s\n    want: %s"):format(label, tostring(got), tostring(want)))
-  end
-end
+local check = Suite.Same
 
 local GREEN, RED = "|cff4fd18b", "|cffe5604f"
 local C = "|cffeda55fc|r"
@@ -57,6 +51,3 @@ check("3. zero uncolored", Util.ProfitMoney(0), "0" .. C)
 check("3. no price stays a dash", Util.ProfitMoney(nil), "|cff857c68--|r")
 check("3. plain money untouched", Util.FormatMoney(-536), "-5" .. S .. " 36" .. C)
 check("3. noColor wins over tint", Util.FormatMoney(536, { noColor = true, tint = "ffffffff" }), "5s 36c")
-
-if failures > 0 then error(("test_profitcolor: %d failure(s)"):format(failures)) end
-print("test_profitcolor: ok")

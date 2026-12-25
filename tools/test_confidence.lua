@@ -50,14 +50,7 @@ assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 
 local Util, Prices = ns.Util, ns.Prices
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-12s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local ITEM = 4238   -- Linen Bag
 
@@ -129,8 +122,4 @@ check("and so does a long one", Util.FormatAgeAgo(3 * 86400), "3d ago")
 
 --------------------------------------------------------------------------------
 print("")
-if failures > 0 then
-    error(("%d confidence check(s) failed"):format(failures), 0)
-end
 print("PASS -- confidence blames something only when something is to blame")
-print("")

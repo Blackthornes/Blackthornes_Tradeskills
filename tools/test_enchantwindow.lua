@@ -76,12 +76,7 @@ end }
 assert(loadfile(lfs_cwd .. "/Logic/EnchantWindow.lua"))("Blackthornes_TS", ns)
 local EW = ns.EnchantWindow
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nthe setting")
 check("off until ticked", EW:IsOn() == false)
@@ -156,5 +151,3 @@ check("its button turns it on", EW:IsOn() == true and tip.due() == false)
 InCombatLockdown, C_TradeSkillUI, ItemLocation = saved.InCombatLockdown, saved.C_TradeSkillUI, saved.ItemLocation
 SpellIsTargeting, GetInventoryItemLink, GetTime = saved.SpellIsTargeting, saved.GetInventoryItemLink, saved.GetTime
 C_Container, C_TooltipInfo, C_Timer = saved.C_Container, saved.C_TooltipInfo, saved.C_Timer
-
-print(("\n%d check(s) passed\n"):format(checks))

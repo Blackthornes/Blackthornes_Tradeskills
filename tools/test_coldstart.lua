@@ -60,11 +60,7 @@ ns.Compat = { Detect = function()
     return { cvars = { roundTrip = true, registerVia = "RegisterCVar" } }
 end }
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-44s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 local function BuildDB(priceCount)
     local db = { prices = { ["Classic Beta PvE 2-Horde"] = {} }, queue = {}, settings = {} }
@@ -142,6 +138,3 @@ Check("an empty store reports no chunks", peek.present == 0, peek.present)
 Check("an empty store cannot judge cold start", peek.coldStart == nil, tostring(peek.coldStart))
 Check("nothing loads from nothing", Persist:LoadAll() == nil)
 Check("nothing was claimed as recovered", (Persist.recovered or 0) == 0, Persist.recovered)
-
-print(failures == 0 and "\nall cold-start tests passed" or ("\n" .. failures .. " failure(s)"))
-if failures > 0 then error(failures .. " cold-start failure(s)") end

@@ -77,12 +77,7 @@ assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
 local Prices, Scanner = ns.Prices, ns.Scanner
 Scanner.isAuctionHouseOpen = true
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local RING, BRACERS = 12001, 12002
 local now = time()
@@ -152,7 +147,6 @@ check("a lone low listing is still one to buy", select(1, Prices:ListedNow(RING)
 priceTable[BRACERS] = nil
 price, none = Prices:ListedNow(BRACERS)
 check("never read: not called none listed", none == false)
-
 
 local mark = Prices.changes
 Prices:Touch(RING)
@@ -313,5 +307,3 @@ check("the whole book read after the buy already left it out", ring.rivalMin == 
 time = realTime
 
 for key, value in pairs(saved) do _G[key] = value end
-
-print(("\n%d checks passed"):format(checks))

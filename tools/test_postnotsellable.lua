@@ -136,7 +136,6 @@ C_AuctionHouse = {
     IsThrottledMessageSystemReady = function() return true end,
 }
 
-
 ns.db = {}
 ns.Config = {
     Get = function(_, k)
@@ -166,7 +165,6 @@ ns.Queue = { GetShoppingList = function() return {} end, GetAll = function() ret
 ns.Cost = { FindRecipeForItem = function() return nil end }
 ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 
-
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 ns.Util.HasFunction = function(path)
     return path == "C_AuctionHouse.GetNumOwnedAuctions"
@@ -186,13 +184,7 @@ assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Said(pattern)
     for _, text in ipairs(said) do
@@ -316,7 +308,4 @@ check("soulbound passed over", Posting:IsPassedOver(GREEN), true)
 PutBack()
 
 print("")
-if failures > 0 then
-    error(("FAIL -- %d check(s) failed"):format(failures))
-end
 print("PASS -- a short no while the last listing goes up keeps the item")

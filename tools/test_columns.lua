@@ -48,13 +48,7 @@ ns.Widgets = {}
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 local Columns = ns.Columns
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-24s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local PRICES = {
     { key = "age",    label = "AGE",    width = 40 },
@@ -156,6 +150,3 @@ opts.visible = function(column) return not column.extra end
 check("a column the list hides takes no room", Keys(Columns:Squeeze("wide", WIDE, 190 + 3 * 106, opts)), "")
 
 CreateFrame, UIParent, GameTooltip = saved.CreateFrame, saved.UIParent, saved.GameTooltip
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-assert(failed == 0, "column choice tests failed")

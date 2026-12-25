@@ -89,15 +89,7 @@ assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Butler = ns.Butler
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local function For(itemID)
   local answer = Butler:Advise(itemID)
@@ -184,10 +176,3 @@ ns.QueueMail.IsDisenchanterPlaying = function() error("broken") end
 Butler:Forget()
 check("one that raises: nil", Butler:Advise(1).youDisenchant, nil)
 ns.QueueMail.IsDisenchanterPlaying = nil
-
-print("")
-if failures > 0 then
-  error(string.format("%d forEnchanting check(s) failed", failures))
-end
-print("  all forEnchanting checks passed")
-print("")

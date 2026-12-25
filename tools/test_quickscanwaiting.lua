@@ -157,17 +157,11 @@ C_AuctionHouse.GetReplicateItemInfo = function(index)
         "Rival", "Rival-TestRealm", 0, row[3], true
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function said(text)
     for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
     return false
 end
-
 
 local function wipe() for k in pairs(priceTable) do priceTable[k] = nil end end
 local function fresh()
@@ -300,5 +294,3 @@ Scanner:REPLICATE_ITEM_LIST_UPDATE()
 Scanner:AUCTION_HOUSE_CLOSED()
 Scanner:AUCTION_HOUSE_SHOW()
 check("a finished scan is not read again", Scanner:ReadWaitingSnapshot() == false)
-
-print(("\n%d check(s) passed\n"):format(checks))

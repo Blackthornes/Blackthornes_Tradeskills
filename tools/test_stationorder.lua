@@ -13,9 +13,7 @@
 --      ready, even when a part from the next group frees more bag space.
 --   5. A craft never comes before a sub-craft of its own.
 
-local GLOBALS = { "GetTime", "time", "C_Timer" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "GetTime", "time", "C_Timer" })
 
 local function noop() end
 GetTime = function() return 100 end
@@ -110,13 +108,7 @@ Queue.Notify = noop
 Queue.GetAll = function() return ns.db.queue end
 Crafting.GetReadiness = function(_, id) return ns.Profit:GetCraftableCount(id) > 0 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-62s %-28s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Order()
     local names = {}
@@ -189,8 +181,3 @@ for _, row in ipairs(ns.db.queue) do
     seen[row.recipeID] = true
 end
 check("every part comes after what it is made from", fine, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " station order check(s) failed") end

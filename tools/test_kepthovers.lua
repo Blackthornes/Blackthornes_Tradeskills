@@ -34,15 +34,7 @@ for _, file in ipairs({ "Core/Util.lua", "Data/Mail.lua", "Data/Recipes.lua",
 end
 local Mail, Demand, Recipes = ns.Mail, ns.Demand, ns.Recipes
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-60s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-60s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 math.randomseed(7)
 local random = math.random
@@ -201,8 +193,3 @@ check("a craft three lists hold is asked about once", (times[1] or 0) + (times[4
 ns.Cooldowns.HasCooldown = function(_, recipeID) return recipeID == 4 end
 Cost:RebuildOutputIndex()
 check("the next pass asks afresh", Made(Cost.altRecipeByOutput), "101=1@alt 103=3@alt 105=5@third")
-
-print("")
-if failures > 0 then error(string.format("%d kept hover check(s) failed", failures)) end
-print("  all kept hover checks passed")
-print("")

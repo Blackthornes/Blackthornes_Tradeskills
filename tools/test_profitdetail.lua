@@ -9,12 +9,7 @@
 -- first name, and the last name's initial as well when another character has
 -- the same first name. The full name is on the row's tooltip.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 --------------------------------------------------------------------------------
 -- Short names
@@ -484,7 +479,6 @@ for _, line in ipairs(enchant) do if line.text == "Set Keep in Stock" then offer
 check("a craft with nothing to hold has no Set Keep in Stock", not offered)
 ns.StockBox = oldStock
 
-
 print("\nlists that read faster: 7 Days, the sell bar, the cards")
 do
     local ProfitTab = ns.ProfitTab
@@ -552,5 +546,3 @@ do
     ns.Recipes.GetAll, ns.Prices.GetLastScan = oldGetAll, oldLast
     ns.PriceGraph.Series, time = oldSeries, oldTime
 end
-
-print(("\n%d check(s) passed\n"):format(checks))

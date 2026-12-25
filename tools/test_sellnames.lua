@@ -53,12 +53,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- 1. The name comes in: only that row is drawn again.
 local feather = { itemID = 279985, label = Label(279985) }
@@ -126,4 +121,3 @@ check("a loaded item keeps the game's label", LabelFor(300004, { link = bagLink 
 
 PostPanel.Refresh = realRefresh
 CreateFrame, C_Timer = savedCreate, savedTimer
-print(("sellnames: %d checks passed"):format(checks))

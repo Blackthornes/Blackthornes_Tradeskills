@@ -136,12 +136,7 @@ C_AuctionHouse.GetReplicateItemInfo = function(index)
         "Rival", "Rival-TestRealm", 0, row[3], true
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 local function said(text)
     for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
     return false
@@ -238,5 +233,3 @@ Scanner:REPLICATE_ITEM_LIST_UPDATE()
 -- The game counted the scan when it was sent, so its answer is kept
 -- (tools/test_quickscanwaiting.lua).
 check("an answer after the scan was cancelled is still read", Prices:Get(SWORD) ~= nil and not Scanner.isScanning)
-
-print(("\n%d check(s) passed\n"):format(checks))

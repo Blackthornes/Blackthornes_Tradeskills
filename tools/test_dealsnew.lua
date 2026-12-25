@@ -22,13 +22,7 @@ ns.db = {}
 assert(loadfile(lfs_cwd .. "/Logic/VendorFlips.lua"))("Blackthornes_TS", ns)
 local VendorFlips = ns.VendorFlips
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Rows(...)
     local rows = {}
@@ -93,6 +87,3 @@ check("a deal by another route counts", merged.isNew, true)
 lastScan = 300
 rows = Mixed({ { 99, true } })
 check("once it clears them, it is new", rows[99].isNew, true)
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d deals-new check(s) failed"):format(failed)) end

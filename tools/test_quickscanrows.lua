@@ -13,9 +13,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
 local function noop() end
 
@@ -100,16 +98,7 @@ local function QuickScan(snapshot)
     Scanner:ReadReplicateResults(#rows)
 end
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then
-        passed = passed + 1
-        print(("  ok    %s"):format(label))
-    else
-        failed = failed + 1
-        print(("  FAIL  %s"):format(label))
-    end
-end
+local check = Suite.Check
 
 print("")
 print("a commodity nobody has said is one")
@@ -186,9 +175,3 @@ check("a commodity new to this realm is marked too", Prices:Get(WOOL).rowPriceFi
 Prices:Get(WOOL).market = 300
 QuickScan({ { 100, 10000, WOOL } })
 check("and averages on its next scan", Prices:Get(WOOL).market == 240)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "quick scan row checks failed")

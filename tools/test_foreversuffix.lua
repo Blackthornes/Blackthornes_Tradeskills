@@ -18,15 +18,9 @@
 --   5. A suffix that cannot be placed yet still counts as a suffix copy,
 --      but is never saved as a price of its own.
 
-local GLOBALS = { "time", "GetTime", "C_Item", "GetItemInfo", "GetLocale", "C_AuctionHouse" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "time", "GetTime", "C_Item", "GetItemInfo", "GetLocale", "C_AuctionHouse" })
 
-local passed, failed = 0, 0
-local function check(label, condition)
-    if condition then passed = passed + 1 else failed = failed + 1 end
-    print(("  %s  %s"):format(condition and "ok" or "WRONG", label))
-end
+local check = Suite.Check
 
 local now = 1000000
 time = function() return now end
@@ -178,8 +172,3 @@ Util.HasFunction = function() return true end
 check("a copy not placed yet is passed over", ns.Scanner.ReplicateSuffix(1) == nil)
 Prices:LearnSuffix(EAGLE, EAGLE_KEY)
 check("a placed one is read", ns.Scanner.ReplicateSuffix(2) == EAGLE_KEY)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then error(("%d check(s) failed"):format(failed)) end

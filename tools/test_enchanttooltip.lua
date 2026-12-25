@@ -72,11 +72,7 @@ do
 end
 EnchantTooltip.fired, EnchantTooltip.cache, EnchantTooltip.shown = {}, {}, 0
 
-local function check(label, got, want)
-  if got ~= want then
-    error(("%s: got %s, want %s"):format(label, tostring(got), tostring(want)), 2)
-  end
-end
+local check = Suite.Same
 
 local lines = EnchantTooltip:LinesFor(BRACER)
 check("total first", lines[1][1], "Materials")
@@ -132,5 +128,3 @@ check("old lines read again", costCalls, 3)
 ns.Config = { Get = function(_, key) if key == "tooltipEnchantCosts" then return false end end }
 check("turned off", EnchantTooltip:Decorate(Tooltip(BRACER), nil), "quiet")
 ns.Config = nil
-
-print("test_enchanttooltip: ok")

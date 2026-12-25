@@ -111,12 +111,7 @@ local realNew = ns.NewModule
 ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local requests = {}
 ns.Posting = {
@@ -260,5 +255,3 @@ for _, lang in ipairs({ "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
 end
 local de = assert(io.open(lfs_cwd .. "/Locale/deDE.lua")):read("*a")
 check("German in du", de:find('"Umschalt-Klick auf Einstellen stellt es trotzdem ein."', 1, true) ~= nil)
-
-print(("\n%d checks passed"):format(checks))

@@ -83,7 +83,6 @@ Prices.GetUnitsSoldPerDay = function() return perDay end
 local demand
 ns.Demand = { Get = function() return demand end }
 
-
 local Util = ns.Util
 local mine = {}
 Prices.GetMyLimits = function() return nil end
@@ -113,14 +112,7 @@ local function Reset()
     Util.wholeSilverOnly = nil
 end
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-58s %-10s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
-
+local check = Suite.Same
 
 print("")
 print("the start")
@@ -221,7 +213,3 @@ check("as average", select(2, Profit:ChoosePostPrice(SILK)), "average")
 check("Post at Minimum Profit can raise it", Profit.RIVAL_BASES.average, true)
 
 time, GetTime, CreateFrame, C_Item = savedTime, savedGetTime, savedCreateFrame, savedItem
-
-print("")
-assert(failures == 0, failures .. " list at check(s) failed")
-print("all list at checks passed")

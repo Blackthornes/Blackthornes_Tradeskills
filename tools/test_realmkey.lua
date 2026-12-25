@@ -23,18 +23,10 @@ ns.db = { characters = {
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
 local Queue = ns.Queue
 
-local failures = 0
-local function check(label, got, want)
-    local ok = got == want
-    if not ok then failures = failures + 1 end
-    print(("  %s  %-50s %s"):format(ok and "ok  " or "FAIL", label, tostring(got)))
-end
+local check = Suite.Same
 
 print("realms: one realm, two accounts")
 check("the other account's server counts as this realm", Queue:CanMail("Player-6933-A", "Player-6929-B"), true)
 check("the other side still cannot be mailed", Queue:CanMail("Player-6933-A", "Player-6929-C"), false)
 check("another kind of realm is another realm", Queue:CanMail("Player-6933-A", "Player-7000-D"), false)
 check("a realm not read yet is not held against it", Queue:CanMail("Player-6933-A", "Player-7000-E"), true)
-
-if failures > 0 then error(failures .. " realm check(s) failed") end
-print("all checks passed")

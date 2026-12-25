@@ -14,10 +14,8 @@
 --      empty words and Show All, which puts both filters back.
 --   5. Both are kept between sessions (levelUpHaveSkill, levelUpLearnFrom).
 
-local GLOBALS = { "wipe", "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetProfessions",
-  "GetProfessionInfo", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "time", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "wipe", "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetProfessions",
+  "GetProfessionInfo", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "time", "GetTime" })
 
 local function noop() end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
@@ -208,15 +206,7 @@ end
 
 assert(loadfile(lfs_cwd .. "/UI/Tab_LevelUp.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local container = Obj()
 local tab = tabs.levelup
@@ -561,10 +551,3 @@ do
   check("mid-build it builds them afresh", afresh > 0, true)
   made.search.onChange("")
 end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failures > 0 then error(string.format("%d learn filter check(s) failed", failures)) end
-print("  all learn filter checks passed")
-print("")

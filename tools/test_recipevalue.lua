@@ -96,11 +96,7 @@ local function NamedRow(text, extra)
   return row
 end
 
-local function check(label, got, want)
-  if got ~= want then
-    error(("%s: expected %s, got %s"):format(label, tostring(want), tostring(got)), 2)
-  end
-end
+local check = Suite.Same
 
 --------------------------------------------------------------------------------
 -- What a recipe is worth
@@ -546,5 +542,3 @@ do
   check("a sellable craft still shows one", RecipeValue:ValueFor(102), 500)
   ns.Util.IsBoundOnPickup = nil
 end
-
-print("test_recipevalue: ok")

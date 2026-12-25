@@ -139,14 +139,7 @@ end
 
 --------------------------------------------------------------------------------
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local GREY, WHITE, GREY_NO_SLOT = 4582, 2318, 4584
 
@@ -190,9 +183,4 @@ end
 
 print("")
 
-if failures > 0 then
-    error(("%d check(s) failed"):format(failures), 0)
-end
-
 print("PASS -- greys stay with the vendor")
-print("")

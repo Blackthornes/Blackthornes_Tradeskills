@@ -16,9 +16,7 @@
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
-local GLOBALS = { "CreateFrame", "C_TradeSkillUI", "C_Item", "ITEM_QUALITY_COLORS" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "C_TradeSkillUI", "C_Item", "ITEM_QUALITY_COLORS" })
 
 local function noop() end
 
@@ -74,14 +72,7 @@ end
 ns.Config = { Get = function() return nil end, GetCharacterKey = function() return "Player-1-ME" end }
 ns.Crafting = { IsBusy = function() return false end, GetReadiness = function() return true end }
 
-local passed, failed = 0, 0
-
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %s", label, ok and "ok" or
-        ("WRONG\n      got    " .. tostring(got) .. "\n      wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Count(text, word)
     local _, found = text:gsub(word, "")
@@ -353,10 +344,3 @@ do
 end
 
 ns.Queue, ns.db = nil, nil
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("FAIL -- %d of %d craft pane wording checks wrong", failed, passed + failed))
-end
-print(string.format("PASS -- the craft pane's words fit their room (%d checks)", passed))

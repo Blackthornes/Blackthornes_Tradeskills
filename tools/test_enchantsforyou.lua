@@ -9,10 +9,8 @@
 --   4. Theme.SetSpellIcon shows the spell's icon, with the arrow only when
 --      asked, and hides the icon when the client has none.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Texture", "C_Timer", "C_Spell",
-  "GetSpellTexture", "BlackthornesEquipment" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Texture", "C_Timer", "C_Spell",
+  "GetSpellTexture", "BlackthornesEquipment" })
 C_Timer = nil
 GetSpellTexture = nil
 
@@ -48,12 +46,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Upgrades.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Theme.lua"))("Blackthornes_TS", ns)
 local Upgrades, Theme = ns.Upgrades, ns.Theme
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nasking Equipment")
 local asked = 0
@@ -122,7 +115,3 @@ check("no icon from the client hides it", not icon:IsShown())
 check("and its arrow", ArrowShown() == false)
 Theme.SetItemIcon(icon, nil)
 check("an item icon after clears it", not icon:IsShown())
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print(("\n%d check(s) passed\n"):format(checks))

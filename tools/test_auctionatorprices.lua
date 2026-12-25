@@ -12,9 +12,7 @@
 --   7. A stale price of your own gives way to Auctionator's only when
 --      Auctionator saw the item a whole day later; a fresh one never asks.
 
-local GLOBALS = { "TSM_API", "Auctionator", "GetTime" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "TSM_API", "Auctionator", "GetTime" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -48,12 +46,7 @@ assert(loadfile(lfs_cwd .. "/Logic/TSMPrices.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/AuctionatorPrices.lua"))("Blackthornes_TS", ns)
 local Prices, Auc = ns.Prices, ns.AuctionatorPrices
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\nAuctionator prices")
 
@@ -155,6 +148,3 @@ Auctionator.API.v1.GetAuctionPriceByItemID = function() return 0 end
 check("zero is no price", Prices:GetValue(2594) == nil)
 Auctionator = { API = {} }
 check("an Auctionator without the v1 API counts as not loaded", not Auc:Loaded())
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d check(s) passed\n"):format(checks))

@@ -46,12 +46,7 @@ ns.Theme, ns.Widgets = {}, {}
 assert(loadfile(lfs_cwd .. "/UI/GoldGoal.lua"))("Blackthornes_TS", ns)
 local UI = ns.GoldGoalUI
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 print("\ngold sources: the game's statistics")
 stats[98] = "1,204"
@@ -115,4 +110,3 @@ check("quests with no gold still say how many", Find(lines, "Quests").note == "3
 check("big counts grouped", UI.Count(1234567) == "1,234,567" and UI.Count(12) == "12")
 
 GetStatistic, BlackthornesFarmer, time = saved.GetStatistic, saved.BlackthornesFarmer, saved.time
-print(("\n%d check(s) passed\n"):format(checks))

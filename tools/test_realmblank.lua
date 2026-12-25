@@ -17,11 +17,7 @@
 --   4. A new character's record takes the remembered realm, not "?".
 --   5. Your own listings stay yours with a blank realm.
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-62s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 local realmName = "CAMWOW US2 Realm 7 PvE"
 local playerGUID = "Player-6933-A"
@@ -418,5 +414,3 @@ do
 end
 
 realmName = "Forever PvE"
-if failures > 0 then error(failures .. " realm blank check(s) failed") end
-print("all checks passed")

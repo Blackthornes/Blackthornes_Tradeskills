@@ -13,12 +13,7 @@
 --      limit when its turn to go first comes.
 --   4. Every item is still handled once, in order, and both finish.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local onUpdate
 local savedCreateFrame, savedProfile, savedGetTime, savedHandler =
@@ -144,5 +139,3 @@ check("nothing to do finishes at once", own.done == 1)
 
 CreateFrame, debugprofilestop, GetTime, geterrorhandler =
     savedCreateFrame, savedProfile, savedGetTime, savedHandler
-
-print(("\n%d checks passed"):format(checks))

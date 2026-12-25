@@ -19,18 +19,11 @@
 --      is never marked as refused (found 2026-12-12: a refusal a few
 --      seconds after a move marked the moved item for good).
 
-local GLOBALS = { "C_Item", "C_Container", "GetTime", "CreateFrame", "SpellIsTargeting",
+Suite.Keep({ "C_Item", "C_Container", "GetTime", "CreateFrame", "SpellIsTargeting",
   "SPELL_FAILED_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED", "time", "hooksecurefunc",
-  "GetCursorInfo", "GetMouseFoci", "GetMouseFocus", "UIParent", "InCombatLockdown", "IsPlayerSpell" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+  "GetCursorInfo", "GetMouseFoci", "GetMouseFocus", "UIParent", "InCombatLockdown", "IsPlayerSpell" })
 
-local checks = 0
-local function check(label, condition)
-  checks = checks + 1
-  if not condition then error(("FAILED: %s"):format(label), 2) end
-  print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 -- 1. No file the game loads touches C_Container but to read it.
 local root = lfs_cwd .. "/"
@@ -294,6 +287,3 @@ clock = clock + 1
 Log:OnUIError("UI_ERROR_MESSAGE", 0, "Item cannot be disenchanted")
 check("and so does one whose lock came after the cast", ns.db.refusedDisenchant[LATE] == true)
 Lock(9, false)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("baguse_notaint: %d checks passed"):format(checks))

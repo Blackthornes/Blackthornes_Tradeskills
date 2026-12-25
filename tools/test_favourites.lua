@@ -34,12 +34,7 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 
 assert(loadfile(lfs_cwd .. "/UI/Tab_Prices.lua"))("Blackthornes_TS", ns)
 
-local failures = 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-52s %-8s %s"):format(label, tostring(got), ok and "ok" or ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local function Found(rows, itemID)
     for _, row in ipairs(rows) do if row.itemID == itemID then return true end end
@@ -81,6 +76,3 @@ check("a pruned price keeps its star",                   ns.Prices:IsFavourite(L
 check("and the item still shows",                        Found(ns.UI._PricesList("", true), LINEN), true)
 
 ns.UI._PricesList("", false)
-
-if failures > 0 then error(("%d favourites check(s) failed"):format(failures)) end
-print("  favourites: all checks passed")

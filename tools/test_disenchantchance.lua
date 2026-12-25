@@ -23,12 +23,7 @@ assert(loadfile(lfs_cwd .. "/UI/Tab_Disenchanting.lua"))("Blackthornes_TS", ns)
 
 local ChanceText = rawget(ns.UI, "DisenchantChanceText")
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 check("the tab hands its chance words to the tests", type(ChanceText) == "function")
 check("a 0.5% Nexus Crystal does not read 1%", ChanceText({ chance = 0.005 }) ~= "1%")
@@ -37,5 +32,3 @@ check("a 2.5% chance keeps its decimal", ChanceText({ chance = 0.025 }) == "2.5%
 check("a 58% chance stays whole", ChanceText({ chance = 0.58 }) == "58%")
 check("a 75% chance of 1.5 on average", ChanceText({ chance = 0.75, min = 1, max = 2 }) == "75% (1.5)")
 check("no outcome, no words", ChanceText(nil) == "")
-
-print(("disenchant chance: %d checks passed"):format(checks))

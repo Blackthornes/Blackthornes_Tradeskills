@@ -22,12 +22,7 @@ local function Fresh(settings, withDb)
     return ns.Theme, ns
 end
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-56s %-8s %s", label, tostring(got), ok and "ok" or ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 print("1. before the saved settings")
 local Theme, ns = Fresh({ textSize = "larger" }, false)
@@ -54,6 +49,3 @@ Theme = Fresh(settings, true)
 check("Normal", Theme.sizes.small, 11)
 settings.textSize = "larger"
 check("a change waits for /reload", Theme.sizes.small, 11)
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-assert(failed == 0, "text size checks failed")

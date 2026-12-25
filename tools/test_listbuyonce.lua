@@ -15,11 +15,7 @@
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
-local passed, failed = 0, 0
-local function check(label, ok, got)
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-66s %s", label, ok and "ok" or ("WRONG" .. (got ~= nil and (", got " .. tostring(got)) or ""))))
-end
+local check = Suite.Check
 
 local LIST = { 1250, 1251, 1252 }
 
@@ -159,6 +155,3 @@ do
     game:BuyCommodity(1251, 4)
     check("one item's search: 2 still needed", BQ:WantFor(1251).quantity == 2, BQ:WantFor(1251).quantity)
 end
-
-print(string.format("\n%d passed, %d failed", passed, failed))
-if failed > 0 then error(failed .. " check(s) failed") end

@@ -72,12 +72,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 
 local Queue, Crafting = ns.Queue, ns.Crafting
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Manual(recipeID)
     local _, entry = Queue:Find(recipeID, true)
@@ -142,5 +137,3 @@ Crafting:OnBagUpdate()
 
 check("the recipe that was cast counted down", Manual(OIL_B) and Manual(OIL_B).quantity == 1)
 check("the other one did not", Manual(OIL_A) and Manual(OIL_A).quantity == 2)
-
-print(("\n%d check(s) passed\n"):format(checks))

@@ -7,12 +7,7 @@
 -- everything looks unlearned) is ignored, and learning it again brings the
 -- crafts back.
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 UnitName = function() return "Bob" end
 UnitGUID = function() return "Player-1-A" end
@@ -168,5 +163,3 @@ check("a client with no book lets them go once settled", not anyLearned())
 Recipes.loginSettled = nil
 levels[197], levels[2948], levels[186], levels[2946] = 1, 1, 150, 150
 Recipes:RefreshProfessions()
-
-print(("\n%d check(s) passed\n"):format(checks))

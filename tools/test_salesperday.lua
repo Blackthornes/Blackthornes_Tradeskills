@@ -31,17 +31,7 @@ ns.Config = {
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 local Prices = ns.Prices
 
-local failures = 0
-local function check(label, got, want)
-  local ok = got == want
-  if type(got) == "number" and type(want) == "number" then ok = math.abs(got - want) < 0.005 end
-  if not ok then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 -- Stock falls from 100 to 80 over 4 hours, in a straight line.
 local function Series(step)
@@ -79,8 +69,3 @@ check("no record has no answer", Prices:GetSalesPerDay(99), nil)
 check("listings gone: the 20 that left", Prices:GetListingsGone(1), 20)
 check("listings gone: nothing unchanged", Prices:GetListingsGone(4), 0)
 check("listings gone: no record, no answer", Prices:GetListingsGone(99), nil)
-
-print("")
-if failures > 0 then error(string.format("%d sales-per-day check(s) failed", failures)) end
-print("  all sales-per-day checks passed")
-print("")

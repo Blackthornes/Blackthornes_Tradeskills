@@ -5,9 +5,7 @@
 -- too (UI:OpenWithShop). Now Stay Closed holds at all three places, and
 -- Vendors still opens it at a vendor.
 
-local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" })
 
 local function noop() end
 local function NewFrame()
@@ -99,13 +97,7 @@ local panes = 0
 CraftPanel.Attach = function() panes = panes + 1 end
 CraftPanel:OnEnable()
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    local ok = got == want
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(string.format("  %-58s %-6s %s", label, tostring(got), ok and "ok" or
-        ("WRONG, wanted " .. tostring(want))))
-end
+local check = Suite.Same
 
 local function Reset()
     window.shown = false
@@ -193,11 +185,4 @@ do
     check("and closes it as the vendor closes", window:IsShown(), false)
     ns.SharedWindow = nil
     UI.OneWindowOn = function() return false end
-end
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-if failed > 0 then
-    error(string.format("%d check(s) failed", failed))
 end

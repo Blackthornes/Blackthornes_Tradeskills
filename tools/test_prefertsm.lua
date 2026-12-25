@@ -11,9 +11,7 @@
 --   5. The rival (undercut) price never comes from TSM.
 --   6. No TSM price, or TSM Prices unticked: the usual way.
 
-local GLOBALS = { "TSM_API", "GetTime", "C_Timer", "time" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "TSM_API", "GetTime", "C_Timer", "time" })
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -56,12 +54,7 @@ function Prices:GetMine(itemID)
     if entry then return entry[1], entry[2] end
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function Scan(itemID, market, hoursOld)
     priceTable[itemID] = { market = market, min = market, rivalMin = market - 1,
@@ -200,6 +193,3 @@ settings.preferTsmPrices = true
 settings.tsmPrices = false
 check("TSM Prices off, PrefersTSM says no", not Prices:PrefersTSM())
 check("TSM Prices off, your own scan stays", Prices:GetValue(1) == 500)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print(("\n%d check(s) passed\n"):format(checks))

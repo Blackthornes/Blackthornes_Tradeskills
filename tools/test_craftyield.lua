@@ -62,12 +62,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
 
 local Queue, Crafting = ns.Queue, ns.Crafting
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function quantity(id)
     local _, entry = Queue:Find(id)
@@ -149,5 +144,3 @@ check("no craft line is said while it is off", #printed == before)
 settings.craftChat = nil
 
 GetTime = savedGetTime
-
-print(("\n%d check(s) passed\n"):format(checks))

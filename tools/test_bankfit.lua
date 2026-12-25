@@ -12,9 +12,7 @@
 --   4. The picked item's title and the line under it were cut off with "..."
 --      for a long name or a long line of coins.
 
-local GLOBALS = { "CreateFrame", "GameTooltip", "C_Item", "C_Timer", "time", "Enum" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
+Suite.Keep({ "CreateFrame", "GameTooltip", "C_Item", "C_Timer", "time", "Enum" })
 
 local function noop() end
 
@@ -150,13 +148,7 @@ end
 
 local BankView, Banks, Util = ns.BankView, ns.Banks, ns.Util
 
-local passed, failed = 0, 0
-local function check(label, got, expected)
-    local ok = got == expected
-    if ok then passed = passed + 1 else failed = failed + 1 end
-    print(("  %-56s %-14s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local view = Frame()
 BankView.Build(view)
@@ -289,9 +281,3 @@ local line = detail and Plain(detail.subtitle.text) or ""
 check("the line under it fits",                        #line * 11 * 0.6 <= 256, true)
 check("it reads Held: and Worth:",                      line:find("Held:", 1, true) ~= nil
     and line:find("Worth:", 1, true) ~= nil, true)
-
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "bank view checks failed")

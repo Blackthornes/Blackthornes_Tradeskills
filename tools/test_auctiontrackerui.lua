@@ -213,16 +213,7 @@ C_Timer = { After = noop, NewTicker = function() return { Cancel = noop } end }
 UISpecialFrames = {}
 tinsert = table.insert
 
-local passed, failed = 0, 0
-local function check(label, got, want)
-    if got == want then
-        passed = passed + 1
-        print(("  ok    %-56s %s"):format(label, tostring(got)))
-    else
-        failed = failed + 1
-        print(("  FAIL  %-56s got %s, wanted %s"):format(label, tostring(got), tostring(want)))
-    end
-end
+local check = Suite.Same
 
 local settings = { auctionTracker = false, auctionTrackerEffects = "full" }
 local ns = {}
@@ -447,6 +438,3 @@ check("off again: hidden", UIx.frame:IsShown(), false)
 
 Motion:FinishAll()
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-print("")
-print(("%d passed, %d failed"):format(passed, failed))
-assert(failed == 0, "auction tracker window checks failed")

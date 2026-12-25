@@ -51,14 +51,7 @@ local Util = ns.Util
 
 local UnitPriceFromStack = Util.UnitPriceFromStack
 
-local failures = 0
-
-local function check(label, got, expected)
-    local ok = got == expected
-    if not ok then failures = failures + 1 end
-    print(("  %-54s %-8s %s"):format(label, tostring(got), ok and "ok" or
-        ("FAILED, expected " .. tostring(expected))))
-end
+local check = Suite.Same
 
 local LINEN_BAG, CLOTH, UNCACHED = 4238, 2589, 99999
 maxStacks = { [LINEN_BAG] = 1, [CLOTH] = 20 }
@@ -115,10 +108,4 @@ check("and still refuses the impossible division",
 
 print("")
 
-if failures > 0 then
-    print(("FAIL -- %d check(s) failed"):format(failures))
-    os.exit(1)
-end
-
 print("PASS -- a price is only divided by a number that could be a stack")
-print("")

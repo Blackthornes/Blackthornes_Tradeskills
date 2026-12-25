@@ -132,15 +132,7 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/ShuffleView.lua"))("Blackthornes_TS", ns)
 local View = ns.ShuffleView
 
-local failures = 0
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-52s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-52s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local view = Frame()
 View.Build(view)
@@ -201,6 +193,3 @@ check("odds line", detail.odds.text, "Disenchant odds come from what you've brok
 
 print("\nshuffles: signs")
 check("zero has no sign", View.Signed(0), "0c")
-
-if failures > 0 then error(failures .. " shuffle view checks failed") end
-print("\nshuffle view checks passed")

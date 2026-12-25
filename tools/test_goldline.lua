@@ -30,16 +30,8 @@ local chunk = assert(loadfile(lfs_cwd .. "/Logic/GoldLog.lua"))
 chunk("Blackthornes_TS", ns)
 
 local GL = ns.GoldLog
-local failures = 0
 
-local function check(label, got, want)
-  if got ~= want then
-    failures = failures + 1
-    print(string.format("  FAIL  %-56s got %s, wanted %s", label, tostring(got), tostring(want)))
-  else
-    print(string.format("  ok    %-56s %s", label, tostring(got)))
-  end
-end
+local check = Suite.Same
 
 local NOW = os.time({ year = 2026, month = 10, day = 22, hour = 12 })
 time = function(t) if t then return os.time(t) end return NOW end
@@ -91,5 +83,3 @@ check("nothing written under a name", kept["Ana-Realm A"], nil)
 
 GetMoney = nil
 time, date = savedTime, savedDate
-if failures > 0 then error(failures .. " failure(s)") end
-print("\nall checks passed")

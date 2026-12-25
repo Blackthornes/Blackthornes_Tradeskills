@@ -131,12 +131,7 @@ local function deliver()
     end
 end
 
-local checks = 0
-local function check(label, condition)
-    checks = checks + 1
-    if not condition then error(("FAILED: %s"):format(label), 2) end
-    print(("  ok  %s"):format(label))
-end
+local check = Suite.Check
 
 local function find(list, pred)
     for _, v in ipairs(list) do if pred(v) then return v end end
@@ -251,5 +246,3 @@ check("a list with no name is dropped", #clean.lists == 1)
 local stranger = #(bob.ns.db.linkedShoppingLists or {})
 bob.ns.AccountLink:OnLists("Stranger", { hash = "1", data = { lists = { { n = "Mine", i = { { WOOL, 1 } } } } } }, "WHISPER")
 check("lists from anyone else are never taken", bob.ns.db.linkedShoppingLists == nil and stranger == 0)
-
-print(("\n%d checks passed"):format(checks))

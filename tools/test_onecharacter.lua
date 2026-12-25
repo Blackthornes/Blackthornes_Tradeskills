@@ -26,11 +26,7 @@ UnitFactionGroup = function() return "Horde" end
 GetRealmName = function() return "Forever PvE" end
 time = function() return 1000 end
 
-local failures = 0
-local function Check(name, ok, detail)
-    print(string.format("  %-60s %s", name, ok and "ok" or ("FAIL " .. tostring(detail))))
-    if not ok then failures = failures + 1 end
-end
+local Check = Suite.Check
 
 local function Load(db, charDb)
     local ns = {}
@@ -191,6 +187,3 @@ Check("an old record of the first name is the character playing", C:IsPlaying("A
 Check("another first name is not", not C:IsPlaying("Bob-R"))
 Check("another Ana is not", not C:IsPlaying("Player-1-00B"))
 Check("nil is nobody", not C:IsPlaying(nil) and not C:Same(nil, nil))
-
-if failures > 0 then error(("%d check(s) failed"):format(failures)) end
-print("one character: all checks passed")
