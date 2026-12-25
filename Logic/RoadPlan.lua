@@ -2186,8 +2186,8 @@ function RoadPlan.FishTexts(step, professionName, level, current)
     elseif step.held then
         texts.lines[1] = L.Format("You have the book. Read it to learn Expert %s.", professionName)
     elseif index == 3 and step.auction then
-        texts.lines[1] = L.Format("Buy it at the auction house. It's cheaper there. Read it to learn Expert %s.",
-            professionName)
+        texts.lines[1] = L.Format("The %s can be found on the AH for less. I recommend shopping there. Read it to learn Expert %s.",
+            RoadPlan.ItemName(step.how.item, step.how.title), professionName)
     elseif index == 3 then
         local seller = step.how.sellers[Side() or "A"] or step.how.sellers.A
         texts.lines[1] = L.Format("%s sells it in %s. Read it to learn Expert %s.",
@@ -2281,7 +2281,7 @@ function RoadPlan.Texts(step, professionName, level, line)
         if step.held then
             texts.lines = { L.Format("You have the book. Read it to learn Expert %s.", professionName) }
         elseif step.auction then
-            texts.lines = { L.Format("Buy %s at the auction house. It's cheaper there.",
+            texts.lines = { L.Format("The %s can be found on the AH for less. I recommend shopping there.",
                 ItemName(step.how.item, step.how.title)) }
         elseif now and now.kind == "book" then
             local place = now.place

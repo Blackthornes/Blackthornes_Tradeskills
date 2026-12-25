@@ -844,9 +844,9 @@ local function Book(line)
   end
 end
 for _, case in ipairs({
-  { 185, "Cooking", 16072, "Buy item 16072 at the auction house. It's cheaper there." },
-  { 129, "First Aid", 16084, "Buy item 16084 at the auction house. It's cheaper there." },
-  { 356, "Fishing", 16083, "Buy it at the auction house. It's cheaper there. Read it to learn Expert Fishing." },
+  { 185, "Cooking", 16072, "The item 16072 can be found on the AH for less. I recommend shopping there." },
+  { 129, "First Aid", 16084, "The item 16084 can be found on the AH for less. I recommend shopping there." },
+  { 356, "Fishing", 16083, "The item 16083 can be found on the AH for less. I recommend shopping there. Read it to learn Expert Fishing." },
 }) do
   local line, name, item, words = case[1], case[2], case[3], case[4]
   local hadLabel = ns.Util.GetItemLabel
