@@ -102,6 +102,8 @@ local function Frame()
             return summaryTop
         end,
         SetHeight = function(self, height) self.height = height end,
+        points = {},
+        SetPoint = function(self, point, beside) self.points[point] = beside end,
         shown = true,
         scripts = {},
         Show = function(self) self.shown = true end,
@@ -238,6 +240,16 @@ assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Tab_Profit.lua"))("Blackthornes_TS", ns)
 
 tabs.profit.build(Stub())
+
+-- The summary's rows hang from its top, so its height has to fit the rows it
+-- says it has: 13 of 17 to start with.
+do
+    local tall = false
+    for _, frame in ipairs(frames) do
+        if rawget(frame, "height") == 13 * 17 then tall = true end
+    end
+    check("the summary is as tall as its thirteen rows from the start", tall)
+end
 tabs.profit.refresh()
 local list = lists[#lists]
 
@@ -312,6 +324,16 @@ analyses[1] = setmetatable({ recipeID = 3 }, { __index = analyses[1] })
 list.opts.onClick(analyses[1], 1, "LeftButton")
 check("the graph shows", graphFrame.shown)
 check("the auction cut steps aside", not cut.shown)
+-- The unseen frames under the mouse, found by the line they start at.
+local function HoverFrom(label)
+    for _, frame in ipairs(frames) do
+        if frame.points.TOPLEFT == label then return frame end
+    end
+end
+local depositHover = HoverFrom(deposit)
+check("the hidden deposit line's hover goes with it", depositHover and not depositHover.shown)
+local postAt = Row("You Post At:")
+check("the price's hover starts at the price, not the hidden rival line", HoverFrom(postAt) ~= nil)
 check("and the deposit", not deposit.shown)
 check("Can Make stays", profit.shown)
 check("and so does a day", perHour.shown)
@@ -322,6 +344,8 @@ list.opts.onClick(analyses[1], 1, "LeftButton")
 check("back to the materials, the graph goes", not graphFrame.shown)
 check("and the cut comes back", cut.shown)
 check("with the deposit", deposit.shown)
+check("and its hover", depositHover.shown)
+check("the price's hover covers the rival line again", HoverFrom(postAt) == nil)
 
 print("\na short pane with gold an hour showing")
 
@@ -537,6 +561,28 @@ do
     check("Crafts That Pay counts the ones that pay", Shown("2"))
     check("of every craft in view", Shown("of 3"))
     check("Prices Read says how long ago", Shown("1h ago"))
+    -- The list leaves out crafts of a dropped profession, ignored ones and,
+    -- with the switch on, camp crafts, so the count does too.
+    local oldDropped, oldIgnored = ns.Recipes.IsDropped, ns.Profit.IsIgnored
+    local oldCamp, oldHides = ns.Profit.NeedsCamp, ns.Profit.HidesCamp
+    ns.Recipes.GetAll = function()
+        local all = {}
+        for id = 1, 7 do all[id] = { outputItemID = id * 100 } end
+        return all
+    end
+    ns.Recipes.IsDropped = function(_, recipe) return recipe.outputItemID == 500 end
+    ns.Profit.IsIgnored = function(_, recipeID) return recipeID == 6 end
+    ns.Profit.NeedsCamp = function(recipeID) return recipeID == 7 end
+    ns.Profit.HidesCamp = function() return true end
+    checkboxes["All Characters:"](false)
+    ProfitTab.UpdateCards({})
+    check("of only the crafts the list can show", Shown("of 4"))
+    ns.Profit.HidesCamp = function() return false end
+    ProfitTab.UpdateCards({})
+    check("camp crafts count while they show", Shown("of 5"))
+    ns.Recipes.IsDropped, ns.Profit.IsIgnored = oldDropped, oldIgnored
+    ns.Profit.NeedsCamp, ns.Profit.HidesCamp = oldCamp, oldHides
+    checkboxes["All Characters:"](true)
     ProfitTab.UpdateCards({})
     check("with nothing listed, the best is a dash", Shown("--"))
     ns.Recipes.GetAll, ns.Prices.GetLastScan = oldGetAll, oldLast

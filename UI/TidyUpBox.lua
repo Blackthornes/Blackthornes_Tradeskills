@@ -126,6 +126,9 @@ function TidyUpBox:Open(days, onCancel, onDone)
     days = TidyUp and TidyUp.Valid(days) or 0
     if days == 0 then return false end
     local frame = self:Build()
+    -- Opened again over itself with no cancel of its own, the first one's
+    -- still puts the page back.
+    if onCancel == nil and self.open then onCancel = self.onCancel end
     self.days, self.onCancel, self.onDone, self.open = days, onCancel, onDone, true
     self.ask = (self.ask or 0) + 1
     local ask = self.ask

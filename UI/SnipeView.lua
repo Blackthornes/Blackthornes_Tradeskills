@@ -497,8 +497,9 @@ local function ClickRow(find, _, mouseButton)
     local pending = snipe.pending
     if pending and pending.find == find then
         if SnipeView.Payable(pending) then snipe:Pay() end
-    elseif pending and pending.auto and snipe.armed ~= pending then
-        -- A quiet ready for another row gives way to the row clicked.
+    elseif pending and pending.auto and snipe.armed ~= pending and pending.phase ~= "buying" then
+        -- A quiet ready for another row gives way to the row clicked, never
+        -- one already being paid for.
         snipe:CancelBuy()
         snipe:Buy(find)
     elseif not pending then

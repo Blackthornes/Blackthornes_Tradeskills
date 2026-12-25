@@ -25,6 +25,7 @@ local function Frame()
     local frame = { attributes = {}, scripts = {}, shown = false }
     function frame:SetAttribute(key, value) self.attributes[key] = value end
     function frame:GetAttribute(key) return self.attributes[key] end
+    function frame:SetText(text) self.text = text end
     function frame:SetScript(name, fn) self.scripts[name] = fn end
     function frame:HookScript(name, fn) self.scripts[name] = fn end
     function frame:Show() self.shown = true end
@@ -77,6 +78,8 @@ ns.Theme = {
     CreateLabel = function() return Frame() end, Unpack = function() return 1, 1, 1 end,
 }
 
+-- A client in another language: every word gets marked as translated.
+ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return "[" .. key .. "]" end })
 assert(loadfile(lfs_cwd .. "/UI/Disenchanter.lua"))("Blackthornes_TS", ns)
 
 local Disenchanter = ns.Disenchanter
@@ -92,16 +95,16 @@ check("an item that cannot be disenchanted says so", Disenchanter:Check(2002).ok
 
 known = false
 check("a character without Disenchant is told", Disenchanter:Check(1001).why
-    == "This character does not know Disenchant.")
+    == "[This character does not know Disenchant.]")
 known = true
 
 combat = true
-check("not during combat", Disenchanter:Check(1001).why == "Not during combat.")
+check("not during combat", Disenchanter:Check(1001).why == "[Not during combat.]")
 combat = false
 
 bag0[3] = nil
 check("an item no longer carried says so", Disenchanter:Check(1001).why
-    == "That item is no longer in your bags.")
+    == "[That item is no longer in your bags.]")
 bag0[3] = 1001
 
 print("\nthe secure button")
@@ -110,6 +113,7 @@ local tabButton = Frame()
 check("it arms", Disenchanter:Arm(tabButton, 1001, 0, 3) == true)
 
 local overlay = Disenchanter.overlay
+check("its word is in the player's language", overlay.label.text == "[Disenchant]")
 check("as a spell, never a macro that could equip the item",
     overlay:GetAttribute("type") == "spell" and overlay:GetAttribute("macrotext") == nil)
 check("the spell is Disenchant", overlay:GetAttribute("spell") == 13262)

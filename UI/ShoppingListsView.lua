@@ -264,7 +264,15 @@ end
 --------------------------------------------------------------------------------
 
 local function Arm(key)
-    View.armed = { key = key, at = GetTime() }
+    local armed = { key = key, at = GetTime() }
+    View.armed = armed
+    -- Back to Delete once the wait is up; an older wait leaves a newer be.
+    if not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(ARM_SECONDS + 0.1, function()
+        if View.armed ~= armed then return end
+        View.armed = nil
+        View:Refresh(true)
+    end)
 end
 
 local function Armed(key)
@@ -272,9 +280,37 @@ local function Armed(key)
     return armed and armed.key == key and GetTime() - armed.at <= ARM_SECONDS
 end
 
---- Which list and item a row's want box is for.
-local function WantKey(data)
-    return tostring(data.key) .. ":" .. tostring(data.itemID)
+--- A list's own id, or the key of one that has none (the craft queue's,
+--- the other account's). What is typed goes by it: a list's key is its place,
+--- and moves up when one above is deleted.
+local function ListID(key)
+    local list = Lists():Get(key)
+    return list and list.id or key
+end
+
+--- Which list and item a row's boxes hold a number for.
+local function BoxFor(data)
+    return { list = ListID(data.key), itemID = data.itemID }
+end
+
+local function IsFor(typedFor, data)
+    return typedFor ~= nil and typedFor.itemID == data.itemID and typedFor.list == ListID(data.key)
+end
+
+--- Keep a number for the list and item it was typed for. The row may hold
+--- another item by now, or none: a scroll, or another list opened.
+--- `save` is SetWant or SetMaxPay.
+local function SaveTyped(row, typedFor, save, value)
+    if not typedFor then return end
+    for _, entry in ipairs(Lists():Readable()) do
+        if entry.list.id == typedFor.list then
+            Lists()[save](Lists(), entry.index, typedFor.itemID, value)
+            break
+        end
+    end
+    -- On another item the list is being drawn right now; the change itself
+    -- has it drawn again at the next look.
+    if row.data and row.data.kind == "item" and IsFor(typedFor, row.data) then View:Refresh(true) end
 end
 
 -- An item row on a list you can change is taller: under the name and what
@@ -368,14 +404,7 @@ local function CreateRow(row)
 
     row.want = Widgets.CreateNumberBox(row, { width = 46, height = 18, min = 1, max = Lists().MAX_WANT,
         onChange = function(value)
-            local data = row.data
-            -- Only for the item the number was typed for: a scroll can hand
-            -- the row another item while the box has focus.
-            if data and row.wantFor ~= WantKey(data) then return end
-            if data and data.kind == "item" and not data.auto and value then
-                Lists():SetWant(data.key, data.itemID, value)
-                View:Refresh(true)
-            end
+            if value then SaveTyped(row, row.wantFor, "SetWant", value) end
         end })
     row.want:SetPoint("RIGHT", row.itemSearch, "LEFT", -4, 0)
 
@@ -425,13 +454,7 @@ local function CreateRow(row)
     local make = ns.PriceEditor and ns.PriceEditor.MoneyBoxes
     if make then
         row.maxPay = make(row.payHolder, function(copper)
-            local data = row.data
-            -- Only for the item it was typed for (the want box's rule).
-            if not data or row.maxPayFor ~= WantKey(data) then return end
-            if data.kind == "item" and not data.auto then
-                Lists():SetMaxPay(data.key, data.itemID, copper)
-                View:Refresh(true)
-            end
+            SaveTyped(row, row.maxPayFor, "SetMaxPay", copper)
         end)
         for _, box in ipairs(row.maxPay.boxes) do box:SetHeight(16) end
         local width = Theme.TextWidth and Theme.TextWidth(row.payLabel)
@@ -695,21 +718,20 @@ local function UpdateRow(row, entry)
         -- The queue's own list: how many it needs, nothing to change here.
         -- HideAll has put the amount box away.
     else
-        local key = WantKey(entry)
-        local focused = row.want.editBox.HasFocus and row.want.editBox:HasFocus()
-        if focused and row.wantFor ~= key then
-            -- Another item now: what was typed is dropped, not saved on it.
-            row.wantFor = nil
+        local focused = Focused({ row.want })
+        if focused and not IsFor(row.wantFor, entry) then
+            -- Another item now: letting go saves what was typed for the item
+            -- it was typed for (SaveTyped).
             row.want.editBox:ClearFocus()
             focused = false
         end
         if not focused then
             row.want:SetValue(line.want, true)
-            row.wantFor = key
+            row.wantFor = BoxFor(entry)
         end
         row.want:Show()
         row.remove:Show()
-        View:ShowMaxPay(row, entry, key)
+        View:ShowMaxPay(row, entry)
     end
     TallRow(row, not entry.auto and rawget(row, "maxPay") ~= nil)
     row.itemSearch:SetShown(search and true or false)
@@ -717,20 +739,19 @@ end
 
 --- The item's own Most I'll Pay in its boxes, or the list's rule beside
 --- them when it has none.
-function View:ShowMaxPay(row, entry, key)
+function View:ShowMaxPay(row, entry)
     local pay = rawget(row, "maxPay")
     if not pay then return end
     local typing = Focused(pay.boxes)
-    if typing and row.maxPayFor ~= key then
-        -- Another item now: what was typed is dropped, not saved on it.
-        row.maxPayFor = nil
+    if typing and not IsFor(row.maxPayFor, entry) then
+        -- Another item now, as with the amount box.
         pay:Flush()
         typing = false
     end
     local own = entry.line.maxPay
     if not typing then
         pay:Set(own or 0)
-        row.maxPayFor = key
+        row.maxPayFor = BoxFor(entry)
     end
     local rule
     if not own and ns.ListRules and ns.ListRules.Of then
@@ -746,7 +767,7 @@ end
 -- Buy Sets (Logic/ListSets.lua): the foot row, the result line and the rows
 --------------------------------------------------------------------------------
 
-View.spend = {}       -- what was typed in Spend Up To:, by list key (memory only)
+View.spend = {}       -- what was typed in Spend Up To:, by list (ListID), memory only
 
 --- A button just wide enough for its widest word (German runs longer).
 local function FitWidth(words, least, pad)
@@ -774,8 +795,8 @@ function View:CreateSetParts(row)
     if make then
         row.spend = make(row.spendHolder, function(copper)
             local data = row.data
-            if data and data.kind == "sets" and row.spendFor == data.key then
-                View.spend[data.key] = copper > 0 and copper or nil
+            if data and data.kind == "sets" and row.spendFor == ListID(data.key) then
+                View.spend[row.spendFor] = copper > 0 and copper or nil
             end
         end)
         local width = Theme.TextWidth and Theme.TextWidth(row.spendLabel)
@@ -790,7 +811,7 @@ function View:CreateSetParts(row)
         if spend then
             spend:Flush()
             copper = spend:Get()
-            View.spend[data.key] = copper > 0 and copper or nil
+            View.spend[ListID(data.key)] = copper > 0 and copper or nil
         end
         if copper <= 0 then
             if spend then spend.gold.editBox:SetFocus() end
@@ -834,15 +855,16 @@ end
 function View:ShowSpend(row, entry)
     local spend = rawget(row, "spend")
     if spend then
+        local list = ListID(entry.key)
         local typing = Focused(spend.boxes)
-        if typing and row.spendFor ~= entry.key then
+        if typing and row.spendFor ~= list then
             row.spendFor = nil
             spend:Flush()
             typing = false
         end
         if not typing then
-            row.spendFor = entry.key
-            local copper = self.spend[entry.key]
+            row.spendFor = list
+            local copper = self.spend[list]
             if copper then
                 spend:Set(copper)
             else

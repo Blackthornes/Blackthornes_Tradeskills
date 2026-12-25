@@ -360,21 +360,23 @@ function AuctionsView.Lay(rows)
     local heads = {
         undercut = { L["UNDERCUT"], nil },
         cheapest = { L["CHEAPEST"], L["nobody under you"] },
+        overcut = { L["Overcut"], nil },
         unknown = { L["Not Scanned Lately"], L["scan to check"] },
+        alt = { L["On Your Other Characters"], L["as last seen"] },
     }
-    local last
+    -- Gathered by group first: the rows come with overcut and cheapest ones
+    -- mixed, and a heading must never show twice.
+    local groups = {}
     for _, row in ipairs(rows) do
-        local group = row.alt and "alt" or row.state
-        if group ~= last then
-            if group == "alt" then
-                out[#out + 1] = { heading = L["On Your Other Characters"], note = L["as last seen"] }
-            else
-                local head = heads[group] or heads.unknown
-                out[#out + 1] = { heading = head[1], note = head[2] }
-            end
-            last = group
+        local group = row.alt and "alt" or (heads[row.state] and row.state or "unknown")
+        groups[group] = groups[group] or {}
+        table.insert(groups[group], row)
+    end
+    for _, group in ipairs({ "undercut", "cheapest", "overcut", "unknown", "alt" }) do
+        if groups[group] then
+            out[#out + 1] = { heading = heads[group][1], note = heads[group][2] }
+            for _, row in ipairs(groups[group]) do out[#out + 1] = row end
         end
-        out[#out + 1] = row
     end
     return out
 end

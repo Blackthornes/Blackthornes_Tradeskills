@@ -358,6 +358,9 @@ check("When Cheaper starts at List Anyway", UI.under:GetValue() == "list")
 UI.floor.onCommit(2500)
 check("a set price saves", Rules.Of(Lists:Get(herbs)).floor == 2500)
 
+UI.floorKind.onSelect("floor")
+check("Set Price picked again keeps the price", Rules.Of(Lists:Get(herbs)).floor == 2500)
+
 UI.floorKind.onSelect("floorCost")
 check("% of Cost takes the set price off", Rules.Of(Lists:Get(herbs)).floor == nil)
 check("and shows the percent box", UI.floorPercentHolder.shown and not UI.floorMoneyHolder.shown)

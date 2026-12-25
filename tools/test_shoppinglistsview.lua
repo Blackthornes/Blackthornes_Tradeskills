@@ -447,3 +447,125 @@ do
     View:ToggleWindow()
     check("closing it puts the lists away", not win:IsShown() and not View.shown)
 end
+
+-- 8. Delete goes back to its word when the wait is up, by itself: it read
+-- Confirm on, and a click then only asked again.
+do
+    local later = {}
+    C_Timer = { After = function(wait, fn) later[#later + 1] = { wait = wait, fn = fn } end }
+    ns.db.shoppingLists = {}
+    Lists:Make("First")
+    Lists:Make("Second")
+    View:SetShown(true)
+    View.open = 1
+    View:Refresh(true)
+    local tools = RowOf("tools")
+    tools.delete.click()
+    check("Delete asks", tools.delete.text == "Confirm")
+    -- The wait of the last click on Delete, among the shorter ones the
+    -- redraw asks for.
+    local function Wait()
+        for i = #later, 1, -1 do if later[i].wait > 1 then return later[i] end end
+    end
+    local wait = Wait()
+    clock = clock + (wait and wait.wait or 0)
+    if wait then wait.fn() end
+    check("and stops asking by itself", View.armed == nil and RowOf("tools").delete.text == "Delete")
+
+    -- Asked again meanwhile: the first wait leaves the second one be.
+    RowOf("tools").delete.click()
+    local first = Wait()
+    clock = clock + 5
+    RowOf("tools").delete.click()
+    if first then first.fn() end
+    check("an old wait never ends a newer one", View.armed ~= nil)
+
+    -- 9. What was typed in Spend Up To: goes with its list, not its place.
+    ns.PriceEditor = { MoneyBoxes = function(_, changed)
+        local box = Stub({ boxes = { { editBox = Stub() } } })
+        box.Set = function(self, copper) self.copper = copper end
+        box.boxes[1].editBox.SetText = function() box.copper = false end
+        box.type = function(copper) box.copper = copper; changed(copper) end
+        return box
+    end }
+    local row = Stub()
+    View:CreateSetParts(row)
+    row.data = { kind = "sets", key = 1 }
+    View:ShowSpend(row, row.data)
+    row.spend.type(5000)
+    View:ShowSpend(row, row.data)
+    check("the typed amount stays with the first list", row.spend.copper == 5000)
+    Lists:Delete(1)
+    View:ShowSpend(row, row.data)
+    check("deleted: the next list doesn't take its amount", Lists:Get(1).name == "Second"
+        and row.spend.copper == false)
+    C_Timer = nil
+
+    -- 10. A number typed on a row that is then handed another item (a scroll,
+    -- another list opened) is saved for the item it was typed for, never on
+    -- the new one. It was dropped.
+    local function TypedBox(changed)
+        local box = Stub({ editBox = Stub() })
+        box.SetValue = function(self, value, silent)
+            local moved = value ~= self.value
+            self.value = value
+            if moved and not silent then changed(value) end
+        end
+        box.GetValue = function(self) return self.value end
+        box.type = function(value) box.editBox.focused, box.typed = true, value end
+        box.editBox.ClearFocus = function(self)
+            if not self.focused then return end
+            self.focused = false
+            box:SetValue(box.typed)
+        end
+        return box
+    end
+    local plain = ns.Widgets.CreateNumberBox
+    ns.Widgets.CreateNumberBox = function(_, opts) return TypedBox(opts.onChange) end
+    ns.PriceEditor.MoneyBoxes = function(_, changed)
+        local gold = TypedBox(changed)
+        return Stub({ boxes = { gold }, Set = function(_, copper) gold:SetValue(copper, true) end,
+            Flush = function() gold.editBox:ClearFocus() end })
+    end
+    ns.db.shoppingLists = {}
+    Lists:Make("First")
+    Lists:Make("Second")
+    Lists:Add(1, PEACE, 5)
+    Lists:Add(1, SILVER, 6)
+    Lists:Add(2, SILVER, 7)
+    Lists:Readable()
+    local item = Stub()
+    View.list.opts.createRow(item)
+    local function Hand(key, itemID)
+        local entry = { kind = "item", key = key, itemID = itemID,
+            line = { itemID = itemID, have = 0, need = 1, want = 1 } }
+        for _, i in ipairs(Lists:Get(key).items) do
+            if i.id == itemID then entry.line.want, entry.line.maxPay = i.want, i.maxPay end
+        end
+        item.data = entry
+        View.list.opts.updateRow(item, entry)
+    end
+    local function Kept(list, itemID, field)
+        for _, i in ipairs(list.items) do if i.id == itemID then return i[field] end end
+    end
+    local one, two = Lists:Get(1), Lists:Get(2)
+    Hand(1, PEACE)
+    item.want.type(40)
+    Hand(1, SILVER)
+    check("scrolled on: the amount is the first item's", Kept(one, PEACE, "want") == 40)
+    check("and the new item keeps its own", Kept(one, SILVER, "want") == 6 and item.want.value == 6)
+    item.want.type(50)
+    Hand(2, SILVER)
+    check("another list, the same item: saved on the first list only", Kept(one, SILVER, "want") == 50
+        and Kept(two, SILVER, "want") == 7 and item.want.value == 7)
+    item.maxPay.boxes[1].type(300)
+    Hand(1, SILVER)
+    check("Most I'll Pay the same way", Kept(two, SILVER, "maxPay") == 300
+        and Kept(one, SILVER, "maxPay") == nil and item.maxPay.boxes[1].value == 0)
+    item.want.type(60)
+    Lists:Delete(1)
+    Hand(1, SILVER)
+    check("typed on a list since deleted: the one that moved up is left be",
+        Lists:Get(1) == two and Kept(two, SILVER, "want") == 7)
+    ns.PriceEditor, ns.Widgets.CreateNumberBox = nil, plain
+end

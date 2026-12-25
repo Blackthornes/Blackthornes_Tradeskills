@@ -674,6 +674,7 @@ function AuctionTrackerUI:Layout(now)
     local used, soldUsed, y, shown = 0, 0, top, 0
     local width = self.WIDTH - 2 * PAD
     local headingShown = false
+    local laid = {}
     for index = (self.offset or 0) + 1, #list do
         if shown >= self.MOST_ROWS then break end
         local data = list[index]
@@ -727,13 +728,15 @@ function AuctionTrackerUI:Layout(now)
         widget:SetPoint("TOPLEFT", self.body, "TOPLEFT", PAD + (widget.slide or 0), -y)
         widget:SetWidth(width)
         widget:Show()
+        laid[widget] = true
         y = y + height * share
     end
     for index = used + 1, #self.pool do self.pool[index]:Hide() end
     for index = soldUsed + 1, #self.soldPool do self.soldPool[index]:Hide() end
     if self.soldHeading and not headingShown then self.soldHeading:Hide() end
+    -- A going row scrolled out of sight, on a frame of its own.
     for _, going in pairs(self.going) do
-        if going.widget and not going.widget:IsShown() then going.widget:Hide() end
+        if going.widget and not laid[going.widget] then going.widget:Hide() end
     end
 
     self.empty:SetShown(nothingUp)

@@ -172,5 +172,16 @@ local headings = {}
 for _, entry in ipairs(laid) do if entry.heading then headings[#headings + 1] = entry.heading end end
 check("one heading a group, in order", #headings == 4 and headings[1] == "UNDERCUT"
     and headings[4] == "On Your Other Characters")
+-- One posted on purpose just under the big stack has a heading of its own,
+-- and never cuts the cheapest ones in two.
+laid = ns.AuctionsView.Lay({
+    { state = "undercut" }, { state = "cheapest", behind = true }, { state = "overcut" },
+    { state = "cheapest" }, { state = "unknown" }, { state = "cheapest", alt = true },
+})
+headings = {}
+for _, entry in ipairs(laid) do headings[#headings + 1] = entry.heading or entry.state end
+check("an overcut auction gets its own heading", table.concat(headings, ",")
+    == "UNDERCUT,undercut,CHEAPEST,cheapest,cheapest,Overcut,overcut,Not Scanned Lately,unknown,"
+    .. "On Your Other Characters,cheapest")
 local texts = ns.AuctionsView.DetailTexts({ state = "undercut", quantity = 5, unit = 48, rival = 40, gap = 8, left = 60 })
 check("the detail line has shorter wordings to fall back on", #texts >= 3 and #texts[1] > #texts[#texts])

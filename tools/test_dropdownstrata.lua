@@ -71,3 +71,22 @@ local low = Widgets.CreateDropdown(Frame(), OPTIONS, function() end)
 low.menu:SetFrameStrata("DIALOG")
 low.scripts.OnMouseDown(low)
 check("a lower one is raised when it opens",    low.menu.strata, "FULLSCREEN_DIALOG")
+
+print("")
+print("a menu asked to open upward")
+
+-- The foot of the sell drawer, with room under it and over it: the menu
+-- hung below the drawer, though the box asks for up.
+UIParent.GetTop = function() return 1000 end
+local function Opened(opts, top)
+    local drop = Widgets.CreateDropdown(Frame(), OPTIONS, function() end, opts)
+    drop.GetTop, drop.GetBottom = function() return top end, function() return top - 20 end
+    drop.menu.SetPoint = function(self, point) self.point = point end
+    drop.menu.ClearAllPoints = function(self) self.point = nil end
+    drop.scripts.OnMouseDown(drop)
+    return drop.menu.point
+end
+check("up when asked",                          Opened({ up = true }, 500), "BOTTOMRIGHT")
+check("down when not",                          Opened({}, 500), "TOPRIGHT")
+check("down when asked with no room above",     Opened({ up = true }, 995), "TOPRIGHT")
+check("up with no room below, asked or not",    Opened({}, 21), "BOTTOMRIGHT")

@@ -288,6 +288,50 @@ do
     check("in glass no gold gem is made", rawget(glassy, "seeGem") == nil)
 end
 
+-- 4b. The fold gem on the sell list and the craft pane (UI/Collapse.lua)
+--     follows the Window Style, as every other window's does.
+print("")
+print("the side panels' fold gem")
+do
+    local function Panel(glass)
+        local ns = Fresh(glass)
+        ns.HouseKit.HasArt = function() return true end
+        local panel = Window()
+        panel.titan = Region(panel)
+        panel.titan.glass = glass or nil
+        panel.titan.closeButton = Region(panel.titan)
+        panel.titan.closeButton:SetSize(26, 26)
+        local folded = 0
+        ns.FoldWindow.Fold = function() folded = folded + 1 return true end
+        local gem = ns.Collapse.Attach(panel, { key = "foldTest", header = Region(panel),
+            title = Region(panel), body = Region(panel) })
+        return ns, panel, gem, function() return folded end
+    end
+    local function GoldFace(gem)
+        for _, region in ipairs(gem.regions) do
+            if Art(region, "FoldGem") and region:IsShown() and region:GetAlpha() > 0 then return true end
+        end
+        return false
+    end
+
+    local _, _, gold = Panel(false)
+    check("in the gold look it is the gold gem", GoldFace(gold) and not rawget(gold, "glassGem"))
+
+    local ns, panel, gem, folded = Panel(true)
+    check("in the glass look it is a glass gem", rawget(gem, "glassGem") and not GoldFace(gem))
+    check("as big as the other glass gems", gem:GetWidth() == ns.GlassLook.GEM)
+    check("beside the close gem", gem.point and gem.point[2] == panel.titan.closeButton)
+    check("its bar in the glass mark's white", Same(gem.gemGlyph.across.vc, { ns.GlassLook.Color("gemMark") }))
+    local rest = gem.disc.vc and gem.disc.vc[4]
+    gem:GetScript("OnEnter")(gem)
+    check("it lights under the mouse", rest and gem.disc.vc[4] > rest)
+    gem:GetScript("OnLeave")(gem)
+    check("and goes back after", gem.disc.vc[4] == rest)
+    check("its hover still says what it does", gem.tooltipText == "Collapse this window")
+    gem:GetScript("OnClick")(gem)
+    check("a click still folds the panel", folded() == 1)
+end
+
 -- 5. The small marks where a letter or one of the game's marks stood: open
 --    and shut, plus and minus, the X, search, better gear and a picked line.
 do

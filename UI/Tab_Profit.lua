@@ -1295,9 +1295,10 @@ local function BuildDetail(parent)
     local summary = CreateFrame("Frame", nil, detail)
     summary:SetPoint("BOTTOMLEFT", 12, 84)
     summary:SetPoint("BOTTOMRIGHT", -12, 84)
-    -- Twelve rows of 17: the sale, what each way makes, then the time;
-    -- fourteen while gold an hour shows (UpdateHourRows).
-    summary:SetHeight(204)
+    -- Room for the sale, what each way makes, then the time; two more rows
+    -- while gold an hour shows (UpdateHourRows).
+    detail.summaryRoom = 13
+    summary:SetHeight(detail.summaryRoom * SUMMARY_ROW_HEIGHT)
     detail.summary = summary
     detail.summaryRows = {}
 
@@ -1355,7 +1356,7 @@ local function BuildDetail(parent)
         function(self) ShowHourPlans(self, state.selected) end)
     -- Hovering the price says how many one craft makes, when it is more
     -- than one.
-    Hover(detail.rivalLabel, detail.postValue, function(self)
+    detail.yieldHover = Hover(detail.rivalLabel, detail.postValue, function(self)
         local yield = detail.yield
         if not (type(yield) == "number" and yield > 1) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1364,7 +1365,7 @@ local function BuildDetail(parent)
     end)
 
     -- The deposit shows coins only; when it comes back is on its hover.
-    Hover(detail.depositLabel, detail.depositValue, function(self)
+    detail.depositHover = Hover(detail.depositLabel, detail.depositValue, function(self)
         if not detail.depositNote then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(detail.depositNote, 1, 1, 1, 1, true)
@@ -1395,7 +1396,6 @@ local function BuildDetail(parent)
         detail.summaryRows[index].value:Hide()
     end
     detail.hourHover:Hide()
-    detail.summaryRoom = 13
 
     -- What the craft breaks into, with each chance, under the mouse on the
     -- "If disenchanted" line (from the Enchanting tab, 2026-10-07).
@@ -1674,6 +1674,11 @@ local function LayoutSummary(detail)
         row.label:SetPoint("TOPLEFT", 0, y)
         row.value:SetPoint("TOPRIGHT", 0, y)
     end
+
+    -- A hidden row stays where it was, so no hover may lean on one.
+    detail.depositHover:SetShown(detail.depositLabel:IsShown())
+    detail.yieldHover:SetPoint("TOPLEFT",
+        detail.rivalLabel:IsShown() and detail.rivalLabel or detail.postLabel, "TOPLEFT", 0, 2)
 end
 
 -- The summary rows put away while the price graph shows: the cheapest
@@ -2942,13 +2947,21 @@ local function UpdateCards(data)
         first.note:SetText("")
     end
 
-    -- Every craft in view, the ones with no price or a loss too.
+    -- Every craft the list can show, the ones with no price or a loss too.
+    -- Left out as Profit:RankOne leaves them out.
+    local camp = HidesCamp()
+    local function Hidden(recipeID, recipe)
+        return (not state.accountWide and ns.Recipes.IsDropped ~= nil and ns.Recipes:IsDropped(recipe))
+            or (ns.Profit.IsIgnored ~= nil and ns.Profit:IsIgnored(recipeID))
+            or (camp and ns.Profit.NeedsCamp(recipeID))
+    end
     local all = state.accountWide and ns.Recipes.GetAccountWide and ns.Recipes:GetAccountWide(true)
         or ns.Recipes:GetAll() or {}
     local total = 0
-    for _, recipe in pairs(all) do
+    for recipeID, recipe in pairs(all) do
         if type(recipe) == "table" and recipe.outputItemID
-            and (not state.profession or recipe.skillLineID == state.profession) then
+            and (not state.profession or recipe.skillLineID == state.profession)
+            and not Hidden(recipeID, recipe) then
             total = total + 1
         end
     end

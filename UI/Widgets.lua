@@ -1835,8 +1835,8 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
         return self.selected
     end
 
-    --- Down from the box, or up from it when the screen has no room below
-    --- and has room above.
+    --- Down from the box, or up from it when the screen has room above and
+    --- the caller asked for up (opts.up) or there is no room below.
     local function Place()
         local up = false
         pcall(function()
@@ -1844,7 +1844,7 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
             local need = (menu:GetHeight() + 2) * scale
             local below = dropdown:GetBottom() * scale
             local above = UIParent:GetTop() * UIParent:GetEffectiveScale() - dropdown:GetTop() * scale
-            up = below < need and above >= need
+            up = above >= need and (opts.up == true or below < need)
         end)
 
         menu:ClearAllPoints()
@@ -2845,7 +2845,7 @@ function Widgets.CreateScrollFrame(parent, opts)
         end
 
         for _, region in ipairs({ content:GetRegions() }) do
-            local bottom = region.GetBottom and region:GetBottom()
+            local bottom = region.GetBottom and region:IsShown() and region:GetBottom()
             if bottom and bottom < lowest then lowest = bottom end
         end
 

@@ -211,6 +211,35 @@ check("the one window opens on Tradeskills", hub.frame:IsShown() and hub.current
 check("still on Profit", UI.activeTab == "profit")
 check("Butler's own window closed", not butlerOwn:IsShown())
 
+print("3a. swapped at a vendor it opened for")
+-- A swap moves the window, it does not close it: it still goes with the
+-- vendor it came up for.
+do
+    SW.Close()
+    SW.SetOn(false)
+    settings.openWithShops = true
+    UI:OpenWithShop("merchant")
+    check("it opens at the vendor", UI.window:IsShown() and Tabs.area == nil)
+    ownGem.scripts.OnClick(ownGem)
+    check("joined, it is in the one window", hub.frame:IsShown() and Tabs.area ~= nil)
+    UI:CloseWithShop("merchant")
+    check("and still closes with the vendor", not hub.frame:IsShown())
+    UI:OpenWithShop("merchant")
+    check("the next visit opens the one window", hub.frame:IsShown() and Tabs.area ~= nil)
+    oneGem.scripts.OnClick(oneGem)
+    check("split, it is on its own", UI.window:IsShown() and Tabs.area == nil)
+    UI:CloseWithShop("merchant")
+    check("and still closes with the vendor", not UI.window:IsShown())
+    -- Closed and opened by hand first, a swap does not hand it back.
+    UI:OpenWithShop("merchant")
+    UI:Hide()
+    UI:Show()
+    ownGem.scripts.OnClick(ownGem)
+    UI:CloseWithShop("merchant")
+    check("the player's own stays through a swap", hub.frame:IsShown())
+    settings.openWithShops = nil
+end
+
 print("3b. join at the auction house from Full Window")
 -- One Window off at the auction house: the drawer hangs beside it and its
 -- Full Window button opens Tradeskills' own window. The join gem there
