@@ -43,8 +43,8 @@
 -- or no shadow, never a blank.
 --
 -- It is read once, the first time it is asked after the saved settings are
--- in, as the Blizzard window style is. The same file is in all five addons; a fix to it belongs in
--- all five.
+-- in, as the Blizzard window style is. The same file is in all five addons;
+-- a fix to it belongs in all five.
 
 local ADDON, ns = ...
 
