@@ -214,3 +214,18 @@ Mail:ResetLedger()
 Take(newest)
 Mail:Read()
 check("it is written down again when it is back",       Written(), 1)
+
+print("")
+print("stacks taken from the last return shown, with more mail waiting")
+Reset()
+Letter(0)
+local three = Lands({ subject = "Auction expired: Linen Cloth", items = {
+    { itemID = CLOTH, count = 20 }, { itemID = CLOTH, count = 20 }, { itemID = CLOTH, count = 20 } } })
+for n = 1, 49 do Letter(n) end
+Mail:Read()
+check("the return is written down",                     Written(), 1)
+table.remove(three.items)
+Mail:Read()
+table.remove(three.items)
+Mail:Read()
+check("and not again for each stack taken",             Written(), 1)

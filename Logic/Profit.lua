@@ -2010,6 +2010,7 @@ local function SaleNote(analysis)
     if basis == "uncontested" then return L["What it last sold for"] end
     if basis == "derived" then return L["Materials plus your markup"] end
     if analysis.priceAverage then return L["Average price this week"] end
+    if analysis.countsCheapest then return L["The lowest posting right now"] end
     if basis == "average" then return Profit.AVERAGE_WHY end
     if basis == "mine" then return L["Your own price"] end
     -- Nobody else has one listed, so it is the market value.

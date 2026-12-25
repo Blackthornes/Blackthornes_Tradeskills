@@ -1046,7 +1046,29 @@ local function PushedOut(ledger, who, mails, complete, more)
         for key, before in pairs(box.ends) do
             local _, found = Unmatched(ends[key] or {}, before)
             still[key] = found
-            for i in pairs(found) do lowest = math.max(lowest, box.places[key][i]) end
+        end
+        -- A return with a stack taken is still here under a new fingerprint:
+        -- the same sender and subject, running out at the same time.
+        local changed = {}
+        for key, now in pairs(ends) do
+            local start = key:match("^(.*)|[^|]*$")
+            for _, at in ipairs((Unmatched(now, box.ends[key]))) do
+                changed[start] = changed[start] or {}
+                table.insert(changed[start], at)
+            end
+        end
+        for key, before in pairs(box.ends) do
+            local others = changed[key:match("^(.*)|[^|]*$")]
+            for i, at in ipairs(before) do
+                for j, other in ipairs(not still[key][i] and others or {}) do
+                    if math.abs(other - at) <= SAME_MAIL then
+                        still[key][i] = true
+                        table.remove(others, j)
+                        break
+                    end
+                end
+                if still[key][i] then lowest = math.max(lowest, box.places[key][i]) end
+            end
         end
         for key, before in pairs(box.ends) do
             for i, at in ipairs(before) do
