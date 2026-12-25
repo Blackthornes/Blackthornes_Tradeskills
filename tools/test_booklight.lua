@@ -7,6 +7,8 @@
 --      memory; a handful hold 17).
 --   3. Items made by the same professions share one set of professions, and
 --      a recipe seen in a window that adds one leaves the shared set alone.
+--   4. What windows showed shares its materials with the book, and the save
+--      still says the same; materials with more on them are left alone.
 
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
@@ -92,5 +94,35 @@ check("the others have no tailor", Book:IsMadeBy(other, 197), false)
 check("an item with no known profession is made", Book:IsCrafted(999003), true)
 check("by none", Book:IsMadeBy(999003, 165), false)
 check("an item no recipe makes is not", Book:IsCrafted(2318000), false)
+
+-- Saved materials are shared, never changed.
+local function Text(list)
+  local parts = {}
+  for i, reagent in ipairs(list) do
+    local fields = {}
+    for key, value in pairs(reagent) do fields[#fields + 1] = tostring(key) .. "=" .. tostring(value) end
+    table.sort(fields)
+    parts[i] = table.concat(fields, ",")
+  end
+  return table.concat(parts, ";")
+end
+local function Row(id, reagents)
+  return { name = Raw.RECIPES[id][7], outputItemID = merged[id].outputItemID, skillLineID = 165, reagents = reagents }
+end
+local alike, unlike = 2149, 2153
+ns.db.seenRecipes = {
+  [alike] = Row(alike, { { itemID = 2318, quantity = 2 }, { itemID = 2320, quantity = 1 } }),
+  [unlike] = Row(unlike, { { itemID = 2318, quantity = 2 }, { itemID = 2320, quantity = 9, optional = true } }),
+}
+local was = { [alike] = Text(merged[alike].reagents), [unlike] = Text(ns.db.seenRecipes[unlike].reagents) }
+local bookList = merged[alike].reagents
+Book:Invalidate()
+Book:GetAll()
+local seen = ns.db.seenRecipes
+check("the save says the same", Text(seen[alike].reagents), was[alike])
+check("also where it differs from the book", Text(seen[unlike].reagents), was[unlike])
+check("the record reads the saved ones", Book:GetAll()[unlike].reagents == seen[unlike].reagents, true)
+check("the same material is one table", seen[alike].reagents[1] == bookList[1]
+  and seen[unlike].reagents[1] == bookList[1], true)
 
 if failures > 0 then error(failures .. " check(s) failed") end

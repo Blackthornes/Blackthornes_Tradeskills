@@ -7301,3 +7301,47 @@ profit; change both together. `Recipes:GetAccountKnown(skipDropped)` is
 `{ [recipeID] = { recipe, knownBy } }`. Never write to its recipes.
 `Cost:RebuildOutputIndex` asks `IsCooldownCraft` once per recipe and name in
 each pass. `tools/test_kepthovers.lua`.
+
+## Lighter and faster, round two (2026-12-25)
+
+**The auction house asks for less.** `Posting:GetPostable` runs inside
+`Cost:InOnePass`; nothing in that pass may write to a cost.
+`PostPanel.readKey` is the `UI.SellListKey` the drawer was last drawn from;
+the next look skips an equal key after `UI.VISIT_SETTLES`. Anything new the
+Sell list reads needs a counter in that key. Faded on Buy, the drawer sets
+`behind` and draws when its alpha rises (`WatchFade`); never skip Sell,
+Blackthornes UI reads it. `SnipeView:FreshOrder` hands out a shared table:
+never change it. `tools/test_ahlight.lua`, `test_sellticker.lua`.
+
+**Butler's questions.** `Profit.RiskOf(itemID)` gives `keep, off`: a listing
+nets `price * keep - off`. `Profit:Analyse(..., sale)` is the money alone:
+its stock, time and skill-up fields mean nothing. Pass `sale.cost` only when
+it is what `GetCraftCost(recipeID)` would give. `ChoosePostPrice`'s
+`knownCost` must be a plain costing too, never one made with `made`.
+`GetCraftCost`'s `opts.units` shares material prices over calls in one
+frame; throw it away after. `kept.enchanting` in Butler is nil until a green
+asks. `Recipes:GetCharacters(true)` has no notes or `recipeCount`. Jobs
+keeps who can mail whom for one call only. `Butler:Holdings` still gives
+fresh tables. `tools/test_butlerfast.lua`.
+
+**Login and rankings.** `Prices:LoginLook` does the scrub, prune and flatten
+looks in one walk; keep it in step with the three passes
+(`test_loginandtabs`). `RecipeBook:BuildSoon` lays out shipped data only,
+over frames; `GetAll` finishes it at once and adds what the save knows.
+`Cost:Keeping(pass, fn, ...)` notes material prices for one ranking, dropped
+on a price or setting change or after a second; use it only around one row's
+work. `VendorPins` indexes own vendors once a frame; `Learn` and
+`LearnTrainer` clear it. `GoldLog:NetToday` must match
+`Totals(Bins("today")).net`. `tools/test_booksoon.lua`, `test_keptcosts.lua`.
+
+**Ladders and days packed too.** `record.ladder` and `record.daily` are
+packed beside suffix rows and are tables again at logout. Never index them:
+use `Prices.LadderFirst`, `Ladder` (unpacks in place), `CountAtOrBelow`,
+`SoldOn`, `GetDailySales`; `AsSaved(field, value)` gives the saved form.
+Ladders under `LADDER_PACK_FROM` numbers stay tables. Materials in
+`seenRecipes` are shared with the book: never change one.
+`tools/test_suffixpack.lua`, `test_booklight.lua`.
+
+Tried and left out: item facts sharing what their kind says through a
+metatable (1.6 MB less). A failed logout step would have saved them without
+the shared fields.
