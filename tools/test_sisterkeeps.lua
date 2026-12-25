@@ -40,15 +40,11 @@ C_Container = {
         return {
             itemID = entry.itemID,
             stackCount = entry.stackCount,
-            isLocked = entry.isLocked and true or false,
             hyperlink = entry.link,
         }
     end,
 }
 
--- The client's own item data, in the order C_Item.GetItemInfo returns it.
--- bindType is the fourteenth, which is the one under test here; the vendor
--- price is deliberately zero so no loss floor muddies these rows.
 C_Item = {
     GetItemInfo = function(itemID)
         return ("item%d"):format(itemID),  -- name
@@ -153,13 +149,6 @@ assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
 
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
-
 local check = Suite.Same
 
 local GOAL, UPGRADE, ALTGEAR, FOOD, KEEP, SET, QUEST, CLAM, PLAIN =
@@ -208,7 +197,6 @@ local function Reset()
     sisterKeepsOn = true
     altUpgradesOn = true
     commodities = { [GOAL] = true, [FOOD] = true, [KEEP] = true, [QUEST] = true, [CLAM] = true, [PLAIN] = true }
-    reserved, recipes, bindTypes = {}, {}, {}
     prices = {}
     for _, id in ipairs({ GOAL, UPGRADE, ALTGEAR, FOOD, KEEP, SET, QUEST, CLAM, PLAIN }) do
         prices[id] = { market = 1000 }
@@ -648,7 +636,6 @@ do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     check("a third copy, beyond both sets, can go", LineFor(lines, SET).count, 1)
 end
-C_EquipmentSet.GetEquipmentSetIDs = function() return { 1 } end
 check("it never asks where set pieces are", asked, 0)
 do
     local handle = io.open("Logic/SisterKeeps.lua", "r")

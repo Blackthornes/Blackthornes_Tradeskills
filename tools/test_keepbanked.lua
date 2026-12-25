@@ -254,4 +254,3 @@ do
 end
 
 _G.BlackthornesButler = nil
-ns.db.keepOnCharacter = nil

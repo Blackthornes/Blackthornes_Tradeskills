@@ -67,7 +67,6 @@ local function NewSide(me, partnerName, guid)
         GetAltTotal = function() return 0 end,
     }
     ns.AHBuys = { OwnedWithBuys = function(id) return side.owned[id] or 0 end }
-    ns.Prices = { GetValue = function() return 100 end }
     ns.Recipes = { GetAll = function() return {} end, GetAny = function() end,
                    ForgetCharacter = function(_, guid) ns.db.characters[guid] = nil end }
     ns.Comm = {
@@ -201,7 +200,6 @@ leather = find(LoomLists:Linked(), function(l) return l.name == "Leather run (Bo
 check("Loom has the new count", LoomLists:LinkedLines(leather.key)[1].want == 60)
 
 bob.queue = { { BOLT, 6 }, { WOOL, 3 } }
-bob.ns.Queue.Notify = nil
 bob.ns.AccountLink:ListsChanged()
 advance(6)
 deliver()

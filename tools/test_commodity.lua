@@ -8,22 +8,13 @@
 -- more than double the revenue that could be had.
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
 local warnings = 0
-ns.Print, ns.PrintRaw, ns.Debug = function() end, function() end, function() end
 ns.Warn = function() warnings = warnings + 1 end
 
 ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     Comma = tostring,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    FormatAgeAgo = function() return "" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
     GetMaxStackSize = function() return 20 end,
     UnitPriceFromStack = function(_, buyout, quantity) return math.floor(buyout / (quantity or 1)) end,
     HasFunction = function(path) return path == "C_AuctionHouse.GetItemCommodityStatus" end,
@@ -34,20 +25,14 @@ local priceTable = {}
 ns.Config = {
     Get = function(_, k) if k == "undercutCopper" then return 1 end return nil end,
     GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
 }
 ns.db = {}
 ns.AHQueue = { PRIORITY = { urgent = 10, normal = 50, scan = 90 } }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 ns.Inventory = { GetCarriedBags = function() return { 0 } end }
 
 time = time or os.time
 GetTime = function() return 1 end
-C_Timer = { NewTimer = function() return { Cancel = function() end } end, After = function() end }
 Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = { ReagentBag = 5 } }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
 
 -- One bag with whatever `held` says is in it.
 local held = {}

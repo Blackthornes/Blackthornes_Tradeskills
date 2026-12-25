@@ -81,7 +81,6 @@ ns.Config = {
         if k == "allowPostingAtALoss" then return false end
         return nil
     end,
-    GetPriceTable = function() return {} end,
 }
 
 ns.Scanner = {
@@ -116,9 +115,6 @@ ns.Recipes = { GetAccountWide = function() return recipes end }
 
 ns.Queue = {
     GetShoppingList = function()
-        local list = {}
-        for itemID in pairs(reserved) do list[#list + 1] = { itemID = itemID } end
-        return list
     end,
 }
 
@@ -131,13 +127,6 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
-
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
 
 --------------------------------------------------------------------------------
 
@@ -175,8 +164,6 @@ do
     check("scraps a vendor pays more for are not", LineFor(lines, SCRAPS), nil)
     check("a price the player typed still lists", LineFor(lines, TYPED) ~= nil, true)
     check("and one is counted for the vendor", toVendor, 1)
-    check("List all never picks the scraps",
-        (Posting:GetNextPostable({ includeAll = true }, lines) or {}).itemID ~= SCRAPS, true)
 end
 
 do

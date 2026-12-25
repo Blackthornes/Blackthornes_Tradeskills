@@ -129,7 +129,5 @@ check("Ana still sees her craft", IDs(Queue:Shown()), "20")
 selfKey = nil
 Queue:Clear()
 check("unsure who is playing: Clear All empties it all", IDs(Queue:GetAll()), "")
-selfKey = ME
-ns.db.characters[ME].recipes[20] = nil
 
 C_Timer = saved.C_Timer

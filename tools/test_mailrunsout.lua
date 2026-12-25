@@ -1,22 +1,4 @@
 -- Mail running out: what the inbox says about mail that will soon be gone.
---
--- Two bugs motivate this file.
---
--- The first: an auction that expires comes back as mail, and until it is
--- collected the item is counted nowhere. It has dropped off your auctions and
--- it is not in your bags. So the Profit tab happily told you to craft more of
--- something already on its way home.
---
--- The second: nothing recorded whether a listing sold or came back. Owned
--- auctions are re-read from scratch each time, so both look identical -- the
--- listing is simply gone. The ledger here reads the mailbox and writes down
--- which it was.
---
--- The hard part of the ledger is identity. Mail has no id, indices shuffle as
--- mail is taken, and MAIL_INBOX_UPDATE fires repeatedly with a half-loaded
--- inbox. So it works by counting fingerprints rather than matching them, and
--- most of what follows is about that being right under re-reads, duplicates
--- and partial reads.
 
 local ns = {}
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})

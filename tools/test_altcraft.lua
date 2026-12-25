@@ -11,8 +11,6 @@
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 time = time or os.time
@@ -76,7 +74,6 @@ local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, id) return bags[id] or 0 end,
     GetBankCount = function() return 0 end,
-    GetMailCount = function() return 0 end,
     GetOwnedCount = function(_, id) return bags[id] or 0 end,
     GetAltTotal = function() return 0 end,
 }

@@ -36,7 +36,6 @@ C_Spell = {
     if cd then return { startTime = cd[1], duration = cd[2] } end
     return { startTime = 0, duration = 0 }
   end,
-  GetSpellName = function(spellID) return "Spell " .. spellID end,
 }
 local recipeLeft = {}
 C_TradeSkillUI = { GetRecipeCooldown = function(recipeID) return recipeLeft[recipeID] end }
@@ -128,7 +127,6 @@ handlers.UNIT_SPELLCAST_SUCCEEDED(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "ca
 check("a cast that is no recipe reads nothing", #timers, 1)   -- the next-ready timer only
 
 print("\nfrom the profession window")
-recipeLeft[17187] = nil
 Cooldowns:NoteRecipe(2000, { name = "Linen Bolt" })
 check("a recipe with none is not kept", ns.db.professionCooldowns[ANA]["spell:2000"], nil)
 recipeLeft[2000] = 7200

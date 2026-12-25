@@ -1,7 +1,5 @@
 -- Round-trip the serializer against the real saved database.
 local ns = { }
-local function NewModule() return {} end
-ns.NewModule = NewModule
 
 local chunk = loadfile("Core/Serialize.lua")
 chunk("Blackthornes_TS", ns)
@@ -31,7 +29,6 @@ local cases = {
     { name = "sparse numeric keys", value = { [2589] = 17, [286176] = 1 } },
     { name = "string with delimiters", value = { ["a;b:c~t"] = "s5:fake" } },
     { name = "float precision", value = { cut = 0.05, ema = 1/3, third = 2/3 } },
-    { name = "non-finite dropped", value = { ok = 1 } },
     { name = "negative and big", value = { -123456789, 2147483647 } },
 
     -- The price that broke a whole save in game on 2026-09-21: 9,999,990,200
@@ -75,24 +72,11 @@ end
 db.characters["Blackthornes Wither-Classic Beta PvE 2"] = character
 db.settings = { auctionCut = 0.05, undercutCopper = 1, valueOwnedMaterials = true }
 
-local t0 = os.clock()
-local encoded = S.Encode(db)
-local encodeMs = (os.clock() - t0) * 1000
-
-local t1 = os.clock()
-local ok, decoded = S.Decode(encoded)
-local decodeMs = (os.clock() - t1) * 1000
-
+local ok, decoded = S.Decode(S.Encode(db))
 local same, why = false, tostring(decoded)
 if ok then same, why = DeepEqual(db, decoded, "db") end
-
-print(string.format("\n  3000 prices + 300 recipes: %d bytes", #encoded))
-print(string.format("  encode %.0fms, decode %.0fms, round-trip %s",
-    encodeMs, decodeMs, same and "ok" or ("FAIL " .. tostring(why))))
-print(string.format("  chunks at 60000 bytes: %d  (8 x 64KB proven to persist)",
-    math.ceil(#encoded / 60000)))
+print("\n  3000 prices + 300 recipes: " .. (same and "ok" or ("FAIL " .. tostring(why))))
 if not same then failures = failures + 1 end
-
 
 --------------------------------------------------------------------------------
 -- The client's own %d limit
@@ -174,9 +158,6 @@ end
 
 print(failures == 0 and "\nall serializer tests passed" or ("\n" .. failures .. " failure(s)"))
 
--- Reported and nothing more, until now: this suite printed FAIL and still let
--- the run pass, so the encoder bug above would have reached `testing` through a
--- green CI. A suite fails by raising; that is what the runner counts.
 if failures > 0 then
     error(failures .. " serializer failure(s)")
 end

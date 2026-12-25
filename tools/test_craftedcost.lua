@@ -10,7 +10,6 @@
 --   5. Kept per realm.
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 
 local now = 1000000
@@ -26,7 +25,6 @@ ns.Config = {
 ns.Util = {
   FormatMoney = function(c) return tostring(c) .. "c" end,
   FormatAgeAgo = function(s) return tostring(s) .. "s ago" end,
-  GetItemLabel = function(id) return "item" .. tostring(id) end,
   IsBoundOnPickup = function(id) return id == 900 end,
 }
 

@@ -230,4 +230,3 @@ check("a road line is never tied to a recipe to learn", #Queue:QueueLearned() ==
 Queue:EnsureBuy(VIAL, 3, nil, { recipeID = BELT_RECIPE or 99, name = "Belt", crafts = 1 })
 Queue:SetRoadBuys(197, {}, "Tailoring")
 check("nor does it take a recipe's line off", #ns.db.queueBuys == 1 and ns.db.queueBuys[1].forRecipe ~= nil)
-ns.db.queueBuys, ns.db.queue = {}, {}

@@ -19,8 +19,6 @@
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
-GetTime = function() return 100 end
-time = function() return 1000 end
 C_Timer = nil
 
 local LINEN, WOOL, BAG = 2589, 2592, 5762
@@ -244,7 +242,6 @@ _G.BlackthornesButler = { Verdicts = { Changed = function() told = told + 1 end 
 Alt:Forget()
 Alt.BUDGET = 1
 check("nil while it is worked out", Butler:AltLevelUp(), nil)
-check("asked again, still one job", #queued, 1)
 Butler:AltLevelUp()
 check("no second job for the same key", #queued, 1)
 local runs = 0

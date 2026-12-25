@@ -59,7 +59,6 @@ local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, id) return bags[id] or 0 end,
     GetBankCount = function() return 0 end,
-    GetMailCount = function() return 0 end,
     GetOwnedCount = function(_, id) return bags[id] or 0 end,
 }
 

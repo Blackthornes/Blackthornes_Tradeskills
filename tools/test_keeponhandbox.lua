@@ -20,15 +20,10 @@ local function Frame(parent)
     function frame:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function frame:ClearAllPoints() self.points = {} end
     function frame:SetWidth(w) self.width = w end
-    function frame:GetWidth() return self.width end
     function frame:SetHeight() end
     function frame:GetParent() return self.parent end
-    function frame:SetParent(p) self.parent = p end
-    function frame:GetFrameLevel() return 5 end
-    function frame:SetFrameLevel(level) self.level = level end
     function frame:GetLeft() return self.left end
     function frame:SetScript(name, fn) self.scripts[name] = fn end
-    function frame:GetScript(name) return self.scripts[name] end
     return frame
 end
 
@@ -46,7 +41,6 @@ ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) ret
 ns.Theme = { CreateLabel = function(parent)
     local label = Frame(parent)
     function label:SetText(text) self.text = text end
-    function label:GetStringWidth() return 90 end
     return label
 end }
 ns.Widgets = { CreateNumberBox = function(parent, opts)
@@ -120,6 +114,5 @@ on = false
 Box:Refresh()
 check("switched off: hidden", not Box.frame.shown)
 
-for key, value in pairs(saved) do _G[key] = value end
 CreateFrame, C_Timer, ProfessionsFrame, TradeSkillFrame, hooksecurefunc =
     saved.CreateFrame, saved.C_Timer, saved.ProfessionsFrame, saved.TradeSkillFrame, saved.hooksecurefunc

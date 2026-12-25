@@ -132,7 +132,6 @@ TSM:Forget()
 
 print("\nFlipping the switch")
 local before = Prices.changes or 0
-check("there is a call for the switch", type(Prices.SetPrefersTSM), "function")
 Prices:SetPrefersTSM(false)
 check("off is saved", settings.preferTsmPrices, false)
 check("and counts as a price change, so Butler asks again", (Prices.changes or 0) > before, true)

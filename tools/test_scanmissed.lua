@@ -80,23 +80,18 @@ local recipes = {
 ns.Recipes = {
     GetAll = function() return recipes end,
     GetAny = function(_, recipeID) return recipes[recipeID], "Tester-Realm" end,
-    Get = function(_, recipeID) return recipes[recipeID] end,
     GetCharacterName = function() return "Tester" end,
 }
 ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetCharacterBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
-    GetCarriedBags = function() return {} end,
 }
 -- A vendor sells the thread, so it has no auction price to grow old.
 ns.Vendor = { GetUnitPrice = function(_, itemID) return itemID == THREAD and 100 or nil end }
 ns.Posting = { GetCachedUnitDeposit = function() return nil end, NoteScanned = noop }
 ns.Auctions = {
     GetRoom = function() return nil, 0, 0, 0, nil, 0 end,
-    GetPostedCount = function() return 0 end,
 }
 ns.UI = { OnScanComplete = noop }
 

@@ -48,10 +48,8 @@ ns.Util = { FormatMoney = function(c) return tostring(c) end, GetItemLabel = Lab
 ns.COLORS = {}
 ns.Config = { Get = function() return nil end }
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 
@@ -66,7 +64,6 @@ PostPanel.shownLines = { feather, powder, cloth }
 
 local redone, refreshed = {}, 0
 PostPanel.RedoRow = function(_, itemID) redone[#redone + 1] = itemID; return 1 end
-local realRefresh = PostPanel.Refresh
 PostPanel.Refresh = function() refreshed = refreshed + 1 end
 
 check("the game telling us of an item is heard", events.GET_ITEM_INFO_RECEIVED ~= nil)
@@ -119,5 +116,4 @@ check("an empty link name is not used", LabelFor(300003, { link = "|Hitem:300003
 names[300004] = "Thick Leather"
 check("a loaded item keeps the game's label", LabelFor(300004, { link = bagLink }):find("Thick Leather", 1, true) ~= nil)
 
-PostPanel.Refresh = realRefresh
 CreateFrame, C_Timer = savedCreate, savedTimer

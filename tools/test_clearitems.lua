@@ -6,36 +6,12 @@
 
 local check = Suite.Check
 
-UnitName = function() return "Bob" end
-UnitGUID = function() return "Player-1-A" end
-UnitClass = function() return "Mage", "MAGE" end
-UnitLevel = function() return 40 end
-UnitFactionGroup = function() return "Horde" end
-GetRealmName = function() return "Forever PvE" end
 time = time or os.time
-
--- The client's profession list: both of Forever's IDs for each profession.
--- maxSkillLevel 0 is unlearned, or not loaded yet.
-local levels = { [197] = 0, [2942] = 0, [186] = 0, [2950] = 0 }
-C_TradeSkillUI = {
-    GetAllProfessionTradeSkillLines = function() return { 2942, 197, 2950, 186 } end,
-    GetProfessionInfoBySkillLineID = function(id)
-        local names = { [197] = "Tailoring", [2942] = "Tailoring", [186] = "Mining", [2950] = "Mining" }
-        return { professionName = names[id], skillLevel = levels[id], maxSkillLevel = levels[id] }
-    end,
-}
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Warn, ns.Print, ns.PrintRaw, ns.Debug = function() end, function() end, function() end, function() end
 ns.COLORS = {}
-ns.Util = {
-    Count = function(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end,
-    CopyDeep = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end,
-}
-ns.Compat = { Get = function() return { tradeskill = { hasAllProfessionLines = true } } end }
 
 assert(loadfile(lfs_cwd .. "/Core/Config.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Recipes.lua"))("Blackthornes_TS", ns)

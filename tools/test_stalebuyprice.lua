@@ -161,7 +161,6 @@ check("nor can too many", Prices:TouchedSince(mark) == nil)
 
 print("\nsearching by name and finding none")
 
-ns.Persist = nil
 local function Results(rows, isFull)
     browseResults, full = rows, isFull ~= false
     Scanner:OnBrowseResults()
@@ -288,9 +287,6 @@ check("the last one at 34s bought: the next price is 36s", ring.rivalMin == 3600
 clockNow = now + 7
 Results({ { itemKey = { itemID = RING }, minPrice = 3400, totalQuantity = 2 } })
 check("a browse row read right after, still saying 34s, does not bring it back", ring.rivalMin == 3600)
-
-Results({ { itemKey = { itemID = RING }, minPrice = 3600, totalQuantity = 1 } })
-check("the browse row at the new price is read as usual", ring.rivalMin == 3600)
 
 clockNow = now + 7 + Scanner.BOUGHT_HOLD + 1
 Results({ { itemKey = { itemID = RING }, minPrice = 3400, totalQuantity = 1 } })

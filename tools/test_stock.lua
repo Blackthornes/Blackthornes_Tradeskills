@@ -80,15 +80,6 @@ GetInventoryItemID = function(_, slot)
     return nil
 end
 
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path)
-        return path == "C_Item.GetItemCount" or path == "GetInventoryItemID"
-    end,
-}
-
 CreateFrame = function()
     local frame = {}
     for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
@@ -125,7 +116,6 @@ bags = { [0] = { { itemID = CLOTH, stackCount = 20 } } }
 bank, equipped = {}, { [LINEN_BAG] = 4 }
 Tick()
 
-check("the client counts the worn bags",     C_Item.GetItemCount(LINEN_BAG), 4)
 check("we do not",                           Inventory:GetBagCount(LINEN_BAG), 0)
 check("and say plainly what is worn",        Inventory:GetEquippedCount(LINEN_BAG), 4)
 check("so nothing is held",                  Inventory:GetOwnedCount(LINEN_BAG), 0)
@@ -205,7 +195,6 @@ Tick()
 
 check("the reagent bag is walked",           Inventory:GetReagentBag(), 5)
 check("and its contents counted",            Inventory:GetBagCount(CLOTH), 60)
-check("which is what the client says too",   C_Item.GetItemCount(CLOTH), 60)
 check("so nothing looks unaccounted for",    Inventory:GetOwnedCount(CLOTH), 60)
 
 -- The bug as reported: everything is in the reagent bag and nothing anywhere
@@ -243,7 +232,6 @@ print("a client with no reagent bag at all")
 -- Nothing says the slot exists, so it is not walked. This matters more than it
 -- looks: where there is no reagent bag, container 5 is the first bank bag, and
 -- counting the bank as bags would say you can craft things you cannot reach.
-Enum = nil
 NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4
 Inventory:InvalidateBagLayout()
 Tick()

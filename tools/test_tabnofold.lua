@@ -117,14 +117,7 @@ CreateFrame = function(_, _, parent)
     return frame
 end
 UIParent = Object(nil, "frame")
-local tip = { lines = {} }
-GameTooltip = setmetatable({
-    SetOwner = function() end,
-    SetText = function(_, text) tip.text = text; tip.lines = { text } end,
-    AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
-    Show = function() end,
-    Hide = function() end,
-}, {})
+GameTooltip = Object(nil, "frame")
 
 local ns = { L = setmetatable({}, { __index = function(_, k) return k end }) }
 assert(loadfile(lfs_cwd .. "/UI/FoldWindow.lua"))("Blackthornes_TS", ns)

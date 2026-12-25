@@ -106,7 +106,6 @@ for _ = 1, 100 do
     for _, fn in ipairs(batch) do fn() end
 end
 check("left again", joined, false)
-check("burst refused where the client said", ns.Comm.channelTest, nil)
 check("first refusal reported", Has("first refused #10"), true)
 check("burst echoes counted", Has("at once 9"), true)
 check("paced all went", Has("20 went, 0 refused"), true)

@@ -7,7 +7,6 @@
 --   4. The queue warning says so once per item, and only for low demand.
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 
 local warnings = {}
@@ -26,12 +25,10 @@ ns.Util = { NewWorker = function(opts)
   return { Start = function(_, items) for _, item in ipairs(items) do opts.onItem(item) end opts.onDone() end }
 end }
 
-local prices = {}
 local liquidity = {}
 local gone = {}
 local priceTable = {}
 ns.Prices = {
-  Get = function(_, itemID) return prices[itemID] end,
   GetSalesPerDay = function(_, itemID) return liquidity[itemID] end,
   -- Listings gone over the readings; plenty unless a test says otherwise.
   GetListingsGone = function(_, itemID) return gone[itemID] or 99 end,

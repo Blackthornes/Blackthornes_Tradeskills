@@ -173,7 +173,6 @@ local function Reset()
     Clear()
 end
 
--- The Crafting tab draws through the pane; count it as drawn there.
 UI:Build()
 
 print("")

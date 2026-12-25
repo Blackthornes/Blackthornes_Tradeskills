@@ -23,12 +23,9 @@ end
 CreateFrame = function() return NewFrame() end
 UIParent = NewFrame()
 Minimap = nil
-GetTime = function() return 0 end
-time = function() return 100000 end
 C_Timer = { After = noop, NewTicker = function() return { Cancel = noop } end }
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = noop
 ns.RegisterEvent = function() return true end
@@ -36,7 +33,6 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 ns.db = {}
 ns.Queue, ns.Inventory, ns.Prices, ns.Config, ns.Auctions = {}, {}, {}, {}, {}
 ns.Scanner = { isAuctionHouseOpen = true, isScanning = false }
-ns.Posting = { IsBlocked = function() return false end }
 ns.Theme = {
     Fill = noop, TopSheen = noop, AccentStripe = noop,
     CreateDivider = function() return NewFrame() end,

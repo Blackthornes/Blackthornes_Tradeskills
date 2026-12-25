@@ -1,7 +1,6 @@
 -- The shopping list under the queued crafts beside the profession window.
 --
 -- A player asked for the materials the whole queue needs, in the window you
--- craft from. The list itself is the Queue tab's (Queue:GetShoppingList, tested
 -- with the queue); what is tested here is how each line reads, which other
 -- character it points you to, and how the column is shared with the crafts.
 
@@ -10,13 +9,8 @@ ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.Theme, ns.Widgets, ns.Util = {}, {}, {}
 ns.COLORS = { accent = "ffc8a44d", muted = "ff7a8089" }
 
-local CraftPanel
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); CraftPanel = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
+local CraftPanel = ns.CraftPanel
 
 ns.Util.FormatMoney = function(copper) return tostring(copper) .. "c" end
 ns.Util.CharacterName = function(key) return key:match("^([^%-]+)") or "" end
@@ -127,10 +121,8 @@ do
 
   local queued = 0
   local saved = { Queue = ns.Queue, Collapse = ns.Collapse, Motion = ns.Motion }
-  local oldHalo = ns.Theme.SetHalo
   ns.Theme.SetHalo = function(frame, alpha) frame.halo = alpha end
   ns.Collapse = { IsCollapsed = function() return false end, CONTENT_TOP = -30 }
-  ns.Motion = nil
   ns.Queue = {
     Count = function() return queued end,
     GetAll = function()
@@ -140,7 +132,6 @@ do
     end,
     GetShoppingList = function() return {} end,
   }
-  local oldTotal, oldOpen = CraftPanel.ShoppingTotalText, CraftPanel.GetOpenRecipeIDs
   CraftPanel.ShoppingTotalText = function() return "To buy 0c" end
   CraftPanel.GetOpenRecipeIDs = function() return {} end
 
@@ -211,13 +202,9 @@ do
 
   queued = 1
   CraftPanel:RefreshQueued()
-  CraftPanel.OutOfOne = CraftPanel.OutOfOne
-  CraftPanel.inOne = true
-  local oldStop = CraftPanel.StopSlicedRefresh
   CraftPanel.StopSlicedRefresh = function() end
   pane.SetToplevel = function() end
   pane.SetFrameStrata = function() end
-  pane.titan = nil
   CraftPanel.ApplyBody = function() end
   CraftPanel:OutOfOne()
   check("leaving the one window: back on the pane", drawer.parent, pane)
@@ -225,11 +212,7 @@ do
   check("drawer width again", drawer.width, CraftPanel.QUEUED_WIDTH)
   check("rim back on", drawer.titan.shown, true)
 
-  CraftPanel.StopSlicedRefresh = oldStop
-  CraftPanel.ShoppingTotalText, CraftPanel.GetOpenRecipeIDs = oldTotal, oldOpen
   CraftPanel.frame, CraftPanel.queuedFrame, CraftPanel.inOne, CraftPanel.oneContainer = nil, nil, false, nil
-  ns.Theme.SetHalo = oldHalo
-  ns.Queue, ns.Collapse, ns.Motion = saved.Queue, saved.Collapse, saved.Motion
 end
 
 print("")

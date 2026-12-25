@@ -142,9 +142,7 @@ local function Add(client)
     byName[client.name:lower()] = client
 end
 
---------------------------------------------------------------------------------
 print("\nnot linked")
---------------------------------------------------------------------------------
 
 local ana = NewClient("Ana", "forever-alliance", "")
 local bob = NewClient("Bob", "forever-alliance", "")
@@ -157,9 +155,7 @@ Check(ana); Check(bob)
 check("not linked: Bob has no price", Value(bob, 2589), nil)
 check("not linked: nothing kept", bob.ns.db.linkedPrices, nil)
 
---------------------------------------------------------------------------------
 print("\nlinked")
---------------------------------------------------------------------------------
 
 ana.settings.linkNames = "Bob"
 bob.settings.linkNames = "Ana"
@@ -180,9 +176,7 @@ local count = bob.ns.AccountLink:PricesHeld("Ana")
 check("Bob holds two prices from Ana", count, 2)
 check("every message fits", longest <= 255, true)
 
---------------------------------------------------------------------------------
 print("\nthe newer scan wins")
---------------------------------------------------------------------------------
 
 clock = clock + 600
 Scan(bob, { [2589] = 1200 }, clock - 30)
@@ -194,9 +188,7 @@ Scan(ana, { [2589] = 800 }, clock - 30)
 Check(ana); Check(bob); Check(ana)
 check("then Ana's newer one wins", Value(bob, 2589), 800)
 
---------------------------------------------------------------------------------
 print("\nnothing is sent on")
---------------------------------------------------------------------------------
 
 current = bob
 local batches = bob.ns.AccountLink:PriceBatches(0)
@@ -204,13 +196,10 @@ local sent = table.concat(batches, "")
 check("Bob sends only his own item", sent:find(bob.ns.Comm.ToBase36(2592) .. ",", 1, true), nil)
 check("and his own price", sent:find(bob.ns.Comm.ToBase36(2589) .. ",", 1, true) ~= nil, true)
 
---------------------------------------------------------------------------------
 print("\nstrangers and other realms")
---------------------------------------------------------------------------------
 
 current = ana
 local before = Value(ana, 3575)
-ana.ns.AccountLink.partners = ana.ns.AccountLink.partners or {}
 ana.ns.AccountLink:OnPrices("Carl-Realm", ana.ns.Comm.ToBase36(clock) .. ":"
     .. ana.ns.Comm.ToBase36(3575) .. ",5k,,;", "WHISPER")
 check("a stranger's prices are refused", Value(ana, 3575), before)
@@ -228,9 +217,7 @@ Scan(dora, { [4000] = 700 }, clock - 30)
 Check(dora); Check(ana); Check(dora)
 check("another realm's prices are not taken", Value(ana, 4000), nil)
 
---------------------------------------------------------------------------------
 print("\na search counts, and newer prices are asked for at once")
---------------------------------------------------------------------------------
 
 local function Search(client, itemID, price, at)
     current = client
@@ -268,9 +255,7 @@ current = ana
 local later = clock + 4 * 24 * 3600
 check("with nothing recent the manifest says off", ana.ns.AccountLink:PricesHash(later), "off")
 
---------------------------------------------------------------------------------
 print("\nunlinked, and pruning")
---------------------------------------------------------------------------------
 
 bob.settings.linkNames = ""
 check("unlinked: Ana's prices are not used", Value(bob, 2592), nil)
@@ -282,9 +267,7 @@ current = bob
 bob.ns.AccountLink:PrunePrices()
 check("a week on, old prices are let go", bob.ns.db.linkedPrices, nil)
 
---------------------------------------------------------------------------------
 print("\none realm, two server names")
---------------------------------------------------------------------------------
 -- Forever gives one player's two accounts different realm names for the
 -- same realm ("CAMWOW EU1 Realm 3 Normal" and "... Realm 7 Normal").
 

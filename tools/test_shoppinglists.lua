@@ -239,7 +239,6 @@ check("a word that isn't there finds nothing", #Lists:Suggest("linen bolt silk")
 -- An item the addon never met, that the game knows by its whole name.
 cached[14047] = "Runecloth"
 local instant = C_Item.GetItemInfoInstant
-functions["C_Item.GetItemInfoInstant"] = true
 C_Item.GetItemInfoInstant = function(name) return name == "Runecloth" and 14047 or nil end
 found = Lists:Suggest("Runecloth")
 check("the game's own name lookup when nothing else matches", #found == 1 and found[1].id == 14047)

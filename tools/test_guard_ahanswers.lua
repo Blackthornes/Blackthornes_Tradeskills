@@ -4,14 +4,6 @@
 -- The events below answer a search, a quote or a buy without naming the
 -- request they answer. The same kind of bug kept coming back: an answer
 -- taken by the wrong request, lost, or late.
---   * PR 1781: the quiet whole-list check swapped the Buy tab's favourites.
---   * PR 1790: two quick buys mixed their prices ("Bought For:").
---   * PRs 1792 and 1797: a list's Search All showed nothing (another search
---     took its answer, a dropped request was never sent again).
---   * The 2026-12-14 panel pass: a buyout went uncounted when another item's
---     search answered first; an error dropped the newest buy, not the one
---     it was about; a list's search sent again took the place of the
---     player's newer click.
 --
 -- So every file that listens to one of these events is on the list below,
 -- with the suite that tests its answers. A new listener fails this guard
@@ -29,8 +21,6 @@ local ANSWERS = {
 }
 
 -- [file] = { events = { ... }, test = the suite that tests its answers }.
--- `test = false` only for a listener read in the 2026-12-14 pass that has
--- no suite yet; a new one never goes in that way.
 local LISTENERS = {
     ["Core/AHQueue.lua"] = { events = { "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" },
         test = "test_searchallwaits.lua" },

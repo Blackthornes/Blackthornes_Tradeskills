@@ -82,8 +82,6 @@ UnitFactionGroup = function(unit)
 end
 UnitGUID = function() return nil end
 
-local Visit
-
 local who = "Main-TestRealm"
 local characterRecord = {}
 ns.db = {}
@@ -109,9 +107,7 @@ local Auctions, Mail = ns.Auctions, ns.Mail
 local check = Suite.Same
 
 local BOLT = 2996
-local HOUR, DAY = 3600, 86400
-
-Visit = function(kind)
+local function Visit(kind)
     auctioneer = kind
     -- Leaving and coming back: the house is read again at the next visit.
     Auctions:OnHouseClosed()

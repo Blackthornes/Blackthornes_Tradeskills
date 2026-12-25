@@ -19,22 +19,15 @@ ns.Debug = function() end
 ns.COLORS = { loss = "ffe5604f", warn = "ffe0a040", profit = "ff60c060", accent = "ffc8a44d" }
 
 local wall = 50000
-GetTime = function() return wall end
 time = function() return wall end
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 
 ns.Util = {
-    HasFunction = function() return true end,
-    GetItemLabel = function(id) return "Item " .. id end,
     FormatMoney = function(c) return tostring(c) .. "c" end,
-    FormatAge = function(s) return tostring(s) .. "s" end,
-    FormatAgeAgo = function(s) return tostring(s) .. "s ago" end,
     LinkSuffix = function(link) local s = link and link:match("suffix(%d+)"); return s and tonumber(s) or nil end,
     UnitPriceFromStack = function(_, buyout, quantity) return math.floor(buyout / quantity) end,
 }
-ns.Config = { GetCharacterKey = function() return "Player-1" end }
-ns.Characters = { IsPlaying = function(_, key) return key == "Player-1" end }
 ns.Scanner = { isAuctionHouseOpen = true }
 ns.Prices = {
     GetAge = function() return 60 end,

@@ -63,10 +63,6 @@ C_Item = {
         return "item" .. itemID, nil, item[1], 10, 1, "Trade Goods", "Cloth", 20,
             "", 1, item[2], 7, 1, 2
     end,
-    GetItemInfoInstant = function(itemID)
-        return itemID, "Trade Goods", "Cloth", "", 1, 7, 1
-    end,
-    RequestLoadItemDataByID = function(itemID) loads[itemID] = (loads[itemID] or 0) + 1 end,
 }
 
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
@@ -84,11 +80,9 @@ local config = { auctionCut = 0.05, minProfit = 0, minMarginPercent = 0 }
 
 ns.Config = {
     Get = function(_, key) return config[key] end,
-    GetCharacterKey = function() return "Tester-Realm" end,
 }
 ns.Prices = {
     GetTable = function() return records end,
-    GetValue = function() return nil end,
     GetAge = function() return 600 end,
     HistoryCount = function(history) return history and #history or 0 end,
     EachReading = function(history)
@@ -110,9 +104,6 @@ ns.Prices = {
         end
         return count
     end,
-}
-ns.Recipes = {
-    GetCharacterName = function(_, key) return (key:match("^([^-]+)")) end,
 }
 
 ns.db = { characters = {} }
@@ -246,7 +237,6 @@ check("the tooltip is read once, not on every redraw", tooltipReads[3001] == nil
 
 -- An item whose tooltip shows no sell price keeps the item info's.
 ns.db.itemFacts[3004] = nil
-items[3004][2] = 50
 check("no sell price line keeps the item info's price", ns.Disenchant:GetSellPrice(3004) == 50)
 
 ns.Util._ForgetItemMemo()
@@ -261,7 +251,6 @@ check("/bts sellprice says both prices", printed[1] and printed[1]:find("item in
 ns.Util._ForgetItemMemo()
 C_TooltipInfo, C_Item.IsItemDataCachedByID = nil, nil
 ns.db.itemFacts[3001] = nil
-ns.Disenchant:_ForgetItems()
 
 print("\nnothing new is read while the auction house is open")
 
@@ -470,14 +459,6 @@ check("picking a row shows its margin", (function()
 list.opts.menu(Find(list.data, 3003))[1].run()
 check("right-click's menu searches the auction house for it first", sent[#sent] == "item3003")
 
---- The detail pane's note on where the buy price came from.
-local function Note()
-    for _, label in ipairs(labels) do
-        if label.text:find("^The buy price is") then return label.text end
-    end
-    return ""
-end
-
 local function Showing(text)
     for _, label in ipairs(labels) do
         if label.text == text then return true end
@@ -531,7 +512,6 @@ ns.Scanner.isAuctionHouseOpen = false
 for _, fn in ipairs(handlers.AUCTION_HOUSE_CLOSED or {}) do fn(nil, "AUCTION_HOUSE_CLOSED") end
 for _, fn in ipairs(later) do fn() end
 check("closing the auction house rebuilds the list", VendorFlips.rowBuilds == builds + 1)
-C_Timer.After = function() end
 
 records = {}
 ns.Prices.Count = function() return 0 end
@@ -561,7 +541,6 @@ ns.Demand = {
     Label = function(_, reading) return reading and (reading.level == "high" and "High" or reading.level == "some" and "Some" or "Low") end,
     Color = function(_, reading) return reading and "profit" or "muted" end,
     Rank = function(_, reading) return reading and 3 or 0 end,
-    TooltipText = function(_, reading) return reading and "High (20% of its stock sells a day)" end,
 }
 
 --- A record seen in `count` scans: every earlier one at `usual`, the latest

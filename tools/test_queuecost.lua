@@ -186,7 +186,6 @@ print("\nenough bolts already owned")
 -- loss. One more bag queued a bolt to make, priced them as made and showed
 -- a profit. The bag's tooltip said profit either way. Owned in full, they
 -- are priced the cheaper way, as the tooltip has it.
-ns.db = { queue = {} }
 bags[BOLT] = 3
 queueOneBag()
 check("no bolt crafts are queued", Queue:Find(20) == nil)

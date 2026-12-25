@@ -110,7 +110,6 @@ GetMouseFocus = nil
 
 local events = {}
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function(_, event, fn) events[event] = fn end
@@ -180,12 +179,9 @@ mouse = nil
 local function Frame()
   local frame = { attributes = {}, scripts = {}, shown = false }
   function frame:SetAttribute(key, value) self.attributes[key] = value end
-  function frame:GetAttribute(key) return self.attributes[key] end
   function frame:SetScript(name, fn) self.scripts[name] = fn end
-  function frame:HookScript(name, fn) self.scripts[name] = fn end
   function frame:Show() self.shown = true end
   function frame:Hide() self.shown = false end
-  function frame:IsShown() return self.shown end
   function frame:IsVisible() return true end
   function frame:GetLeft() return 10 end
   function frame:GetBottom() return 10 end

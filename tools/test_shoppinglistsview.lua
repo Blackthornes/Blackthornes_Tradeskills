@@ -280,7 +280,6 @@ row.delete.click()
 check("the second click deletes", Lists:Get(2) == nil and #Lists:Readable() == 1 and View.open == nil)
 
 -- 4. Search one at a time
-View.open = nil
 View:Refresh(true)
 local entry = View.list.data[2]
 check("the list row offers its two items", entry.kind == "list" and #entry.searchable == 2)

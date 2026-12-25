@@ -171,6 +171,3 @@ do
     check("the craft pane's To buy line", CraftPanel:ShoppingTotalText(lines), "To buy 120c")
     check("builds no list of its own", built, 0)
 end
-
-Queue.GetShoppingList = realList
-ns.db.queue = {}

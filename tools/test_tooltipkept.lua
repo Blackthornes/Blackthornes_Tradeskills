@@ -51,13 +51,8 @@ ns.UsedIn = {
     Wrap = function(text) return { text } end,
 }
 
-local ItemTooltip
-do
-    local realNew = ns.NewModule
-    ns.NewModule = function(name) local m = realNew(name); ItemTooltip = m; return m end
-    assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
-    ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
+local ItemTooltip = ns.ItemTooltip
 ItemTooltip.fired, ItemTooltip.counts, ItemTooltip.seen = {}, {}, 0
 
 local check = Suite.Check

@@ -160,6 +160,3 @@ levels[197], levels[2948], levels[186], levels[2946] = 0, 0, 0, 0
 GetProfessions, GetProfessionInfo = nil, nil
 Recipes:RefreshProfessions()
 check("a client with no book lets them go once settled", not anyLearned())
-Recipes.loginSettled = nil
-levels[197], levels[2948], levels[186], levels[2946] = 1, 1, 150, 150
-Recipes:RefreshProfessions()

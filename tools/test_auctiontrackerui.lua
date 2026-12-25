@@ -194,13 +194,6 @@ CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = Region()
 GameTooltip.shown = false
 GameTooltip.lines = {}
-GameTooltip.SetOwner = function(self, owner) self.owner, self.lines = owner, {} end
-GameTooltip.IsOwned = function(self, frame) return self.owner == frame end
-GameTooltip.SetText = function(self, text) self.text, self.lines = text, { text } end
-GameTooltip.AddLine = function(self, text) self.lines[#self.lines + 1] = text end
-GameTooltip.NumLines = function(self) return #self.lines end
-GameTooltip.Show = function(self) self.shown = true end
-GameTooltip.Hide = function(self) self.shown, self.owner = false, nil end
 
 Minimap = Region()
 Minimap.width = 140

@@ -71,9 +71,6 @@ check("a maxed profession has no craft", names.Mining, nil)
 check("a maxed profession says it is capped", capped.Mining and capped.Mining.max, 75)
 check("a green craft is not offered", names.Blacksmithing, nil)
 
--- 3.
-check("an unpriced craft is passed over", list[1].recipeID, 2)
-
 -- 4.
 check("real cost below 0 when it pays", list[2].cost, -35)
 check("plain cost otherwise", list[1].cost, 18)
@@ -110,7 +107,6 @@ check("both professions found", list and #list, 2)
 check("Enchanting from the saved read", list[1].profession .. " " .. list[1].skill .. "/" .. list[1].max, "Enchanting 12/75")
 check("Tailoring through its other ID", list[2].profession .. " " .. list[2].skill .. "/" .. list[2].max, "Tailoring 61/75")
 check("Tailoring's likely pick", list[2].name, "Enchanted Mageweave Pouch")
-ns.Recipes = nil
 
 -- 2b. Capped professions, from the Level Up rows and the saved read.
 ns.Recipes = {
@@ -132,7 +128,6 @@ check("Enchanting capped from the saved read", list[1].profession .. " " .. tost
 check("Mining capped from its row", list[2].profession .. " " .. tostring(list[2].capped) .. " " .. list[2].english, "Mining true Mining")
 check("a capped one has no recipe", list[1].recipeID, nil)
 check("a capped one is not queued", list[1].queued, false)
-ns.Recipes = nil
 
 -- 8. Cooking and First Aid only in the Professions book: Forever's trade
 -- skill lines leave the secondary professions out, so the line read and

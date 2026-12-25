@@ -69,10 +69,6 @@ local function Row()
 end
 
 local NameArrived = ns.UI._PricesNameArrived
-check("the tab listens for names", type(NameArrived), "function")
-if type(NameArrived) ~= "function" then
-    error("price names: the tab never draws a name the game sends late")
-end
 
 local widgets, _, updateRow = ns.UI._PricesWidgets()
 

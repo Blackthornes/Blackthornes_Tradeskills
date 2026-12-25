@@ -23,7 +23,6 @@ local function Frame()
   function f:ClearAllPoints() self.points = {} end
   function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
   function f:SetHeight(h) self.height = h end
-  function f:GetHeight() return self.height end
   return f
 end
 
@@ -141,13 +140,8 @@ CreateFrame = nil
 -- The sell list uses it
 --------------------------------------------------------------------------------
 
-local PostPanel
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local AH = {
   GetTop = function() return 1091 end,
@@ -173,13 +167,8 @@ check("no auction window, not asked for a fallback: leave it alone",
 -- The craft pane skips its expensive refresh while folded
 --------------------------------------------------------------------------------
 
-local CraftPanel
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); CraftPanel = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
+local CraftPanel = ns.CraftPanel
 
 local rowsAsked = 0
 CraftPanel.GetRows = function() rowsAsked = rowsAsked + 1; return {} end

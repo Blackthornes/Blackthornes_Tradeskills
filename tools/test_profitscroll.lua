@@ -192,7 +192,6 @@ end
 
 local function Shown(text) return Label(text).shown end
 
-local function Shown(text) return Label(text).shown end
 local bar = function() return list.sideways end
 
 -- Every column My Crafts wants with Per Day on, left to right.

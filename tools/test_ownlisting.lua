@@ -4,17 +4,6 @@
 -- undercut, so with only theirs up it fell back on the usual price, which
 -- the old 5g listings had set. With others at 1g 50s it matched them, a
 -- copper over their own 1g 49s 99c.
---
--- (The world below is the same as tools/test_derivedprice.lua's.)
---
--- The house rule: no auction price for a craft means its price is a markup over
--- what its materials are worth -- 50% by default, adjustable in Settings.
---
--- The whole point of the rule is that it produces a number where there was
--- none, so the things worth guarding are the edges around it: that a real
--- scanned price always beats it, that it never becomes one, that an item
--- auction still gets a price the server will take, and that the materials are
--- valued at what they are worth rather than at what is left to pay for them.
 
 local ns = {}
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
@@ -41,12 +30,11 @@ time = time or os.time
 
 local POTION = 3928         -- a commodity: sells by the unit, takes copper
 local BELT   = 7357         -- an item auction: whole silver only
-local HERB   = 2453         -- a reagent
-local VIAL   = 3371         -- a second reagent
+local HERB, VIAL = 2453, 3371   -- the reagents
 
 local POTION_RECIPE, BELT_RECIPE = 101, 102
 
-local settings, bags, vendorSells
+local settings, bags
 
 local recipes = {
     [POTION_RECIPE] = {
@@ -69,15 +57,11 @@ ns.Config = {
 ns.Recipes = {
     GetAll = function() return recipes end,
     GetAny = function(_, recipeID) return recipes[recipeID], "Tester-Realm" end,
-    Get = function(_, recipeID) return recipes[recipeID] end,
-    GetCharacterName = function() return "Tester" end,
 }
 
 ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
-    GetCharacterBagCount = function(_, _, itemID) return bags[itemID] or 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
     GetAltTotal = function() return 0 end,
 }
 
@@ -108,9 +92,7 @@ ns.Auctions = {
 -- What a vendor PAYS, read by Util.GetVendorSellPrice through the client's
 -- own item cache. sellPrice is the eleventh return.
 C_Item = {
-    GetItemInfo = function(itemID)
-        return "item", "link", 1, 1, 1, "", "", 1, "", "", vendorSells[itemID]
-    end,
+    GetItemInfo = function() end,
 }
 
 local priceTable = {}
@@ -136,7 +118,6 @@ local function Reset()
     }
 
     bags = {}
-    vendorSells = {}
     Util._ForgetItemMemo()
     commodityStatus = { [POTION] = true, [BELT] = false }
 
@@ -238,9 +219,7 @@ settings.undercutCopper = 0
 Scan(WRIT, 5 * GOLD, nil, 75 * SILVER)
 Prices:RecordSuffix(WRIT, "of the Monkey", 5 * GOLD, 5 * GOLD, nil, 1, time())
 local monkey = "|cff1eff00|Hitem:7357::::::614:::::|h[Writ of the Monkey]|h|r"
-if Prices.SuffixOf(monkey) then
-    check("a random suffix is left alone", (ForSale(WRIT, monkey)) ~= 75 * SILVER, true)
-end
+check("a random suffix is left alone", (ForSale(WRIT, monkey)) ~= 75 * SILVER, true)
 
 --------------------------------------------------------------------------------
 print("")

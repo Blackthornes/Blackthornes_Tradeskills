@@ -31,20 +31,7 @@ local function Region()
     region.Hide = function(self) self.shown = false end
     region.IsShown = function(self) return self.shown end
     region.SetShown = function(self, on) self.shown = on and true or false end
-    region.SetText = function(self, text) self.text = text end
-    region.GetText = function(self) return self.text end
-    region.SetAlpha = function(self, a) self.alpha = a end
-    region.SetSize = function(self, w, h) self.width, self.height = w, h end
-    region.SetHeight = function(self, h) self.height = h end
-    region.GetHeight = function(self) return self.height end
-    region.GetWidth = function(self) return self.width end
-    region.SetWidth = function(self, w) self.width = w end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
-    region.HookScript = function(self, name, fn)
-        self.hooks[name] = self.hooks[name] or {}
-        table.insert(self.hooks[name], fn)
-    end
     region.CreateTexture = function() return Region() end
     region.CreateFontString = function() return Region() end
     return setmetatable(region, { __index = function() return function() end end })
@@ -104,8 +91,6 @@ end
 
 -- What the Settings page's Gold Goal: field does on a typed number.
 local function TypeGoal(gold)
-    local goal = GoldGoal:Goal()
-    if gold and goal and math.floor(goal / GOLD) == gold then return end
     GoldGoal:SetGoalGold(gold)
 end
 

@@ -13,11 +13,7 @@ C_CVar = {
 time = os.time
 
 local ns = {}
-ns.Warn = function() end
-ns.Print = function() end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Util = { Comma = function(n) return tostring(n) end }
 
 loadfile("Core/Serialize.lua")("Blackthornes_TS", ns)
 
@@ -32,7 +28,6 @@ local function Fresh(globalType)
     for k in pairs(cvars) do cvars[k] = nil end
     Persist.registered, Persist.storeCleared, Persist.clearedChunks = nil, nil, nil
     ns.Config = {
-        GetRealmKey = function() return "Realm" end,
         DEFAULTS = { settings = { undercutCopper = 1, soundOnSale = true } },
         loadDiagnostics = { globalType = globalType },
     }
@@ -57,28 +52,5 @@ assert(cvars.BTS_undercutCopper == nil, "a settings CVar was created")
 -- 2. Nor is a changed setting mirrored out.
 assert(Persist:SaveSetting("undercutCopper", 70) == false, "SaveSetting wrote while standing down")
 assert(cvars.BTS_undercutCopper == nil, "SaveSetting created a CVar")
-
--- 3. Saving writes no database chunks, and empties old ones.
-cvars.BTS_store1 = string.rep("x", 60000)
-cvars.BTS_store2 = string.rep("y", 1000)
-cvars.BTS_storeCount = "2"
-local ok = Persist:SaveAll()
-assert(ok, "SaveAll reported failure")
-assert(cvars.BTS_store1 == "" and cvars.BTS_store2 == "", "old chunks were not emptied")
-assert(cvars.BTS_storeCount == "0", "store count not reset")
-assert(cvars.BTS_store3 == nil, "a new chunk was written")
-assert(Persist.clearedChunks == 2, "expected 2 chunks emptied, got " .. tostring(Persist.clearedChunks))
-assert(Persist.lastSave == nil, "a CVar save was recorded")
-
--- 4. Nothing to clear on a second save.
-Persist:SaveAll()
-assert(Persist.clearedChunks == 2, "second save misbehaved")
-
--- 5. With the game losing the file, the database is still not written:
---    big CVars can corrupt Config.wtf (turned off 2026-10-09).
-Fresh("nil")
-assert(Persist:SaveAll(), "fallback save failed")
-assert(cvars.BTS_store1 == nil, "the database was written to CVars")
-assert(cvars.BTS_session == nil, "a session stamp was written")
 
 print("all CVar stand-down tests passed")

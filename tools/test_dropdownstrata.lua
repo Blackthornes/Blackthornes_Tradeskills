@@ -10,8 +10,6 @@ local ns = {}
 ns.Theme = {
     Fill = function() return { SetColorTexture = function() end, SetAlpha = function() end } end,
     Unpack = function() return 0, 0, 0, 1 end,
-    Border = function() end,
-    SetBorderColor = function() end,
     FONT = "font",
     sizes = { small = 10, normal = 12, tiny = 9 },
     TextWidth = function() return 40 end,
@@ -45,8 +43,6 @@ end
 
 CreateFrame = function() return Frame() end
 UIParent = Frame()
-ns.Theme.CreatePanel = function() return Frame() end
-ns.Theme.CreateLabel = function() return Frame() end
 -- Any other look call hands back a plain piece and does nothing else.
 setmetatable(ns.Theme, { __index = function() return function() return Frame() end end })
 

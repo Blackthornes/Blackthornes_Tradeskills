@@ -58,25 +58,6 @@ C_Timer = {
     end,
 }
 
---- Run every timer due up to `target`, in the order they come due.
-local function RunUntil(target)
-    while true do
-        local nextIndex, nextAt
-        for i = 1, #timers do
-            local timer = timers[i]
-            if timer and timer.at <= target and (not nextAt or timer.at < nextAt) then
-                nextIndex, nextAt = i, timer.at
-            end
-        end
-        if not nextIndex then break end
-        local timer = timers[nextIndex]
-        timers[nextIndex] = false
-        clock = timer.at
-        timer.fn()
-    end
-    clock = target
-end
-
 --------------------------------------------------------------------------------
 -- A player with bags, and an auction house that shows what it was sent only
 -- once we say so
@@ -130,7 +111,6 @@ C_AuctionHouse = {
         if not entry then return nil end
         return { itemKey = { itemID = entry.itemID }, quantity = 1, status = 0 }
     end,
-    QueryOwnedAuctions = function() queries = queries + 1 end,
     -- What the game says about a copy; sellValid is set by each case.
     IsSellItemValid = function() return sellValid end,
     IsThrottledMessageSystemReady = function() return true end,

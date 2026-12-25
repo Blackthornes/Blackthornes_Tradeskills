@@ -88,4 +88,3 @@ BlackthornesEquipment = { Butler = { Advise = function() error("boom") end } }
 check("a raise costs the line, not an error", Upgrades:AltText(CHEST), nil)
 
 BlackthornesEquipment = savedEquipment
-Upgrades:Forget()

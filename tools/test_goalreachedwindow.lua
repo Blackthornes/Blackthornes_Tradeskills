@@ -19,21 +19,9 @@ local function Region()
         self.shown = false
         if self.scripts.OnHide then self.scripts.OnHide(self) end
     end
-    region.IsShown = function(self) return self.shown end
-    region.SetShown = function(self, on) self.shown = on and true or false end
-    region.SetText = function(self, text) self.text = text end
-    region.GetText = function(self) return self.text end
-    region.SetAlpha = function(self, a) self.alpha = a end
-    region.SetSize = function(self, w, h) self.width, self.height = w, h end
-    region.SetHeight = function(self, h) self.height = h end
-    region.GetHeight = function(self) return self.height end
-    region.GetWidth = function(self) return self.width end
-    region.SetWidth = function(self, w) self.width = w end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.CreateTexture = function() return Region() end
     region.CreateFontString = function() return Region() end
-    region.SetFont = function(self, _, size) self.size = size end
     return setmetatable(region, { __index = function() return function() end end })
 end
 
@@ -47,8 +35,6 @@ ns.Config = { Get = function() return nil end }
 ns.GoldGoal = {
     BestDay = function() return nil end,
     MostlyFrom = function() return nil end,
-    NextGoal = function() return 20000000 end,
-    Total = function() return 10000000 end,
 }
 
 local function Load(path) assert(loadfile(lfs_cwd .. path))("Blackthornes_TS", ns) end

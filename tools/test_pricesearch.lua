@@ -51,8 +51,6 @@ check("a sold item is found by its ledger name",       Found(silk, SILK), true)
 check("an item with no saved name is not",             #ns.UI._PricesList("mystery"), 0)
 check("an empty search shows everything",              #ns.UI._PricesList(""), 3)
 
-ns.UI._PricesList("")
-
 -- Typing on: what the last letters ruled out is not asked for its name again.
 local COPPER, COD, ROBE, LATE = 1, 2, 3, 4
 local names = { [COPPER] = "Copper Bar", [COD] = "Cod", [ROBE] = "Robe" }

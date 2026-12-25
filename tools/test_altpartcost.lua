@@ -10,11 +10,8 @@
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
-
-time = function() return 1000000 end
 
 local BAG, BOLT, WOOL, DYE, THREAD, MOON, FEL = 5000, 2997, 2592, 3825, 2321, 14342, 14256
 local BOB, LOOM, FARAWAY = "Player-BOB", "Player-LOOM", "Player-FAR"
@@ -54,7 +51,6 @@ end
 
 ns.Recipes = {
     GetAll = function() return ns.db.characters[BOB].recipes end,
-    Get = function(self, id) return self:GetAll()[id] end,
     GetAny = function(self, id)
         local mine = self:GetAll()[id]
         if mine then return mine, BOB end
@@ -68,7 +64,6 @@ ns.Recipes = {
 ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function() return 0 end,
 }
 
 local auction = { [BOLT] = 1030, [WOOL] = 295, [DYE] = 4885, [MOON] = 50000, [FEL] = 3000 }
@@ -124,7 +119,6 @@ ns.db.neverSubCrafts = { [20] = "Bolt of Woolen Cloth" }
 Cost:InvalidateIndex()
 bolt = line(10, BOLT)
 check("the bolts are bought", bolt.madeBy == nil and bolt.unitCost == 1030)
-ns.db.neverSubCrafts = nil
 
 print("\nan alt on the other side can't mail it")
 
@@ -153,4 +147,3 @@ ns.db.characters[BOB].recipes[20] = BOLT_RECIPE
 Cost:InvalidateIndex()
 bolt = line(10, BOLT)
 check("made here, no stamp", bolt.crafted and bolt.madeBy == nil and bolt.unitCost == 3 * 295)
-ns.db.characters[BOB].recipes[20] = nil

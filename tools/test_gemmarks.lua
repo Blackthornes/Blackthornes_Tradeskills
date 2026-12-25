@@ -211,7 +211,6 @@ do
     local Glass = ns.GlassLook
     check("glass is on", Glass.On() == true)
     ns.HouseKit.HasArt = function() return true end
-    local hasArt = Glass.HasArt
     Glass.HasArt = function() return true end
     local white = { Glass.Color("gemMark") }
 
@@ -238,7 +237,6 @@ do
     else
         check("Goblin Gold's round button is a glass gem", false)
     end
-    Glass.HasArt = hasArt
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end

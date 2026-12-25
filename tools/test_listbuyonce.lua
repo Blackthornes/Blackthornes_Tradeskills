@@ -28,7 +28,6 @@ local function Visit()
     assert(#game.loadFailed == 0, game.loadFailed[1])
 
     local ah = { ready = true, sent = {}, answer = 0.4, shown = nil, chat = {} }
-    game.ah = ah
     local function Key(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end
     local function Row(id) return { itemKey = Key(id), minPrice = 100 + id, totalQuantity = 99 } end
     local function Send(what, rows)

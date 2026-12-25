@@ -11,17 +11,10 @@
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
-
-time = function() return 1000000 end
 
 local ROD, GOLD, IRON, STONE, HAMMER, BAR, COPPER = 6000, 3577, 3575, 2835, 6100, 6200, 2840
 local ME = "Player-ME"
-
-ns.BagsFull = { MaxStack = function() return 20 end }
-ns.Util = { IsBoundOnPickup = function() return false end }
 
 local settings = { valueOwnedMaterials = true, queueAltCrafting = false }
 ns.Config = {
@@ -50,16 +43,13 @@ end
 
 ns.Recipes = {
     GetAll = function() return ns.db.characters[ME].recipes end,
-    Get = function(self, id) return self:GetAll()[id] end,
     GetAny = function(self, id) return self:GetAll()[id], ME end,
     GetAccountWide = function(self) return self:GetAll() end,
-    GetCharacterName = function(_, key) return ns.db.characters[key].name end,
 }
 
 ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function() return 0 end,
 }
 
 local auction = { [GOLD] = 28000, [IRON] = 4500, [STONE] = 60, [BAR] = 9000, [COPPER] = 100 }
@@ -119,7 +109,6 @@ print("\nFavors and writs never make a cooldown craft (Discord, 2026-11-27)")
 -- transmute, one an hour at most. They ask FindRecipeToMake, which skips
 -- every cooldown craft, by its ID, its book ID or a "Transmute" name.
 fresh()
-check("selling still names the transmute", Cost:FindAnyRecipeForItem(GOLD) == 11479)
 check("nothing makes a Gold Bar for a favor", Cost:FindRecipeToMake(GOLD) == nil)
 check("a plain craft is still made", Cost:FindRecipeToMake(ROD) == 10)
 

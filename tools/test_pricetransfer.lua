@@ -111,8 +111,7 @@ ok = b.PriceTransfer:Import("hello there")
 check("not a code refused", ok, false)
 ok = b.PriceTransfer:Import("")
 check("empty refused", ok, false)
-local damaged = parts[1]:gsub("(~)(%w+)(;)", "%1%2%3", 1):sub(1, -3) .. "zz;"
-ok = b.PriceTransfer:Import(damaged)
+ok = b.PriceTransfer:Import(parts[1]:sub(1, -3) .. "zz;")
 check("damaged code refused", ok, false)
 
 print("One realm, two accounts")
@@ -155,7 +154,6 @@ f.PriceTransfer.PART_CHARS = 1500
 parts = f.PriceTransfer:Export()
 check("splits into parts", #parts > 1, true)
 local g = NewClient("Test Realm-Alliance")
-local total = 0
 for index = #parts, 1, -1 do
     ok, message = g.PriceTransfer:Import(parts[index])
     check("part " .. index .. " imports alone", ok, true)

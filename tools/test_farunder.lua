@@ -39,18 +39,6 @@ ItemLocation = {
     end,
 }
 
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    -- Nothing from C_AuctionHouse: the postable count then comes from the bags
-    -- and the deposit is unknown, which is the away-from-the-auction-house case
-    -- and the one that keeps this test about quantities.
-    HasFunction = function() return false end,
-}
-
 -- Core/Util.lua builds a worker frame at load time. Nothing here drives it.
 CreateFrame = function()
     local frame = {}

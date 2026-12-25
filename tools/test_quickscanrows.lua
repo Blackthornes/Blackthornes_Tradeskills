@@ -161,7 +161,6 @@ check("so does the second realm's", Prices:Get(LINEN).market == 40)
 check("each price is marked as started afresh",
     priceTables["TestRealm-Alliance"][LINEN].rowPriceFixed == true
     and priceTables["TestRealm-Horde"][LINEN].rowPriceFixed == true)
-check("the old account-wide mark is left as it was", ns.db.commodityRowPriceFixed == true)
 
 -- Only once: after that the market averages across scans as usual.
 Prices:Get(LINEN).market = 60

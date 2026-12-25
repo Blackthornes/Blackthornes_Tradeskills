@@ -22,7 +22,6 @@ local Check = Suite.Check
 local realmName = "CAMWOW US2 Realm 7 PvE"
 local playerGUID = "Player-6933-A"
 
-local function Stub()
     UnitName = function() return "Ana" end
     UnitGUID = function() return playerGUID end
     UnitClass = function() return "Mage", "MAGE" end
@@ -30,7 +29,6 @@ local function Stub()
     UnitFactionGroup = function() return "Alliance" end
     GetRealmName = function() return realmName end
     time = function() return 1000 end
-end
 
 local function Load(db, charDb)
     local ns = {}
@@ -67,11 +65,8 @@ local function Same(a, b)
     return true
 end
 
-Stub()
-
 print("realm blank: today, with the realm named")
 do
-    realmName = "CAMWOW US2 Realm 7 PvE"
     local charDb = {}
     local ns = Load({ characters = {} }, charDb)
     Check("the key is the realm and side", ns.Config:GetRealmKey() == "CAMWOW US2 Realm 7 PvE-Alliance",

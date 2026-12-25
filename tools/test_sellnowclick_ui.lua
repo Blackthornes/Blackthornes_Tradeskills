@@ -68,12 +68,10 @@ ns.Widgets = {
     CreateDropdown = function() return Stub() end,
 }
 
-local names = { [10] = "Whirling Bronze Gizmo", [11] = "Bolt of Silk Cloth", [12] = "Spare Gear",
-    [20] = "Ornate Spyglass", [21] = "Azure Silk Hood" }
 ns.Util = {
     GetItemQualityColor = function() end,
     FormatMoney = function(c) return tostring(c) .. "c" end,
-    GetItemName = function(id, fallback) return names[id] or fallback end,
+    GetItemName = function(_, fallback) return fallback end,
 }
 ns.COLORS = { profit = "ff4fd18b", warn = "ffffaa00", accent = "ffffd100", loss = "ffff0000" }
 
@@ -81,35 +79,14 @@ local settings = {}
 ns.Config = { Get = function(_, key) return settings[key] end, Set = function(_, k, v) settings[k] = v end }
 ns.SisterKeeps = { CraftFirst = function() return settings.sellHoldsCraftFirst == true end }
 
--- Two rows feed the same recipe (the Spyglass): one makes 3, the other 2.
-local crafts = {
-    [10] = { recipeID = 500, name = "Ornate Spyglass", itemID = 20, crafts = 3, perItem = 12000 },
-    [12] = { recipeID = 500, name = "Ornate Spyglass", itemID = 20, crafts = 2, perItem = 9000 },
-    [11] = { recipeID = 501, name = "Azure Silk Hood", itemID = 21, crafts = 4, perItem = 6840 },
-}
-local asked, queue = {}, {}
-ns.Butler = {
-    CraftFor = function(_, itemID) return crafts[itemID] end,
-    QueueCraft = function(_, recipeID, count)
-        asked[#asked + 1] = { recipeID = recipeID, crafts = count }
-        queue[recipeID] = math.max(queue[recipeID] or 0, count)
-        return true
-    end,
-}
-ns.Queue = { Find = function(_, recipeID)
-    if queue[recipeID] then return 1, { recipeID = recipeID, quantity = queue[recipeID] } end
-end }
-
 local shift = false
 IsShiftKeyDown = function() return shift end
 local events = {}
 ns.RegisterEvent = function(_, event, fn) events[event] = fn; return true end
 ns.UnregisterEvent = function(_, event) events[event] = nil; return true end
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 

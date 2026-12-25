@@ -35,8 +35,6 @@ ns.Comm = {
     Whisper = function() end,
     Pending = function() return 0 end,
 }
-ns.Recipes = { GetAll = function() return {} end, GetAny = function() end }
-ns.Inventory = setmetatable({}, { __index = function() return function() return 0 end end })
 
 assert(loadfile(lfs_cwd .. "/Logic/AccountLink.lua"))("Blackthornes_TS", ns)
 local AL = ns.AccountLink

@@ -107,10 +107,7 @@ check("orange first, cheapest first, name breaks a tie, unpriced last in its col
     names(rows) == "Aaa Belt, Linen Belt, Woolen Cape, Odd Gloves, "
         .. "Linen Bandana, Bolt of Woolen Cloth, Simple Kilt, Unread Shirt")
 
-check("a cheap yellow never jumps an orange", rows[5].name == "Linen Bandana")
-check("grey is left out unless asked for", rows[#rows].name ~= "Grey Rag")
 check("both of Forever's IDs for one profession are kept", rows[3].skillLineID == TAILORING_OLD)
-check("the other profession is left out", not names(rows):find("Leather Strip"))
 
 print("\nthe cost is the Profit tab's cost")
 

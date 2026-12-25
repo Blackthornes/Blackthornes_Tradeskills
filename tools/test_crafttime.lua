@@ -23,7 +23,6 @@ CreateFrame = function()
         if type(k) == "string" and k:match("^%u") then return noop end
     end })
 end
-GetTime = function() return 1000 end
 time = function() return 100000 end
 C_Spell, GetSpellInfo = nil, nil
 
@@ -47,7 +46,6 @@ local settings = { undercutCopper = 1, auctionCut = 0.05, expectedRelists = 1, m
     priceUnscannedCrafts = true }
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 local events = {}
 ns.RegisterEvent = function(owner, event, fn) events[event] = function(...) return fn(owner, event, ...) end end
@@ -68,12 +66,10 @@ ns.Recipes = {
     GetAccountWide = function() return recipes end,
     GetCharacterName = function() return "Me" end,
     IsDropped = function() return false end,
-    GetDisplayLink = function() return "[Linen Belt]" end,
 }
 ns.Inventory = {
     GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
     GetBankCount = function() return 0 end, GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
 }
 ns.Vendor = { GetUnitPrice = function() return nil end }
 ns.Scanner = { GetCommodityStatus = function() return true end }
@@ -112,7 +108,6 @@ check("a cast of no length is not kept", ns.db.castTimes[BOLT_RECIPE], nil)
 print("")
 print("watching casts")
 
-local casting
 UnitCastingInfo = function() return "Bolt of Linen Cloth", "", nil, 10000, 11500 end
 GetSpellInfo = nil
 
@@ -193,7 +188,6 @@ ns.Disenchant = {
     IsDisenchantable = function() return true end,
     GetValue = function() return 400, nil, { outcomes = {} } end,
     GetBestEnchanter = function() return 100, "Ana" end,
-    GetItemFacts = function() return { skill = 1 } end,
 }
 a = Profit:Analyse(BELT_RECIPE, nil, "disenchant")
 check("disenchanted, the time takes in the disenchant", a.timeSeconds, 11)
@@ -251,13 +245,11 @@ ns.Prices.GetUnitsSoldPerDay = function() error("boom") end
 a = Profit:Analyse(BELT_RECIPE, nil, "auction")
 check("a failing estimate is nothing a day, not an error", a.perDay, nil)
 
-ns.Prices.GetUnitsSoldPerDay = function() return 4 end
 ns.db.castTimes[DE] = 3
 ns.Disenchant = {
     IsDisenchantable = function() return true end,
     GetValue = function() return 400, nil, { outcomes = {} } end,
     GetBestEnchanter = function() return 100, "Ana" end,
-    GetItemFacts = function() return { skill = 1 } end,
 }
 a = Profit:Analyse(BELT_RECIPE, nil, "disenchant")
 check("disenchanted, nothing is sold: nothing a day", a.perDay, nil)

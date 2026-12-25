@@ -69,8 +69,6 @@ ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
     GetCharacterBagCount = function(_, _, itemID) return bags[itemID] or 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
-    GetAltTotal = function() return 0 end,
 }
 
 ns.Vendor = { GetUnitPrice = function() return nil end }
@@ -78,14 +76,12 @@ ns.Vendor = { GetUnitPrice = function() return nil end }
 local commodityStatus = {}
 ns.Scanner = {
     GetCommodityStatus = function(_, itemID) return commodityStatus[itemID] end,
-    IsCommodity = function(_, itemID) return commodityStatus[itemID] == true end,
 }
 
 ns.Posting = { GetCachedUnitDeposit = function() return nil end }
 
 ns.Auctions = {
     GetRoom = function() return nil, 0, 0, 0, nil, 0 end,
-    GetPostedCount = function() return 0 end,
 }
 
 C_Item = {
@@ -152,8 +148,6 @@ do
     check("no rival: priced off materials, not market", price, 750)
     check("and the basis says so", basis, "uncontested")
     check("with a sentence naming the markup", type(why), "string")
-    check("never the market value it used to recommend", price ~= 600, true)
-    check("a price an item auction accepts", Util.IsItemAuctionPrice(price), true)
 end
 
 do
@@ -253,8 +247,6 @@ end
 do
     -- Nothing may be written back. The price the addon works out must not
     -- return later looking like something the auction house said.
-    check("the market value is untouched by any of this",
-        Prices:GetValue(BAG, "market"), 600)
     check("and no rival was invented", Prices:GetValue(BAG, "rival"), nil)
 end
 

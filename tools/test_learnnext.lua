@@ -257,14 +257,14 @@ check("its title", added and added.title, "Journey Jen (Trained Boots)")
 check("no game pin then", pinned, nil)
 TomTom = nil
 
--- "Guide Me:" is on until the player unticks it (Logic/Travel.lua).
-if ns.Travel and ns.Travel.IsOn then
-    local kept = ns.db.arrowRoute
-    ns.db.arrowRoute = nil
-    check("Guide Me is on when never set", ns.Travel.IsOn(), true)
-    ns.db.arrowRoute = false
-    check("and off once unticked", ns.Travel.IsOn(), false)
-    ns.db.arrowRoute = kept
+-- "Guide Me:" is on until the player unticks it.
+do
+    local travelNS = setmetatable({ db = {} }, { __index = ns })
+    travelNS.NewModule = function(name) travelNS[name] = {} return travelNS[name] end
+    assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))("Blackthornes_TS", travelNS)
+    check("Guide Me is on when never set", travelNS.Travel.IsOn(), true)
+    travelNS.db.arrowRoute = false
+    check("and off once unticked", travelNS.Travel.IsOn(), false)
 end
 
 -- Far away with "Guide Me:" ticked (Logic/Travel.lua): the steps in chat
@@ -492,7 +492,6 @@ do
   -- A specialist trains only those who have their specialty (2026-12-02:
   -- Butler sent a leatherworker without Elemental to Brumn Winterhoof).
   local elemental = { skillLineID = 165, skill = 240, trainerCost = 5000, name = "Volcanic Leggings" }
-  UnitFactionGroup = function() return "Horde" end
   zoneHere = "Arathi Highlands"
   local spells = {}
   IsPlayerSpell = function(id) return spells[id] == true end
@@ -517,7 +516,6 @@ do
   zoneHere = "Ironforge"
   check("no Gnomish: never sent to Tinkmaster Overspark", (LN:Place(gnomish) or {}).name ~= "Tinkmaster Overspark", true)
   UnitFactionGroup = function() return "Horde" end
-  zoneHere = "Arathi Highlands"
   -- Orgrimmar's and Stormwind's weapon and armor crafters teach only a few
   -- Truesilver recipes on Forever (2026-11-22: Mithril Coif sent a Horde
   -- smith to Kelgruk Bloodaxe; only Brikk Keencraft teaches it).
@@ -559,7 +557,6 @@ check("Alliance Artisan Leatherworking is Aerie Peak's", Trainer(165, 300), "Dra
 check("Alliance Artisan Tailoring is Theramore's", Trainer(197, 300), "Timothy Worthington")
 check("Alliance Expert Blacksmithing", Trainer(164, 225), "Bengus Deepforge")
 check("Alliance Artisan Alchemy is Feathermoon's", Trainer(171, 300), "Kylanna Windwhisper")
-UnitFactionGroup = function() return "Horde" end
 zoneHere = "Undercity"
 for line, list in pairs(LN.SPECIALISTS) do
   for name in pairs(list) do
@@ -572,7 +569,6 @@ for line, list in pairs(LN.SPECIALISTS) do
     end
   end
 end
-UnitFactionGroup = function() return "Horde" end
 check("Darnassus is on Kalimdor", LN.ContinentOf("Darnassus"), "K")
 check("an island is on neither", LN.ContinentOf("Zephras Isle"), nil)
 UnitFactionGroup = function() return "Alliance" end
@@ -666,9 +662,7 @@ do
   ns.RecipeBook.merged = nil
   local wide = ns.Recipes.GetAccountWide
   ns.Recipes.GetAccountWide = function() return { [4] = { outputItemID = 104, knownBy = { "me" } } } end
-  ns.Config = ns.Config or {}
   local key = ns.Config.GetCharacterKey
-  ns.Config.GetCharacterKey = function() return "me" end
   ns.SkillUp = { ReadSkillLevels = function() return { [165] = 245 } end }
   Book.known = nil
   local spotsBefore = ns.LEARN_SPOTS

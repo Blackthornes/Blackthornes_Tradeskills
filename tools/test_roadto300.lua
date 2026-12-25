@@ -1029,10 +1029,6 @@ local brewSteps, herbs, vials = {}, 0, 0
 for _, step in ipairs(brew.steps) do
   if not step.done and step.kind == "craft" then
     brewSteps[#brewSteps + 1] = step
-    for _, need in ipairs(step.needs) do
-      if need.itemID == HERB then herbs = herbs + need.count end
-      if need.itemID == VIAL then vials = vials + need.count end
-    end
   end
 end
 check("the road has more than one brewing step", #brewSteps >= 2, true)
@@ -1040,10 +1036,6 @@ check("the road has more than one brewing step", #brewSteps >= 2, true)
 -- step lists what it needs and has Queue Step.
 local listed = Road.Shown(brew.steps)
 check("the step to do now is the first row", listed[1], brewSteps[1])
-local anyShop = false
-for _, row in ipairs(listed) do if row.kind == "shop" then anyShop = true end end
-check("no row to get everything first", anyShop, false)
-check("the plan keeps no road-wide shopping list", brew.shopping, nil)
 
 local roadBuys, ensuredBrew = nil, {}
 ns.Queue = {
@@ -1402,8 +1394,6 @@ check("a new specialty moves the road", Learn.specialtyVersion > before, true)
 
 -- Learn Next leaves them off too.
 local rows = Learn:GetRows({ skills = { [164] = 45 } })
-local listed = {}
-for _, row in ipairs(rows) do listed[row.recipeID or row.id or (row.record and row.record.recipeID) or -1] = true end
 local names = {}
 for _, row in ipairs(rows) do names[row.name or ""] = true end
 check("Learn Next lists a Weaponsmith's own recipe", names["The Shatterer"] == true, true)

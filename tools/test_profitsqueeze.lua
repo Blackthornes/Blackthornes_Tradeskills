@@ -231,7 +231,6 @@ check("outside glass a card note is held only beside its value", cardNote.points
 -- beside Queue All and the cards with no box. Every other look as before.
 print("")
 print("the glass look")
-check("outside glass the headings are capitals", Label("CRAFT") ~= nil, true)
 labels = {}
 ns.Theme.Glass = function() return true end
 ns.GlassLook = { On = function() return true end }

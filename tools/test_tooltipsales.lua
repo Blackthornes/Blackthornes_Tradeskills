@@ -116,13 +116,8 @@ ns.Prices = {
 }
 ns.Demand.Get = function() return { level = "high", source = "market", rate = 1 } end
 
-local ItemTooltip
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); ItemTooltip = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
+local ItemTooltip = ns.ItemTooltip
 
 local lines = {}
 ItemTooltip:AddDemandLines(lines, 1)
@@ -196,7 +191,6 @@ lines = {}
 ItemTooltip:AddDemandLines(lines, 1)
 check("TSM Prices off: your scans", lines[2][2], "about 34 (from your scans)")
 settings.tsmPrices, settings.tsmSoldPerDay, TSM_API, GetTime = nil, nil, nil, nil
-ns.TSMPrices = nil
 
 check("too few days for a trend", ItemTooltip.Trend({ false, false, false, 4, 5, 6, 1 }), nil)
 check("level is steady", ItemTooltip.Trend({ 10, 10, 10, 10, 10, 10, 1 }), 0)

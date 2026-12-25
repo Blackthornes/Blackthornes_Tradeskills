@@ -76,7 +76,6 @@ ns.db = { characters = {
   de = { name = "Ana", professions = { { name = "Verzauberkunst", skillLineID = 333, skillLevel = 225 } } },
   old = { name = "Bo", professions = { { name = "Enchanting", skillLevel = 100 } } },
 } }
-ns.Util = { HasFunction = function() return false end }
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 local best, who = ns.Disenchant:GetBestEnchanter()
 check("a German record counts", best, 225)

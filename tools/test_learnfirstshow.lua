@@ -151,7 +151,6 @@ ns.RecipeBook = {
   KnownByText = function() return nil end,
   Value = function() return { returns = {}, costDetail = { reagents = {} } } end,
 }
-ns.Recipes = { GetLearnedProfessions = function() return { { name = "Tailoring", skillLevel = 150, maxSkillLevel = 225 } } end }
 
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/HouseKit.lua"))("Blackthornes_TS", ns)
@@ -171,7 +170,6 @@ local container = Frame()
 switch.Build(container)
 local list
 
--- The empty line is the label whose text is set while working.
 local function EmptyText()
   for _, w in ipairs(workers) do if w.running then return true end end
   return false

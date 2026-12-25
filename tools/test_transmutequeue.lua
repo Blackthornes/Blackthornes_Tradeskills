@@ -39,7 +39,6 @@ local recipes = {
 local mine = recipes
 ns.Recipes = {
     GetAll = function() return mine end,
-    Get = function(_, id) return recipes[id] end,
     GetAny = function(_, id) return recipes[id], ME end,
     GetCharacterName = function(_, key) return key == ALT and "Alt" or "Me" end,
 }
@@ -48,7 +47,6 @@ local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, id) return bags[id] or 0 end,
     GetBankCount = function() return 0 end,
-    GetMailCount = function() return 0 end,
     GetOwnedCount = function(_, id) return bags[id] or 0 end,
     GetAltTotal = function() return 0 end,
 }

@@ -58,11 +58,6 @@ local function sendNext()
     assert(req, "nothing was waiting to be sent")
     return req.send()
 end
-local function giveUpNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to give up")
-    if req.onGiveUp then req.onGiveUp() end
-end
 
 local ui = { completes = 0, progress = nil }
 ns.UI = {
@@ -89,7 +84,6 @@ local function live()
     for _, t in ipairs(timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
     return out
 end
-local function fire(t) t.fired = true t.fn() end
 
 Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
 UnitName = function() return "Tester" end

@@ -35,9 +35,7 @@ time = function() return 5000 end
 UnitFactionGroup = function() return "Alliance", "Alliance" end
 C_Map = nil
 
---------------------------------------------------------------------------------
 print("1. the same answers")
---------------------------------------------------------------------------------
 
 local PATTERN, PLANS, OTHER = 5001, 5002, 5003
 local ns = Load({
@@ -102,9 +100,7 @@ spot = pins:SeenAt("Smith Trainer", nil, "trainer")
 check("a trainer seen in game moves it", spot and spot.x, 58)
 check("a name nobody has", pins:SeenAt("Nobody"), nil)
 
---------------------------------------------------------------------------------
 print("2. no copy of every vendor to answer")
---------------------------------------------------------------------------------
 
 do
     local own, reads = ns.db.vendorSpots, 0
@@ -132,9 +128,7 @@ end
 check("RecipeSellers and SeenAt never build Known()", built, 0)
 pins.Known = known
 
---------------------------------------------------------------------------------
 print("3. the guard, on the shipped spots")
---------------------------------------------------------------------------------
 
 do
     local shipped = {}

@@ -45,8 +45,7 @@ ns.Util = {
 }
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-local events = {}
-ns.RegisterEvent = function(_, event, fn) events[event] = fn end
+ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 ns.Config = {
     Get = function() return nil end,
@@ -113,29 +112,6 @@ P:Prune()
 check("a folded stranded bucket is trimmed", ns.db.prices[stranded][21], nil)
 ns.db.blankRealmFolded = nil
 
--- What goes on another realm is what that realm's own login drops first.
-Reset()
-local before = {}
-for id in pairs(ns.db.prices[other]) do before[id] = true end
-current = other
-local function OnlyHere()
-    -- the old rule, this realm's table alone
-    local t, gone = ns.db.prices[other], {}
-    for id, record in pairs(t) do
-        if (record.seen or 0) < now - 21 * DAY then gone[id] = true end
-    end
-    return gone
-end
-local wouldGo = OnlyHere()
-current = realm
-P:Prune()
-local same = true
-for id in pairs(before) do
-    local gone = ns.db.prices[other][id] == nil
-    if gone ~= (wouldGo[id] == true) then same = false end
-end
-check("another realm loses only what its login would", same, true)
-
 -- At the goblin house the home table is still trimmed.
 Reset()
 atGoblins = true
@@ -185,8 +161,7 @@ print("\nKeep Price History For tidies goblin readings")
 Reset()
 local theirs = ns.db.neutralPrices[realm][31]
 theirs.history = { now - 100 * DAY, 800, 3, now - HOUR, 900, 4 }
-local mine = ns.db.neutralPrices[realm][35]
-mine = { market = 50, seen = FRESH, history = { now - 100 * DAY, 40, 1, now - HOUR, 50, 2 } }
+local mine = { market = 50, seen = FRESH, history = { now - 100 * DAY, 40, 1, now - HOUR, 50, 2 } }
 ns.db.neutralPrices[realm][35] = mine
 ns.db.favouritePrices[35] = true
 TidyUp:Apply(30, now)

@@ -21,8 +21,6 @@ ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 local events = {}
 ns.RegisterEvent = function(_, event, fn) events[event] = fn end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
 
 local saved = {
     CreateFrame = CreateFrame, C_Container = C_Container, C_Item = C_Item,
@@ -123,9 +121,6 @@ ns.Disenchant = { IsDisenchantable = function(_, itemID) return itemID == 2001 o
 
 local notified = 0
 ns.Queue = { Notify = function() notified = notified + 1 end }
-
-local marksChanged = 0
-ns.UI = { OnQueueMarksChanged = function() marksChanged = marksChanged + 1 end }
 
 ns.Theme = {
     Fill = function() return Frame() end, Border = function() end,

@@ -39,7 +39,6 @@ C_AuctionHouse = {
 }
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = noop
 ns.RegisterEvent = function() return true end
@@ -49,7 +48,6 @@ ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop
 
 ns.Util = {
     Comma = function(n) return tostring(n) end,
-    FormatMoney = function(c) return tostring(c) end,
     HasFunction = function(path)
         return path == "C_AuctionHouse.IsThrottledMessageSystemReady"
             or path == "C_AuctionHouse.GetBrowseResults"

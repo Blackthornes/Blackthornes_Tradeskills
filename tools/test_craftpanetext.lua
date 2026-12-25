@@ -61,13 +61,8 @@ local Util = ns.Util
 ns.Theme = { Unpack = function(key) return key end, SetItemIcon = noop, SetMark = noop }
 ns.Widgets = {}
 
-local CraftPanel
-do
-    local realNew = ns.NewModule
-    ns.NewModule = function(name) local m = realNew(name); CraftPanel = m; return m end
-    assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
-    ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/CraftPanel.lua"))("Blackthornes_TS", ns)
+local CraftPanel = ns.CraftPanel
 
 ns.Config = { Get = function() return nil end, GetCharacterKey = function() return "Player-1-ME" end }
 ns.Crafting = { IsBusy = function() return false end, GetReadiness = function() return true end }
@@ -246,7 +241,6 @@ local LINKS = {
     [CLOTH] = "|cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r",
     [BOLT] = "|cnIQ1:|Hitem:2996::::::::|h[Bolt of Linen Cloth]|h|r",
 }
-Util.GetItemLabel = function(itemID) return LINKS[itemID] end
 local NAMES = { [CLOTH] = "Linen Cloth", [BOLT] = "Bolt of Linen Cloth" }
 -- Linen is white, the bolt green, as the client has them.
 ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1 }, [2] = { r = 0.1, g = 1, b = 0 } }

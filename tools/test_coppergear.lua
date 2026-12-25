@@ -4,11 +4,8 @@
 -- missed listing never switches to whole silver (tools/test_coppermiss.lua).
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 -- Core/Util.lua builds a worker frame at load time. Nothing here drives it;
 -- it only has to exist so the file loads outside the client.
@@ -20,7 +17,6 @@ CreateFrame = function()
     return frame
 end
 
-GetTime = function() return os.clock() end
 time = time or os.time
 
 --------------------------------------------------------------------------------
@@ -46,13 +42,11 @@ ns.Prices = {
         local entry = prices[itemID]
         return entry and entry[key] or nil
     end,
-    HoldsLowest = function() return false end,
 }
 
 ns.Scanner = { IsCommodity = function(_, itemID) return commodities[itemID] == true end }
 
 ns.Cost = {
-    FindRecipeForItem = function(_, itemID) return recipeByOutput[itemID] end,
     FindAnyRecipeForItem = function(_, itemID) return recipeByOutput[itemID] end,
     GetCraftCost = function(_, recipeID) return craftCost[recipeID] end,
 }

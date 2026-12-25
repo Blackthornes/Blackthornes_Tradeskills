@@ -13,7 +13,6 @@
 --   6. The tab's list holds what you craft, star and sell, sold most first,
 --      and a search finds any priced item by its saved name.
 
-time = time or os.time
 date = date or os.date
 
 local DAY, HOUR = 86400, 3600

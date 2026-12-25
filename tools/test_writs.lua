@@ -603,8 +603,6 @@ assert(loadfile(lfs_cwd .. "/Logic/MerchantsFavor.lua"))("Blackthornes_TS", ns)
 
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
 
-assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
-
 assert(loadfile(lfs_cwd .. "/UI/DealsFavor.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/DealsWrits.lua"))("Blackthornes_TS", ns)
 ns.DEALS_FLIPS = true  -- the flips, put away for now, are still tested

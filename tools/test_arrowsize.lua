@@ -3,7 +3,6 @@
 -- changes until a size is picked, and a new size keeps the arrow's spot.
 
 local ns = {}
-ns.L = setmetatable({}, { __index = function(_, key) return key end })
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 ns.db = {}
 assert(loadfile(lfs_cwd .. "/UI/WayArrow.lua"))("Blackthornes_TS", ns)
@@ -42,7 +41,6 @@ check("a drag saves screen units", db.wayArrowX == 100 and db.wayArrowY == 50)
 ArrowUI:SetSize(100)
 check("back to full size", frame.scale == 1)
 
-ArrowUI.frame, ArrowUI.AvoidXPBar = nil, nil
 --------------------------------------------------------------------------------
 -- Standing still, the dial is read about twice a second, not 33 times
 -- (each read made new tables and words; memory climbed while idle in town)
@@ -76,6 +74,4 @@ do
     for _ = 1, 10 do ArrowUI:Step(0.03) end
     check("a client that won't say keeps up every step", draws == 10, draws)
     _G.IsPlayerMoving, _G.GetPlayerFacing = realMoving, realFacing
-    ArrowUI.Draw, ArrowUI.frame = realDraw, realFrame
-    ArrowUI.settled, ArrowUI.drawnKey, ArrowUI.drawnFacing = nil, nil, nil
 end

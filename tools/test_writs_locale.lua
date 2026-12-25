@@ -57,19 +57,15 @@ C_Item = {
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 ns.Config = {
     Get = function() return nil end,
-    Set = function() end,
     GetCharacterKey = function() return "Player-1-0001" end,
 }
 ns.Prices = {
-    GetValue = function(_, itemID) return itemID == OVERALLS_WRIT and 700 or nil end,
     ListedNow = function(_, itemID) return itemID == OVERALLS_WRIT and 700 or nil, false end,
     ListedCounts = function() return nil, nil end,
-    Count = function() return 0 end,
 }
 ns.Cost = {
     GetReagentUnitCost = function() return nil end,
     FindAnyRecipeForItem = function() return nil end,
-    GetMaterialValue = function() return nil end,
 }
 ns.Inventory = {
     GetBagCounts = function() return {} end,

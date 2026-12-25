@@ -16,7 +16,6 @@ ns.RegisterEvent, ns.RegisterCommand = noop, noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 ns.Util = {
     HasFunction = function(path) return path == "C_MerchantFrame.GetItemInfo" or path == "GetMerchantNumItems" end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
 }
 local invalidated = 0
 ns.Cost = { InvalidateIndex = function() invalidated = invalidated + 1 end }
@@ -31,7 +30,6 @@ local barterRank = 0
 C_ClassTalents = { GetActiveConfigID = function() return 7 end }
 C_Traits = {
     GetConfigIDBySystemID = function(id) if id == 5 then return 42 end end,
-    GetConfigIDByTreeID = function() return nil end,
     GetConfigInfo = function(configID)
         if configID == 42 then return { ID = 42, name = "", treeIDs = { 900 } } end
     end,

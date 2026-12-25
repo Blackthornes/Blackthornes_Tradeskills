@@ -109,7 +109,6 @@ local sent, listed, queries = {}, {}, 0
 C_AuctionHouse = {
     -- The auction house shows a listing as soon as it is sent.
     PostItem = function(location)
-        sent[#sent + 1] = location
         local entry = bags[location.bag] and bags[location.bag][location.slot]
         if entry then listed[#listed + 1] = { itemID = entry.itemID } end
     end,

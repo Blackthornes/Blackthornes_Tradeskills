@@ -493,7 +493,6 @@ do
         if client.ns.GuildPrices.answeredAt then answered = answered + 1 end
     end
     check("only one guildmate sent it again", answered, 1)
-    current = ana
     -- Asked again within the hour (by someone who was offline for the
     -- last catch-up), the answer waits for the hour to pass, never dropped.
     timers = {}

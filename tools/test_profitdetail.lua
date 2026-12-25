@@ -4,10 +4,6 @@
 -- Seven or more materials ran the list into the summary block below it. The
 -- list now stops where it fits and ends in a "+N more materials" line whose
 -- tooltip holds the whole list.
---
--- WHO is a narrow column and "Bob Ashenmoor" was cut off. It now shows the
--- first name, and the last name's initial as well when another character has
--- the same first name. The full name is on the row's tooltip.
 
 local check = Suite.Check
 

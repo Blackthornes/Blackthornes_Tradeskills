@@ -18,10 +18,8 @@ local withAnimations = true
 
 local function Group(region)
     local group = { plays = 0, stops = 0, playing = false, anims = {} }
-    function group:SetLooping(kind) self.looping = kind end
     function group:Play() self.plays = self.plays + 1 self.playing = true end
     function group:Stop() self.stops = self.stops + 1 self.playing = false end
-    function group:IsPlaying() return self.playing end
     function group:CreateAnimation(kind)
         local anim = setmetatable({ kind = kind }, { __index = function(t, key)
             return function(self, ...) rawset(self, key:gsub("^Set", ""), { ... }) end
@@ -42,22 +40,13 @@ local function Region(parent)
     region.IsShown = function(self) return self.shown end
     region.SetAlpha = function(self, a) self.alpha = a end
     region.SetSize = function(self, w, h) self.width, self.height = w, h end
-    region.SetWidth = function(self, w) self.width = w end
-    region.SetHeight = function(self, h) self.height = h end
-    region.GetWidth = function(self) return self.width end
     region.SetPoint = function(self, ...) self.points[#self.points + 1] = { ... } end
     region.ClearAllPoints = function(self) self.points = {} end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.SetText = function(self, text) self.text = text end
     region.SetTextColor = function(self, r, g, b) self.textColor = { r, g, b } end
-    region.SetVertexColor = function(self, r, g, b, a) self.vertex = { r, g, b, a } end
     region.SetDesaturated = function(self, on) self.desaturated = on end
-    region.SetTexture = function(self, path) self.texture = path end
-    region.GetScale = function() return 1 end
-    region.GetEffectiveScale = function() return 1 end
     region.CreateTexture = function(self) return Region(self) end
-    region.CreateFontString = function(self) return Region(self) end
     if withAnimations then
         region.CreateAnimationGroup = function(self) return Group(self) end
     end
@@ -102,7 +91,6 @@ ns.Motion = {
     Run = function(_, owner, slot, _, apply, opts)
         runs[slot] = (runs[slot] or 0) + 1
         apply(0)
-        ns.Motion.lastOwner = owner
         apply(1)
         if opts and opts.done then opts.done() end
     end,

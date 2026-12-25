@@ -357,8 +357,6 @@ for _, code in ipairs(CODES) do
                     TextWidth(word, Theme.sizes.small) + 8 <= metrics.postWidth,
                     ("%s for %.1f"):format(metrics.postWidth, TextWidth(word, Theme.sizes.small)))
             end
-        end
-        if PostPanel.ListNextWidth then
             local word = L.Format(L["List Next (%d left)"], 999)
             check(where .. ": List Next holds its words",
                 PostPanel.ListNextWidth(word) >= TextWidth(word, Theme.sizes.small) + 16)

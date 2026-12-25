@@ -21,10 +21,8 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, funct
 local bags = {}
 local commodities = {}
 local prices = {}
-local bindTypes = {}
 local reserved = {}
 local recipes = {}
-local qualities = {}
 local vendorPaid = {}
 
 C_Container = {
@@ -49,15 +47,14 @@ C_Item = {
     GetItemInfo = function(itemID)
         return ("item%d"):format(itemID),  -- name
             nil,                            -- link
-            qualities[itemID] or 1,         -- quality
+            1,                              -- quality
             1, 1, "Trade Goods", "Cloth",   -- ilvl, minLevel, type, subType
             20,                             -- maxStack
             "", "",                         -- equipLoc, texture
             0,                              -- sellPrice
             0, 0,                           -- classID, subclassID
-            bindTypes[itemID] or 0          -- bindType
+            0                               -- bindType
     end,
-    RequestLoadItemDataByID = function() end,
 }
 
 -- The auction house refuses a soulbound copy and counts every copy of the
@@ -66,10 +63,6 @@ C_AuctionHouse = {
     IsSellItemValid = function(location)
         local entry = bags[location.bag] and bags[location.bag][location.slot]
         return entry ~= nil and not entry.isBound
-    end,
-    GetAvailablePostCount = function(location)
-        local entry = bags[location.bag] and bags[location.bag][location.slot]
-        return entry and ns.Inventory:GetBagCount(entry.itemID) or 0
     end,
 }
 
@@ -149,13 +142,6 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
-
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
 
 --------------------------------------------------------------------------------
 

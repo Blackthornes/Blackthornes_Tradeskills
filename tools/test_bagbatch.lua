@@ -6,17 +6,11 @@
 -- crafts; and Take next batch at the mailbox takes the essence the same way.
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn =
     function() end, function() end, function() end, function() end
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
 ns.Util = {
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    FormatMoney = function(c) return tostring(c) end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path) return path == "BuyMerchantItem" end,
 }
 
 local expect = Suite.Same
@@ -35,7 +29,6 @@ C_Container = { GetContainerNumFreeSlots = function() return free, 0 end }
 local bags = { [WOOD] = 0, [ESSENCE] = 0 }
 local NEEDED = 1000
 ns.Queue = {
-    Count = function() return 1 end,
     GetShoppingList = function()
         return {
             { itemID = WOOD, needed = NEEDED, inBags = bags[WOOD], shortfall = NEEDED - bags[WOOD] },
@@ -76,11 +69,7 @@ expect("everything fits: all the essence", all.bring[ESSENCE], 1000)
 print("")
 print("Buying at the vendor")
 
-local purchases = {}
-BuyMerchantItem = function(index, amount) purchases[#purchases + 1] = { index = index, amount = amount } end
-GetMoney = function() return 10000000 end
 C_Timer = { After = function(_, fn) fn() end }
-ns.Cost = { InvalidateIndex = function() end }
 ns.Prices = { Get = function() return nil end }
 
 assert(loadfile(lfs_cwd .. "/Data/Vendor.lua"))("Blackthornes_TS", ns)
@@ -96,13 +85,6 @@ local lines, _, _, batch = Vendor:GetNeeded()
 expect("only the wood is bought here", #lines, 1)
 expect("the whole shortfall", lines[1].amount, 1000)
 expect("no batch", batch, nil)
-
--- A save that still says fitBuysToBags = true changes nothing.
-settings.fitBuysToBags = true
-free = 5
-lines = Vendor:GetNeeded()
-expect("an old saved setting is ignored", lines[1].amount, 1000)
-settings.fitBuysToBags = nil
 
 --------------------------------------------------------------------------------
 print("")

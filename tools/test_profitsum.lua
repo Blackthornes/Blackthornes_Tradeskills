@@ -106,13 +106,6 @@ ns.Disenchant = {
 
 local check = Suite.Same
 
-local function Printed(fragment)
-    for _, line in ipairs(printed) do
-        if tostring(line):find(fragment, 1, true) then return true end
-    end
-    return false
-end
-
 -- Linen at 10c: 70c of materials a belt. A rival lists it at 60c, under
 -- the vendor's 80c, and a 3c deposit is known.
 ns.Prices:Record(LINEN, 10, 10, 500, time(), 10, nil)

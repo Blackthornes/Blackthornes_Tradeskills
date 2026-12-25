@@ -13,13 +13,7 @@ local function Region()
     region.GetHeight = function(self) return self.height end
     region.SetSize = function(self, w, h) self.width, self.height = w, h end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.CreateTexture = function() return Region() end
-    region.CreateFontString = function() return Region() end
-    region.GetMinMaxValues = function(self) return self.min or 0, self.max or 0 end
-    region.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
-    region.GetValue = function(self) return self.value or 0 end
-    region.SetValue = function(self, v) self.value = v end
     region.EnableMouseWheel = function(self, on) self.wheel = on end
     return setmetatable(region, { __index = function() return function() end end })
 end

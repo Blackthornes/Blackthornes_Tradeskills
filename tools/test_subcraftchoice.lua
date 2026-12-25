@@ -134,10 +134,8 @@ check("with nothing listed, still not the vendor",
     row(POTION) and row(POTION).fromVendor == false and row(POTION).source ~= "vendor")
 auction[POTION] = 331
 limitedNow = false
-ns.Vendor.IsLimited = function() return limitedNow end
 
 print("\nback to Vendor")
-Cost:SetSubCraftChoice(20, nil)
 check("both marks gone", ns.db.neverSubCrafts[20] == nil and ns.db.alwaysSubCrafts[20] == nil)
 check("the vendor's price again", Cost:GetReagentUnitCost(POTION) == 240)
 

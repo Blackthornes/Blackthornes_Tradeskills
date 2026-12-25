@@ -83,7 +83,6 @@ Login(db2, STONE)
 Check("an old record claimed by another GUID stays put", db2.characters["Bob-Forever PvE"] == claimed)
 
 -- Last name found in a name the game returns.
-player.fullName = nil
 UnitFullName = function() return "Bob Stone", "ForeverPvE" end
 local db3 = { characters = {} }
 ns = Login(db3, STONE)

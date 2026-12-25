@@ -74,5 +74,3 @@ ns.Prices:SetFavourite(LINEN, true, "Linen Cloth")
 prices[LINEN] = nil
 check("a pruned price keeps its star",                   ns.Prices:IsFavourite(LINEN), true)
 check("and the item still shows",                        Found(ns.UI._PricesList("", true), LINEN), true)
-
-ns.UI._PricesList("", false)

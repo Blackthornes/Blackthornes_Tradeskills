@@ -150,9 +150,6 @@ end
 UIParent = Region()
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = Region()
-
-
-
 local function Fresh(saved)
     ns = {}
     local settings = saved or {}

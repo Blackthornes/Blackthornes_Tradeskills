@@ -125,7 +125,6 @@ local charDb = {}
 local db4 = { characters = {} }
 Login(db4, ANA, charDb)
 Check("the GUID is remembered in this character's file", charDb.guid == ANA.guid)
-player.guid = nil
 ns = Login(db4, { guid = false }, charDb)
 player.guid = nil
 Check("the key is still the GUID", ns.Config:GetCharacterKey() == ANA.guid, ns.Config:GetCharacterKey())

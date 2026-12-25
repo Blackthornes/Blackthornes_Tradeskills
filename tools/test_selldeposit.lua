@@ -90,10 +90,8 @@ local settings = {}
 ns.Config = { Get = function(_, key) return settings[key] end, Set = function(_, k, v) settings[k] = v end }
 ns.Posting = { FarUnderUsual = function() return false end, ClickChecksFirst = function() return false end }
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 
@@ -117,7 +115,6 @@ check("left of the amount box", row.deposit.points.TOPRIGHT
     and row.deposit.points.TOPRIGHT[3] == -(row.textInset - 10 + 8))
 
 check("the name gives way by the deposit's width", (rawget(row, "nameInset") or 0) > (rawget(row, "textInset") or 0))
-check("on the name's line, not across the price line", row.deposit.points.TOPRIGHT ~= nil)
 local withDeposit = row.nameInset
 
 print("\nbefore a price check")

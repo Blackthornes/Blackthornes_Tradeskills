@@ -14,11 +14,9 @@ ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 local commands = {}
 ns.RegisterCommand = function(name, _, fn) commands[name] = fn end
-local handlers = {}
-ns.RegisterEvent = function(_, event, fn) handlers[event] = handlers[event] or {}; table.insert(handlers[event], fn) end
+ns.RegisterEvent = function() end
 
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
+ns.Print = function() end
 ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 
 -- Put back at the end: every suite shares one Lua runtime.
@@ -42,15 +40,8 @@ local STRANGE_DUST, LESSER_ASTRAL, SMALL_GLIMMERING = 10940, 10998, 10978
 -- itemID -> quality, itemLevel, equipLoc, classID
 local items = {
     [2001] = { 2, 22, "INVTYPE_CHEST", 4 },   -- green armour, needs Enchanting 25
-    [2002] = { 2, 22, "INVTYPE_LEGS", 4 },    -- only his own listing
-    [2003] = { 2, 22, "INVTYPE_HAND", 4 },    -- a lone low listing
-    [2004] = { 2, 22, "", 7 },                -- trade goods
-    [2005] = { 3, 33, "INVTYPE_FEET", 4 },    -- blue, its shard has no price
     [2006] = { 2, 22, "INVTYPE_WAIST", 4 },   -- costs more than it gives
-    [2007] = { 2, 12, "INVTYPE_WRIST", 4 },   -- low level, needs Enchanting 1
 }
-
-local instantAsked = {}
 
 C_Item = {
     GetItemInfo = function(itemID)
@@ -58,12 +49,6 @@ C_Item = {
         if not item then return nil end
         return "item" .. itemID, nil, item[1], item[2], 1, "Armor", "Cloth", 1,
             item[3], 1, 50, item[4], 1, 2
-    end,
-    GetItemInfoInstant = function(itemID)
-        instantAsked[itemID] = true
-        local item = items[itemID]
-        if not item then return nil end
-        return itemID, "Armor", "Cloth", item[3], 1, item[4], 1
     end,
 }
 
@@ -73,12 +58,7 @@ local materialPrices = { [STRANGE_DUST] = 160, [LESSER_ASTRAL] = 1000, [SMALL_GL
 
 local records = {
     [2001] = { rivalMin = 500, quantity = 3 },
-    [2002] = { ownMin = 100, quantity = 1 },
-    [2003] = { rivalMin = 900, ignoredLow = 300, quantity = 2 },
-    [2004] = { rivalMin = 1 },
-    [2005] = { rivalMin = 1 },
     [2006] = { rivalMin = 5000 },
-    [2007] = { rivalMin = 10 },
 }
 
 local config = { auctionCut = 0.05, minProfit = 0, minMarginPercent = 0 }
@@ -92,20 +72,9 @@ ns.Prices = {
     GetValue = function(_, itemID) return materialPrices[itemID] end,
     GetAge = function() return 600 end,
     IsStale = function(_, itemID) return itemID == 2003 end,
-    Count = function() return 7 end,
-}
-ns.Recipes = {
-    GetCharacterName = function(_, key) return (key:match("^([^-]+)")) end,
 }
 
 ns.db = { characters = {} }
-
-local function Enchanter(level)
-    ns.db.characters = {
-        ["Alt-Realm"] = { professions = { { name = "Enchanting", skillLevel = level, learned = true } } },
-        ["Main-Realm"] = { professions = { { name = "Tailoring", skillLevel = 150, learned = true } } },
-    }
-end
 
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 
@@ -134,8 +103,6 @@ ns.DisenchantLog = {
 -- Shard and three of them two. 1.6 shards at 2000 = 3200 a disenchant.
 salvagerItems[2006] = { casts = 5, got = { [SMALL_GLIMMERING] = { times = 5, total = 8, min = 1, max = 2 } } }
 records[2006].rivalMin = 2000
-
-Enchanter(50)
 
 print("\nPlain, as before")
 
@@ -199,7 +166,6 @@ print("\nthe bags list")
 
 local counts = { [2006] = 1, [2001] = 1 }
 ns.Inventory = { GetBagCounts = function() return counts end }
-ns.Prices.GetValue = function(_, itemID) return materialPrices[itemID] end
 local bags = Disenchant:GetBagRows({})
 local bagBelt, bagChest
 for _, row in ipairs(bags) do

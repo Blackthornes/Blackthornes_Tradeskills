@@ -11,21 +11,13 @@ local function Region()
     region.Show = function(self) self.shown = true end
     region.Hide = function(self) self.shown = false end
     region.SetShown = function(self, on) self.shown = on and true or false end
-    region.IsShown = function(self) return self.shown end
     region.SetWidth = function(self, w) self.width = w end
     region.SetHeight = function(self, h) self.height = h end
     region.GetHeight = function(self) return self.height end
-    region.SetSize = function(self, w, h) self.width, self.height = w, h end
     region.SetTexture = function(self, path) self.texture = path end
     region.SetColorTexture = function(self, r, g, b, a) self.color = { r, g, b, a } end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.CreateTexture = function() return Region() end
-    region.CreateFontString = function() return Region() end
-    region.GetMinMaxValues = function(self) return self.min or 0, self.max or 0 end
-    region.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
-    region.GetValue = function(self) return self.value or 0 end
-    region.SetValue = function(self, v) self.value = v end
 
     return setmetatable(region, { __index = function() return function() end end })
 end

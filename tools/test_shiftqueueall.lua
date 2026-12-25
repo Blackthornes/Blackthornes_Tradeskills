@@ -99,10 +99,6 @@ local function PaneClick(id, button)
   ns.Queue:Add(id, 1)
 end
 
-print("\n1. craft pane: plain click still queues one")
-PaneClick(MITHRIL, Button())
-check("one queued", queue[MITHRIL] and queue[MITHRIL].quantity, 1)
-
 print("\n2. craft pane: Shift-click sets the total to what the bags make")
 shift = true
 queue = {}

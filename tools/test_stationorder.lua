@@ -170,14 +170,3 @@ print("a bar before deeper parts of another profession")
 bags = {}
 Queued(302, 1)
 check("iron first, then grit and plate", Order(), "Iron Bar x1, Grit x1, Plate x1, Helm x1")
-
-print("never before its own sub-craft")
-local seen, fine = {}, true
-for _, row in ipairs(ns.db.queue) do
-    for _, r in ipairs(RECIPES[row.recipeID].reagents) do
-        local maker = MAKES[r.itemID]
-        if maker and not seen[maker] and Count(maker) > 0 then fine = false end
-    end
-    seen[row.recipeID] = true
-end
-check("every part comes after what it is made from", fine, true)

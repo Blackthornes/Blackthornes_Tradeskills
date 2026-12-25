@@ -262,8 +262,6 @@ local function SkillColor(entry)
   colors = {}
   local row = Frame()
   list.opts.createRow(row)
-  row.cells = row.cells
-  local cell
   list.opts.updateRow(row, entry)
   return row.cells.skill, colors
 end
@@ -409,7 +407,6 @@ ns.Profit = savedProfitForWish
 print("\nrecipes to learn: a narrow list keeps the name readable")
 -- The Level Up tab's Learn Next showed "Encha..." in tall rows: every
 -- column took its room and the name had about 60 (2026-11-17).
-ns.Profit = ns.Profit or {}
 ns.Profit.WayTag = ns.Profit.WayTag or function() return nil end
 local narrow = View.New({ order = "skill" })
 narrow.Build(Frame())

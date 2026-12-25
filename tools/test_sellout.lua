@@ -147,7 +147,6 @@ check("no limit stays no limit", ns.db.postLimits[FREE] == nil)
 
 -- 6. Unticked: nothing watched, nothing raised.
 settings.raiseStockOnSellOut = false
-local off = now
 S:NotePosted(POTION, 1, 1)
 check("unticked: nothing is watched", ns.db.sellOutWatch["Realm-A"][who][POTION] == nil)
 settings.raiseStockOnSellOut = nil

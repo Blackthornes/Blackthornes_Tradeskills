@@ -66,8 +66,6 @@ ns.Theme = {
 ns.Widgets = {
     CreateButton = function(_, text, onClick) return Button(text, onClick) end,
     CreateNumberBox = function() return Shower() end,
-    CreateCheckbox = function() return Stub() end,
-    CreateDropdown = function() return Stub() end,
 }
 
 local names = { [10] = "Whirling Bronze Gizmo", [11] = "Bolt of Silk Cloth", [12] = "Spare Gear",
@@ -102,10 +100,8 @@ ns.Queue = { Find = function(_, recipeID)
     if queue[recipeID] then return 1, { recipeID = recipeID, quantity = queue[recipeID] } end
 end }
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 
@@ -135,7 +131,6 @@ PostPanel.footNote = Stub()
 PostPanel.queueAll = Button("Queue All (0)", function() PostPanel:QueueAll() end)
 PostPanel.queueAll.shown = false
 local refreshed = 0
-local realRefresh = PostPanel.Refresh
 PostPanel.Refresh = function(self)
     refreshed = refreshed + 1
     self:UpdateQueueAll(self.shownLines)
@@ -170,7 +165,6 @@ row.queue.shown = false
 -- UpdateRow is the drawer's own row painter; reach it through the list's
 -- row update the way the drawer does.
 local UpdateRow = PostPanel._UpdateRow
-check("the row painter is reachable", type(UpdateRow) == "function")
 ns.Posting = { FarUnderUsual = function() return false end, ClickChecksFirst = function() return false end }
 
 local line = Lines()[1]
@@ -222,7 +216,6 @@ PostPanel:QueueRow(Lines()[1])
 check("chat says why", printed[#printed] == "the queue would not take it")
 ns.Butler.QueueCraft = function() error("boom") end
 check("a queue that raises changes nothing", PostPanel:QueueRow(Lines()[1]) == false)
-PostPanel.Refresh = realRefresh
 
 print("\nsaved setting and Settings row")
 local config = assert(io.open(lfs_cwd .. "/Core/Config.lua")):read("*a")

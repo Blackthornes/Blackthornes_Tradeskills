@@ -14,25 +14,6 @@ Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "time", "date", "UISpecia
 local noop = function() end
 local mouseOver = false
 local wordsLit
-local withAnimations = true
-
-local function Group(region)
-    local group = { plays = 0, stops = 0, playing = false, anims = {} }
-    function group:SetLooping(kind) self.looping = kind end
-    function group:Play() self.plays = self.plays + 1 self.playing = true end
-    function group:Stop() self.stops = self.stops + 1 self.playing = false end
-    function group:IsPlaying() return self.playing end
-    function group:CreateAnimation(kind)
-        local anim = setmetatable({ kind = kind }, { __index = function(t, key)
-            return function(self, ...) rawset(self, key:gsub("^Set", ""), { ... }) end
-        end })
-        self.anims[#self.anims + 1] = anim
-        return anim
-    end
-    region.groups = region.groups or {}
-    region.groups[#region.groups + 1] = group
-    return group
-end
 
 local function Region(parent)
     local region = { parent = parent, shown = true, alpha = 1, width = 0, height = 0, points = {}, scripts = {} }
@@ -64,9 +45,6 @@ local function Region(parent)
     region.CreateTexture = function(self) return Region(self) end
     region.GetRegions = function(self) return unpack(self.labels or {}) end
     region.CreateFontString = function(self) return Region(self) end
-    if withAnimations then
-        region.CreateAnimationGroup = function(self) return Group(self) end
-    end
     return setmetatable(region, { __index = function(_, key)
         if type(key) == "string" and key:match("^%u") then return noop end
     end })
@@ -114,13 +92,10 @@ ns.Theme = {
     WordsOverWorld = function(_, on) wordsLit = on end,
 }
 ns.Widgets = {}
-local runs = {}
 ns.Motion = {
     Level = function() return level end,
     Run = function(_, owner, slot, _, apply, opts)
-        runs[slot] = (runs[slot] or 0) + 1
         apply(0)
-        ns.Motion.lastOwner = owner
         apply(1)
         if opts and opts.done then opts.done() end
     end,

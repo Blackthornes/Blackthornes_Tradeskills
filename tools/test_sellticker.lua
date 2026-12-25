@@ -1,9 +1,6 @@
 -- The one-second auction house ticker, outside WoW.
 --
--- It used to rebuild the sell lists every second the auction house was open,
--- walking the bags and pricing every stack three times over even when
--- nothing had moved: the kind of timer the smooth-play rule forbids. Now it
--- rebuilds only when something the lists are made from changed, and the
+-- The ticker rebuilds only when something the lists are made from changed, and the
 -- quiet seconds only put the panel back in place.
 
 Suite.Keep({ "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" })

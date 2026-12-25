@@ -8,7 +8,6 @@
 local ns = {}
 ns.NewModule = function(name) local m = { moduleName = name }; ns[name] = m; return m end
 ns.COLORS = { accent = "ffc8a44d", muted = "ff7a8089", text = "ffe6e8ec" }
-ns.Print = function() end
 
 -- A worker that holds its items until the test steps it, as the game's
 -- frames would.
@@ -23,13 +22,9 @@ local function Pump()
     end
 end
 ns.Util = {
-    FormatMoney = function(copper) return ("<%d>"):format(copper) end,
-    FormatAgeAgo = function(seconds) return ("%dh ago"):format(seconds / 3600) end,
-    HasFunction = function() return false end,
     NewWorker = function(opts)
         local worker = { onItem = opts.onItem, onDone = opts.onDone, onCancel = opts.onCancel }
         function worker:Start(items) self.items = items; workers[#workers + 1] = self end
-        function worker:Cancel() self.cancelled = true; if self.onCancel then self.onCancel(self) end end
         return worker
     end,
 }
@@ -51,7 +46,6 @@ local SILK, IRON_BAR, LINEN, BOLT_SILK, OBSIDIAN = 4306, 3575, 2589, 4305, 99999
 ns.settings = {}
 ns.Config = {
     Get = function(_, key) return ns.settings[key] end,
-    GetCharacterKey = function() return "Player-1" end,
 }
 
 ns.Recipes = {
@@ -106,15 +100,11 @@ B(4444, "Mining", "Smelt Steel", 165, { IRON_BAR, 1 })
 ns.RecipeBook = {
     GetAll = function() return merged, {} end,
     GetSkill = function(_, id) return SKILLS[id] end,
-    Get = function(_, id) return merged[id] end,
 }
-
-C_Item = { GetItemInfo = function() return "item", nil, 1 end }
 
 loadfile("Logic/UsedIn.lua")("Blackthornes_TS", ns)
 loadfile("UI/ItemTooltip.lua")("Blackthornes_TS", ns)
 local UsedIn, ItemTooltip = ns.UsedIn, ns.ItemTooltip
-ns.TooltipShift = nil
 
 local shiftDown = false
 local shows = {}

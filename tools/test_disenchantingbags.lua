@@ -95,7 +95,6 @@ ns.Widgets = {
     end,
     CreateSearchBox = function() return Stub() end,
     CreateDropdown = function(_, options, onSelect)
-        dropdown = { options = options, select = onSelect }
         return Stub()
     end,
     CreateCheckbox = function(_, text, onToggle)
@@ -113,7 +112,6 @@ ns.Widgets = {
     end,
     ShowItemTooltip = function() return true end,
 }
--- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local lists = {}
@@ -394,4 +392,3 @@ check("with no cut nothing comes off", Showing("^500  %(") ~= nil)
 
 salvagerSwitch.onSelect("plain")
 check("the plain view keeps the plain profit", Showing("^260  %(") ~= nil)
-ns.Config.Get = function() return 0 end

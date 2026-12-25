@@ -61,30 +61,18 @@ local function Region(parent)
         if p[3] == "BOTTOMLEFT" then return p[5] end
         if p[3] == "CENTER" then return SCREEN_H / (2 * self.scale) + p[5] + self.height / 2 end
     end
-    region.GetRight = function(self)
-        local left = self:GetLeft()
-        return left and left + self.width
-    end
-    region.GetBottom = function(self)
-        local top = self:GetTop()
-        return top and top - self.height
-    end
     region.Show = function(self) self.shown = true end
     region.Hide = function(self)
         local was = self.shown
         self.shown = false
         if was and self.scripts.OnHide then self.scripts.OnHide(self) end
     end
-    region.IsShown = function(self) return self.shown end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.GetFrameLevel = function(self) return self.frameLevel end
     region.SetFrameLevel = function(self, level) self.frameLevel = level end
     region.CreateTexture = function(self) return Region(self) end
     region.CreateFontString = function(self) return Region(self) end
-    region.GetStringWidth = function() return 40 end
     region.GetUnboundedStringWidth = function() return 40 end
-    region.GetStringHeight = function() return 12 end
 
     return setmetatable(region, { __index = function(_, key)
         if type(key) == "string" and key:match("^%u") then return noop end
@@ -125,8 +113,6 @@ ns.Config = {
     Set = function(_, key, value) settings[key] = value end,
 }
 ns.Scanner = { isAuctionHouseOpen = false }
-local versionAsked = 0
-ns.VersionLabel = function() versionAsked = versionAsked + 1; return "v0.42.0" end
 
 local function Load(path)
     assert(loadfile(lfs_cwd .. path))("Blackthornes_TS", ns)

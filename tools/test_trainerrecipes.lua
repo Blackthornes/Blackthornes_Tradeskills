@@ -187,7 +187,6 @@ local ns5 = Fresh()
 local RUGGED = 19058
 check("the book alone says 225", ns5.RecipeBook:Get(RUGGED).skill, 225)
 check("so no point from it at 211", ns5.RoadPlan.Chance(ns5.RecipeBook:Get(RUGGED), 211), 0)
-IsTradeskillTrainer = function() return true end
 GetNumTrainerServices = function() return 1 end
 GetTrainerServiceInfo = function() return "Rugged Armor Kit", nil, "unavailable" end
 GetTrainerServiceCost = function() return 5000 end
@@ -206,12 +205,10 @@ print("\na specialty the trainer asks for (players' reports, 2026-11-25)")
 -- Weaponsmith's Learn Next and road leave it off.
 local ns6 = Fresh()
 local BREASTPLATE = 9974
-IsTradeskillTrainer = function() return true end
 GetNumTrainerServices = function() return 1 end
 GetTrainerServiceInfo = function() return "Truesilver Breastplate", nil, "unavailable" end
 GetTrainerServiceCost = function() return 10000 end
 GetTrainerServiceSkillReq = function() return "Blacksmithing", 245, true end
-GetTrainerServiceTypeFilter = function() return true end
 GetTrainerServiceNumAbilityReq = function() return 1 end
 GetTrainerServiceAbilityReq = function() return "Armorsmith", false end
 C_TooltipInfo = { GetTrainerService = function() return { id = BREASTPLATE } end }
@@ -266,7 +263,6 @@ print("\ncrafts with a cooldown stay off the road")
 -- A player's report (2026-11-27): Road to 300 had Alchemy transmute Iron
 -- to Gold 28 times, but every transmute waits a day between uses.
 local ns8 = Fresh()
-ns8.Config.Get = function(_, k) return ({ auctionCut = 0.05, valueOwnedMaterials = true })[k] end
 ns8.RegisterCommand = function() end
 ns8.RegisterEvent = function() end
 assert(loadfile(lfs_cwd .. "/Logic/Cooldowns.lua"))("Blackthornes_TS", ns8)

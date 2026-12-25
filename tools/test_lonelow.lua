@@ -24,7 +24,6 @@ ns.Config = {
     Get = function() return nil end,
     GetPriceTable = function() return priceTable end,
 }
-ns.db = {}
 time = time or os.time
 
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)

@@ -65,28 +65,12 @@ local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand, ns.RegisterEvent = noop, noop
-local said = {}
-ns.Print = function(text) said[#said + 1] = text end
-ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop
+ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 
--- Every label, with the frame it was made on; the detail pane is the one
--- panel made as a "window".
-local labels, detail = {}, nil
 ns.Theme = setmetatable({
     Hex = function() return "ffffffff" end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
-    CreateLabel = function(parent)
-        local label = NewFrame("FontString")
-        label.parent = parent
-        labels[#labels + 1] = label
-        return label
-    end,
-    CreatePanel = function(_, background)
-        local panel = NewFrame("Frame")
-        if background == "window" then detail = panel end
-        return panel
-    end,
     Unpack = function() return 1, 1, 1, 1 end,
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
     CreateHeading = function() local h = NewFrame(); h.rule = NewFrame(); return h end,

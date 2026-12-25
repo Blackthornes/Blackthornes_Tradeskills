@@ -11,7 +11,6 @@ time = function() return now end
 
 local function Words()
     local L = setmetatable({}, { __index = function(_, k) return k end })
-    L.Format = function(key, ...) return string.format(L[key], ...) end
     return L
 end
 
@@ -19,8 +18,6 @@ local characterKey = "Player-1"
 local ns = {
     L = Words(),
     db = {},
-    NewModule = function(name) local m = {}; return m end,
-    RegisterEvent = function() end,
 }
 ns.Config = {
     GetRealmKey = function() return "Realm-Alliance" end,

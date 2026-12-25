@@ -57,15 +57,10 @@ ns.L = setmetatable({ Format = string.format }, { __index = function(_, k) retur
 ns.COLORS = setmetatable({ profit = "ff00ff00", warn = "ffffff00" }, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 ns.Util = {
-  Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-  Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
   FormatMoney = function(c) return ("<%d>"):format(c) end,
-  FormatAge = function() return "" end,
   FormatAgeAgo = function(s) return ("%dh ago"):format(math.floor(s / 3600)) end,
   HasFunction = function(path) return path == "C_Item.GetItemInfo" end,
-  GetItemLabel = function(i) return "item" .. tostring(i) end,
 }
 local priceTable = {}
 local settings = {}
@@ -143,13 +138,8 @@ C_Item = { GetItemInfo = function(id)
   return "item", nil, 2, nil, nil, nil, nil, nil, nil, nil, nil, 7, nil, 0
 end }
 IsShiftKeyDown = function() return false end
-local ItemTooltip
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); ItemTooltip = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
+local ItemTooltip = ns.ItemTooltip
 ItemTooltip.fired, ItemTooltip.counts, ItemTooltip.seen = {}, {}, 0
 
 local function Lines(id)

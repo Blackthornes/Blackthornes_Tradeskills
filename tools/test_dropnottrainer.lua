@@ -9,9 +9,6 @@
 --      not on Silverpine's map above ground.
 
 Suite.Keep({ "time", "GetTime", "UnitFactionGroup", "GetRealZoneText", "GetLocale", "UnitLevel",
-  "C_Timer", "C_Map", "C_TooltipInfo", "IsTradeskillTrainer", "GetNumTrainerServices",
-  "GetTrainerServiceInfo", "GetTrainerServiceCost", "GetTrainerServiceSkillReq",
-  "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter", "GetTrainerServiceNumAbilityReq",
   "GetTrainerServiceAbilityReq", "IsPlayerSpell" })
 
 local check = Suite.Same

@@ -373,5 +373,3 @@ heading = Row(function(row) return Plain(row.label.text) == "Best Sale" end)
 check("no tag without a record",                       heading and heading.tag.shown, false)
 
 MailReport.frame:Hide()
-MailHaul:InvalidateMatchers()
-Mail:InvalidateMatchers()

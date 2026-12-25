@@ -65,7 +65,6 @@ ns.Recipes = {
 ns.Inventory = {
     GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
     GetBankCount = function() return 0 end, GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
 }
 ns.Vendor = { GetUnitPrice = function() return nil end }
 ns.Scanner = { GetCommodityStatus = function() return true end }

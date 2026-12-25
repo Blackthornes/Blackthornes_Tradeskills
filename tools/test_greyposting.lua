@@ -30,15 +30,12 @@ C_Container = {
         return {
             itemID = entry.itemID,
             stackCount = entry.stackCount,
-            isLocked = entry.isLocked and true or false,
             quality = entry.quality,
         }
     end,
 }
 
 -- The client's own item data, in the order C_Item.GetItemInfo returns it.
--- bindType is the fourteenth, which is the one under test here; the vendor
--- price is deliberately zero so no loss floor muddies these rows.
 C_Item = {
     GetItemInfo = function(itemID)
         return ("item%d"):format(itemID),  -- name
@@ -51,7 +48,6 @@ C_Item = {
             0, 0,                           -- classID, subclassID
             bindTypes[itemID] or 0          -- bindType
     end,
-    RequestLoadItemDataByID = function() end,
 }
 
 ItemLocation = {
@@ -98,8 +94,6 @@ ns.Prices = {
 ns.Inventory = {
     GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
 
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
     GetBagCount = function(_, itemID)
         local total = 0
         for _, slots in pairs(bags) do
@@ -129,13 +123,6 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
-
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
 
 --------------------------------------------------------------------------------
 

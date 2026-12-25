@@ -113,7 +113,6 @@ ns.Widgets = setmetatable({
     box.label, box.checked, box.onToggle = text, initial and true or false, onToggle
     function box:SetChecked(on) self.checked = on and true or false end
     function box:Click() self.checked = not self.checked; self.onToggle(self.checked) end
-    made.checkboxes[#made.checkboxes + 1] = box
     return box
   end,
   CreateDropdown = function(parent, options, onSelect, opts)
@@ -123,7 +122,6 @@ ns.Widgets = setmetatable({
     function dd:SetValue(value) self.selected = value end
     function dd:GetValue() return self.selected end
     function dd:Pick(value) self.selected = value; self.onSelect(value) end
-    made.dropdowns[#made.dropdowns + 1] = dd
     return dd
   end,
   CreateButton = function(parent, text, onClick)
@@ -131,7 +129,6 @@ ns.Widgets = setmetatable({
     button.text, button.onClick = text, onClick
     function button:Click() self.onClick() end
     function button:SetEnabledState(on) self.enabled = on end
-    made.buttons[#made.buttons + 1] = button
     return button
   end,
   CreateScrollList = function(parent, opts)
@@ -165,8 +162,6 @@ ns.LevelUp = setmetatable({
 }, { __index = function() return noop end })
 ns.SkillUp = setmetatable({ GetTierLabel = function(_, tier) return tier end },
   { __index = function() return noop end })
-ns.Recipes = setmetatable({ Count = function() return 1 end, GetAll = function() return {} end,
-  GetAccountWide = function() return {} end }, { __index = function() return noop end })
 ns.RecipeBook = setmetatable({
   ClassicLine = function(id) return id end,
   LearnFrom = function() return "Drop", { "Drops from Defias Pillager" } end,
@@ -176,7 +171,6 @@ local function Stub() return setmetatable({}, { __index = function() return func
 for _, name in ipairs({ "CraftProgress", "Crafting", "ProfessionOpener", "Cost", "Queue", "Profit" }) do
   ns[name] = Stub()
 end
-ns.Scanner = { isAuctionHouseOpen = false }
 
 assert(loadfile(lfs_cwd .. "/Logic/LearnNext.lua"))("Blackthornes_TS", ns)
 

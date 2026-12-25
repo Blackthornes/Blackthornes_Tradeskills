@@ -260,7 +260,6 @@ ns.Widgets = {
     CreateDropdown = function(parent, _, onSelect)
         local dropdown = Frame("Frame", parent)
         dropdown.select = onSelect
-        made.dropdowns[#made.dropdowns + 1] = dropdown
         return dropdown
     end,
     -- Remembers which rows were lit at the last draw.
@@ -277,7 +276,6 @@ ns.Widgets = {
     end,
     ShowItemTooltip = function() return true end,
 }
--- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 ns.Widgets.GrowToFit = function() end
 
@@ -311,7 +309,6 @@ ns.Disenchant = {
     GetBestEnchanter = function() return 300, "Me" end,
     WasRequested = function() return true end,
     IsDisenchantable = function(_, itemID) return itemID >= BELT and itemID <= DEAL end,
-    LEARN_AFTER = 10,
 }
 ns.DisenchantLog = { GetSession = function() return 0, 0 end }
 ns.Prices = { Count = function() return 1 end, changes = 0,

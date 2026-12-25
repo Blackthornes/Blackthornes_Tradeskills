@@ -3,15 +3,10 @@
 --   * a bag copy Butler says waits carries butlerWait (short, reason, prices);
 --   * it stays on the drawer, but List Next and the summary pass it over;
 --   * Sell Anyway tells Butler, and the row lists again;
---   * Show Waiting unticked takes waiting rows off the drawer;
---   * Sell All Waiting tells Butler about every waiting row;
 --   * no Butler, or a Butler that raises, changes nothing.
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 --------------------------------------------------------------------------------
 -- A player with bags
@@ -21,7 +16,6 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, funct
 local bags = {}
 local commodities = {}
 local prices = {}
-local bindTypes = {}
 local reserved = {}
 local recipes = {}
 
@@ -39,8 +33,6 @@ C_Container = {
 }
 
 -- The client's own item data, in the order C_Item.GetItemInfo returns it.
--- bindType is the fourteenth, which is the one under test here; the vendor
--- price is deliberately zero so no loss floor muddies these rows.
 C_Item = {
     GetItemInfo = function(itemID)
         return ("item%d"):format(itemID),  -- name
@@ -51,9 +43,8 @@ C_Item = {
             "", "",                         -- equipLoc, texture
             0,                              -- sellPrice
             0, 0,                           -- classID, subclassID
-            bindTypes[itemID] or 0          -- bindType
+            0                               -- bindType
     end,
-    RequestLoadItemDataByID = function() end,
 }
 
 ItemLocation = {
@@ -87,7 +78,6 @@ ns.Config = {
         if k == "postAnyway" then return postAnywayOn end
         return nil
     end,
-    GetPriceTable = function() return {} end,
     GetCharacterKey = function() return playerKey end,
 }
 playerKey = "Player-1-ME"
@@ -107,8 +97,6 @@ ns.Prices = {
 ns.Inventory = {
     GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
 
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
     GetBagCount = function(_, itemID)
         local total = 0
         for _, slots in pairs(bags) do
@@ -122,7 +110,6 @@ ns.Inventory = {
 
 ns.Recipes = {
     GetAccountWide = function() return recipes end,
-    GetCharacterName = function(_, key) return key == "Player-1-ALT" and "Ana Stormwood" or "?" end,
 }
 ns.FarmerGoals = { ItemName = function(itemID) return ("item%d"):format(itemID) end }
 
@@ -144,10 +131,6 @@ assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
-
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
 
 local check = Suite.Same
 
@@ -184,7 +167,6 @@ local function Reset()
     ns.SisterKeeps:Forget()
     sisterKeepsOn = true
     commodities = { [WAITS] = true, [LOSS] = true, [PLAIN] = true }
-    reserved, recipes, bindTypes = {}, {}, {}
     prices = { [WAITS] = { market = 1000 }, [LOSS] = { market = 1000 }, [PLAIN] = { market = 1000 } }
     bags = { [0] = {
         { itemID = WAITS, stackCount = 5 },

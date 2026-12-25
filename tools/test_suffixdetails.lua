@@ -16,7 +16,6 @@
 --      shows the plain item again.
 --   6. Old saves with no suffix lines read and prune as before.
 
-time = time or os.time
 date = date or os.date
 
 local DAY, HOUR = 86400, 3600

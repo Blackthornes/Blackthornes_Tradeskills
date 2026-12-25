@@ -59,7 +59,6 @@ ns.Profit = {
 }
 
 -- One listed Boots already.
-ns.Auctions:GetTable().items[BOOTS] = { count = 1 }
 ns.Auctions.GetPostedCount = function(_, id) return id == BOOTS and 1 or 0 end
 
 local notified = 0

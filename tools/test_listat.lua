@@ -42,27 +42,9 @@ ns.Config = {
     Get = function(_, key) return settings[key] end,
     GetCharacterKey = function() return "Tester-Realm" end,
 }
-ns.Recipes = {
-    GetAll = function() return {} end,
-    GetAny = function() return nil end,
-    Get = function() return nil end,
-}
-ns.Inventory = {
-    GetBagCount = function() return 0 end,
-    GetCharacterBagCount = function() return 0 end,
-    GetBankCount = function() return 0 end,
-    GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
-}
-ns.Vendor = { GetUnitPrice = function() return nil end }
 ns.Scanner = {
     GetCommodityStatus = function(_, itemID) return commodityStatus[itemID] end,
     IsCommodity = function(_, itemID) return commodityStatus[itemID] == true end,
-}
-ns.Posting = { GetCachedUnitDeposit = function() return nil end }
-ns.Auctions = {
-    GetRoom = function() return nil, 0, 0, 0, nil, 0 end,
-    GetPostedCount = function() return 0 end,
 }
 C_Item = { GetItemInfo = function() return "item", "link", 1, 1, 1, "", "", 1, "", "", 0 end }
 
@@ -73,15 +55,11 @@ assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/MyAuctions.lua"))("Blackthornes_TS", ns)
 
 local Prices, Profit, MyAuctions = ns.Prices, ns.Profit, ns.MyAuctions
 
 local perDay
 Prices.GetUnitsSoldPerDay = function() return perDay end
-
-local demand
-ns.Demand = { Get = function() return demand end }
 
 local Util = ns.Util
 local mine = {}

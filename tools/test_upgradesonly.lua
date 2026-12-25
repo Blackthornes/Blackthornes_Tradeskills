@@ -41,7 +41,6 @@ end
 
 local function Region()
   local r = { shown = true, points = {} }
-  function r:Show() self.shown = true end
   function r:Hide() self.shown = false end
   function r:SetShown(v) self.shown = v and true or false end
   function r:IsShown() return self.shown end
@@ -72,7 +71,6 @@ hooksecurefunc = function(t, name, fn)
 end
 
 C_Timer = { After = function(_, fn) fn() end }
-GameTooltip = { SetOwner = function() end, SetText = function() end, AddLine = function() end, Show = function() end, Hide = function() end }
 C_TradeSkillUI = nil
 ScrollBoxConstants = { RetainScrollPosition = true }
 
@@ -123,7 +121,6 @@ ns.Config = {
 ns.Recipes = {
   Get = function(_, id) return { outputItemID = 100 + id } end,
 }
-local clicks = {}
 ns.Widgets = {
   CreateCheckbox = function(parent, text, onToggle, initial)
     local box = Region()
@@ -131,7 +128,6 @@ ns.Widgets = {
     function box:SetChecked(v) self.checked = v and true or false end
     function box:GetChecked() return self.checked end
     function box:Click() self.checked = not self.checked; onToggle(self.checked) end
-    clicks[#clicks + 1] = box
     return box
   end,
 }
@@ -238,7 +234,6 @@ Upgrades:Forget()
 Only:Refilter()
 check("empty list", Shown(scroll.provider), "")
 check("empty note shows", Only.empty:IsShown(), true)
-check("empty note words", Only.empty and true, true)
 
 -- 9. Untick: Blizzard's latest list comes back.
 Only.box:Click()

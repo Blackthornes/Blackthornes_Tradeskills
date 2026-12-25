@@ -34,10 +34,3 @@ check("and remembers it did", db.sisterKeepsOffOnce, true)
 Config:Set("sellHoldsSisterKeeps", true)
 Config:SisterKeepsOffOnce(db)
 check("ticked again, it stays on", db.settings.sellHoldsSisterKeeps, true)
-
-local fresh = { settings = { sellHoldsSisterKeeps = false } }
-ns.db = fresh
-Config:SisterKeepsOffOnce(fresh)
-check("a new save stays off", fresh.settings.sellHoldsSisterKeeps, false)
-
-ns.db = nil

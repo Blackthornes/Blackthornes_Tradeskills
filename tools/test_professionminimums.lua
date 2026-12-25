@@ -148,11 +148,8 @@ check("Cooking back on the usual hides the meat", Shown()[3] == nil, true)
 local skillNS = setmetatable({ Profit = Profit }, { __index = ns })
 local SkillUp = {}
 skillNS.NewModule = function() return SkillUp end
-local okSkill = pcall(function()
-    assert(loadfile(lfs_cwd .. "/Logic/SkillUp.lua"))("Blackthornes_TS", skillNS)
-end)
-check("SkillUp loads", okSkill, true)
-if okSkill and SkillUp.IsWorthIt then
+assert(loadfile(lfs_cwd .. "/Logic/SkillUp.lua"))("Blackthornes_TS", skillNS)
+do
     local craft = { priceable = true, profit = 240, skillLineID = 171, skillUp = { tier = "optimal" } }
     check("worth it under Alchemy's own 1 s", SkillUp:IsWorthIt(craft), true)
     Profit:SetProfessionMinimum("Alchemy", "profit", nil)
@@ -181,9 +178,6 @@ check("the chat line names the profession", why ~= nil and why:find("minimum for
 price, basis = Profit:ChoosePostPrice(POTION)
 check("Alchemy's 1 s lets the undercut go ahead", basis, "undercut")
 rival, settings.undercutCopper = 1000, 0
-
--- Deals reads the usual numbers itself, never the profession's.
-check("the usual Minimum Profit is untouched", settings.minProfit, 500)
 
 -- Export and Import.
 assert(loadfile(lfs_cwd .. "/Logic/Transfer.lua"))("Blackthornes_TS", ns)

@@ -192,7 +192,6 @@ ns.Posting = nil
 --------------------------------------------------------------------------------
 
 -- Off by default: a small win still shows. The herb uses 1 a craft.
-ns.Butler.CraftFor = butlerCraftFor
 local minimums = { profit = 1000, margin = 10 }
 local askedFor
 ns.Profit.MinimumsFor = function(_, what) askedFor = what; return minimums.profit, minimums.margin end
@@ -228,7 +227,6 @@ ns.Profit.MinimumsFor = function() error("boom") end
 check("on: raising minimums count as none", Find(Lines(PLAGUEBLOOM)) ~= nil, true)
 ns.settings.tooltipWorthMoreMinimums = nil
 ns.Profit.MinimumsFor = nil
-ns.Butler.CraftFor = butlerCraftFor
 
 -- A Butler that raises changes nothing.
 ns.Butler.CraftFor = function() error("boom") end

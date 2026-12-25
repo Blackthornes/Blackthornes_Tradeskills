@@ -68,10 +68,8 @@ ns.Posting = { DURATIONS = { { text = "24 Hours", value = 24 } } }
 ns.Collapse = {}
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 

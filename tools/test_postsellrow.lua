@@ -52,19 +52,12 @@ local function NewFrame()
     f.GetWidth = function(self) return self.width end
     f.SetSize = function(self, w, h) self.width, self.height = w, h end
     f.GetStringWidth = function(self) return Measure(self.text) end
-    f.GetUnboundedStringWidth = function(self) return Measure(self.text) end
     f.GetStringHeight = function() return 12 end
     f.CreateTexture = function() return NewFrame() end
     f.CreateFontString = function() return NewFrame() end
-    f.SetMinMaxValues = function(self, a, b) self.minv, self.maxv = a, b end
-    f.GetMinMaxValues = function(self) return self.minv or 0, self.maxv or 0 end
-    f.SetValue = function(self, v) self.value = v end
-    f.GetValue = function(self) return self.value or 0 end
-    f.IsMouseOver = function() return false end
     f.SetPoint = function(self, ...) self.points[#self.points + 1] = { ... } end
     f.SetAllPoints = function(self, other) self.points = { { "ALL", other } } end
     f.ClearAllPoints = function(self) self.points = {} end
-    f.GetNumPoints = function(self) return #self.points end
     return f
 end
 

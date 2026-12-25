@@ -56,7 +56,6 @@ local function NewClient(full)
     ns.RegisterCommand, ns.RegisterEvent = function() end, function() end
     local chat = {}
     ns.Print = function(text) chat[#chat + 1] = text end
-    ns.PrintRaw, ns.Debug = function() end, function() end
     local settings = {}
     ns.db = { settings = settings }
     ns.Notice = { Show = function() notes = notes + 1 end }

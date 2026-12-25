@@ -9,14 +9,11 @@
 
 local ns = {}
 
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn =
     function() end, function() end, function() end, function() end
 
 ns.Util = {
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     FormatMoney = function(c) return tostring(c) end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
     HasFunction = function(path) return path == "BuyMerchantItem" end,
 }
 
@@ -26,11 +23,9 @@ ns.NewModule = function(name)
     return m
 end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
 
 -- Purchases recorded here.
 local purchases = {}
-_G = _G or {}
 BuyMerchantItem = function(index, amount)
     purchases[#purchases + 1] = { index = index, amount = amount }
 end
@@ -51,11 +46,8 @@ ns.Queue = {
     GetShoppingList = function()
         return { { itemID = 2320, shortfall = STALE_SHORTFALL } }
     end,
-    Count = function() return 1 end,
 }
 
-ns.Inventory = { GetOwnedCount = function() return 1 end }
-ns.Cost = { InvalidateIndex = function() end }
 ns.Recipes = {}
 
 local chunk = assert(loadfile(lfs_cwd .. "/Data/Vendor.lua"))
@@ -72,21 +64,8 @@ Vendor.merchantItems = {
 Vendor:BuyNeeded()
 
 local total = 0
-for _, purchase in ipairs(purchases) do
-    total = total + purchase.amount
-end
-
-print("")
-print(("purchase calls : %d"):format(#purchases))
-print(("units bought   : %d"):format(total))
-print(("expected       : 1"))
-
-if total == 1 then
-    print("PASS -- bought exactly what was short, despite stale bag counts")
-else
-    print("FAIL -- over-bought; the purchase tally is not holding")
-end
-print("")
+for _, purchase in ipairs(purchases) do total = total + purchase.amount end
+assert(total == 1, "over-bought: " .. total .. " units where one was short")
 
 --------------------------------------------------------------------------------
 -- Vendor or auction house, whichever is cheaper (item 6, 2026-09-29).
@@ -144,9 +123,15 @@ records[VIAL] = { market = 20, min = 5, rivalMin = 5, quantity = 2 }
 -- so the vendor's 100c is cheaper.
 records[FLUX] = { market = 150, min = 10, rivalMin = 150, ignoredLow = 10, quantity = 30 }
 
-local lines, _, cheaper = Vendor:GetNeeded()
-local byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+--- What the vendor is asked for, by item; what the auction house has cheaper;
+--- and the lines themselves.
+local function Needed()
+    local lines, _, cheaper = Vendor:GetNeeded()
+    local byItem = {}
+    for _, line in ipairs(lines) do byItem[line.itemID] = line end
+    return byItem, cheaper, lines
+end
+local byItem, cheaper, lines = Needed()
 
 expect("thread is left for the auction house", byItem[THREAD], nil)
 expect("and counted as cheaper there", cheaper, 1)
@@ -155,32 +140,24 @@ expect("flux beside a lone low listing: bought from the vendor", byItem[FLUX] an
 
 -- Nothing listed: market value is no price anyone can buy at.
 records[THREAD] = { market = 2, quantity = 0 }
-lines = Vendor:GetNeeded()
-byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+byItem, cheaper, lines = Needed()
 expect("nothing listed: the vendor buys it", byItem[THREAD] and byItem[THREAD].amount, 10)
 
 -- A tie goes to the vendor.
 records[THREAD] = { market = 10, min = 10, rivalMin = 10, quantity = 40 }
-lines = Vendor:GetNeeded()
-byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+byItem, cheaper, lines = Needed()
 expect("same price: the vendor buys it", byItem[THREAD] and byItem[THREAD].amount, 10)
 
 -- The only cheaper listing is his own: nothing to buy there, so the vendor.
 records[THREAD] = { market = 10, min = 4, ownMin = 4, quantity = 40 }
-lines = Vendor:GetNeeded()
-byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+byItem, cheaper, lines = Needed()
 expect("his own cheaper listing: the vendor buys it", byItem[THREAD] and byItem[THREAD].amount, 10)
 
 -- A rival is cheaper, but most of what is listed is his own and the rest
 -- does not cover the shortfall.
 records[THREAD] = { market = 6, min = 4, rivalMin = 4, ownMin = 5, quantity = 40 }
 ns.Auctions = { GetPostedCount = function(_, itemID) return itemID == THREAD and 35 or 0 end }
-lines = Vendor:GetNeeded()
-byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+byItem, cheaper, lines = Needed()
 expect("his own units do not cover the shortfall", byItem[THREAD] and byItem[THREAD].amount, 10)
 ns.Auctions = nil
 
@@ -193,9 +170,7 @@ local function ThreadFromBook(book)
     local market, min, quantity, rivalMin, ownMin, ignoredLow = Summarise(book)
     records[THREAD] = { market = market, min = min, quantity = quantity,
         rivalMin = rivalMin, ownMin = ownMin, ignoredLow = ignoredLow }
-    lines, _, cheaper = Vendor:GetNeeded()
-    byItem = {}
-    for _, line in ipairs(lines) do byItem[line.itemID] = line end
+    byItem, cheaper, lines = Needed()
 end
 
 shopping[1].shortfall = 20
@@ -247,9 +222,7 @@ shopping = {
     -- 5 vials for this character's dyes, 3 for the alt, who holds 1.
     { itemID = VIAL, shortfall = 7, forOthers = { ["Player-1-ALT"] = 3 }, othersHold = 1 },
 }
-lines, _, cheaper = Vendor:GetNeeded()
-byItem = {}
-for _, line in ipairs(lines) do byItem[line.itemID] = line end
+byItem, cheaper, lines = Needed()
 expect("thread only the alt's crafts use: not bought here", byItem[SILK], nil)
 expect("and not called cheaper elsewhere", cheaper, 0)
 expect("vials: only the 5 for this character's dyes", byItem[VIAL] and byItem[VIAL].amount, 5)

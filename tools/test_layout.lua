@@ -7,13 +7,8 @@ local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.Theme, ns.Widgets, ns.Util = {}, {}, {}
 
-local PostPanel
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
-  local chunk = assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))
-  chunk("Blackthornes_TS", ns)
-end
+assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 -- Numbers taken off the screenshot that started this: a 2141-wide UIParent,
 -- Blizzard's auction window down the left, the 1060x580 main window parked in
@@ -49,9 +44,6 @@ check("no main window: the auction window's full height",
 ns.UI = { window = Window(1077, 4, 1060, 580) }
 check("main window in the corner: stops above it",
   PostPanel:DesiredHeight(AH), 1091 - (584 + PANEL_GAP))
-
-check("and that is shorter than the auction window",
-  PostPanel:DesiredHeight(AH) < AH_HEIGHT, true)
 
 ns.UI.window.shown = false
 check("main window closed: full height again",
@@ -161,11 +153,8 @@ ns.CraftPanel.frame = Window(857 + 630 + 48, 560, 350, 520)
 host, left = PostPanel:Placement(AH)
 check("a pane clear of the profession tabs still counts", host == ns.CraftPanel.frame, true)
 check("so the panel goes past it", left, 857 + 630 + 48 + 350 + PANEL_GAP)
-ns.CraftPanel.frame = pane
-pane.shown = false
 
 -- A pane dragged clear of the profession window is not in the way.
-pane.shown = true
 ns.CraftPanel.frame = Window(100, 100, 350, 520)
 host = PostPanel:Placement(AH)
 check("a pane somewhere else is ignored", host == profession, true)
