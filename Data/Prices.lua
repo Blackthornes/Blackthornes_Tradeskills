@@ -2271,8 +2271,11 @@ Prices.SALES_MIN_SPAN = SALES_MIN_SPAN
 -- @return nil when there is not enough time or stock to go on
 -- StockMovement's answer read straight from a packed history, or false when
 -- the string is not all whole numbers. Demand asks this for every item priced
--- after each scan: unpacked, each one's table stayed in memory after.
+-- after each scan: unpacked, each one's table stayed in memory after. One
+-- item is asked about several times in a row, so the last answer stands.
+local movedText, movedDrops, movedStock, movedDays
 local function PackedMovement(text)
+    if text == movedText then return movedDrops, movedStock, movedDays end
     local at, want = nil, 1
     local count, drops, stock, firstT, lastT, lastQ = 0, 0, 0, nil, nil, nil
     for start, step, listed, stop in text:gmatch("()(%-?%d+),%-?%d*,(%-?%d*)()") do
@@ -2292,8 +2295,11 @@ local function PackedMovement(text)
     end
     if want ~= #text + 2 then return false end
 
-    if count < 2 or lastT - firstT < SALES_MIN_SPAN or stock == 0 then return nil end
-    return drops, stock / (count - 1), (lastT - firstT) / 86400
+    movedText, movedDrops, movedStock, movedDays = text, nil, nil, nil
+    if count >= 2 and lastT - firstT >= SALES_MIN_SPAN and stock ~= 0 then
+        movedDrops, movedStock, movedDays = drops, stock / (count - 1), (lastT - firstT) / 86400
+    end
+    return movedDrops, movedStock, movedDays
 end
 
 --- The stock's movement over the kept readings: listings gone, the average
