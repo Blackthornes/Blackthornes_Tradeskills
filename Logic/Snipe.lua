@@ -578,7 +578,7 @@ function Snipe:BuildPool(done)
     for id in pairs(table_) do
         if type(id) == "number" then ids[#ids + 1] = id end
     end
-    table.sort(ids)
+    -- In any order: OrderPool puts what is kept in one order at the end.
     pool, cursor, building = {}, 1, true
     if mode == "disenchant" and not CanBreak() then
         building = false
@@ -589,6 +589,19 @@ function Snipe:BuildPool(done)
     local since = lastScan and (lastScan - self.SCAN_SLACK) or nil
     local at = 1
     local pct = self:Percent()
+    -- A big pool took long to put in order, and the scan's finds are laid
+    -- out and drawn next: that waits for the next frame.
+    local function Finish()
+        if #pool <= self.SLICE then
+            building = false
+            return done()
+        end
+        After(0, function()
+            if mine ~= session or not self.running then return end
+            building = false
+            done()
+        end)
+    end
     local function Step()
         if mine ~= session or not self.running then return end
         local last = math.min(#ids, at + self.SLICE - 1)
@@ -608,12 +621,11 @@ function Snipe:BuildPool(done)
         end
         at = last + 1
         if at > #ids then
-            building = false
             Snipe.OrderPool(pool)
             if #pool == 0 and #ids > 0 and mode == "disenchant" then
                 self.emptyWhy = L["No gear worth disenchanting in your last scan."]
             end
-            return done()
+            return Finish()
         end
         After(0, Step)
     end
@@ -622,11 +634,20 @@ end
 
 --- What was for sale in the last scan first, most valuable first.
 function Snipe.OrderPool(list)
-    table.sort(list, function(a, b)
-        if (a.listed and true or false) ~= (b.listed and true or false) then return a.listed and true or false end
+    -- The two kinds sorted apart: fewer rows each, less to compare.
+    local listed, rest = {}, {}
+    for _, row in ipairs(list) do
+        if row.listed then listed[#listed + 1] = row else rest[#rest + 1] = row end
+    end
+    local function Dearer(a, b)
         if a.worth ~= b.worth then return a.worth > b.worth end
         return a.id < b.id
-    end)
+    end
+    table.sort(listed, Dearer)
+    table.sort(rest, Dearer)
+    local count = #listed
+    for i = 1, count do list[i] = listed[i] end
+    for i = 1, #rest do list[count + i] = rest[i] end
     return list
 end
 

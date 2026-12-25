@@ -151,20 +151,46 @@ function SnipeView:WatchMouse()
     end
 end
 
+--- What a find is ranked by under the picked head.
+local function RankOf(find, key)
+    if key == "price" then return find.price or 0 end
+    if key == "average" then return find.worth or 0 end
+    if key == "name" then return ItemName(find.itemID) end
+    return DealOf(find)
+end
+
+--- The finds in the picked order. Snipe asks for its top find before every
+--- search and the list asks a few times a draw, so the last order is handed
+--- out again while the finds and what they are ranked by are the same. Each
+--- is looked at again to tell, since a find's price changes in place. The
+--- table is shared: never change it.
 function SnipeView:FreshOrder()
-    local rows = {}
-    for _, find in ipairs(Snipe():Finds() or {}) do rows[#rows + 1] = find end
-    local key, down = self.sortKey, self.sortDown
+    local finds = Snipe():Finds() or {}
+    local key, down = self.sortKey, self.sortDown and true or false
+    local last = self.lastOrder
+    local same = last ~= nil and last.key == key and last.down == down and #last.finds == #finds
+    local ranks = same and last.ranks or {}
+    for i = 1, #finds do
+        local find = finds[i]
+        local rank = RankOf(find, key)
+        if same and (last.finds[i] ~= find or ranks[find] ~= rank) then
+            -- Something moved: start over, ranked anew.
+            same, ranks = false, {}
+            for j = 1, i - 1 do ranks[finds[j]] = last.ranks[finds[j]] end
+        end
+        if not same then ranks[find] = rank end
+    end
+    if same then return last.rows end
+
+    local rows, held = {}, {}
+    for i = 1, #finds do rows[i], held[i] = finds[i], finds[i] end
     table.sort(rows, function(a, b)
-        local x, y
-        if key == "price" then x, y = a.price or 0, b.price or 0
-        elseif key == "average" then x, y = a.worth or 0, b.worth or 0
-        elseif key == "name" then x, y = ItemName(a.itemID), ItemName(b.itemID)
-        else x, y = DealOf(a), DealOf(b) end
+        local x, y = ranks[a], ranks[b]
         if x == y then return (a.itemID or 0) < (b.itemID or 0) end
         if down then return x > y end
         return x < y
     end)
+    self.lastOrder = { key = key, down = down, finds = held, ranks = ranks, rows = rows }
     return rows
 end
 
@@ -916,7 +942,7 @@ end
 
 function SnipeView:SetShown(on)
     self.shown = on and true or false
-    if not self.shown then self.held, self.newCount = nil, 0 end
+    if not self.shown then self.held, self.newCount, self.lastOrder = nil, 0, nil end
     if self.watcher then self.watcher:SetShown(self.shown) end
     if self.newChip and not self.shown then self.newChip:Hide() end
     for _, part in pairs(self.parts or {}) do part:SetShown(self.shown) end
