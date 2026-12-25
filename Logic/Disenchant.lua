@@ -204,6 +204,56 @@ local function Store()
     return sessionFacts
 end
 
+-- Items of one kind (quality, class, slot, and how and when they were read)
+-- say the same but for name, level and price, and a big save knows eight
+-- thousand items. So while playing, what a kind says is kept once and each
+-- item's facts read it from there: a table of three fields, not eight or
+-- more. Read and write facts by field, never with pairs, and never clear a
+-- kind's field to nil. At logout they hold it all again (WholeFacts): the
+-- save keeps its shape.
+local KIND_FIELDS = { "q", "c", "e", "vt", "b", "lc" }
+local OWN_FIELDS = { n = true, l = true, v = true, ch = true }
+for _, field in ipairs(KIND_FIELDS) do OWN_FIELDS[field] = false end
+local kinds = {}
+
+local function KindOf(facts)
+    local key = ""
+    for _, field in ipairs(KIND_FIELDS) do
+        local value = facts[field]
+        key = key .. type(value) .. tostring(value) .. "|"
+    end
+    local kind = kinds[key]
+    if not kind then
+        local says = {}
+        for _, field in ipairs(KIND_FIELDS) do says[field] = facts[field] end
+        kind = { __index = says }
+        kinds[key] = kind
+    end
+    return kind
+end
+
+--- An item's facts in the light form, or the same table when they hold a
+--- field this doesn't know.
+local function LightFacts(facts)
+    if type(facts) ~= "table" or getmetatable(facts) then return facts end
+    for field in pairs(facts) do
+        if OWN_FIELDS[field] == nil then return facts end
+    end
+    local light = { n = facts.n, l = facts.l, v = facts.v }
+    if facts.ch ~= nil then light.ch = facts.ch end
+    return setmetatable(light, KindOf(facts))
+end
+
+--- An item's facts with every field of its own, as the save holds them.
+function Disenchant.WholeFacts(facts)
+    local kind = type(facts) == "table" and getmetatable(facts)
+    if not kind then return facts end
+    local whole = {}
+    for field, value in pairs(kind.__index) do whole[field] = value end
+    for field, value in pairs(facts) do whole[field] = value end
+    return whole
+end
+
 -- Items asked for and not yet answered: never read again until the client
 -- says it has them, since reading an item it has not got makes it fetch the
 -- item all over again. And how many times each was asked for, so an item
@@ -318,6 +368,7 @@ local function Remember(itemID)
                     v = type(sellPrice) == "number" and sellPrice or 0,
                     vt = tooltipRead and TOOLTIP_READ or nil,
                     ch = charges, b = ClientBuild(), lc = ClientLocale() }
+    facts = LightFacts(facts)
     Store()[itemID] = facts
     waiting[itemID], attempts[itemID] = nil, nil
 
@@ -510,6 +561,35 @@ function Disenchant:SellPriceUnsure(itemID)
     if OldBuild(known) then return true, "build" end
     return (known.ch or 0) > 0
 end
+
+-- Seconds after login before saved facts are made light, a few a frame.
+Disenchant.LIGHT_FIRST = 80
+
+--- Make the saved facts light, on the frame worker.
+function Disenchant:LightenFacts()
+    local store, items = ns.db and ns.db.itemFacts, {}
+    if type(store) ~= "table" then return end
+    for itemID in pairs(store) do items[#items + 1] = itemID end
+    if #items == 0 then return end
+    local worker = Util.NewWorker({ budgetMs = 1, onItem = function(itemID)
+        if store[itemID] ~= nil then store[itemID] = LightFacts(store[itemID]) end
+    end })
+    worker:Start(items)
+end
+
+--- Every item's facts whole again, for the save.
+function Disenchant:SaveFacts()
+    local store = ns.db and ns.db.itemFacts
+    if type(store) ~= "table" then return end
+    for itemID, facts in pairs(store) do store[itemID] = Disenchant.WholeFacts(facts) end
+end
+
+function Disenchant:OnEnable()
+    if not (Util.NewWorker and type(C_Timer) == "table" and C_Timer.After) then return end
+    C_Timer.After(Disenchant.LIGHT_FIRST, function() Disenchant:LightenFacts() end)
+end
+
+ns.RegisterEvent(Disenchant, "PLAYER_LOGOUT", function() Disenchant:SaveFacts() end)
 
 --- Forget what was read about items (for tests).
 function Disenchant:_ForgetItems()
