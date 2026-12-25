@@ -682,6 +682,42 @@ function Recipes:GetAccountWide(skipDropped)
     return results
 end
 
+--- Who knows each recipe, as { [recipeID] = { recipe =, knownBy = } }: the
+--- same recipes, in the same order, as GetAccountWide, with the saved recipe
+--- itself in place of a copy. Copying them all was most of what a recipe's
+--- hover cost. For readers that only look: never write to a recipe here.
+-- @param skipDropped  leave out crafts of professions a character dropped
+function Recipes:GetAccountKnown(skipDropped)
+    local results = {}
+    if not ns.db then return results end
+
+    for characterKey, record in pairs(ns.db.characters) do
+        -- Dropped or not is the same for a whole skill line.
+        local droppedLine = {}
+        for recipeID, recipe in pairs(record.recipes or {}) do
+            local dropped = false
+            local line = skipDropped and recipe.skillLineID
+            if line then
+                dropped = droppedLine[line]
+                if dropped == nil then
+                    dropped = self:IsDropped(recipe, characterKey)
+                    droppedLine[line] = dropped
+                end
+            end
+            if not dropped then
+                local existing = results[recipeID]
+                if existing then
+                    existing.knownBy[#existing.knownBy + 1] = characterKey
+                else
+                    results[recipeID] = { recipe = recipe, knownBy = { characterKey } }
+                end
+            end
+        end
+    end
+
+    return results
+end
+
 --- Every saved recipe of every character, not copied and not merged: one
 --- entry per character that knows it. For readers that only look (an
 --- output's recipe ID) and must not pay for GetAccountWide's copies.
