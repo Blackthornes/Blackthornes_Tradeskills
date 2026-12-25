@@ -422,7 +422,7 @@ function UpgradesOnly:OnEnable()
     ns.RegisterEvent(self, "TRADE_SKILL_SHOW", function()
         UpgradesOnly:Attach()
         -- The window loads on first use, so its list may not exist yet.
-            C_Timer.After(0.5, function() UpgradesOnly:Attach() end)
+        C_Timer.After(0.5, function() UpgradesOnly:Attach() end)
     end)
 
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", function()

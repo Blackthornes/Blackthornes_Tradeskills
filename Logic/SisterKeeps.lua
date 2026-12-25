@@ -121,6 +121,9 @@ local function Ask(global, module, method, ...)
     return a, b
 end
 
+-- Logic/Butler.lua asks Butler's left-out alts through it.
+SisterKeeps.Ask = Ask
+
 --- Why Butler says to wait for a better price on this bag copy, or nil.
 --- `held` is Posting's bag entry ({ bag, slot, link }).
 function SisterKeeps:ButlerWait(itemID, held)
