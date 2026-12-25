@@ -1658,6 +1658,9 @@ local function RankInSlices(reuseLearn)
     local items, learn = steps.items, nil
     if not reuseLearn and LearnShown() and ns.LearnNext
         and ns.LearnNext.BeginRows and ns.LearnNext.RowOne and ns.LearnNext.FinishRows then
+        -- The last rows may hold a recipe learned since: a letter typed
+        -- before these are done builds its own.
+        learnTyped.rows = nil
         local ok, begun = pcall(ns.LearnNext.BeginRows, ns.LearnNext, LearnOptions())
         if ok and type(begun) == "table" then
             learn = begun

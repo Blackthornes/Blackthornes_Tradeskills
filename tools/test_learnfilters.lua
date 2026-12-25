@@ -543,6 +543,23 @@ do
   check("leaving the tab stops the build", builtRows, 0)
   check("and draws nothing over the list", KnownNames(), "Bronze Axe, Copper Mace, Mithril Spurs")
   ns.UI.activeTab = "levelup"
+
+  -- A recipe learned while another tab was up: a letter typed before the
+  -- pick's build is done never picks from the rows it was still in.
+  known = { "Bronze Axe" }
+  local afresh = 0
+  ns.LearnNext.GetRows = function() afresh = afresh + 1 return {} end
+  ns.LearnNext.BeginRows = function() return { items = { 1, 2 } } end
+  ns.LearnNext.RowOne, ns.LearnNext.FinishRows = noop, function() return {} end
+  tab.refresh()
+  afresh = 0
+  made.search.onChange("b")
+  check("with nothing moved a letter picks from the rows", afresh, 0)
+  made.search.onChange("")
+  tab.refreshPicked()
+  made.search.onChange("br")
+  check("mid-build it builds them afresh", afresh > 0, true)
+  made.search.onChange("")
 end
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end

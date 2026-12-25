@@ -49,7 +49,7 @@ local LEVELS = {
 -- Your own sales, by item
 --------------------------------------------------------------------------------
 
-local ownCache, ownCount, ownLast, ownCutoff
+local ownCache, ownCount, ownLast, ownCutoff, ownShared
 local weekCache, weekKey
 
 --- The ledger folded per item, worked out again only when the ledger changes.
@@ -66,7 +66,13 @@ local function OwnByItem()
     local lastAt = last and last.t
     local cutoff = mail.LedgerCutoff and mail:LedgerCutoff() or nil
 
-    if ownCache and ownCount == count and ownLast == lastAt and ownCutoff == cutoff then return ownCache end
+    -- The fold reads your other account's shared sales too (Mail:Entries),
+    -- and they come in after login.
+    local shared = ns.Config and ns.Config.Get and ns.Config:Get("linkShareSales") == true
+        and (ns.AccountLink and ns.AccountLink.salesVersion or 0) or false
+
+    if ownCache and ownCount == count and ownLast == lastAt and ownCutoff == cutoff
+        and ownShared == shared then return ownCache end
 
     local byItem = {}
     if mail.SoldAndExpired then
@@ -81,7 +87,7 @@ local function OwnByItem()
         end
     end
 
-    ownCache, ownCount, ownLast, ownCutoff = byItem, count, lastAt, cutoff
+    ownCache, ownCount, ownLast, ownCutoff, ownShared = byItem, count, lastAt, cutoff, shared
     return byItem
 end
 
@@ -99,7 +105,7 @@ end
 
 --- Forget the cached fold. Tests call it; the cache key catches real changes.
 function Demand:Forget()
-    ownCache, ownCount, ownLast, ownCutoff = nil, nil, nil, nil
+    ownCache, ownCount, ownLast, ownCutoff, ownShared = nil, nil, nil, nil, nil
     weekCache, weekKey = nil, nil
 end
 
