@@ -1112,7 +1112,7 @@ BuildMyPrice = function(detail, anchor)
         for index, coin in ipairs({ { 44, 214748, "|cffffd700g|r" }, { 28, 99, "|cffc7c7cfs|r" },
             { 28, 99, "|cffeda55fc|r" } }) do
             local box = Widgets.CreateNumberBox(detail, {
-                width = coin[1], min = 0, max = coin[2], onChange = save,
+                width = coin[1], inset = 4, min = 0, max = coin[2], onChange = save,
             })
             if last then box:SetPoint("LEFT", last, "RIGHT", 4, 0) end
             local mark = Theme.CreateLabel(detail, "small", "text")

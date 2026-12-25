@@ -1368,6 +1368,7 @@ end
 -- Values are clamped rather than rejected: silently refusing input leaves the
 -- player wondering what they typed wrong.
 -- @param opts { width, height, background, min, max, decimals,
+--   inset = room at each end at Normal text size (5),
 --   onChange = function(value) }
 function Widgets.CreateNumberBox(parent, opts)
     opts = opts or {}
@@ -1383,7 +1384,7 @@ function Widgets.CreateNumberBox(parent, opts)
     -- Larger text takes its extra room from the ends of the box: the game
     -- cuts off the first number when the numbers and the typing cursor don't
     -- fit (24 silver read 4).
-    local inset = 5 - (Theme.TextStep and Theme.TextStep() or 0)
+    local inset = (opts.inset or 5) - (tonumber(Theme.TextStep and Theme.TextStep()) or 0)
     editBox:SetPoint("TOPLEFT", inset, 0)
     editBox:SetPoint("BOTTOMRIGHT", -inset, 0)
     editBox:SetAutoFocus(false)
