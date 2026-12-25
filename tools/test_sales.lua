@@ -81,6 +81,12 @@ C_Timer = { After = function() end, NewTicker = function() return Stub() end }
 local labels = {}
 
 ns.Theme = {
+    SetItemNameColor = function(label, itemID)
+        local r, g, b = ns.Util.GetItemQualityColor(itemID)
+        if r then label:SetTextColor(r, g, b) return true end
+        label:SetTextColor(ns.Theme.Unpack("text"))
+        return false
+    end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
     CreateLabel = function()

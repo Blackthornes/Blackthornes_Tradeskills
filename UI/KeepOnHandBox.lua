@@ -19,17 +19,7 @@ local Theme = ns.Theme
 KeepOnHandBox.LOOK = 0.5
 KeepOnHandBox.BOX_WIDTH = 44
 
-local function Field(frame, key)
-    if type(frame) ~= "table" then return nil end
-    local ok, value = pcall(function() return frame[key] end)
-    return ok and type(value) == "table" and value or nil
-end
-
-local function Shown(frame)
-    if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then return false end
-    local ok, shown = pcall(frame.IsVisible, frame)
-    return ok and shown and true or false
-end
+local Field, Shown = ns.EnchantWindowUI.Field, ns.EnchantWindowUI.Shown
 
 --- Where it goes: { parent, track (the game's Track Recipe box, or nil),
 --- button (the old window's Create All, or nil) }, or nil when no recipe

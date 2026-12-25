@@ -199,6 +199,7 @@ ns.Util = {
 local panels = {}
 local function Label(parent) return Frame("FontString", parent) end
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     FONT = "font", sizes = { tiny = 10, small = 11 },

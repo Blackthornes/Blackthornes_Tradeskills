@@ -25,27 +25,8 @@ CraftProfitCard.GAP = 6          -- under the reagents
 CraftProfitCard.LINE_GAP = 3
 CraftProfitCard.LOOK = 0.5       -- how often the pick is looked at while open
 
-local function Shown(frame)
-    if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then return false end
-    local ok, shown = pcall(frame.IsVisible, frame)
-    return ok and shown and true or false
-end
-
-local function Field(frame, key)
-    if type(frame) ~= "table" then return nil end
-    local ok, value = pcall(function() return frame[key] end)
-    return ok and type(value) == "table" and value or nil
-end
-
-local function Rect(frame)
-    local ok, top, bottom, left, right, scale = pcall(function()
-        return frame:GetTop(), frame:GetBottom(), frame:GetLeft(), frame:GetRight(), frame:GetEffectiveScale()
-    end)
-    if not ok or not top or not bottom or not left or not right then return nil end
-    local base = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
-    local k = (tonumber(scale) or 1) / (base > 0 and base or 1)
-    return { top = top * k, bottom = bottom * k, left = left * k, right = right * k }
-end
+local Game = ns.EnchantWindowUI
+local Shown, Field, Rect = Game.Shown, Game.Field, Game.Rect
 
 --------------------------------------------------------------------------------
 -- Where it sits (read only)
@@ -326,8 +307,6 @@ function CraftProfitCard:Watch()
         elapsed = 0
         if not CraftProfitCard.open or not CraftProfitCard:IsOn() then
             watcher:SetScript("OnUpdate", nil)
-            CraftProfitCard:Refresh()
-            return
         end
         CraftProfitCard:Refresh()
     end)

@@ -19,17 +19,7 @@ local _, ns = ...
 
 -- Every saved price reading, in either history layout (Data/Prices.lua keeps
 -- them flat; an old save keeps a table per reading).
-local function EachReading(history)
-    local P = ns.Prices
-    if P and P.EachReading then return P.EachReading(history) end
-    local i = 0
-    return function()
-        i = i + 1
-        local point = type(history) == "table" and history[i]
-        if type(point) ~= "table" then return nil end
-        return i, point.t, point.m, point.q
-    end
-end
+local function EachReading(history) return ns.Prices.EachReading(history) end
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 local Theme = ns.Theme
@@ -145,17 +135,23 @@ function PriceGraph.SeriesFor(itemID, seconds, now, suffix)
         return points, "hourly", tracked
     end
 
-    if suffix then
-        -- Its own readings also stand in while a kept item's hourly line
-        -- has under two points, as when it was starred after its scans (a
-        -- player's report, 2026-11-25: such suffixes showed no data).
-        local entry = ns.Prices and ns.Prices.GetSuffixEntry and ns.Prices:GetSuffixEntry(itemID, suffix)
+    -- An item's kept scans inside the span.
+    local function Scans(entry)
         local market = {}
         for _, t, m in EachReading(entry and entry.history) do
             if type(t) == "number" and type(m) == "number" and t > now - window.seconds then
                 market[#market + 1] = { t = t, p = m }
             end
         end
+        return market
+    end
+
+    if suffix then
+        -- Its own readings also stand in while a kept item's hourly line
+        -- has under two points, as when it was starred after its scans (a
+        -- player's report, 2026-11-25: such suffixes showed no data).
+        local entry = ns.Prices and ns.Prices.GetSuffixEntry and ns.Prices:GetSuffixEntry(itemID, suffix)
+        local market = Scans(entry)
         if #market >= 2 then return market, "market", tracked end
         return points, nil, tracked, math.max(#points, #market)
     end
@@ -169,20 +165,13 @@ function PriceGraph.SeriesFor(itemID, seconds, now, suffix)
     -- player's report, 2026-11-29: most of the history read under 24
     -- hours). A kept item with under two hourly prices (starred after its
     -- scans) draws them too.
-    do
-        local record = ns.Prices and ns.Prices:Get(itemID)
-        local market = {}
-        for _, t, m in EachReading(record and record.history) do
-            if type(t) == "number" and type(m) == "number" and t > now - window.seconds then
-                market[#market + 1] = { t = t, p = m }
-            end
-        end
+    local record = ns.Prices and ns.Prices:Get(itemID)
+    local market = Scans(record)
 
-        local line = PriceGraph.DailyBefore(record, market[1] and market[1].t, now, window.seconds)
-        for _, point in ipairs(market) do line[#line + 1] = point end
-        if #line >= 2 then return line, "market", tracked end
-        return points, nil, tracked, math.max(#points, #line)
-    end
+    local line = PriceGraph.DailyBefore(record, market[1] and market[1].t, now, window.seconds)
+    for _, point in ipairs(market) do line[#line + 1] = point end
+    if #line >= 2 then return line, "market", tracked end
+    return points, nil, tracked, math.max(#points, #line)
 end
 
 --------------------------------------------------------------------------------
@@ -955,10 +944,7 @@ function PriceGraph.AverageText(graph)
     if type(last) == "table" and type(last.p) == "number" and ns.Prices and ns.Prices.TrendText then
         local trend, color = ns.Prices.TrendText((last.p - average) / average)
         if trend then
-            local r, g, b = Theme.Unpack(color or "muted")
-            text = ("%s |cff%02x%02x%02x%s|r"):format(text,
-                math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5),
-                math.floor((b or 1) * 255 + 0.5), trend)
+            text = ("%s |c%s%s|r"):format(text, Theme.Hex(color or "muted"), trend)
         end
     end
     return text

@@ -77,6 +77,7 @@ ns.Config = { changes = 0 }
 
 Load("Logic/CraftProfit.lua")
 local CP = ns.CraftProfit
+Load("UI/EnchantWindow.lua")
 Load("UI/CraftProfitCard.lua")
 local Card = ns.CraftProfitCard
 

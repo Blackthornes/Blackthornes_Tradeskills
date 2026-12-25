@@ -13,11 +13,7 @@ local _, ns = ...
 local L = ns.L
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -28,7 +24,6 @@ local SalesBought = ns.NewModule("SalesBought")
 local ROW_HEIGHT = 30
 local TILE_HEIGHT, TILE_GAP = 46, 8
 local GAP = 8
-local DAY = 86400
 
 --- Right to left, as the row cells are laid out.
 SalesBought.COLUMNS = {
@@ -39,7 +34,7 @@ SalesBought.COLUMNS = {
     { key = "n",     label = L["BOUGHT"],    width = 56 },
 }
 
-local state = { who = "all", search = "", rows = {}, shown = {} }
+local state = { who = "all", search = "", rows = {} }
 SalesBought.state = state
 
 local w = {}
@@ -50,12 +45,7 @@ local awaitingItemData = false
 --------------------------------------------------------------------------------
 
 --- "1h ago", "yesterday", "2d ago".
-function SalesBought.WhenText(at, now)
-    now = now or time()
-    local age = math.max(0, now - (at or now))
-    if age >= DAY and age < 2 * DAY then return L["yesterday"] end
-    return Util.FormatAgeAgo(age)
-end
+SalesBought.WhenText = ns.DisenchantLedgerView.WhenText
 
 --- The character's whole name, or a dash for buys from before the log.
 function SalesBought.WhoText(who)
@@ -361,7 +351,6 @@ function SalesBought:Draw()
     for _, row in ipairs(state.rows) do
         if SalesBought.Matches(row, state.search) then shown[#shown + 1] = row end
     end
-    state.shown = shown
 
     local totals = ns.BuyLog.Totals(shown)
     local tiles = w.tiles.items

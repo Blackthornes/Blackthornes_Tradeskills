@@ -22,17 +22,19 @@ local Util = ns.Util
 local ROW_HEIGHT = 36
 local ICON_SIZE = 24
 
--- The Cancel button, wide enough for its word in either language.
-local CANCEL_WIDTH = 58
-do
+--- A button's width: `width`, or more when a word needs it.
+local function WidthFor(words, width, pad)
     local measure = Theme and (Theme.MeasureNow or Theme.MeasureText)
-    if type(measure) == "function" then
-        for _, word in ipairs({ L["Cancel"], L["Cancelling"] }) do
-            local ok, width = pcall(measure, "small", word)
-            if ok and type(width) == "number" then CANCEL_WIDTH = math.max(CANCEL_WIDTH, width + 12) end
-        end
+    if type(measure) ~= "function" then return width end
+    for _, word in ipairs(words) do
+        local ok, wide = pcall(measure, "small", word)
+        if ok and type(wide) == "number" then width = math.max(width, wide + pad) end
     end
+    return width
 end
+
+-- The Cancel button, wide enough for its word in either language.
+local CANCEL_WIDTH = WidthFor({ L["Cancel"], L["Cancelling"] }, 58, 12)
 local RIGHT_INSET = 8 + CANCEL_WIDTH + 8
 
 local function Money(copper)
@@ -395,29 +397,19 @@ function AuctionsView:Build(body, frame, topAnchor, opts)
     local pad = opts.edge or 11
     local footMiddle = pad + (opts.footHeight or 34) / 2
 
-    local nextWidth = 120
-    if Theme.MeasureText then
-        local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", L.Format("Cancel next (%d)", 88))
-        if ok and type(width) == "number" then nextWidth = math.max(nextWidth, width + 20) end
-    end
     local cancelNext = Widgets.CreateButton(body, L["Cancel Next"], function()
         ns.MyAuctions:CancelNext()
         AuctionsView:Refresh(true)
-    end, { width = nextWidth, height = 22, primary = true,
+    end, { width = WidthFor({ L.Format("Cancel next (%d)", 88) }, 120, 20), height = 22, primary = true,
            tooltip = L["Cancels the auction undercut the most. It comes back in the mail."] })
     cancelNext:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -(pad + 6), footMiddle)
     self.cancelNext = cancelNext
 
     -- Check Places: searches each of your auctions, to see who sells first.
-    local checkWidth = 90
-    if Theme.MeasureText then
-        local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", L["Check Places"])
-        if ok and type(width) == "number" then checkWidth = math.max(checkWidth, width + 20) end
-    end
     local checkPlaces = Widgets.CreateButton(body, L["Check Places"], function()
         ns.MyAuctions:CheckPlaces()
         AuctionsView:Refresh(true)
-    end, { width = checkWidth, height = 22,
+    end, { width = WidthFor({ L["Check Places"] }, 90, 20), height = 22,
            tooltip = L["Looks up each of your auctions to see how many sell before yours."] })
     checkPlaces:SetPoint("RIGHT", cancelNext, "LEFT", -6, 0)
     self.checkPlaces = checkPlaces

@@ -42,6 +42,7 @@ C_Timer = { After = function() end }
 C_Item = { GetItemInfo = function() return "item" end }
 
 ns.Theme = {
+  Hex = function() return "ffffffff" end,
   SetRowName = function(label, text) label:SetText(text) end,
   SetItemNameColor = function() return false end,
   CreateLabel = function() return Label() end,

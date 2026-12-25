@@ -27,13 +27,7 @@ function NeverMakeBox.Name(entry)
     if type(name) ~= "string" or name == "" then
         name = (recipe and recipe.name) or L["this"]
     end
-    local r, g, b
-    if itemID and Util and Util.GetItemQualityColor then r, g, b = Util.GetItemQualityColor(itemID) end
-    if r and not name:find("|c") then
-        name = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5),
-            math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
-    end
-    return name
+    return itemID and Util.ColorItemName(itemID, name) or name
 end
 
 function NeverMakeBox:Build()

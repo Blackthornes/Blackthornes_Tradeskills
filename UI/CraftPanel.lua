@@ -20,11 +20,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local CraftPanel = ns.NewModule("CraftPanel")
 
@@ -898,8 +894,6 @@ local function StockText(line)
 
     if stock <= 0 then return nil end
 
-    if line.postLimit and line.postLimit > 0 then return nil end
-
     if (line.posted or 0) > 0 then
         return L.Format("have %d, %d listed", stock, line.posted)
     end
@@ -1321,11 +1315,7 @@ function CraftPanel:Build()
 
     Theme.Fill(frame, "window")
     -- The house frame (UI/Titanforged.lua): the gold rim and corner gems.
-    if ns.Titanforged then
-        ns.Titanforged:Dress(frame)
-    else
-        Theme.AddGameOutline(frame, { style = "dialog", color = "natural" })
-    end
+    ns.Titanforged:Dress(frame)
     -- The house glow round its edge, flaring as it opens.
     Theme.Halo(frame, 8, 0.08)
 
@@ -1687,10 +1677,7 @@ end
 --------------------------------------------------------------------------------
 
 -- The game opens its character window in the slot beside the profession
--- window, right where this pane docks, so an enchanter couldn't click their
--- gear (a player's report, 2026-11-05). Dropping the pane under the sheet
--- (the first fix) only swapped which one was hidden: the sheet then covered
--- Craft next (2026-11-12). Now, while a sheet stands to the right of the
+-- window, right where this pane docks. While a sheet stands to the right of the
 -- profession window, the pane docks past it, and slides back when it closes.
 -- When the screen has no room past it, the pane folds to its title strip just
 -- under the sheet, so it never covers it; the saved fold is left alone and
@@ -1713,11 +1700,6 @@ function CraftPanel:ShownSheet()
         end
     end
     return nil
-end
-
---- True while one of the game's windows the pane must not cover is up.
-function CraftPanel:SheetShown()
-    return self:ShownSheet() ~= nil
 end
 
 --- The strata the pane (and the queued list on it) should be in.
@@ -1749,17 +1731,21 @@ function CraftPanel.SheetPlace(sheetShown, tradeLeft, tradeRight, sheetLeft, she
     return "fold"
 end
 
+-- A frame's scale on screen; 1 when the client won't say.
+local function ScaleOf(frame)
+    if frame and type(frame.GetEffectiveScale) == "function" then
+        local ok, scale = pcall(frame.GetEffectiveScale, frame)
+        if ok and type(scale) == "number" and scale > 0 then return scale end
+    end
+    return 1
+end
+
 -- An edge of a frame in screen pixels, or nil when the client won't say.
 local function Edge(frame, method)
     if type(frame) ~= "table" or type(frame[method]) ~= "function" then return nil end
     local ok, value = pcall(frame[method], frame)
     if not ok or type(value) ~= "number" then return nil end
-    local scale = 1
-    if type(frame.GetEffectiveScale) == "function" then
-        local okScale, s = pcall(frame.GetEffectiveScale, frame)
-        if okScale and type(s) == "number" and s > 0 then scale = s end
-    end
-    return value * scale
+    return value * ScaleOf(frame)
 end
 
 --- Where the pane should go right now, and the sheet it goes by.
@@ -1768,13 +1754,7 @@ function CraftPanel:SheetSpot(tradeSkillFrame)
     if not sheet then return "dock" end
     if not tradeSkillFrame then return "under", sheet end
 
-    local paneScale = 1
-    local frame = self.frame
-    if frame and type(frame.GetEffectiveScale) == "function" then
-        local ok, s = pcall(frame.GetEffectiveScale, frame)
-        if ok and type(s) == "number" and s > 0 then paneScale = s end
-    end
-
+    local paneScale = ScaleOf(self.frame)
     local place = CraftPanel.SheetPlace(true,
         Edge(tradeSkillFrame, "GetLeft"), Edge(tradeSkillFrame, "GetRight"),
         Edge(sheet, "GetLeft"), Edge(sheet, "GetRight"),
@@ -1897,11 +1877,6 @@ function CraftPanel:Place()
     if wasSqueezed and not self.squeezed and frame:IsShown() then self:Refresh() end
 end
 
---- Kept for anything that still asks: places the pane by the sheets.
-function CraftPanel:FitUnderSheets()
-    self:Place()
-end
-
 --- A sheet came or went: place the pane now, and again once the game has
 --- moved the sheet into its slot.
 function CraftPanel:SheetMoved()
@@ -1926,23 +1901,13 @@ function CraftPanel:WantsStrip(tradeSkillFrame, place)
     local Strip = ns.CraftStrip
     if not (Strip and Strip.NoRoom) or self.inOne or not tradeSkillFrame then return false end
     if place ~= "fold" and place ~= "dock" then return false end
-    local scale = 1
-    local frame = self.frame
-    if frame and type(frame.GetEffectiveScale) == "function" then
-        local ok, s = pcall(frame.GetEffectiveScale, frame)
-        if ok and type(s) == "number" and s > 0 then scale = s end
-    end
+    local scale = ScaleOf(self.frame)
     local overhang = 0
     if place == "dock" then
         local ok, over = pcall(self.RightOverhang, self, tradeSkillFrame)
         if ok and type(over) == "number" then overhang = over end
     end
-    local tradeScale = 1
-    if type(tradeSkillFrame.GetEffectiveScale) == "function" then
-        local ok, s = pcall(tradeSkillFrame.GetEffectiveScale, tradeSkillFrame)
-        if ok and type(s) == "number" and s > 0 then tradeScale = s end
-    end
-    return Strip.NoRoom(place, Edge(tradeSkillFrame, "GetRight"), overhang * tradeScale,
+    return Strip.NoRoom(place, Edge(tradeSkillFrame, "GetRight"), overhang * ScaleOf(tradeSkillFrame),
         PANEL_GAP * scale, PANEL_WIDTH * scale, Edge(UIParent, "GetRight"))
 end
 
@@ -2888,11 +2853,7 @@ function CraftPanel:BuildQueued()
 
     Theme.Fill(frame, "window")
     -- The house frame (UI/Titanforged.lua): the gold rim and corner gems.
-    if ns.Titanforged then
-        ns.Titanforged:Dress(frame)
-    else
-        Theme.AddGameOutline(frame, { style = "dialog", color = "natural" })
-    end
+    ns.Titanforged:Dress(frame)
     Theme.Halo(frame, 8, 0.08)
 
     local _, title = ns.Collapse.CreateHeader(frame, L["Queued crafts"])

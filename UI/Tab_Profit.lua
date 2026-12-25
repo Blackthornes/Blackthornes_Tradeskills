@@ -5,20 +5,13 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
 -- Costliest material first; a list as it came when Util is not loaded.
-local function CostliestFirst(list)
-    if Util.CostliestFirst then return Util.CostliestFirst(list) end
-    return list
-end
+local CostliestFirst = Util.CostliestFirst or function(list) return list end
 
 local UI = ns.UI
 
@@ -384,15 +377,8 @@ local awaitingItemData = false
 -- Rarity is what tells the player whether a craft is worth making at all, so it
 -- is on every row, including ones that cannot be made or priced right now.
 local function ApplyNameColor(row, analysis)
-    local r, g, b = Util.GetItemQualityColor(analysis.outputItemID)
-
-    if r then
-        row.name:SetTextColor(r, g, b)
-        return
-    end
-
-    row.name:SetTextColor(Theme.Unpack("text"))
-    if analysis.outputItemID then awaitingItemData = true end
+    local known = Theme.SetItemNameColor(row.name, analysis.outputItemID)
+    if not known and analysis.outputItemID then awaitingItemData = true end
 end
 
 --- How many of this craft the materials on hand cover.
@@ -447,14 +433,12 @@ end
 function UpdateTimeCells(cells, analysis)
     local plans = analysis.hourPlans
     local perHour = plans and plans.best and plans.best.perHour
-    if type(rawget(cells, "goldHour")) == "table" then
-        if perHour then
-            Theme.SetMoneyText(cells.goldHour, perHour, { short = true })
-            cells.goldHour:SetTextColor(Theme.ProfitColor(perHour))
-        else
-            cells.goldHour:SetText("--")
-            cells.goldHour:SetTextColor(Theme.Unpack("dim"))
-        end
+    if perHour then
+        Theme.SetMoneyText(cells.goldHour, perHour, { short = true })
+        cells.goldHour:SetTextColor(Theme.ProfitColor(perHour))
+    else
+        cells.goldHour:SetText("--")
+        cells.goldHour:SetTextColor(Theme.Unpack("dim"))
     end
     if analysis.perDay then
         Theme.SetMoneyText(cells.perHour, analysis.perDay, { short = true })
@@ -538,8 +522,6 @@ local function AddCooldownLines(analysis)
     GameTooltip:Show()
 end
 
---- What the STOCK column's "0/3" means (a player asked, the owner said yes,
---- 2026-10-22): how many you have, and how many you keep and why.
 --- A price for one item, with " x2" after it when one craft makes more,
 --- so the profit (for the whole craft) adds up.
 local function WithYield(text, yield)
@@ -576,6 +558,7 @@ local function FitSells(...)
     return SELLS_COLUMN.width ~= before
 end
 
+--- What the STOCK column's "0/3" means: how many you have and keep, and why.
 local function StockLine(analysis)
     local stock = analysis.stock or 0
     if analysis.postLimit and analysis.postLimit > 0 then
@@ -1389,8 +1372,7 @@ local function BuildDetail(parent)
     end)
 
     -- A click on the profit shows how it adds up (UI/ProfitCard.lua).
-    local profitClick = CreateFrame("Button", nil, summary)
-    profitClick:SetParent(detail)
+    local profitClick = CreateFrame("Button", nil, detail)
     profitClick:SetPoint("TOPLEFT", detail.subtitle, "TOPLEFT", 0, 2)
     profitClick:SetPoint("BOTTOMRIGHT", detail.subtitle, "BOTTOMRIGHT", 0, -2)
     profitClick:SetScript("OnClick", function()
@@ -1601,10 +1583,6 @@ local function ReagentRoom(detail)
     return math.max(0, math.floor((top - bottom - 6 - 4) / REAGENT_LINE_HEIGHT))
 end
 
---- Close the summary up around the rows that are hidden. "Your listing" with
---- nothing listed left a blank line between the prices; now a hidden row's
---- space goes to the top of the block, and the rows shown stay together just
---- above the queue controls, in their order.
 --- The craft pane's time rows: how long one takes and the profit a day.
 local function UpdateTimeRows(detail, analysis)
     local CraftTime = ns.CraftTime
@@ -1678,6 +1656,9 @@ local function SummarySkipped(detail)
     return math.max(0, (detail.summaryRoom or #detail.summaryRows) - shown)
 end
 
+--- Close the summary up around the hidden rows: their space goes to the top
+--- of the block, and the rows shown stay together just above the queue
+--- controls, in their order.
 local function LayoutSummary(detail)
     local rows = detail.summaryRows
     local shown = {}
@@ -1859,10 +1840,7 @@ function UpdateDetail(analysis)
     local skillUp = analysis.skillUp
 
     -- Profit leads, in green or red, with "Profit" after it.
-    local mr, mg, mb = Theme.Unpack("muted")
-    local muted = type(mr) == "number"
-        and ("ff%02x%02x%02x"):format(mr * 255 + 0.5, mg * 255 + 0.5, mb * 255 + 0.5) or "ffffffff"
-    local profitWord = ("  |c%s%s|r"):format(muted, L["Profit"])
+    local profitWord = ("  |c%s%s|r"):format(Theme.Hex("muted"), L["Profit"])
     if analysis.priceable then
         detail.subtitle:SetText(Util.FormatMoney(analysis.profit, { short = true })
             .. profitWord)
@@ -2143,11 +2121,9 @@ function UpdateDetail(analysis)
         -- it, and drops the half-typed number with it.
         local box = detail.limitBox
         local typing = box.editBox.HasFocus and box.editBox:HasFocus()
-        if not typing then
+        if newCraft or not typing then
             box:SetValue(analysis.baseLimit or analysis.postLimit or 0, true)
-        elseif newCraft then
-            box:SetValue(analysis.baseLimit or analysis.postLimit or 0, true)
-            box.editBox:ClearFocus()
+            if typing then box.editBox:ClearFocus() end
         end
 
         -- Whose number it is: the item's own in white with its x, else
@@ -3068,8 +3044,7 @@ local function UpdateCount()
 end
 
 --- The list changed size: more or fewer of the crafts that almost pay fit.
-local RefillList
-function RefillList()
+local function RefillList()
     local data, near = widgets.listed, state.near
     if not data or not near or #near == 0 then return end
     -- The game can say so while the rows are being drawn: after that, then.
@@ -3879,8 +3854,6 @@ local function RefreshPicked()
     if not ok then error(err, 0) end
 end
 
---- /bts recipes and the Settings button: the window, on this tab, on
---- Recipes to learn, optionally on one profession.
 ns.ProfitTab = {
     ShowView = ShowView,
     QueueRows = QueueRows,
@@ -3897,6 +3870,8 @@ ns.ProfitTab = {
         ns.Config:Set("profitShowsPerHour", checked == true)
         if widgets.perDayChanged then widgets.perDayChanged() end
     end,
+    --- /bts recipes and the Settings button: the window, on this tab, on
+    --- Recipes to learn, optionally on one profession.
     ShowRecipesToLearn = function(profession)
         if not (ns.UI and ns.UI.Show) then
             ns.Print(L["the window is not ready yet, try again in a moment"])

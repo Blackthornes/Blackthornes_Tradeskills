@@ -53,6 +53,12 @@ CreateFrame = function() return Stub() end
 C_Timer = { After = function() end, NewTicker = function() return Stub() end }
 
 ns.Theme = {
+    SetItemNameColor = function(label, itemID)
+        local r, g, b = ns.Util.GetItemQualityColor(itemID)
+        if r then label:SetTextColor(r, g, b) return true end
+        label:SetTextColor(ns.Theme.Unpack("text"))
+        return false
+    end,
     SetRowName = function(label, text) label:SetText(text) end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },

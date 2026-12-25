@@ -45,7 +45,12 @@ C_Item = { GetItemInfo = function() return "item" end }
 
 ns.Theme = {
   SetRowName = function(label, text) label:SetText(text) end,
-  SetItemNameColor = function() return false end,
+    SetItemNameColor = function(label, itemID)
+        local r, g, b = ns.Util.GetItemQualityColor(itemID)
+        if r then label:SetTextColor(r, g, b) return true end
+        label:SetTextColor(ns.Theme.Unpack("text"))
+        return false
+    end,
   CreateLabel = function() return Label() end,
   CreateItemIcon = function() return Stub() end,
   SetItemIcon = function() end,

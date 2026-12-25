@@ -147,7 +147,8 @@ local function Rect(frame)
     local k = (tonumber(scale) or 1) / (base > 0 and base or 1)
     return { top = top * k, bottom = bottom * k, left = left * k, right = right * k }
 end
-EnchantWindowUI.Rect = Rect
+EnchantWindowUI.Rect, EnchantWindowUI.Shown, EnchantWindowUI.Field = Rect, Shown, Field
+EnchantWindowUI.ItemIDOf, EnchantWindowUI.NameOf = ItemIDOf, NameOf
 
 --------------------------------------------------------------------------------
 -- The words on the strip

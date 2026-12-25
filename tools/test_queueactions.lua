@@ -132,6 +132,11 @@ ns.Theme = {
     CreateLabel = function() return Frame() end, Unpack = function() return 1, 1, 1 end,
     TextWidth = function() return 100 end, SetBorderColor = function() end,
 }
+ns.Plaque = { Create = function()
+    local plaque = Frame()
+    plaque.SetIcon, plaque.SetLines, plaque.SetGlowing = function() end, function() end, function() end
+    return plaque
+end }
 ns.Vendor = { isMerchantOpen = true }
 
 assert(loadfile(lfs_cwd .. "/Logic/QueueActions.lua"))("Blackthornes_TS", ns)

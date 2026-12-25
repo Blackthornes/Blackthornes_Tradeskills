@@ -61,6 +61,7 @@ ns.Widgets = {
   end,
 }
 ns.Util = {
+  ColorItemName = function(_, name) return name end,
   GetItemLabel = function(id) return id == 4377 and "Heavy Blasting Powder" or nil end,
   GetItemQualityColor = function() return nil end,
 }

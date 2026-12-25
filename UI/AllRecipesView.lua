@@ -10,11 +10,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -599,14 +595,7 @@ function AllRecipesView.Build(container)
     end, { width = 90, height = 20,
            tooltip = L["Queues every craft in this list up to Keep in Stock, less what you have or have queued."] })
     -- Wider for a longer label (a German one), never "...".
-    local label = rawget(queueAll, "label")
-    if type(label) == "table" and Theme.TextWidth then
-        local text = Theme.TextWidth(label)
-        local ok, width = pcall(queueAll.GetWidth, queueAll)
-        if type(text) == "number" and ok and type(width) == "number" and text + 12 > width then
-            queueAll:SetWidth(math.ceil(text + 12))
-        end
-    end
+    Widgets.GrowToFit(queueAll)
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 2)
 
     local colors = Theme.CreateLabel(container, "tiny", "dim", "RIGHT")

@@ -14,11 +14,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -26,11 +22,14 @@ local Util = ns.Util
 
 local DealsWrits = ns.NewModule("DealsWrits")
 
+-- The crates view's own pieces (UI/DealsFavor.lua, loaded first).
+local Shared = ns.DealsFavor
+local Search, PlaceLines = Shared.Search, Shared.PlaceLines
+local CreateBuyBox, FitDetail = Shared.CreateBuyBox, Shared.FitDetail
+
 local ROW_HEIGHT = 22
 local DETAIL_WIDTH = 300
 local ICON_GUTTER = 20
--- The Buy box goes from 1 to this many writs.
-local BUY_MOST = 99
 
 -- Columns, laid out right to left, as on the flips list.
 local COLUMNS = {
@@ -103,33 +102,15 @@ local function RewardText(row)
     return L["Nobody knows what it pays yet."]
 end
 
-local function Search(itemID, what)
-    local scanner = ns.Scanner
-    if not scanner or not scanner.isAuctionHouseOpen then
-        ns.Print(L["Open the auction house first, then search again."])
-        return
-    end
-    if scanner.isScanning then
-        ns.Print(L["A scan is running. Search again once it finishes."])
-        return
-    end
-    if not itemID then
-        if what == "writ" then
-            ns.Print(L["The game hasn't shown this writ to the addon yet, so type its name into the auction house search box."])
-        else
-            ns.Print(L["The game hasn't shown this item to the addon yet, so type its name into the auction house search box."])
-        end
-        return
-    end
-    ns.UI:SearchAuctionHouse(itemID)
-end
+local WRIT_UNSEEN = L["The game hasn't shown this writ to the addon yet, so type its name into the auction house search box."]
 
 local function SearchWrit(row)
-    if row then Search(row.writID, "writ") end
+    if row then Search(row.writID, WRIT_UNSEEN) end
 end
 
 local function SearchItem(row)
-    if row then Search(row.itemID, "item") end
+    if not row then return end
+    Search(row.itemID, L["The game hasn't shown this item to the addon yet, so type its name into the auction house search box."])
 end
 
 local function ItemName(itemID)
@@ -158,7 +139,7 @@ local function SearchBoth(row)
     local scanner = ns.Scanner
     if not row.writID or not ns.MerchantsFavor or not scanner or not scanner.isAuctionHouseOpen
             or scanner.isScanning then
-        return Search(row.writID, "writ")
+        return Search(row.writID, WRIT_UNSEEN)
     end
     local items, reagents = BothItems(row, state.buy)
     local first = ItemName(row.writID) or L.Format("Craftsman's Writ: %s", row.name)
@@ -480,33 +461,12 @@ end
 -- Detail panel
 --------------------------------------------------------------------------------
 
--- A line stands at least this tall; one whose name wraps stands taller.
-local LINE_HEIGHT = 17
 -- The value column is at least this wide, and grows to fit what it says.
 local VALUE_WIDTH = 80
 local VALUE_MOST = 130
 -- The Buy box and the search buttons at the panel's foot stay put; what is
 -- above them scrolls when it runs longer than the panel.
 local FOOT_HEIGHT = 104
-
---- Stack the lines by how tall each one stands, so a name that wraps
---- pushes the lines under it down rather than sitting on them.
-local function PlaceLines(block)
-    local y = 0
-    for _, line in ipairs(block.lines) do
-        line.label:ClearAllPoints()
-        line.label:SetPoint("TOPLEFT", 0, -y)
-        line.label:SetPoint("RIGHT", block, "RIGHT", -(line.valueWidth + 4), 0)
-        line.value:ClearAllPoints()
-        line.value:SetPoint("TOPRIGHT", 0, -y)
-        line.value:SetWidth(line.valueWidth)
-        if line.shown then
-            local need = tonumber(line.label.rowNeed) or 0
-            y = y + math.max(LINE_HEIGHT, need + 3)
-        end
-    end
-    block:SetHeight(math.max(1, y))
-end
 
 local function Lines(parent, count)
     local block = CreateFrame("Frame", nil, parent)
@@ -547,69 +507,7 @@ local function SetLine(line, label, value, labelColor, valueColor)
     PlaceLines(line.block)
 end
 
---- Buy: [-] [3] [+] writs. How many Search Both looks for, 1 to BUY_MOST.
-local function CreateBuyBox(parent, onChange)
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetSize(DETAIL_WIDTH - 24, 22)
-
-    local label = Theme.CreateLabel(holder, "small", "text")
-    label:SetPoint("LEFT", 0, 0)
-    label:SetText(L["Buy:"])
-
-    local count, box = 1, nil
-    local function Set(value)
-        value = math.max(1, math.min(BUY_MOST, math.floor(tonumber(value) or 1)))
-        if box then box:SetValue(value, true) end
-        if value == count then return end
-        count = value
-        onChange(value)
-    end
-
-    holder.minus = Widgets.CreateButton(holder, "-", function() Set(count - 1) end, { width = 22, height = 20 })
-    holder.minus:SetPoint("LEFT", label, "RIGHT", 8, 0)
-
-    box = Widgets.CreateNumberBox(holder, {
-        width = 36, height = 20, min = 1, max = BUY_MOST, justify = "CENTER",
-        onChange = function(value) Set(value) end,
-    })
-    box:SetPoint("LEFT", holder.minus, "RIGHT", 4, 0)
-    box:SetValue(1, true)
-    holder.box = box
-
-    holder.plus = Widgets.CreateButton(holder, "+", function() Set(count + 1) end, { width = 22, height = 20 })
-    holder.plus:SetPoint("LEFT", box, "RIGHT", 4, 0)
-
-    holder.word = Theme.CreateLabel(holder, "small", "muted")
-    holder.word:SetPoint("LEFT", holder.plus, "RIGHT", 8, 0)
-
-    local function Tip()
-        GameTooltip:SetOwner(box, "ANCHOR_TOP")
-        GameTooltip:AddLine(L["How many to buy. When you pick one in the auction house, its buy box fills in this many, and the same for what goes with it."],
-            1, 1, 1, true)
-        GameTooltip:Show()
-    end
-    for _, part in ipairs({ box, box.editBox }) do
-        if part and part.HookScript then
-            part:HookScript("OnEnter", Tip)
-            part:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        end
-    end
-
-    function holder:SetWord(text) self.word:SetText(text) end
-    return holder
-end
-
 local UpdateWrit
-
---- Size the scrolling part to what it holds now, and again a frame later
---- once the game has laid out text set this frame.
-local function FitDetail()
-    -- Read raw: the scroll is only there where the client can make one.
-    local scroll = widgets.detail and rawget(widgets.detail, "scroll")
-    if type(scroll) ~= "table" or type(scroll.FitContent) ~= "function" then return end
-    scroll:FitContent(12)
-    C_Timer.After(0, function() scroll:FitContent(12) end)
-end
 
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
@@ -762,7 +660,7 @@ local function UpdateGoal(plan)
         SetLine(route[index + 1], quest and quest.name or nil, quest and L.Format("%d rep", quest.rep) or "")
     end
     detail.routeHeading:SetShown(plan.need > 0)
-    FitDetail()
+    FitDetail(widgets.detail)
 end
 
 function UpdateWrit(entry)
@@ -852,7 +750,7 @@ function DealsWrits:UpdateNote(entry)
     if text == detail.noteText then return end
     detail.noteText = text
     detail.note:SetText(text)
-    FitDetail()
+    FitDetail(widgets.detail)
 end
 
 --------------------------------------------------------------------------------
@@ -1032,10 +930,7 @@ function DealsWrits:UpdateSummary(rows)
     -- The priced count takes the room the done count leaves, saying less
     -- rather than running into it.
     local gap = 14
-    local used = 0
-    for _, label in ipairs({ widgets.doneLabel }) do
-        if label:IsShown() then used = used + (TextWidth(label) or 0) + gap end
-    end
+    local used = widgets.doneLabel:IsShown() and (TextWidth(widgets.doneLabel) or 0) + gap or 0
     local ok, width = pcall(widgets.summary.GetWidth, widgets.summary)
     local room = ok and type(width) == "number" and width > 0 and (width - used) or nil
     local texts = state.countTexts or { "" }

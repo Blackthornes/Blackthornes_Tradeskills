@@ -20,9 +20,9 @@ ns.TSTabs = TSTabs
 --- Widen the header's scan button to its label when the words need more
 --- than its usual width (German runs longer), never narrower than that.
 local SCAN_BUTTON_WIDTH = 120
-local function FitScanButton(button)
+local function FitScanButton(button, least)
     local width = button and button.label and Theme.TextWidth and Theme.TextWidth(button.label)
-    if width then button:SetWidth(math.max(SCAN_BUTTON_WIDTH, math.ceil(width) + 24)) end
+    if width then button:SetWidth(math.max(least or SCAN_BUTTON_WIDTH, math.ceil(width) + 24)) end
 end
 
 -- 1120 since 2026-10-05 (was 1060): the room went to the Queue tab's
@@ -260,8 +260,7 @@ function UI:BuildHeader()
         if ns.ShoppingListsView and ns.ShoppingListsView.ToggleWindow then ns.ShoppingListsView:ToggleWindow() end
     end, { width = 64, height = SCAN_BUTTON_HEIGHT, tooltip = L["Make and change your shopping lists anywhere."] })
     -- Sized to its word, which runs longer in some languages.
-    local listsWidth = listsButton.label and Theme.TextWidth and Theme.TextWidth(listsButton.label)
-    if listsWidth then listsButton:SetWidth(math.max(64, math.ceil(listsWidth) + 24)) end
+    FitScanButton(listsButton, 64)
     listsButton:SetPoint("RIGHT", scanButton, "LEFT", -6, 0)
     self.listsButton = listsButton
 
@@ -406,14 +405,24 @@ function UI:BuildTabs()
     end
     self.content = content
 
-    for _, tab in ipairs(self.tabOrder) do
-        local container = CreateFrame("Frame", nil, content)
-        container:SetPoint("TOPLEFT", 1, -1)
-        container:SetPoint("BOTTOMRIGHT", -1, 1)
-        container:Hide()
-
-        tab.container = container
+    local function Holder()
+        local holder = CreateFrame("Frame", nil, content)
+        holder:SetPoint("TOPLEFT", 1, -1)
+        holder:SetPoint("BOTTOMRIGHT", -1, 1)
+        holder:Hide()
+        return holder
     end
+    local function DockRow(definitions)
+        local strip = Widgets.CreateTabStrip(window, definitions, function(key)
+            UI:SelectTab(key)
+        end, { width = stripWidth, hanging = true })
+        strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
+        strip:Hide()
+        Inside(strip)
+        return strip
+    end
+
+    for _, tab in ipairs(self.tabOrder) do tab.container = Holder() end
 
     -- At the auction house the one window wears its own row of tabs
     -- (the owner, 2026-10-30): Auction House first, holding the drawer,
@@ -425,18 +434,9 @@ function UI:BuildTabs()
             ahDefinitions[#ahDefinitions + 1] = { key = key, text = tab.text, right = key == "settings" }
         end
     end
-    local ahStrip = Widgets.CreateTabStrip(window, ahDefinitions, function(key)
-        UI:SelectTab(key)
-    end, { width = stripWidth, hanging = true })
-    ahStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
-    ahStrip:Hide()
-    self.ahTabStrip = ahStrip
-    Inside(ahStrip)
+    self.ahTabStrip = DockRow(ahDefinitions)
 
-    local ahContainer = CreateFrame("Frame", nil, content)
-    ahContainer:SetPoint("TOPLEFT", 1, -1)
-    ahContainer:SetPoint("BOTTOMRIGHT", -1, 1)
-    ahContainer:Hide()
+    local ahContainer = Holder()
     self.ahContainer = ahContainer
     -- Not in tabOrder, so only the auction house row offers it.
     self.tabs.auctionhouse = { key = "auctionhouse", text = L["Auction House"], container = ahContainer }
@@ -451,17 +451,8 @@ function UI:BuildTabs()
             local tab = self.tabs[key]
             if tab then defs[#defs + 1] = { key = key, text = tab.text, right = key == "settings" } end
         end
-        local dockStrip = Widgets.CreateTabStrip(window, defs, function(key)
-            UI:SelectTab(key)
-        end, { width = stripWidth, hanging = true })
-        dockStrip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", TAB_INSET, 0)
-        dockStrip:Hide()
-        self.dockStrips[place] = dockStrip
-        Inside(dockStrip)
-        local holder = CreateFrame("Frame", nil, content)
-        holder:SetPoint("TOPLEFT", 1, -1)
-        holder:SetPoint("BOTTOMRIGHT", -1, 1)
-        holder:Hide()
+        self.dockStrips[place] = DockRow(defs)
+        local holder = Holder()
         self.dockContainers[place] = holder
         self.tabs[dock.key] = { key = dock.key, text = dock.text, container = holder }
     end
@@ -603,11 +594,7 @@ function UI:DrawTab(tab)
     -- for the whole redraw, as every other redraw has (Queue:Keeping).
     local redraw = tab.refreshPicked or tab.refresh
     if redraw and redraw ~= tab.onShow then
-        if ns.Queue and ns.Queue.Keeping then
-            ns.Queue:Keeping(redraw)
-        else
-            redraw()
-        end
+        ns.Queue:Keeping(redraw)
     end
 end
 
@@ -735,11 +722,7 @@ function UI:OnInventoryUpdated()
     -- One build of the queue's costs and shopping list for the whole
     -- redraw (Queue:Keeping). The bags or coins moved by themselves, so
     -- the tab may build over frames (RefreshActiveTabOverFrames).
-    if ns.Queue and ns.Queue.Keeping then
-        ns.Queue:Keeping(self.RefreshActiveTabOverFrames, self)
-    else
-        self:RefreshActiveTabOverFrames()
-    end
+    ns.Queue:Keeping(self.RefreshActiveTabOverFrames, self)
 
     -- Crafting something new changes what there is to list.
     if self.postButton and self.postButton:IsVisible() then
@@ -3161,38 +3144,27 @@ end
 function TSTabs:HangStrips()
     local area = self.area
     if not area then return end
-    if TSTabs.GlassHang() > 0 then
-        -- Inside the glass: under the window, within the area, as on its own.
-        local frame = UI.window
-        local ok, width = pcall(area.GetWidth, area)
-        for _, strip in ipairs(TSTabs.AllStrips()) do
-            strip:ClearAllPoints()
-            strip:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", TAB_INSET, 0)
-            if ok and type(width) == "number" and width > 0 and strip.SetRoom then
-                strip:SetRoom(width - 2 * TAB_INSET)
-            end
+    -- Inside the glass: under the window, within the area, as on its own.
+    local under, drop = UI.window, 0
+    if TSTabs.GlassHang() <= 0 then
+        under, drop = area, 8
+        local one = area:GetParent()
+        if one then
+            local okA, a = pcall(area.GetBottom, area)
+            local okO, o = pcall(one.GetBottom, one)
+            if okA and okO and type(a) == "number" and type(o) == "number" then drop = a - o end
         end
-        local showing = UI:ActiveStrip()
-        for _, strip in ipairs(TSTabs.AllStrips()) do strip:SetShown(strip == showing) end
-        return
-    end
-    local one = area:GetParent()
-    local drop = 8
-    if one then
-        local okA, a = pcall(area.GetBottom, area)
-        local okO, o = pcall(one.GetBottom, one)
-        if okA and okO and type(a) == "number" and type(o) == "number" then drop = a - o end
     end
     local ok, width = pcall(area.GetWidth, area)
+    local showing = UI:ActiveStrip()
     for _, strip in ipairs(TSTabs.AllStrips()) do
         strip:ClearAllPoints()
-        strip:SetPoint("TOPLEFT", area, "BOTTOMLEFT", TAB_INSET, -drop)
+        strip:SetPoint("TOPLEFT", under, "BOTTOMLEFT", TAB_INSET, -drop)
         if ok and type(width) == "number" and width > 0 and strip.SetRoom then
             strip:SetRoom(width - 2 * TAB_INSET)
         end
+        strip:SetShown(strip == showing)
     end
-    local showing = UI:ActiveStrip()
-    for _, strip in ipairs(TSTabs.AllStrips()) do strip:SetShown(strip == showing) end
 end
 
 --- How far the window's glass reaches below it over its tabs: TAB_HANG in
@@ -3444,9 +3416,10 @@ function TSTabs:AtDock(place)
     -- always.
     local choice = UI.WindowAt(place)
     local fold = false
+    local okOpen, isOpen = pcall(One.IsOpen)
+    isOpen = okOpen and isOpen
     if not self.dockOpened[place] and (choice == "slim" or choice == "closed") then
-        local okOpenNow, openNow = pcall(One.IsOpen)
-        if not (okOpenNow and openNow) then return false end
+        if not isOpen then return false end
     end
     if not self.dockOpened[place] then
         self.dockOpened[place] = true
@@ -3455,15 +3428,13 @@ function TSTabs:AtDock(place)
         -- the profession window shows (UI/CraftStrip.lua). Opened already,
         -- the one window docks as always.
         local Strip = ns.CraftStrip
-        local okOpenNow, openNow = pcall(One.IsOpen)
-        if place == "profession" and not (okOpenNow and openNow) and Strip and Strip.OneHasRoom then
+        if place == "profession" and not isOpen and Strip and Strip.OneHasRoom then
             local okRoom, room = pcall(Strip.OneHasRoom, Strip, One)
             if okRoom and room == false then
                 return false
             end
         end
-        local okOpen, isOpen = pcall(One.IsOpen)
-        if not self.area and not (okOpen and isOpen) then
+        if not self.area and not isOpen then
             UI.openedFor = place
             fold = choice == "button"
             TSTabs:Arriving(place)

@@ -138,6 +138,7 @@ Load("/Core/Util.lua")
 Load("/UI/Theme.lua")
 Load("/UI/Widgets.lua")
 Load("/UI/SharedWindow.lua")
+ns.Queue = { Keeping = function(_, draw, ...) return draw(...) end }
 Load("/UI/Main.lua")
 
 

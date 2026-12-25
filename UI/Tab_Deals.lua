@@ -28,11 +28,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -356,13 +352,6 @@ local function SummaryBlock(detail)
     return summary
 end
 
---- A color code from a Theme key, for two colors on one label.
-local function Hex(key)
-    local r, g, b = Theme.Unpack(key)
-    if type(r) ~= "number" then return "ffffffff" end
-    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-end
-
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
     detail:SetWidth(DETAIL_WIDTH)
@@ -444,7 +433,7 @@ end
 --- Profit Each, big by the name.
 local function SetLead(detail, gain)
     detail.subtitle:SetText(("+%s  |c%s%s|r"):format(Util.FormatMoney(gain, { short = true }),
-        Hex("muted"), L["Profit Each"]))
+        Theme.Hex("muted"), L["Profit Each"]))
     detail.subtitle:SetTextColor(Theme.Unpack("profit"))
 end
 
@@ -772,12 +761,10 @@ local function Refresh()
     SetDealsCount(rows)
 
     local fresh
-    if state.selected then
-        for _, row in ipairs(rows) do
-            if SameRow(row, state.selected) then
-                fresh = row
-                break
-            end
+    for _, row in ipairs(rows) do
+        if SameRow(row, state.selected) then
+            fresh = row
+            break
         end
     end
 

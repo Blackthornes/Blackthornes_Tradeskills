@@ -135,7 +135,6 @@ function RecipeValue:ValueFor(recipeID)
     if not recipe or not recipe.outputItemID then return nil end
 
     -- Bind on Pickup: it can never be listed, so it has no market value.
-    local Util = ns.Util
     if Util and Util.IsBoundOnPickup and Util.IsBoundOnPickup(recipe.outputItemID) == true then return nil end
 
     local value = ns.Prices:GetValue(recipe.outputItemID, "market")
@@ -334,8 +333,6 @@ local function NameRegion(row)
 
     return best
 end
-
-RecipeValue.NameRegion = NameRegion
 
 --- Which recipe this row is showing: from its data if it says, else its name.
 --
@@ -808,10 +805,6 @@ local function PositionLabel(label, row, region)
     end
 
     -- The text reaches into where the value has to go, so the text gives way.
-    -- Cutting a name short is a real cost, which is why it is the last resort
-    -- and why `/bts value` counts it -- but a name with a price written
-    -- across its last word is not readable either, and the whole name is
-    -- still there in the recipe pane beside the list.
     --
     -- Blizzard's list hangs the "[13]" count off the name's right edge, so
     -- it moves with the name. Narrowing the name to the value's edge slid
@@ -834,7 +827,6 @@ end
 -- module that was wrong, and unlike the frame plumbing it can be measured
 -- outside the game against rows made of plain tables.
 RecipeValue._TextRight = TextRight
-RecipeValue._TextRegions = TextRegions
 RecipeValue.NAME_GAP = NAME_GAP
 RecipeValue.RIGHT_INSET = RIGHT_INSET
 RecipeValue.MIN_NAME_WIDTH = MIN_NAME_WIDTH

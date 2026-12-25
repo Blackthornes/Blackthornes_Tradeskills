@@ -50,6 +50,7 @@ CreateFrame = function() return Stub() end
 C_Timer = { After = function() end, NewTicker = function() return Stub() end }
 
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     FONT = "font",

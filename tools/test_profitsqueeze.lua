@@ -71,6 +71,7 @@ ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop
 -- panel made as a "window".
 local labels, detail = {}, nil
 ns.Theme = setmetatable({
+    Hex = function() return "ffffffff" end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
     CreateLabel = function(parent)
@@ -103,6 +104,9 @@ ns.Util = {
     GetItemLabel = function(itemID) return "item" .. tostring(itemID) end,
     HasFunction = function() return false end,
 }
+-- The tab keeps this one as it loads, so the glass part below swaps `titled`.
+local titled = function(text) return text end
+ns.Util.Titled = function(text) return titled(text) end
 
 assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 -- The real Profit module, for MaxCrafts; the list and the analyses are
@@ -239,7 +243,7 @@ check("outside glass the headings are capitals", Label("CRAFT") ~= nil, true)
 labels = {}
 ns.Theme.Glass = function() return true end
 ns.GlassLook = { On = function() return true end }
-ns.Util.Titled = function(text) return text == "CRAFT" and "Craft" or text end
+titled = function(text) return text == "CRAFT" and "Craft" or text end
 local bared = 0
 ns.Theme.Bare = function(panel) bared = bared + 1; return panel end
 tabs.profit.build(NewFrame())
@@ -252,7 +256,7 @@ end
 check("glass: the count moves up beside Queue All", count ~= nil, true)
 local glassNote = Label("Crafts That Pay").parent.note
 check("glass: a card note is held only beside its value", glassNote.points.RIGHT, nil)
-ns.Theme.Glass, ns.GlassLook, ns.Util.Titled, ns.Theme.Bare = nil, nil, nil, nil
+ns.Theme.Glass, ns.GlassLook, ns.Theme.Bare = nil, nil, nil
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

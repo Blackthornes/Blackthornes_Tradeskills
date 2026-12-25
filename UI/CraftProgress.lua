@@ -75,15 +75,8 @@ end
 
 --- The text on the bar: the craft on the left, and on the right how many
 --- more after this one, the time left on this craft and the time left on
---- the whole run (a player asked for the last, 2026-10-06). Since 2026-12-04
---- it reads "8 more, 1m 11s left": the dots and this craft's own seconds
---- went (the owner's house rules pass). The count used
---- to follow the name, and in the narrow bar beside the profession window it
---- was cut off.
----
---- A time always stays (a player asked, 2026-10-17: with little room the bar
---- used to fall back to "7 more" alone, so the time went away each time the
---- next craft started). The shortest choice is the run's time on its own.
+--- the whole run ("8 more, 1m 11s left"). A time always stays: the shortest
+--- choice is the run's time on its own.
 -- @return name, choices  -- the right-hand text, longest first; the bar uses
 --   the first that leaves the name room. One choice on the last craft.
 function Progress.Describe(cast)

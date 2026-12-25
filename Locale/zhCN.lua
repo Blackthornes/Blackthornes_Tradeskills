@@ -3458,7 +3458,6 @@ L["This is far under what it usually sells for."] = "这远低于平时的售价
 
 -- Snipe tab (strings await the owner's yes)
 L["% of worth"] = "占价值的%"
-L["%d finds"] = "%d 个发现"
 L["%d%% under"] = "低 %d%%"
 L["Asking..."] = "正在询价..."
 L["Asking"] = "正在询价"

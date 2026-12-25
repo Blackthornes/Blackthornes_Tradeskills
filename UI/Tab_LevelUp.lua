@@ -9,11 +9,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -1109,9 +1105,7 @@ end
 
 --- Words in the muted grey, inline.
 local function Muted(text)
-    local r, g, b = Theme.Unpack("muted")
-    if type(r) ~= "number" then return text end
-    return ("|cff%02x%02x%02x%s|r"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5, text)
+    return ("|c%s%s|r"):format(Theme.Hex("muted"), text)
 end
 
 --- The line under the title: big for the lead (Real Cost), small for a

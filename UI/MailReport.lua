@@ -1,12 +1,9 @@
 -- Blackthornes Tradeskills -- UI/MailReport.lua
 -- The report after a mailbox visit, and the running tally while you are there.
 --
--- Asked 2026-09-28, to feel as good as Farmer's kills panel.
--- So collecting mail is a moment: a tally over the
--- mailbox counts up with a "+3g" rising off it each time gold lands, and when
--- you walk away a report opens with the total counting up to the sound of
--- coins, where it came from, the best sale lit gold, what came back, and a
--- fanfare when the visit beats your best haul or holds your best sale ever.
+-- While mail is collected, a tally over the mailbox counts up. Walking away
+-- opens the report: the total, where it came from, the best sale, what came
+-- back, and a fanfare for a best haul or best sale.
 --
 -- Logic/MailHaul.lua works out what was collected; this only draws it.
 
@@ -99,8 +96,7 @@ local function Step(elapsed)
             if not ok then
                 ns.Debug("mail report effect dropped:", tostring(err))
                 if effect.stop then pcall(effect.stop) end
-            elseif p < 1 or effect.loop then
-                if p >= 1 then effect.age = 0 end
+            elseif p < 1 then
                 live[#live + 1] = effect
             end
         end
@@ -110,7 +106,7 @@ local function Step(elapsed)
     if #live == 0 and driver then driver:Hide() end
 end
 
---- Start an effect: { slot, duration, delay, apply(p), stop(), loop }. A new
+--- Start an effect: { slot, duration, delay, apply(p), stop() }. A new
 --- one in the same slot replaces the old.
 function MailReport.Start(effect)
     for index = #effects, 1, -1 do
@@ -489,10 +485,7 @@ function MailReport:Build()
     local countAgain = Widgets.CreateButton(frame, L["Count It Again"], function()
         MailReport:CountAgain()
     end, { width = 130, height = 24 })
-    local againWidth = Theme.TextWidth and countAgain.label and Theme.TextWidth(countAgain.label)
-    if type(againWidth) == "number" and againWidth + 16 > 130 then
-        countAgain:SetWidth(math.ceil(againWidth) + 16)
-    end
+    Widgets.GrowToFit(countAgain, 16)
     countAgain:SetPoint("RIGHT", done, "LEFT", -8, 0)
     countAgain:Hide()
     frame.countAgain = countAgain
@@ -502,10 +495,7 @@ function MailReport:Build()
         MailReport:OpenVisits()
     end, { width = 130, height = 24, tooltip = L["Every mailbox visit, on the Sales tab"] })
     -- Grows for a longer wording (German), never ending in "...".
-    local visitsWidth = Theme.TextWidth and visits.label and Theme.TextWidth(visits.label)
-    if type(visitsWidth) == "number" and visitsWidth + 16 > 130 then
-        visits:SetWidth(math.ceil(visitsWidth) + 16)
-    end
+    Widgets.GrowToFit(visits, 16)
     visits:SetPoint("BOTTOMLEFT", PAD, 14)
 
     self.frame = frame
@@ -676,17 +666,9 @@ local function DrawLine(row, line)
     return line.best and 24 or ROW
 end
 
---- The character's name for a haul's key. Keys are now the character's GUID
---- ("Player-..."), where the text before the first dash is just "Player", so
---- the name comes from the character's record; old "Name-Realm" keys still
---- work. Empty when the character is unknown.
-function MailReport.WhoName(key)
-    return Util.CharacterName(key)
-end
-
 --- "Blackthornes, just now" or "Blackthornes, 2h ago"
 local function WhoWhen(haul)
-    local name = MailReport.WhoName(haul.who)
+    local name = Util.CharacterName(haul.who)
     local age = haul.t and (time() - haul.t) or 0
     local when = age < 60 and L["just now"] or Util.FormatAgeAgo(age)
     if name == "" then return when end
@@ -795,9 +777,7 @@ function MailReport:Show(haul, opts)
     local stats = {}
     -- Today and the last week are about now, so an old haul reopened from the
     -- Sales tab leaves them out rather than showing that day's figures.
-    if opts.replay then
-        -- nothing: only the best haul below still means something
-    elseif (haul.today or 0) > 0 then
+    if not opts.replay and (haul.today or 0) > 0 then
         stats[#stats + 1] = L["Today:"] .. " " .. Util.FormatMoney(haul.today, { short = true })
     end
     if not opts.replay and (haul.week or 0) > 0 then
@@ -916,10 +896,6 @@ function MailReport:Animate(haul, hasRibbon, opts, leftOut)
     end
 end
 
-function MailReport:Hide()
-    if self.frame then self.frame:Hide() end
-end
-
 --- Open the main window on the Sales tab's list of visits.
 function MailReport:OpenVisits()
     if not ns.UI then return end
@@ -953,31 +929,21 @@ function MailReport:BuildTally()
     heading:SetPoint("TOPLEFT", 12, -6)
     heading:SetText(L["This Visit:"])
 
-    -- Asked 2026-09-28: a way to put the tally away. A close
-    -- button, and the tally also goes by itself once the mailbox is gone.
     -- The house's small red close gem over the top right corner.
-    local close
-    local tip = L["Hide this until the next mailbox visit"]
-    if ns.Titanforged and ns.Titanforged.CloseGem then
-        close = ns.Titanforged.CloseGem(tally, function() MailReport:HideTally() end)
-        close:SetSize(18, 18)
-        close:ClearAllPoints()
-        close:SetPoint("CENTER", tally, "TOPRIGHT", -4, -4)
-        local ok, level = pcall(tally.GetFrameLevel, tally)
-        if ok and type(level) == "number" then close:SetFrameLevel(level + 5) end
-        -- The gem says "Close"; this one says what closing does here.
-        close:HookScript("OnEnter", function(self)
-            if GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                GameTooltip:SetText(tip, 1, 1, 1)
-                GameTooltip:Show()
-            end
-        end)
-    else
-        close = Widgets.CreateButton(tally, "X", function() MailReport:HideTally() end,
-            { width = 18, height = 16, fontSize = "tiny", tooltip = tip })
-        close:SetPoint("TOPRIGHT", -4, -4)
-    end
+    local close = ns.Titanforged.CloseGem(tally, function() MailReport:HideTally() end)
+    close:SetSize(18, 18)
+    close:ClearAllPoints()
+    close:SetPoint("CENTER", tally, "TOPRIGHT", -4, -4)
+    local ok, level = pcall(tally.GetFrameLevel, tally)
+    if ok and type(level) == "number" then close:SetFrameLevel(level + 5) end
+    -- The gem says "Close"; this one says what closing does here.
+    close:HookScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(L["Hide this until the next mailbox visit"], 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
     tally.close = close
 
     local count = Theme.CreateLabel(tally, "small", "muted", "RIGHT")
@@ -1074,7 +1040,7 @@ function MailReport:HideTally()
     self.tallyDismissed = true
 end
 
--- Asked 2026-09-28: it fades 30 seconds after you leave the mailbox.
+-- It fades 30 seconds after you leave the mailbox.
 local TALLY_LINGER = 30
 local TALLY_FADE = 1.5
 

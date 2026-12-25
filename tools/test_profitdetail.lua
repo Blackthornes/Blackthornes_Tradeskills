@@ -144,6 +144,7 @@ GameTooltip = Stub({
 })
 
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     FONT = "font",

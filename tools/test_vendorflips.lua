@@ -360,6 +360,7 @@ GameTooltip = Stub()
 
 local bars, labels = {}, {}
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     CreateLabel = function()

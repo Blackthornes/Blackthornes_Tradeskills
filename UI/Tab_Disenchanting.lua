@@ -33,11 +33,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -1265,11 +1261,7 @@ local function UpdateBagDetail(entry)
     local lines = detail.lines
     local gap = entry.value and entry.sells and (entry.value - entry.sells) or nil
     local function More(amount)
-        local r, g, b = Theme.Unpack("profit")
-        local hex = type(r) == "number"
-            and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-            or "ffffffff"
-        return ("  |c%s+%s|r"):format(hex,
+        return ("  |c%s+%s|r"):format(Theme.Hex("profit"),
             Util.FormatMoney(amount, { noColor = true, short = true }))
     end
     if entry.value then

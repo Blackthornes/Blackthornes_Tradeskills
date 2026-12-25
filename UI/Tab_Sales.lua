@@ -27,11 +27,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -74,9 +70,6 @@ local COLUMNS = {
 -- Any column but the name can be hidden (UI/Columns.lua).
 if ns.Columns then ns.Columns:Register("sales", L["Sales: By Item"], COLUMNS) end
 
---- The time chips' pick for the view showing. By item and Recent Sales keep
---- their own (All Time until one is picked), so Gold in and out and Profit
---- by method keep theirs.
 -- By item ranks its rows like Farmer's Rankings (2026-12-04): a # column,
 -- medals on the top three, and a small bar by Taken In, which leads.
 local RANK_WIDTH, BAR_WIDTH, BAR_ROOM = 22, 36, 44
@@ -92,6 +85,9 @@ local function SalesView()
     return state.view == "item" or state.view == "sales"
 end
 
+--- The time chips' pick for the view showing. By item and Recent Sales keep
+--- their own (All Time until one is picked), so Gold in and out and Profit
+--- by method keep theirs.
 local function CurrentPeriod()
     if state.view == "bought" then return state.boughtPeriod or "month" end
     if state.view == "trades" then return state.tradesPeriod or "week" end
@@ -134,15 +130,7 @@ end
 
 --- Colour a name by the rarity of the item, where the client knows it.
 local function ApplyNameColor(label, itemID)
-    local r, g, b = Util.GetItemQualityColor(itemID)
-
-    if r then
-        label:SetTextColor(r, g, b)
-        return
-    end
-
-    label:SetTextColor(Theme.Unpack("text"))
-    if itemID then awaitingItemData = true end
+    if not Theme.SetItemNameColor(label, itemID) and itemID then awaitingItemData = true end
 end
 
 --- Does this row match what has been typed in the search box?
@@ -1319,8 +1307,8 @@ end
 -- Gold in and out
 --------------------------------------------------------------------------------
 
--- Asked by a player on 2026-10-06: income and spending with their sources,
--- over a session, a day, a week or chosen days. Logic/GoldLog.lua keeps it;
+-- Income and spending with their sources, over a session, a day, a week or
+-- chosen days. Logic/GoldLog.lua keeps it;
 -- UI/GoldChart.lua draws it in the list's place, with its legend in the
 -- detail pane's.
 
@@ -1496,8 +1484,6 @@ local function RefreshGold()
         PeriodText()))
 end
 
---- Profit by method (Logic/MethodProfit.lua): each way of making money, its
---- items beneath it, and the totals in the panel.
 --- Fill the Character: menu with this realm's sellers, All Characters
 --- first. A character picked before that sold nothing now goes back to all.
 local function UpdateCharacterMenu()
@@ -1521,6 +1507,8 @@ local function UpdateCharacterMenu()
     menu:SetValue(state.methodsWho)
 end
 
+--- Profit by method (Logic/MethodProfit.lua): each way of making money, its
+--- items beneath it, and the totals in the panel.
 local function RefreshMethods()
     awaitingItemData = false
     FillPickedDays()
@@ -2041,9 +2029,7 @@ end
 --------------------------------------------------------------------------------
 
 local function Build(container)
-    -- The views are pages along the top (a player asked, the owner said yes
-    -- from a mockup, 2026-10-22: a menu hid which one was showing); under
-    -- them each view's own bar, search or the period.
+    -- The views are pages along the top; under them each view's own bar.
     local viewTabs = {}
     for _, view in ipairs(VIEWS) do viewTabs[#viewTabs + 1] = { key = view.value, text = view.text } end
     local view = Widgets.CreateTabStrip(container, viewTabs, function(value)

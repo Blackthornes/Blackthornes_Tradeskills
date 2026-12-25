@@ -611,18 +611,7 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
                 (record and record.quantity == 0) and L["none listed"] or L["not scanned yet"], true })
         end
 
-        self:AddDemandLines(lines, itemID)
-
-        local disenchant = self:DisenchantLine(itemID)
-        if disenchant then lines[#lines + 1] = disenchant end
-        self:AddDisenchantResults(lines, itemID)
-
-        self:AddCraftedLines(lines, itemID)
-        self:AddBoughtLines(lines, itemID)
-        self:AddUsedInLines(lines, itemID)
-        self:AddRecipeLines(lines, itemID)
-        self:AddSealedLines(lines, itemID)
-        self:AddCrateLines(lines, itemID)
+        self:AddUseLines(lines, itemID)
 
         return lines
     end
@@ -707,6 +696,14 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
         }
     end
 
+    self:AddUseLines(lines, itemID)
+    self:AddWorthMoreLine(lines, itemID, value)
+
+    return lines
+end
+
+--- The lines both kinds of item end with: demand, disenchanting and crafts.
+function ItemTooltip:AddUseLines(lines, itemID)
     self:AddDemandLines(lines, itemID)
 
     local disenchant = self:DisenchantLine(itemID)
@@ -719,9 +716,6 @@ function ItemTooltip:AllLinesFor(itemID, count, link)
     self:AddRecipeLines(lines, itemID)
     self:AddSealedLines(lines, itemID)
     self:AddCrateLines(lines, itemID)
-    self:AddWorthMoreLine(lines, itemID, value)
-
-    return lines
 end
 
 -- What a craft is weighed with on the tooltip: enough for any recipe, so

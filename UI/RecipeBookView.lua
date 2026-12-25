@@ -12,20 +12,13 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
 -- Costliest material first; a list as it came when Util is not loaded.
-local function CostliestFirst(list)
-    if Util.CostliestFirst then return Util.CostliestFirst(list) end
-    return list
-end
+local CostliestFirst = Util.CostliestFirst or function(list) return list end
 
 local RecipeBookView = {}
 ns.RecipeBookView = RecipeBookView
@@ -102,13 +95,7 @@ ns.Columns:Register("recipes", L["Recipes to learn"], COLUMNS)
 --- What one craft would bring in, sold at `price` each: the auction house
 --- after its cut, or a vendor when that pays more.
 function RecipeBookView.BackAt(itemID, price, yield, vendor)
-    local net
-    if ns.Profit and ns.Profit.NetFromListing then
-        local ok, value = pcall(ns.Profit.NetFromListing, ns.Profit, itemID, price)
-        if ok and type(value) == "number" then net = value end
-    end
-    if not net then net = price * (1 - ((ns.Config and ns.Config:Get("auctionCut")) or 0.05)) end
-    local back = math.max(0, net) * (yield or 1)
+    local back = math.max(0, ns.Profit:NetFromListing(itemID, price)) * (yield or 1)
     if type(vendor) == "number" and vendor > back then back = vendor end
     return back
 end
@@ -446,12 +433,6 @@ local function NewView(opts)
         end)
     end
 
-    --- A color code from a Theme key, for words in two colors on one label.
-    local function Hex(key)
-        local r, g, b = Theme.Unpack(key)
-        if type(r) ~= "number" then return "ffffffff" end
-        return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-    end
     -- Room for every material a recipe takes (7 at most in the book),
     -- costliest first, so none is hidden (a player asked, 2026-11-25).
     local MATERIAL_LINES = 7
@@ -640,7 +621,7 @@ local function NewView(opts)
             local word = value.backWay and value.backWay ~= "auction"
                 and BACK_WAY[value.backWay] or L["Profit"]
             detail.subtitle:SetText(("%s%s  |c%s%s|r"):format(value.profit >= 0 and "+" or "",
-                Money(value.profit), Hex("muted"), word))
+                Money(value.profit), Theme.Hex("muted"), word))
         else
             detail.subtitle:SetText("")
         end
@@ -847,7 +828,7 @@ local function NewView(opts)
                 if (profession.maxSkillLevel or 0) > 0
                     and (state.profession == ALL or state.profession == level.book) then
                     parts[#parts + 1] = ("%s |c%s%d / %d|r"):format(
-                        L.Format("%s:", tostring(profession.name)), Hex("text"),
+                        L.Format("%s:", tostring(profession.name)), Theme.Hex("text"),
                         profession.skillLevel or 0, profession.maxSkillLevel)
                 end
             end
@@ -1458,8 +1439,7 @@ function RecipeBookView.WithSwitch(spec)
         local corner = spec.corner and spec.corner(container)
         if corner then
             corner:SetPoint("RIGHT", container, "TOPRIGHT", -8, -15)
-            local cornerLevel = container:GetFrameLevel()
-            corner:SetFrameLevel((type(cornerLevel) == "number" and cornerLevel or 1) + 6)
+            corner:SetFrameLevel((type(level) == "number" and level or 1) + 6)
         end
 
         return made

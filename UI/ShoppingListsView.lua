@@ -22,11 +22,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local View = ns.NewModule("ShoppingListsView")
 
@@ -664,7 +660,6 @@ local function UpdateRow(row, entry)
         have = line.need > 0 and L.Format("You have %d, need %d", line.have, line.need)
             or L.Format("You have %d", line.have)
     end
-    local haveWords = have
     local price
     if line.fromVendor and line.unit then
         price = L.Format("|c%svendor|r %s each", ns.COLORS.profit, Money(line.unit))
@@ -673,17 +668,15 @@ local function UpdateRow(row, entry)
     else
         price = L["no price"]
     end
-    -- Got everything the list wants: said plainly and dimmed.
-    if line.need <= 0 and line.want and line.want > 0 then
-        have = entry.linked and L["Other account has all it needs"] or L["Got all you need"]
-    end
     row.icon:SetAlpha(line.need <= 0 and 0.5 or 1)
     row.name:SetAlpha(line.need <= 0 and 0.5 or 1)
     -- Have and need as a count in color on the name line; the words and
     -- the price each sit on the name's hover.
     local done = line.need <= 0 and line.want and line.want > 0
-    local note = haveWords
+    local note = have
     if done then
+        -- Got everything the list wants: said plainly and dimmed.
+        have = entry.linked and L["Other account has all it needs"] or L["Got all you need"]
         -- The words when they fit beside the name, else the count; the words
         -- then lead the name's hover (German runs long).
         local shown = Theme.FitText(row.count, { have, ("%d/%d"):format(line.have or 0, line.want) },
@@ -1314,7 +1307,6 @@ local function BuildSuggest(body, box)
     pop:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -2)
     pop:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
     pop:SetHeight(SUGGEST_ROW)
-    if pop.SetFrameLevel and body.GetFrameLevel then pop:SetFrameLevel((body:GetFrameLevel() or 0) + 30) end
     pop:Hide()
 
     local list = Widgets.CreateScrollList(pop, {
@@ -1578,7 +1570,6 @@ function View:Refresh(force)
 
     if self.open ~= nil and not StillThere(self.open) then self.open = nil end
     local entries = self:Entries()
-    self.entries = entries
     self.list:SetData(entries)
     self:CheckHolders()
 end

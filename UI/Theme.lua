@@ -159,6 +159,13 @@ function Theme.Unpack(key, alpha)
     return color[1], color[2], color[3], alpha or 1
 end
 
+--- A Theme color as a code ("ffrrggbb"), for two colors on one label.
+function Theme.Hex(key)
+    local r, g, b = Theme.Unpack(key)
+    if type(r) ~= "number" then return "ffffffff" end
+    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+end
+
 --- Colour for a gold amount: green above zero, red below, muted at exactly zero.
 function Theme.ProfitColor(value)
     if not value or value == 0 then return Theme.Unpack("muted") end

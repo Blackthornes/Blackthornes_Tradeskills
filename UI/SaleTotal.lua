@@ -213,7 +213,7 @@ function SaleTotal:NeedWidth()
         local width = Theme.TextWidth and Theme.TextWidth(text)
         if type(width) == "number" and math.ceil(width) + 2 > widest then widest = math.ceil(width) + 2 end
     end
-    if self.label then Take(self.label) end
+    Take(self.label)
     if self.measure then
         for _, copper in ipairs({ 999999, 99990000 }) do
             self.measure:SetText(SaleTotal.MoneyText(copper))
@@ -234,7 +234,7 @@ function SaleTotal:Fit()
         if type(width) == "number" and width > widest then widest = width end
     end
     widest = math.ceil(widest) + 2
-    if self.holder then self.holder:SetWidth(widest) end
+    self.holder:SetWidth(widest)
     if widest ~= self.counterWidth then
         self.counterWidth = widest
         self.counter:SetWidth(widest)
@@ -274,7 +274,6 @@ end
 function SaleTotal:Pop(size, glow)
     local Motion = ns.Motion
     if not Motion or Level() ~= "full" or not self.holder then return end
-    size = size or 0.12
     local holder = self.holder
     Motion:Run(self, "pop", 0.32, function(p)
         holder:SetScale(1 + math.sin(p * math.pi) * size)
@@ -351,7 +350,5 @@ end
 
 --- Each visit to the auction house starts with nothing listed.
 function SaleTotal:OnInitialize()
-    if ns.RegisterEvent then
-        ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function() SaleTotal:NewVisit() end)
-    end
+    ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function() SaleTotal:NewVisit() end)
 end

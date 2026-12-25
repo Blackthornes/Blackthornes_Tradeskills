@@ -80,6 +80,7 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 ns.db = {}
 ns.Config = { Get = function() return nil end, Set = noop }
 ns.Theme = {
+  Hex = function() return "ffffffff" end,
   FONT = "font",
   sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
   TextWidth = function(label) return label:GetStringWidth() end,

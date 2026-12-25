@@ -43,13 +43,7 @@ function HiddenItems.Name(entry)
         or (name == L.Format("item %d", entry.itemID) and entry.name ~= "item " .. tostring(entry.itemID)) then
         name = entry.name
     end
-    local r, g, b
-    if Util and Util.GetItemQualityColor then r, g, b = Util.GetItemQualityColor(entry.itemID) end
-    if r and not name:find("|c") then
-        name = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5),
-            math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
-    end
-    return name
+    return Util.ColorItemName(entry.itemID, name)
 end
 
 --- True when the hidden item's name holds `query` (already lower case),
@@ -195,9 +189,6 @@ function HiddenItems:Build()
     self.restoreAll = Widgets.CreateButton(frame, L["Restore All"], function() HiddenItems:RestoreAll() end,
         { width = RESTORE_ALL_WIDTH, height = 22, primary = true })
 
-    self.offset = 0
-    self.query = ""
-    self.searchOn = false
     self.frame = frame
     if ns.SharedWindow and ns.SharedWindow.KeepSpot then ns.SharedWindow.KeepSpot(frame, "ts.hidden") end
     return frame

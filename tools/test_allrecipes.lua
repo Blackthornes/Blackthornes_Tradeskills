@@ -93,7 +93,7 @@ end
 
 local list
 ns.Widgets = {
-  SEARCH_WIDTH = 170,
+  SEARCH_WIDTH = 170, GrowToFit = function() end,
   CreateNumberBox = NumberBox,
   CreateButton = function(_, text, onClick)
     local b = Frame(); b.onClick = onClick; buttons[#buttons + 1] = { text = text, button = b }; return b
@@ -121,6 +121,7 @@ ns.Widgets = {
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 ns.Util = {
+  ColorItemName = function(_, name) return name end,
   GetItemQualityColor = function() return nil end,
   GetItemLabel = function(id) return "item" .. tostring(id) end,
 }

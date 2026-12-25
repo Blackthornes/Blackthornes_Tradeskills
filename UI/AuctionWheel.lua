@@ -15,9 +15,7 @@
 -- drag. The game's own auction window still scrolls under the mouse.
 -- Bindings can't change in a fight: the change waits for its end.
 --
--- Kept working (the owner's report, 2026-11-07): the wheel used to be bound once and then trusted.
--- Another addon or the game binding the wheel later took it away for good,
--- since nothing looked again until the drawer closed. Now the binding the
+-- Another addon or the game can take the wheel at any time, so the binding the
 -- game would really use (`GetBindingAction(key, true)`) is checked as the
 -- drawer opens, when bindings change, at the auction house, after a fight
 -- and once every `CHECK_EVERY` seconds while the drawer shows, and taken

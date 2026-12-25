@@ -218,7 +218,6 @@ end
 function PercentOfValue:LabelFor(row)
     local label = labels[row]
     if label then return label end
-    if type(CreateFrame) ~= "function" then return nil end
 
     local ok, frame = pcall(CreateFrame, "Frame", nil, row)
     if not ok or type(frame) ~= "table" then return nil end
@@ -364,11 +363,7 @@ end
 function PercentOfValue:RefreshSoon()
     if self.pending then return end
     self.pending = true
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0, function() PercentOfValue:Refresh() end)
-    else
-        self:Refresh()
-    end
+    C_Timer.After(0, function() PercentOfValue:Refresh() end)
 end
 
 --- Hook each of Blizzard's lists once. Its auction UI loads on demand, so
@@ -427,8 +422,6 @@ function PercentOfValue:OnEnable()
     ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function()
         PercentOfValue:Hook()
         -- The auction UI may not exist yet on the first open of a session.
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.5, function() PercentOfValue:Hook() end)
-        end
+        C_Timer.After(0.5, function() PercentOfValue:Hook() end)
     end)
 end

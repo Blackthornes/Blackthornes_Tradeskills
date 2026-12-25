@@ -299,7 +299,7 @@ ns.Scanner = {
 }
 ns.Auctions = { GetAge = function() return nil end }
 ns.Inventory = { GetBankAge = function() return nil end }
-ns.Queue = { RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
+ns.Queue = { Keeping = function(_, draw, ...) return draw(...) end, RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
 ns.RecipeValue = { Refresh = function() Count("recipeValue") end }
 ns.SisterNote = { IsOn = function() return true end, SetOn = noop }
 -- Sending data to Blackthornes (Logic/Contribute.lua): offered in North

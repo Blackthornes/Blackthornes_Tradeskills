@@ -1,12 +1,7 @@
 -- Blackthornes Tradeskills -- UI/PriceEditor.lua
 -- Your own price for one listing, from Ready to sell.
 --
--- Asked 2026-10-08: a player wanted to sell under market value to get rid of
--- a bad buy, and was going back to the plain auction house to type the price.
--- They wanted to see the suggested price, change it for one, and see the
--- total at once.
---
--- So: the price each, how many, and the total, all three editable and kept in
+-- The price each, how many, and the total, all three editable and kept in
 -- step, with the suggested price beside them and one click back to it. The
 -- price lasts the session (Posting.chosenPrice); keeping it for good is the
 -- Prices tab's "Use this price", offered here as a tick box, off unless ticked.
@@ -51,12 +46,7 @@ end
 local function Market(itemID)
     local prices = ns.Prices
     if not prices then return nil end
-    local ok, value
-    if prices.GetScanValue then
-        ok, value = pcall(prices.GetScanValue, prices, itemID, "market")
-    else
-        ok, value = pcall(prices.GetValue, prices, itemID, "market")
-    end
+    local ok, value = pcall(prices.GetScanValue, prices, itemID, "market")
     return ok and type(value) == "number" and value > 0 and value or nil
 end
 
