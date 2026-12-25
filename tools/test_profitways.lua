@@ -6,104 +6,14 @@
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item" })
 
-local function noop() end
-
-CreateFrame = function()
-    return setmetatable({}, { __index = function(_, k)
-        if type(k) == "string" and k:match("^%u") then return noop end
-    end })
-end
-GetTime = function() return 1000 end
-time = function() return 100000 end
-
-local BELT, LINEN, RECIPE, DUST, ESSENCE = 5000, 2589, 300, 10940, 10938
-
--- What a vendor pays is the eleventh return: 80c for the belt.
-C_Item = { GetItemInfo = function(itemID)
-    return "item " .. itemID, "link", 1, 1, 1, "", "", 1, "", "", itemID == BELT and 80 or 1
-end }
-
-local recipe = { recipeID = RECIPE, name = "Linen Belt", outputItemID = BELT,
-    quantityMin = 1, quantityMax = 1, reagents = { { itemID = LINEN, quantity = 7 } } }
-
--- Two listings to sell: the first runs out and keeps its deposit, so one
--- deposit counts. A sale hands the deposit back (see the end).
-local settings = { undercutCopper = 1, auctionCut = 0.05, expectedRelists = 2, minProfit = 0,
-    staleAfterSeconds = 48 * 3600, valueOwnedMaterials = true, unscannedMarkupPercent = 50,
-    priceUnscannedCrafts = true }
-
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterEvent = noop
-local commands, printed = {}, {}
-ns.RegisterCommand = function(name, _, fn) commands[name] = fn end
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw = function(text) printed[#printed + 1] = text end
-ns.Debug, ns.Warn = noop, noop
-
-local priceTable = {}
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetCharacterKey = function() return "Me" end,
-    GetPriceTable = function() return priceTable end,
-}
-ns.Recipes = {
-    GetAll = function() return { [RECIPE] = recipe } end,
-    Get = function() return recipe end,
-    GetAny = function() return recipe, "Me" end,
-    GetAccountWide = function() return { [RECIPE] = recipe } end,
-    GetCharacterName = function() return "Me" end,
-    IsDropped = function() return false end,
-    Find = function() return { recipe } end,
-    GetDisplayLink = function() return "[Linen Belt]" end,
-}
-ns.Inventory = {
-    GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
-    GetBankCount = function() return 0 end, GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
-}
-ns.Vendor = { GetUnitPrice = function() return nil end }
-ns.Scanner = { GetCommodityStatus = function() return true end }
-ns.Auctions = { GetRoom = function() return nil, 0, 0, 0, 0, 0 end }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-
--- A deposit of 3c a belt is known from the last listing, but a listing on
--- Forever never pays less than 1s, so the 1s is what is held and lost.
--- These checks set a 1s least deposit (Forever's rule from 2026-11-06 to
--- 2026-11-10) to test the floor; the 1c rule now is in test_mindeposit.lua.
-ns.Posting = { MIN_DEPOSIT = 100, GetCachedUnitDeposit = function() return 3 end }
-
-local Profit = ns.Profit
-
--- The belt disenchants to 2s of materials on average, and
--- needs Enchanting 50. Who can disenchant is set per check below.
-local enchanterSkill
-local disenchantable = true
-ns.Disenchant = {
-    IsDisenchantable = function() return disenchantable end,
-    GetValue = function()
-        if disenchantable then
-            -- As Disenchant:GetValue hands them back since the value became
-            -- an average: every outcome counted, the usual one marked likely.
-            return 200, nil, { outcomes = {
-                { itemID = DUST, counted = true, likely = true },
-                { itemID = ESSENCE, counted = true, likely = false },
-            } }
-        end
-    end,
-    GetBestEnchanter = function() return enchanterSkill, enchanterSkill and "Ana" or nil end,
-    GetItemFacts = function() return { skill = 50 } end,
-}
+local rig = dofile(lfs_cwd .. "/tools/rig_profit_ways.lua")
+local BELT, LINEN, RECIPE, DUST, settings = rig.BELT, rig.LINEN, rig.RECIPE, rig.DUST, rig.settings
+local ns, Profit = rig.ns, rig.Profit
 
 local check = Suite.Same
 
 local function Printed(fragment)
-    for _, line in ipairs(printed) do
+    for _, line in ipairs(rig.printed) do
         if tostring(line):find(fragment, 1, true) then return true end
     end
     return false
@@ -128,7 +38,7 @@ check("disenchanted it makes 2s less the cut, less 70c", a.ways.disenchant.profi
 print("")
 print("the best way, with an enchanter who can break it")
 
-enchanterSkill = 75
+rig.enchanterSkill = 75
 a = Profit:Analyse(RECIPE, nil, "best")
 check("disenchanting pays most", a.via, "disenchant")
 check("so the profit is that", a.profit, 120)
@@ -151,13 +61,13 @@ check("and only that one", lines[1].chosen, false)
 print("")
 print("nobody can disenchant it")
 
-enchanterSkill = nil
+rig.enchanterSkill = nil
 a = Profit:Analyse(RECIPE, nil, "best")
 check("the vendor pays most of what is left", a.via, "vendor")
 check("making 10c", a.profit, 10)
 check("the disenchant line says why", Profit:DescribeWays(a)[3].note, "no enchanter")
 
-enchanterSkill = 20
+rig.enchanterSkill = 20
 a = Profit:Analyse(RECIPE, nil, "best")
 -- On Forever any Enchanting skill breaks any item (2026-11-24).
 check("an enchanter at 20 counts for an item Classic gates at 50", a.via, "disenchant")
@@ -179,23 +89,23 @@ check("a vendor's row keeps the belt's own scan for /bts why", a.age, 0)
 a = Profit:Analyse(RECIPE, nil, "disenchant")
 check("ranked by disenchanting, its profit even with no enchanter", a.profit, 120)
 
-disenchantable = false
+rig.disenchantable = false
 a = Profit:Analyse(RECIPE, nil, "disenchant")
 check("something that cannot be disenchanted has no profit that way", a.priceable, nil)
 check("and says why", a.reason, "cannot be disenchanted")
 check("it is not listed", #Profit:GetRanked({ method = "disenchant", minProfit = 0 }), 0)
 check("but is, ranked the best way", #Profit:GetRanked({ method = "best", minProfit = 0 }), 1)
 check("with only two ways, both are described", #Profit:DescribeWays(Profit:Analyse(RECIPE, nil, "best")), 2)
-disenchantable = true
+rig.disenchantable = true
 
 print("")
 print("vendor and DE, the AH left out (asked 2026-11-12)")
 
-enchanterSkill = 75
+rig.enchanterSkill = 75
 a = Profit:Analyse(RECIPE, nil, "vendordisenchant")
 check("disenchanting still wins when someone can break it", a.via, "disenchant")
 check("at its profit", a.profit, 120)
-enchanterSkill = nil
+rig.enchanterSkill = nil
 a = Profit:Analyse(RECIPE, nil, "vendordisenchant")
 check("with no enchanter the vendor wins", a.via, "vendor")
 check("making 10c", a.profit, 10)
@@ -237,10 +147,10 @@ check("a pick is kept", Profit:GetMethod(), "vendor")
 settings.profitBy = "nonsense"
 check("anything else is the best way", Profit:GetMethod(), "best")
 
-enchanterSkill = 75
+rig.enchanterSkill = 75
 settings.profitBy = "best"
-printed = {}
-commands.why("Linen Belt")
+rig.printed = {}
+rig.commands.why("Linen Belt")
 check("/bts why follows it", Printed("disenchanting pays most"), true)
 check("and lists every way", Printed("If vendored"), true)
 settings.profitBy = nil
@@ -254,10 +164,10 @@ check("no deposit is lost", a.deposit, 0)
 check("but the one paid up front is known", a.depositHeld, 100)
 check("so the listing pays 1s more", math.floor(a.profit * 100 + 0.5), -1395)
 check("and a listing's net keeps it all", math.floor(Profit:NetFromListing(BELT, 84) * 10 + 0.5), 798)
-printed = {}
+rig.printed = {}
 ns.Prices:Record(BELT, 200, 200, 4, time(), 200, nil)
 settings.profitBy = "auction"
-commands.why("Linen Belt")
+rig.commands.why("Linen Belt")
 settings.profitBy = nil
 check("/bts why says it comes back", Printed("back when it sells"), true)
 settings.expectedRelists = 0

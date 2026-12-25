@@ -6,33 +6,9 @@
 -- count when no cast was seen. The "made 1 of X" chat line also says how
 -- many are still queued.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.Util = {}
-
-time = time or os.time
-local clock = 100
-local savedGetTime = GetTime
-GetTime = function() return clock end
-
--- Lines wait for the batch to end (2026-12-04): timers run by settle().
-local timers = {}
-C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
-    NewTicker = function() return { Cancel = function() end } end }
-ns.Util.HasFunction = function() return false end
-UnitCastingInfo = function() return nil end
-local function settle()
-    for _ = 1, 20 do
-        if #timers == 0 then return end
-        clock = clock + 5
-        local run = timers
-        timers = {}
-        for _, fn in ipairs(run) do fn() end
-    end
-end
+local rig = dofile(lfs_cwd .. "/tools/rig_craft_yield.lua")
+local ns, printed, savedGetTime, settle = rig.ns, rig.printed, rig.savedGetTime, rig.settle
+local bags, Crafting, quantity = rig.bags, rig.Crafting, rig.quantity
 
 local settings = {}
 ns.Config = { Get = function(_, key) return settings[key] end }
@@ -45,26 +21,11 @@ ns.Recipes = {
     GetAny = function(_, id) return recipes[id] end,
     GetDisplayLink = function(_, id) return "recipe" .. tostring(id) end,
 }
-
-local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
 }
-ns.Cost = { GetCraftCost = function() return nil end, FindRecipeForItem = function() return nil end }
-
-ns.db = { queue = {} }
-
-assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
-
-local Queue, Crafting = ns.Queue, ns.Crafting
 
 local check = Suite.Check
-
-local function quantity(id)
-    local _, entry = Queue:Find(id)
-    return entry and entry.quantity
-end
 
 print("\nvariable-yield crafts count by casts")
 
@@ -111,7 +72,7 @@ check("a reagent-only update keeps the cast for the next", quantity(100) == 4)
 -- A cast whose items never showed up stops capping after a short while.
 Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 100)
 Crafting:OnBagUpdate()
-clock = clock + 11
+rig.clock = rig.clock + 11
 bags[1000] = 4
 Crafting:OnBagUpdate()
 check("a stale cast no longer caps the count", quantity(100) == 2)

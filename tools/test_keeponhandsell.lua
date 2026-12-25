@@ -1,25 +1,15 @@
 -- Keep on Hand on the auction house's Sell list (2026-12-05): copies the
 -- keep needs are never listed; what alts hold counts first.
-local ns = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_bags.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
-
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -43,25 +33,6 @@ C_Item = {
             0                               -- bindType
     end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 ns.Config = {
     Get = function(_, k)
         if k == "undercutCopper" then return 1 end
@@ -75,32 +46,6 @@ ns.Config = {
 }
 playerKey = "Player-1-ME"
 
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
 ns.Recipes = {
     GetAccountWide = function() return {} end,
 }
@@ -111,13 +56,6 @@ ns.Queue = {
         return list
     end,
 }
-
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepOnHand.lua"))("Blackthornes_TS", ns)
@@ -126,23 +64,15 @@ ns.Queue.GetAll = function() return {} end
 local altHeld = {}
 ns.Queue.HeldBy = function(_, key, itemID) return altHeld[key] and altHeld[key][itemID] or 0 end
 
-local Posting = ns.Posting
-
 local check = Suite.Same
 
 local WHEEL, PLAIN = 4400, 2770
 
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
-
 local function Reset(keep, carried, alt)
     Posting.chosenQuantity = {}
-    commodities = { [WHEEL] = true, [PLAIN] = true }
-    prices = { [WHEEL] = { market = 1000 }, [PLAIN] = { market = 1000 } }
-    bags = { [0] = { { itemID = WHEEL, stackCount = carried }, { itemID = PLAIN, stackCount = 3 } } }
+    rig.commodities = { [WHEEL] = true, [PLAIN] = true }
+    rig.prices = { [WHEEL] = { market = 1000 }, [PLAIN] = { market = 1000 } }
+    rig.bags = { [0] = { { itemID = WHEEL, stackCount = carried }, { itemID = PLAIN, stackCount = 3 } } }
     ns.db.keepOnHand = { [WHEEL] = keep }
     ns.db.characters = { ["Player-1-ME"] = {}, ["Player-1-ALT"] = {} }
     altHeld = { ["Player-1-ALT"] = { [WHEEL] = alt or 0 } }

@@ -6,14 +6,10 @@
 -- later (2026-10-20). Now it notices the other request and goes straight
 -- to pages, saying so.
 
-local ns = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_quick_scan.lua")
+local ns, priceTable, sendNext, SWORD = rig.ns, rig.priceTable, rig.sendNext, rig.SWORD
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
 local warnings = {}
-local printed = {}
-ns.Print = function(msg) printed[#printed + 1] = msg end
 ns.PrintRaw, ns.Debug = function() end, function() end
 ns.Warn = function(msg) warnings[#warnings + 1] = msg end
 
@@ -31,33 +27,7 @@ ns.Util = {
     end,
     WhenAuctionReady = function(action) action() end,
 }
-
-local settings = {}
-local priceTable = {}
-ns.Config = {
-    Get = function(_, k) return settings[k] end,
-    GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
-}
-ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
-ns.db = {}
 ns.Auctions = { GetOwnMinPrice = function() return nil end }
-
--- A queue that holds requests until the test says the budget lets one go,
--- which is what the real one does eight times in any fifteen seconds.
-local queue = {}
-ns.AHQueue = {
-    PRIORITY = { urgent = 10, normal = 50, scan = 90 },
-    Request = function(_, req) queue[#queue + 1] = req return true end,
-    Cancel = function(_, key)
-        for i = #queue, 1, -1 do if queue[i].key == key then table.remove(queue, i) end end
-    end,
-}
-local function sendNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to be sent")
-    return req.send()
-end
 
 local ui = { completes = 0, progress = nil }
 ns.UI = {
@@ -66,38 +36,11 @@ ns.UI = {
 }
 
 time = os.time
-GetTime = function() return 1000 end
-
--- Timers are kept so the test can run one out. A cancelled one never fires.
-local timers = {}
-C_Timer = {
-    NewTimer = function(seconds, fn)
-        local t = { seconds = seconds, fn = fn }
-        t.Cancel = function() t.cancelled = true end
-        timers[#timers + 1] = t
-        return t
-    end,
-    After = function() end,
-}
 local function live()
     local out = {}
-    for _, t in ipairs(timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
+    for _, t in ipairs(rig.timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
     return out
 end
-
-Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
-
-local browseResults, full = {}, false
-local replicateSent = 0
-C_AuctionHouse = {
-    GetBrowseResults = function() return browseResults end,
-    HasFullBrowseResults = function() return full end,
-    RequestMoreBrowseResults = function() return true end,
-    SendBrowseQuery = function() return true end,
-    ReplicateItems = function() replicateSent = replicateSent + 1 end,
-}
 
 -- hooksecurefunc on a table: run the hook after the original. Put back
 -- after OnEnable, since the suites share one Lua.
@@ -128,20 +71,9 @@ ns.Util.GetMaxStackSize = function() return 20 end
 Scanner.IsCommodity = function() return false end
 Scanner.GetCommodityStatus = function() return false end
 
-local SWORD, AXE = 9999, 9998
-local rows = { { 1, 5000, SWORD }, { 1, 7000, AXE } }
-local replicateCount = 0
-C_AuctionHouse.GetNumReplicateItems = function() return replicateCount end
-C_AuctionHouse.GetReplicateItemInfo = function(index)
-    local row = rows[index + 1]
-    if not row then return nil end
-    return "x", 0, row[1], 1, true, 1, "", 0, 0, row[2], 0, false, nil,
-        "Rival", "Rival-TestRealm", 0, row[3], true
-end
-
 local check = Suite.Check
 local function said(text)
-    for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
+    for _, line in ipairs(rig.printed) do if line:find(text, 1, true) then return true end end
     return false
 end
 
@@ -153,25 +85,25 @@ print("\nanother addon's quick full scan")
 -- Our own quick scan is not taken for another addon's.
 Scanner:StartFullScan()
 sendNext()
-check("our own quick scan was sent", replicateSent == 1)
+check("our own quick scan was sent", rig.replicateSent == 1)
 check("and is not counted as another addon's", not ns.db.lastReplicateByOther)
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("and is read", Prices:Get(SWORD) ~= nil and not Scanner.isScanning)
 
 -- Another addon asks.
 for k in pairs(priceTable) do priceTable[k] = nil end
-timers, queue, printed, replicateCount = {}, {}, {}, 0
+rig.timers, rig.queue, rig.printed, rig.replicateCount = {}, {}, {}, 0
 ns.db.lastReplicateRequest, ns.db.lastReplicateAnswered = nil, nil
 C_AuctionHouse.ReplicateItems()
 check("another addon's request is noticed", ns.db.lastReplicateByOther == true)
 check("and starts the cooldown", Scanner:GetSnapshotCooldown() ~= nil)
 
-local before = replicateSent
+local before = rig.replicateSent
 Scanner:StartFullScan()
 check("chat says what happened",
     said("Another addon just did a full scan, so doing a page by page scan instead."))
-check("no quick scan of our own is asked for", replicateSent == before and #queue == 1)
+check("no quick scan of our own is asked for", rig.replicateSent == before and #rig.queue == 1)
 check("the page-by-page scan waits its turn", Scanner.browseQueued == true)
 sendNext()
 check("and runs", Scanner.isBrowsing == true)
@@ -182,7 +114,7 @@ check("with no half-minute wait for an answer", not quickWait)
 -- With Auctionator loaded, chat says how to get the quick scan back.
 Scanner:StopBrowse()
 Scanner.isScanning = false
-timers, queue, printed = {}, {}, {}
+rig.timers, rig.queue, rig.printed = {}, {}, {}
 Auctionator = {}
 Scanner:StartFullScan()
 Auctionator = nil
@@ -192,16 +124,16 @@ check("and still scans page by page", Scanner.browseQueued == true)
 sendNext()
 
 -- Its answer is still left alone.
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 Scanner:StopBrowse()
 Scanner.isScanning = false
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("another addon's answer is left alone", Prices:Get(SWORD) == nil)
 
 -- Once the cooldown is ours again, the old line comes back.
-timers, queue, printed = {}, {}, {}
+rig.timers, rig.queue, rig.printed = {}, {}, {}
 ns.db.lastReplicateRequest = time() - 20 * 60
 Scanner:StartFullScan()
 sendNext()
-check("after the cooldown our quick scan goes again", replicateSent == before + 1)
+check("after the cooldown our quick scan goes again", rig.replicateSent == before + 1)
 check("and the flag is cleared", not ns.db.lastReplicateByOther)

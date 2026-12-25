@@ -11,37 +11,14 @@
 -- and an item name the client had not cached yet was remembered as "no such
 -- item" for the rest of the session.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-local clock = 0
-GetTime = function() return clock end
-local function Tick() clock = clock + 10 end
-
-time = time or os.time
-
---------------------------------------------------------------------------------
--- A client with a mailbox
---------------------------------------------------------------------------------
-
--- Each entry: { sender, subject, money, cod, items = { { itemID, count } },
---               invoice = { ... }, declared = n }
---
--- `declared` overrides the attachment count in the header, which is how a mail
--- whose attachments have not loaded yet is simulated: the header says two
--- items, the slots hand back nothing.
-local inbox = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_mail.lua")
+local ns, Tick, LINEN_BAG, CLOTH, VIAL = rig.ns, rig.Tick, rig.LINEN_BAG, rig.CLOTH, rig.VIAL
+local characterRecord = rig.characterRecord
 
 ATTACHMENTS_MAX_RECEIVE = 16
 
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
 
     local declared = mail.declared or #(mail.items or {})
@@ -51,39 +28,14 @@ GetInboxHeaderInfo = function(index)
         mail.money or 0, mail.cod or 0, 27.5, declared
 end
 
--- The newer return shape: name, itemID, texture, count, quality, canUse.
-GetInboxItem = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return "Some Item", item.itemID, 133633, item.count, 1, true
-end
-
-GetInboxItemLink = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
-end
-
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
 
     local i = mail.invoice
     return i.invoiceType or "seller", i.itemName, i.buyer or "Someone",
         i.bid, i.buyout, i.deposit, i.cut, i.moneyDelay
 end
-
--- The client's own subject formats, which is what the classifier matches
--- against rather than hardcoded English.
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
-
-local LINEN_BAG, CLOTH, VIAL = 4238, 2589, 3371
 
 local itemNames = {
     [LINEN_BAG] = "Linen Bag",
@@ -106,30 +58,7 @@ C_Timer = {
     NewTimer = function() return { Cancel = function() end } end,
 }
 
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 GetInventoryItemID = function() return nil end
-
---------------------------------------------------------------------------------
--- The addon around it
---------------------------------------------------------------------------------
-
-local characterRecord = { recipes = {}, inventory = {} }
-local settings = { countMailAsStock = true, stockPenalty = 1 }
-
-ns.db = { mailLedger = {} }
-
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetRealmKey = function() return "Testrealm-Alliance" end,
-    GetCharacterKey = function() return "Tester-Testrealm" end,
-}
 
 ns.Recipes = {
     GetCharacterRecord = function(_, create)
@@ -144,10 +73,6 @@ ns.Recipes = {
 
 ns.Queue = { GetAll = function() return {} end }
 
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
-
 local Inventory, Mail = ns.Inventory, ns.Mail
 
 -- Inventory and Auctions lean on each other; Auctions is not under test here.
@@ -161,7 +86,7 @@ local check = Suite.Same
 
 --- Start again with an empty mailbox and an empty ledger.
 local function Reset()
-    inbox = {}
+    rig.inbox = {}
     characterRecord.mail = nil
     characterRecord.mailAt = nil
     ns.db.mailLedger = {}
@@ -179,7 +104,7 @@ print("a mail with one of three stacks already taken")
 Reset()
 
 -- Slots 2 and 3 are left; the header says two items.
-inbox = {
+rig.inbox = {
     { sender = "Tester", subject = "cloth",
       items = { [2] = { itemID = CLOTH, count = 20 }, [3] = { itemID = CLOTH, count = 20 } },
       declared = 2 },
@@ -196,7 +121,7 @@ print("an expired auction whose item has just been taken")
 
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Linen Bag",
       items = { { itemID = LINEN_BAG, count = 1 } } },
 }
@@ -204,7 +129,7 @@ Mail:Read()
 check("the expiry is written down once",        Mail:GetSummary().expired, 1)
 
 -- The item is taken. The emptied mail is still listed for an update.
-inbox[1].items = {}
+rig.inbox[1].items = {}
 Mail:Read()
 check("taking the item does not write it again", Mail:GetSummary().expired, 1)
 check("and the item has left the mailbox",      Inventory:GetMailCount(LINEN_BAG), 0)
@@ -216,7 +141,7 @@ print("the mailbox read before the server has listed anything")
 
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Crystal Vial",
       money = 500, invoice = { itemName = "Crystal Vial", bid = 500, deposit = 0, cut = 25 } },
 }
@@ -226,20 +151,20 @@ Mail:Read()
 check("a sale still in the box is recorded",    Mail:GetSummary().sold, 1)
 
 -- Next visit: the frame opens, the timed read runs, the list is still empty.
-local full = inbox
-inbox = {}
+local full = rig.inbox
+rig.inbox = {}
 Mail.inboxUpdatedThisVisit = false
 Mail:Read()
 check("an empty list before the inbox arrives changes nothing", Mail:GetSummary().sold, 1)
 
 -- The inbox arrives, with the same uncollected mail in it.
-inbox = full
+rig.inbox = full
 Mail.inboxUpdatedThisVisit = true
 Mail:Read()
 check("so the sale is not recorded a second time", Mail:GetSummary().sold, 1)
 
 -- Whereas a genuinely empty inbox, once listed, is believed.
-inbox = {}
+rig.inbox = {}
 Mail:Read()
 check("an empty inbox once listed is believed",  Mail.lastComplete, true)
 
@@ -256,7 +181,7 @@ check("the name cannot be resolved yet",        Mail:ResolveItemName("Crystal Vi
 -- The client has it a frame later at the soonest: the crafted items' names
 -- are read once a frame (Mail:OutputNames).
 itemNames[VIAL] = vialName
-clock = clock + 1
+rig.clock = rig.clock + 1
 check("and is resolved once the client has it", Mail:ResolveItemName("Crystal Vial"), VIAL)
 
 -- A name is matched against each recipe's output. The list that copies
@@ -269,7 +194,7 @@ do
     ns.Recipes.GetAccountWideOutputs = function() looked = looked + 1; return { { outputItemID = VIAL } } end
     Mail.nameCache = nil
     itemNames[VIAL] = vialName
-    clock = clock + 1
+    rig.clock = rig.clock + 1
     check("a crafted item is found by its name",    Mail:ResolveItemName("Crystal Vial"), VIAL)
     Mail:ResolveItemName("No Such Thing")
     check("from the list that copies nothing, once a frame for both names", looked, 1)
@@ -285,7 +210,7 @@ print("a sale filed by name gets its item when the game loads it")
 
 Reset()
 itemNames[VIAL] = nil
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Crystal Vial",
       money = 500, invoice = { itemName = "Crystal Vial", bid = 500, deposit = 0, cut = 25 } },
 }

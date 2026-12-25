@@ -26,33 +26,14 @@
 --      more (players took the whole craft's sale for an old price,
 --      2026-12-22). The column is wider only while such a craft is listed.
 
-local function noop() end
+local rig = dofile(lfs_cwd .. "/tools/rig_drawer.lua")
+local noop, TextWidth, X, Y, Overlap = rig.noop, rig.TextWidth, rig.X, rig.Y, rig.Overlap
+local Load = rig.Load
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
     "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" })
-
---------------------------------------------------------------------------------
--- A small layout engine: frames keep their anchors and sizes, and Rect works
--- out where they land the way the game does.
---------------------------------------------------------------------------------
-
--- How wide words draw: Chinese about a full size a character, the rest a
--- little over half. Colour codes take no room; a picture in the words (a
--- coin) is about a size wide.
-local function TextWidth(text, size)
-    text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    local pictures = 0
-    text = text:gsub("|T.-|t", function() pictures = pictures + 1 return "" end)
-    local width = pictures * size
-    for char in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        width = width + ((#char >= 3) and size or size * 0.56)
-    end
-    return width
-end
-
-local Rect
 local function Frame(kind, parent)
     local frame = { kind = kind or "frame", parent = parent, points = {}, shown = true,
         scripts = {}, size = 11 }
@@ -88,8 +69,8 @@ local function Frame(kind, parent)
         if old ~= h and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self) end
     end
     frame.SetSize = function(self, w, h) self.width, self.height = w, h end
-    frame.GetWidth = function(self) local l, r = Rect(self); return r - l end
-    frame.GetHeight = function(self) local _, _, t, b = Rect(self); return t - b end
+    frame.GetWidth = function(self) local l, r = rig.Rect(self); return r - l end
+    frame.GetHeight = function(self) local _, _, t, b = rig.Rect(self); return t - b end
     frame.GetStringWidth = function(self)
         local w = TextWidth(self.text, self.size)
         -- A label of fixed width reports no more than it draws.
@@ -125,22 +106,13 @@ local function Frame(kind, parent)
     end })
 end
 
-local function X(rect, point)
-    if point:find("LEFT") then return rect[1] elseif point:find("RIGHT") then return rect[2] end
-    return (rect[1] + rect[2]) / 2
-end
-local function Y(rect, point)
-    if point:find("TOP") then return rect[3] elseif point:find("BOTTOM") then return rect[4] end
-    return (rect[3] + rect[4]) / 2
-end
-
 -- left, right, top, bottom; up is plus, as in the game. A frame with no
 -- anchors sits at 0, 0 with its own size.
-function Rect(frame)
+function rig.Rect(frame)
     if frame.fixed then return unpack(frame.fixed) end
     local left, right, cx, top, bottom, cy
     for point, a in pairs(frame.points) do
-        local rel = { Rect(a.rel) }
+        local rel = { rig.Rect(a.rel) }
         local x, y = X(rel, a.relPoint) + a.x, Y(rel, a.relPoint) + a.y
         if point:find("LEFT") then left = x elseif point:find("RIGHT") then right = x else cx = x end
         if point:find("TOP") then top = y elseif point:find("BOTTOM") then bottom = y else cy = y end
@@ -162,7 +134,7 @@ end
 --- Where a label's words draw: as wide as they are, inside the label's own
 --- box by its justify, never wider than the box (the game cuts them short).
 local function Words(label)
-    local l, r, t, b = Rect(label)
+    local l, r, t, b = rig.Rect(label)
     local w = math.min(TextWidth(label.text, label.size), r - l)
     local justify = label.justify or "LEFT"
     if justify == "RIGHT" then l = r - w elseif justify == "CENTER" then l = (l + r - w) / 2 end
@@ -173,16 +145,12 @@ end
 --- their lines fit the height they are given.
 local function CutShort(label)
     local full = TextWidth(label.text, label.size)
-    local l, r = Rect(label)
+    local l, r = rig.Rect(label)
     local room = r - l
     if full <= room + 0.5 then return false end
     if not label.wrap then return true end
     local lines = math.ceil(full / room)
     return label:GetStringHeight() < lines * (label.size + 2) - 0.5
-end
-
-local function Overlap(a, b)
-    return a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5
 end
 
 --------------------------------------------------------------------------------
@@ -204,8 +172,6 @@ local function LocaleWords(code)
     end
     return setmetatable(words, { __index = function(_, key) return key end })
 end
-
-local function Load(ns, path) assert(loadfile(lfs_cwd .. path))("Blackthornes_TS", ns) end
 
 --- A fresh game with the addon's Theme, Widgets and Profit tab loaded in one
 --- language at one Text Size. Returns ns and what the tab made.
@@ -367,7 +333,7 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             local L = ns.L
 
             -- 2. The filter row.
-            local tl, tr, tt = Rect(toolbar)
+            local tl, tr, tt = rig.Rect(toolbar)
             local parts = {}
             local function Add(name, frame) parts[#parts + 1] = { name, frame } end
             local search = made.searches[1]
@@ -382,7 +348,7 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             local boxes = {}
             for _, part in ipairs(parts) do
                 local frame = part[2]
-                local box = part[3] and Words(frame) or { Rect(frame) }
+                local box = part[3] and Words(frame) or { rig.Rect(frame) }
                 boxes[#boxes + 1] = { part[1], box, frame }
                 check(where .. ": " .. part[1] .. " stays in the tab",
                     box[1] >= tl - 0.5 and box[2] <= tr + 0.5,
@@ -392,7 +358,7 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             for _, switch in ipairs(made.switches) do
                 if switch.parent == toolbar then
                     local words = Words(switch.label)
-                    local track = { Rect(switch.box) }
+                    local track = { rig.Rect(switch.box) }
                     -- The glass knob reaches a little past the track's end.
                     track[1], track[2] = track[1] - 3, track[2] + 3
                     check(where .. ": " .. switch.label.text .. " clear of its knob",
@@ -409,17 +375,17 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
                 end
             end
             -- The search box's words fit inside it.
-            local sl, sr = Rect(search)
+            local sl, sr = rig.Rect(search)
             local hint = search.hint
-            local hl = Rect(hint)
+            local hl = rig.Rect(hint)
             check(where .. ": the search box holds its words",
                 hl + TextWidth(hint.text, hint.size) <= sr - 4,
                 ("words end %.0f, box ends %.0f"):format(hl + TextWidth(hint.text, hint.size), sr))
             -- Lines under the first sit over the list, clear of the craft pane.
-            local _, _, _, firstBottom = Rect(made.searches[1])
+            local _, _, _, firstBottom = rig.Rect(made.searches[1])
             for _, switch in ipairs(made.switches) do
                 if switch.parent == toolbar then
-                    local l, r, t = Rect(switch)
+                    local l, r, t = rig.Rect(switch)
                     if t < firstBottom then
                         check(where .. ": " .. switch.label.text .. " under the first line stays over the list",
                             r <= tr - DETAIL_WIDTH - 8 + 0.5)
@@ -436,7 +402,7 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
                 end
                 check(where .. ": the card " .. title .. " is there", panel ~= nil)
                 if panel then
-                    local box = { Rect(panel) }
+                    local box = { rig.Rect(panel) }
                     local shown = {}
                     for _, key in ipairs({ "title", "value", "note" }) do
                         local label = panel[key]
@@ -537,15 +503,15 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             if limit then
                 local detail = limit.parent
                 local box = rawget(detail, "limitBox")
-                check(where .. ": Keep in Stock: clear of its box", box and not Overlap(Words(limit), { Rect(box) }))
-                local _, dr = Rect(detail)
-                local _, br = Rect(rawget(detail, "limitClear") or box)
+                check(where .. ": Keep in Stock: clear of its box", box and not Overlap(Words(limit), { rig.Rect(box) }))
+                local _, dr = rig.Rect(detail)
+                local _, br = rig.Rect(rawget(detail, "limitClear") or box)
                 check(where .. ": the box stays in the craft pane", br <= dr + 0.5)
 
                 -- 6. The pane's words before a craft is picked.
                 local empty = rawget(detail, "empty")
-                local el, er = Rect(empty)
-                local dl = Rect(detail)
+                local el, er = rig.Rect(empty)
+                local dl = rig.Rect(detail)
                 check(where .. ": the empty pane's words stay in the pane", el >= dl - 0.5 and er <= dr + 0.5,
                     ("%.0f..%.0f in %.0f..%.0f"):format(el, er, dl, dr))
                 check(where .. ": the empty pane's words wrap, never cut",

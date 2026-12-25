@@ -16,22 +16,9 @@
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
-local function noop() end
-
-local function Blank()
-    return setmetatable({}, { __index = function(_, k)
-        if type(k) == "string" and k:match("^%u") then return noop end
-    end })
-end
-
-CreateFrame = function() return Blank() end
-GetTime = function() return 1000 end
-time = function() return 100000 end
-C_Timer = {
-    After = noop,
-    NewTimer = function() return { Cancel = noop } end,
-    NewTicker = function() return { Cancel = noop } end,
-}
+local rig = dofile(lfs_cwd .. "/tools/rig_scan_commit.lua")
+local ns, priceTables, Prices, Scanner = rig.ns, rig.priceTables, rig.Prices, rig.Scanner
+local Count = rig.Count
 
 local LINEN, WOOL, BAR, SWORD = 2589, 2592, 2840, 9999
 
@@ -58,67 +45,6 @@ C_AuctionHouse = {
     end,
 }
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = noop
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
-
--- Prices are kept per realm and faction.
-local realm = "TestRealm-Alliance"
-local priceTables = {}
-ns.db = { commodity = {} }
-ns.Config = {
-    Get = function() return nil end,
-    GetRealmKey = function() return realm end,
-    GetPriceTable = function()
-        priceTables[realm] = priceTables[realm] or {}
-        return priceTables[realm]
-    end,
-}
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
-
-local Prices, Scanner = ns.Prices, ns.Scanner
-
--- A worker that runs only when stepped, as the frame worker does.
-local workers = {}
-ns.Util.NewWorker = function(opts)
-    local worker = { index = 0, running = false }
-    function worker:Start(items)
-        self.items, self.index, self.running = items, 0, true
-        workers[#workers + 1] = self
-        return self
-    end
-    function worker:IsRunning() return self.running end
-    function worker:GetProgress() return #self.items == 0 and 1 or self.index / #self.items end
-    function worker:Step(count)
-        while self.running and count > 0 and self.index < #self.items do
-            self.index = self.index + 1
-            opts.onItem(self.items[self.index], self.index, self)
-            count = count - 1
-        end
-        if self.running and self.index >= #self.items then
-            self.running = false
-            if opts.onDone then opts.onDone(self) end
-        end
-    end
-    function worker:Cancel()
-        if not self.running then return end
-        self.running = false
-        if opts.onCancel then opts.onCancel(self) end
-    end
-    return worker
-end
-
-local finished = {}
-ns.UI = { OnScanComplete = function(_, result) finished[#finished + 1] = result or false end }
-local noted
-ns.Posting = { NoteScanned = function(_, items, whole) noted = { items = items, whole = whole } end }
-
 local SNAPSHOT = {
     { 100, 10000, WOOL }, { 40, 4000, WOOL },
     { 5, 200, LINEN }, { 200, 8000, LINEN },
@@ -127,16 +53,10 @@ local SNAPSHOT = {
 
 local function Begin(snapshot)
     rows = snapshot
-    workers, finished, noted = {}, {}, nil
+    rig.workers, rig.finished, rig.noted = {}, {}, nil
     Scanner.isScanning = true
     Scanner.scanStartedWall = time()
     Scanner:ReadReplicateResults(#rows)
-end
-
-local function Count(table_)
-    local n = 0
-    for _ in pairs(table_) do n = n + 1 end
-    return n
 end
 
 local check = Suite.Check
@@ -145,25 +65,25 @@ print("")
 print("a few items a frame")
 
 Begin(SNAPSHOT)
-check("the read starts one pass of the worker", #workers == 1)
-workers[1]:Step(#SNAPSHOT)
+check("the read starts one pass of the worker", #rig.workers == 1)
+rig.workers[1]:Step(#SNAPSHOT)
 check("every row read, no price is written in that frame", Count(Prices:GetTable()) == 0)
-check("a second pass was started to write them", #workers == 2 and workers[2]:IsRunning())
+check("a second pass was started to write them", #rig.workers == 2 and rig.workers[2]:IsRunning())
 check("the scan still counts as reading", Scanner.isReading == true and Scanner.isScanning == true)
 check("the bar stays full", Scanner:GetProgress() == 1)
-check("nothing is told it finished yet", #finished == 0)
+check("nothing is told it finished yet", #rig.finished == 0)
 
-workers[2]:Step(2)
+rig.workers[2]:Step(2)
 check("two items are written after one step of two", Count(Prices:GetTable()) == 2)
-check("and it is still reading", Scanner.isReading == true and #finished == 0)
+check("and it is still reading", Scanner.isReading == true and #rig.finished == 0)
 check("no full scan is stamped yet", Prices:GetLastFullScan() == nil)
 
-workers[2]:Step(10)
+rig.workers[2]:Step(10)
 check("stepped to the end, all four items have a price", Count(Prices:GetTable()) == 4)
 check("the scan is over", Scanner.isReading == false and Scanner.isScanning == false)
 check("the full scan is stamped", Prices:GetLastFullScan() == time())
-check("the finish is told once, with the count", #finished == 1 and finished[1].items == 4)
-check("every item is marked as just scanned", noted ~= nil and noted.whole == true and noted.items[WOOL] ~= nil)
+check("the finish is told once, with the count", #rig.finished == 1 and rig.finished[1].items == 4)
+check("every item is marked as just scanned", rig.noted ~= nil and rig.noted.whole == true and rig.noted.items[WOOL] ~= nil)
 check("the bar is let go", Scanner:GetProgress() == nil)
 check("the listings read are let go", Scanner.worker == nil)
 check("a commodity is marked as priced by its row", Prices:Get(WOOL).rowPriceFixed == true)
@@ -171,8 +91,8 @@ check("a commodity is marked as priced by its row", Prices:Get(WOOL).rowPriceFix
 print("")
 print("the same prices as all at once")
 
-local stepped = priceTables[realm]
-realm = "OtherRealm-Alliance"
+local stepped = priceTables[rig.realm]
+rig.realm = "OtherRealm-Alliance"
 ns.db.commodity = {}
 -- Hidden from the scanner, so it takes the all-at-once way (KeepRead), and
 -- handed back only while CommitScan runs, which needs it.
@@ -185,11 +105,11 @@ Prices.CommitScan = function(self, ...)
     return recorded
 end
 Begin(SNAPSHOT)
-workers[1]:Step(#SNAPSHOT)
+rig.workers[1]:Step(#SNAPSHOT)
 Prices.CommitOne, Prices.CommitScan = commitOne, commitScan
-check("without the second pass it is written at once", #workers == 1 and Count(Prices:GetTable()) == 4)
+check("without the second pass it is written at once", #rig.workers == 1 and Count(Prices:GetTable()) == 4)
 
-local atOnce = priceTables[realm]
+local atOnce = priceTables[rig.realm]
 local same = true
 for itemID, record in pairs(atOnce) do
     local other = stepped[itemID]
@@ -208,23 +128,23 @@ check("every item's price is the same both ways", same)
 print("")
 print("the auction house shuts partway")
 
-realm = "ThirdRealm-Alliance"
+rig.realm = "ThirdRealm-Alliance"
 ns.db.commodity = {}
 Begin(SNAPSHOT)
-workers[1]:Step(#SNAPSHOT)
-workers[2]:Step(1)
+rig.workers[1]:Step(#SNAPSHOT)
+rig.workers[2]:Step(1)
 check("one item written when it shuts", Count(Prices:GetTable()) == 1)
 Scanner.isAuctionHouseOpen = true
 Scanner:AUCTION_HOUSE_CLOSED()
 check("the rest is written at once", Count(Prices:GetTable()) == 4)
-check("it is still a whole scan", Prices:GetLastFullScan() == time() and #finished == 1 and finished[1].items == 4)
+check("it is still a whole scan", Prices:GetLastFullScan() == time() and #rig.finished == 1 and rig.finished[1].items == 4)
 check("the scan is over", Scanner.isReading == false and Scanner.isScanning == false)
 check("nothing is left to read on the next visit", Scanner.replicateUnread == nil)
-workers[2]:Step(10)
-check("the stopped pass writes nothing more", #finished == 1)
+rig.workers[2]:Step(10)
+check("the stopped pass writes nothing more", #rig.finished == 1)
 check("the listings read are let go", Scanner.worker == nil)
 
 Begin(SNAPSHOT)
-workers[1]:Step(3)
+rig.workers[1]:Step(3)
 Scanner:CancelScan()
 check("stopped while reading, they are let go too", Scanner.worker == nil and Scanner.isReading == false)

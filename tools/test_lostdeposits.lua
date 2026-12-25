@@ -10,37 +10,14 @@
 --      item that never sold, and for a listing that has left the ledger.
 --   4. Ignore Deposit counts none of it.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-local clock = 0
-GetTime = function() return clock end
-local function Tick() clock = clock + 10 end
-
-time = time or os.time
-
---------------------------------------------------------------------------------
--- A client with a mailbox
---------------------------------------------------------------------------------
-
--- Each entry: { sender, subject, money, cod, items = { { itemID, count } },
---               invoice = { ... }, declared = n }
---
--- `declared` overrides the attachment count in the header, which is how a mail
--- whose attachments have not loaded yet is simulated: the header says two
--- items, the slots hand back nothing.
-local inbox = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_mail.lua")
+local ns, Tick, LINEN_BAG, CLOTH, VIAL = rig.ns, rig.Tick, rig.LINEN_BAG, rig.CLOTH, rig.VIAL
+local characterRecord, settings = rig.characterRecord, rig.settings
 
 ATTACHMENTS_MAX_RECEIVE = 16
 
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
 
     local declared = mail.declared or #(mail.items or {})
@@ -50,39 +27,14 @@ GetInboxHeaderInfo = function(index)
         mail.money or 0, mail.cod or 0, 27.5, declared
 end
 
--- The newer return shape: name, itemID, texture, count, quality, canUse.
-GetInboxItem = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return "Some Item", item.itemID, 133633, item.count, 1, true
-end
-
-GetInboxItemLink = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
-end
-
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
 
     local i = mail.invoice
     return i.invoiceType or "seller", i.itemName, i.buyer or "Someone",
         i.bid, i.buyout, i.deposit, i.cut, i.moneyDelay, nil, nil, i.count
 end
-
--- The client's own subject formats, which is what the classifier matches
--- against rather than hardcoded English.
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
-
-local LINEN_BAG, CLOTH, VIAL = 4238, 2589, 3371
 
 local itemNames = {
     [LINEN_BAG] = "Linen Bag",
@@ -105,30 +57,7 @@ C_Timer = {
     NewTimer = function() return { Cancel = function() end } end,
 }
 
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 GetInventoryItemID = function() return nil end
-
---------------------------------------------------------------------------------
--- The addon around it
---------------------------------------------------------------------------------
-
-local characterRecord = { recipes = {}, inventory = {} }
-local settings = { countMailAsStock = true, stockPenalty = 1 }
-
-ns.db = { mailLedger = {} }
-
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetRealmKey = function() return "Testrealm-Alliance" end,
-    GetCharacterKey = function() return "Tester-Testrealm" end,
-}
 
 ns.Recipes = {
     GetCharacterRecord = function(_, create)
@@ -143,10 +72,6 @@ ns.Recipes = {
 
 ns.Queue = { GetAll = function() return {} end }
 
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
-
 local Mail = ns.Mail
 
 -- The real deposit sum (Logic/Posting.lua's DepositFromRecord), kept small.
@@ -160,7 +85,7 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 local check = Suite.Same
 
 local function Reset()
-    inbox = {}
+    rig.inbox = {}
     characterRecord.mail = nil
     characterRecord.mailAt = nil
     ns.db.mailLedger = {}
@@ -180,7 +105,7 @@ print("an expired or cancelled listing saves its lost deposit")
 
 Reset()
 ns.db.deposits = { [VIAL] = { unit = 5, quantity = 20 } }
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Crystal Vial",
       items = { { itemID = VIAL, count = 5 } } },
     { sender = "Auction House", subject = "Auction cancelled: Crystal Vial",

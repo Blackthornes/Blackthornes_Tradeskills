@@ -24,77 +24,32 @@ end
 
 sellValid = true
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return false end
-local said = {}
-ns.Print = function(text) said[#said + 1] = text end
-ns.Warn = ns.Print
-ns.PrintRaw, ns.Debug = function() end, function() end
-
---------------------------------------------------------------------------------
--- A clock and timers
---------------------------------------------------------------------------------
-
-local clock = 100
-GetTime = function() return clock end
-time = time or os.time
-
-local timers = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_posting_wait.lua")
+local ns = rig.ns
 C_Timer = {
-    After = function(delay, fn) timers[#timers + 1] = { at = clock + delay, fn = fn } end,
+    After = function(delay, fn) rig.timers[#rig.timers + 1] = { at = rig.clock + delay, fn = fn } end,
     NewTicker = function(every, fn)
         local ticker = { cancelled = false }
         function ticker:Cancel() self.cancelled = true end
         local function Tick()
             if ticker.cancelled then return end
             fn()
-            if not ticker.cancelled then timers[#timers + 1] = { at = clock + every, fn = Tick } end
+            if not ticker.cancelled then rig.timers[#rig.timers + 1] = { at = rig.clock + every, fn = Tick } end
         end
-        timers[#timers + 1] = { at = clock + every, fn = Tick }
+        rig.timers[#rig.timers + 1] = { at = rig.clock + every, fn = Tick }
         return ticker
-    end,
-}
-
---------------------------------------------------------------------------------
--- A player with bags, and an auction house that shows what it was sent only
--- once we say so
---------------------------------------------------------------------------------
-
-local bags = {}
-maxStacks = {}
-
-C_Item = {
-    GetItemInfo = function(itemID)
-        return "item", nil, 2, 1, 1, "Consumable", "", maxStacks[itemID] or 20
     end,
 }
 
 C_Container = {
     GetContainerItemLink = function() return nil end,
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return { itemID = entry.itemID, stackCount = entry.stackCount, isLocked = entry.locked == true, isBound = entry.bound == true }
     end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
 
 -- What the auction house has been sent, and what it shows when read.
 local sent, listed, queries = {}, {}, 0
@@ -102,7 +57,7 @@ C_AuctionHouse = {
     -- The auction house shows a listing as soon as it is sent.
     PostItem = function(location)
         sent[#sent + 1] = location
-        local entry = bags[location.bag] and bags[location.bag][location.slot]
+        local entry = rig.bags[location.bag] and rig.bags[location.bag][location.slot]
         if entry then listed[#listed + 1] = { itemID = entry.itemID } end
     end,
     GetNumOwnedAuctions = function() return #listed end,
@@ -115,37 +70,7 @@ C_AuctionHouse = {
     IsSellItemValid = function() return sellValid end,
     IsThrottledMessageSystemReady = function() return true end,
 }
-
-ns.db = {}
-ns.Config = {
-    Get = function(_, k)
-        if k == "undercutCopper" then return 1 end
-        if k == "staleAfterSeconds" then return 48 * 3600 end
-        if k == "postDuration" then return 2 end
-        return nil
-    end,
-    GetPriceTable = function() return {} end,
-    GetRealmKey = function() return "TestRealm" end,
-}
 ns.Scanner = { isAuctionHouseOpen = true, isScanning = false, IsCommodity = function() return false end }
-ns.Prices = { GetValue = function() return 1000 end }
-ns.Inventory = {
-    GetCarriedBags = function() return { 0 } end,
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, entry in ipairs(bags[0] or {}) do
-            if entry.itemID == itemID then total = total + entry.stackCount end
-        end
-        return total
-    end,
-    GetOwnedCount = function() return 0 end,
-}
-ns.Recipes = { GetAccountWide = function() return {} end, GetAny = function() return nil end }
-ns.Queue = { GetShoppingList = function() return {} end, GetAll = function() return {} end }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 ns.Util.HasFunction = function(path)
     return path == "C_AuctionHouse.GetNumOwnedAuctions"
         or path == "C_AuctionHouse.GetOwnedAuctionInfo"
@@ -153,21 +78,16 @@ ns.Util.HasFunction = function(path)
         or path == "C_AuctionHouse.IsSellItemValid"
         or path == "C_AuctionHouse.IsThrottledMessageSystemReady"
 end
-ns.Util.GetItemLabel = function(i) return "item" .. tostring(i) end
-ns.Util.FormatMoney = function(c) return tostring(c) end
 
 -- The real request queue, so its spacing and allowance are the ones played.
 assert(loadfile(lfs_cwd .. "/Core/AHQueue.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
 
 local check = Suite.Same
 
 local function Said(pattern)
-    for _, text in ipairs(said) do
+    for _, text in ipairs(rig.said) do
         if tostring(text):find(pattern, 1, true) then return true end
     end
     return false
@@ -177,20 +97,20 @@ local GREEN = 2001
 maxStacks[GREEN] = 1
 
 local function Fresh(entries, valid)
-    for k in pairs(said) do said[k] = nil end
-    bags = { [0] = entries }
+    for k in pairs(rig.said) do rig.said[k] = nil end
+    rig.bags = { [0] = entries }
     sellValid = valid
     Posting.passedOver = nil
     Posting.pending, Posting.others = nil, nil
     Posting:ForgetSellInfo()
-    clock = clock + 60
+    rig.clock = rig.clock + 60
 end
 
 print("")
 print("1. every copy locked while a batch goes up")
 Fresh({ { itemID = GREEN, stackCount = 1, locked = true },
         { itemID = GREEN, stackCount = 1, locked = true } }, true)
-Posting.pending = { itemID = GREEN, startedAt = clock - 1 }
+Posting.pending = { itemID = GREEN, startedAt = rig.clock - 1 }
 check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
 check("says still listing", Said("Still listing the last one"), true)
 check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
@@ -199,7 +119,7 @@ check("item kept on the list", Posting:IsPassedOver(GREEN), false)
 print("")
 print("2a. the game says no while another listing is being confirmed")
 Fresh({ { itemID = GREEN, stackCount = 1 } }, false)
-Posting.pending = { itemID = 3001, startedAt = clock }
+Posting.pending = { itemID = 3001, startedAt = rig.clock }
 check("listing refused", Posting:Post(GREEN, 1, 5000, true), false)
 check("says still listing", Said("Still listing the last one"), true)
 check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
@@ -217,7 +137,7 @@ check("the Sell list's answer is yes", Posting:GetSellInfo(GREEN, { bag = 0, slo
 sellValid = false
 local sentBefore = #sent
 for try = 1, 6 do
-    clock = clock + 1
+    rig.clock = rig.clock + 1
     Posting:GetSellInfo(GREEN, { bag = 0, slot = 1 }, true)
 end
 sellValid = true
@@ -231,7 +151,7 @@ check("the game was asked to list it", #sent, sentBefore + 1)
 print("")
 print("2c. a stalled listing does not hold every click back")
 Fresh({ { itemID = GREEN, stackCount = 1 } }, false)
-Posting.pending = { itemID = 3001, startedAt = clock - 30 }
+Posting.pending = { itemID = 3001, startedAt = rig.clock - 30 }
 check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
 check("does not say still listing", Said("Still listing"), false)
 

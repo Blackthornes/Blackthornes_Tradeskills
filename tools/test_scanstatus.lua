@@ -7,58 +7,9 @@
 -- sweep, and nothing once the scan is over. A finished scan hands the UI its
 -- count so the bar can celebrate it; a cancelled one hands it nothing.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-local warnings = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_scan.lua")
+local ns, sendNext, ui, Scanner, addPage = rig.ns, rig.sendNext, rig.ui, rig.Scanner, rig.addPage
 ns.Print, ns.PrintRaw, ns.Debug = function() end, function() end, function() end
-ns.Warn = function(msg) warnings[#warnings + 1] = msg end
-
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    Comma = function(n) return tostring(n) end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    FormatAgeAgo = function() return "just now" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path)
-        return path == "C_AuctionHouse.SendBrowseQuery"
-            or path == "C_AuctionHouse.HasFullBrowseResults"
-    end,
-    WhenAuctionReady = function(action) action() end,
-}
-
-local settings = {}
-local priceTable = {}
-ns.Config = {
-    Get = function(_, k) return settings[k] end,
-    GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
-}
-ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
-ns.db = {}
-ns.Auctions = { GetOwnMinPrice = function() return nil end }
-
--- A queue that holds requests until the test says the budget lets one go,
--- which is what the real one does eight times in any fifteen seconds.
-local queue = {}
-ns.AHQueue = {
-    PRIORITY = { urgent = 10, normal = 50, scan = 90 },
-    Request = function(_, req) queue[#queue + 1] = req return true end,
-    Cancel = function(_, key)
-        for i = #queue, 1, -1 do if queue[i].key == key then table.remove(queue, i) end end
-    end,
-}
-local function sendNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to be sent")
-    return req.send()
-end
-
-local ui = { completes = 0, progress = nil }
 ns.UI = {
     SetScanProgress = function(_, f) ui.progress = f end,
     OnScanComplete = function(_, result)
@@ -66,49 +17,7 @@ ns.UI = {
     end,
 }
 
-time = os.time
-GetTime = function() return 1000 end
-
--- Timers are kept so the test can run one out. A cancelled one never fires.
-local timers = {}
-C_Timer = {
-    NewTimer = function(seconds, fn)
-        local t = { seconds = seconds, fn = fn }
-        t.Cancel = function() t.cancelled = true end
-        timers[#timers + 1] = t
-        return t
-    end,
-    After = function() end,
-}
-
-Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
-
-local browseResults, full = {}, false
-local replicateSent = 0
-C_AuctionHouse = {
-    GetBrowseResults = function() return browseResults end,
-    HasFullBrowseResults = function() return full end,
-    RequestMoreBrowseResults = function() return true end,
-    SendBrowseQuery = function() return true end,
-    ReplicateItems = function() replicateSent = replicateSent + 1 end,
-}
-
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
-
-local Prices, Scanner = ns.Prices, ns.Scanner
-Scanner.isAuctionHouseOpen = true
-
 local check = Suite.Check
-
-local function addPage(n)
-    for i = 1, 50 do
-        local id = 10000 + n * 100 + i
-        browseResults[#browseResults + 1] = { itemKey = { itemID = id }, minPrice = 100 + i, totalQuantity = 5 }
-    end
-end
 
 print("\nscan status on the auction house bar")
 
@@ -132,13 +41,13 @@ check("after three pages it names the real count", s and s.text == "Scanning pag
 check("and the bar has moved", s.fraction > 0 and s.fraction < 1)
 
 addPage(4)
-full = true
+rig.full = true
 Scanner:OnBrowseResults()
 check("a finished sweep leaves no status", Scanner:GetScanStatus() == nil)
 check("and hands the UI how many prices it recorded", ui.result and ui.result.items == 200)
 
 -- The quick scan: queued, then sent and waiting for the server to answer.
-queue, ui.result = {}, nil
+rig.queue, ui.result = {}, nil
 ns.db.lastReplicateRequest = nil
 Scanner:StartFullScan()
 s = Scanner:GetScanStatus()

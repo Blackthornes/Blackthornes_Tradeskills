@@ -18,35 +18,14 @@
 -- most of what follows is about that being right under re-reads, duplicates
 -- and partial reads.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-local clock = 0
-GetTime = function() return clock end
-local function Tick() clock = clock + 10 end
-
-time = time or os.time
-
--- A client with a mailbox
-
--- Each entry: { sender, subject, money, cod, items = { { itemID, count } },
---               invoice = { ... }, declared = n }
---
--- `declared` overrides the attachment count in the header, which is how a mail
--- whose attachments have not loaded yet is simulated: the header says two
--- items, the slots hand back nothing.
-local inbox = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_mail.lua")
+local ns, Tick, LINEN_BAG, CLOTH, VIAL = rig.ns, rig.Tick, rig.LINEN_BAG, rig.CLOTH, rig.VIAL
+local characterRecord, settings = rig.characterRecord, rig.settings
 
 ATTACHMENTS_MAX_RECEIVE = 16
 
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
 
     local declared = mail.declared or #(mail.items or {})
@@ -56,39 +35,14 @@ GetInboxHeaderInfo = function(index)
         mail.money or 0, mail.cod or 0, 27.5, declared
 end
 
--- The newer return shape: name, itemID, texture, count, quality, canUse.
-GetInboxItem = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return "Some Item", item.itemID, 133633, item.count, 1, true
-end
-
-GetInboxItemLink = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
-end
-
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
 
     local i = mail.invoice
     return i.invoiceType or "seller", i.itemName, i.buyer or "Someone",
         i.bid, i.buyout, i.deposit, i.cut, i.moneyDelay, nil, nil, i.count
 end
-
--- The client's own subject formats, which is what the classifier matches
--- against rather than hardcoded English.
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
-
-local LINEN_BAG, CLOTH, VIAL = 4238, 2589, 3371
 
 local itemNames = {
     [LINEN_BAG] = "Linen Bag",
@@ -111,28 +65,7 @@ C_Timer = {
     NewTimer = function() return { Cancel = function() end } end,
 }
 
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 GetInventoryItemID = function() return nil end
-
--- The addon around it
-
-local characterRecord = { recipes = {}, inventory = {} }
-local settings = { countMailAsStock = true, stockPenalty = 1 }
-
-ns.db = { mailLedger = {} }
-
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetRealmKey = function() return "Testrealm-Alliance" end,
-    GetCharacterKey = function() return "Tester-Testrealm" end,
-}
 
 ns.Recipes = {
     GetCharacterRecord = function(_, create)
@@ -144,17 +77,13 @@ ns.Recipes = {
     end,
 }
 
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
-
 local Inventory, Mail = ns.Inventory, ns.Mail
 
 local check = Suite.Same
 
 --- Start again with an empty mailbox and an empty ledger.
 local function Reset()
-    inbox = {}
+    rig.inbox = {}
     characterRecord.mail = nil
     characterRecord.mailAt = nil
     ns.db.mailLedger = {}
@@ -173,7 +102,7 @@ Reset()
 check("nothing read yet, so nothing held",     Inventory:GetMailCount(LINEN_BAG), 0)
 check("and no age to report",                  Mail:GetAge(), nil)
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Linen Bag",
       items = { { itemID = LINEN_BAG, count = 2 } } },
 }
@@ -192,7 +121,7 @@ print("stacks across several mails add up")
 
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Linen Cloth",
       items = { { itemID = CLOTH, count = 20 } } },
     { sender = "Auction House", subject = "Auction expired: Linen Cloth",
@@ -224,7 +153,7 @@ Reset()
 -- The header says one item; the slot hands back nothing. Treating that as a
 -- mail with no attachment would undercount stock AND write a ledger entry with
 -- no item on it, which is the worse of the two.
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Linen Bag",
       declared = 1, items = { { itemID = LINEN_BAG, count = 2, unloaded = true } } },
 }
@@ -233,7 +162,7 @@ Mail:Read()
 check("nothing claimed while it is loading",   Inventory:GetMailCount(LINEN_BAG), 0)
 check("and nothing written down",              #Mail:GetLedger().entries, 0)
 
-inbox[1].items[1].unloaded = nil
+rig.inbox[1].items[1].unloaded = nil
 Mail:Read()
 
 check("counted once it arrives",               Inventory:GetMailCount(LINEN_BAG), 2)
@@ -244,7 +173,7 @@ print("telling a sale from a return")
 
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 285,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -301,7 +230,7 @@ local function SoldBag()
                          bid = 300, deposit = 40, cut = 15 } }
 end
 
-inbox = { SoldBag(), SoldBag() }
+rig.inbox = { SoldBag(), SoldBag() }
 Mail:Read()
 
 -- Identical mails fingerprint the same, on purpose: they are counted rather
@@ -318,13 +247,13 @@ print("an identical sale after collecting the first is a new sale")
 -- The failure this guards: remembering "seen it" rather than "there are two of
 -- it" means the next identical sale is silently dropped, and the ledger quietly
 -- under-reports the best-selling item you have.
-inbox = {}
+rig.inbox = {}
 Mail:Read()
 
 check("nothing left in the box",                #Mail:ReadInbox(), 0)
 check("the ledger keeps what happened",         Mail:GetSummary().sold, 2)
 
-inbox = { SoldBag() }
+rig.inbox = { SoldBag() }
 Mail:Read()
 
 check("the next one counts too",                Mail:GetSummary().sold, 3)
@@ -336,7 +265,7 @@ print("a half-loaded inbox does not double-record")
 Reset()
 
 -- The client hands back three mails but only the first has its attachment yet.
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction expired: Linen Bag",
       items = { { itemID = LINEN_BAG, count = 1 } } },
     { sender = "Auction House", subject = "Auction expired: Crystal Vial",
@@ -348,11 +277,11 @@ Mail:Read()
 
 check("only the one that loaded",               #Mail:GetLedger().entries, 1)
 
-inbox[2].items[1].unloaded = nil
+rig.inbox[2].items[1].unloaded = nil
 Mail:Read()
 check("the second one, once it lands",          #Mail:GetLedger().entries, 2)
 
-inbox[3].items[1].unloaded = nil
+rig.inbox[3].items[1].unloaded = nil
 Mail:Read()
 check("and the third",                          #Mail:GetLedger().entries, 3)
 
@@ -373,7 +302,7 @@ AUCTION_EXPIRED_MAIL_SUBJECT = "Ench\195\168re expir\195\169e [%s]"
 AUCTION_REMOVED_MAIL_SUBJECT = "Ench\195\168re annul\195\169e [%s]"
 Mail:InvalidateMatchers()
 
-inbox = {
+rig.inbox = {
     { sender = "H\195\180tel des ventes", subject = "Vente r\195\169ussie (Linen Bag)",
       money = 285 },
     { sender = "H\195\180tel des ventes", subject = "Ench\195\168re expir\195\169e [Crystal Vial]",
@@ -407,7 +336,7 @@ AUCTION_EXPIRED_MAIL_SUBJECT = nil
 AUCTION_REMOVED_MAIL_SUBJECT = nil
 Mail:InvalidateMatchers()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "???", money = 285,
       invoice = { invoiceType = "seller", itemName = "Linen Bag", bid = 300, cut = 15 } },
     { sender = "Auction House", subject = "???",
@@ -435,7 +364,7 @@ Reset()
 local itemID, count = Mail:ReadAttachment(1, 1)
 check("no mail, no attachment",                 itemID, nil)
 
-inbox = { { sender = "Auction House", subject = "Auction expired: Linen Bag",
+rig.inbox = { { sender = "Auction House", subject = "Auction expired: Linen Bag",
             items = { { itemID = LINEN_BAG, count = 7 } } } }
 
 itemID, count = Mail:ReadAttachment(1, 1)
@@ -446,7 +375,7 @@ check("the shape is worked out, not assumed",   Mail.attachmentShape, "itemID se
 -- The older client: texture second, count third.
 local newer = GetInboxItem
 GetInboxItem = function(index, slot)
-    local item = inbox[index] and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items[slot]
     if not item then return nil end
     return "Some Item", 133633, item.count, 1, true
 end
@@ -554,7 +483,7 @@ print("a sale whose gold is still being held")
 -- knows what the thing went for.
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 0,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -574,7 +503,7 @@ print("and the payout landing is not a second sale")
 -- to be part of a mail's fingerprint, so the same sale looked like a different
 -- mail before and after the gold was released, and a second visit to the
 -- mailbox wrote it down again. The ledger inflated every time you looked at it.
-inbox[1].money = 325
+rig.inbox[1].money = 325
 Mail:Read()
 
 check("still one sale",                         Mail:GetSummary().sold, 1)
@@ -593,7 +522,7 @@ print("two sales of one item, paid out at different times")
 -- would end up wearing the other's figure.
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 800,
       invoice = { invoiceType = "seller", itemName = "Linen Bag", bid = 800 } },
@@ -619,7 +548,7 @@ Mail:Read()
 check("a second look leaves the held one alone", Mail:GetSummary().net, 1125)
 check("and it is still being paid",             Mail:GetSummary().estimated, 1)
 
-inbox[2].money = 325
+rig.inbox[2].money = 325
 Mail:Read()
 check("its own gold settles it",                Mail:GetSummary().estimated, 0)
 check("at its own amount",                      Mail:GetSummary().net, 1125)
@@ -632,7 +561,7 @@ Reset()
 -- No money and no invoice. A zero here is not a fact about the sale, it is the
 -- absence of one, and "sold for 0c" in the ledger is worse than a sale that
 -- shows up a minute later.
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0 },
 }
 Mail:Read()
@@ -640,7 +569,7 @@ Mail:Read()
 check("nothing invented",                       Mail:GetSummary().sold, 0)
 check("and it says it is waiting",              Mail.awaitingAmount, 1)
 
-inbox[1].money = 285
+rig.inbox[1].money = 285
 Mail:Read()
 
 check("recorded once it can be priced",         Mail:GetSummary().sold, 1)
@@ -658,7 +587,7 @@ print("throwing the ledger away")
 -- rid of them is to clear the lot and start again.
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 285,
       invoice = { invoiceType = "seller", itemName = "Linen Bag", bid = 300 } },
@@ -702,7 +631,7 @@ print("a cancelled listing is not a failure to sell")
 
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 285,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -727,7 +656,7 @@ check("so the one sale is the whole story",     pulled.sellThrough, 1)
 -- than a 0% that reads as a pricing problem.
 Reset()
 
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction cancelled: Linen Bag",
       items = { { itemID = LINEN_BAG, count = 1 } } },
     { sender = "Auction House", subject = "Auction cancelled: Crystal Vial",
@@ -740,7 +669,7 @@ check("both cancellations are recorded",        onlyPulled.cancelled, 2)
 check("and no sell-through is claimed",         onlyPulled.sellThrough, nil)
 
 -- An expiry alongside them does give a ratio, over the expiry alone.
-inbox[#inbox + 1] = {
+rig.inbox[#rig.inbox + 1] = {
     sender = "Auction House", subject = "Auction expired: Linen Bag",
     items = { { itemID = LINEN_BAG, count = 1 } },
 }
@@ -757,19 +686,19 @@ print("a mailbox shut before the server answered")
 -- It used to take that as an empty box and forget every mail on record, so
 -- the next real visit wrote each one down again.
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 285, invoice = { invoiceType = "seller", itemName = "Linen Bag", bid = 300 } },
 }
 Mail:Read()
 check("the sale is recorded once",              Mail:GetSummary().sold, 1)
 
-local held = inbox
-inbox = {}
+local held = rig.inbox
+rig.inbox = {}
 Mail.inboxUpdatedThisVisit = false
 Mail:Read()
 
-inbox = held
+rig.inbox = held
 Mail.inboxUpdatedThisVisit = true
 Mail:Read()
 check("and not again on the next visit",        Mail:GetSummary().sold, 1)
@@ -781,7 +710,7 @@ print("sales and expiries of an uncrafted item share one row")
 -- item, and no recipe makes it, so the sale had no id. Its expiry has one.
 -- The Sales tab showed them as two items, each with the wrong sell-through.
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Cloth",
       money = 90, invoice = { invoiceType = "seller", itemName = "Linen Cloth", bid = 100 } },
     { sender = "Auction House", subject = "Auction expired: Linen Cloth",
@@ -801,7 +730,7 @@ print("items sold in a window of time")
 
 -- The Sales tab's By Item view counts only the sales in the period picked.
 Reset()
-inbox = { SoldBag(), SoldBag(), SoldBag() }
+rig.inbox = { SoldBag(), SoldBag(), SoldBag() }
 Mail:Read()
 do
     local stamps = { 100, 200, 300 }
@@ -833,19 +762,19 @@ Reset()
 local whoIsOn = "Main-Testrealm"
 ns.Config.GetCharacterKey = function() return whoIsOn end
 
-inbox = { SoldBag() }
+rig.inbox = { SoldBag() }
 Mail:Read()
 check("the main's sale is written down",        #Mail:GetLedger().entries, 1)
 
 whoIsOn = "Alt-Testrealm"
-inbox = { SoldBag() }
+rig.inbox = { SoldBag() }
 Mail:Read()
 check("the alt's identical sale is too",        #Mail:GetLedger().entries, 2)
 
 -- And the alt's complete reading no longer wipes the main's list, so the
 -- main's sale still in its box is not written down a second time.
 whoIsOn = "Main-Testrealm"
-inbox = { SoldBag() }
+rig.inbox = { SoldBag() }
 Mail:Read()
 check("going back to the main adds nothing",    #Mail:GetLedger().entries, 2)
 
@@ -856,7 +785,7 @@ ns.db.mailLedger["Testrealm-Alliance"] = {
     entries = { { t = 1, kind = "sold", who = "Main-Testrealm", name = "Linen Bag", net = 285 } },
     seen = {},
 }
-inbox = { SoldBag() }
+rig.inbox = { SoldBag() }
 Mail:Read()
 check("the switch does not write it down twice", #Mail:GetLedger().entries, 1)
 
@@ -873,28 +802,28 @@ local function ExpiredCloth(stacks)
     return { sender = "Auction House", subject = "Auction expired: Linen Cloth", items = items }
 end
 
-inbox = { ExpiredCloth(3) }
+rig.inbox = { ExpiredCloth(3) }
 Mail:Read()
 check("the expiry is written down",             #Mail:GetLedger().entries, 1)
 check("with all three stacks",                  Mail:GetLedger().entries[1].quantity, 60)
 
 -- Take the stacks one at a time.
-inbox = { ExpiredCloth(2) }
+rig.inbox = { ExpiredCloth(2) }
 Tick()
 Mail:Read()
 check("taking a stack writes nothing new",      #Mail:GetLedger().entries, 1)
 
-inbox = { ExpiredCloth(1) }
+rig.inbox = { ExpiredCloth(1) }
 Tick()
 Mail:Read()
 check("nor does taking the next one",           #Mail:GetLedger().entries, 1)
 check("still one expiry",                       Mail:GetSummary().expired, 1)
 
 -- A fresh return of the same item later is a new expiry.
-inbox = {}
+rig.inbox = {}
 Tick()
 Mail:Read()
-inbox = { ExpiredCloth(2) }
+rig.inbox = { ExpiredCloth(2) }
 Tick()
 Mail:Read()
 check("a new return after that is new",         Mail:GetSummary().expired, 2)
@@ -911,12 +840,12 @@ ns.db.heardSales = { ["Testrealm-Alliance"] = {
 } }
 
 local shown = GetInboxNumItems
-GetInboxNumItems = function() return #inbox, #inbox + 12 end
-inbox = { ExpiredCloth(1) }
+GetInboxNumItems = function() return #rig.inbox, #rig.inbox + 12 end
+rig.inbox = { ExpiredCloth(1) }
 Mail:Read()
 check("more mail on the server: still waiting",  ns.db.heardSales["Testrealm-Alliance"][1].collected, nil)
 
-GetInboxNumItems = function() return #inbox, #inbox end
+GetInboxNumItems = function() return #rig.inbox, #rig.inbox end
 Tick()
 Mail:Read()
 check("every mail shown: it stops waiting",      ns.db.heardSales["Testrealm-Alliance"][1].collected ~= nil, true)
@@ -962,7 +891,7 @@ check("not a fraction",                          Mail.InvoiceCount(2.5), nil)
 check("not words",                               Mail.InvoiceCount("x"), nil)
 
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 5700,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -978,7 +907,7 @@ ns.Auctions = {
     end,
 }
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 5700,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -989,7 +918,7 @@ check("else the listing prices say it",          Mail:GetLedger().entries[1].qua
 ns.Auctions = nil
 
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Auction House", subject = "Auction successful: Linen Bag",
       money = 285,
       invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -1033,7 +962,7 @@ do
     for i = 1, 400 do
         full.entries[i] = { kind = "sold", name = "Old " .. i, net = 1, t = time() - 70 * 86400 + i }
     end
-    inbox = {
+    rig.inbox = {
         { sender = "Auction House", subject = "Auction successful: Linen Bag",
           money = 285,
           invoice = { invoiceType = "seller", itemName = "Linen Bag",
@@ -1099,7 +1028,7 @@ print("cash on delivery is not yours until you pay (the audit, 2026-12-07)")
 -- The queue counted a COD mail's items as on hand, but they can't be taken
 -- without paying, and Take Next Batch rightly skips them.
 Reset()
-inbox = {
+rig.inbox = {
     { sender = "Mira", subject = "Cloth for you", cod = 5000,
       items = { { itemID = CLOTH, count = 20 } } },
     { sender = "Ana", subject = "Vials",

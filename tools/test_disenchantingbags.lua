@@ -10,63 +10,9 @@
 --     says why;
 --   * this session's tally shows once something has been disenchanted.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.Debug, ns.Warn = function() end, function() end
-ns.RegisterEvent = function() return true end
-
---------------------------------------------------------------------------------
--- A widget layer that only remembers what was written to it
---------------------------------------------------------------------------------
-
-local function Stub(fields)
-    local frame = fields or {}
-
-    frame.GetParent = frame.GetParent or function() return Stub() end
-    frame.IsVisible = frame.IsVisible or function() return true end
-
-    return setmetatable(frame, { __index = function(self, key)
-        local noop = function() end
-        rawset(self, key, noop)
-        return noop
-    end })
-end
-
-local function Shown(fields)
-    fields = fields or {}
-    fields.shown = true
-    fields.SetShown = function(self, value) self.shown = value and true or false end
-    fields.Show = function(self) self.shown = true end
-    fields.Hide = function(self) self.shown = false end
-    return Stub(fields)
-end
-
-local labels = {}
-local function Label()
-    local label
-    label = Shown({
-        text = "",
-        SetText = function(self, value) self.text = tostring(value) end,
-        GetText = function(self) return self.text end,
-        SetTextColor = function(self, a) self.color = a end,
-    })
-    labels[#labels + 1] = label
-    return label
-end
-
---- Some label now showing text that matches, or nil.
-local function Showing(pattern)
-    for _, label in ipairs(labels) do
-        if label.shown and label.text:find(pattern) then return label.text end
-    end
-end
-
-CreateFrame = function() return Stub() end
-C_Timer = { After = function() end }
-GameTooltip = Stub()
+local rig = dofile(lfs_cwd .. "/tools/rig_widgets.lua")
+local ns, printed, Stub, Shown, Label = rig.ns, rig.printed, rig.Stub, rig.Shown, rig.Label
+local Showing, lists = rig.Showing, rig.lists
 
 ns.Theme = {
     Hex = function() return "ffffffff" end,
@@ -82,15 +28,13 @@ ns.Theme = {
     Unpack = function(key) return key end,
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
 }
-
-local checkboxes, dropdown, buttons, pages = {}, nil, {}, nil
 local salvagerSwitch
 
 ns.Widgets = {
     CreateTabStrip = function(_, tabs, onSelect)
         local strip = Shown({ tabs = tabs, onSelect = onSelect, Select = function(self, key) self.selected = key end })
         -- The Salvager switch in the detail panel is a strip too.
-        if tabs[1].key == "plain" then salvagerSwitch = strip else pages = strip end
+        if tabs[1].key == "plain" then salvagerSwitch = strip else rig.pages = strip end
         return strip
     end,
     CreateSearchBox = function() return Stub() end,
@@ -99,7 +43,7 @@ ns.Widgets = {
     end,
     CreateCheckbox = function(_, text, onToggle)
         local box = Shown({ onToggle = onToggle })
-        checkboxes[text] = box
+        rig.checkboxes[text] = box
         return box
     end,
     CreateButton = function(_, text, onClick)
@@ -107,14 +51,12 @@ ns.Widgets = {
             onClick = onClick,
             SetEnabledState = function(self, value) self.enabled = value end,
         })
-        buttons[text] = button
+        rig.buttons[text] = button
         return button
     end,
     ShowItemTooltip = function() return true end,
 }
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
-
-local lists = {}
 ns.Widgets.CreateScrollList = function(_, opts)
     local list = Shown({ SetData = function(self, data) self.data = data end, opts = opts })
     lists[#lists + 1] = list
@@ -133,8 +75,6 @@ ns.Util = {
 
 ns.Prices = { Count = function() return 1 end, changes = 0,
     GetAge = function() return 60 end, IsStale = function() return false end }
-ns.Config = { Get = function() return 0 end }
-ns.Scanner = { isAuctionHouseOpen = false }
 
 --------------------------------------------------------------------------------
 -- The data behind the lists
@@ -218,27 +158,27 @@ tab.build(Stub())
 tab.refresh()
 
 local list = lists[#lists]
-local disenchant = buttons["Disenchant"]
-local search = buttons["Search the Auction House"]
+local disenchant = rig.buttons["Disenchant"]
+local search = rig.buttons["Search the Auction House"]
 
 print("\nthe auction house view is still the first thing shown")
 check("the tab opens on the auction house deals", list.data == auctionRows)
-check("its tick boxes show", checkboxes["Only Deals Over My Minimums:"].shown
-    and checkboxes["Only Ones I Can Disenchant:"].shown)
-check("the bags tick box does not", not checkboxes["Only Where Disenchanting Pays More:"].shown)
+check("its tick boxes show", rig.checkboxes["Only Deals Over My Minimums:"].shown
+    and rig.checkboxes["Only Ones I Can Disenchant:"].shown)
+check("the bags tick box does not", not rig.checkboxes["Only Where Disenchanting Pays More:"].shown)
 check("no Disenchant button on an auction house item", not disenchant.shown and #armed == 0)
 
 list.opts.onClick(auctionRows[1], 1, "LeftButton")
 check("picking a deal offers the search", search.shown and not disenchant.shown)
 
 print("\nthe bags view")
-check("there is a page for it", pages ~= nil and pages.tabs[2].key == "bag"
-    and pages.tabs[2].text == "My Bags")
+check("there is a page for it", rig.pages ~= nil and rig.pages.tabs[2].key == "bag"
+    and rig.pages.tabs[2].text == "My Bags")
 
-pages.onSelect("bag")
+rig.pages.onSelect("bag")
 check("it lists what is in the bags", list.data == bagRows)
-check("with its own tick box", checkboxes["Only Where Disenchanting Pays More:"].shown
-    and not checkboxes["Only Deals Over My Minimums:"].shown)
+check("with its own tick box", rig.checkboxes["Only Where Disenchanting Pays More:"].shown
+    and not rig.checkboxes["Only Deals Over My Minimums:"].shown)
 check("everything that can be broken is listed by default", #list.data == 2)
 
 check("the top row is picked by itself", armed[#armed] == 21)
@@ -292,7 +232,7 @@ print("\nat an Arcane Salvager")
 -- The owner said build it, 2026-11-24: a switch above Breaks Into and a
 -- purple line, only with Keep Salvager Results Apart ticked.
 check("with the box off there is no switch", salvagerSwitch and not salvagerSwitch.shown)
-check("and no Stop button", not buttons["Stop"].shown)
+check("and no Stop button", not rig.buttons["Stop"].shown)
 
 local salvagerUp, stopped = true, false
 local Log, Dis = ns.DisenchantLog, ns.Disenchant
@@ -314,7 +254,7 @@ Dis.GetSalvagerValue = function() return salvagerValue, nil, salvaged end
 tab.refresh()
 check("ticked, the switch shows", salvagerSwitch.shown and salvagerSwitch.tabs[3].text == "Side by Side")
 check("it opens on Side by Side", salvagerSwitch.selected == "side")
-check("the purple line has Stop when only the cast turned it on", buttons["Stop"].shown)
+check("the purple line has Stop when only the cast turned it on", rig.buttons["Stop"].shown)
 check("too few: each Salvager cell says how many so far", Showing("^2 so far$") ~= nil)
 check("and the note says how many more", Showing("Disenchant 3 more at a Salvager to see its chances.") ~= nil)
 
@@ -333,7 +273,7 @@ salvagerSwitch.onSelect("salvager")
 check("Salvager shows its own chances",
     Showing("Chances come from your own 5 Salvager disenchants of this item.") ~= nil)
 
-buttons["Stop"].onClick()
+rig.buttons["Stop"].onClick()
 check("Stop ends Salvager mode", stopped)
 
 Log.SalvagerApart = function() return false end
@@ -348,22 +288,22 @@ check("it cheers the finish", Showing("Done. You disenchanted 1 item this sessio
 check("no button without an item", not disenchant.shown)
 
 print("\nback to the auction house")
-pages.onSelect("auction")
+rig.pages.onSelect("auction")
 check("the deals come back", list.data == auctionRows)
 check("and the Disenchant button goes", not disenchant.shown)
 
 print("\nthe Bought and Broken page")
-check("there is a page for it", pages.tabs[4] and pages.tabs[4].key == "ledger"
-    and pages.tabs[4].text == "Bought and Broken")
-pages.onSelect("ledger")
+check("there is a page for it", rig.pages.tabs[4] and rig.pages.tabs[4].key == "ledger"
+    and rig.pages.tabs[4].text == "Bought and Broken")
+rig.pages.onSelect("ledger")
 check("with nothing bought it goes back to the deals", ledgerShown == false and ledgerDrawn == 0
     and list.data == auctionRows)
 ledgerHas = true
-pages.onSelect("ledger")
+rig.pages.onSelect("ledger")
 check("once something was bought it draws", ledgerShown == true and ledgerDrawn == 1)
 check("the other pages' list hides", list.shown == false)
 check("no Disenchant button stays armed for it", ns.Disenchanter.anchor == nil)
-pages.onSelect("auction")
+rig.pages.onSelect("auction")
 check("going back hides it", ledgerShown == false and list.shown and list.data == auctionRows)
 ledgerHas = false
 

@@ -13,63 +13,9 @@
 --   * the view shows each way under its heading, with its own columns, and
 --     its buttons queue the craft or open the mob in Farmer.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.Debug, ns.Warn = function() end, function() end
-ns.RegisterEvent = function() return true end
-
---------------------------------------------------------------------------------
--- A widget layer that only remembers what was written to it
---------------------------------------------------------------------------------
-
-local function Stub(fields)
-    local frame = fields or {}
-
-    frame.GetParent = frame.GetParent or function() return Stub() end
-    frame.IsVisible = frame.IsVisible or function() return true end
-
-    return setmetatable(frame, { __index = function(self, key)
-        local noop = function() end
-        rawset(self, key, noop)
-        return noop
-    end })
-end
-
-local function Shown(fields)
-    fields = fields or {}
-    fields.shown = true
-    fields.SetShown = function(self, value) self.shown = value and true or false end
-    fields.Show = function(self) self.shown = true end
-    fields.Hide = function(self) self.shown = false end
-    return Stub(fields)
-end
-
-local labels = {}
-local function Label()
-    local label
-    label = Shown({
-        text = "",
-        SetText = function(self, value) self.text = tostring(value) end,
-        GetText = function(self) return self.text end,
-        SetTextColor = function(self, a) self.color = a end,
-    })
-    labels[#labels + 1] = label
-    return label
-end
-
---- Some label now showing text that matches, or nil.
-local function Showing(pattern)
-    for _, label in ipairs(labels) do
-        if label.shown and label.text:find(pattern) then return label.text end
-    end
-end
-
-CreateFrame = function() return Stub() end
-C_Timer = { After = function() end }
-GameTooltip = Stub()
+local rig = dofile(lfs_cwd .. "/tools/rig_widgets.lua")
+local ns, Stub, Shown, Label, Showing = rig.ns, rig.Stub, rig.Shown, rig.Label, rig.Showing
+local lists = rig.lists
 
 ns.Theme = {
     SetRowName = function(label, text) label:SetText(text) end,
@@ -85,22 +31,20 @@ ns.Theme = {
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
 }
 
-local checkboxes, dropdown, buttons, pages = {}, nil, {}, nil
-
 ns.Widgets = {
     CreateTabStrip = function(_, tabs, onSelect)
         local strip = Shown({ tabs = tabs, onSelect = onSelect, Select = function(self, key) self.selected = key end })
-        if tabs[1].key == "plain" then salvagerSwitch = strip else pages = strip end
+        if tabs[1].key == "plain" then salvagerSwitch = strip else rig.pages = strip end
         return strip
     end,
     CreateSearchBox = function() return Stub() end,
     CreateDropdown = function(_, options, onSelect)
-        dropdown = { options = options, select = onSelect }
+        rig.dropdown = { options = options, select = onSelect }
         return Stub()
     end,
     CreateCheckbox = function(_, text, onToggle)
         local box = Shown({ onToggle = onToggle })
-        checkboxes[text] = box
+        rig.checkboxes[text] = box
         return box
     end,
     CreateButton = function(_, text, onClick)
@@ -108,15 +52,13 @@ ns.Widgets = {
             onClick = onClick,
             SetEnabledState = function(self, value) self.enabled = value end,
         })
-        buttons[text] = button
+        rig.buttons[text] = button
         return button
     end,
     ShowItemTooltip = function() return true end,
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
-
-local lists = {}
 ns.Widgets.CreateScrollList = function(_, opts)
     local list = Stub({ SetData = function(self, data) self.data = data end, opts = opts })
     lists[#lists + 1] = list
@@ -143,8 +85,6 @@ GetTime = function() return clock end
 ns.Prices = { Count = function() return 1 end, changes = 0, GetLastScan = function() return 5 end,
     GetAge = function() return 60 end, IsStale = function() return false end,
     GetValue = function(_, id) return id == SHARD and 4800 or nil end }
-ns.Config = { Get = function() return 0 end }
-ns.Scanner = { isAuctionHouseOpen = false }
 ns.Inventory = { changes = 0, GetBagCounts = function() return { [SHARD] = 3 } end }
 local queued
 ns.Queue = { version = 0, Add = function(_, recipeID, quantity) queued = { recipeID, quantity }; return true end }
@@ -279,8 +219,8 @@ tab.refresh()
 local list = lists[#lists]
 check("it still opens on the auction house", list.data == auctionRows)
 
-check("a page for it", pages ~= nil and pages.tabs[3].key == "material")
-pages.onSelect("material")
+check("a page for it", rig.pages ~= nil and rig.pages.tabs[3].key == "material")
+rig.pages.onSelect("material")
 
 local data = list.data
 local headings = {}
@@ -289,8 +229,8 @@ for _, row in ipairs(data) do
 end
 check("each way under its heading", table.concat(headings, ",")
     == "You've Gotten It From,Break What You Have,Buy and Break,Make and Break,Farm and Break")
-check("the auction tick boxes step aside", not checkboxes["Only Deals Over My Minimums:"].shown
-    and not checkboxes["Only Where Disenchanting Pays More:"].shown)
+check("the auction tick boxes step aside", not rig.checkboxes["Only Deals Over My Minimums:"].shown
+    and not rig.checkboxes["Only Where Disenchanting Pays More:"].shown)
 check("the count line says what you have", Showing("^You have 3  ·  Sells for 4800$") ~= nil)
 
 local function RowOf(kind)
@@ -316,8 +256,8 @@ check("a mob's hour, odds and zone", row.cells[1].text == "about 11 an hour" and
     and row.cells[3].text == "Felwood")
 
 print("\npicking rows")
-local disenchant = buttons["Disenchant"]
-local action = buttons["Queue One"]
+local disenchant = rig.buttons["Disenchant"]
+local action = rig.buttons["Queue One"]
 
 list.opts.onClick(data[1], 1, "LeftButton")
 check("a heading can't be picked", not action.shown and not disenchant.shown)
@@ -336,9 +276,9 @@ action.onClick()
 check("and opens it there", opened == "Felpaw Ravager")
 
 print("\nanother material")
-dropdown.select(DUST)
+rig.dropdown.select(DUST)
 local only = list.data
 check("another material lists its own", #only == 4 and only[2].itemID == 70 and only[4].itemID == 43)
 
-pages.onSelect("auction")
+rig.pages.onSelect("auction")
 check("back to the auction house", list.data == auctionRows)

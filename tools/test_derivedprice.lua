@@ -9,27 +9,8 @@
 -- auction still gets a price the server will take, and that the materials are
 -- valued at what they are worth rather than at what is left to pay for them.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-
--- Core/Util.lua builds a worker frame at load time; it only has to exist.
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-time = time or os.time
-
---------------------------------------------------------------------------------
--- The world this test describes
---------------------------------------------------------------------------------
-
-local POTION = 3928         -- a commodity: sells by the unit, takes copper
-local BELT   = 7357         -- an item auction: whole silver only
+local rig = dofile(lfs_cwd .. "/tools/rig_own_listing.lua")
+local ns, POTION, BELT, priceTable = rig.ns, rig.POTION, rig.BELT, rig.priceTable
 local HERB   = 2453         -- a reagent
 local VIAL   = 3371         -- a second reagent
 
@@ -67,18 +48,9 @@ ns.Inventory = {
     GetCharacterBagCount = function(_, _, itemID) return bags[itemID] or 0 end,
     GetBankCount = function() return 0 end,
 }
-
--- What a merchant CHARGES for a reagent. Nothing is sold by one here, so the
--- reagent prices below are the auction house's alone.
-ns.Vendor = { GetUnitPrice = function() return nil end }
-
--- Commodity status: true, false, or nil for never held and never searched.
-local commodityStatus = {}
 ns.Scanner = {
-    GetCommodityStatus = function(_, itemID) return commodityStatus[itemID] end,
+    GetCommodityStatus = function(_, itemID) return rig.commodityStatus[itemID] end,
 }
-
-ns.Posting = { GetCachedUnitDeposit = function() return nil end }
 
 ns.Auctions = {
     GetRoom = function() return nil, 0, 0, 0, nil, 0 end,
@@ -91,8 +63,6 @@ C_Item = {
         return "item", "link", 1, 1, 1, "", "", 1, "", "", vendorSells[itemID]
     end,
 }
-
-local priceTable = {}
 ns.Config.GetPriceTable = function() return priceTable end
 
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
@@ -117,7 +87,7 @@ local function Reset()
     bags = {}
     vendorSells = {}
     Util._ForgetItemMemo()
-    commodityStatus = { [POTION] = true, [BELT] = false }
+    rig.commodityStatus = { [POTION] = true, [BELT] = false }
 
     for key in pairs(priceTable) do priceTable[key] = nil end
 

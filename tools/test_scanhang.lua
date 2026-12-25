@@ -14,119 +14,29 @@
 --    that waited behind posting and gave up, or was cancelled by closing the
 --    auction house, still started a fifteen minute wait.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-local warnings = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_scan.lua")
+local ns, priceTable, sendNext, ui = rig.ns, rig.priceTable, rig.sendNext, rig.ui
+local Prices, Scanner, addPage = rig.Prices, rig.Scanner, rig.addPage
 local printed = {}
 ns.Print = function(msg) printed[#printed + 1] = msg end
 ns.PrintRaw, ns.Debug = function() end, function() end
-ns.Warn = function(msg) warnings[#warnings + 1] = msg end
-
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    Comma = function(n) return tostring(n) end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    FormatAgeAgo = function() return "just now" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path)
-        return path == "C_AuctionHouse.SendBrowseQuery"
-            or path == "C_AuctionHouse.HasFullBrowseResults"
-    end,
-    WhenAuctionReady = function(action) action() end,
-}
-
-local settings = {}
-local priceTable = {}
-ns.Config = {
-    Get = function(_, k) return settings[k] end,
-    GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
-}
-ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
-ns.db = {}
-ns.Auctions = { GetOwnMinPrice = function() return nil end }
-
--- A queue that holds requests until the test says the budget lets one go,
--- which is what the real one does eight times in any fifteen seconds.
-local queue = {}
-ns.AHQueue = {
-    PRIORITY = { urgent = 10, normal = 50, scan = 90 },
-    Request = function(_, req) queue[#queue + 1] = req return true end,
-    Cancel = function(_, key)
-        for i = #queue, 1, -1 do if queue[i].key == key then table.remove(queue, i) end end
-    end,
-}
-local function sendNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to be sent")
-    return req.send()
-end
 local function giveUpNext()
-    local req = table.remove(queue, 1)
+    local req = table.remove(rig.queue, 1)
     assert(req, "nothing was waiting to give up")
     if req.onGiveUp then req.onGiveUp() end
 end
-
-local ui = { completes = 0, progress = nil }
 ns.UI = {
     SetScanProgress = function(_, f) ui.progress = f end,
     OnScanComplete = function() ui.completes = ui.completes + 1 ui.progress = nil end,
 }
-
-time = os.time
-GetTime = function() return 1000 end
-
--- Timers are kept so the test can run one out. A cancelled one never fires.
-local timers = {}
-C_Timer = {
-    NewTimer = function(seconds, fn)
-        local t = { seconds = seconds, fn = fn }
-        t.Cancel = function() t.cancelled = true end
-        timers[#timers + 1] = t
-        return t
-    end,
-    After = function() end,
-}
 local function live()
     local out = {}
-    for _, t in ipairs(timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
+    for _, t in ipairs(rig.timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
     return out
 end
 local function fire(t) t.fired = true t.fn() end
 
-Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
-
-local browseResults, full = {}, false
-local replicateSent = 0
-C_AuctionHouse = {
-    GetBrowseResults = function() return browseResults end,
-    HasFullBrowseResults = function() return full end,
-    RequestMoreBrowseResults = function() return true end,
-    SendBrowseQuery = function() return true end,
-    ReplicateItems = function() replicateSent = replicateSent + 1 end,
-}
-
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
-
-local Prices, Scanner = ns.Prices, ns.Scanner
-Scanner.isAuctionHouseOpen = true
-
 local check = Suite.Check
-
-local function addPage(n)
-    for i = 1, 50 do
-        local id = 10000 + n * 100 + i
-        browseResults[#browseResults + 1] = { itemKey = { itemID = id }, minPrice = 100 + i, totalQuantity = 5 }
-    end
-end
 
 print("\npage-by-page scan and the quick scan cooldown")
 
@@ -146,13 +56,13 @@ end
 local waiting = live()
 check("only one no-answer timer is running after 8 pages", #waiting == 1)
 check("and it is the one for the page just asked for, not the first query",
-    waiting[1] == timers[#timers])
-check("the first query's timer was stopped when its page arrived", timers[1].cancelled == true)
-check("the sweep is still going", Scanner.isBrowsing == true and #warnings == 0)
+    waiting[1] == rig.timers[#rig.timers])
+check("the first query's timer was stopped when its page arrived", rig.timers[1].cancelled == true)
+check("the sweep is still going", Scanner.isBrowsing == true and #rig.warnings == 0)
 
 -- The sweep finishes normally.
 addPage(9)
-full = true
+rig.full = true
 Scanner:OnBrowseResults()
 check("a sweep that finishes clears the progress bar", ui.completes == 1 and not Scanner.isScanning)
 check("and records all nine pages", Prices:Get(10901) ~= nil and Prices:Get(10101) ~= nil)
@@ -163,7 +73,7 @@ check("and leaves no timer behind", #live() == 0)
 --------------------------------------------------------------------------------
 
 for k in pairs(priceTable) do priceTable[k] = nil end
-browseResults, full, timers, warnings, queue = {}, false, {}, {}, {}
+rig.browseResults, rig.full, rig.timers, rig.warnings, rig.queue = {}, false, {}, {}, {}
 ui.completes = 0
 
 Scanner:StartBrowseScan()
@@ -177,7 +87,7 @@ check("the progress bar moved", ui.progress ~= nil)
 
 fire(live()[1]) -- page 4 never comes
 
-check("the scan says it stopped", #warnings == 1)
+check("the scan says it stopped", #rig.warnings == 1)
 check("the scan is no longer running", not Scanner.isScanning and not Scanner.isBrowsing)
 check("the progress bar is cleared and the Scan button given back", ui.completes == 1)
 check("the pages that were read are kept", Prices:Get(10301) ~= nil and Prices:Get(10101) ~= nil)
@@ -190,7 +100,7 @@ check("the pages that were read are kept", Prices:Get(10301) ~= nil and Prices:G
 -- pages, about 2,000 rows, and everything on later pages kept the price of
 -- the scan before. Crafts showed a profit on those old prices.
 for k in pairs(priceTable) do priceTable[k] = nil end
-browseResults, full, timers, warnings, queue, printed = {}, false, {}, {}, {}, {}
+rig.browseResults, rig.full, rig.timers, rig.warnings, rig.queue, printed = {}, false, {}, {}, {}, {}
 ui.completes = 0
 ns.db.lastFullScanByRealm = nil
 ns.db.lastFullScan = nil
@@ -202,7 +112,7 @@ Scanner:StartBrowseScan()
 sendNext()
 for page = 1, 60 do
     addPage(page)
-    if page == 60 then full = true end
+    if page == 60 then rig.full = true end
     Scanner:OnBrowseResults()
     if page == 30 then
         check("the bar is still filling at page 30 of about 100",
@@ -211,7 +121,7 @@ for page = 1, 60 do
     if page < 60 then sendNext() end
 end
 
-check("the sweep ran to the last page", not Scanner.isScanning and #queue == 0 and ui.completes == 1)
+check("the sweep ran to the last page", not Scanner.isScanning and #rig.queue == 0 and ui.completes == 1)
 check("page 60 is priced", Prices:Get(16001) ~= nil)
 check("it is a full scan", Prices:GetLastFullScan() ~= nil)
 check("chat says the scan is complete", (printed[#printed] or ""):find("scan complete", 1, true) ~= nil)
@@ -225,7 +135,7 @@ ns.db.sweepSeenByRealm = nil
 -- A sweep of the whole auction house takes minutes. Walking away used to
 -- throw every page away.
 for k in pairs(priceTable) do priceTable[k] = nil end
-browseResults, full, timers, warnings, queue, printed = {}, false, {}, {}, {}, {}
+rig.browseResults, rig.full, rig.timers, rig.warnings, rig.queue, printed = {}, false, {}, {}, {}, {}
 ui.completes = 0
 ns.db.lastFullScanByRealm = nil
 
@@ -251,7 +161,7 @@ check("chat says it stopped early", (printed[#printed] or ""):find("stopped earl
 -- The results grow with every page. Reading all of them again for each
 -- page is thousands of rows a page late in a long sweep.
 for k in pairs(priceTable) do priceTable[k] = nil end
-browseResults, full, timers, warnings, queue, printed = {}, false, {}, {}, {}, {}
+rig.browseResults, rig.full, rig.timers, rig.warnings, rig.queue, printed = {}, false, {}, {}, {}, {}
 ui.completes = 0
 local reads = 0
 local readAll = C_AuctionHouse.GetBrowseResults
@@ -267,7 +177,7 @@ for page = 2, 5 do
     for i = 1, 50 do
         added[i] = { itemKey = { itemID = 10000 + page * 100 + i }, minPrice = 100 + i, totalQuantity = 5 }
     end
-    if page == 5 then full = true end
+    if page == 5 then rig.full = true end
     Scanner:OnBrowseResults("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", added)
     if page < 5 then sendNext() end
 end
@@ -285,7 +195,7 @@ check("and the sweep finished as a full scan", ui.completes == 1 and Prices:GetL
 -- Stamped as a full scan, it hid the deals on the pages it never reached:
 -- they looked older than the scan.
 for k in pairs(priceTable) do priceTable[k] = nil end
-browseResults, full, timers, warnings, queue, printed = {}, false, {}, {}, {}, {}
+rig.browseResults, rig.full, rig.timers, rig.warnings, rig.queue, printed = {}, false, {}, {}, {}, {}
 ui.completes = 0
 ns.db.lastFullScanByRealm = nil
 ns.db.lastFullScan = nil
@@ -300,7 +210,7 @@ for page = 1, LIMIT do
     if page < LIMIT then sendNext() end
 end
 
-check("paging stops at the limit", not Scanner.isScanning and #queue == 0 and ui.completes == 1)
+check("paging stops at the limit", not Scanner.isScanning and #rig.queue == 0 and ui.completes == 1)
 check("the pages read are kept", Prices:Get(14001) ~= nil)
 check("it is not stamped as a full scan", Prices:GetLastFullScan() == nil)
 local said = printed[#printed] or ""
@@ -313,11 +223,11 @@ check("it counts as the last scan for the header and the deal lists",
     lastScan == ns.db.lastCappedScanByRealm.TestRealm and wasCapped == true)
 
 -- One the game says is whole on its last page is still a full scan.
-browseResults, full, queue, printed = {}, false, {}, {}
+rig.browseResults, rig.full, rig.queue, printed = {}, false, {}, {}
 Scanner:StartBrowseScan()
 sendNext()
 addPage(1)
-full = true
+rig.full = true
 Scanner:OnBrowseResults()
 check("a sweep that reaches the end is stamped", Prices:GetLastFullScan() ~= nil)
 
@@ -325,7 +235,7 @@ check("a sweep that reaches the end is stamped", Prices:GetLastFullScan() ~= nil
 -- The quick scan cooldown starts only when the scan is really sent
 --------------------------------------------------------------------------------
 
-queue, ui.completes = {}, 0
+rig.queue, ui.completes = {}, 0
 ns.db.lastReplicateRequest = nil
 
 Scanner:StartFullScan()
@@ -341,4 +251,4 @@ check("a quick scan cancelled before sending leaves no cooldown", Scanner:GetSna
 Scanner:StartFullScan()
 sendNext()
 check("a quick scan actually sent starts the cooldown",
-    replicateSent == 1 and Scanner:GetSnapshotCooldown() ~= nil)
+    rig.replicateSent == 1 and Scanner:GetSnapshotCooldown() ~= nil)

@@ -1,36 +1,13 @@
 -- Mail running out: what the inbox says about mail that will soon be gone.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-local clock = 0
-GetTime = function() return clock end
-local function Tick() clock = clock + 10 end
-
-time = time or os.time
-
---------------------------------------------------------------------------------
--- A client with a mailbox
---------------------------------------------------------------------------------
-
--- Each entry: { sender, subject, money, cod, items = { { itemID, count } },
---               invoice = { ... }, declared = n }
---
--- `declared` overrides the attachment count in the header, which is how a mail
--- whose attachments have not loaded yet is simulated: the header says two
--- items, the slots hand back nothing.
-local inbox = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_mail.lua")
+local ns, LINEN_BAG, CLOTH, VIAL = rig.ns, rig.LINEN_BAG, rig.CLOTH, rig.VIAL
+local characterRecord = rig.characterRecord
 
 ATTACHMENTS_MAX_RECEIVE = 16
 
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
 
     local declared = mail.declared or #(mail.items or {})
@@ -40,39 +17,14 @@ GetInboxHeaderInfo = function(index)
         false, mail.returned or false, false, mail.reply or false
 end
 
--- The newer return shape: name, itemID, texture, count, quality, canUse.
-GetInboxItem = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return "Some Item", item.itemID, 133633, item.count, 1, true
-end
-
-GetInboxItemLink = function(index, slot)
-    local mail = inbox[index]
-    local item = mail and mail.items and mail.items[slot]
-    if not item or item.unloaded then return nil end
-
-    return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
-end
-
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
 
     local i = mail.invoice
     return i.invoiceType or "seller", i.itemName, i.buyer or "Someone",
         i.bid, i.buyout, i.deposit, i.cut, i.moneyDelay
 end
-
--- The client's own subject formats, which is what the classifier matches
--- against rather than hardcoded English.
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
-
-local LINEN_BAG, CLOTH, VIAL = 4238, 2589, 3371
 
 local itemNames = {
     [LINEN_BAG] = "Linen Bag",
@@ -95,30 +47,7 @@ C_Timer = {
     NewTimer = function() return { Cancel = function() end } end,
 }
 
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 GetInventoryItemID = function() return nil end
-
---------------------------------------------------------------------------------
--- The addon around it
---------------------------------------------------------------------------------
-
-local characterRecord = { recipes = {}, inventory = {} }
-local settings = { countMailAsStock = true, stockPenalty = 1 }
-
-ns.db = { mailLedger = {} }
-
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetRealmKey = function() return "Testrealm-Alliance" end,
-    GetCharacterKey = function() return "Tester-Testrealm" end,
-}
 
 ns.Recipes = {
     GetCharacterRecord = function(_, create)
@@ -132,10 +61,6 @@ ns.Recipes = {
 }
 
 ns.Queue = { GetAll = function() return {} end }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
 
 local Inventory, Mail = ns.Inventory, ns.Mail
 
@@ -153,7 +78,7 @@ Mail.inboxUpdatedThisVisit = true
 print("")
 print("mail that runs out soon")
 
-inbox = {
+rig.inbox = {
     { sender = "Bob Wither", subject = "Cloth", reply = true, days = 2.4,
       items = { { itemID = CLOTH, count = 5 } } },
     { sender = "Auction House", subject = "Auction expired: Linen Bag", days = 1.2,
@@ -184,7 +109,7 @@ InboxItemCanDelete = nil
 
 print("")
 print("an empty box")
-inbox = {}
+rig.inbox = {}
 Mail:Read()
 check("nothing soonest", characterRecord.mailExpiry.soonest, nil)
 check("nothing soon", characterRecord.mailExpiry.soon, 0)

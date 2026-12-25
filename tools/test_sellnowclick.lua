@@ -7,29 +7,14 @@
 --   * a plain click on it, a listing of it, or two minutes end it;
 --   * a refusal at the open Sell list says how to list it anyway;
 --   * the whole stack is what it lists.
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_posting.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 local bindTypes = {}
-local reserved = {}
-local recipes = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -56,25 +41,6 @@ C_Item = {
     end,
     RequestLoadItemDataByID = function() end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 sisterKeepsOn = true
 altUpgradesOn = true
 ns.Config = {
@@ -93,58 +59,13 @@ ns.Config = {
 }
 playerKey = "Player-1-ME"
 
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
 ns.Recipes = {
-    GetAccountWide = function() return recipes end,
+    GetAccountWide = function() return rig.recipes end,
     GetCharacterName = function(_, key) return key == "Player-1-ALT" and "Ana Stormwood" or "?" end,
 }
 ns.FarmerGoals = { ItemName = function(itemID) return ("item%d"):format(itemID) end }
-
-ns.Queue = {
-    GetShoppingList = function()
-        local list = {}
-        for itemID in pairs(reserved) do list[#list + 1] = { itemID = itemID } end
-        return list
-    end,
-}
-
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 -- What a craft cost is not what this file is about, and the real Analyse wants
 -- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
@@ -158,12 +79,6 @@ local check = Suite.Same
 local GOAL, UPGRADE, ALTGEAR, FOOD, KEEP, SET, QUEST, CLAM, PLAIN =
     2589, 7955, 7956, 4536, 3466, 6948, 4306, 7973, 2770
 local MAILHERE, MAILAWAY = 4655, 5503
-
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
 
 local function Sisters()
     BlackthornesFarmer = {
@@ -203,13 +118,13 @@ local function Reset(on)
     ns.SisterKeeps:Forget()
     sisterKeepsOn = true
     altUpgradesOn = true
-    commodities = { [GOAL] = true, [FOOD] = true, [KEEP] = true, [QUEST] = true, [CLAM] = true, [PLAIN] = true }
-    reserved, recipes, bindTypes = { [PLAIN] = true }, {}, {}
-    prices = {}
-    for _, id in ipairs(ALL) do prices[id] = { market = 1000 } end
-    bags = { [0] = {} }
+    rig.commodities = { [GOAL] = true, [FOOD] = true, [KEEP] = true, [QUEST] = true, [CLAM] = true, [PLAIN] = true }
+    rig.reserved, rig.recipes, bindTypes = { [PLAIN] = true }, {}, {}
+    rig.prices = {}
+    for _, id in ipairs(ALL) do rig.prices[id] = { market = 1000 } end
+    rig.bags = { [0] = {} }
     for _, id in ipairs(ALL) do
-        table.insert(bags[0], { itemID = id, stackCount = (id == GOAL and 20) or ((id == UPGRADE or id == ALTGEAR or id == SET) and 1) or 3 })
+        table.insert(rig.bags[0], { itemID = id, stackCount = (id == GOAL and 20) or ((id == UPGRADE or id == ALTGEAR or id == SET) and 1) or 3 })
     end
     Sisters()
 end

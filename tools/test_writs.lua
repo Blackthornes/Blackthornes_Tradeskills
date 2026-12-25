@@ -17,37 +17,15 @@
 --   * the Deals tab's Show menu swaps in the view, and its goal menu is kept
 --     in Settings.
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-local handlers = {}
-ns.RegisterEvent = function(_, event, fn) handlers[event] = handlers[event] or {}; table.insert(handlers[event], fn) end
-local function Fire(event, ...)
-    for _, fn in ipairs(handlers[event] or {}) do fn(nil, event, ...) end
-end
+local rig = dofile(lfs_cwd .. "/tools/rig_deals_tab.lua")
+local ns, Fire, Flush, asked, config = rig.ns, rig.Fire, rig.Flush, rig.asked, rig.config
+local noneListed, Row = rig.noneListed, rig.Row
 
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
-
--- Put back at the end: every suite shares one Lua runtime.
-local saved = { C_Item = C_Item, GetTime = GetTime, CreateFrame = CreateFrame, GameTooltip = GameTooltip,
-                C_Timer = C_Timer, C_Reputation = C_Reputation, UnitFactionGroup = UnitFactionGroup,
-                GetFactionInfoByID = GetFactionInfoByID, GetMoney = GetMoney, UnitLevel = UnitLevel }
+Suite.Keep({ "C_Item", "CreateFrame", "GameTooltip", "C_Reputation", "UnitFactionGroup",
+    "GetFactionInfoByID", "GetMoney", "UnitLevel" })
+local plainGetMoney = GetMoney
 UnitLevel = nil
-
-local clock = 100
-GetTime = function() return clock end
 time = os.time
-
-local later = {}
-C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
-local function Flush()
-    local run = later
-    later = {}
-    for _, fn in ipairs(run) do fn() end
-end
 
 local WISDOM, ROD, SHOT, MANA = 3383, 11128, 8069, 3827
 local WISDOM_WRIT, ROD_WRIT, MANA_WRIT = 264001, 264021, 264060
@@ -57,14 +35,10 @@ local items = {
     [MANA_WRIT] = "CRAFTSMAN'S WRIT: mana potion",
     [264100] = "Some Other Forever Item",
 }
-
-local asked = {}
 C_Item = {
     GetItemInfo = function(itemID) return items[itemID] end,
     RequestLoadItemDataByID = function(itemID) asked[itemID] = true end,
 }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 
 -- Copper, the cheapest listing.
 local prices = {
@@ -76,15 +50,11 @@ local prices = {
     [SHOT] = 2,
     [MANA] = 1000,
 }
-
-local config = {}
 ns.Config = {
     Get = function(_, key) return config[key] end,
     Set = function(_, key, value) config[key] = value end,
     GetCharacterKey = function() return "Player-1-0001" end,
 }
--- Items whose record says none are listed now.
-local noneListed = {}
 ns.Prices = {
     GetValue = function(_, itemID) return prices[itemID] end,
     ListedNow = function(_, itemID)
@@ -105,15 +75,9 @@ ns.Cost = {
     FindAnyRecipeForItem = function(_, itemID) return itemID == ROD and ROD_RECIPE or nil end,
     GetMaterialValue = function(_, recipeID) return recipeID == ROD_RECIPE and 250 or nil end,
 }
-
-local bags = {}
-ns.Inventory = {
-    GetBagCounts = function() return bags end,
-    GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
-}
 -- The bank and mail, on top of the bags, for the HAVE column.
 local banked = {}
-ns.Inventory.GetOwnedCount = function(_, itemID) return (bags[itemID] or 0) + (banked[itemID] or 0) end
+ns.Inventory.GetOwnedCount = function(_, itemID) return (rig.bags[itemID] or 0) + (banked[itemID] or 0) end
 
 local side, standing = "Alliance", 4500
 UnitFactionGroup = function() return side end
@@ -123,8 +87,6 @@ C_Reputation = {
         return nil
     end,
 }
-
-ns.db = {}
 
 assert(loadfile(lfs_cwd .. "/Data/CraftsmansWrits.lua"))("Blackthornes_TS", ns)
 -- The typed writ IDs and hand-in spots are checked on their own below. The
@@ -141,12 +103,6 @@ assert(loadfile(lfs_cwd .. "/Logic/Writs.lua"))("Blackthornes_TS", ns)
 local Writs = ns.Writs
 
 local check = Suite.Check
-
-local function Row(rows, key)
-    for _, row in ipairs(rows) do
-        if row.key == key then return row end
-    end
-end
 
 --------------------------------------------------------------------------------
 print("\nthe writ list")
@@ -298,13 +254,13 @@ side = "Alliance"
 print("\nlearning what a turn-in pays")
 
 standing = 4500
-bags = { [ROD] = 2 }
+rig.bags = { [ROD] = 2 }
 Writs:OnEnable()
 check("the bags and standing are looked at once to start", Writs.held[ROD] == 2 and Writs.standing == 4500)
 
 -- Handing in: the item goes, the standing rises, the quest pays nothing.
-clock = 200
-bags = { [ROD] = 1 }
+rig.clock = 200
+rig.bags = { [ROD] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 Fire("QUEST_TURNED_IN", 94221, 0, 0)
 standing = 4580
@@ -337,10 +293,10 @@ check("after that the smallest is kept as before", learned[3].rep == 300 and lea
 learned[3] = nil
 
 -- An item sold, with no standing coming in.
-clock = 300
-bags = {}
+rig.clock = 300
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
-clock = 320
+rig.clock = 320
 Flush()
 standing = 4600
 Fire("UPDATE_FACTION")
@@ -362,17 +318,17 @@ items[SEALED] = "Sealed Journeyman's Writ"
 check("a sealed writ is told by its name", Writs:IsSealed(SEALED) == true
     and Writs:IsSealed(WISDOM_WRIT) == false and Writs.IsSealedName("Sealed Apprentice Crate") == false)
 
-clock = 400
-bags = { [SEALED] = 3 }
+rig.clock = 400
+rig.bags = { [SEALED] = 3 }
 Fire("BAG_UPDATE_DELAYED")
 check("looted ones are not openings", Writs:SealedInfo(SEALED) == nil)
 
 -- Torn open: the sealed writ goes and a Craftsman's Writ comes in.
-clock = 410
-bags = { [SEALED] = 2, [WISDOM_WRIT] = 1 }
+rig.clock = 410
+rig.bags = { [SEALED] = 2, [WISDOM_WRIT] = 1 }
 Fire("BAG_UPDATE_DELAYED")
-clock = 420
-bags = { [SEALED] = 1, [WISDOM_WRIT] = 1, [MANA_WRIT] = 1 }
+rig.clock = 420
+rig.bags = { [SEALED] = 1, [WISDOM_WRIT] = 1, [MANA_WRIT] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 
 local info = Writs:SealedInfo(SEALED)
@@ -380,8 +336,8 @@ check("each opening is counted with the writ it gave", info and info.opens == 2 
 check("the writ inside is worth the average of what came out", info.worth == 1250)
 
 -- A writ bought long after an opening is not one.
-clock = 500
-bags = { [SEALED] = 1, [WISDOM_WRIT] = 2, [MANA_WRIT] = 1 }
+rig.clock = 500
+rig.bags = { [SEALED] = 1, [WISDOM_WRIT] = 2, [MANA_WRIT] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 check("a writ bought later is not counted", Writs:SealedInfo(SEALED).opens == 2)
 
@@ -393,7 +349,7 @@ check("a writ says which sealed writ it came from", #sources == 1
 prices[MANA_WRIT] = nil
 check("no worth until every writ it gave has a price", Writs:SealedInfo(SEALED).worth == nil)
 prices[MANA_WRIT] = 2000
-bags = {}
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 
 --------------------------------------------------------------------------------
@@ -404,13 +360,13 @@ local money = 10000
 GetMoney = function() return money end
 Fire("PLAYER_MONEY")
 
-clock = 600
-bags = { [MANA] = 1 }
+rig.clock = 600
+rig.bags = { [MANA] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 
 -- An Expert turn-in: the potion goes, a coin bag comes in, the standing rises.
-clock = 610
-bags = { [COIN_BAG] = 1 }
+rig.clock = 610
+rig.bags = { [COIN_BAG] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 Fire("QUEST_TURNED_IN", 94300, 0, 0)
 standing = 4725
@@ -421,8 +377,8 @@ check("the bag that came with the turn-in is that level's coin bag",
 check("a bag never opened adds no money back", Row(Writs:GetRows(), MANA).money == 0)
 
 -- Opened: the bag goes and money comes in.
-clock = 700
-bags = {}
+rig.clock = 700
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 money = money + 5000
 Fire("PLAYER_MONEY")
@@ -432,22 +388,22 @@ check("its worth comes off the turn-in as money back", Row(Writs:GetRows(), MANA
     and Row(Writs:GetRows(), WISDOM).money == 0)
 
 -- Money first, the bag a moment later, is an opening too.
-clock = 800
-bags = { [COIN_BAG] = 1 }
+rig.clock = 800
+rig.bags = { [COIN_BAG] = 1 }
 Fire("BAG_UPDATE_DELAYED")
-clock = 900
+rig.clock = 900
 money = money + 3000
 Fire("PLAYER_MONEY")
-bags = {}
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 check("the worth is the average of every opening", Writs:BagWorth(2) == 4000)
 
 -- Sold at a vendor: no opening.
-clock = 1000
-bags = { [COIN_BAG] = 1 }
+rig.clock = 1000
+rig.bags = { [COIN_BAG] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 Fire("MERCHANT_SHOW")
-bags = {}
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 money = money + 100
 Fire("PLAYER_MONEY")
@@ -455,11 +411,11 @@ Fire("MERCHANT_CLOSED")
 check("a bag sold at a vendor is not an opening", ns.db.merchantsFavor.coinBags[COIN_BAG].opens == 2)
 
 -- Something else going while money comes in is no coin bag.
-clock = 1100
-bags = { [JUNK] = 1 }
+rig.clock = 1100
+rig.bags = { [JUNK] = 1 }
 Fire("BAG_UPDATE_DELAYED")
-clock = 1200
-bags = {}
+rig.clock = 1200
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 money = money + 700
 Fire("PLAYER_MONEY")
@@ -468,7 +424,7 @@ check("an item that never came with a turn-in is no coin bag", ns.db.merchantsFa
 -- A secret purse is no error.
 GetMoney = function() error("secret") end
 check("a secret purse is ignored, not an error", pcall(Fire, "PLAYER_MONEY"))
-GetMoney = saved.GetMoney
+GetMoney = plainGetMoney
 -- The view below is priced without them.
 ns.db.merchantsFavor.writBags, ns.db.merchantsFavor.coinBags = {}, {}
 ns.db.merchantsFavor.writRewards["Player-1-0001"][2] = nil
@@ -477,7 +433,7 @@ ns.db.merchantsFavor.writRewards["Player-1-0001"][2] = nil
 print("\nthe view on the Deals tab")
 
 standing = 4500
-bags = { [ROD_WRIT] = 2 }
+rig.bags = { [ROD_WRIT] = 2 }
 banked = { [ROD_WRIT] = 1 }
 
 local function Stub(fields)
@@ -678,7 +634,7 @@ check("the item button searches for the item", sent[#sent] == ROD)
 list.opts.onClick(Row(list.data, ROD), 1, "RightButton")
 check("right-click searches for the writ and what makes the item", many and many.ids[1] == ROD_WRIT
     and many.ids[2] == BAR and many.counts[ROD_WRIT] == 1 and many.counts[BAR] == 2)
-check("and says so in chat", printed[#printed]:find("^Searching the auction house for") ~= nil)
+check("and says so in chat", rig.printed[#rig.printed]:find("^Searching the auction house for") ~= nil)
 check("the detail says making is cheaper", Showing("^Cheaper to make:") ~= nil)
 
 local buyBox = numberBoxes[#numberBoxes]
@@ -691,7 +647,7 @@ buttons["Queue Craft"].onClick()
 check("Queue Craft queues the crafts for the Buy box", queued[ROD_RECIPE] == 3)
 buttons["Queue Craft"].onClick()
 check("and a second click adds to them", queued[ROD_RECIPE] == 6
-    and printed[#printed] == "Added 3 Golden Rod to your craft queue.")
+    and rig.printed[#rig.printed] == "Added 3 Golden Rod to your craft queue.")
 buyBox.opts.onChange(1)
 
 local wisdom = Row(list.data, WISDOM)
@@ -702,9 +658,9 @@ check("a bought item is searched with its writ, as many as it asks for", many an
     and many.counts[WISDOM] == wisdom.count)
 
 list.opts.onClick(Row(list.data, SHOT), 1, "LeftButton")
-printed = {}
+rig.printed = {}
 buttons["Search Writ"].onClick()
-check("a writ never seen says to type its name", #printed == 1 and printed[1]:find("type its name") ~= nil)
+check("a writ never seen says to type its name", #rig.printed == 1 and rig.printed[1]:find("type its name") ~= nil)
 
 goal.onSelect("exalted")
 check("a new goal is kept in Settings", config.writGoal == "exalted")
@@ -984,8 +940,3 @@ for key, value in pairs(savedDone) do _G[key] = value end
 
 show.onSelect("flips")
 check("back to the flips, the goal menu hides", goal.shown == false and #lists == 2)
-
-for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "GameTooltip", "C_Timer", "C_Reputation",
-        "UnitFactionGroup", "GetFactionInfoByID", "GetMoney", "UnitLevel" }) do
-    _G[key] = saved[key]
-end

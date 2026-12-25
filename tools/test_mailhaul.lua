@@ -7,11 +7,9 @@
 -- emptied in two goes, and an attachment still loading are all the cases where
 -- a naive "what went missing" gets it wrong.
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
+local rig = dofile(lfs_cwd .. "/tools/rig_mail_haul.lua")
+local ns, record = rig.ns, rig.record
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 local printed = {}
@@ -27,45 +25,31 @@ time = function() return now end
 date = os.date
 GetTime = function() return now end
 
---------------------------------------------------------------------------------
--- A mailbox
---------------------------------------------------------------------------------
-
-local inbox = {}
-
-ATTACHMENTS_MAX_RECEIVE = 16
-
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
     local declared = mail.declared or #(mail.items or {})
     return nil, nil, mail.sender, mail.subject, mail.money or 0, 0, 27.5, declared
 end
 
 GetInboxItem = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item or item.unloaded then return nil end
     return "Some Item", item.itemID, 133633, item.count, 1, true
 end
 
 GetInboxItemLink = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item or item.unloaded then return nil end
     return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
 end
 
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
     local i = mail.invoice
     return "seller", i.itemName, "Buyer", i.bid, i.bid, i.deposit or 0, i.cut or 0, 0
 end
-
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
 AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
 AUCTION_OUTBID_MAIL_SUBJECT = "Outbid on %s"
 
@@ -123,9 +107,6 @@ PlaySound = function(id) played[#played + 1] = id; return true end
 --------------------------------------------------------------------------------
 
 local settings = { mailReport = true, countMailAsStock = true }
-local record = {}
-
-ns.db = { mailLedger = {} }
 ns.Config = {
     Get = function(_, key) return settings[key] end,
     GetRealmKey = function() return "Testrealm-Alliance" end,
@@ -179,7 +160,7 @@ local function Close()
 end
 
 local function Take(index)
-    table.remove(inbox, index)
+    table.remove(rig.inbox, index)
     Mail:Read()
 end
 
@@ -203,7 +184,7 @@ print("")
 print("a mailbox visit is added up as mail is taken")
 --------------------------------------------------------------------------------
 
-inbox = {
+rig.inbox = {
     Sold("Linen Bag", 5000),
     Sold("Linen Bag", 3000),
     { sender = "Auction House", subject = "Auction expired: Linen Cloth",
@@ -221,11 +202,11 @@ check("and counts one sale",                           #MailHaul.visit.sales, 1)
 check("the tally over the mailbox appears",            MailReport.tally and MailReport.tally.shown, true)
 
 -- The letter from Alt: gold first, then the item, in two goes.
-inbox[3].money = 0
+rig.inbox[3].money = 0
 Mail:Read()
 check("gold taken off a letter counts",                MailHaul.visit.gold.other, 10000)
 
-inbox[3].items = {}
+rig.inbox[3].items = {}
 Mail:Read()
 check("its item counts once taken",                    MailHaul.visit.items.other[VIAL], 1)
 check("still one letter, not two",                     MailHaul.visit.letters, 1)
@@ -241,26 +222,26 @@ print("what arrives or changes while you stand there is not collected")
 
 local before = MailHaul.visit.total
 
-inbox[#inbox + 1] = Sold("Linen Bag", 8000)
+rig.inbox[#rig.inbox + 1] = Sold("Linen Bag", 8000)
 Mail:Read()
 check("a sale arriving is not gold you took",          MailHaul.visit.total, before)
 
 -- A sale whose gold the auction house is still holding reads 0, then pays out.
-inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0,
+rig.inbox[#rig.inbox + 1] = { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0,
     invoice = { itemName = "Linen Bag", bid = 4000 } }
 Mail:Read()
-inbox[#inbox].money = 4000
+rig.inbox[#rig.inbox].money = 4000
 Mail:Read()
 check("gold being released is not gold you took",      MailHaul.visit.total, before)
 
 -- An attachment that stops being readable for a moment is not one you took.
-inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction won: Wool Cloth",
+rig.inbox[#rig.inbox + 1] = { sender = "Auction House", subject = "Auction won: Wool Cloth",
     items = { { itemID = WOOL, count = 40 } } }
 Mail:Read()
-inbox[#inbox].items[1].unloaded = true
+rig.inbox[#rig.inbox].items[1].unloaded = true
 Mail:Read()
 check("an item still loading is not collected",        MailHaul.visit.items.won, nil)
-inbox[#inbox].items[1].unloaded = nil
+rig.inbox[#rig.inbox].items[1].unloaded = nil
 Mail:Read()
 check("and it is not counted when it loads again",     MailHaul.visit.items.won, nil)
 
@@ -269,7 +250,7 @@ print("")
 print("then all of it is taken")
 --------------------------------------------------------------------------------
 
-while #inbox > 0 do Take(1) end
+while #rig.inbox > 0 do Take(1) end
 
 local visit = MailHaul.visit
 check("sales and refunds and the letter add up",       visit.total, 3000 + 5000 + 10000 + 2500 + 8000 + 4000)
@@ -344,7 +325,7 @@ print("a bigger visit beats the record, with a fanfare")
 --------------------------------------------------------------------------------
 
 now = now + 3600
-inbox = { Sold("Linen Bag", 50000), Sold("Linen Bag", 1000) }
+rig.inbox = { Sold("Linen Bag", 50000), Sold("Linen Bag", 1000) }
 Open()
 Take(1)
 Take(1)
@@ -364,7 +345,7 @@ print("")
 print("nothing collected, nothing saved; the setting stops the window and the chat line")
 --------------------------------------------------------------------------------
 
-inbox = { Sold("Linen Bag", 700) }
+rig.inbox = { Sold("Linen Bag", 700) }
 Open()
 check("a visit that takes nothing makes no haul",      Close(), nil)
 check("and nothing is saved",                          #MailHaul:GetHistory(), 2)
@@ -388,10 +369,10 @@ print("")
 print("saved visits are trimmed, the report is not")
 --------------------------------------------------------------------------------
 
-inbox = {}
-for index = 1, 14 do inbox[index] = Sold("Linen Bag", 100 * index) end
+rig.inbox = {}
+for index = 1, 14 do rig.inbox[index] = Sold("Linen Bag", 100 * index) end
 Open()
-while #inbox > 0 do Take(1) end
+while #rig.inbox > 0 do Take(1) end
 local big = Close()
 local saved = MailHaul:GetHistory()[#MailHaul:GetHistory()]
 
@@ -426,17 +407,17 @@ print("a mail that drops out and comes back is not counted twice")
 -- gained 6g 12s 22c. A take going through makes the mail vanish, reappear
 -- when the inbox is refreshed, then vanish for good.
 
-inbox = { Sold("Linen Bag", 5000), Sold("Linen Bag", 3000) }
+rig.inbox = { Sold("Linen Bag", 5000), Sold("Linen Bag", 3000) }
 Open()
 
-local first = table.remove(inbox, 1)
+local first = table.remove(rig.inbox, 1)
 Mail:Read()
 check("gone once: counted",                            MailHaul.visit.total, 5000)
-table.insert(inbox, 1, first)
+table.insert(rig.inbox, 1, first)
 Mail:Read()
 check("back again: taken off",                         MailHaul.visit.total, 0)
 check("and its sale with it",                          #MailHaul.visit.sales, 0)
-table.remove(inbox, 1)
+table.remove(rig.inbox, 1)
 Mail:Read()
 check("gone for good: counted once",                   MailHaul.visit.total, 5000)
 Take(1)
@@ -456,10 +437,10 @@ print("a new mail that looks like one coming back keeps the real sale")
 -- it is the same item for the same amount it looks like the taken one coming
 -- back. The sale taken was still real, so the best sale must not lose it.
 
-inbox = { Sold("Runecloth Bag", 90000), Sold("Linen Bag", 1000) }
+rig.inbox = { Sold("Runecloth Bag", 90000), Sold("Linen Bag", 1000) }
 Open()
 Take(1)
-table.insert(inbox, Sold("Runecloth Bag", 90000))
+table.insert(rig.inbox, Sold("Runecloth Bag", 90000))
 Mail:Read()
 Take(1)
 local backlog = Close()
@@ -474,7 +455,7 @@ print("your purse is the truth for how much came in")
 local purse = 100000
 GetMoney = function() return purse end
 
-inbox = { Sold("Linen Bag", 5000), Sold("Wool Bag", 3000) }
+rig.inbox = { Sold("Linen Bag", 5000), Sold("Wool Bag", 3000) }
 Open()
 
 -- Whatever the mail says, gold only counts once the purse shows it.
@@ -494,7 +475,7 @@ check("and the split is scaled to fit",                purseHaul.gold.sold, 8000
 
 -- Sending mail or paying postage takes gold out; that is not collected, and
 -- does not cancel what was.
-inbox = { Sold("Linen Bag", 2000) }
+rig.inbox = { Sold("Linen Bag", 2000) }
 Open()
 purse = purse - 30
 MailHaul:CheckMoney()
@@ -507,7 +488,7 @@ Close()
 -- purse going up by it is not money made (a player's report, 2026-11-15).
 local hadGoldLog = ns.GoldLog
 ns.GoldLog = { IsOwnCharacter = function(_, name) return name == "Alt Surname" end }
-inbox = {
+rig.inbox = {
     { sender = "Alt Surname", subject = "gold for you", money = 50000 },
     { sender = "Friend Person", subject = "thanks", money = 700 },
     Sold("Linen Bag", 3000),
@@ -531,11 +512,11 @@ ns.GoldLog = hadGoldLog
 
 -- A look-alike moving into view after the first sale's gold reached the
 -- purse is a new mail. Taking it too is a second sale, not the first again.
-inbox = { Sold("Runecloth Bag", 90000), Sold("Linen Bag", 1000) }
+rig.inbox = { Sold("Runecloth Bag", 90000), Sold("Linen Bag", 1000) }
 Open()
 purse = purse + 90000
 Take(1)
-table.insert(inbox, 1, Sold("Runecloth Bag", 90000))
+table.insert(rig.inbox, 1, Sold("Runecloth Bag", 90000))
 Mail:Read()
 purse = purse + 90000
 Take(1)
@@ -544,11 +525,11 @@ check("two look-alike sales taken are two sales",      twice.salesCount, 2)
 check("and both count toward the total",               twice.total, 180000)
 
 -- Without the gold arriving, the same shape is one mail coming back.
-inbox = { Sold("Runecloth Bag", 90000) }
+rig.inbox = { Sold("Runecloth Bag", 90000) }
 Open()
-local bag = table.remove(inbox, 1)
+local bag = table.remove(rig.inbox, 1)
 Mail:Read()
-table.insert(inbox, 1, bag)
+table.insert(rig.inbox, 1, bag)
 Mail:Read()
 purse = purse + 90000
 Take(1)
@@ -562,7 +543,7 @@ print("")
 print("however the mailbox closes, the visit ends once")
 --------------------------------------------------------------------------------
 
-inbox = { Sold("Linen Bag", 900) }
+rig.inbox = { Sold("Linen Bag", 900) }
 Open()
 Take(1)
 local reportsNow = #shownReports
@@ -583,7 +564,7 @@ MailFrame = { HookScript = function(_, script, fn) hooks[script] = fn end }
 MailHaul:OnEnable()
 ns.RegisterEvent = realRegister
 
-inbox = { Sold("Linen Bag", 800), Sold("Linen Bag", 400) }
+rig.inbox = { Sold("Linen Bag", 800), Sold("Linen Bag", 400) }
 Open()
 Take(1)
 if hooks.OnHide then hooks.OnHide() end
@@ -599,7 +580,7 @@ print("")
 print("the tally can be closed, and goes when the mailbox does")
 --------------------------------------------------------------------------------
 
-inbox = { Sold("Linen Bag", 500), Sold("Linen Bag", 600) }
+rig.inbox = { Sold("Linen Bag", 500), Sold("Linen Bag", 600) }
 Open()
 Take(1)
 local tally = MailReport.tally
@@ -612,7 +593,7 @@ Take(1)
 check("and it stays hidden for this visit",            tally.shown, false)
 Close()
 
-inbox = { Sold("Linen Bag", 700) }
+rig.inbox = { Sold("Linen Bag", 700) }
 Open()
 Take(1)
 check("back on the next visit",                        tally.shown, true)
@@ -739,7 +720,7 @@ do
     end
     ns.db.mailHauls[realm] = history
 
-    inbox = { Sold("Linen Bag", 600) }
+    rig.inbox = { Sold("Linen Bag", 600) }
     Open()
     Take(1)
     local haul = Close()

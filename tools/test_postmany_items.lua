@@ -12,27 +12,10 @@
 --      (it would report the new listing as missing).
 --   4. The cap holds, and a post keeps the auction house's request spacing.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return false end
-local said = {}
-ns.Print = function(text) said[#said + 1] = text end
-ns.Warn = ns.Print
-ns.PrintRaw, ns.Debug = function() end, function() end
-
---------------------------------------------------------------------------------
--- A clock and timers
---------------------------------------------------------------------------------
-
-local clock = 100
-GetTime = function() return clock end
-time = time or os.time
-
-local timers = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_posting_wait.lua")
+local ns = rig.ns
 C_Timer = {
-    After = function(delay, fn) timers[#timers + 1] = { at = clock + delay, fn = fn } end,
+    After = function(delay, fn) rig.timers[#rig.timers + 1] = { at = rig.clock + delay, fn = fn } end,
     NewTicker = function() return { Cancel = function() end } end,
 }
 
@@ -40,58 +23,30 @@ C_Timer = {
 local function RunUntil(target)
     while true do
         local nextIndex, nextAt
-        for i = 1, #timers do
-            local timer = timers[i]
+        for i = 1, #rig.timers do
+            local timer = rig.timers[i]
             if timer and timer.at <= target and (not nextAt or timer.at < nextAt) then
                 nextIndex, nextAt = i, timer.at
             end
         end
         if not nextIndex then break end
-        local timer = timers[nextIndex]
-        timers[nextIndex] = false
-        clock = timer.at
+        local timer = rig.timers[nextIndex]
+        rig.timers[nextIndex] = false
+        rig.clock = timer.at
         timer.fn()
     end
-    clock = target
+    rig.clock = target
 end
-
---------------------------------------------------------------------------------
--- A player with bags, and an auction house that shows what it was sent only
--- once we say so
---------------------------------------------------------------------------------
-
-local bags = {}
-maxStacks = {}
-
-C_Item = {
-    GetItemInfo = function(itemID)
-        return "item", nil, 2, 1, 1, "Consumable", "", maxStacks[itemID] or 20
-    end,
-}
 
 C_Container = {
     GetContainerItemLink = function() return nil end,
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return { itemID = entry.itemID, stackCount = entry.stackCount, isLocked = false }
     end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
 
 -- What the auction house has been sent, and what it shows when read.
 local sent, listed, queries = {}, {}, 0
@@ -107,35 +62,7 @@ C_AuctionHouse = {
 }
 
 local function Show(itemID) listed[#listed + 1] = { itemID = itemID } end
-
-ns.db = {}
-ns.Config = {
-    Get = function(_, k)
-        if k == "undercutCopper" then return 1 end
-        if k == "staleAfterSeconds" then return 48 * 3600 end
-        if k == "postDuration" then return 2 end
-        return nil
-    end,
-    GetPriceTable = function() return {} end,
-    GetRealmKey = function() return "TestRealm" end,
-}
 ns.Scanner = { isAuctionHouseOpen = true, isScanning = false, IsCommodity = function() return false end }
-ns.Prices = { GetValue = function() return 1000 end }
-ns.Inventory = {
-    GetCarriedBags = function() return { 0 } end,
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, entry in ipairs(bags[0] or {}) do
-            if entry.itemID == itemID then total = total + entry.stackCount end
-        end
-        return total
-    end,
-    GetOwnedCount = function() return 0 end,
-}
-ns.Recipes = { GetAccountWide = function() return {} end, GetAny = function() return nil end }
-ns.Queue = { GetShoppingList = function() return {} end, GetAll = function() return {} end }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 
 -- The request queue: sends at once, and remembers when a post went out.
 local noted = 0
@@ -146,8 +73,6 @@ ns.AHQueue = {
     Yield = function() end,
     NoteSend = function() noted = noted + 1 end,
 }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 ns.Util.HasFunction = function(path)
     return path == "C_AuctionHouse.GetNumOwnedAuctions"
         or path == "C_AuctionHouse.GetOwnedAuctionInfo"
@@ -159,19 +84,13 @@ local sendDelay = 0
 ns.Util.WhenAuctionReady = function(action)
     if sendDelay > 0 then C_Timer.After(sendDelay, action) else action() end
 end
-ns.Util.GetItemLabel = function(i) return "item" .. tostring(i) end
-ns.Util.FormatMoney = function(c) return tostring(c) end
-
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Auctions.lua"))("Blackthornes_TS", ns)
 
 local Posting, Auctions = ns.Posting, ns.Auctions
 
 local check = Suite.Same
 
 local function Said(pattern)
-    for _, text in ipairs(said) do
+    for _, text in ipairs(rig.said) do
         if tostring(text):find(pattern) then return true end
     end
     return false
@@ -180,16 +99,16 @@ end
 local OIL, POTION, CLOTH, ORE, HERB, GEM, BOLT, VIAL = 20748, 929, 2589, 2770, 765, 774, 2996, 3371
 
 local function Reset()
-    clock, timers, listed, sent, said, queries, noted = 100, {}, {}, {}, {}, 0, 0
+    rig.clock, rig.timers, listed, sent, rig.said, queries, noted = 100, {}, {}, {}, {}, 0, 0
     sendDelay = 0
     Posting.pending, Posting.others = nil, nil
     Posting.manyRefused = {}
     Auctions.confirmToken, Auctions.lastRefresh, Auctions.sentAt = 0, nil, nil
     ns.db.postedAuctions = nil
-    bags = { [0] = {} }
+    rig.bags = { [0] = {} }
     for _, id in ipairs({ OIL, POTION, CLOTH, ORE, HERB, GEM, BOLT, VIAL }) do
         maxStacks[id] = 1
-        table.insert(bags[0], { itemID = id, stackCount = 1 })
+        table.insert(rig.bags[0], { itemID = id, stackCount = 1 })
     end
     -- The first reading this visit, so new listings can be told from old.
     Auctions:ReadOwned()
@@ -297,7 +216,7 @@ check("six items are being confirmed", #Posting:AllPending(), 6)
 check("a seventh need not wait", (Posting:CanPost(HERB)), true)
 local filled = {}
 for extra = 1, Posting.MAX_CONFIRMING - 6 do
-    local fake = { itemID = 900000 + extra, startedAt = clock }
+    local fake = { itemID = 900000 + extra, startedAt = rig.clock }
     Posting.others[fake.itemID] = fake
     filled[#filled + 1] = fake
 end

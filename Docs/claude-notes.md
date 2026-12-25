@@ -4005,7 +4005,11 @@ A new suite takes its checks from `tools/suite.lua`, which the runner loads:
 `local check = Suite.Check` (label, condition) or `Suite.Same` (label, got,
 wanted), and `Suite.Keep({ ... })` for the globals it sets. It writes no
 counter and no closing lines. `tools/fitgame.lua` is a fake game whose words
-have widths, for tests of what fits.
+have widths, for tests of what fits. `tools/rig_*.lua` hold a setup several
+suites share (bags and a price list, a mailbox, the Profit tab). A suite
+starts one with `local rig = dofile(lfs_cwd .. "/tools/rig_bags.lua")`; its
+first line says what it is for. What a suite changes it writes on `rig`
+(`rig.bags = {}`), or the setup won't see it.
 
 ## Craft Cost and Profit in the profession window: keeping it smooth (2026-11-17)
 

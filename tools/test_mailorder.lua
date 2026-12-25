@@ -22,57 +22,41 @@ Suite.Keep({ "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem", "GetInbox
 
 local function noop() end
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
+local rig = dofile(lfs_cwd .. "/tools/rig_mail_haul.lua")
+local ns, record = rig.ns, rig.record
 ns.RegisterCommand = noop
-ns.RegisterEvent = function() return true end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 
 local clock = 1790000000
 GetTime = function() return clock end
 time = function() return clock end
 
---------------------------------------------------------------------------------
--- A mailbox, newest first
---------------------------------------------------------------------------------
-
--- Each mail: { sender, subject, money, daysLeft, items = { { itemID, count } },
---              invoice = { itemName, bid, cut, deposit } }
-local inbox = {}
-
-ATTACHMENTS_MAX_RECEIVE = 16
-
-GetInboxNumItems = function() return #inbox end
-
+-- Each mail, newest first: { sender, subject, money, daysLeft,
+--   items = { { itemID, count } }, invoice = { itemName, bid, cut, deposit } }
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
     return nil, nil, mail.sender, mail.subject, mail.money or 0, 0, mail.daysLeft, #(mail.items or {})
 end
 
 GetInboxItem = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item then return nil end
     return "Some Item", item.itemID, 133633, item.count, 1, true
 end
 
 GetInboxItemLink = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item then return nil end
     return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
 end
 
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
     local i = mail.invoice
     return "seller", i.itemName, "Buyer", i.bid, i.bid, i.deposit or 0, i.cut or 0, 0
 end
-
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
 
 local LINEN_BAG, CLOTH = 4238, 2589
 local itemNames = { [LINEN_BAG] = "Linen Bag", [CLOTH] = "Linen Cloth" }
@@ -85,15 +69,7 @@ CreateFrame = function()
         if type(key) == "string" and key:match("^%u") then return noop end
     end })
 end
-
---------------------------------------------------------------------------------
--- The addon around it
---------------------------------------------------------------------------------
-
-local record = {}
 local who, legacy = "Player-1-0001", "Tester-Testrealm"
-
-ns.db = { mailLedger = {} }
 ns.Config = {
     Get = function() return nil end,
     GetRealmKey = function() return "Testrealm-Alliance" end,
@@ -123,7 +99,7 @@ local function Sale(money, bid, daysLeft)
 end
 
 local function Reset()
-    inbox = {}
+    rig.inbox = {}
     ns.db.mailLedger = {}
     who, legacy = "Player-1-0001", "Tester-Testrealm"
     Mail.inboxUpdatedThisVisit = true
@@ -140,18 +116,18 @@ print("a sale arriving while an older one of the item waits in the box")
 Reset()
 
 -- The first sale's gold is held, so its mail stays in the box.
-inbox = { Sale(0, 300, 29.0) }
+rig.inbox = { Sale(0, 300, 29.0) }
 Mail:Read()
 check("the held sale is written down from its invoice", Summary().net, 300)
 
 -- An hour later a second sale of the same bag lands on top.
-inbox = { Sale(900, 900, 29.9), Sale(0, 300, 28.9) }
+rig.inbox = { Sale(900, 900, 29.9), Sale(0, 300, 28.9) }
 Mail:Read()
 check("two sales",                                      Summary().sold, 2)
 check("each with its own figure",                       Summary().net, 1200)
 check("only the first is still being paid",             Summary().estimated, 1)
 
-inbox[2].money = 300
+rig.inbox[2].money = 300
 Mail:Read()
 check("the held gold lands on the right sale",          Summary().estimated, 0)
 check("and the total stands",                           Summary().net, 1200)
@@ -161,9 +137,9 @@ check("looking again changes nothing",                  Summary().net, 1200)
 
 -- Both paid, the older one simply left in the box.
 Reset()
-inbox = { Sale(300, 300, 29.0) }
+rig.inbox = { Sale(300, 300, 29.0) }
 Mail:Read()
-inbox = { Sale(900, 900, 29.9), Sale(300, 300, 28.9) }
+rig.inbox = { Sale(900, 900, 29.9), Sale(300, 300, 28.9) }
 Mail:Read()
 check("a sale left in the box does not hide the next",  Summary().net, 1200)
 
@@ -174,12 +150,12 @@ print("a look-alike sale that cannot be priced yet")
 
 -- The older sale has neither gold nor an invoice yet; the newer is paid.
 Reset()
-inbox = { Sale(700, 700, 29.9), Sale(0, nil, 29.0) }
+rig.inbox = { Sale(700, 700, 29.9), Sale(0, nil, 29.0) }
 Mail:Read()
 check("nothing is written down while one cannot be priced", Summary().sold, 0)
 check("and it says it is waiting",                      Mail.awaitingAmount, 1)
 
-inbox[2].money = 450
+rig.inbox[2].money = 450
 Mail:Read()
 check("both, once it can be",                           Summary().sold, 2)
 check("each from its own mail",                         Summary().net, 1150)
@@ -189,11 +165,11 @@ check("and not again",                                  Summary().sold, 2)
 
 -- The other way round: the newer one waits.
 Reset()
-inbox = { Sale(0, nil, 29.9), Sale(700, 700, 29.0) }
+rig.inbox = { Sale(0, nil, 29.9), Sale(700, 700, 29.0) }
 Mail:Read()
 check("the paid older sale is written down",            Summary().net, 700)
 
-inbox[1].money = 450
+rig.inbox[1].money = 450
 Mail:Read()
 check("and the newer one when it can be priced",        Summary().net, 1150)
 check("two sales",                                      Summary().sold, 2)
@@ -207,7 +183,7 @@ print("the old shared list starts one character, not every one")
 -- of its Linen Bag sales still in its box.
 Reset()
 who = "Player-main"
-inbox = { Sale(300, 300, 29.5), Sale(400, 400, 29.0) }
+rig.inbox = { Sale(300, 300, 29.5), Sale(400, 400, 29.0) }
 Mail:Read()
 local ledger = Mail:GetLedger()
 ledger.seen, ledger.seenBy, ledger.seenSeeded = ledger.seenBy[who], nil, nil
@@ -218,7 +194,7 @@ check("the main's first reading writes nothing again",  #ledger.entries, 2)
 
 -- Months later a new character sells a Linen Bag of its own.
 who = "Player-new"
-inbox = { Sale(500, 500, 29.9) }
+rig.inbox = { Sale(500, 500, 29.9) }
 Mail:Read()
 check("a new character's first sale is written down",   #ledger.entries, 3)
 Mail:Read()
@@ -238,7 +214,7 @@ ledger.entries = {
     { t = 2, kind = "sold", who = who, name = "Linen Bag", net = 260 },
 }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { Sale(650, 650, 29.9), Sale(700, 700, 29.0) }
+rig.inbox = { Sale(650, 650, 29.9), Sale(700, 700, 29.0) }
 Mail:Read()
 check("two new sales are not taken for the old ones",   #ledger.entries, 4)
 check("and their gold is counted",                      Summary().net, 250 + 260 + 650 + 700)
@@ -251,7 +227,7 @@ ledger.entries = {
     { t = 2, kind = "sold", who = legacy, name = "Linen Bag", net = 400 },
 }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { Sale(400, 400, 29.5), Sale(300, 300, 29.0) }
+rig.inbox = { Sale(400, 400, 29.5), Sale(300, 300, 29.0) }
 Mail:Read()
 check("sales under the old key are not written again",  #ledger.entries, 2)
 check("so the gold is not doubled",                     Summary().net, 700)
@@ -261,7 +237,7 @@ Reset()
 ledger = Mail:GetLedger()
 ledger.entries = { { t = 1, kind = "sold", who = who, name = "Linen Bag", net = 325, estimated = true } }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0, daysLeft = 29,
+rig.inbox = { { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0, daysLeft = 29,
     invoice = { itemName = "Linen Bag", bid = 300, cut = 15, deposit = 40 } } }
 Mail:Read()
 check("a held sale matches its estimate",               #ledger.entries, 1)
@@ -271,7 +247,7 @@ Reset()
 ledger = Mail:GetLedger()
 ledger.entries = { { t = 1, kind = "expired", who = who, name = "Linen Cloth", itemID = CLOTH, quantity = 60 } }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
+rig.inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
     items = { { itemID = CLOTH, count = 20 }, { itemID = CLOTH, count = 20 } } } }
 Mail:Read()
 check("a part-taken return is not written again",       #ledger.entries, 1)
@@ -281,7 +257,7 @@ Reset()
 ledger = Mail:GetLedger()
 ledger.entries = { { t = 1, kind = "expired", who = who, name = "Linen Cloth", itemID = CLOTH, quantity = 20 } }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
+rig.inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
     items = { { itemID = CLOTH, count = 20 }, { itemID = CLOTH, count = 20 } } } }
 Mail:Read()
 check("a return counted by its first stack is not written again", #ledger.entries, 1)
@@ -291,7 +267,7 @@ Reset()
 ledger = Mail:GetLedger()
 ledger.entries = { { t = 1, kind = "expired", who = who, name = "Linen Cloth", itemID = CLOTH, quantity = 10 } }
 ledger.seenBy = { ["Player-main"] = {} }
-inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
+rig.inbox = { { sender = "Auction House", subject = "Auction expired: Linen Cloth", daysLeft = 29,
     items = { { itemID = CLOTH, count = 20 } } } }
 Mail:Read()
 check("a new return of another size is written down",   #ledger.entries, 2)

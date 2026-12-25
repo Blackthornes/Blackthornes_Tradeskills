@@ -7,53 +7,8 @@
 -- once, for the most either makes. Off unless ticked; greyed while Craft
 -- First is off.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.Debug, ns.Warn = function() end, function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.RegisterEvent = function() return true end
-
-local function Stub(fields)
-    local frame = fields or {}
-    frame.GetParent = frame.GetParent or function() return Stub() end
-    frame.IsVisible = frame.IsVisible or function() return true end
-    return setmetatable(frame, { __index = function(self, key)
-        local noop = function() end
-        rawset(self, key, noop)
-        return noop
-    end })
-end
-
--- A button that remembers its label, whether it shows and is enabled, and
--- runs its click.
-local function Button(text, onClick)
-    return Stub({
-        text = text, shown = true, enabled = true, onClick = onClick,
-        label = Stub(),
-        SetText = function(self, value) self.text = value end,
-        Show = function(self) self.shown = true end,
-        Hide = function(self) self.shown = false end,
-        SetShown = function(self, on) self.shown = on and true or false end,
-        IsShown = function(self) return self.shown end,
-        SetEnabledState = function(self, on) self.enabled = on and true or false end,
-        Click = function(self) self.onClick() end,
-    })
-end
-
-local function Shower()
-    return Stub({
-        shown = true,
-        Show = function(self) self.shown = true end,
-        Hide = function(self) self.shown = false end,
-        SetShown = function(self, on) self.shown = on and true or false end,
-        IsShown = function(self) return self.shown end,
-    })
-end
-
-CreateFrame = function() return Stub() end
-C_Timer = { After = function() end, NewTicker = function() return Stub() end }
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_panel.lua")
+local ns, Stub, Button, Shower, settings = rig.ns, rig.Stub, rig.Button, rig.Shower, rig.settings
 
 ns.Theme = {
     CreateLabel = function() return Stub({ SetText = function() end }) end,
@@ -76,9 +31,6 @@ ns.Util = {
     GetItemName = function(id, fallback) return names[id] or fallback end,
 }
 ns.COLORS = { profit = "ff4fd18b", warn = "ffffaa00", accent = "ffffd100", loss = "ffff0000" }
-
-local settings = {}
-ns.Config = { Get = function(_, key) return settings[key] end, Set = function(_, k, v) settings[k] = v end }
 ns.SisterKeeps = { CraftFirst = function() return settings.sellHoldsCraftFirst == true end }
 
 -- Two rows feed the same recipe (the Spyglass): one makes 3, the other 2.
@@ -148,12 +100,12 @@ for _, ask in ipairs(asked) do
 end
 check("for the most either makes", spyglass == 3)
 check("the other recipe for its own count", hood == 4)
-check("chat says how many rows went in", printed[#printed] == "Added 3 crafts to your queue.")
+check("chat says how many rows went in", rig.printed[#rig.printed] == "Added 3 crafts to your queue.")
 check("the drawer is drawn again", refreshed >= 1)
 check("then Queue All hides, nothing is left to queue", PostPanel.queueAll.shown == false)
 
 print("\none row's Queue button")
-queue, asked, printed = {}, {}, {}
+queue, asked, rig.printed = {}, {}, {}
 local row = Stub({ name = Stub(), detail = Stub({ SetText = function() end, GetWidth = function() return 200 end }),
     icon = Stub(), quantity = Shower(), post = Button("List"), priceField = false })
 row.quantity.SetLimits = function() end
@@ -176,7 +128,7 @@ check("in the amount box's place", row.quantity.shown == false)
 check("the button can be clicked", row.queue.enabled)
 row.queue:Click()
 check("it asks for what the bags make", #asked == 1 and asked[1].recipeID == 500 and asked[1].crafts == 3)
-check("chat names the craft", printed[#printed] == "Added 3 Ornate Spyglass to your queue.")
+check("chat names the craft", rig.printed[#rig.printed] == "Added 3 Ornate Spyglass to your queue.")
 UpdateRow(row, line)
 check("then it says Queued", row.queue.text:find("Queued", 1, true) ~= nil)
 check("and takes no more clicks", row.queue.enabled == false)
@@ -210,10 +162,10 @@ check("what one sells for as it is", tip.lines[4] == "A Bolt of Silk Cloth sells
 check("and where the rest goes", tip.lines[5] == "Anything else it needs goes on your shopping list.")
 
 print("\na queue that says no")
-queue, asked, printed = {}, {}, {}
+queue, asked, rig.printed = {}, {}, {}
 ns.Butler.QueueCraft = function() return false, "the queue would not take it" end
 PostPanel:QueueRow(Lines()[1])
-check("chat says why", printed[#printed] == "the queue would not take it")
+check("chat says why", rig.printed[#rig.printed] == "the queue would not take it")
 ns.Butler.QueueCraft = function() error("boom") end
 check("a queue that raises changes nothing", PostPanel:QueueRow(Lines()[1]) == false)
 
