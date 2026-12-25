@@ -732,7 +732,12 @@ local function AuctionNow(itemID, auction, link, risk)
     if not auction then return nil end
     local prices = ns.Prices
     if not (prices and prices.GetScanValue and prices.IsStale) then return nil end
-    if prices:IsStale(itemID) then return nil end
+    -- A random suffix copy is judged by its own suffix's reading, which
+    -- GetSuffixRival holds to the same age: a check of that suffix alone
+    -- leaves the item's own age as it was.
+    local suffixRival, isSuffix
+    if link and prices.GetSuffixRival then suffixRival, isSuffix = prices:GetSuffixRival(link) end
+    if not isSuffix and prices:IsStale(itemID) then return nil end
     -- "Prefer TSM Prices:" has TSM's price standing in for this scan,
     -- so the scan's cheapest listing says nothing about today either, for
     -- a random suffix copy as much as any other.
@@ -741,8 +746,6 @@ local function AuctionNow(itemID, auction, link, risk)
     local rival
     -- A random suffix copy compares with its own suffix's listings only:
     -- with none up, the player is the only seller and nothing has dropped.
-    local suffixRival, isSuffix
-    if link and prices.GetSuffixRival then suffixRival, isSuffix = prices:GetSuffixRival(link) end
     if isSuffix then
         rival = suffixRival
     else

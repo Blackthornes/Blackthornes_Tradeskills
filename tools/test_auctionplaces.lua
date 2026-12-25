@@ -164,6 +164,45 @@ check("Check Places starts", MyAuctions:CheckPlaces())
 check("each item once, the suffix key kept", #searched == 3 and searched[1].itemID == 1
     and searched[2].itemID == 2 and searched[3].itemID == 3 and searched[1].quiet)
 check("done when the list is empty", MyAuctions.checking == nil)
+
+-- Leaving the auction house drops the search with no answer. Check Places
+-- stayed marked as running until /reload.
+local answer
+ns.Scanner.ScanItem = function(_, itemID, callback)
+    searched[#searched + 1] = { itemID = itemID }
+    answer = callback
+    return true
+end
+local handlers = {}
+ns.RegisterEvent = function(_, event, fn) handlers[event] = fn return true end
+if MyAuctions.OnEnable then MyAuctions:OnEnable() end
+searched, timers = {}, {}
+MyAuctions:CheckPlaces()
+check("one search is out", MyAuctions.checking ~= nil and #searched == 1)
+local first, before = answer, MyAuctions.version
+ns.Scanner.isAuctionHouseOpen = false
+if handlers.AUCTION_HOUSE_CLOSED then handlers.AUCTION_HOUSE_CLOSED() end
+check("leaving ends it", MyAuctions.checking == nil and MyAuctions.version > before)
+ns.Scanner.isAuctionHouseOpen = true
+check("back again, it can run", MyAuctions:CanCheckPlaces() == true)
+local late = timers
+timers = {}
+MyAuctions:CheckPlaces()
+check("and does", #searched == 2)
+first()
+for _, fn in ipairs(late) do fn() end
+check("the first run's answer and wait move nothing in the second", #searched == 2)
+
+-- A search dropped while still there (a scan stopped by hand) is waited out.
+late = timers
+timers = {}
+for _, fn in ipairs(late) do fn() end
+check("a search that never answers is passed over", #searched == 3)
+answer()
+answer()
+check("one answer moves on once", #searched == 4)
+answer()
+check("and it ends", MyAuctions.checking == nil)
 ns.Scanner.isAuctionHouseOpen = false
 check("not away from the auction house", MyAuctions:CheckPlaces() == false)
 

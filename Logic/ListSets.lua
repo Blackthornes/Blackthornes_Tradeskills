@@ -366,6 +366,19 @@ function ListSets:Active()
     end
 end
 
+--- Look at a row again in `seconds`, only while it is still in the same wait.
+--- Each wait has a number of its own: a refused buy paid again has the same
+--- state as before, and the first one's timer put the row back to Buy while
+--- the second was under way, so it could be paid for twice.
+local function WaitOn(run, row, seconds, onLate)
+    local state = row.state
+    row.wait = (row.wait or 0) + 1
+    local wait = row.wait
+    After(seconds, function()
+        if ListSets.run == run and row.wait == wait and row.state == state then onLate() end
+    end)
+end
+
 --- What the rows not got yet still cost, leaving out row `skip`.
 local function StillToPay(run, skip)
     local cost = 0
@@ -390,9 +403,7 @@ function ListSets:Buy(i)
     if not ok then return end
     row.state, row.quote = "asking", nil
     Changed()
-    After(self.QUOTE_WAIT, function()
-        if ListSets.run == run and row.state == "asking" then ListSets:Let(row) end
-    end)
+    WaitOn(run, row, self.QUOTE_WAIT, function() ListSets:Let(row) end)
 end
 
 --- Is a row waiting on the game?
@@ -430,9 +441,7 @@ function ListSets:PriceUpdated(total)
     end
     row.state, row.quote = "quoted", total
     Changed()
-    After(self.QUOTE_WAIT, function()
-        if ListSets.run == run and row.state == "quoted" then ListSets:Let(row) end
-    end)
+    WaitOn(run, row, self.QUOTE_WAIT, function() ListSets:Let(row) end)
 end
 
 --- Confirm: pay the price the game gave.
@@ -452,8 +461,9 @@ function ListSets:Confirm(i)
     if not ok then return self:Let(row) end
     row.state = "buying"
     Changed()
-    After(self.BUY_WAIT, function()
-        if ListSets.run == run and row.state == "buying" then row.state = "todo"; Changed() end
+    WaitOn(run, row, self.BUY_WAIT, function()
+        row.state = "todo"
+        Changed()
     end)
 end
 

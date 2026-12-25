@@ -2214,22 +2214,35 @@ end
 -- cheapest). A repeat is the same value AND the same book: a new listing up
 -- the book, or a cheaper copy of a dear suffix, leaves the item's cheap end
 -- and so its value alone, and was skipped as "seen" for a minute.
+--
+-- `part` names the part of the item looked at, when it was not all of it: one
+-- suffix, or "browse" for a search by a suffix's name. The caller keeps the
+-- suffixes' own prices; the item's is only written when it has none.
 function Scanner:RecordPassive(itemID, marketValue, minBuyout, quantity, rivalMin, ownMin, ignoredLow, ladder, partial,
-    book)
+    book, part)
     if not itemID or not marketValue or marketValue <= 0 then return false end
 
     self.passiveSeen = self.passiveSeen or {}
 
     local now = GetTime()
-    local seen = self.passiveSeen[itemID]
+    local looks, key = self.passiveSeen, itemID
+    if part then
+        self.passiveParts = self.passiveParts or {}
+        looks, key = self.passiveParts[itemID] or {}, part
+        self.passiveParts[itemID] = looks
+    end
+    local seen = looks[key]
 
     if seen and seen.price == marketValue and seen.book == book and (now - seen.at) < PASSIVE_REPEAT_SECONDS then
         return false
     end
 
-    self.passiveSeen[itemID] = { at = now, price = marketValue, book = book }
+    looks[key] = { at = now, price = marketValue, book = book }
 
-    ns.Prices:Record(itemID, marketValue, minBuyout, quantity or 0, time(), rivalMin, ownMin, ignoredLow, ladder, partial)
+    if not part or not ns.Prices:HasScanPrice(itemID) then
+        ns.Prices:Record(itemID, marketValue, minBuyout, quantity or 0, time(), rivalMin, ownMin, ignoredLow, ladder,
+            partial or part ~= nil)
+    end
 
     self.passiveCount = (self.passiveCount or 0) + 1
 
@@ -2274,6 +2287,21 @@ function Scanner.BookKey(minBuyout, quantity, rivalMin, ownMin, partial, bySuffi
     return table.concat(parts, ":")
 end
 
+--- Did the search on show name this item's suffix ("of the Wolf")? Its rows
+--- are then only the suffixes that match, not all of the item. A text the
+--- item's own name holds too brings every suffix.
+function Scanner:SearchedBySuffix(item)
+    local text = self.browseText
+    if not text or type(item.suffixes) ~= "table" then return false end
+    local base = Util.GetItemName and Util.GetItemName(item.itemID)
+    if type(base) ~= "string" or base:lower():find(text, 1, true) then return false end
+    for suffix in pairs(item.suffixes) do
+        local name = ns.Prices.SuffixName(item.itemID, suffix)
+        if name and name:lower():find(text, 1, true) then return true end
+    end
+    return false
+end
+
 --- Read the shared browse results after somebody else's query filled them.
 function Scanner:CapturePassiveBrowse()
     if not self:PassiveCaptureEnabled() then return 0 end
@@ -2292,7 +2320,7 @@ function Scanner:CapturePassiveBrowse()
         if self:HeldAfterBuy(item.itemID, item.price) then
             -- The listing just bought, still in the browse row: not read.
         elseif self:RecordPassive(item.itemID, item.price, item.price, item.quantity,
-            item.rivalMin, item.ownMin) then
+            item.rivalMin, item.ownMin, nil, nil, nil, nil, self:SearchedBySuffix(item) and "browse" or nil) then
             learned = learned + 1
         end
         Scanner.RecordRowSuffixes(item, time())
@@ -2335,6 +2363,7 @@ end
 --- search, the same price again is another listing, not a repeat.
 function Scanner:ForgetPassive(itemID)
     if self.passiveSeen and itemID then self.passiveSeen[itemID] = nil end
+    if self.passiveParts and itemID then self.passiveParts[itemID] = nil end
 end
 
 --------------------------------------------------------------------------------
@@ -2383,8 +2412,14 @@ end
 --- A query went out (hooked, after the client's own). Only a plain browse by
 --- an item's name, with no filter that could hide it, is waited on.
 function Scanner:NameSearchSent(query)
-    self.nameSearch = nil
+    self.nameSearch, self.browseText = nil, nil
     if self.isBrowsing or self.sendingOwnBrowse or type(query) ~= "table" then return end
+
+    -- What was typed, without the quotes of an exact search (SearchedBySuffix).
+    if type(query.searchString) == "string" then
+        local text = query.searchString:lower():gsub('"', ""):match("^%s*(.-)%s*$")
+        self.browseText = text ~= "" and text or nil
+    end
 
     if (tonumber(query.minLevel) or 0) > 0 or (tonumber(query.maxLevel) or 0) > 0 then return end
     if type(query.itemClassFilters) == "table" and #query.itemClassFilters > 0 then return end
@@ -2461,7 +2496,8 @@ end
 
 -- `bySuffix` ({ [suffix] = listings }) is the same book split by random
 -- suffix, when it has any: it counts toward whether this is a new look.
-function Scanner:CapturePassiveListings(itemID, listings, partial, bySuffix)
+-- `suffix` is set when the search was for that one suffix alone.
+function Scanner:CapturePassiveListings(itemID, listings, partial, bySuffix, suffix)
     if not self:PassiveCaptureEnabled() then return false end
 
     -- Empty is not recorded; see the rules above.
@@ -2476,7 +2512,7 @@ function Scanner:CapturePassiveListings(itemID, listings, partial, bySuffix)
     if ns.Prices.KeepBeforeLook then ns.Prices:KeepBeforeLook(itemID) end
 
     local learned = self:RecordPassive(itemID, marketValue, minBuyout, quantity, rivalMin, ownMin, ignoredLow, ladder,
-        partial, Scanner.BookKey(minBuyout, quantity, rivalMin, ownMin, partial, bySuffix))
+        partial, Scanner.BookKey(minBuyout, quantity, rivalMin, ownMin, partial, bySuffix), suffix)
 
     if learned and ns.Persist then ns.Persist:SaveLater() end
     if learned then self:RedrawAfterLearn() end
@@ -2791,6 +2827,18 @@ function Scanner:ITEM_SEARCH_RESULTS_UPDATED(_, itemKey)
     -- As on the commodity path: a book only partly read gives no count.
     local partial = not Scanner.HasFullResults("C_AuctionHouse.HasFullItemSearchResults", key)
 
+    -- A key that names a suffix finds that suffix's listings and no others:
+    -- they say nothing about the rest of the item (Prices:RecordSuffixLook).
+    local only = tonumber(key.itemSuffix) or 0
+    if only ~= 0 then
+        if ours then
+            self:FinishItemScan(itemID, listings, false, partial, only)
+        elseif self:CapturePassiveListings(itemID, listings, partial, bySuffix, only) then
+            ns.Prices:RecordSuffixLook(itemID, only, listings, time(), partial)
+        end
+        return
+    end
+
     if not ours then
         if self:CapturePassiveListings(itemID, listings, partial, bySuffix) and next(bySuffix)
             and ns.Prices.CommitSuffixes then
@@ -2804,7 +2852,8 @@ function Scanner:ITEM_SEARCH_RESULTS_UPDATED(_, itemKey)
     if next(bySuffix) and ns.Prices.CommitSuffixes then ns.Prices:CommitSuffixes(itemID, bySuffix, time()) end
 end
 
-function Scanner:FinishItemScan(itemID, listings, isCommodity, partial)
+-- @param suffix set when the search was for that one random suffix alone
+function Scanner:FinishItemScan(itemID, listings, isCommodity, partial, suffix)
     local pending = self.pendingItem
     self.pendingItem = nil
 
@@ -2817,15 +2866,16 @@ function Scanner:FinishItemScan(itemID, listings, isCommodity, partial)
     -- "fresh" and "empty" both mean the auction house answered. They are told
     -- apart because an empty answer is information -- there is nothing listed
     -- -- while no answer at all leaves us on old data.
-    local status = "fresh"
+    local status = marketValue and "fresh" or "empty"
 
-    if marketValue then
+    if suffix then
+        ns.Prices:RecordSuffixLook(itemID, suffix, listings, time(), partial)
+    elseif marketValue then
         ns.Prices:Record(itemID, marketValue, minBuyout, quantity, nil, rivalMin, ownMin, ignoredLow, ladder, partial)
     else
         -- The search came back with nothing in it. Recording that is the whole
         -- point of asking: it clears the rival price, so the next listing
         -- cannot undercut a seller who has already sold out or expired.
-        status = "empty"
         ns.Prices:RecordEmpty(itemID)
     end
 
