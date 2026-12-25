@@ -1046,6 +1046,7 @@ function Auctions:ReadOwned(opts)
                         auctionID = info.auctionID,
                         itemID = itemID,
                         link = listing.link,
+                        quantity = quantity,
                         unit = listing.unit,
                         ends = listing.ends,
                         band = listing.band,

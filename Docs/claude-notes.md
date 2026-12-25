@@ -931,7 +931,7 @@ written when they change; never rename it), so `AltLevelUp:CanLearn`
 (Butler's "Mail Recipes to Who Can Learn Them:" and "Can Learn:") offers
 a recipe that needs one only to an alt seen with it
 (`AltLevelUp.HasSpecialty`; a master smith counts as Weaponsmith), and
-`PlayingCanLearn` keeps it here only with it. An alt not played since
+`PlayingCouldLearn` keeps it here only with it. An alt not played since
 has none. Butler needed no change. Tested in `tools/test_learnnext.lua`
 and `tools/test_altlevelup.lua`.
 
@@ -1179,8 +1179,8 @@ from `QUEST_TURNED_IN` by the writ's `quest` in `Data/CraftsmansWrits.lua`
 (`Writs:MarkDone`), and from `C_QuestLog.IsQuestFlaggedCompleted` at login
 and when the list opens (`Writs:ReadFlagged`), only when `UnitGUID` reads.
 Done means `time() < resetAt`; no clean-up, the next turn-in writes over
-its own mark. The reset is `Writs.SecondsToReset` (`C_DateAndTime.GetSecondsUntilDailyReset`,
-then `GetQuestResetTime`, in a pcall). Without one the clock words hide and
+its own mark. The reset came from `C_DateAndTime.GetSecondsUntilDailyReset`,
+then `GetQuestResetTime`, in a pcall. Without one the clock words hide and
 a turn-in counts for a day (a mark from an earlier session clears once the
 game's done flag reads false). The row gets a green Done Today tag and
 fades in place; the line over the list (moved up from the foot, as in the
@@ -1209,7 +1209,6 @@ Build all four fixes (2026-12-09). In `Data/CraftsmansWrits.lua`:
   after the cut-off is done for good, an older one is the old daily mark.
   The clocks, the ticker and `DealsWrits:Tick` are gone; the words are
   "Done", "Done: N of M", "N done." and "Each order can be done once."
-  `Writs.SecondsToReset` stays only for `/bts probe`.
 - `GetRows` leaves out writs above the character's level
   (`Writs.LevelAllows`; all show when `UnitLevel` won't read).
 - `GetPlan` counts the camp quests still to do first (`QuestsLeft`), then

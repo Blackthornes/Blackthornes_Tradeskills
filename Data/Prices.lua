@@ -1663,7 +1663,7 @@ function Prices:GetValue(itemID, which)
     -- Asked only for a stale price nobody else replaced, and only while it
     -- is loaded and can say when it saw an item.
     local auctionator = not filled and scanned and ns.AuctionatorPrices
-    if auctionator and auctionator.NewerThan and (not auctionator.AgeCall or auctionator.AgeCall())
+    if auctionator and auctionator.NewerThan and auctionator.Call("GetAuctionAgeByItemID")
         and self:IsStale(itemID) then
         local age = self:GetAge(itemID)
         if age and auctionator:NewerThan(itemID, age) then
