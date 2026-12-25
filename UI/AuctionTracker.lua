@@ -478,7 +478,6 @@ function AuctionTrackerUI:Build()
     local soldLabel = Theme.CreateLabel(body, "small", "muted", "LEFT")
     soldLabel:SetPoint("TOPLEFT", PAD + 2, -6)
     soldLabel:SetText(L["Sold Today:"])
-    self.soldLabel = soldLabel
 
     local soldValue = Theme.CreateLabel(body, "small", "gilt", "LEFT")
     pcall(soldValue.SetFont, soldValue, Theme.FONT, Theme.sizes.small, "OUTLINE")
@@ -744,7 +743,6 @@ function AuctionTrackerUI:Layout(now)
 
     self.empty:SetShown(nothingUp)
     self.headings:SetShown(not nothingUp)
-    if #list == 0 then y = 44 + self.ROW + 6 end
     self.footer:SetText(L.Format("%d up", self.upCount or 0))
     self:PlaceThumb(#list, y)
     self.frame:SetHeight(HEADER + 1 + y + 26)

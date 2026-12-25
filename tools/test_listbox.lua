@@ -182,7 +182,13 @@ do
         IsCollapsed = function() return false end,
         Height = function(_, full) return full end,
     }
-    ns.UI = { ApplyWaitLabel = noop, FindAuctionFrame = function() return nil end }
+    ns.UI = { ApplyWaitLabel = noop, FindAuctionFrame = function() return nil end,
+        GetAuctionBar = function()
+            local bar = CreateFrame("Frame")
+            bar.title = CreateFrame("Frame")
+            return bar
+        end }
+    ns.Titanforged = { Dress = noop }
 
     Load(ns, "/Core/Util.lua")
     Load(ns, "/Logic/Posting.lua")

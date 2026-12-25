@@ -711,10 +711,6 @@ end
 --- The tooltip is in the client's language ("Benötigt Lederverarbeitung
 --- (140)" on a German client), so its name goes through Recipes.
 local function BookProfession(name)
-    for _, profession in pairs(Book().PROFESSIONS) do
-        if profession == name then return profession end
-    end
-
     local recipes = ns.Recipes
     if recipes and type(recipes.EnglishProfessionName) == "function" then
         local ok, english = pcall(recipes.EnglishProfessionName, name)
@@ -1365,8 +1361,6 @@ local function Money(copper)
     return Util.FormatMoney(copper, { short = true })
 end
 
-local WAY_NAMES = { vendor = L["vendor"], auction = L["auction"], disenchant = L["disenchant"] }
-
 --- "Mira Ashvale (Tailoring 162)" for the alt who can learn a recipe now,
 --- "Mira Ashvale at Tailoring 115 (has 98)" when none can yet; nil when no
 --- alt the character playing can mail has the profession and lacks it.
@@ -1464,8 +1458,6 @@ function RecipeBook:TooltipLines(itemID)
         local word = value.backWay and Profit and Profit.WAY_LABELS and Profit.WAY_LABELS[value.backWay]
         if word then
             text = L.Format("%s  (by %s)", text, Profit.WayColored(value.backWay, word))
-        elseif value.backWay then
-            text = L.Format("%s  (by %s)", text, WAY_NAMES[value.backWay] or value.backWay)
         end
         lines[#lines + 1] = { L["Profit per craft"], text, color = value.profit >= 0 and "profit" or "loss" }
 

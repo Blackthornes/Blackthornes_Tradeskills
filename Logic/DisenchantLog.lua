@@ -215,8 +215,6 @@ local function Chime(big)
     if kit then pcall(ns.PlaySound or PlaySound, kit, "Master") end
 end
 
-DisenchantLog._Flash, DisenchantLog._Chime = Flash, Chime
-
 --- Whether disenchant results go to chat ("Disenchant Results:" in
 -- Settings, `disenchantChat`; on unless unticked, a player asked
 -- 2026-11-13). Off, the chat lines stop; recording, the notes on screen
@@ -445,13 +443,10 @@ DisenchantLog._IsDisenchant = IsDisenchant
 -- `disenchantLog`: bands, items, recent. Nothing reads it for prices; the
 -- plain record is never moved, mixed or cleared.
 local SALVAGER_SPELL = 1263056
-DisenchantLog.SALVAGER_SPELL = SALVAGER_SPELL
 -- The buff a Salvager puts on you nearby, "Boosted Disenchanting" (seen in
 -- game 2026-11-24 with /bts delog).
 local SALVAGER_BUFF = 1283701
 local SALVAGER_BUFF_NAME = "boosted disenchanting"
-DisenchantLog.SALVAGER_BUFF = SALVAGER_BUFF
-DisenchantLog.SALVAGER_ITEM = 279985
 DisenchantLog.SALVAGER_IDLE = 600
 
 -- Buffs kept with each recent disenchant, for /bts delog.
@@ -1037,7 +1032,6 @@ function DisenchantLog:OnLootReady()
     cast = nil
 
     local results, itemID, from = {}, pending.itemID, pending.from
-    local any = false
 
     for slot = 1, slots do
         -- Matched and counted inside the pcall too: in an instance the client
@@ -1062,13 +1056,10 @@ function DisenchantLog:OnLootReady()
         if not gotInfo then quantity = 1 end
 
         results[materialID] = (results[materialID] or 0) + quantity
-        any = true
 
         local source = LootSourceItem(slot)
         if source then itemID, from = source, "loot" end
     end
-
-    if not any then return end
 
     if not itemID then
         self:Miss(L["the game did not say which item was disenchanted"])

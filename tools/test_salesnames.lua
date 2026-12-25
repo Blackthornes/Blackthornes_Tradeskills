@@ -143,7 +143,7 @@ ns.Recipes = {
         return characterRecord
     end,
     GetAll = function() return {} end,
-    GetAccountWide = function()
+    GetAccountWideOutputs = function()
         return { [1] = { outputItemID = LINEN_BAG }, [2] = { outputItemID = VIAL } }
     end,
 }

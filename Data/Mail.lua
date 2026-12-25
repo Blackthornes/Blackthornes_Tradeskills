@@ -41,9 +41,6 @@ local MAX_ATTACHMENTS = tonumber(_G.ATTACHMENTS_MAX_RECEIVE) or 16
 local MAX_LEDGER = 2000
 local LEDGER_KEEP_DAYS = 60
 local LEDGER_KEEP_ANYWAY = 400
-Mail.MAX_LEDGER = MAX_LEDGER
-Mail.LEDGER_KEEP_DAYS = LEDGER_KEEP_DAYS
-Mail.LEDGER_KEEP_ANYWAY = LEDGER_KEEP_ANYWAY
 
 --------------------------------------------------------------------------------
 -- Storage
@@ -459,7 +456,6 @@ function Mail:ReadInvoice(index)
         itemName = itemName,
         buyer = playerName,
         bid = tonumber(bid),
-        buyout = tonumber(buyout),
         deposit = tonumber(deposit),
         cut = tonumber(consignment),
         -- How long the auction house is still holding the gold for. While that
@@ -550,13 +546,10 @@ function Mail:OutputNames()
     if kept and now and kept.at == now then return kept.names end
 
     -- Only each recipe's output is read, so the list that copies nothing
-    -- is asked first: GetAccountWide copies every recipe of every
-    -- character, and this ran once for each name not yet matched (a slow
-    -- frame five seconds after login, 2026-11-26).
-    local Recipes = ns.Recipes
-    local source = Recipes and Recipes.GetAccountWideOutputs and Recipes:GetAccountWideOutputs()
-        or Recipes and Recipes.GetAccountWide and Recipes:GetAccountWide()
-        or (Recipes and Recipes:GetAll()) or {}
+    -- is asked: GetAccountWide copies every recipe of every character, and
+    -- this ran once for each name not yet matched (a slow frame five
+    -- seconds after login, 2026-11-26).
+    local source = ns.Recipes:GetAccountWideOutputs()
 
     -- Only items the client already holds are looked at. Asking about one it
     -- does not would fetch it into the small item cache, and a walk over
@@ -623,36 +616,6 @@ function Mail:ResolveItemName(name)
     if found then self.nameCache[name] = found end
 
     return found
-end
-
---- Crafted items the addon knows of, as a set. Kept for the session: it is
---- asked on every item the game loads, and walking every recipe each time
---- would be wasted work.
-function Mail:OutputSet()
-    if self.outputSet then return self.outputSet end
-
-    -- Only each recipe's output is read, so the list that copies nothing
-    -- is asked first: GetAccountWide copies every recipe of every
-    -- character, and this ran once for each name not yet matched (a slow
-    -- frame five seconds after login, 2026-11-26).
-    local Recipes = ns.Recipes
-    local source = Recipes and Recipes.GetAccountWideOutputs and Recipes:GetAccountWideOutputs()
-        or Recipes and Recipes.GetAccountWide and Recipes:GetAccountWide()
-        or (Recipes and Recipes:GetAll()) or {}
-
-    local set = {}
-    for _, recipe in pairs(source) do
-        local itemID = type(recipe) == "table" and recipe.outputItemID
-        if itemID then set[itemID] = true end
-    end
-
-    self.outputSet = set
-    return set
-end
-
---- Recipes were added, so a sale filed by name may be one of them now.
-function Mail:ForgetOutputSet()
-    self.outputSet = nil
 end
 
 --- A sale filed by name only gets its item once the game loads that item.
@@ -976,8 +939,6 @@ local function ShrunkFrom(key, gone)
     return nil
 end
 
-Mail._ShrunkFrom = ShrunkFrom
-
 --- Drop the oldest entries once there are more than MAX_LEDGER, or once they
 --- are older than LEDGER_KEEP_DAYS, keeping at least LEDGER_KEEP_ANYWAY. Each
 --- one dropped is handed to Profit by method, which keeps it small.
@@ -1290,8 +1251,8 @@ end
 --- What the ledger says about one item, or about everything.
 --
 -- @param itemID optional; nil totals the lot
--- @return { sold, soldUnits, returned, returnedUnits, expired, cancelled,
---           net, gross, cut, deposit, firstAt, lastAt }
+-- @return { sold, soldUnits, returned, expired, cancelled,
+--           net, gross, cut, deposit, lastAt }
 --- Item IDs by name, learned from ledger entries that carry both.
 --
 -- A sale mail names its item but has no attachment, so a sale gets an id only
@@ -1390,7 +1351,7 @@ function Mail:GetSummary(itemID)
         -- halves mean opposite things: an expiry is the auction house telling
         -- you nobody wanted it at that price, a cancellation is you changing
         -- your mind. Only the first is evidence about demand.
-        returned = 0, returnedUnits = 0,
+        returned = 0,
         expired = 0, cancelled = 0,
         net = 0, gross = 0, cut = 0, deposit = 0,
         -- Sales priced from the invoice because the gold had not been released
@@ -1417,7 +1378,6 @@ function Mail:GetSummary(itemID)
                 totals.deposit = totals.deposit + (entry.deposit or 0)
             else
                 totals.returned = totals.returned + 1
-                totals.returnedUnits = totals.returnedUnits + (entry.quantity or 1)
 
                 if entry.kind == "removed" then
                     totals.cancelled = totals.cancelled + 1
@@ -1426,7 +1386,6 @@ function Mail:GetSummary(itemID)
                 end
             end
 
-            if not totals.firstAt or entry.t < totals.firstAt then totals.firstAt = entry.t end
             if not totals.lastAt or entry.t > totals.lastAt then totals.lastAt = entry.t end
         end
     end
@@ -1451,11 +1410,9 @@ function Mail:GetSummary(itemID)
                 totals.expired = totals.expired + (record.expired or 0)
                 totals.returned = totals.returned + (record.expired or 0)
                 totals.net = totals.net + (record.net or 0)
-                totals.restored = true
 
                 local at = record.lastAt
                 if at and at > 0 then
-                    if not totals.firstAt or at < totals.firstAt then totals.firstAt = at end
                     if not totals.lastAt or at > totals.lastAt then totals.lastAt = at end
                 end
             end

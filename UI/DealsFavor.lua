@@ -517,12 +517,6 @@ local function BuildDetail(parent)
     detail.makeRow:SetPoint("RIGHT", body, "RIGHT", inset, 0)
     detail.makeRow:SetHeight(22)
 
-    detail.makeLine = Theme.CreateLabel(detail.makeRow, "small", "profit")
-    detail.makeLine:SetPoint("TOPLEFT", 0, -2)
-    detail.makeLine:SetPoint("RIGHT", detail.makeRow, "RIGHT", -104, 0)
-    detail.makeLine:SetWordWrap(true)
-    detail.makeLine:SetJustifyV("TOP")
-
     detail.queueButton = Widgets.CreateButton(detail.makeRow, L["Queue Craft"], function()
         QueueBundle(state.selected)
     end, { width = 96, height = 20 })
@@ -534,12 +528,6 @@ local function BuildDetail(parent)
     detail.sums = Lines(body, 5)
     detail.sums:SetPoint("TOPLEFT", detail.costHeading, "BOTTOMLEFT", 0, -8)
     detail.sums:SetPoint("RIGHT", body, "RIGHT", inset, 0)
-
-    detail.note = Theme.CreateLabel(body, "tiny", "dim")
-    detail.note:SetPoint("TOPLEFT", detail.sums, "BOTTOMLEFT", 0, -10)
-    detail.note:SetPoint("RIGHT", body, "RIGHT", inset, 0)
-    detail.note:SetWordWrap(true)
-    detail.note:SetJustifyV("TOP")
 
     detail.crateButton = Widgets.CreateButton(detail, L["Search Crate"], function()
         SearchCrate(state.selected)
@@ -582,7 +570,6 @@ function UpdateDetail(entry)
     detail.empty:SetShown(not shown)
     local made = shown and entry.best and entry.best.made and entry.best.make and entry.best.buy
     detail.makeRow:SetShown(made and true or false)
-    detail.makeLine:SetShown(made and true or false)
     detail.queueButton:SetShown(made and true or false)
     for _, part in ipairs({ detail.icon, detail.title, detail.subtitle, detail.bundleHeading, detail.bundles,
             detail.costHeading, detail.sums, detail.crateButton, detail.bundleButton,
@@ -632,12 +619,8 @@ function UpdateDetail(entry)
     if made then
         local best = entry.best
         -- The bundle row says "(make)"; both prices sit on its hover.
-        detail.makeLine:SetText("")
         detail.queueButton.tooltipText = L.Format("Adds %d bundles of %s to your craft queue.", state.buy,
             ItemName(best.itemID))
-        local ok, height = pcall(detail.makeLine.GetStringHeight, detail.makeLine)
-        height = ok and tonumber(height) or 0
-        detail.makeRow:SetHeight(math.max(22, math.ceil(height) + 4))
         detail.costHeading:SetPoint("TOPLEFT", detail.makeRow, "BOTTOMLEFT", 0, -12)
     else
         detail.costHeading:SetPoint("TOPLEFT", detail.bundles, "BOTTOMLEFT", 0, -12)
@@ -661,8 +644,6 @@ function UpdateDetail(entry)
     end
     parts[#parts + 1] = L["Prices are the cheapest listings from your last scan, or a vendor's where one sells it."]
     detail.leadNote = table.concat(parts, " ")
-    detail.note:SetText(detail.leadNote)
-    detail.note:Hide()
     FitDetail()
 end
 
@@ -715,7 +696,6 @@ local function CountGold(value)
     local goal = widgets.goal
     if not goal then return end
     local label = goal.gold
-    goal.goldTarget = value
 
     if not value then
         goal.goldShown = nil

@@ -206,15 +206,6 @@ function QueueActions:NoteMade(entry, itemID, count)
     Changed()
 end
 
---- Take the mark off an item.
-function QueueActions:Unmark(itemID)
-    local marks = self:GetMarks(false)
-    if marks and marks[itemID] then
-        marks[itemID] = nil
-        Changed()
-    end
-end
-
 --- Cut every mark down to what the bags hold now.
 function QueueActions:Settle()
     local marks = self:GetMarks(false)
@@ -270,9 +261,7 @@ end
 
 --- Is the item on one of Butler's own lists that keep it: Always keep,
 --- Always bank, or Always mail to another character? Read only, in a
---- pcall, and false without Butler. A player marked a Philosopher's Stone
---- Always Keep in Butler and Sell Marked still offered the one the queue
---- made (Discord, 2026-12-06).
+--- pcall, and false without Butler.
 function QueueActions:ButlerKeeps(itemID)
     local butler = rawget(_G, "BlackthornesButler")
     local verdicts = type(butler) == "table" and butler.Verdicts

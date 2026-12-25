@@ -174,11 +174,9 @@ function TrainerRecipes:Read()
     local hidden = Lookup("GetTrainerServiceTypeFilter") and Lookup("SetTrainerServiceTypeFilter")
         and not Call("GetTrainerServiceTypeFilter", "unavailable")
     if hidden then
-        self.flipping = true
         Call("SetTrainerServiceTypeFilter", "unavailable", 1)
         Lines()
         Call("SetTrainerServiceTypeFilter", "unavailable", 0)
-        self.flipping = false
     end
 
     if changed > 0 then

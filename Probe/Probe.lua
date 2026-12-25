@@ -75,7 +75,6 @@ function Probe:SampleTradeskill()
     local sample = {
         recipeCount = #recipeIDs,
         capturedAt = time(),
-        professionLines = professionLines,
         recipes = {},
     }
 

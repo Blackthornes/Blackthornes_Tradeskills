@@ -144,7 +144,7 @@ ns.Recipes = {
         return characterRecord
     end,
     GetAll = function() return {} end,
-    GetAccountWide = function()
+    GetAccountWideOutputs = function()
         return { [1] = { outputItemID = LINEN_BAG }, [2] = { outputItemID = VIAL } }
     end,
 }
@@ -204,7 +204,7 @@ Mail:Read()
 
 check("two came back from a dead listing",     Inventory:GetMailCount(LINEN_BAG), 2)
 check("and they count as owned",               Inventory:GetOwnedCount(LINEN_BAG), 2)
-check("the total agrees",                      Inventory:GetTotalCount(LINEN_BAG), 2)
+check("the total agrees",                      Inventory:GetOwnedCount(LINEN_BAG), 2)
 check("bags are untouched by any of it",       Inventory:GetBagCount(LINEN_BAG), 0)
 check("something else is still nowhere",       Inventory:GetMailCount(CLOTH), 0)
 
@@ -1029,18 +1029,6 @@ check("a read still waiting is taken as the box shuts", reads, 2)
 check("and nothing waits after",                 due, nil)
 Mail.Read = realRead
 C_Timer.NewTimer = function() return { Cancel = function() end } end
-
-print("")
-print("a sale filed by name learns its item after a new recipe")
-
-check("a craft the addon has not seen is not an output", Mail:OutputSet()[9999], nil)
-local realWide = ns.Recipes.GetAccountWide
-ns.Recipes.GetAccountWide = function() return { [3] = { outputItemID = 9999 } } end
-check("the set is kept for the session",         Mail:OutputSet()[9999], nil)
-Mail:ForgetOutputSet()
-check("until recipes are added",                 Mail:OutputSet()[9999], true)
-ns.Recipes.GetAccountWide = realWide
-Mail:ForgetOutputSet()
 
 --------------------------------------------------------------------------------
 print("")

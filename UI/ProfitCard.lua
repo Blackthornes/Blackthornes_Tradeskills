@@ -218,7 +218,6 @@ function ProfitCard:Show(analysis, anchor)
     local sum = ns.Profit and ns.Profit.Sum and ns.Profit:Sum(analysis)
     if not sum then return false end
     local frame = self:Build()
-    self.recipeID = sum.recipeID
     self:Fill(sum)
 
     -- Beside what was clicked; once dragged, its kept spot wins on show.
@@ -249,7 +248,6 @@ end
 
 function ProfitCard:Hide()
     if self.frame then self.frame:Hide() end
-    self.recipeID = nil
 end
 
 function ProfitCard:IsShown()

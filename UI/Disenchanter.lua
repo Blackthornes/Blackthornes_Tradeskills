@@ -313,10 +313,6 @@ function Disenchanter:Disarm()
     return true
 end
 
-function Disenchanter:IsArmed()
-    return self.itemID ~= nil and self.overlay ~= nil and self.overlay:IsShown()
-end
-
 function Disenchanter:OnEnable()
     ns.RegisterEvent(self, "PLAYER_REGEN_DISABLED", function()
         local overlay = Disenchanter.overlay

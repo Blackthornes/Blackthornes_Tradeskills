@@ -382,7 +382,7 @@ Prices:Record(2593, 700, 700, 4, time(), 700)     -- a search during the scan
 ns.db.sweepSeenByRealm = { TestRealm = 1 }
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 2592 }, minPrice = 950, totalQuantity = 2 },
-}, true)
+}, { ended = true, whole = true })
 check("a whole sweep marks the unseen item sold out", Prices:Get(2589).rivalMin == nil
     and Prices:Get(2589).min == nil and Prices:Get(2589).quantity == 0)
 check("and keeps what it is worth", Prices:Get(2589).market == 400)
@@ -397,7 +397,7 @@ ns.db.sweepSeenByRealm = { TestRealm = 40 }
 for id = 5000, 5039 do Prices:Record(id, 400, 400, 5, before, 400) end
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 5000 }, minPrice = 400, totalQuantity = 5 },
-}, true)
+}, { ended = true, whole = true })
 check("a sweep much smaller than the last clears nothing", Prices:Get(5001).rivalMin == 400
     and Prices:Get(5039).quantity == 5)
 
@@ -406,7 +406,7 @@ check("a sweep much smaller than the last clears nothing", Prices:Get(5001).riva
 -- share only grew, so nothing was ever marked sold out again.
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 5000 }, minPrice = 400, totalQuantity = 5 },
-}, true)
+}, { ended = true, whole = true })
 check("the next sweep of that size is trusted", Prices:Get(5001).rivalMin == nil
     and Prices:Get(5039).quantity == 0)
 
@@ -417,12 +417,12 @@ ns.db.sweepSeenByRealm, ns.db.sweepRefusedByRealm = { TestRealm = 40 }, nil
 for id = 5000, 5039 do Prices:Record(id, 400, 400, 5, before, 400) end
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 5000 }, minPrice = 400, totalQuantity = 5 },
-}, true)
+}, { ended = true, whole = true })
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 5000 }, minPrice = 400, totalQuantity = 5 },
     { itemKey = { itemID = 5001 }, minPrice = 400, totalQuantity = 5 },
     { itemKey = { itemID = 5002 }, minPrice = 400, totalQuantity = 5 },
-}, true)
+}, { ended = true, whole = true })
 check("two small stray sweeps in a row clear nothing", Prices:Get(5039).quantity == 5)
 
 -- The first whole sweep on a realm has no size to compare with, so what
@@ -432,7 +432,7 @@ ns.db.sweepSeenByRealm, ns.db.sweepRefusedByRealm = nil, nil
 for id = 5000, 5039 do Prices:Record(id, 400, 400, 5, before, 400) end
 Scanner:CommitBrowseResults({
     { itemKey = { itemID = 5000 }, minPrice = 400, totalQuantity = 5 },
-}, true)
+}, { ended = true, whole = true })
 check("a first sweep far smaller than the saved book clears nothing",
     Prices:Get(5039).quantity == 5)
 

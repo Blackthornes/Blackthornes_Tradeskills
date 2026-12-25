@@ -169,7 +169,6 @@ local function Block(kit, make, fill, tip)
     empty:SetPoint("RIGHT", holder, "RIGHT", -14, 0)
     empty:SetJustifyH("LEFT")
     empty:SetWordWrap(true)
-    block.holder, block.empty = holder, empty
 
     local function Paint(row, lit)
         row.band:SetColorTexture(Theme.Unpack(lit and "glassHover" or (row.index % 2 == 1 and "glass" or "glassAlt")))
@@ -1146,7 +1145,7 @@ function OnePage.data(kit)
             accept = function()
                 local n = log[act](log)
                 if n > 0 then ns.Print(done(n)) end
-                if UI.RefreshSettingsPlain then UI:RefreshSettingsPlain() end
+                if UI.RefreshSettings then UI:RefreshSettings() end
                 kit:Sync()
             end,
         })

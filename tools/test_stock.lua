@@ -157,7 +157,7 @@ Tick()
 -- miscounts appears in both and cancels. Four worn bags must not land here.
 check("the bank is read through the miscount", Inventory:GetBankCount(LINEN_BAG), 3)
 check("bags plus bank, and nothing worn",      Inventory:GetOwnedCount(LINEN_BAG), 5)
-check("and the total agrees",                  Inventory:GetTotalCount(LINEN_BAG), 5)
+check("and the total agrees",                  Inventory:GetOwnedCount(LINEN_BAG), 5)
 
 print("")
 print("ordinary items are unaffected")

@@ -51,10 +51,6 @@ DisenchantBuys.intents = {}
 -- Broken (Logic/DisenchantLedger.lua) keeps it with the buy.
 DisenchantBuys.intentFrom = {}
 
-local function Ledger()
-    return ns.DisenchantLedger
-end
-
 local function Now()
     return type(time) == "function" and time() or 0
 end
@@ -90,13 +86,6 @@ function DisenchantBuys:Count(itemID)
     return count > 0 and count or 0
 end
 
---- When the item was last marked, or nil.
-function DisenchantBuys:MarkedAt(itemID)
-    local marks = self:GetMarks(false)
-    local mark = marks and itemID and marks[tonumber(itemID)]
-    return type(mark) == "table" and tonumber(mark.at) or nil
-end
-
 --- Add `count` to an item's mark.
 function DisenchantBuys:Add(itemID, count)
     itemID, count = tonumber(itemID), tonumber(count)
@@ -121,7 +110,7 @@ function DisenchantBuys:Mark(itemID, count)
     local have = self:Count(itemID)
     if have >= count then return end
     self:Add(itemID, count - have)
-    local ledger = Ledger()
+    local ledger = ns.DisenchantLedger
     if ledger then pcall(ledger.MarkedByHand, ledger, itemID, count - have) end
 end
 
@@ -131,7 +120,7 @@ function DisenchantBuys:Unmark(itemID)
     itemID = tonumber(itemID)
     if marks and itemID and marks[itemID] ~= nil then
         marks[itemID] = nil
-        local ledger = Ledger()
+        local ledger = ns.DisenchantLedger
         if ledger then pcall(ledger.Left, ledger, itemID, 0) end
         Changed()
     end
@@ -145,7 +134,7 @@ function DisenchantBuys:Used(itemID, count, results, atSalvager)
     itemID = tonumber(itemID)
     local mark = marks and itemID and marks[itemID]
     if type(mark) ~= "table" then return end
-    local ledger = Ledger()
+    local ledger = ns.DisenchantLedger
     if ledger then
         for _ = 1, math.max(1, tonumber(count) or 1) do
             pcall(ledger.Broke, ledger, itemID, results, atSalvager)
@@ -154,21 +143,6 @@ function DisenchantBuys:Used(itemID, count, results, atSalvager)
     mark.count = (tonumber(mark.count) or 0) - (tonumber(count) or 1)
     if mark.count <= 0 then marks[itemID] = nil end
     Changed()
-end
-
---- Marked items, by item ID: list of { itemID, count }.
-function DisenchantBuys:List()
-    local list = {}
-    local marks = self:GetMarks(false)
-    if not marks then return list end
-    for itemID, mark in pairs(marks) do
-        local count = type(mark) == "table" and tonumber(mark.count) or 0
-        if type(itemID) == "number" and count > 0 then
-            list[#list + 1] = { itemID = itemID, count = count }
-        end
-    end
-    table.sort(list, function(a, b) return a.itemID < b.itemID end)
-    return list
 end
 
 --------------------------------------------------------------------------------
@@ -200,7 +174,7 @@ function DisenchantBuys:OnBought(itemID, quantity, paid)
     if not self:Intended(itemID) then return end
 
     self:Add(itemID, quantity)
-    local ledger, record = Ledger(), nil
+    local ledger, record = ns.DisenchantLedger, nil
     if ledger then
         local ok, buy = pcall(ledger.Bought, ledger, itemID, quantity, paid, self.intentFrom[itemID])
         if ok then record = buy end
@@ -278,7 +252,7 @@ function DisenchantBuys:Settle()
             changed = true
         else
             local held = self:Held(itemID)
-            local ledger = Ledger()
+            local ledger = ns.DisenchantLedger
             if held <= 0 then
                 marks[itemID] = nil
                 if ledger then pcall(ledger.Left, ledger, itemID, 0) end

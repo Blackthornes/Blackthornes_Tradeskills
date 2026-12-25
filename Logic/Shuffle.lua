@@ -474,9 +474,8 @@ function Shuffle:Build(itemID, count, mine, done, now)
     local run = self.run
     local index, cache, found = self:Index(mine), {}, {}
 
-    local value = self:Best(itemID, cache)
+    local value, how = self:Best(itemID, cache)
     local start = { itemID = itemID, count = count, value = (value or 0) * count }
-    local _, how = self:Best(itemID, cache)
     local first = Step("start", itemID, count, how or "ah", start.value)
 
     local queue = { { itemID = itemID, count = count, spent = 0, leftover = 0, steps = { first },
@@ -513,9 +512,6 @@ function Shuffle:Build(itemID, count, mine, done, now)
             Done()
         elseif type(C_Timer) == "table" and C_Timer.After then
             C_Timer.After(0, Work)
-        else
-            now = true
-            Work()
         end
     end
 
@@ -585,9 +581,6 @@ end
 -- @return the list's index and name, or nil and why
 function Shuffle:AddToList(way)
     local lists = ns.ShoppingLists
-    if not (way and lists and lists.All and lists.Make and lists.Add) then
-        return nil, L["Shopping lists aren't ready yet."]
-    end
     local name = Shuffle.ItemName(way.startID) or tostring(way.startID)
     local index
     for i, list in ipairs(lists:All() or {}) do

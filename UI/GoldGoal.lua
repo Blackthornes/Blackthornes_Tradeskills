@@ -277,7 +277,6 @@ function GoldGoalUI:Build()
     emblem:SetPoint("BOTTOMRIGHT", -2, 2)
     emblem:SetTexture(EMBLEM)
     emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    self.emblem = ring
     -- In the glass look the coin stands bare, with no box round it.
     if Theme.Glass and Theme.Glass() == true then
         Theme.Bare(ring)
@@ -419,7 +418,6 @@ function GoldGoalUI:Build()
     end
 
     -- A gold gem at each end, in a little glow.
-    self.caps = {}
     -- Kept 6 pixels in from the window's edge and clear of the coin's ring.
     for index, side in ipairs({ "LEFT", "RIGHT" }) do
         local inset = side == "LEFT" and 2 or -2
@@ -433,7 +431,6 @@ function GoldGoalUI:Build()
         cap:SetTexture(GEM)
         cap:SetSize(12, 12)
         cap:SetPoint("CENTER", track, side, inset, 0)
-        self.caps[index] = cap
     end
 
     -- The star at the end of the gold, breathing.
@@ -1223,19 +1220,6 @@ function GoldGoalUI.TookValue(seconds)
     if hours >= 2 then return L.Format("%d hours", hours) end
     if hours == 1 then return L["1 hour"] end
     return L["under an hour"]
-end
-
---- "Took 11 days", "Took 3 hours", "Took under an hour".
-function GoldGoalUI.TookText(seconds)
-    seconds = tonumber(seconds)
-    if not seconds then return nil end
-    local days = math.floor(seconds / 86400)
-    if days >= 2 then return L.Format("Took %d days", days) end
-    if days == 1 then return L["Took 1 day"] end
-    local hours = math.floor(seconds / 3600)
-    if hours >= 2 then return L.Format("Took %d hours", hours) end
-    if hours == 1 then return L["Took 1 hour"] end
-    return L["Took under an hour"]
 end
 
 --- "Tuesday, 612g" for a day this week, "612g, 12 days ago" before it.

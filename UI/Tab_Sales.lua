@@ -233,7 +233,6 @@ local function CreateRow(row)
     row.indent = 0
     row.tradeMode = false
 
-
     -- By item's columns, shown only on its rows.
     row.cells = {}
     for _, column in ipairs(COLUMNS) do
@@ -380,7 +379,6 @@ local function UpdateItemColumns(row, item, place)
     cells.last:SetTextColor(Theme.Unpack("dim"))
 end
 
---- One event: a listing that sold, expired, or that you pulled.
 --- The By item row's hover: what sold in the period, and in all.
 local function ShowSoldTooltip(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -485,53 +483,6 @@ local function UpdateEventRow(row, entry)
 
     row.when:SetText(Util.FormatAgeAgo(entry.t and (time() - entry.t)))
     row.when:SetTextColor(Theme.Unpack("dim"))
-end
-
---- One item, everything the ledger holds about it rolled together.
-local function UpdateItemRow(row, item)
-    row.name:SetText(ItemLabel(item.itemID, item.name))
-    ApplyNameColor(row.name, item.itemID)
-
-    row.amount:SetText(Util.FormatMoney(item.net, { short = true }))
-    row.amount:SetTextColor(Theme.Unpack(item.net > 0 and "profit" or "muted"))
-
-    local parts = {}
-
-    -- Units rather than listings, because a listing is not a useful unit of
-    -- anything -- except that a sale's quantity is usually unknown, so the two
-    -- are the same number more often than not and saying "sold" twice would
-    -- be noise.
-    parts[#parts + 1] = L.Format("%d sold", item.sold)
-
-    if item.expired > 0 then
-        parts[#parts + 1] = L.Format("%d expired", item.expired)
-    end
-
-    if item.cancelled > 0 then
-        parts[#parts + 1] = L.Format("%d cancelled", item.cancelled)
-    end
-
-    if (item.lostDeposits or 0) > 0 then
-        parts[#parts + 1] = L.Format("deposits lost %s",
-            Util.FormatMoney(item.lostDeposits, { short = true, noColor = true }))
-    end
-
-    if item.costed + item.guessed > 0 then
-        parts[#parts + 1] = item.guessed > 0 and L.Format("profit %s est.", SignedMoney(item.profit))
-            or L.Format("profit %s", SignedMoney(item.profit))
-    end
-
-    row.detail:SetText(table.concat(parts, "  ·  "))
-    row.detail:SetTextColor(Theme.Unpack("muted"))
-
-    if item.sellThrough then
-        row.when:SetText(L.Format("%d%% sold through",
-            math.floor(item.sellThrough * 100 + 0.5)))
-        row.when:SetTextColor(Theme.ProfitColor(item.sellThrough >= 0.5 and 1 or -1))
-    else
-        row.when:SetText(Util.FormatAgeAgo(item.lastAt and (time() - item.lastAt)))
-        row.when:SetTextColor(Theme.Unpack("dim"))
-    end
 end
 
 --- How long until a listing ends, or that it has.
@@ -1010,8 +961,6 @@ local function UpdateRow(row, data, index)
         UpdateListingRow(row, data)
     elseif data.kind then
         UpdateEventRow(row, data)
-    else
-        UpdateItemRow(row, data)
     end
 end
 
@@ -1306,27 +1255,21 @@ end
 --- Everything the ledger holds, as one set of totals.
 local function Totals(items)
     local totals = {
-        sold = 0, soldUnits = 0, expired = 0, cancelled = 0,
-        net = 0, cut = 0, estimated = 0, items = 0, restored = false,
-        profit = 0, costed = 0, guessed = 0, uncosted = 0, lostDeposits = 0,
+        sold = 0, expired = 0, cancelled = 0, net = 0, cut = 0, items = 0,
+        profit = 0, costed = 0, guessed = 0, lostDeposits = 0,
     }
 
     for _, item in ipairs(items) do
         totals.lostDeposits = totals.lostDeposits + (item.lostDeposits or 0)
         totals.sold = totals.sold + item.sold
-        totals.soldUnits = totals.soldUnits + item.soldUnits
         totals.expired = totals.expired + item.expired
         totals.cancelled = totals.cancelled + item.cancelled
         totals.net = totals.net + item.net
         totals.cut = totals.cut + item.cut
-        totals.estimated = totals.estimated + item.estimated
         totals.profit = totals.profit + item.profit
         totals.costed = totals.costed + item.costed
         totals.guessed = totals.guessed + item.guessed
-        totals.uncosted = totals.uncosted + item.uncosted
         totals.items = totals.items + 1
-
-        if item.restored then totals.restored = true end
     end
 
     local judged = totals.sold + totals.expired
@@ -1963,8 +1906,7 @@ function Refresh()
         for index = #entries, 1, -1 do
             local entry = entries[index]
 
-            if (not salesOnly or entry.kind == "sold")
-                and (not salesOnly or InWindow(entry.t))
+            if (not salesOnly or (entry.kind == "sold" and InWindow(entry.t)))
                 and Matches(entry.itemID, entry.name, query) then
                 data[#data + 1] = entry
             end

@@ -486,7 +486,6 @@ local function CreateRow(row)
     if not mark then row.fold:SetSize(12, 12) end
 
     row.name = Theme.CreateLabel(row, "normal", "text")
-    row.sub = Theme.CreateLabel(row, "tiny", "muted")
     row.count = Theme.CreateLabel(row, "small", "muted")
 
     row.cells = {}
@@ -522,7 +521,6 @@ local function ShowParts(row, kind)
     row.fold:SetShown(heading)
     row.count:SetShown(heading)
     row.name:SetShown(not card)
-    row.sub:SetShown(false)
     row.card:SetShown(card)
     for _, column in ipairs(COLUMNS) do
         local cell = row.cells[column.key]
@@ -593,8 +591,6 @@ local function UpdateCharacter(row, entry)
     if color then row.name:SetTextColor(color[1], color[2], color[3]) else row.name:SetTextColor(Theme.Unpack("text")) end
     local nameNeed = rawget(row.name, "rowNeed") or 14
     row.name.rowNeed, row.name.rowNeedText = math.max(CHARACTER_NEED, nameNeed + 18), entry.name
-
-    row.sub:SetText("")
 
     local cells = row.cells
 
@@ -762,7 +758,7 @@ local function BuildRows(characters)
         end
     end
 
-    local rows, shown = {}, 0
+    local rows = {}
     local totals = { gold = 0, played = 0, count = 0 }
     for _, side in ipairs(order) do
         local members = groups[side].members
@@ -782,7 +778,6 @@ local function BuildRows(characters)
             if not state.folded[side] then
                 for _, entry in ipairs(members) do
                     rows[#rows + 1] = { kind = "char", of = entry, key = entry.key }
-                    shown = shown + 1
                     if state.open == entry.key then
                         rows[#rows + 1] = { kind = "card", of = entry, key = entry.key }
                     end
@@ -1148,4 +1143,3 @@ UI:RegisterTab({
 --- For the tests: what the tab drew and its state.
 ns.CharactersTab._state = state
 ns.CharactersTab._widgets = widgets
-ns.CharactersTab.PlayedText = PlayedText

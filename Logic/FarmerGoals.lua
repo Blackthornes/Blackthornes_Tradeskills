@@ -46,10 +46,6 @@ local function ItemName(itemID)
             if ok and type(name) == "string" and name ~= "" then return name end
         end
     end
-    if type(GetItemInfo) == "function" then
-        local ok, name = pcall(GetItemInfo, itemID)
-        if ok and type(name) == "string" and name ~= "" then return name end
-    end
     return nil
 end
 

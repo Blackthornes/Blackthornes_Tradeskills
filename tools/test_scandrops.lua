@@ -75,7 +75,7 @@ local function Visit(recipes, items, change)
     function game:Sweep(rows)
         self.ns.Scanner.scanStartedWall = env.time()
         self.ns.Scanner.isBrowsing = true
-        self.ns.Scanner:CommitBrowseResults(rows, true)
+        self.ns.Scanner:CommitBrowseResults(rows, { ended = true, whole = true })
     end
     return game
 end

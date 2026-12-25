@@ -176,11 +176,12 @@ ns.Mail = {
             { t = now - 2 * DAY, kind = "sold", itemID = WOOL, net = 50 },
         } }
     end,
+    Entries = function(self) return self:GetLedger().entries end,
     NameIndex = function() return {} end,
     GetSummary = function() return { sold = 3, soldUnits = 6, expired = 1, cancelled = 0, net = 1800, sellThrough = 0.75 } end,
     GetRecent = function(_, _, itemID)
         local out = {}
-        for _, entry in ipairs(ns.Mail.GetLedger().entries) do
+        for _, entry in ipairs(ns.Mail:Entries()) do
             if entry.itemID == itemID then out[#out + 1] = entry end
         end
         return out

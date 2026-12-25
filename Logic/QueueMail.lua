@@ -918,8 +918,6 @@ local function SlotHolds(bag, slot)
     if ok then return itemID, count, locked end
 end
 
---- An empty slot in an ordinary bag (not a herb or mining bag, which would
---- refuse most things), skipping those in `reserved`.
 --- Do two bag family masks share a bit? (A herb bag is 32, a herb's own
 --- family 32 too.) Written out, since the tests' Lua has no bit library.
 local function SharesFamily(a, b)

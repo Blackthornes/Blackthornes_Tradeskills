@@ -39,14 +39,6 @@ local function FromGame(spellID)
         end
     end
 
-    if type(_G.GetSpellInfo) == "function" then
-        local ok, seconds = pcall(function()
-            local _, _, _, castTime = _G.GetSpellInfo(spellID)
-            return castTime / 1000
-        end)
-        if ok and type(seconds) == "number" and seconds > 0 then return seconds end
-    end
-
     return nil
 end
 

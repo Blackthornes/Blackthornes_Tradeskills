@@ -320,11 +320,6 @@ function ShoppingLists:Line(itemID, want, have)
         local ok, owned = pcall(ns.AHBuys.OwnedWithBuys, itemID)
         if ok and type(owned) == "number" then have = owned end
     end
-    if type(have) ~= "number" and ns.Inventory and ns.Inventory.GetOwnedCount then
-        have = 0
-        local ok, owned = pcall(ns.Inventory.GetOwnedCount, ns.Inventory, itemID)
-        if ok and type(owned) == "number" then have = owned end
-    end
     have = type(have) == "number" and have or 0
 
     local vendor = ns.Vendor and ns.Vendor:GetUnitPrice(itemID) or nil
@@ -549,14 +544,13 @@ function ShoppingLists:NameCandidates()
         if type(name) == "string" and name ~= "" and not known[id] then known[id] = name end
     end
 
-    local function Try(fn) pcall(fn) end
-    Try(function()
+    pcall(function()
         for id in pairs(ns.Prices:GetTable()) do Note(id) end
     end)
-    Try(function()
+    pcall(function()
         for id, name in pairs(ns.Prices:GetFavourites()) do Note(id, name) end
     end)
-    Try(function()
+    pcall(function()
         for _, record in pairs(ns.db.characters) do
             for _, recipe in pairs(type(record) == "table" and type(record.recipes) == "table" and record.recipes or {}) do
                 if type(recipe) == "table" then
@@ -568,10 +562,10 @@ function ShoppingLists:NameCandidates()
             end
         end
     end)
-    Try(function()
+    pcall(function()
         for id in pairs(ns.Inventory:GetBagCounts()) do Note(id) end
     end)
-    Try(function()
+    pcall(function()
         for _, entry in ipairs(ns.Mail:GetLedger().entries) do
             if type(entry) == "table" then Note(entry.itemID, entry.name) end
         end
@@ -587,7 +581,7 @@ function ShoppingLists:NameCandidates()
     -- material nobody had priced, carried or crafted with was never found,
     -- so the names ran out as more of it was typed). Only names the game
     -- already has are kept, as for the rest.
-    Try(function()
+    pcall(function()
         local book = ns.RECIPE_BOOK and ns.RECIPE_BOOK.RECIPES
         for _, row in pairs(type(book) == "table" and book or {}) do
             if type(row) == "table" then
@@ -633,7 +627,6 @@ function ShoppingLists:BuildNames(done, force)
             C_Timer.After(0, Step)
             return
         end
-        if job.pos <= #job.order then return Step() end
         building = nil
         self.names, self.namesAt = job.out, GetTime()
         self.namesVersion = self.namesVersion + 1

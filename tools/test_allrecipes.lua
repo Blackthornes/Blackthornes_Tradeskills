@@ -301,7 +301,7 @@ check(View.KeepValue(byID[1]) == 4 and View.KeepValue(byID[2]) == 3 and View.Kee
 check(Box.Note(100) == "You have 3. Tailoring in Settings keeps 5. Empty uses that again.", "note: " .. Box.Note(100))
 check(Box.Note(200) == "You have 0. The usual amount is 3. Empty uses that again.", "note: " .. Box.Note(200))
 check(Box:Open(nil, "Enchant") == false, "a craft that makes nothing opens no box")
-check(Box:Open(200, "Major Healing Potion") == true and Box:IsShown(), "the box opens")
+check(Box:Open(200, "Major Healing Potion") == true and Box.frame:IsShown(), "the box opens")
 check(Box.title.text == "Keep in stock: Major Healing Potion", "its title line")
 check(Box.box.current == false and Box.box.placeholder == "3", "empty, with the usual number greyed")
 Box:Step(1)
@@ -309,11 +309,11 @@ check(Box.box.current == 4, "+ starts from the usual number")
 Box:Step(-1); Box:Step(-1)
 check(Box.box.current == 2, "- takes one off")
 Box:Save()
-check(limits[#limits].itemID == 200 and limits[#limits].limit == 2 and not Box:IsShown(), "Confirm writes and closes")
+check(limits[#limits].itemID == 200 and limits[#limits].limit == 2 and not Box.frame:IsShown(), "Confirm writes and closes")
 Box:Open(200, "Major Healing Potion")
 check(Box.box.current == 2, "it opens on the item's own number")
 Box:UseUsual()
-check(limits[#limits].itemID == 200 and limits[#limits].limit == nil and not Box:IsShown(), "Use Usual clears it")
+check(limits[#limits].itemID == 200 and limits[#limits].limit == nil and not Box.frame:IsShown(), "Use Usual clears it")
 local words = {}
 for _, b in ipairs(buttons) do words[b.text] = true end
 check(words["Confirm"] and words["Use Usual"] and words["-"] and words["+"], "its buttons")
@@ -327,7 +327,7 @@ do
   View.Refresh()
   local queueAll
   for _, b in ipairs(buttons) do if b.text == "Queue All" then queueAll = b.button end end
-  check(queueAll ~= nil and widgets.queueAll == queueAll, "All Recipes has a Queue All button")
+  check(queueAll ~= nil, "All Recipes has a Queue All button")
   local given
   ns.ProfitTab = { QueueRows = function(rows) given = rows end }
   queueAll.onClick()

@@ -42,6 +42,7 @@ ns.RECIPE_BOOK = {
   },
 }
 
+ns.Recipes = { EnglishProfessionName = function(name) return name end }
 ns.db = {}
 assert(loadfile(lfs_cwd .. "/Logic/RecipeBook.lua"))("Blackthornes_TS", ns)
 local Book = ns.RecipeBook

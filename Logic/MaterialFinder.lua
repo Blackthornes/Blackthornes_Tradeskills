@@ -224,9 +224,6 @@ local function FromRow(kind, source, materialID, price)
         buy = source.buy,
         cost = source.cost,
         canDisenchant = source.canDisenchant,
-        needs = source.needs,
-        enchanter = source.enchanter,
-        enchanterSkill = source.enchanterSkill,
         bought = source.bought,
         craftableNow = source.craftableNow,
         -- The tab's own row, so its detail panel can show it as it does.

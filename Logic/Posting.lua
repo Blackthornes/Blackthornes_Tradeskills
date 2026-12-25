@@ -596,7 +596,6 @@ local function MaxStack(itemID)
 end
 
 function Posting:CanPostMany(itemID, link)
-    if type(self.manyRefused) ~= "table" then self.manyRefused = {} end
     if self.manyRefused[itemID] then return false end
     if link and Util.LinkSuffix(link) then return false end
     return MaxStack(itemID) == 1
@@ -1710,7 +1709,6 @@ function Posting:BuildPostable(opts)
                     craftedCost = madeFor and madeFor.cost or nil,
                     postQuantity = postQuantity,
                     maxQuantity = maxQuantity,
-                    quantityChosen = postQuantity ~= maxQuantity,
                     total = price and (price * count) or nil,
                     postTotal = price and (price * postQuantity) or nil,
                     deposit = self:GetDeposit(itemID, postQuantity, held),
@@ -3526,7 +3524,6 @@ function Posting:ResolvePending(posted, appeared, target)
     local refused = false
     if pending.many and not pending.joined and posted and pending.idsBefore
         and gained < pending.quantity and gained <= 1 then
-        if type(self.manyRefused) ~= "table" then self.manyRefused = {} end
         self.manyRefused[pending.itemID] = true
         refused = true
     end

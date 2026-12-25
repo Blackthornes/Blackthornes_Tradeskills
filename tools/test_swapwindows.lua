@@ -203,7 +203,7 @@ print("2. split")
 oneGem.scripts.OnClick(oneGem)
 check("the choice is off in every save", not SW.On() and ns.db.oneWindow == false and butlerDb.oneWindow == false)
 check("the one window closed", not hub.frame:IsShown())
-check("Tradeskills opens on its own", not Tabs:Hosted() and UI.window:IsShown()
+check("Tradeskills opens on its own", Tabs.area == nil and UI.window:IsShown()
     and UI.window:GetParent() == UIParent)
 check("on the same tab", UI.activeTab == "profit")
 check("with its rim and gems", UI.window.titan:IsShown())
@@ -213,7 +213,7 @@ butlerOwn:Show()
 ownGem.scripts.OnClick(ownGem)
 check("the choice is on in every save", SW.On() and ns.db.oneWindow == true and butlerDb.oneWindow == true)
 check("the one window opens on Tradeskills", hub.frame:IsShown() and hub.current == hub.entries.tradeskills
-    and Tabs:Hosted() and UI.window:GetParent() == hub.frame.area)
+    and Tabs.area ~= nil and UI.window:GetParent() == hub.frame.area)
 check("still on Profit", UI.activeTab == "profit")
 check("Butler's own window closed", not butlerOwn:IsShown())
 
@@ -231,13 +231,13 @@ hub.place = "auction"
 ns.Scanner.isAuctionHouseOpen = true
 Tabs.ahOpened = false
 UI:OpenFullHere()
-check("Full Window, One Window off: the own window", UI.window:IsShown() and not Tabs:Hosted())
+check("Full Window, One Window off: the own window", UI.window:IsShown() and Tabs.area == nil)
 local intoBefore = panel.into
 -- In the glass look the window's glass reaches TAB_HANG (28) below it over
 -- the tabs (Glass.TabsInside).
 UI.window.glassTabsInside = 28
 ownGem.scripts.OnClick(ownGem)
-check("joined: Tradeskills in the one window", SW.On() and Tabs:Hosted())
+check("joined: Tradeskills in the one window", SW.On() and Tabs.area ~= nil)
 check("docked beside the auction house", SW.Docked())
 check("on the Auction House tab, the drawer in it", UI.activeTab == "auctionhouse"
     and Tabs.atAuction and panel.into == intoBefore + 1)
@@ -279,9 +279,9 @@ hub.place = nil
 SW.SetOn(true)
 UI:Show()
 check("inside the one window it takes the one window's layer",
-    Tabs:Hosted() and UI.window:GetFrameStrata() == hub.frame:GetFrameStrata())
+    Tabs.area ~= nil and UI.window:GetFrameStrata() == hub.frame:GetFrameStrata())
 oneGem.scripts.OnClick(oneGem)
-check("split, it is back on HIGH with the craft queue", not Tabs:Hosted()
+check("split, it is back on HIGH with the craft queue", Tabs.area == nil
     and UI.window:GetFrameStrata() == "HIGH")
 check("and still comes forward on a click", UI.window.toplevel == true)
 

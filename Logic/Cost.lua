@@ -14,7 +14,6 @@ local Cost = ns.NewModule("Cost")
 
 -- How deep to chase "should I craft this reagent instead of buying it".
 local MAX_SUBCRAFT_DEPTH = 3
-local HeldUnpricedPerUnit
 
 --------------------------------------------------------------------------------
 -- Reagent pricing
@@ -187,7 +186,6 @@ end
 -- Craft cost
 --------------------------------------------------------------------------------
 
---- Which cached recipe, if any, produces this item.
 --- A sub-craft with a material no one lists has no price, so the item was
 --- bought even when your characters held that material: fished Stonescale
 --- Eels sat on a herb alt while the alchemist was told to buy the oil (a
@@ -195,7 +193,7 @@ end
 --- hold enough of, on this character or another on this realm and side,
 --- making is priced at what the rest costs.
 --- @return copper per unit made, or nil
-HeldUnpricedPerUnit = function(subRecipeID, subResult, quantity)
+local function HeldUnpricedPerUnit(subRecipeID, subResult, quantity)
     if not (subResult.unpriced and #subResult.unpriced > 0 and subResult.partial) then
         return nil
     end
@@ -868,46 +866,6 @@ function Cost:GetMaterialValue(recipeID)
     if not cost or not cost.priceable then return nil end
 
     return cost.perUnit, cost
-end
-
---------------------------------------------------------------------------------
--- Shortfalls
---------------------------------------------------------------------------------
-
---- Reagents missing for N crafts, aggregated and priced.
-function Cost:GetShortfall(recipeID, craftCount)
-    craftCount = craftCount or 1
-
-    local recipe = ns.Recipes:GetAny(recipeID)
-    if not recipe then return nil end
-
-    local missing = {}
-
-    for _, reagent in ipairs(recipe.reagents or {}) do
-        local needed = reagent.quantity * craftCount
-        local have = ns.Inventory:GetOwnedCount(reagent.itemID)
-        local short = math.max(0, needed - have)
-
-        if short > 0 then
-            -- Priced as GetReagentCost prices it: the vendor price for
-            -- what a vendor sells, else up the auction listings, lone low
-            -- listing aside.
-            local unitCost = self:GetReagentUnitCost(reagent.itemID)
-            local estimatedCost = self:GetReagentCost(reagent.itemID, short)
-
-            missing[#missing + 1] = {
-                itemID = reagent.itemID,
-                needed = needed,
-                have = have,
-                shortfall = short,
-                unitCost = unitCost,
-                estimatedCost = estimatedCost,
-                onAlts = ns.Inventory:GetAltTotal(reagent.itemID),
-            }
-        end
-    end
-
-    return missing
 end
 
 -- Who makes what is laid out in a quiet frame this long after login. Left

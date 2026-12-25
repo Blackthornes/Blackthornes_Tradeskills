@@ -170,7 +170,7 @@ ns.Widgets = {
 local LINEN, WOOL = 2589, 2592
 names[LINEN], names[WOOL] = "Linen Cloth", "Wool Cloth"
 local owned = { [WOOL] = 1 }
-ns.Inventory = { GetOwnedCount = function(_, id) return owned[id] or 0 end }
+ns.AHBuys = { OwnedWithBuys = function(id) return owned[id] or 0 end }
 ns.Prices = { GetValue = function() return 30 end }
 ns.Vendor = { GetUnitPrice = noop, IsLimited = noop, KeepsInStock = function() return false end }
 ns.Queue = { GetShoppingList = function() return {} end }

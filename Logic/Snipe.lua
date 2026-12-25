@@ -41,7 +41,6 @@ Snipe.BATCH = 10
 -- rows, steps the size back toward BATCH; each full answer steps it up again.
 Snipe.BATCH_MOST = 50
 Snipe.BATCH_STEP = 5
-Snipe.batch = nil
 Snipe.REST = 1.5
 -- Nothing below this worth (copper) is watched.
 Snipe.MIN_WORTH = 5000
@@ -101,8 +100,6 @@ Snipe.running = false
 Snipe.spent = 0
 Snipe.finds = {}
 Snipe.version = 0
-Snipe.pending = nil
-Snipe.armed = nil
 
 local pool, cursor, waiting, building, session = {}, 1, nil, false, 0
 -- The items this pass looks at, in order (likely deals and the last
@@ -1844,7 +1841,6 @@ function Snipe:PriceUpdated(total)
         return self:CancelBuy()
     end
     pending.phase, pending.total = "quoted", total
-    self.autoStackMisses = 0
     Moved()
     self:KeepFresh(pending)
 end

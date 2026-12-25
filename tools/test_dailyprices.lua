@@ -88,7 +88,6 @@ local Prices, DP = ns.Prices, ns.DailyPrices
 print("\nwithout the Prices addon")
 --------------------------------------------------------------------------------
 _G.BlackthornesPrices = nil
-check("not loaded", DP:Loaded(), false)
 check("no price", Prices:GetValue(RUNEBAG), nil)
 check("no info", DP:Info(RUNEBAG), nil)
 

@@ -831,8 +831,8 @@ gets this, not only Alchemy; fishing does not. Tested in
 
 The shop row is gone (the owner, 2026-11-19; each step lists what it needs and has Queue Step).
 `RoadPlan.Shopping`, `plan.shopping`, `plan.shopCost` and the `kind =
-"shop"` row were taken out, with their two locale lines; `RoadPlan.Listed`
-is `Shown`'s list. The paragraph above is kept as history.
+"shop"` row were taken out, with their two locale lines; the list
+is `RoadPlan.Shown`'s. The paragraph above is kept as history.
 
 Queue Step queues only its own step (the owner, 2026-11-18: one click
 queued the whole road). The `RoadPlan.VendorAfter` part above put every
@@ -1288,10 +1288,10 @@ complete (`Scanner.HasFullResults`, asking `HasFullCommoditySearchResults`
 or `HasFullItemSearchResults`; anything but a plain yes is a part read)
 passes `partial` to `Prices:Record`: the price and book are learned, but
 the count is kept as missing in `history` (false, the layout unchanged)
-and stays out of `daily` and the volume bars. `StockMovement`,
-`GetLiquidity` and the Stats tab's stock chart pass over a reading with no
-count. Old saves read as before; a look's small count already in one ages
-out of the twelve kept readings. Tested in `tools/test_soldlooks.lua`.
+and stays out of `daily` and the volume bars. `StockMovement`
+and the Stats tab's stock chart pass over a reading with no count. Old
+saves read as before; a look's small count already in one ages out of the
+twelve kept readings. Tested in `tools/test_soldlooks.lua`.
 
 ## The Stats tab
 
@@ -4457,7 +4457,7 @@ while Equipment can answer and the arrows are on (`UpgradesAvailable`,
 `UpdateUpgradesBox`, which narrows the search box to make room). Ticked,
 `RowFor` keeps only crafts whose made item passes `Upgrades:IsUpgrade`, or
 whose enchant `Upgrades:EnchantFor` says beats something worn
-(`CraftPanel.MakesUpgrade`). Upgrades at their Keep in stock limit still
+(`MakesUpgrade` in `UI/CraftPanel.lua`). Upgrades at their Keep in stock limit still
 show; ignored crafts stay hidden; a search narrows the upgrades. Saved as
 `craftPaneUpgradesOnly` (never rename it), off until ticked, apart from the
 profession window's `upgradesOnlyRecipes`. Same words as that box, so no new
@@ -4547,7 +4547,7 @@ in all five addons, from `Docs/mockups/restore-defaults.html` in the project
 files. A row on the ALL ADDONS page under Window Locations (renamed from
 Window Spots the same day): "Tradeskills Settings:" with Set Default. The
 first click turns it red (`SetConfirming`) and says Confirm; a second within
-`UI.RESTORE_CONFIRM_SECONDS` (4 s) runs `UI:ResetSettings()`, the same reset
+4 seconds runs `UI:ResetSettings()`, the same reset
 as `/bts reset confirm`. It now leaves `UI.RESET_KEEPS` alone: the ALL ADDONS
 choices (text size, window style, effects; changing them here changed all
 five), small windows' spots, the disenchanter picked and the link names. It
@@ -4628,7 +4628,7 @@ Disenchant Results:" with Move to Salvager (`DisenchantLog:MovePlainToSalvager`,
 merges bands, items and recent into `salvagerLog`) and Clear
 (`DisenchantLog:ClearPlain`). Each asks first in `UI/PostConfirm.lua`,
 which now takes `title`, `yes`, `no` and `noIcon`. Both grey out with
-nothing to move (`UI:RefreshSettingsPlain`). The Salvager record is only
+nothing to move. The Salvager record is only
 added to. Tested in `tools/test_delog.lua`, `tools/test_postconfirm.lua`
 and `tools/test_uifit.lua`.
 
@@ -4764,8 +4764,8 @@ shows the current amount.
   Nil for gear that binds when made, or an unpriced material.
 - `CraftedCost:Lines` puts Profit Now on `ProfitNowAt` (sale after the cut
   minus `CostNow`), for any item a recipe makes, crafted before or not.
-  Made For and Last Posted stay, from the last craft. `ProfitAt` and the
-  "Never below what I paid" guard still use the last craft's cost.
+  Made For and Last Posted stay, from the last craft. The
+  "Never below what I paid" guard still uses the last craft's cost.
 - The queue row keeps its total; hovering the number shows "Profit for N"
   and "Each:" (`QueueProfitTip.Each`). The queue buys up the listings for
   every craft, so with thin listings its "each" can read worse than the
@@ -5084,7 +5084,7 @@ bars its own craft needed. `Jobs()` now keeps `Held(key, itemID)`: what a
 character's own queued crafts use plus what it was already asked to mail.
 `Holder` counts only the rest; the character playing's own crafts take
 its bank first. A mail for a craft needs both sides on record
-(`Butler.KnownSide`): a record whose side was never saved is not asked.
+(`KnownSide` in `Logic/Butler.lua`): a record whose side was never saved is not asked.
 Crafts owed to another character are listed only when `Queue:CanMail`
 says the two can mail. Tested in `tools/test_butlerjobs.lua` ("one
 character's materials are never asked for twice"). Butler needs no change.
@@ -5903,7 +5903,7 @@ adds Cooking and First Aid through `Recipes.ReadSecondary` (only when
 learned, so a login read at 0 adds nothing), so `GetLearnedProfessions`,
 the saved `professions` and every reader (Wishlist, RoadPlan, Shuffle,
 Butler's Holdings, AltLevelUp, Level Up) have them.
-`GetLearnedWithSecondary` now just returns `GetLearnedProfessions`. Butler's
+`GetLearnedWithSecondary` is gone: `GetLearnedProfessions` has them all. Butler's
 `GoldGoals.Professions` reads its own list and got the same fix there.
 
 ## Opening a profession without a hitch (2026-12-03)

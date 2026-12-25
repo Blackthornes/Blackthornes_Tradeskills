@@ -1878,7 +1878,6 @@ local function ShowNothingPicked()
     if ns.Disenchanter.anchor == button then ns.Disenchanter:Disarm() end
 end
 
---- The count line and the picked row, for the bags list.
 --- "  ·  3 on plain results for now" under Price By: Salvager, counting the
 --- priced rows with too few Salvager disenchants; "" otherwise.
 local function OnPlainText(rows)

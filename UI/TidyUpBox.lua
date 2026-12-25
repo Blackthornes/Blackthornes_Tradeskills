@@ -43,7 +43,6 @@ local function Row(frame, index)
 
     row.value = Theme.CreateLabel(row, "small", "text", "RIGHT")
     row.value:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-    row.value:SetWordWrap(false)
 
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("TOPLEFT", 10, -7)
@@ -144,7 +143,6 @@ function TidyUpBox:Open(days, onCancel, onDone)
 
     TidyUp:Find(days, nil, function(tally)
         if ask ~= TidyUpBox.ask or not TidyUpBox.open then return end
-        TidyUpBox.found = tally
         local any = tally.rows > 0 or tally.readings > 0
         TidyUpBox.old.value:SetText(any and L.Format("about %s", TidyUp.FormatSize(tally.bytes)) or L["None"])
         TidyUpBox.confirm:SetEnabledState(true)

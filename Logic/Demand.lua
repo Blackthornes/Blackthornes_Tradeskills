@@ -37,7 +37,6 @@ local MARKET_HIGH, MARKET_SOME = 0.30, 0.10
 -- read as "100% of stock sells daily" (a player's report, 2026-11-22; the
 -- owner said build it from a mockup).
 local MARKET_MIN_GONE = 3
-Demand.MARKET_MIN_GONE = MARKET_MIN_GONE
 
 local LEVELS = {
     high = { label = L["High"], color = "profit", rank = 3 },
@@ -281,17 +280,9 @@ local function Cutoffs()
         if type(itemID) == "number" then itemIDs[#itemIDs + 1] = itemID end
     end
 
-    local Util = ns.Util
-    if not (Util and Util.NewWorker) then
-        local shares = {}
-        for _, itemID in ipairs(itemIDs) do ReadShare(shares, itemID) end
-        cutoffs, cutoffKey = CutoffsFrom(shares), key
-        return cutoffs
-    end
-
     local shares = {}
     building = key
-    local worker = Util.NewWorker({
+    local worker = ns.Util.NewWorker({
         budgetMs = 2,
         onItem = function(itemID) ReadShare(shares, itemID) end,
         onDone = function()
@@ -377,9 +368,4 @@ function Demand:WarnIfLow(itemID, name)
         ns.Warn(L.Format("This rarely sells: %s. Check the Sales tab before making many.", self:Describe(reading)))
     end
     return true
-end
-
---- Forget which items were warned about. Tests call it.
-function Demand:ForgetWarnings()
-    warned = {}
 end

@@ -368,6 +368,7 @@ do
     GetTime = function() return 100 end
     local savedLists = ns.ShoppingLists
     ns.ShoppingLists = nil
+    ns.RegisterCommand = function() end
     ns.NewModule = function(name) local m = ns[name] or {}; ns[name] = m; return m end
     assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)
     assert(loadfile(lfs_cwd .. "/UI/ShoppingListsView.lua"))("Blackthornes_TS", ns)

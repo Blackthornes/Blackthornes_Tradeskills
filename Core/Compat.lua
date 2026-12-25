@@ -133,8 +133,6 @@ function Compat:DetectAuction(caps)
     local auction = caps.auction
 
     auction.hasBrowseQuery      = Util.HasFunction("C_AuctionHouse.SendBrowseQuery")
-    auction.hasSearchQuery      = Util.HasFunction("C_AuctionHouse.SendSearchQuery")
-    auction.hasMoreBrowse       = Util.HasFunction("C_AuctionHouse.RequestMoreBrowseResults")
     auction.hasBrowseResults    = Util.HasFunction("C_AuctionHouse.GetBrowseResults")
     auction.hasMakeItemKey      = Util.HasFunction("C_AuctionHouse.MakeItemKey")
     auction.hasThrottleCheck    = Util.HasFunction("C_AuctionHouse.IsThrottledMessageSystemReady")
@@ -145,9 +143,6 @@ function Compat:DetectAuction(caps)
     auction.hasCommodities =
         Util.HasFunction("C_AuctionHouse.GetCommoditySearchResultsQuantity") or
         Util.HasFunction("C_AuctionHouse.GetNumCommoditySearchResults")
-
-    auction.hasCommodityInfo    = Util.HasFunction("C_AuctionHouse.GetCommoditySearchResultInfo")
-    auction.hasItemResultInfo   = Util.HasFunction("C_AuctionHouse.GetItemSearchResultInfo")
 
     -- ReplicateItems is retail's bulk "give me everything" scan. If Forever kept
     -- it, a full sweep costs one request instead of hundreds of pages.
@@ -165,10 +160,6 @@ function Compat:DetectAuction(caps)
     auction.hasPostItem = Util.HasFunction("C_AuctionHouse.PostItem")
     auction.hasPostCommodity = Util.HasFunction("C_AuctionHouse.PostCommodity")
     auction.hasItemLocation = type(_G.ItemLocation) == "table"
-
-    auction.hasDepositCalc =
-        Util.HasFunction("C_AuctionHouse.CalculateCommodityDeposit") or
-        Util.HasFunction("C_AuctionHouse.CalculateItemDeposit")
 
     -- Midnight can drop copper from auction prices entirely. If this returns
     -- false, prices are silver-granular and profit maths must round the same
@@ -197,37 +188,13 @@ function Compat:DetectTradeskill(caps)
     local trade = caps.tradeskill
 
     trade.hasAllRecipeIDs    = Util.HasFunction("C_TradeSkillUI.GetAllRecipeIDs")
-    trade.hasFilteredIDs     = Util.HasFunction("C_TradeSkillUI.GetFilteredRecipeIDs")
-    trade.hasRecipeInfo      = Util.HasFunction("C_TradeSkillUI.GetRecipeInfo")
     trade.hasSchematic       = Util.HasFunction("C_TradeSkillUI.GetRecipeSchematic")
     trade.hasCraftRecipe     = Util.HasFunction("C_TradeSkillUI.CraftRecipe")
     trade.craftRecipeSecure  = Util.IsSecure(C_TradeSkillUI, "CraftRecipe")
-    trade.hasOutputItemData  = Util.HasFunction("C_TradeSkillUI.GetRecipeOutputItemData")
-    trade.hasChildProfession = Util.HasFunction("C_TradeSkillUI.GetChildProfessionInfos")
-    trade.hasCraftableCount  = Util.HasFunction("C_TradeSkillUI.GetCraftableCount")
-
-    -- Forever has no plain GetProfessionInfo; profession metadata comes from the
-    -- skill-line functions instead.
-    trade.hasProfessionInfo =
-        Util.HasFunction("C_TradeSkillUI.GetProfessionInfoBySkillLineID") or
-        Util.HasFunction("C_TradeSkillUI.GetBaseProfessionInfo")
 
     -- Enumerates the character's professions without a profession window open,
     -- which is what makes account-wide recipe caching possible.
     trade.hasAllProfessionLines = Util.HasFunction("C_TradeSkillUI.GetAllProfessionTradeSkillLines")
-
-    trade.hasRecipeItemLink  = Util.HasFunction("C_TradeSkillUI.GetRecipeItemLink")
-
-    -- Whether a recipe's difficulty -- the orange/yellow/green/grey that says
-    -- if it will still skill you up -- can be read at all. Presence only; which
-    -- of these actually answers is filled in by Logic/SkillUp.lua the first
-    -- time one does, and reported by /bts skillup.
-    trade.hasRecipeDifficulty = Util.HasFunction("C_TradeSkillUI.GetRecipeDifficulty")
-    trade.hasLegacySkillList  = Util.HasFunction("GetNumTradeSkills")
-        and Util.HasFunction("GetTradeSkillInfo")
-    trade.hasDifficultyEnum   = type(Enum) == "table"
-        and type(Enum.TradeskillRelativeDifficulty) == "table"
-    trade.hasReagentSlotStatus = Util.HasFunction("C_TradeSkillUI.GetReagentSlotStatus")
 
     -- Reagent quality tiers are a Dragonflight-era retail concept. Forever is
     -- classic-flavoured content on a retail engine, so the functions may exist
@@ -236,10 +203,6 @@ function Compat:DetectTradeskill(caps)
     trade.hasQualityFunctions =
         Util.HasFunction("C_TradeSkillUI.GetItemReagentQualityInfo") or
         Util.HasFunction("C_TradeSkillUI.GetRecipeItemQualityInfo")
-
-    trade.hasQualitiesForRecipe = Util.HasFunction("C_TradeSkillUI.GetQualitiesForRecipe")
-
-    trade.qualityTiersObserved = nil  -- set by Probe once a schematic is seen
 
     trade.hasLegacyTradeSkill =
         caps.legacyGlobals["GetTradeSkillInfo"] and
@@ -253,10 +216,6 @@ function Compat:DetectTradeskill(caps)
         trade.mode = "unknown"
     end
 end
-
---------------------------------------------------------------------------------
--- Public accessors
---------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
 -- Console variables
@@ -306,14 +265,6 @@ end
 
 function Compat:Get()
     return self:Detect()
-end
-
-function Compat:AuctionMode()
-    return self:Detect().auction.mode
-end
-
-function Compat:TradeskillMode()
-    return self:Detect().tradeskill.mode
 end
 
 --- True when the client exposes enough of an API for the scanner to run at all.

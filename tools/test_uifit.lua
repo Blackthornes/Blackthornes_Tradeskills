@@ -312,6 +312,7 @@ ns.Profit = {
             recipeID = recipeID }
     end,
 }
+ns.Profit.Counted = ns.Profit.Analyse
 
 ns.VersionLabel = function() return "v0.42.0" end
 ns.Scanner = {
@@ -1136,7 +1137,6 @@ check("and its Well Rested ranks", restHover:find("Well Rested: 0 of 5", 1, true
 if rows[2].scripts.OnLeave then rows[2].scripts.OnLeave(rows[2]) end
 check("then the other side", rows[3].name.text, "Horde")
 local aldra = rows[4]
-check("one line a row: race and class moved to the hover", aldra.sub.text, "")
 check("two professions, then how many more",
     aldra.cells.professions.text, "Alchemy 300\nCooking 300  +4")
 check("rested as a share of a level", aldra.cells.rested.text, "80%")

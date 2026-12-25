@@ -58,7 +58,6 @@ end
 local function SameRealm(name)
     return (Squash(name):lower():gsub("realm%d+", ""))
 end
-PriceTransfer.SameRealm = SameRealm
 
 --- The records a code would carry, as { { id, market, min, seen } } by item.
 function PriceTransfer:Collect()

@@ -159,7 +159,6 @@ function CraftProfitCard:Draw(figures)
     for index, row in ipairs(rows) do
         local line = self:Line(index)
         local bold = row.kind ~= "mat"
-        line.label:SetFontObject(line.label:GetFontObject())
         line.label:SetTextColor(Theme.Unpack(bold and "text" or "muted"))
         local label = row.label
         if row.makes then label = label .. "  |c" .. ((ns.COLORS and ns.COLORS.muted) or "ff857c68") .. row.makes .. "|r" end
@@ -261,9 +260,14 @@ function CraftProfitCard:IsOn()
     return ns.Config and ns.Config:Get("craftProfitInProfessionWindow") == true
 end
 
---- Show, hide or redraw for how things stand.
+--- Show, hide or redraw for how things stand, and follow the window when
+--- the setting was just turned on.
 function CraftProfitCard:Refresh()
     local on = self:IsOn()
+    if on and self.open and not (self.watcher and self.watcher:GetScript("OnUpdate")) then
+        self:Hook()
+        self:Watch()
+    end
     local pick = on and self.open and CraftProfitCard.GamePick() or nil
     local figures = pick and ns.CraftProfit and ns.CraftProfit:For(pick) or nil
     if not figures then
@@ -345,14 +349,4 @@ function CraftProfitCard:OnEnable()
         CraftProfitCard.open = nil
         CraftProfitCard:Refresh()
     end)
-end
-
---- The setting changed: start or stop following the window.
-local refresh = CraftProfitCard.Refresh
-function CraftProfitCard:Refresh(...)
-    if self.open and self:IsOn() and not (self.watcher and self.watcher:GetScript("OnUpdate")) then
-        self:Hook()
-        self:Watch()
-    end
-    return refresh(self, ...)
 end

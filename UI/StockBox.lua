@@ -210,10 +210,6 @@ function StockBox:Hide()
     self.itemID = nil
 end
 
-function StockBox:IsShown()
-    return self.frame ~= nil and self.frame:IsShown()
-end
-
 --- Save the number typed (empty uses the usual one again) and close.
 function StockBox:Save()
     local itemID = self.itemID

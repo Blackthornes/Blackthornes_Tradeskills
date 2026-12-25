@@ -292,11 +292,6 @@ check("the chest is worth more disenchanted", bagByID[1001].beatsSale == true)
 check("the weapon is worth more sold", bagByID[1002].beatsSale == false)
 check("ticked, only the chest is left", #Disenchant:GetBagRows({ beatsOnly = true }) == 1)
 
-local materials = Disenchant:GetMaterialRows()
-check("every enchanting material is listed", #materials == #Disenchant.MATERIALS)
-check("with its price and what you carry", materials[1].itemID == STRANGE_DUST
-    and materials[1].price == 160 and materials[1].have == 7)
-
 -- A Chinese client names the dust in Chinese: the material keeps the game's
 -- own name, not the English one it was listed under (an outside report,
 -- 2026-11-09). An item that isn't a material still has no material name.

@@ -58,7 +58,6 @@ function AltLevelUp.Alts()
     local chars = ns.Characters
     local keys = {}
     for key in pairs(records) do keys[#keys + 1] = key end
-    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
     -- GUID records first, so an old name-realm record of the same
     -- character is the one passed over.
     table.sort(keys, function(a, b)
@@ -229,7 +228,6 @@ local function LeftOut(key, leaveOut)
     end
     return false
 end
-AltLevelUp.LeftOut = LeftOut
 
 -- The roads' needs, each item to the alt that needs most, less those left out.
 local function Gather(walks, leaveOut)

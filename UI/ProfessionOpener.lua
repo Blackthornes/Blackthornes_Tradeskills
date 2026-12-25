@@ -205,8 +205,6 @@ function Opener:CreateOverlay()
         GameTooltip:Hide()
     end)
 
-    -- Noted before the secure handler runs, so a click that casts nothing
-    -- can still be told apart from a click that never arrived.
     -- Any press at all, registered click or not, so /bts openprof can say
     -- whether the mouse ever reached this button.
     overlay:HookScript("OnMouseDown", function(_, mouseButton)

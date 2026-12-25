@@ -32,7 +32,6 @@ ListSets.QUOTE_WAIT = 10   -- seconds to wait for the game's price
 ListSets.BUY_WAIT = 60
 ListSets.READ_WAIT = 13    -- seconds to wait for one item's listings
 
-ListSets.run = nil
 ListSets.version = 0
 
 local function Lists() return ns.ShoppingLists end

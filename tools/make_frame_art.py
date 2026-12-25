@@ -63,14 +63,10 @@ def ramp(stops, t):
 
 def over(top, bottom):
     """Paint (r, g, b, a) `top` over `bottom`."""
-    if top is None:
-        return bottom
     if bottom is None:
         return top
     ta, ba = top[3], bottom[3]
     a = ta + ba * (1 - ta)
-    if a <= 0:
-        return (0.0, 0.0, 0.0, 0.0)
     rgb = tuple((top[i] * ta + bottom[i] * ba * (1 - ta)) / a for i in range(3))
     return rgb + (a,)
 
@@ -258,24 +254,6 @@ EMBLEMS = {
         [(8, 9.2), (10.8, 12), (8, 14.8), (5.2, 12)],
         [(17, 4.2), (19.8, 7), (17, 9.8), (14.2, 7)],
     ],
-    "pick": [
-        [(8, 24), (16, 15), (26, 11.5), (32, 11), (38, 11.5), (48, 15), (56, 24),
-         (48, 21), (38, 19), (36, 23), (28, 23), (26, 19), (16, 21)],
-        [(29, 21), (35, 21), (33.5, 58), (30.5, 58)],
-    ],
-    "shield": [
-        [(32, 4), (54, 12), (54, 30), (50, 42), (42, 52), (32, 60), (22, 52), (14, 42), (10, 30), (10, 12)],
-    ],
-    "paw": [],
-}
-# The cut-outs drawn in the dark of the portrait over an emblem.
-EMBLEM_HOLES = {
-    "shield": [[(32, 17), (44, 31), (37, 31), (37, 46), (27, 46), (27, 31), (20, 31)]],
-}
-EMBLEM_BLOBS = {
-    # (cx, cy, rx, ry, degrees)
-    "paw": [(32, 42, 14, 12, 0), (16, 28, 6, 8, -20), (26, 17, 6, 8.5, 0),
-            (38, 17, 6, 8.5, 0), (48, 28, 6, 8, 20)],
 }
 
 
@@ -283,21 +261,9 @@ def emblem():
     """The addon's own sign in flat gold, as on its CurseForge logo, lit from
     above, with a soft gold light round it."""
     shapes = EMBLEMS[EMBLEM]
-    holes = EMBLEM_HOLES.get(EMBLEM, [])
-    blobs = EMBLEM_BLOBS.get(EMBLEM, [])
 
     def covered(x, y):
-        if any(inside(hole, x, y) for hole in holes):
-            return False
-        if any(inside(shape, x, y) for shape in shapes):
-            return True
-        for cx, cy, rx, ry, degrees in blobs:
-            a = math.radians(-degrees)
-            px, py = x - cx, y - cy
-            px, py = px * math.cos(a) - py * math.sin(a), px * math.sin(a) + py * math.cos(a)
-            if (px / rx) ** 2 + (py / ry) ** 2 <= 1:
-                return True
-        return False
+        return any(inside(shape, x, y) for shape in shapes)
 
     def shade(x, y):
         if covered(x, y):
@@ -305,27 +271,6 @@ def emblem():
         return None
 
     render("Emblem", 64, 64, shade)
-
-
-def title_plate():
-    """The plate the window's name sits on: a long hexagon, metal edged, dark
-    inside. The window stretches its middle and keeps its ends."""
-    outer = [(22, 4), (234, 4), (254, 32), (234, 60), (22, 60), (2, 32)]
-    inner = [(23, 7), (233, 7), (250.5, 32), (233, 57), (23, 57), (5.5, 32)]
-
-    def shade(x, y):
-        if not inside(outer, x, y):
-            return None
-        if edge_distance(outer, x, y) < 1.0:
-            return EDGE + (1.0,)
-        if not inside(inner, x, y):
-            return ramp([(0, hexrgb("#f6dc8e")), (0.5, METAL_MID), (1, METAL_LO)], (y - 4) / 56.0) + (1.0,)
-        fill = mix(hexrgb("#1d2230"), hexrgb("#0b0d12"), (y - 7) / 50.0)
-        if edge_distance(inner, x, y) < 1.0:
-            return mix(fill, GOLD, 0.6) + (1.0,)
-        return fill + (1.0,)
-
-    render("TitlePlate", 256, 64, shade)
 
 
 def close_gem():
@@ -395,7 +340,6 @@ def main():
     portrait()
     sweep()
     emblem()
-    title_plate()
     close_gem()
     glow()
     sort_arrow()

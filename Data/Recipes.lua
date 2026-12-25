@@ -98,11 +98,6 @@ function Recipes.IsEnchanting(profession)
     return ok and english == "Enchanting"
 end
 
---- Forget the client's names (for tests, whose pretend client changes).
-function Recipes._ForgetProfessionNames()
-    clientProfessionNames = nil
-end
-
 --------------------------------------------------------------------------------
 -- Professions
 --------------------------------------------------------------------------------
@@ -310,12 +305,6 @@ function Recipes:GetLearnedProfessions()
 
     table.sort(learned, function(a, b) return a.name < b.name end)
     return learned
-end
-
---- GetLearnedProfessions, kept for callers from before GetProfessions
---- read Cooking and First Aid itself (2026-12-03).
-function Recipes:GetLearnedWithSecondary()
-    return self:GetLearnedProfessions()
 end
 
 --------------------------------------------------------------------------------
@@ -876,8 +865,6 @@ local function ShowingSomeoneElses()
     return false
 end
 
-Recipes.ShowingSomeoneElses = ShowingSomeoneElses
-
 --- Is the open profession window still filling in or switching profession?
 --
 -- While it is, GetRecipeInfo can answer for a recipe with a difficulty that
@@ -1105,7 +1092,6 @@ function Recipes:Harvest()
             if added > 0 or updated > 0 then
                 ns.Debug(("saved %d new and %d updated recipe(s)"):format(added, updated))
             end
-            if added > 0 and ns.Mail and ns.Mail.ForgetOutputSet then ns.Mail:ForgetOutputSet() end
             -- The tooltip's "Used in" counts the new recipes (Logic/UsedIn.lua).
             if added > 0 and ns.UsedIn and ns.UsedIn.Stale then pcall(ns.UsedIn.Stale, ns.UsedIn, true) end
 

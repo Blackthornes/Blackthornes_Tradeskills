@@ -203,7 +203,7 @@ function SellOut:Unsold(itemID)
     local count = ((ns.db.sellOutUnsold or {})[itemID] or 0) + 1
 
     local limit = tonumber((Auctions:GetLimit(itemID))) or 0
-    local base = Base(itemID, limit)
+    local base, before = Base(itemID, limit)
     if not base or limit <= base then
         -- Nothing this raised is left to take back.
         Unsold(itemID, nil)
@@ -214,7 +214,6 @@ function SellOut:Unsold(itemID)
         return nil
     end
 
-    local _, before = Base(itemID, limit)
     Auctions:SetLimit(itemID, limit - 1)
     Unsold(itemID, nil)
     ns.db.sellOutRaised[itemID] = { at = Now(), from = limit, to = limit - 1, base = base,

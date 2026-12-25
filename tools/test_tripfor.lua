@@ -103,10 +103,9 @@ ns.Inventory = {
 local bop = {}
 ns.Util = { IsBoundOnPickup = function(itemID) return bop[itemID] == true end }
 local leftOut = {}
-ns.SisterKeeps = { Ask = function(_, module, method)
-  if module == "Verdicts" and method == "AltsLeftOut" then return leftOut end
-end }
+BlackthornesButler = { Verdicts = { AltsLeftOut = function() return leftOut end } }
 
+assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Core/Characters.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
 local Butler = ns.Butler

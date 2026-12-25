@@ -165,7 +165,6 @@ function HourPlans:For(recipeID, analysis)
     -- Buying every part works only when every part can be bought.
     local buyPlan = buyAll and Plan(allBuy) or nil
     local makePlan = makeAny and Plan(allMake) or nil
-    if buyPlan and makePlan and not next(makePlan.made) then makePlan = nil end
 
     local best
     local function Consider(plan)
@@ -180,7 +179,6 @@ function HourPlans:For(recipeID, analysis)
             local picks = {}
             for i = 1, n do picks[i] = math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
             local plan = Plan(picks)
-            if plan and plan.kind == "make" then plan.kind = "mix" end
             Consider(plan)
         end
     end

@@ -166,10 +166,7 @@ function LevelUp:GetReturns(recipe, costDetail)
     local method = LevelUp.Method()
     result.method = method
 
-    local Profit = ns.Profit
-    local ways = Profit and Profit.METHOD_WAYS and Profit.METHOD_WAYS[method]
-        or (method == "best" and { "vendor", "auction", "disenchant" })
-        or (method == "vendordisenchant" and { "vendor", "disenchant" }) or nil
+    local ways = ns.Profit.METHOD_WAYS[method]
     if not ways then
         if result[method] then result.best, result.bestWay = result[method], method end
         return result

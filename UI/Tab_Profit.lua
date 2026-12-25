@@ -119,7 +119,6 @@ local state = {
     profession = nil,
     craftableOnly = false,
     includeUnpriceable = false,
-    sortBy = "profit",
     selected = nil,
 }
 
@@ -236,7 +235,6 @@ end
 --------------------------------------------------------------------------------
 -- 7 Days: a small line of the price (the owner said build it, 2026-11-26)
 --------------------------------------------------------------------------------
-
 
 -- An item's line, kept until a price changes or the hour turns, so a row
 -- redrawn with the same numbers draws nothing new.
@@ -928,7 +926,6 @@ end
 
 -- Defined below; the Price graph button redraws the pane with it.
 local UpdateDetail
-local ShowHourPlans
 
 --- The tooltip on "If disenchanted": what the craft breaks into, the chance
 --- of each, and what each is worth, as the Enchanting tab's pane showed it.
@@ -981,7 +978,7 @@ end
 
 --- The tooltip on the gold an hour rows: both plans, which wins and why,
 --- and the parts that only go one way.
-ShowHourPlans = function(owner, analysis)
+local function ShowHourPlans(owner, analysis)
     local plans = analysis and analysis.hourPlans
     if not (plans and plans.best) then return end
 
@@ -1373,10 +1370,6 @@ local function BuildDetail(parent)
     detail.summaryRows[7].label:Hide()
     detail.summaryRows[7].value:Hide()
     detail.summaryOrder = { 15, 16, 2, 3, 4, 5, 6, 1, 7, 8, 9, 10, 11, 12, 13, 14 }
-    -- The best plan is named in the row's value; no tag.
-    local best = Theme.CreateLabel(summary, "small", "accent")
-    best:Hide()
-    detail.planBest = best
     local hourHover = CreateFrame("Frame", nil, summary)
     hourHover:SetPoint("TOPLEFT", detail.hourLabel, "TOPLEFT", 0, 2)
     hourHover:SetPoint("BOTTOMRIGHT", detail.planValue, "BOTTOMRIGHT", 0, -2)
@@ -1398,7 +1391,6 @@ local function BuildDetail(parent)
         GameTooltip:Show()
     end)
     yieldHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    detail.yieldHover = yieldHover
 
     -- The deposit shows coins only; when it comes back is on its hover.
     local depositHover = CreateFrame("Frame", nil, summary)
@@ -1433,12 +1425,10 @@ local function BuildDetail(parent)
         GameTooltip:Show()
     end)
     profitClick:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    detail.profitClick = profitClick
     for index = 13, 14 do
         detail.summaryRows[index].label:Hide()
         detail.summaryRows[index].value:Hide()
     end
-    best:Hide()
     hourHover:Hide()
     detail.summaryRoom = 13
 
@@ -1689,7 +1679,6 @@ local function UpdateHourRows(detail, analysis)
         rows[index].label:SetShown(best ~= nil)
         rows[index].value:SetShown(best ~= nil)
     end
-    detail.planBest:Hide()
     detail.hourHover:SetShown(best ~= nil)
     local room = best and 15 or 13
     if detail.summaryRoom ~= room then
@@ -1936,7 +1925,6 @@ function UpdateDetail(analysis)
 
     -- Reagent lines. When there are more than fit, the last line that fits
     -- says how many more there are instead.
-    local y = -12
     local anchor = detail.reagentHeading
 
     -- Costliest first, so the line that says how many more only hides
@@ -2006,7 +1994,6 @@ function UpdateDetail(analysis)
 
         line.frame:Show()
         anchor = line.frame
-        y = y - 16
     end
 
     if shownCount < #reagents and room > 0 then
@@ -2113,22 +2100,18 @@ function UpdateDetail(analysis)
         -- Only known once the item has been priced at an auction house.
         detail.depositNote = nil
         if toVendor or toEnchanter then
-            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText(L["none"])
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         elseif analysis.depositKnown and (analysis.deposit or 0) <= 0 and analysis.depositHeld then
             -- Paid when listing and handed back with the sale, so it costs
             -- nothing here. Shown so the player knows to have it on hand.
-            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText(Util.FormatMoney(analysis.depositHeld))
             detail.depositNote = L["Back when it sells."]
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         elseif analysis.depositKnown then
-            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText("-" .. Util.FormatMoney(analysis.deposit))
             detail.depositValue:SetTextColor(Theme.Unpack("muted"))
         else
-            detail.depositLabel:SetText(L["Deposit:"])
             detail.depositValue:SetText(L["unknown"])
             detail.depositValue:SetTextColor(Theme.Unpack("dim"))
         end
@@ -2169,7 +2152,6 @@ function UpdateDetail(analysis)
         end
 
         UpdateTimeRows(detail, analysis)
-        UpdateHourRows(detail, analysis)
 
         LayoutSummary(detail)
     end
@@ -2300,9 +2282,6 @@ function UpdateDetail(analysis)
     local suggested = ns.Profit.MaxCrafts(analysis.craftableNow, analysis.roomInCrafts,
         analysis.learnedRoomInCrafts)
     if newCraft then detail.quantity:SetText(tostring(suggested)) end
-
-    -- At the limit, the stock line on the box's hover says so in its own
-    -- words ("room for 0"); the profit keeps the top (2026-12-04).
 end
 
 --------------------------------------------------------------------------------
@@ -2637,17 +2616,6 @@ local function BuildSideways(container, list, onMoved)
     return bar
 end
 
---- How wide the filter row runs: the profession and Profit: boxes, the
---- search, then each switch with its gap.
-local function ToolbarWidth(switches, professionWidth, methodWidth, searchWidth)
-    local width = professionWidth + 8 + methodWidth + 8 + searchWidth
-    for _, part in ipairs(switches) do
-        local ok, each = pcall(part.GetWidth, part)
-        width = width + 12 + (ok and tonumber(each) or 0)
-    end
-    return width
-end
-
 --- Where the filter row's parts go in `room` (a player's screenshot,
 --- 2026-12-18: at Larger text the row ran past the window and the search
 --- box's words ran into the first switch). One line while it fits, the
@@ -2721,7 +2689,7 @@ end
 --- is opened again.
 local function OrderKey()
     return table.concat({ tostring(state.accountWide), tostring(state.ignorePostLimit),
-        tostring(state.sortBy), tostring(state.craftableOnly),
+        tostring(state.craftableOnly),
         tostring(state.includeUnpriceable), tostring(state.profession),
         tostring(Method()), tostring(HidesCamp()), state.search or "" }, "|")
 end
@@ -2765,7 +2733,6 @@ local function RankOptions()
     return {
         accountWide = state.accountWide,
         ignorePostLimit = state.ignorePostLimit,
-        sortBy = state.sortBy,
         craftableOnly = state.craftableOnly,
         includeUnpriceable = state.includeUnpriceable,
         hideCamp = HidesCamp(),
@@ -2816,7 +2783,7 @@ local kept = nil
 --- Everything but the search that the ranking is made from.
 local function RankedFrom()
     return table.concat({ tostring(state.accountWide), tostring(state.ignorePostLimit),
-        tostring(state.sortBy), tostring(state.craftableOnly),
+        tostring(state.craftableOnly),
         tostring(state.includeUnpriceable), tostring(state.profession), tostring(Method()),
         tostring(HidesCamp()), tostring(ns.Prices and ns.Prices.changes), tostring(ns.Inventory and ns.Inventory.changes),
         tostring(ns.Config and ns.Config.changes) }, "|")
@@ -3533,7 +3500,6 @@ local function BuildCrafts(container)
     end
     toolbar:SetScript("OnSizeChanged", FitToolbar)
     FitToolbar()
-    widgets.fitToolbar = FitToolbar
 
     -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
     -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
@@ -3836,7 +3802,6 @@ local function BuildCrafts(container)
            tooltip = L["Queues every craft in this list up to Keep in Stock, less what you have or have queued."] })
     GrowToFit(queueAll)
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 2)
-    widgets.queueAll = queueAll
     -- In the glass look the window's tabs sit where the count was, so it
     -- moves up beside Queue All.
     if Theme.Glass and Theme.Glass() == true then
@@ -3966,7 +3931,6 @@ ns.ProfitTab = {
     WithYield = WithYield,
     TrendFor = TrendFor,
     UpdateCards = function(data) return UpdateCards(data) end,
-    ToolbarWidth = ToolbarWidth,
     PlanToolbar = PlanToolbar,
     --- The Per Day switch in the window's top bar (UI/Main.lua) was
     --- clicked: kept as before, and My Crafts redraws its columns.

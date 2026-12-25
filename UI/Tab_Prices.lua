@@ -2035,10 +2035,6 @@ local function StatsView()
     return ns.StatsUI and ns.StatsUI.view
 end
 
-local function SelectedItem()
-    return state.selected and state.selected.itemID
-end
-
 --- What a row stands for: its item, and its random suffix when it is a
 --- suffix row, so the graph and Stats show that suffix (a player's report,
 --- 2026-11-21: they showed the plain item).

@@ -2062,8 +2062,6 @@ local function HangingEdges(button)
         Gradient(left, "VERTICAL", hi, metalLo)
         Gradient(right, "VERTICAL", metal, metalLo)
         Gradient(foot, "HORIZONTAL", metal, hi)
-    else
-        for _, edge in ipairs({ left, right, foot }) do edge:SetColorTexture(Theme.Unpack("metal")) end
     end
 end
 
@@ -2162,10 +2160,8 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
     end
 
     -- Tabs given no width are as wide as their names, at the full size when
-    -- all of them fit opts.width and a step smaller when not. Twelve equal
-    -- tabs left "Disenchanting" and "Vendor Flips" running into their
-    -- neighbours. When a name cannot be measured they share the room
-    -- equally, as all tabs used to.
+    -- all of them fit opts.width and a step smaller when not. When
+    -- a name cannot be measured they share the room equally.
     local sized, room = {}, opts.width
     for _, button in ipairs(strip.tabs) do
         if button.fixedWidth then
@@ -2495,8 +2491,6 @@ function Widgets.CreateScrollbar(parent, width)
 end
 
 --------------------------------------------------------------------------------
--- Scroll frame
---------------------------------------------------------------------------------
 -- Sortable column headings
 --------------------------------------------------------------------------------
 
@@ -2753,8 +2747,6 @@ function Widgets.SortableHeadings(labels, values, onChange)
     Paint()
     return sorter
 end
-
---------------------------------------------------------------------------------
 
 --- A plain scrolling container for a laid-out panel.
 --
@@ -3510,9 +3502,8 @@ function Widgets.CreateScrollList(parent, opts)
             end
 
             local row = AcquireRow(index)
-            -- Placed again only when it moved. Every redraw used to take
-            -- each row off the list and pin it back where it already was,
-            -- which makes the game lay the row and all on it out again.
+            -- Placed again only when it moved: placing a row makes the game
+            -- lay it and all on it out again.
             if rawget(row, "placedY") ~= y or rawget(row, "placedRight") ~= right then
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", 0, -y)
@@ -3694,11 +3685,9 @@ function Widgets.CreateScrollList(parent, opts)
 
     --- Replace the rows, keeping the reader where they were.
     --
-    -- The scroll position used to reset here. Nothing noticed while the lists
-    -- were short, but the Post tab rebuilds itself once a second at the
-    -- auction house, and once it started showing a whole bagful that meant a
-    -- list that snapped back to the top every second and could not be
-    -- scrolled at all. Refresh already clamps the offset to what the new data
+    -- The Post tab redraws once a second at the auction house, so going back
+    -- to the top here would make it impossible to scroll. Refresh already
+    -- clamps the offset to what the new data
     -- allows, so keeping it is safe; a caller showing a genuinely different
     -- list asks for the top with ScrollToTop.
     function list:SetData(data)

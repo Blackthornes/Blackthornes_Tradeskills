@@ -83,7 +83,6 @@ local P, VF = ns.Prices, ns.VendorFlips
 local prices = ns.db.prices[realm]
 local record = prices[2589]
 
-local liquidity = P:GetLiquidity(2589)
 local sales = P:GetSalesPerDay(2589)
 local usual = VF.UsualPrice(record)
 
@@ -101,9 +100,6 @@ end
 check("every reading reads back the same", same, 12)
 check("reading 4 has no price", select(2, P.HistoryReading(record.history, 4)), nil)
 check("reading 7 has no count", select(3, P.HistoryReading(record.history, 7)), nil)
-check("liquidity unchanged", P:GetLiquidity(2589), liquidity)
-check("unpacked in place once read", type(record.history), "table")
-P.PackRecord(record)
 check("sales per day unchanged", P:GetSalesPerDay(2589), sales)
 P.PackRecord(record)
 check("usual price unchanged", VF.UsualPrice(record), usual)

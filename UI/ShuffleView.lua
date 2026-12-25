@@ -141,7 +141,6 @@ local function StepLine(detail)
 
     line.back = line:CreateTexture(nil, "BACKGROUND")
     line.back:SetAllPoints()
-    line.back:SetColorTexture(Theme.Unpack("glass"))
     line.edge = line:CreateTexture(nil, "BORDER")
     line.edge:SetPoint("TOPLEFT")
     line.edge:SetPoint("BOTTOMLEFT")
@@ -181,7 +180,6 @@ local function StepLine(detail)
     line.best:SetText(L["Best place to stop"])
 
     line.note = Theme.CreateLabel(line, "tiny", "muted")
-    line.note:SetPoint("RIGHT", line, "RIGHT", -8, 0)
     line.note:SetWordWrap(true)
 
     return line
@@ -436,19 +434,18 @@ function ShuffleView.Build(view)
     countLabel:SetPoint("LEFT", start, "RIGHT", 12, 0)
     countLabel:SetText(L["How Many:"])
 
-    local minus, plus
     local count = Widgets.CreateNumberBox(view, {
         width = 50, height = 22, min = 1, max = MOST, justify = "CENTER",
         onChange = function(value)
             if state.itemID and value then ShuffleView.Pick(state.itemID, value) end
         end,
     })
-    minus = Widgets.CreateButton(view, "-", function()
+    local minus = Widgets.CreateButton(view, "-", function()
         count:SetValue((count:GetValue() or 1) - 1)
     end, { width = 20, height = 20 })
     minus:SetPoint("LEFT", countLabel, "RIGHT", 6, 0)
     count:SetPoint("LEFT", minus, "RIGHT", 2, 0)
-    plus = Widgets.CreateButton(view, "+", function()
+    local plus = Widgets.CreateButton(view, "+", function()
         count:SetValue((count:GetValue() or 0) + 1)
     end, { width = 20, height = 20 })
     plus:SetPoint("LEFT", count, "RIGHT", 2, 0)

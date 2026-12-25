@@ -156,7 +156,6 @@ local function Work(recipeID)
         local costEach = result.cost and (result.cost / yield) or nil
         local each, way = CraftProfit.SellsFor(recipe.outputItemID, costEach)
         if each then
-            result.sellsEach = each
             result.sells = each * yield
             result.sellsWay = way
         end
@@ -209,7 +208,6 @@ function CraftProfit.TakeCounted(result, recipe)
     result.yield = analysis.yield or result.yield
     result.cost = cost.total
     result.sells = analysis.profit + cost.total
-    result.sellsEach = result.sells / (result.yield > 0 and result.yield or 1)
     result.sellsWay = analysis.via
     result.profit = analysis.profit
     result.counted = true
@@ -218,7 +216,7 @@ end
 --- The figures for one craft, kept until a price or setting moves.
 -- @return { recipeID, outputItemID, yield, makes, reagents = { { itemID,
 --   quantity, unitCost, lineCost, way ("auction"/"vendor"), bound } },
---   cost, partial, onlyBound, bound, unpriced, sells, sellsEach, sellsWay,
+--   cost, partial, onlyBound, bound, unpriced, sells, sellsWay,
 --   profit, boundProfit }, or nil for a recipe nobody knows
 --
 -- A price arriving, a setting changing or `KEEP` running out makes every row

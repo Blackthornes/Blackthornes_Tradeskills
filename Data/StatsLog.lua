@@ -68,8 +68,6 @@ local function RealmTable(root, create)
     return realm
 end
 
-StatsLog.RealmTable = RealmTable
-
 local function Tracked(itemID)
     if not itemID then return false end
     if not ns.PriceHistory then return true end

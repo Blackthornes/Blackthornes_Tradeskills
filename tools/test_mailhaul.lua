@@ -134,7 +134,7 @@ ns.Config = {
 ns.Recipes = {
     GetCharacterRecord = function() return record end,
     GetAll = function() return {} end,
-    GetAccountWide = function() return { [1] = { outputItemID = LINEN_BAG } } end,
+    GetAccountWideOutputs = function() return { [1] = { outputItemID = LINEN_BAG } } end,
 }
 ns.Prices = { GetValue = function(_, itemID) return ({ [CLOTH] = 10 })[itemID] end }
 

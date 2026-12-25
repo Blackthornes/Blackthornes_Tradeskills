@@ -52,13 +52,12 @@ BlackthornesTSCharDB = nil
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 
-local labels = {}
 local buttons = {}
 local boxes = {}
 ns.Theme = {
   Fill = function() end,
   AddGameOutline = function() end,
-  CreateLabel = function() local l = Label() labels[#labels + 1] = l return l end,
+  CreateLabel = Label,
 }
 ns.Widgets = {
   CreateButton = function(_, text, onClick)
@@ -114,11 +113,6 @@ check("the frame is up", WelcomeUI.frame:IsShown(), true)
 check("one box a profession", #boxes, 2)
 check("each with its skill", boxes[1].label, "Blacksmithing: 62")
 check("all ticked the first time", boxes[1]:GetChecked() and boxes[2]:GetChecked(), true)
-local found = false
-for _, label in ipairs(labels) do
-  if label.text == "You can change this any time in Settings." then found = true end
-end
-check("says it can be changed in Settings", found, true)
 check("Not Now button", buttons["Not Now"] ~= nil, true)
 check("Show My Road button", buttons["Show My Road"] ~= nil, true)
 

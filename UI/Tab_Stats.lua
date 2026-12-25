@@ -293,7 +293,6 @@ local function UpdateRow(row, entry)
         -- Under its item, past the icon: the suffix's full name in the
         -- item's colour.
         local color = type(entry.label) == "string" and entry.label:match("^|c%x%x%x%x%x%x%x%x") or ""
-        row.name:SetPoint("LEFT", 40, 0)
         Theme.SetRowName(row.name, color .. entry.name .. (color ~= "" and "|r" or ""))
     else
         local label = entry.label
@@ -301,7 +300,6 @@ local function UpdateRow(row, entry)
             local words = count == 1 and L["1 suffix"] or L.Format("%d suffixes", count)
             label = ("%s  |c%s%s|r"):format(label, ns.COLORS.muted, words)
         end
-        row.name:SetPoint("LEFT", 40, 0)
         Theme.SetRowName(row.name, label)
         Theme.SetItemIcon(row.icon, entry.itemID)
     end
@@ -1116,7 +1114,6 @@ local function Layout()
     local panel = widgets.panel
     local width = panel:GetWidth() or 0
     if width <= 0 then return false end
-
 
     local scroll = widgets.scroll
     local inner = (scroll:GetWidth() or width) - 12

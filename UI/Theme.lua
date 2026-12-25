@@ -96,7 +96,6 @@ local HOUSE_FONT do
     local ok, path = pcall(function() return (GameFontNormal:GetFont()) end)
     HOUSE_FONT = (ok and path) or [[Fonts\FRIZQT__.TTF]]
 end
-Theme.HOUSE_FONT = HOUSE_FONT
 
 --- The font to draw with. Also puts the Colors choice into the palette,
 --- once, the first time it is asked after the save is in.
@@ -678,28 +677,6 @@ function Theme.Recess(frame)
     return shadow
 end
 
---- A button's metal: a light along its top half and a shade along its
---- bottom, over whatever fill it has, so it reads as raised and pressable.
-function Theme.Bevel(frame)
-    local shine = frame:CreateTexture(nil, "BORDER", nil, -1)
-    shine:SetPoint("TOPLEFT", 1, -1)
-    shine:SetPoint("TOPRIGHT", -1, -1)
-    shine:SetPoint("BOTTOM", frame, "CENTER")
-    shine:SetColorTexture(1, 1, 1, 0.06)
-
-    local shade = frame:CreateTexture(nil, "BORDER", nil, -1)
-    shade:SetPoint("BOTTOMLEFT", 1, 1)
-    shade:SetPoint("BOTTOMRIGHT", -1, 1)
-    shade:SetPoint("TOP", frame, "CENTER")
-    shade:SetColorTexture(0, 0, 0, 0.22)
-
-    if type(CreateColor) == "function" and type(shine.SetGradient) == "function" then
-        pcall(shine.SetGradient, shine, "VERTICAL", CreateColor(1, 1, 1, 0.02), CreateColor(1, 1, 1, 0.12))
-        pcall(shade.SetGradient, shade, "VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(0, 0, 0, 0.02))
-    end
-    return shine, shade
-end
-
 --- Thin horizontal rule.
 function Theme.CreateDivider(parent, key)
     local divider = parent:CreateTexture(nil, "ARTWORK")
@@ -777,20 +754,6 @@ function Theme.LightGradient(texture, orientation, key, fromAlpha, toAlpha, p)
     if p > 0 then
         Theme.SetGradientAlpha(texture, orientation, key, fromAlpha * p, toAlpha * p)
     end
-end
-
---- A soft gold glow fading down from the top of a header: the same light
---- Farmer's headers carry. Left out where the client draws no gradient.
-function Theme.HeaderGlow(frame, height, alpha)
-    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    glow:SetPoint("TOPLEFT")
-    glow:SetPoint("TOPRIGHT")
-    glow:SetHeight(height or 18)
-
-    if not Theme.SetGradientAlpha(glow, "VERTICAL", "accent", 0, alpha or 0.10) then
-        glow:Hide()
-    end
-    return glow
 end
 
 --- A gold wash across a band, brightest at its left edge and gone by its
@@ -1011,10 +974,6 @@ function Theme.SetSpellIcon(icon, spellID, upgrade)
     if spellID then
         if type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
             local ok, found = pcall(C_Spell.GetSpellTexture, spellID)
-            if ok then texture = found end
-        end
-        if not texture and type(GetSpellTexture) == "function" then
-            local ok, found = pcall(GetSpellTexture, spellID)
             if ok then texture = found end
         end
     end

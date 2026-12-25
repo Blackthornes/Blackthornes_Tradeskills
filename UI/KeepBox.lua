@@ -111,10 +111,6 @@ function KeepBox:Hide()
     self.itemID = nil
 end
 
-function KeepBox:IsShown()
-    return self.frame ~= nil and self.frame:IsShown()
-end
-
 --- Save the number typed, or `count` (Keep All), and close.
 function KeepBox:Save(count)
     local itemID = self.itemID

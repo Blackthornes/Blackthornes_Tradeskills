@@ -91,8 +91,6 @@ local TRADE_SKILL_FRAME_NAMES = { "ProfessionsFrame", "TradeSkillFrame" }
 CraftPanel.TEXT_INSET = TEXT_INSET
 CraftPanel.QUANTITY_WIDTH = QUANTITY_WIDTH
 CraftPanel.BUTTON_WIDTH = BUTTON_WIDTH
-CraftPanel.CRAFT_INSET = CRAFT_INSET
-CraftPanel.PANEL_GAP = PANEL_GAP
 
 --------------------------------------------------------------------------------
 -- Blizzard's window
@@ -291,8 +289,6 @@ local SORTS = {
 local SORT_ORDER = { "profit", "levelup", "name" }
 local SORT_LABEL = { profit = L["Profit"], levelup = L["Level Up"], name = L["A-Z"] }
 
-CraftPanel.SORT_ORDER = SORT_ORDER
-
 --- What a craft is worth *right now*, as against what one sells for.
 --
 -- The pane was sorting on raw profit, so a craft with nine already sitting on
@@ -392,8 +388,6 @@ local function MakesUpgrade(recipeID, recipe)
     if recipe.outputItemID and upgrades:IsUpgrade(recipe.outputItemID) then return true end
     return type(upgrades.EnchantFor) == "function" and upgrades:EnchantFor(recipeID) ~= nil
 end
-
-CraftPanel.MakesUpgrade = MakesUpgrade
 
 --- One recipe's row, or nil when it is left out. `tally` counts what the
 --- Keep in stock limit and the ignored crafts hid.
@@ -1253,7 +1247,6 @@ local function PaneOutOfSight()
     return CraftPanel.OutOfSight(CraftPanel.frame, CraftPanel.inOne == true,
         ns.UI and ns.UI.activeTab, tabs ~= nil and tabs.atDock == "profession")
 end
-CraftPanel.PaneOutOfSight = PaneOutOfSight
 
 --- True when a click on the pane belongs to a window in front of it, or
 --- the pane can't be seen at all.
@@ -2092,7 +2085,6 @@ function CraftPanel:GetNextReadyHere()
     end
 
     -- Of those, the one that frees the most bag space (Crafting:PickNext).
-    if not ns.Crafting.PickNext then return ready[1], readyElsewhere end
     local entry, slots = ns.Crafting:PickNext(ready)
     return entry, readyElsewhere, slots
 end
@@ -2647,7 +2639,6 @@ local function UpdateQueuedRow(row, entry)
     Theme.FitText(row.detail, texts)
     row.detail:SetTextColor(Theme.Unpack(colour))
 
-    row.remove:Show()
     row.remove.tooltipText = entry.isDependency and ns.Queue.NeverMakeTooltip
         and ns.Queue:NeverMakeTooltip(entry) or nil
 
@@ -2820,8 +2811,6 @@ local function PlaceShoppingLine(row, need)
     row.tag:SetPoint("TOPRIGHT", row, "TOPRIGHT", rawget(row, "tagRight") or -8, tagY)
     if need then row.name.rowNeed = need + 12 end
 end
-
-CraftPanel._PlaceShoppingLine = PlaceShoppingLine
 
 local function SetShoppingName(row, text)
     if Theme.SetRowName then Theme.SetRowName(row.name, text) else row.name:SetText(text) end

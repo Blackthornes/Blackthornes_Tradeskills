@@ -89,12 +89,10 @@ local function CreateRow(row)
 
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("LEFT", 30, 0)
-    row.name:SetWordWrap(false)
 
     row.cells = {}
     for _, column in ipairs(COLUMNS) do
         local cell = Theme.CreateLabel(row, "small", "muted", column.justify or "RIGHT")
-        cell:SetWordWrap(false)
         row.cells[column.key] = cell
     end
 
@@ -229,22 +227,15 @@ local function Way(detail, anchor)
 
     way.label = Theme.CreateLabel(way, "small", "text")
     way.label:SetPoint("TOPLEFT", 8, -5)
-    way.label:SetWordWrap(false)
 
     way.value = Theme.CreateLabel(way, "small", "text", "RIGHT")
     way.value:SetPoint("TOPRIGHT", -8, -5)
-    way.value:SetWordWrap(false)
 
     way.bar = Bar(way)
     way.bar:SetPoint("TOPLEFT", 8, -21)
     way.bar:SetPoint("TOPRIGHT", -8, -21)
 
     -- The time split and any note sit on the way's hover, not under it.
-    way.note = Theme.CreateLabel(way, "tiny", "muted")
-    way.note:SetPoint("TOPLEFT", 8, -30)
-    way.note:SetPoint("RIGHT", way, "RIGHT", -8, 0)
-    way.note:SetWordWrap(true)
-    way.note:Hide()
     way:EnableMouse(true)
     way:SetScript("OnEnter", function(self)
         local lines = rawget(self, "hoverLines")
@@ -259,18 +250,14 @@ local function Way(detail, anchor)
     return way
 end
 
-local WAY_HEIGHT, NOTE_TOP, NOTE_PAD = 30, 30, 8
+local WAY_HEIGHT = 30
 
---- A way's note on as many lines as it needs, its card growing with it, so
---- a long item name is never cut off. The ways hang under one another, so
---- the ones below move down by themselves.
 --- A note as a sentence; the plain words where Util has no Sentences.
 local function Sentence(text)
     return Util.Sentences and Util.Sentences(text) or text
 end
 
 local function SetNote(way, text, extra)
-    way.note:SetText(text or "")
     local lines = {}
     if text and text ~= "" then lines[#lines + 1] = Sentence(text) end
     if extra then lines[#lines + 1] = extra end
@@ -287,17 +274,14 @@ local function MaterialLine(detail, anchor, gap)
     line.label = Theme.CreateLabel(line, "small", "text")
     line.label:SetPoint("TOPLEFT", 0, 0)
     line.label:SetPoint("RIGHT", line, "RIGHT", -70, 0)
-    line.label:SetWordWrap(false)
 
     line.value = Theme.CreateLabel(line, "small", "text", "RIGHT")
     line.value:SetPoint("TOPRIGHT", 0, 0)
     line.value:SetWidth(68)
-    line.value:SetWordWrap(false)
 
     line.how = Theme.CreateLabel(line, "tiny", "muted")
     line.how:SetPoint("TOPLEFT", 0, -14)
     line.how:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-    line.how:SetWordWrap(false)
     line.how:Hide()
 
     return line
@@ -447,7 +431,6 @@ local function BuildDetail(parent)
         detail.average.value = Theme.CreateLabel(detail.average, "small", "text", "RIGHT")
         detail.average.value:SetPoint("RIGHT", 0, 0)
         detail.average.value:SetPoint("LEFT", detail.average.label, "RIGHT", 6, 0)
-        detail.average.value:SetWordWrap(false)
         detail.average:Hide()
 
         detail.graph = ns.PriceGraph.Create(detail, { picker = true, ticks = true,
@@ -577,12 +560,10 @@ local function ShowEntry(detail, entry)
                 line.value:SetText(Money(mat.bought))
                 line.value:SetTextColor(Theme.Unpack("muted"))
                 line.how:SetText(L["Bought from a vendor"])
-                line.how:SetTextColor(Theme.Unpack("muted"))
             else
                 line.value:SetText(mat.seconds and Duration(mat.seconds) or "--")
                 line.value:SetTextColor(Theme.Unpack(mat.seconds and "text" or "dim"))
                 line.how:SetText(YourTimeView.PaceText(mat))
-                line.how:SetTextColor(Theme.Unpack(mat.pace and "muted" or "dim"))
             end
             line:Show()
         else

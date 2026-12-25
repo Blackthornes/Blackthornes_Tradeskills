@@ -85,6 +85,7 @@ local READY = {}
 
 ns.Crafting = {
   GetReadiness = function(_, recipeID) return READY[recipeID] == true end,
+  PickNext = function(_, ready) return ready[1] end,
 }
 
 --------------------------------------------------------------------------------

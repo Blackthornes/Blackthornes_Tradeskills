@@ -43,7 +43,6 @@ function WelcomeUI:Build()
     intro:SetPoint("TOPLEFT", INSET, -30)
     intro:SetWidth(WIDTH - INSET * 2)
     intro:SetWordWrap(true)
-    intro:SetJustifyH("LEFT")
     intro:SetText(L["Pick the professions you want to level."])
     self.intro = intro
 
@@ -51,15 +50,6 @@ function WelcomeUI:Build()
     self.picks:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -12)
     self.picks:SetSize(WIDTH - INSET * 2, 24)
     self.boxes = {}
-
-    local note = Theme.CreateLabel(frame, "small", "muted")
-    note:SetPoint("TOPLEFT", self.picks, "BOTTOMLEFT", 0, -10)
-    note:SetWidth(WIDTH - INSET * 2)
-    note:SetWordWrap(true)
-    note:SetJustifyH("LEFT")
-    note:SetText(L["You can change this any time in Settings."])
-    note:Hide()
-    self.note = note
 
     self.show = Widgets.CreateButton(frame, L["Show My Road"], function() WelcomeUI:ShowMyRoad() end,
         { width = 120, height = 24, primary = true })

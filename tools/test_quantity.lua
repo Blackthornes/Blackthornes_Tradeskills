@@ -167,7 +167,6 @@ do
     local line = LineFor(LINEN)
     check("a commodity may list every one in the bags", line.maxQuantity, 32)
     check("and does so until told otherwise", line.postQuantity, 32)
-    check("which is not a choice worth noting", line.quantityChosen, false)
 end
 
 do
@@ -186,7 +185,6 @@ do
     local line = LineFor(LINEN)
     check("the amount asked for is what lists", line.postQuantity, 5)
     check("the ceiling is unchanged", line.maxQuantity, 32)
-    check("and the line says a choice was made", line.quantityChosen, true)
     check("the value follows the amount", line.postTotal, 5 * 40)
     check("what is in the bags is still reported", line.count, 32)
     check("and what it is all worth", line.total, 32 * 40)

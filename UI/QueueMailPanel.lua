@@ -154,38 +154,21 @@ function QueueMailPanel:Build()
 
     -- The house frame (UI/Titanforged.lua): the gold rim and the red close
     -- gem on the top right corner.
-    local gem
-    if ns.Titanforged then
-        local trim = ns.Titanforged:Dress(panel, { close = Dismiss })
-        gem = trim and trim.closeButton
-    else
-        Theme.Border(panel, "accent", 0.6)
-        Theme.AccentStripe(panel, 3)
-    end
-    if gem and gem.HookScript then
-        -- The gem says "Close"; this one says what closing does here.
-        gem:HookScript("OnEnter", function(self)
-            if GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                GameTooltip:SetText(tip, 1, 1, 1)
-                GameTooltip:Show()
-            end
-        end)
-    end
+    local gem = ns.Titanforged:Dress(panel, { close = Dismiss }).closeButton
+    -- The gem says "Close"; this one says what closing does here.
+    gem:HookScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tip, 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
     panel.close = gem
 
     local heading = Theme.CreateLabel(panel, "small", "accent")
     heading:SetPoint("TOPLEFT", PAD, -12)
     heading:SetText(L["Send for the Craft Queue"])
     panel.heading = heading
-
-    local close
-    if not gem then
-        close = Widgets.CreateButton(panel, "X", Dismiss,
-            { width = 18, height = 16, fontSize = "tiny", tooltip = tip })
-        close:SetPoint("TOPRIGHT", -4, -4)
-        panel.close = close
-    end
 
     -- Asked 2026-10-04: the words under the heading were too many, and
     -- there was no way from here to the setting that picks the disenchanter.
@@ -199,12 +182,8 @@ function QueueMailPanel:Build()
     if type(labelWidth) == "number" and labelWidth + 18 > 70 then
         settings:SetWidth(math.ceil(labelWidth) + 18)
     end
-    if close then
-        settings:SetPoint("RIGHT", close, "LEFT", -6, 0)
-    else
-        -- Clear of the close gem over the corner.
-        settings:SetPoint("TOPRIGHT", -24, -7)
-    end
+    -- Clear of the close gem over the corner.
+    settings:SetPoint("TOPRIGHT", -24, -7)
     panel.settings = settings
 
     panel.rows = {}

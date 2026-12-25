@@ -476,12 +476,9 @@ local DEFAULTS = {
         -- The Goal reached! window and the new goal window after it.
         goldGoalWindow = true,
         goldTrackerScale = 100,
-        goldTrackerX = nil,
-        goldTrackerY = nil,
         -- Transparent (asked 2026-10-19): 0 (off) to 3, Some, More or Most.
         goldTrackerSeeThrough = 0,
         -- The level its round button brings back (More until picked).
-        goldTrackerSeeThroughLast = nil,
         -- Count Gold On (asked 2026-10-21): "all" characters of this realm
         -- and side, or only the "character" playing.
         goldTrackerCount = "all",
@@ -495,8 +492,6 @@ local DEFAULTS = {
         auctionTrackerEffects = "full",
         auctionTrackerSeeThrough = 0,
         auctionTrackerScale = 100,
-        auctionTrackerX = nil,
-        auctionTrackerY = nil,
 
         -- Say in chat when someone in Trade asks for something one of the
         -- characters makes (asked 2026-10-12). See Logic/CraftRequests.lua.
@@ -1011,8 +1006,6 @@ local DEFAULTS = {
     -- Written by Core/Compat.lua and Probe/Probe.lua.
     probe = {
         loadCount = 0,
-        canary = nil,
-        lastReport = nil,
     },
 }
 
@@ -1889,7 +1882,6 @@ function Config:Bootstrap()
     -- default, and after the canary, which establishes whether CVars work.
     if ns.Persist then
         ns.Persist:RestoreSettings()
-        ns.Persist:CheckSoak()
     end
 
     self:SisterKeepsOffOnce(db)
@@ -2299,9 +2291,6 @@ ns.RegisterCommand("db", L["show what saved data loaded (/bts db fresh: stop the
             ns.Warn("and nothing was recovered. This session starts empty.")
         end
 
-        if diagnostics.charCanarySeen then
-            ns.Print("|cff4fd18bper-character saved data DID load|r, so the queue could be kept there.")
-        end
     end
 end)
 

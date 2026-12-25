@@ -184,8 +184,6 @@ local function FloorFor(entry, itemID, knownCost)
         base = ns.Prices and ns.Prices.GetValue and ns.Prices:GetValue(itemID, "market")
     elseif rules.floorCost then
         base = ListRules.CostOf(itemID, knownCost)
-    else
-        return nil
     end
     if type(base) ~= "number" or base <= 0 then return nil end
     local floor = math.floor(base * (rules.floorMarket or rules.floorCost) / 100 + 0.5)

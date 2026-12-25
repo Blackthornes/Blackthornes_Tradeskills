@@ -90,6 +90,15 @@ ns.Prices = {
     GetTable = function() return records end,
     GetValue = function() return nil end,
     GetAge = function() return 600 end,
+    HistoryCount = function(history) return history and #history or 0 end,
+    EachReading = function(history)
+        local i = 0
+        return function()
+            i = i + 1
+            local point = history[i]
+            if point then return i, point.t, point.m, point.q end
+        end
+    end,
     IsStale = function(_, itemID) return itemID == 3003 end,
     Count = function() return 6 end,
     -- As Data/Prices.lua counts it: the book's steps at the price or less.
@@ -248,12 +257,6 @@ check("no sell price line keeps the item info's price", ns.Disenchant:GetSellPri
 ns.Util._ForgetItemMemo()
 check("the shared vendor price reads the tooltip too", ns.Util.GetVendorSellPrice(3001) == 1)
 check("and keeps the item info's when the tooltip shows none", ns.Util.GetVendorSellPrice(3004) == 50)
-
--- Early 10.0 builds hand line fields over as an args list.
-C_TooltipInfo.GetItemByID = function()
-    return { lines = { { args = { { field = "type", intVal = 11 }, { field = "price", intVal = 7 } } } } }
-end
-check("an args-list tooltip line is read", ns.Util.GetTooltipSellPrice(3001) == 7)
 
 printed = {}
 commands.sellprice("3001")

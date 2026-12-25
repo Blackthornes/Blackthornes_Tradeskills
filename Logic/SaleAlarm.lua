@@ -9,10 +9,8 @@
 --   * an auction house notice, AUCTION_HOUSE_SHOW_NOTIFICATION or its
 --     _FORMATTED_ twin, carrying Enum.AuctionHouseNotification.AuctionSold.
 --
--- Which of these this version of the game sends has not been seen yet, so both
--- are listened for and each one is counted separately. `/bts salealarm` reports
--- the counts, which is what settles the question after a real sale -- a signal
--- that registered without complaint is not proof that it ever arrives.
+-- Both are listened for and `/bts salealarm` counts each one: an event that
+-- registered without complaint is not proof that it ever arrives.
 --
 -- The chat line is matched against the game's own ERR_AUCTION_SOLD_S, never
 -- against English text, so it works in any language the game runs in. Where

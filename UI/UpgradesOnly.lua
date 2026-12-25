@@ -402,10 +402,6 @@ end
 --- Refilter once a burst settles.
 function UpgradesOnly:RefilterSoon()
     if self.pending or not (self.scroll and self:IsOn() and self:IsWindowOpen()) then return end
-    if type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" then
-        self:Refilter()
-        return
-    end
     self.pending = true
     C_Timer.After(self.ITEM_INFO_WAIT, function()
         UpgradesOnly.pending = nil
@@ -426,9 +422,7 @@ function UpgradesOnly:OnEnable()
     ns.RegisterEvent(self, "TRADE_SKILL_SHOW", function()
         UpgradesOnly:Attach()
         -- The window loads on first use, so its list may not exist yet.
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.5, function() UpgradesOnly:Attach() end)
-        end
+        C_Timer.After(0.5, function() UpgradesOnly:Attach() end)
     end)
 
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", function()

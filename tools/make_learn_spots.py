@@ -86,8 +86,6 @@ def spot(entry, zone_names):
         return None
     spawns = [coords[i] for i in coords]
     zones = collections.Counter(s[3] for s in spawns)
-    if not zones:
-        return None
     zone = zones.most_common(1)[0][0]
     first = next(s for s in spawns if s[3] == zone)
     name = zone_names[zone]

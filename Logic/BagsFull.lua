@@ -109,10 +109,6 @@ function BagsFull.MaxStack(itemID)
         local ok, stack = pcall(C_Item.GetItemMaxStackSizeByID, itemID)
         if ok and type(stack) == "number" and stack >= 1 then return stack end
     end
-    if type(GetItemInfo) == "function" then
-        local ok, _, _, _, _, _, _, _, stack = pcall(GetItemInfo, itemID)
-        if ok and type(stack) == "number" and stack >= 1 then return stack end
-    end
     return 1
 end
 

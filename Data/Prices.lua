@@ -923,7 +923,6 @@ end
 -- not become unknown the moment nobody happens to be selling one. What does
 -- go is everything that describes the current book, because there isn't one.
 function Prices:RecordEmpty(itemID, scannedAt)
-    -- Lets a list know prices moved without comparing every record.
     Prices:Touch(itemID)
 
     if not itemID then return end
@@ -2633,8 +2632,6 @@ local function Walk(ladder, count, skip, floor)
     return total + last * left
 end
 
-Prices.Walk = Walk
-
 --- What buying `count` of an item costs on the auction house, going up the
 --- listings from the last scan rather than paying the cheapest price for all
 --- of them.
@@ -2735,43 +2732,6 @@ function Prices:IsStale(itemID)
     return age > (ns.Config:Get("staleAfterSeconds") or (48 * 3600))
 end
 
---- Rough sale velocity, 0..1.
---
--- Quantity shrinking between scans implies sales; quantity growing implies
--- restocking. Restocking masks sales, so this systematically under-reports and
--- is only ever presented as a confidence hint, never as a sale rate.
-function Prices:GetLiquidity(itemID)
-    local record = self:GetTable()[itemID]
-    local history = Prices.History(record)
-    local count = Prices.HistoryCount(history)
-    if count < 2 then
-        return nil
-    end
-
-    local drops, total = 0, 0
-    local previous
-
-    -- A reading with no count (a look that read only part of the book) is
-    -- passed over, so the next count is measured from the last one known.
-    for i = 1, count do
-        local _, _, current = Prices.HistoryReading(history, i)
-        current = tonumber(current)
-
-        if current then
-            if previous and previous > 0 then
-                if current < previous then
-                    drops = drops + (previous - current)
-                end
-                total = total + previous
-            end
-            previous = current
-        end
-    end
-
-    if total == 0 then return nil end
-    return Util.Clamp(drops / total, 0, 1)
-end
-
 -- Scans closer together than this are one look at the book for Demand, so
 -- scanning every minute neither waters the reading down nor lets listings
 -- that come and go inflate it.
@@ -2780,19 +2740,15 @@ local SALES_GAP = 15 * 60
 -- Time the readings must span before the stock's movement says anything.
 local SALES_MIN_SPAN = 3600
 
-Prices.SALES_GAP = SALES_GAP
-Prices.SALES_MIN_SPAN = SALES_MIN_SPAN
-
 --- Share of an item's listed stock that goes per day, 0..1, however often it
 -- was scanned.
 --
--- GetLiquidity counts per scan, so the same item reads quieter the more often
--- it is scanned. This one spaces the readings by the clock: looks less than
+-- The readings are spaced by the clock: looks less than
 -- SALES_GAP apart count once, the drops in stock are added up, and the total is
 -- divided by the average stock and by the days the readings span. An empty
 -- answer is left out (it cannot say whether the stock sold or expired), and
--- nothing is answered for under SALES_MIN_SPAN of readings. Like GetLiquidity
--- it under-reports, because a restock hides sales.
+-- nothing is answered for under SALES_MIN_SPAN of readings. It
+-- under-reports, because a restock hides sales.
 -- @return nil when there is not enough time or stock to go on
 -- StockMovement's answer read straight from a packed history, or false when
 -- the string is not all whole numbers. Demand asks this for every item priced
@@ -2873,7 +2829,7 @@ end
 
 --- How many listings left the auction house over the kept readings, the
 --- count GetSalesPerDay is worked out from. Demand needs a few before it
---- says anything (Demand.MARKET_MIN_GONE).
+--- says anything (MARKET_MIN_GONE in Logic/Demand.lua).
 -- @return nil when there is not enough time or stock to go on
 function Prices:GetListingsGone(itemID)
     local drops = StockMovement(self:GetTable()[itemID])
@@ -2904,7 +2860,6 @@ end
 -- one day, since nobody can say which day it went.
 local DAY = 86400
 local DAILY_KEEP = 7
-Prices.DAILY_KEEP = DAILY_KEEP
 
 -- Packed while playing, like the ladder: "t,q;day,count" of the newest day,
 -- then ";day,count" for the days before it, oldest first. An empty t or q
@@ -3086,8 +3041,6 @@ end
 Prices.TREND_KEEP = 30
 -- Fewer days scanned than this in the period says nothing yet.
 Prices.TREND_MIN_DAYS = 3
--- The periods a player can pick, in days.
-Prices.TREND_PERIODS = { 7, 14 }
 
 --------------------------------------------------------------------------------
 -- The trend packed at logout (2026-12-10). Thirty days of `trend` for every

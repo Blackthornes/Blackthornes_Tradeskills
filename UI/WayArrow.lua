@@ -38,7 +38,6 @@ local MAX_WIDTH = 300
 -- The chevron is flat, so it turns with SetRotation. It turns in TURNS
 -- steps of 2 degrees, and only a new step touches the texture.
 local TURNS = 180
-ArrowUI.TURNS = TURNS
 -- The room the arrow leaves under Farmer's XP bar.
 local CLEAR_GAP = 4
 -- How big the whole arrow is drawn, in percent (Settings, "Arrow Size:").
@@ -51,7 +50,6 @@ local STEP = 0.03
 -- it is read again only this often: 33 reads a second made new tables and
 -- words for the collector while you stood in town.
 local REST_STEP = 0.5
-ArrowUI.REST_STEP = REST_STEP
 
 local function ReadStill()
     if IsPlayerMoving() then return nil end
@@ -269,14 +267,12 @@ function ArrowUI:Build()
     self.distance = Label(frame, "normal", "text")
 
     frame:SetScript("OnDragStart", function(self)
-        ArrowUI.dragging = true
         self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         ArrowUI:SavePosition()
         ArrowUI:AvoidXPBar()
-        ArrowUI.dragging = nil
     end)
     frame:SetScript("OnUpdate", function(_, elapsed) ArrowUI:Step(elapsed) end)
 
@@ -332,10 +328,6 @@ end
 function ArrowUI:Close()
     ns.WayArrow:Clear()
 end
-
---------------------------------------------------------------------------------
--- Drawing
---------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
 -- One arrow at a time
@@ -408,7 +400,6 @@ local function Width(size, label)
     end
     return ok and tonumber(width) or 0
 end
-ArrowUI.Width = Width
 
 --- How tall a label's words are once wrapped.
 local function Tall(label, size)
