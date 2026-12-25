@@ -233,10 +233,10 @@ ns.db.prices[realm][63] = short
 P.PackTrendRecord(short)
 check("too few days reads nil packed", (P:GetTrend(63, 7, now)), nil)
 check("and gives the days it found", select(2, P:GetTrend(63, 7, now)), 2)
--- a new day still unpacks it first
+-- a new day is put in the string
 P.NoteTrend(packed, now + DAY)
-check("a new day unpacks it", type(packed.trend), "table")
-check("and adds the day", #packed.trend, 60)
+check("a new day leaves it packed", type(packed.trend), "string")
+check("and adds the day", #P.Trend(packed), 60)
 
 --------------------------------------------------------------------------------
 print("\nwhole numbers pack without the read-back")

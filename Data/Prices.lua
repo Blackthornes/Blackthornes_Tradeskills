@@ -269,7 +269,8 @@ function Prices.PackRecord(record)
 end
 
 --- A record's history as a table, unpacked in place the first time. Read
---- and add to history through this or the readers below, never by index.
+--- history through this or the readers below, never by index, and add to it
+--- with Prices.AddReading.
 function Prices.History(record)
     if type(record) ~= "table" then return nil end
     if type(record.history) == "string" then
@@ -370,8 +371,55 @@ function Prices.FlattenHistory(record)
     return true
 end
 
+-- Where each reading of the string being added to goes on after its time,
+-- and that time.
+local readingAt, readingTime = {}, {}
+
+--- A packed history with one reading more, as a string: what packing the
+--- table would give. Nil when the string or the reading is not all whole
+--- numbers; the caller then unpacks it.
+local function AddPacked(text, t, m, q, most)
+    if type(t) ~= "number" or t <= -1e15 or t >= 1e15 then return nil end
+    if m == nil then m = false end
+    if q == nil then q = false end
+
+    local count, last, want = 0, nil, 1
+    for start, step, comma, stop in text:gmatch("()(%-?%d+)(),%-?%d*,%-?%d*()") do
+        if start ~= want then return nil end
+        count = count + 1
+        last = (last or 0) + step
+        readingAt[count], readingTime[count] = comma, last
+        want = stop + 1
+    end
+    -- Every letter has to be part of a reading.
+    if count > 0 and want ~= #text + 2 or count == 0 and text ~= "" then return nil end
+
+    local step, wholeT = PackNumber(last and t - last or t)
+    local market, wholeM = PackNumber(m)
+    local listed, wholeQ = PackNumber(q)
+    if not (wholeT and wholeM and wholeQ) then return nil end
+    if count == 0 then return step .. "," .. market .. "," .. listed end
+
+    -- Past the most kept, the oldest go.
+    local first = count + 2 - most
+    if first > count then return nil end
+    if first > 1 then
+        text = ("%d"):format(readingTime[first]) .. text:sub(readingAt[first])
+    end
+    return text .. ";" .. step .. "," .. market .. "," .. listed
+end
+
 --- Adds a reading at the end and keeps the newest MAX_HISTORY (or `most`).
+--- A packed history stays packed: a full scan adds to thousands, and the
+--- tables they unpacked into stayed in memory for the rest of the session.
 function Prices.AddReading(record, t, m, q, most)
+    if type(record.history) == "string" then
+        local text = AddPacked(record.history, t, m, q, tonumber(most) or MAX_HISTORY)
+        if text then
+            record.history = text
+            return
+        end
+    end
     Prices.History(record)
     if type(record.history) ~= "table" then record.history = {} end
     Prices.FlattenHistory(record)
@@ -2386,7 +2434,8 @@ Prices.TREND_PERIODS = { 7, 14 }
 -- "day,copper;dd,copper;..." (dd is the days since the pair before), the way
 -- price history is. A list is packed only when unpacking it gives back
 -- exactly what it held, and it is unpacked into a table the first time it is
--- read or added to (Prices.Trend), so nothing that reads it sees the string.
+-- read (Prices.Trend), so nothing that reads it sees the string. A scan adds
+-- to the string (NotePacked).
 -- A save from before keeps its table and reads as it did.
 --------------------------------------------------------------------------------
 
@@ -2424,8 +2473,8 @@ function Prices.UnpackTrend(text)
     return list
 end
 
---- A record's trend as a table, unpacked in place the first time. Read and
---- add to the trend through this, never record.trend itself.
+--- A record's trend as a table, unpacked in place the first time. Read the
+--- trend through this, never record.trend itself.
 function Prices.Trend(record)
     if type(record) ~= "table" then return nil end
     if type(record.trend) == "string" then
@@ -2447,8 +2496,44 @@ function Prices.PackTrendRecord(record)
     return true
 end
 
+--- A packed trend with `today`'s price put in, as a string: what packing the
+--- table would give. Nil when it is not all whole numbers.
+local function NotePacked(text, today, value)
+    local price, whole = PackNumber(value)
+    if not whole then return nil end
+
+    local oldest = today - Prices.TREND_KEEP + 1
+    local day, want = 0, 1
+    -- The first day still kept, and where the last price starts.
+    local firstDay, firstAt, lastAt
+    for start, step, comma, stop in text:gmatch("()(%-?%d+)(),%-?%d+()") do
+        if start ~= want then return nil end
+        day = day + step
+        if not firstDay and day >= oldest then firstDay, firstAt = day, comma end
+        lastAt = comma
+        want = stop + 1
+    end
+    -- Every letter has to be part of a day.
+    if not lastAt or want ~= #text + 2 then return nil end
+    -- A clock set back: left as it was.
+    if day > today then return text end
+    if not firstDay then return ("%d"):format(today) .. "," .. price end
+
+    local lead = ("%d"):format(firstDay)
+    if day == today then return lead .. text:sub(firstAt, lastAt) .. price end
+    return lead .. text:sub(firstAt) .. ";" .. ("%d"):format(today - day) .. "," .. price
+end
+
 function Prices.NoteTrend(record, at)
     if type(record) ~= "table" or type(at) ~= "number" or type(record.market) ~= "number" then return end
+
+    if type(record.trend) == "string" then
+        local text = NotePacked(record.trend, math.floor(at / DAY), record.market)
+        if text then
+            record.trend = text
+            return
+        end
+    end
 
     local list = Prices.Trend(record)
     if type(list) ~= "table" then
