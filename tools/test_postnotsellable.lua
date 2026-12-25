@@ -1,5 +1,5 @@
 -- "[Item] cannot be auctioned" on a green the game's own Sell tab lists fine
--- (tghome, Discord 2026-11-30). Posting:Post took a short "no" from
+-- (a player's report, 2026-11-30). Posting:Post took a short "no" from
 -- GetSellInfo as a refusal, said so, and passed the item over. Two short
 -- "no"s are only the last listing still going up:
 --   1. Every copy is locked: a batch of greens that don't stack locks them
@@ -233,7 +233,7 @@ check("says still listing", Said("Still listing the last one"), true)
 check("does not say cannot be auctioned", Said("cannot be auctioned"), false)
 check("item kept on the list", Posting:IsPassedOver(GREEN), false)
 
--- tghome, Discord 2026-12-02: "Still listing the last one" on the first
+-- A player's report, 2026-12-02: "Still listing the last one" on the first
 -- click of a visit, and on every click for one random suffix green, while
 -- other items listed fine. The Sell list asks the game about each row every
 -- time it draws, so a yes from a moment ago was always there, and any no at

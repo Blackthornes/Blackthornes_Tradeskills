@@ -2663,8 +2663,7 @@ end
 -- The shopping list, under the queued crafts
 --------------------------------------------------------------------------------
 
--- Ranatsu32 on CurseForge: "Is it possible to have the 'Crafting Queue' show a
--- total materials needed to complete the queue? Like a shopping list?" The
+-- A player asked for the materials the whole queue needs, in one list. The
 -- Queue tab had one, but this is the window people craft from. Same list as
 -- that tab (Queue:GetShoppingList), so the two never disagree.
 
@@ -3115,9 +3114,9 @@ end
 --
 -- A full refresh prices every recipe the profession shows, so it waits a
 -- moment (RequestRefresh) to take a burst of changes in one pass. A player
--- clicking + three times does not want to wait for it. kronosbest on
--- CurseForge: "a noticeable ~1s delay from the button is pressed to when it
--- shows up in queued crafts". So the cheap parts, the queued numbers on the
+-- clicking + three times does not want to wait for it (a player's
+-- report: a second went by before the click showed in the queued crafts).
+-- So the cheap parts, the queued numbers on the
 -- rows already on screen, the queued crafts list, the buttons and the total,
 -- are redrawn on the spot, and the full refresh follows as before.
 function CraftPanel:OnQueueChanged()

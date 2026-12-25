@@ -2868,8 +2868,8 @@ function UI:CloseWithShop(which)
 end
 
 --- Alt-click any item, in the bags, a chat link or a loot window, with the
---- auction house open, and the house searches for it (kronosbest's request,
---- 2026-10-02: "a global action to search the auction house for that item").
+--- auction house open, and the house searches for it (a player's request,
+--- 2026-10-02).
 --- The search is by name, so every suffix of "Lead Band" comes back.
 ---
 --- Hooked after Blizzard's own handler, so its shift and ctrl clicks are

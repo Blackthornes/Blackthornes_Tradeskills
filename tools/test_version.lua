@@ -1,5 +1,4 @@
--- The version the addon reports (2026-09-25: "we need to be tracking
--- versioning somehow").
+-- The version the addon reports.
 --
 -- The TOC says `## Version: @project-version@` and the release packager
 -- rewrites that to the tag it builds, which starts with a "v". The addon shows

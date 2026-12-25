@@ -1,6 +1,6 @@
 -- The shopping list under the queued crafts beside the profession window.
 --
--- Ranatsu32 asked for the materials the whole queue needs, in the window you
+-- A player asked for the materials the whole queue needs, in the window you
 -- craft from. The list itself is the Queue tab's (Queue:GetShoppingList, tested
 -- with the queue); what is tested here is how each line reads, which other
 -- character it points you to, and how the column is shared with the crafts.
