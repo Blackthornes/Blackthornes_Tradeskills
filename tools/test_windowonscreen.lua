@@ -1,10 +1,7 @@
 -- The one Blackthornes window stays on the screen (UI/SharedWindow.lua),
 -- outside WoW. The same test in all five Blackthornes addons.
 --
--- A player saw the window hang off the bottom of the screen four times
--- (last on 2026-12-01, Farmer 1.40.1). Each fix before only capped the
--- height, so a window with a low saved top, or one an addon grew without
--- asking for the cap, still ran off the screen. What must hold:
+-- What must hold:
 --   1. Grown by an addon that never asks for the cap, it is capped anyway.
 --   2. As tall as fits, but saved low on the screen, it moves up so its
 --      bottom, rim and size grip are on screen; the saved place is kept.

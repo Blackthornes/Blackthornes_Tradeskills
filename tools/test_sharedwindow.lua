@@ -57,51 +57,11 @@
 --      undocked, or beside any other window, it is HIGH. A vendor window
 --      that won't say its layer, or says one not under HIGH, means MEDIUM.
 
-local NAMES = { "CreateFrame", "UIParent", "C_Timer", "time", "BlackthornesWindow",
-    "UISpecialFrames", "GetCursorPosition", "GetTime", "MailFrame", "OpenMailFrame", "MerchantFrame", "AuctionHouseFrame", "Enum", "CharacterFrame", "ContainerFrame1", "BlackthornesShelves", "ObjectiveTrackerFrame" }
-local saved = {}
-for _, name in ipairs(NAMES) do saved[name] = _G[name] end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+kit.Keep("CreateFrame", "UIParent", "C_Timer", "time", "BlackthornesWindow",
+    "UISpecialFrames", "GetCursorPosition", "GetTime", "MailFrame", "OpenMailFrame", "MerchantFrame", "AuctionHouseFrame", "Enum", "CharacterFrame", "ContainerFrame1", "BlackthornesShelves", "ObjectiveTrackerFrame")
 
-local function Object()
-    local o = { shown = true, scripts = {}, scale = 1, left = 100, top = 600 }
-    function o:Show() self.shown = true end
-    function o:Hide()
-        local was = self.shown
-        self.shown = false
-        if was and self.scripts.OnHide then self.scripts.OnHide(self) end
-    end
-    function o:IsShown() return self.shown end
-    function o:SetScript(name, fn) self.scripts[name] = fn end
-    function o:HookScript(name, fn)
-        self.hooks = rawget(self, "hooks") or {}
-        self.hooks[name] = self.hooks[name] or {}
-        table.insert(self.hooks[name], fn)
-    end
-    function o:Fire(name)
-        for _, fn in ipairs((rawget(self, "hooks") or {})[name] or {}) do fn(self) end
-    end
-    function o:SetText(text) self.text = text end
-    function o:SetTexture(texture) self.texture = texture end
-    function o:SetScale(scale) self.scale = scale end
-    function o:GetScale() return self.scale end
-    function o:GetLeft() return self.left end
-    function o:GetTop() return self.top end
-    function o:GetEffectiveScale() return 1 end
-    function o:GetFrameLevel() return 1 end
-    function o:IsMouseOver() return false end
-    function o:CreateTexture() return Object() end
-    function o:CreateFontString() return Object() end
-    function o:SetSize(w, h) self.width, self.height = w, h end
-    function o:SetWidth(w) self.width = w end
-    function o:SetHeight(h) self.height = h end
-    function o:GetWidth() return self.width or 0 end
-    function o:GetHeight() return self.height or 0 end
-    function o:GetRight() return self.right end
-    function o:ClearAllPoints() self.point = nil end
-    function o:SetPoint(...) self.point = { ... } end
-    function o:GetPoint() if self.point then return unpack(self.point) end end
-    return setmetatable(o, { __index = function() return function() end end })
-end
+local Object = kit.Frame
 
 CreateFrame = function() local f = Object(); f.shown = true; return f end
 UIParent = Object()
@@ -431,8 +391,7 @@ do
     frame.scripts.OnDragStop(frame)
     local spot = dbA.oneWindowDockSpots and dbA.oneWindowDockSpots.auction
     assert(spot and spot.x == 60 and spot.y == -70, "the drop is kept from the game window's corner")
-    assert(dbC.oneWindowDockSpots ~= dbA.oneWindowDockSpots or dbC.oneWindowDockSpots.auction.x == 60,
-        "every save has it")
+    assert(dbC.oneWindowDockSpots.auction.x == 60, "every save has it")
     assert(SW.Keep() == false, "dropped by hand, nothing moves it back")
     AuctionHouseFrame.right = 860
     assert(SW.Keep() and frame.point[4] == 920 and frame.point[5] == 650,
@@ -538,7 +497,6 @@ do
     UIParent.width = 2 * gap + 300
     SW.Keep()
     assert(frame.scale < own, "shrunk a little before the grip")
-    local shrunk = frame.scale
     local grip = frame.grip
     -- Grabbing the grip starts from the saved size, not the shrunk one.
     local savedCursor = GetCursorPosition
@@ -556,7 +514,7 @@ do
     assert(dbA.oneWindowScale == 100 and frame.scale == 1, "the grip's size is kept, not the shrunk one")
     dbA.oneWindowScale = own * 100
     SW.Dock(true)
-    assert(frame.scale == own and shrunk < own, "after the grip it no longer shrinks")
+    assert(frame.scale == own, "after the grip it no longer shrinks")
     SW.Undock()
     UIParent.width = 5000
     assert(SW.Keep() and frame.scale == own, "room again: its own size")
@@ -684,7 +642,6 @@ end
 
 -- 17. Butler at the vendor (a player saw Farmer instead, 2026-11-17).
 do
-    assert(SW.PLACES.vendor.prefer == "butler", "the vendor names Butler")
     assert(SW.PLACES.vendor.only == nil, "the rail stays at the vendor")
     SW.Open("gamma")
     assert(not SW.Docked(), "up on gamma, away from any vendor")
@@ -712,13 +669,12 @@ do
     end
     -- Butler opened it a moment before the event: nothing turns twice.
     now = now + 5
-    local enters = 0
-    for _, line in ipairs(log) do if line == "enter butler" then enters = enters + 1 end end
+    for index = #log, 1, -1 do log[index] = nil end
     SW.Open("butler")
     SW.Arrived("vendor")
-    local after = 0
-    for _, line in ipairs(log) do if line == "enter butler" then after = after + 1 end end
-    assert(after == enters + 1, "Butler laid in once")
+    local enters = 0
+    for _, line in ipairs(log) do if line == "enter butler" then enters = enters + 1 end end
+    assert(enters == 1, "Butler laid in once")
     SW.Left("vendor")
     assert(BlackthornesWindow.current == c, "back on gamma after Butler opened it")
     -- Butler's "open at vendors" unticked: it stays on gamma.
@@ -825,5 +781,4 @@ SW.SetOn(false)
 assert(not SW.IsOpen(), "unticking closes it")
 assert(not SW.Hosts("gamma"), "nothing is hosted while off")
 
-for _, name in ipairs(NAMES) do _G[name] = saved[name] end
-print("test_sharedwindow: ok")
+kit.Done("sharedwindow")

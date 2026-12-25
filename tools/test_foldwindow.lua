@@ -43,7 +43,7 @@ hooksecurefunc = Hook
 local fighting = false
 InCombatLockdown = function() return fighting end
 C_Texture = nil
-C_Timer = nil
+C_Timer = { After = function(_, fn) fn() end }
 BlackthornesFoldHub = nil
 UISpecialFrames = {}
 
@@ -85,7 +85,6 @@ local function Object(parent, kind)
     function o:GetLeft() return self.rect[1] end
     function o:GetRight() return self.rect[1] + self.rect[3] end
     function o:GetTop() return self.rect[2] + self.rect[4] end
-    function o:GetRect() return self.rect[1], self.rect[2], self.rect[3], self.rect[4] end
     function o:SetPoint(point, rel, relPoint, x, y)
         self.points[#self.points + 1] = { point, rel, relPoint, x, y }
         if point == "TOPLEFT" and rel == UIParent and type(x) == "number" then

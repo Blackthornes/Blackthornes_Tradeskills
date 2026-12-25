@@ -237,7 +237,7 @@ PATTERNS = [
         "id": "reload-from-addon",
         "why": "The game blocks ReloadUI from addon code, even from a click: the player got an error and nothing reloaded.",
         "found": "Try Glass on the one-time glass card (shared UI/GlassLook.lua 15)",
-        "regex": r"\bReloadUI\s*\(|C_UI\.Reload\s*\(",
+        "regex": r"\bReloadUI\s*\(|C_UI\.Reload\b",
         "bad": "if ReloadUI then ReloadUI() end",
         "good": "Glass.ReloadOn(button, Save)",
     },
@@ -344,15 +344,8 @@ def check_file(path, rel):
 
 
 def shipped_files():
-    try:
-        out = subprocess.run(["git", "ls-files", "*.lua"], cwd=ROOT, capture_output=True,
-                             text=True, check=True).stdout.split()
-    except (OSError, subprocess.CalledProcessError):
-        out = []
-        for base, _, names in os.walk(ROOT):
-            for name in names:
-                if name.endswith(".lua"):
-                    out.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+    out = subprocess.run(["git", "ls-files", "*.lua"], cwd=ROOT, capture_output=True,
+                         text=True, check=True).stdout.split()
     return [f for f in out if not f.startswith(SKIP_DIRS)]
 
 

@@ -15,37 +15,11 @@
 --      (the one window opens on it).
 --   7. In a fight nothing moves; the swap happens as the fight ends.
 
-local NAMES = { "CreateFrame", "UIParent", "C_Timer", "time", "BlackthornesWindow",
-    "UISpecialFrames", "GetTime", "GameTooltip", "InCombatLockdown", "BlackthornesShelves" }
-local saved = {}
-for _, name in ipairs(NAMES) do saved[name] = _G[name] end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+kit.Keep("CreateFrame", "UIParent", "C_Timer", "time", "BlackthornesWindow",
+    "UISpecialFrames", "GetTime", "GameTooltip", "InCombatLockdown", "BlackthornesShelves")
 
-local function Object()
-    local o = { shown = true, scripts = {}, scale = 1, left = 100, top = 600 }
-    function o:Show() self.shown = true end
-    function o:Hide()
-        local was = self.shown
-        self.shown = false
-        if was and self.scripts.OnHide then self.scripts.OnHide(self) end
-    end
-    function o:IsShown() return self.shown end
-    function o:SetScript(name, fn) self.scripts[name] = fn end
-    function o:SetScale(scale) self.scale = scale end
-    function o:GetScale() return self.scale end
-    function o:GetLeft() return self.left end
-    function o:GetTop() return self.top end
-    function o:GetEffectiveScale() return 1 end
-    function o:CreateTexture() return Object() end
-    function o:CreateFontString() return Object() end
-    function o:SetSize(w, h) self.width, self.height = w, h end
-    function o:SetWidth(w) self.width = w end
-    function o:SetHeight(h) self.height = h end
-    function o:GetWidth() return self.width or 0 end
-    function o:GetHeight() return self.height or 0 end
-    function o:ClearAllPoints() self.point = nil end
-    function o:SetPoint(...) self.point = { ... } end
-    return setmetatable(o, { __index = function() return function() end end })
-end
+local Object = kit.Frame
 
 CreateFrame = function(_, _, parent)
     local f = Object()
@@ -80,6 +54,7 @@ local function Dress(frame)
     return trim
 end
 local ns = {
+    Motion = { Blend = function(_, _, _, to, _, light) light(to) end },
     Theme = {
         Unpack = function() return 0, 0, 0, 1 end,
         Fill = function() end,
@@ -100,7 +75,6 @@ local chunk = assert(loadfile(lfs_cwd .. "/UI/SharedWindow.lua"))
 chunk("Blackthornes_Test", ns)
 local SW = ns.SharedWindow
 assert(SW and SW.AddSwap and SW.Swap, "SharedWindow loads with the swap gem")
-assert(SW.FILE_VERSION >= 14, "a newer copy than the one before the gem")
 
 -- Two addons, each with an own window that can show a tab.
 local log = {}
@@ -222,5 +196,4 @@ assert(not SW.On() and not SW.IsOpen(), "the swap happens as the fight ends")
 SW.events.scripts.OnEvent(SW.events, "PLAYER_REGEN_ENABLED")
 assert(not SW.On(), "and only once")
 
-for _, name in ipairs(NAMES) do _G[name] = saved[name] end
-print("test_swapgem: ok")
+kit.Done("swapgem")

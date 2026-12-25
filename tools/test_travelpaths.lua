@@ -5,9 +5,6 @@
 -- in Data/TravelPaths.lua, and a walk near one follows it: "Through the
 -- tunnel at NAME" or "Along the road to NAME".
 --
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
---
 -- The world, all on continent 0: zone "Hills" is everything west of 200,
 -- "Lake" from 200 to 1000, "Far" past 1000. The goal is in Lake at north
 -- 400, west 600. The walk that gets kept goes north from (0, 0) to (400, 0),
@@ -28,19 +25,11 @@
 --      "toward Lake"; a shipped path is read and followed.
 --   9. Only one copy keeps paths; the arrow check counts them.
 
-local GLOBALS = { "GetTime", "GetServerTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID",
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "GetServerTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID",
     "C_Map", "GetBindLocation", "C_Timer", "UnitLevel", "UnitIsGhost", "C_DeathInfo", "GetCorpseMapPosition",
-    "IsIndoors", "GetSubZoneText" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+    "IsIndoors", "GetSubZoneText")
 
 local clock, server, taxi, ghost, indoors = 100, 1000000, false, false, false
 GetTime = function() return clock end
@@ -55,7 +44,6 @@ IsIndoors = function() return indoors end
 GetSubZoneText = function() return indoors and "Dun Test" or "Open Road" end
 GetBindLocation, C_Timer, C_DeathInfo, GetCorpseMapPosition = nil, nil, nil, nil
 C_Map = { GetMapInfo = function() return nil end }
-_G.BlackthornesTravel = nil
 
 local ns = {
     db = {},
@@ -69,20 +57,7 @@ local ns = {
         ["Lake|Far"] = { c = 0, x = 3, r = 1.05, p = { 0, 700, 100, 900, 120, 1100, 140, 1200 } },
     },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
-
-if not (Travel.WalkTick and Travel.NotePath and Travel.FollowPath and Travel.Path) then
-    check("Travel keeps and follows walked paths (WalkTick, NotePath, FollowPath, Path)", false)
-    print(("  travelpaths: %d failed"):format(failures))
-    for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-    _G.BlackthornesTravel = savedShared
-    error("travelpaths failed")
-end
+local Travel = kit.Travel(ns)
 
 local function ZoneAt(west) return west < 200 and "Hills" or (west < 1000 and "Lake" or "Far") end
 local function At(north, west) return { continent = 0, north = north, west = west, zone = ZoneAt(west) } end
@@ -273,11 +248,4 @@ local thin = Travel.Thin({ { north = 0, west = 0 }, { north = 10, west = 1 }, { 
     { north = 20, west = 30 }, { north = 20, west = 60 } }, 6)
 check("thinning keeps the ends and the corner", #thin == 3 and thin[2].north == 20 and thin[2].west == 0, #thin)
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-if failures == 0 then
-    print("  travelpaths: all checks passed")
-else
-    print(("  travelpaths: %d failed"):format(failures))
-    error("travelpaths failed")
-end
+kit.Done("travelpaths")

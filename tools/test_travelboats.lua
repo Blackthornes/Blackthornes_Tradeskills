@@ -1,16 +1,8 @@
 -- Boat and zeppelin waits (Logic/Travel.lua and Data/Travel.lua, the same
 -- in all five addons, and so is this test).
 --
--- A player waiting in Orgrimmar was told the zeppelin to Grom'gol left in
--- about a minute when it was over three minutes off, and was sent that way
--- to Undercity though a zeppelin there leaves from the same tower. The
--- loop was guessed from one ride (270 seconds for a loop of 356), so an
--- hour later the wait was a random number, and the search believed it.
--- Now the loop comes from the client's tables, a ride only says where in
+-- The loop comes from the client's tables; a ride only says where in
 -- its loop the ship is, and that holds for some hours on that realm.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
 --
 -- The world: continent 0 holds dock "west" (north 0, west 0); continent 1
 -- holds docks "east" (north 0, west 0) and "south" (north -3000, west 0)
@@ -37,18 +29,10 @@
 --  13. The newer boats and the skycutters, each for its own side, and the
 --      boat with three stops.
 
-local GLOBALS = { "GetTime", "GetServerTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID",
-    "C_Map", "GetBindLocation", "C_Timer", "UnitLevel", "UnitIsGhost", "C_DeathInfo", "GetCorpseMapPosition", "GetUnitSpeed", "IsFalling" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "GetServerTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID",
+    "C_Map", "GetBindLocation", "C_Timer", "UnitLevel", "UnitIsGhost", "C_DeathInfo", "GetCorpseMapPosition", "GetUnitSpeed", "IsFalling")
 
 local clock, server, taxi = 100, 1000000, false
 GetTime = function() return clock end
@@ -62,7 +46,6 @@ UnitLevel = function() return 20 end
 UnitIsGhost = function() return false end
 GetBindLocation, C_Timer, C_DeathInfo, GetCorpseMapPosition = nil, nil, nil, nil
 C_Map = { GetMapInfo = function() return nil end }
-_G.BlackthornesTravel = nil
 
 local ns = {
     db = {},
@@ -80,20 +63,7 @@ local ns = {
     },
     TRAVEL_ZONES = { maps = {}, borders = {}, inside = {}, aliases = {}, levels = {}, sides = {} },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
-
-if not (Travel.WatchDocks and Travel.RideWait and Travel.NoteRide) then
-    check("Travel learns boat rides (WatchDocks, RideWait, NoteRide)", false)
-    print(("  travelboats: %d failed"):format(failures))
-    for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-    _G.BlackthornesTravel = savedShared
-    return
-end
+local Travel = kit.Travel(ns)
 
 local goal = { continent = 1, north = -3000, west = 50, zone = "South", name = "Camp" }
 local target = { name = "Camp", zone = "South" }
@@ -319,7 +289,6 @@ Beat(1, -3000)
 Beat(1, -3000)
 check("standing still at the far dock ends it", Travel.riding == nil)
 check("and the trip is worked out afresh", Travel.due == true)
-local realWorth = Travel.WorthATrip
 Travel.WorthATrip = function() return true end
 trip = Travel:Use(target, spot, clock)
 check("the next step is the walk, step 2 of 2", trip and trip.step.kind == "walk" and trip.index == 2 and trip.count == 2,
@@ -333,11 +302,9 @@ local atSea = { continent = 1, north = -2000, west = 0 }
 check("no zone out at sea keeps the trip", before and Travel:Plan(target, atSea, clock) == before)
 Travel.due = true
 check("but not for good", Travel:Plan(target, atSea, clock + Travel.NO_ZONE_KEEP + 1) == nil)
-Travel.WorthATrip = realWorth
 
 -- 11. The shipped tables, with a Horde player on the Orgrimmar tower on the
 -- way to Tarren Mill.
-C_Timer = nil
 _G.BlackthornesTravel = nil
 UnitFactionGroup = function() return "Horde" end
 local real = { db = {} }
@@ -454,7 +421,6 @@ Look("auberdine")
 Look("auberdine")
 check("Auberdine is the end", T.riding == nil)
 check("Southshore is the end when you go there", Ends("southshore"))
-T.plan, T.riding = nil, nil
 
 -- The skycutter's words.
 local flight = { kind = "skycutter", from = { name = "Dalaran" }, to = { name = "Valanaar Skydocks" } }
@@ -462,11 +428,4 @@ local line, small = T.StepWords(flight, true)
 check("a skycutter flies", line == "Fly to Valanaar Skydocks", line)
 check("and you get on when it stops", small == "Get on when it stops", small)
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-if failures == 0 then
-    print("  travelboats: all checks passed")
-else
-    print(("  travelboats: %d failed"):format(failures))
-    error("travelboats failed")
-end
+kit.Done("travelboats")

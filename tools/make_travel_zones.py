@@ -37,6 +37,8 @@ import re
 import sys
 from pathlib import Path
 
+from make_travel import lua_string
+
 OUT = Path("Data/TravelZones.lua")
 
 PAIR = re.compile(r'\["([^"]+)"\]\s*=\s*(\d+)')
@@ -124,10 +126,6 @@ def zone_levels(farmer, maps, inside):
         high = share([pair[1] for pair in seen.values()], 0.9)
         levels[zone] = (low, max(low, high))
     return levels
-
-
-def lua_string(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def write(maps, borders, inside, aliases, levels, sides):

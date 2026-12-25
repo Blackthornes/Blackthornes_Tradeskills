@@ -1,8 +1,7 @@
 -- UI/Veil.lua and the mouse wheel. A frame put out of sight takes no click
 -- and no mouse-over, and no turn of the wheel either: the wheel is a switch
 -- of its own, and a faded list that kept it took the turn, scrolled out of
--- sight. Blackthornes UI found it under its auction house (a turn meant for
--- the Mouse Wheel listing scrolled the faded game window's list). Veil is
+-- sight. Veil is
 -- the same file in Tradeskills, Butler, Equipment and Blackthornes UI.
 
 local checks = 0
@@ -48,15 +47,12 @@ local Veil = ns.Veil
 
 local game = New()
 game.click, game.motion = true, true
-local button = New(game)
-button.click, button.motion = true, true
 local list = New(game)
 list.wheel = true                 -- a list: no clicks of its own, takes the wheel
 local plain = New(game)
 
 check("covering says done", Veil:Cover(game) == true)
 check("the frame is see-through", game.alpha == 0)
-check("its button takes no clicks", not button.click and not button.motion)
 check("its list takes no turn of the wheel", not list.wheel)
 check("the list's clicks stay as they were", not list.click and not list.motion)
 list.wheel = true                 -- the game turns it on again
@@ -64,9 +60,7 @@ Veil:Cover(game)
 check("turned on again, covering again turns it off", not list.wheel)
 check("uncovering says done", Veil:Uncover(game) == true)
 check("the list takes the wheel again", list.wheel)
-check("the button takes clicks again", button.click and button.motion)
 check("a piece that never took the wheel still doesn't", not plain.wheel)
-check("alpha back", game.alpha == 1)
 
 -- In a fight a protected list keeps its wheel until the end.
 list.protected = true

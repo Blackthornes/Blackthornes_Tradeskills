@@ -118,6 +118,28 @@ def _keys_on(line):
         yield match.group(1) if match.group(1) is not None else match.group(2)
 
 
+def added_lines(root, base):
+    """[(path, line number, text)] for every Lua line added since the merge
+    base with `base`, or None when there is nothing to compare with."""
+    merge_base = _git(root, "merge-base", base, "HEAD")
+    if merge_base.returncode != 0:
+        return None
+    diff = _git(root, "diff", "--unified=0", "--no-color", merge_base.stdout.strip(), "--", "*.lua")
+    if diff.returncode != 0:
+        return None
+    out, path, number = [], None, 0
+    for raw in diff.stdout.splitlines():
+        if raw.startswith("+++ "):
+            path = raw[6:] if raw.startswith("+++ b/") else None
+        elif raw.startswith("@@"):
+            hunk = re.search(r"\+(\d+)", raw)
+            number = int(hunk.group(1)) if hunk else 0
+        elif raw.startswith("+") and path:
+            out.append((path, number, raw[1:]))
+            number += 1
+    return out
+
+
 def new_keys_missing(root, base="origin/main"):
     """[(key, "path:line", [files])] for keys new since base that a
     translation file has no line for, with the files that lack it.
@@ -128,28 +150,14 @@ def new_keys_missing(root, base="origin/main"):
     translations = translation_files(root)
     if not translations:
         return []
-    merge_base = _git(root, "merge-base", base, "HEAD")
-    if merge_base.returncode != 0:
-        return []
-    mb = merge_base.stdout.strip()
-    diff = _git(root, "diff", "--unified=0", "--no-color", mb, "--", "*.lua")
-    if diff.returncode != 0:
-        return []
-    added, path, number = [], None, 0
-    for raw in diff.stdout.splitlines():
-        if raw.startswith("+++ "):
-            path = raw[6:] if raw.startswith("+++ b/") else None
-        elif raw.startswith("@@"):
-            hunk = re.search(r"\+(\d+)", raw)
-            number = int(hunk.group(1)) if hunk else 0
-        elif raw.startswith("+") and path:
-            if _own_lua(path) and "-- house-ok" not in raw:
-                for key in _keys_on(raw[1:]):
-                    added.append((key, "%s:%d" % (path, number)))
-            number += 1
+    added = [(key, "%s:%d" % (path, number))
+             for path, number, text in added_lines(root, base) or []
+             if _own_lua(path) and "-- house-ok" not in text
+             for key in _keys_on(text)]
     if not added:
         return []
     old = set()
+    mb = _git(root, "merge-base", base, "HEAD").stdout.strip()
     grep = _git(root, "grep", "-I", "-E", r"L(\[|\.Format)", mb, "--", "*.lua")
     for raw in grep.stdout.splitlines():
         parts = raw.split(":", 2)

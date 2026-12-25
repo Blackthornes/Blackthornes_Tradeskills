@@ -44,11 +44,6 @@
 -- Every event is registered in a pcall, so one this client does not know
 -- costs nothing. This Forever copy has its own FILE_VERSION count; it never
 -- meets the Classic copy, which runs on another client.
---
--- FILE_VERSION 21 (2026-12-21): the swap gem's windows are drawn from
--- Media/Frame/MarkSwapJoin and MarkSwapSplit (tools/make_gem_marks.py),
--- in the same spot as the thin lines, which a client not restarted since
--- keeps.
 
 local ADDON, ns = ...
 
@@ -194,17 +189,10 @@ local function Read(key)
     return nil
 end
 
---- Write `key` in every loaded addon's save.
-local function WriteAll(key, value)
-    for _, entry in pairs(hub.entries) do
-        local db = SaveOf(entry)
-        if db then db[key] = value end
-    end
-end
-
 -- For the round button (UI/FoldWindow.lua): foldedWindows and its spots in
 -- windowSpots, read and written as the window spots are.
--- WriteSave answers how many saves took it.
+-- WriteSave writes `key` in every loaded addon's save and answers how many
+-- took it.
 SharedWindow.ReadSave = Read
 function SharedWindow.WriteSave(key, value)
     local count = 0
@@ -217,6 +205,7 @@ function SharedWindow.WriteSave(key, value)
     end
     return count
 end
+local WriteAll = SharedWindow.WriteSave
 
 --- Whether the one window is on: the newest answer any save holds, on when
 --- none says.
@@ -362,20 +351,12 @@ local function SavePlace(frame)
     end
 end
 
---- On screen for good (2026-12-01, the fourth time a player saw the window
---- hang off the bottom). What went wrong before:
----   * Fit only capped the height. A window whose saved top sat low on the
----     screen kept that top, so a page that grew it pushed its bottom off.
----     The game's clamp to the screen only acts while the window is dragged,
----     not when it grows, so nothing pulled it back up.
----   * The cap left 60 pixels for everything, but the gold rim, the name
----     plate above and the size grip below reach past the window's edges.
----   * Only addons that remembered to call Fit after growing it were held;
----     a change of UI scale or screen size was never looked at again.
---- Now Fit caps the height to the screen less what reaches past the edges,
---- then moves the window so all of it is on screen. The window calls Fit
---- itself whenever its size changes, it shows, or the screen or UI scale
---- changes, so no addon can skip it. tools/test_windowonscreen.lua fails
+--- The game's clamp to the screen acts only while the window is dragged,
+--- not when it grows, so the window keeps itself on screen. Fit caps the
+--- height to the screen less what reaches past the edges, then moves the
+--- window so all of it is on screen. The window calls Fit itself whenever its
+--- size changes, it shows, or the screen or UI scale changes, so no addon can
+--- skip it. tools/test_windowonscreen.lua fails
 --- if any of these goes.
 SharedWindow.SCREEN_MARGIN = 60
 SharedWindow.MIN_ROOM = 320
@@ -515,8 +496,7 @@ end
 function SharedWindow.Settle(frame)
     frame = frame or hub.frame
     if not frame then return end
-    local state = rawget(frame, "blackthornesFold")
-    if type(state) == "table" and state.folded then return end
+    if Folded(frame) then return end
     local width, height = SharedWindow.BaseSize()
     local okW, oldW = pcall(frame.GetWidth, frame)
     local okH, oldH = pcall(frame.GetHeight, frame)
@@ -676,8 +656,6 @@ function SharedWindow.Build()
                 frame:SetClampRectInsets(-left, right, top, -bottom)
             end
         end
-    else
-        Theme.Border(frame, "borderLit")
     end
     if ns.FoldWindow and ns.FoldWindow.Add and rawget(frame, "trim") then
         pcall(ns.FoldWindow.Add, ns.FoldWindow, frame, SharedWindow.FoldOptions())
@@ -772,7 +750,6 @@ function SharedWindow.Lay(frame, docked, noRow)
         area:SetPoint("TOPLEFT", rail, "TOPRIGHT", EDGE, 0)
     end
     area:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -EDGE, EDGE)
-    frame.docked = docked and true or false
 end
 
 --------------------------------------------------------------------------------
@@ -824,10 +801,10 @@ local function MakeButton(rail, index)
         PaintButton(self, true)
         -- In the row along the top only the emblem shows: the name is the hover.
         local tip = rawget(_G, "GameTooltip")
-        if hub.docked and tip and self.entry then
+        if hub.docked and tip and self.tip then
             pcall(function()
                 tip:SetOwner(self, "ANCHOR_BOTTOM")
-                tip:SetText(self.entry.name or self.entry.key)
+                tip:SetText(self.tip)
                 tip:Show()
             end)
         end
@@ -849,6 +826,26 @@ local function MakeButton(rail, index)
     return button
 end
 
+--- Size a rail button and set its picture and name. The caller places it.
+local function LayButton(button, docked, size, icon, texture, name)
+    button.tip = name
+    button:SetSize(size, size)
+    button.icon:SetSize(icon, icon)
+    button.icon:ClearAllPoints()
+    button.icon:SetTexture(texture)
+    button.name:SetText(name)
+    button:ClearAllPoints()
+    if docked then
+        button.icon:SetPoint("CENTER")
+        button.name:Hide()
+    else
+        button.icon:SetPoint("TOP", 0, -10)
+        button.name:Show()
+    end
+    PaintButton(button, false)
+    button:Show()
+end
+
 --- A button for each addon that joined, in rail order.
 function SharedWindow.FillRail()
     local frame = hub.frame
@@ -863,23 +860,12 @@ function SharedWindow.FillRail()
         local button = rail.buttons[index] or MakeButton(rail, index)
         rail.buttons[index] = button
         button.entry = entry
-        button:SetSize(size, size)
-        button.icon:SetSize(icon, icon)
-        button.icon:ClearAllPoints()
-        button.icon:SetTexture(entry.icon)
-        button.name:SetText(entry.name or entry.key)
-        button:ClearAllPoints()
+        LayButton(button, docked, size, icon, entry.icon, entry.name or entry.key)
         if docked then
-            button.icon:SetPoint("CENTER")
-            button.name:Hide()
             button:SetPoint("LEFT", rail, "LEFT", step, 0)
         else
-            button.icon:SetPoint("TOP", 0, -10)
-            button.name:Show()
             button:SetPoint("TOP", rail, "TOP", 0, -step)
         end
-        PaintButton(button, false)
-        button:Show()
         step = step + size + (docked and 6 or 4)
     end
     for index = #list + 1, #rail.buttons do rail.buttons[index]:Hide() end
@@ -916,37 +902,14 @@ function SharedWindow.PlaceGear(rail, docked, size, icon, step)
         gear = MakeButton(rail, 0)
         gear.gear = true
         gear:SetScript("OnClick", function() SharedWindow.OpenAllAddons() end)
-        gear:SetScript("OnEnter", function(self)
-            PaintButton(self, true)
-            local tip = rawget(_G, "GameTooltip")
-            if hub.docked and tip then
-                pcall(function()
-                    tip:SetOwner(self, "ANCHOR_BOTTOM")
-                    tip:SetText(L["All Addons"])
-                    tip:Show()
-                end)
-            end
-        end)
         rail.gear = gear
     end
-    gear.entry = nil
-    gear:SetSize(size, size)
-    gear.icon:SetSize(icon, icon)
-    gear.icon:ClearAllPoints()
-    gear.icon:SetTexture(SharedWindow.GEAR_ICON)
-    gear.name:SetText(L["All Addons"])
-    gear:ClearAllPoints()
+    LayButton(gear, docked, size, icon, SharedWindow.GEAR_ICON, L["All Addons"])
     if docked then
-        gear.icon:SetPoint("CENTER")
-        gear.name:Hide()
         gear:SetPoint("LEFT", rail, "LEFT", step, 0)
     else
-        gear.icon:SetPoint("TOP", 0, -10)
-        gear.name:Show()
         gear:SetPoint("BOTTOM", rail, "BOTTOM", 0, 0)
     end
-    PaintButton(gear, false)
-    gear:Show()
 end
 
 --------------------------------------------------------------------------------
@@ -1151,12 +1114,7 @@ local function Beside(frame, game)
     pcall(frame.SetScale, frame, Clamp(Read("oneWindowScale")) / 100)
     local okOurs, ours = pcall(frame.GetEffectiveScale, frame)
     if not okOurs or type(ours) ~= "number" or ours <= 0 then ours = 1 end
-    local reach = 0
-    local trim = rawget(frame, "trim")
-    if trim and ns.Titanforged and ns.Titanforged.Reach then
-        local okReach, edge = pcall(ns.Titanforged.Reach, trim)
-        if okReach and type(edge) == "number" then reach = edge end
-    end
+    local reach = SharedWindow.Reach(frame)
     frame:ClearAllPoints()
     local spots = Read("oneWindowDockSpots")
     local spot = type(spots) == "table" and hub.place and spots[hub.place]
@@ -1759,19 +1717,6 @@ function SharedWindow.ShelfLay(key)
     end
 end
 
---- One ladder of layers for every addon's frames (Farmer's UI cleanup,
---- 2026-11-16): panels that stay up while you play sit low, pieces that
---- pop up on their own (arrows, notes, the loot feed) in the middle, and
---- windows the player opens on purpose on top. Menus and tooltips are the
---- game's own, above all of them.
-SharedWindow.LAYERS = { panel = "LOW", popup = "MEDIUM", window = "DIALOG" }
-function SharedWindow.Layer(frame, kind)
-    local strata = SharedWindow.LAYERS[kind]
-    if type(frame) == "table" and strata and frame.SetFrameStrata then
-        pcall(frame.SetFrameStrata, frame, strata)
-    end
-end
-
 --- Places with no event of their own (the character sheet) are heard by
 --- HookScript on the game's frame, read only, once for every copy. A hook
 --- set by an older copy is never doubled: the shared table remembers it.
@@ -1955,20 +1900,12 @@ function SharedWindow.AddSwap(frame, key)
 
     button:SetScript("OnEnter", function(self)
         self.hovered = true
-        if ns.Motion and type(ns.Motion.Blend) == "function" then
-            ns.Motion:Blend(self, "hover", 1, 0.12, self.Light)
-        else
-            self.Light(1)
-        end
+        ns.Motion:Blend(self, "hover", 1, 0.12, self.Light)
         SharedWindow.SwapTooltip(self)
     end)
     button:SetScript("OnLeave", function(self)
         self.hovered = false
-        if ns.Motion and type(ns.Motion.Blend) == "function" then
-            ns.Motion:Blend(self, "hover", 0, 0.18, self.Light)
-        else
-            self.Light(0)
-        end
+        ns.Motion:Blend(self, "hover", 0, 0.18, self.Light)
         if GameTooltip then GameTooltip:Hide() end
     end)
     button:SetScript("OnClick", function(self)
@@ -2027,7 +1964,6 @@ function SharedWindow.Swap(key, join)
     end
     return true
 end
-
 
 -- Every copy listens; only the one that draws acts.
 if CreateFrame then

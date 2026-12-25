@@ -57,20 +57,10 @@ local MEDIA = ([[Interface\AddOns\%s\Media\Arrow\]]):format(tostring(addonName))
 local OUTDOOR_RADIUS = { [0] = 233.33, 200, 166.67, 133.33, 100, 66.67 }
 local INDOOR_RADIUS = { [0] = 150, 120, 90, 60, 40, 25 }
 
-local function Travel() return ns.Travel end
 local function Host() return ns.Travel.Host end
 
-local function Answer(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Answer(pcall(fn, ...))
-end
-
-local function Number(value) return Travel().Number(value) end
+local function Read(fn, ...) return ns.Travel.Read(fn, ...) end
+local function Number(value) return ns.Travel.Number(value) end
 
 local function Clock()
     return type(GetTime) == "function" and (Number(Read(GetTime)) or 0) or 0
@@ -264,7 +254,7 @@ end
 --- What the arrow points at now, when this copy should draw: the state and
 --- where you stand, else nil.
 function TravelTrail:Wanted()
-    local travel = Travel()
+    local travel = ns.Travel
     if not travel or not travel.ShowsTrail() then return nil end
     if TravelTrail.PolestarGuides() then return nil end
     local host = Host()

@@ -1,9 +1,7 @@
 -- Things about the one window (UI/SharedWindow.lua) that must hold for any
 -- input, tried with many random ones. The same test in all five addons.
 --
--- A property test states something that can never be false and throws
--- hundreds of made-up inputs at it, so it finds the odd cases nobody thought
--- to write down. The seed is fixed so a failure comes back the same each run;
+-- The seed is fixed so a failure comes back the same each run;
 -- the failing input is printed.
 --
 -- What must hold:
@@ -13,32 +11,15 @@
 --   3. The window's size setting always lands between SCALE_MIN and
 --      SCALE_MAX, whatever is in the save, and clamping twice changes nothing.
 
-local NAMES = { "CreateFrame", "UIParent", "C_Timer", "hooksecurefunc", "BlackthornesWindow",
-    "UISpecialFrames", "InCombatLockdown" }
-local saved = {}
-for _, name in ipairs(NAMES) do saved[name] = _G[name] end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+kit.Keep("CreateFrame", "UIParent", "C_Timer", "hooksecurefunc", "BlackthornesWindow",
+    "UISpecialFrames", "InCombatLockdown")
 
 local function Object()
-    local o = { shown = false, scripts = {}, hooks = {}, left = 0, top = 0, effective = 1 }
-    function o:Show() self.shown = true end
-    function o:Hide() self.shown = false end
-    function o:IsShown() return self.shown end
-    function o:SetScript(name, fn) self.scripts[name] = fn end
-    function o:HookScript(name, fn)
-        self.hooks[name] = self.hooks[name] or {}
-        table.insert(self.hooks[name], fn)
-    end
-    function o:Fire(name)
-        for _, fn in ipairs(self.hooks[name] or {}) do fn(self) end
-    end
-    function o:GetLeft() return self.left end
-    function o:GetTop() return self.top end
+    local o = kit.Frame()
+    o.shown, o.left, o.top, o.effective = false, 0, 0, 1
     function o:GetEffectiveScale() return self.effective end
-    function o:ClearAllPoints() self.point = nil end
-    function o:SetPoint(...) self.point = { ... } end
-    function o:GetPoint() if self.point then return unpack(self.point) end end
-    function o:StopMovingOrSizing() end
-    return setmetatable(o, { __index = function() return function() end end })
+    return o
 end
 
 CreateFrame = function() return Object() end
@@ -105,8 +86,6 @@ for i = 1, TRIES do
 end
 
 -- 3. The size setting stays in range, whatever is saved.
--- Not a number (0/0) is here since this test found Clamp let it through
--- (2026-11-17, fixed in FILE_VERSION 12).
 local odd = { nil, "", "abc", -1e9, 1e9, 0, -0.5, 0 / 0, math.huge, -math.huge, true, {} }
 for i = 1, TRIES do odd[#odd + 1] = (math.random() - 0.5) * 1000 end
 for i = 1, #odd + 1 do
@@ -120,5 +99,4 @@ for i = 1, #odd + 1 do
     checks = checks + 3
 end
 
-for _, name in ipairs(NAMES) do _G[name] = saved[name] end
-print(("  properties_window: %d checks passed"):format(checks))
+kit.Done("properties_window")

@@ -55,15 +55,8 @@ local GAP = 10
 -- Pieces
 --------------------------------------------------------------------------------
 
-local FALLBACK = {
-    well = { 0.039, 0.047, 0.063 },
-    border = { 0.204, 0.224, 0.263 },
-}
-
 local function Color(key)
-    local colors = ns.Theme and rawget(ns.Theme, "colors")
-    local c = type(colors) == "table" and colors[key]
-    if type(c) ~= "table" then c = FALLBACK[key] or { 0.9, 0.9, 0.9 } end
+    local c = ns.Theme.colors[key]
     return c[1], c[2], c[3]
 end
 
@@ -77,27 +70,22 @@ local function Tall(label, width, size)
     return math.max(1, math.ceil(#text / perLine)) * ((size or 11) + 3)
 end
 
-local function SizeOf(key)
-    local ok, size = pcall(function() return ns.Theme.sizes[key] end)
-    return ok and tonumber(size) or 11
-end
-
 --- A wrapped label under `y` in `holder`. Returns the y under it.
-local function Words(holder, y, width, text, size, color)
-    local label = ns.Theme.CreateLabel(holder, size or "small", color or "text")
+local function Words(holder, y, width, text, color)
+    local label = ns.Theme.CreateLabel(holder, "small", color or "text")
     pcall(label.SetWordWrap, label, true)
     pcall(label.SetJustifyV, label, "TOP")
     label:SetWidth(width)
     label:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
     label:SetText(text)
-    return y + Tall(label, width, SizeOf(size or "small")), label
+    return y + Tall(label, width, ns.Theme.sizes.small), label
 end
 
 --- A gold heading over a line of words.
 local function Titled(holder, y, width, title, text)
-    y = Words(holder, y, width, title, "small", "accent")
+    y = Words(holder, y, width, title, "accent")
     y = y + 3
-    return Words(holder, y, width, text, "small", "text")
+    return Words(holder, y, width, text, "text")
 end
 
 --- A box holding `text` for the player to copy: the game cannot open a
@@ -185,9 +173,8 @@ function About:Note(parent, width)
     local y = 0
     for index, paragraph in ipairs(self.NOTE) do
         if index > 1 then y = y + GAP end
-        y = Words(holder, y, width, paragraph, "small", "text")
+        y = Words(holder, y, width, paragraph, "text")
     end
-    holder.words = table.concat(self.NOTE, " ")
     return Finish(holder, y)
 end
 
@@ -196,11 +183,10 @@ end
 function About:Info(parent, width)
     local holder = Holder(parent, width)
     local title = self.TITLES[ADDON_NAME] or ADDON_NAME
-    local y = Words(holder, 0, width, Format(L["%s, version %s"], title, tostring(ns.VERSION or "")),
-        "small", "accentHi")
+    local y = Words(holder, 0, width, Format(L["%s, version %s"], title, tostring(ns.VERSION or "")), "accentHi")
 
     y = y + GAP + 2
-    y = Words(holder, y, width, L["Discord"], "small", "accent")
+    y = Words(holder, y, width, L["Discord"], "accent")
     y = y + 4
     local box
     y, box = CopyBox(holder, y, width, self.DISCORD)
@@ -232,7 +218,7 @@ function About:Info(parent, width)
     local Sisters = ns.SisterNote
     if Sisters and type(Sisters.ADDONS) == "table" then
         y = y + GAP + 4
-        y = Words(holder, y, width, L["Blackthornes Addons"], "small", "accent")
+        y = Words(holder, y, width, L["Blackthornes Addons"], "accent")
         for _, entry in ipairs(Sisters.ADDONS) do
             y = y + 5
             local state = Sisters.State and Sisters.State(entry.folder)
@@ -242,13 +228,11 @@ function About:Info(parent, width)
                 or nil
             local line = status and Format(L["%s (%s)"], entry.title, status) or entry.title
             local label
-            y, label = Words(holder, y, width, line, "small", state == "loaded" and "text" or "muted")
+            y, label = Words(holder, y, width, line, state == "loaded" and "text" or "muted")
             -- What the addon does sits on its hover, not a second line.
             if entry.adds then Hover(holder, label, entry.adds) end
         end
     end
 
-    holder.words = table.concat({ title, "Discord", L["Report a Bug"], L["Thank You"],
-        L["What's New"], L["Blackthornes Addons"] }, " ")
     return Finish(holder, y)
 end

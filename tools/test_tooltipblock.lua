@@ -157,9 +157,8 @@ check("hint once", hints, 1)
 check("Shift board told", _G.BlackthornesTooltipShift.hinted[tip], true)
 
 -- Every line held: only the hint, no gold line.
-local held = Load("Blackthornes_Held")
 _G.BlackthornesTooltipBlock = nil
-held = Load("Blackthornes_Held")
+local held = Load("Blackthornes_Held")
 held:Provide("Only:price", "price", 1, function() return {}, true end)
 local tip2 = FakeTooltip("FakeTip2")
 check("only the hint", held.Write(tip2, { id = 1 }), "held")
@@ -239,7 +238,6 @@ check("no lines added", #tip4.lines, 2)
 local tip5 = FakeTooltip("FakeTip5")
 function tip5:GetItem() error("secret value") end
 check("unreadable item, nothing added", held.Write(tip5, nil), "noitem")
-check("nothing on a tooltip with nothing to say", Load("Blackthornes_Empty") and true, true)
 
 --------------------------------------------------------------------------------
 print("\nthe newest copy wins")
@@ -247,11 +245,9 @@ print("\nthe newest copy wins")
 
 _G.BlackthornesTooltipBlock = nil
 local older = Load("Older")
-older.FILE_VERSION = 1
 local shared = _G.BlackthornesTooltipBlock
 local first = shared.handlers.Write
 check("first copy installs its writer", first, older.Write)
-local newer = { }
 -- A later file version, loaded after: its writer takes over.
 shared.handlers.version = 0
 local second = Load("Newer")

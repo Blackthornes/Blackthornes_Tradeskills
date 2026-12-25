@@ -106,8 +106,6 @@ def polygon_edge(x, y, points):
 
 def blur(alpha, radius):
     """A gaussian blur of a 2D array, edges treated as empty."""
-    if radius <= 0:
-        return alpha
     taps = int(math.ceil(radius * 3))
     xs = np.arange(-taps, taps + 1)
     kernel = np.exp(-(xs ** 2) / (2 * radius * radius))

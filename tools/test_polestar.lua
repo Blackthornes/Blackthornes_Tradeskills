@@ -26,14 +26,8 @@ local Link, TomTom = ns.Polestar, ns.TomTom
 local board = Link.board
 local GUIDE = Link.GUIDE
 
-local failures, checks = 0, 0
-local function check(label, ok)
-    checks = checks + 1
-    if not ok then
-        failures = failures + 1
-        print("  FAIL polestar: " .. label)
-    end
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
 
 -- Polestar's own key for a step: its goals' verbs and ids, the first of
 -- quest, npc, item, spell, object, faction, achievement, level, location
@@ -219,5 +213,4 @@ end
 
 _G.TomTom, _G.Polestar, _G.BlackthornesPolestar = nil, nil, nil
 
-if failures > 0 then error(string.format("%d Polestar check(s) failed", failures)) end
-print(("  all %d Polestar checks passed"):format(checks))
+kit.Done("polestar")

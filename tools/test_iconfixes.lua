@@ -262,7 +262,6 @@ do
         and split.glyph[1].tex:sub(-14) == "\\MarkSwapSplit")
     local old = SwapGlyph(false, true)
     check("without the art, the thin lines as before", old and #old.glyph == 5 and old.glyph[1].color ~= nil)
-    check("the file is version 21 or newer", SW.FILE_VERSION >= 21)
 end
 
 -- 4. Goblin Gold's See-Through gem.

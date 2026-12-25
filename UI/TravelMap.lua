@@ -39,8 +39,6 @@ local LOOK = 0.5
 -- Frame levels over the canvas: over the kill heat glow, under the nodes.
 TravelMap.WORLD_ABOVE = 2
 
-local function Map() return _G.C_Map end
-
 local function Number(value) return ns.Travel.Number(value) end
 
 local function InFight()
@@ -50,7 +48,7 @@ end
 --- A world point as a spot on `mapID` (0 to 1 each way), or nil when the
 --- client will not say.
 function TravelMap.Spot(mapID, continent, north, west)
-    local map = Map()
+    local map = _G.C_Map
     if not (map and mapID and continent and north and west) then return nil end
     if type(map.GetMapPosFromWorldPos) ~= "function" or type(CreateVector2D) ~= "function" then return nil end
     local ok, _, position = pcall(map.GetMapPosFromWorldPos, continent, CreateVector2D(north, west), mapID)

@@ -1,11 +1,5 @@
 -- The tram and class teleports on a trip (Logic/Travel.lua, the same file in
--- all five addons, and so is this test). Before, a trip knew only walks,
--- flights, boats, zeppelins and the Hearthstone: a Mage with Teleport:
--- Orgrimmar was sent the long way, and a walk from Stormwind to Ironforge
--- went over the mountains.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
+-- all five addons, and so is this test).
 --
 -- What must hold:
 --   1. The tram is left out while one of its doors is still to be seen.
@@ -21,20 +15,11 @@
 --   7. A kept plan that starts with a teleport you can no longer cast
 --      gives way at once, even on the clock.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
     "GetBindLocation", "C_Timer", "IsPlayerSpell", "IsSpellKnown", "IsUsableSpell", "C_Spell", "GetSpellInfo",
-    "GetSpellCooldown", "GetInstanceInfo" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+    "GetSpellCooldown", "GetInstanceInfo")
 
 local clock = 100
 local side = "Horde"
@@ -49,7 +34,6 @@ IsPlayerSpell = function(spell) return known[spell] == true end
 IsUsableSpell = function() return rune end
 C_Map, GetBindLocation, C_Timer, IsSpellKnown, C_Spell, GetSpellInfo, GetSpellCooldown, GetInstanceInfo =
     nil, nil, nil, nil, nil, nil, nil, nil
-_G.BlackthornesTravel = nil
 
 -- Two towns 4000 yards apart on one continent, a tram between them whose
 -- north door is not yet seen; a boat across the sea; and two teleports.
@@ -80,12 +64,7 @@ local ns = {
         },
     },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
+local Travel = kit.Travel(ns)
 
 local function Kinds(steps)
     local kinds = {}
@@ -183,8 +162,4 @@ clock = clock + Travel.REPLAN + 1
 plan = Travel:Plan(target, { continent = 0, north = 0, west = 410, zone = "Southzone" }, clock)
 check("out of runes, the kept plan gives way", plan and plan.steps[1].kind == "boat", plan and plan.steps[1].kind)
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-
-if failures > 0 then error(string.format("%d tram and teleport check(s) failed", failures)) end
-print("  travelways: all checks passed")
+kit.Done("travelways")

@@ -50,7 +50,6 @@ The same file lives in all five addons; a fix belongs in all.
 
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -159,24 +158,6 @@ def stray_colors(line):
     return found
 
 
-def code_part(line):
-    """The line up to a trailing -- comment, strings kept whole."""
-    quote, i = None, 0
-    while i < len(line):
-        c = line[i]
-        if quote:
-            if c == "\\":
-                i += 1
-            elif c == quote:
-                quote = None
-        elif c in "\"'":
-            quote = c
-        elif line.startswith("--", i):
-            return line[:i]
-        i += 1
-    return line
-
-
 def title_case_slip(text):
     """The first word of a short label that is not in Title Case, or None."""
     words = text.rstrip()[:-1].split()
@@ -229,7 +210,7 @@ def problems_in_line(line, path="UI/Main.lua", before=(), after=()):
         found.extend(stray_colors(line))
     if line.lstrip().startswith("--"):
         return found
-    code = code_part(line)
+    code = check_locale.strip_comments(line)
     for match in PLAYER_TEXT.finditer(code):
         text = match.group(1)
         low = text.lower()
@@ -260,33 +241,6 @@ def problems_in_line(line, path="UI/Main.lua", before=(), after=()):
 def checked_path(path):
     path = path.replace("\\", "/")
     return path.endswith(".lua") and not path.startswith(SKIP_DIRS)
-
-
-def git(*args):
-    return subprocess.run(
-        ["git", *args], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-
-
-def added_lines(base):
-    """(path, line number, text) for every line added since base, or None."""
-    merge_base = git("merge-base", base, "HEAD")
-    if merge_base.returncode != 0:
-        return None
-    diff = git("diff", "--unified=0", "--no-color", merge_base.stdout.strip(), "--", "*.lua")
-    if diff.returncode != 0:
-        return None
-    out, path, number = [], None, 0
-    for raw in diff.stdout.splitlines():
-        if raw.startswith("+++ "):
-            path = raw[6:] if raw.startswith("+++ b/") else None
-        elif raw.startswith("@@"):
-            hunk = re.search(r"\+(\d+)", raw)
-            number = int(hunk.group(1)) if hunk else 0
-        elif raw.startswith("+") and path:
-            out.append((path, number, raw[1:]))
-            number += 1
-    return out
 
 
 def every_line():
@@ -327,7 +281,7 @@ def main(args):
         lines = every_line()
     else:
         base = args[args.index("--base") + 1] if "--base" in args else "origin/main"
-        lines = added_lines(base)
+        lines = check_locale.added_lines(ROOT, base)
         if lines is None:
             print("House rules: no %s to compare with, nothing checked." % base)
             return 0

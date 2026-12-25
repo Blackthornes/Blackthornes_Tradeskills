@@ -1,8 +1,8 @@
 -- UI/Veil.lua and a mouse the game turns on again. A faded frame takes no
 -- click. When the game (or an addon) turned a covered piece's mouse back on,
 -- covering again skipped that piece because it was covered before, so the
--- faded window took clicks. Blackthornes UI found it under its auction
--- house. Veil is the same file in Tradeskills, Butler, Equipment and
+-- faded window took clicks.
+-- Veil is the same file in Tradeskills, Butler, Equipment and
 -- Blackthornes UI (Farmer keeps an older copy with the same rule).
 
 local checks = 0

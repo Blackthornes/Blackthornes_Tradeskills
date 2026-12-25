@@ -28,16 +28,7 @@ ns.HouseKit = HouseKit
 
 local EMBLEM = ([[Interface\AddOns\%s\Media\Frame\Emblem.tga]]):format(ADDON)
 
-local function Theme() return ns.Theme end
-
-local function Color(key, alpha)
-    local theme = Theme()
-    if theme and theme.Unpack then
-        local ok, r, g, b, a = pcall(theme.Unpack, key, alpha)
-        if ok and r then return r, g, b, a or alpha or 1 end
-    end
-    return 0.8, 0.65, 0.3, alpha or 1
-end
+local function Color(key, alpha) return ns.Theme.Unpack(key, alpha) end
 
 local function Fill(frame, key, alpha, layer)
     local tex = frame:CreateTexture(nil, layer or "BACKGROUND")
@@ -46,13 +37,7 @@ local function Fill(frame, key, alpha, layer)
     return tex
 end
 
-local function Label(parent, size, key, justify)
-    local theme = Theme()
-    if theme and theme.CreateLabel then return theme.CreateLabel(parent, size, key, justify) end
-    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    if justify and label.SetJustifyH then label:SetJustifyH(justify) end
-    return label
-end
+local function Label(parent, size, key, justify) return ns.Theme.CreateLabel(parent, size, key, justify) end
 
 -- How wide `text` is in `label`'s font, measured, never guessed by eye.
 local function Measure(label, text)
@@ -117,15 +102,13 @@ function HouseKit.CreateViewTabs(parent, tabs, onSelect, opts)
         strip.used = math.max(0, x - HouseKit.TAB_GAP)
         if not opts.width then strip:SetWidth(math.max(strip.used, 1)) end
     end
-    strip.Layout = Layout
 
     for _, spec in ipairs(tabs) do
         local tab = CreateFrame("Button", nil, strip)
         tab:SetHeight(opts.height or HouseKit.TAB_HEIGHT)
         tab.key = spec.key
         tab.fill = Fill(tab, "metal", 0.55)
-        local theme = Theme()
-        if theme and theme.Border then pcall(theme.Border, tab, "metal", 0.8) end
+        ns.Theme.Border(tab, "metal", 0.8)
         tab.top = tab:CreateTexture(nil, "ARTWORK")
         tab.top:SetPoint("TOPLEFT")
         tab.top:SetPoint("TOPRIGHT")
@@ -162,11 +145,6 @@ function HouseKit.CreateViewTabs(parent, tabs, onSelect, opts)
         tab.wide = math.ceil(Measure(tab.label, text) + HouseKit.TAB_PAD * 2)
         Layout()
     end
-    function strip:Keys()
-        local keys = {}
-        for _, tab in ipairs(self.tabs) do keys[#keys + 1] = tab.key end
-        return keys
-    end
 
     Layout()
     if opts.selected then strip:Select(opts.selected, true) end
@@ -190,8 +168,7 @@ function HouseKit.CreateChip(parent, text, onClick, opts)
     local chip = CreateFrame("Button", nil, parent)
     chip:SetHeight(opts.height or 18)
     chip.fill = Fill(chip, "glass")
-    local theme = Theme()
-    if theme and theme.Border then pcall(theme.Border, chip, "metal", 0.7) end
+    ns.Theme.Border(chip, "metal", 0.7)
     chip.under = chip:CreateTexture(nil, "ARTWORK")
     chip.under:SetPoint("BOTTOMLEFT", 3, 1)
     chip.under:SetPoint("BOTTOMRIGHT", -3, 1)
@@ -630,11 +607,7 @@ function HouseKit.CreatePanelGems(header, opts)
         GameTooltip:Show()
     end
     local function Hover(button, on, text)
-        if ns.Motion and type(ns.Motion.Blend) == "function" then
-            ns.Motion:Blend(button, "hover", on and 1 or 0, on and 0.12 or 0.18, button.Light)
-        else
-            button.Light(on and 1 or 0)
-        end
+        ns.Motion:Blend(button, "hover", on and 1 or 0, on and 0.12 or 0.18, button.Light)
         if on then Tip(button, text()) elseif GameTooltip then GameTooltip:Hide() end
     end
     local round = opts.round
