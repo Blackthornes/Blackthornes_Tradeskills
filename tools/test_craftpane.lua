@@ -777,9 +777,8 @@ end
 -- A queue change shows on the spot
 --------------------------------------------------------------------------------
 
--- kronosbest: "a noticeable ~1s delay from the button is pressed to when it
--- shows up". The rows on screen and the queued list update on the change
--- itself; only the full re-pricing waits.
+-- A player's report: a click took a second to show. The rows on
+-- screen and the queued list update on the change itself; only the full re-pricing waits.
 do
   local savedFind, savedCount, savedGetAll = ns.Queue.Find, ns.Queue.Count, ns.Queue.GetAll
   local entries = { [101] = { recipeID = 101, quantity = 4 } }

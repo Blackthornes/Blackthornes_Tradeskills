@@ -1,4 +1,4 @@
--- A random suffix item is priced by its own suffix (kronosbest's report,
+-- A random suffix item is priced by its own suffix (a player's report,
 -- 2026-10-02): "Lead Band of the Wolf" in the bags, Wolf listings at 40s,
 -- and the Post tab asked 80s. The check searched by item ID alone, which
 -- names no suffix, so the Wolf listings never came back.

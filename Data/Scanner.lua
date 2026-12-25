@@ -2004,7 +2004,7 @@ end
 --   one the auction house gives a copy in the bags, which for a random
 --   suffix item ("Lead Band of the Wolf") names its suffix. Searched by item
 --   ID alone, such an item's own listings never came back, and the post
---   price fell back to a market average across every suffix (kronosbest's
+--   price fell back to a market average across every suffix (a player's
 --   report, 2026-10-02: 80s asked with "of the Wolf" listed at 40s).
 function Scanner:ScanItem(itemID, callback, opts)
     opts = opts or {}

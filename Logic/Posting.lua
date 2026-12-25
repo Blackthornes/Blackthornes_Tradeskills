@@ -502,7 +502,7 @@ end
 --
 -- A search by item ID alone names no suffix, and for "Lead Band of the Wolf"
 -- that search did not come back with the Wolf listings at 40s, so the price
--- fell back to an average across every Lead Band: 80s (kronosbest's report,
+-- fell back to an average across every Lead Band: 80s (a player's report,
 -- 2026-10-02). The key the client gives the bag copy names its suffix, so the
 -- check undercuts that suffix's own listings. Items with no suffix keep the
 -- search they had.
@@ -741,8 +741,8 @@ end
 --- It used to count a yes for the item in the last ten seconds too. The Sell
 --- list asks the game about every row each time it draws, so that yes was
 --- always fresh: one item the game kept saying no to showed "Still listing
---- the last one" on every click, the first click of a visit too (tghome,
---- Discord 2026-12-02, a random suffix green that came back unsold).
+--- the last one" on every click, the first click of a visit too (a
+--- player's report, 2026-12-02, a random suffix green that came back unsold).
 function Posting:StillListing(itemID)
     if not self:ListingInFlight() then return false end
     local bag = FindInBags(itemID)
