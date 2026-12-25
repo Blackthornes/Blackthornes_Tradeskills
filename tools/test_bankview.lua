@@ -141,13 +141,16 @@ assert(tab and tab.key == "characters", "the Characters tab registered")
 local container = Frame()
 tab.build(container)
 
--- Two lists: the characters, then the bank.
-assert(#lists == 2, "both views built")
-local bankList = lists[2]
+-- The bank's list is made when its view first shows.
+assert(#lists == 1, "the characters built, the bank left for later")
 
 -- Starts on the characters view; /bts bank flips it.
 commands.bank()
 tab.refresh()
+assert(#lists == 2, "both views built")
+local bankList = lists[2]
+tab.refresh()
+assert(#lists == 2, "the bank built once")
 
 local data = bankList.data
 assert(#data == 2, "silk and the unnamed item, got " .. #data)

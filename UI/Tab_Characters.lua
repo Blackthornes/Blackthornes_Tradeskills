@@ -859,6 +859,12 @@ local function ShowView(key)
 
     state.view = widgets.views[key] and key or "characters"
 
+    -- The Bank view is made when it is first shown.
+    if state.view == "bank" and ns.BankView and not widgets.bankBuilt then
+        widgets.bankBuilt = true
+        ns.BankView.Build(widgets.views.bank)
+    end
+
     for viewKey, view in pairs(widgets.views) do
         view:SetShown(viewKey == state.view)
     end
@@ -1124,7 +1130,6 @@ local function Build(container)
     end
 
     BuildCharacters(views.characters)
-    if ns.BankView then ns.BankView.Build(views.bank) end
 
     widgets.views = views
     widgets.switch = BuildSwitch(container)

@@ -1428,6 +1428,29 @@ local function PeriodText()
     return PERIOD_TEXT[period] or ""
 end
 
+--- The gold chart and its legend, made when the Gold view first shows.
+local function NeedGold()
+    if widgets.chart then return end
+    local container, toolbar = widgets.container, widgets.toolbar
+
+    local chart = ns.GoldChart.CreateChart(container)
+    chart:SetPoint("TOPLEFT", widgets.divider, "BOTTOMLEFT", 0, -4)
+    chart:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 42)
+    widgets.chart = chart
+
+    local legend = ns.GoldChart.CreateLegend(container, DETAIL_WIDTH)
+    legend:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -8)
+    legend:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
+    widgets.legend = legend
+end
+
+--- The Bought view's pieces, made when it first shows.
+local function NeedBought()
+    if widgets.boughtBuilt then return end
+    widgets.boughtBuilt = true
+    ns.SalesBought:Build(widgets.container, widgets.toolbar, widgets.period, function() Refresh() end)
+end
+
 --- Show the controls and panes the view needs, hide the rest.
 local function ApplyLayout()
     local gold = state.view == "gold"
@@ -1449,6 +1472,7 @@ local function ApplyLayout()
         widgets.toLabel:SetShown(picking)
         widgets.toDay:SetShown(picking)
         if ns.SalesBought then
+            NeedBought()
             ns.SalesBought:Show(true)
             ns.SalesBought:PlaceCharacter(picking and widgets.toDay or widgets.period)
         end
@@ -1458,8 +1482,11 @@ local function ApplyLayout()
 
     widgets.list:SetShown(not gold)
     widgets.detail:SetShown(not gold)
-    widgets.chart:SetShown(gold)
-    widgets.legend:SetShown(gold)
+    if gold then NeedGold() end
+    if widgets.chart then
+        widgets.chart:SetShown(gold)
+        widgets.legend:SetShown(gold)
+    end
     local sales = SalesView()
     widgets.search:SetShown(not gold and not methods and not trades)
     widgets.search:ClearAllPoints()
@@ -2100,6 +2127,7 @@ local function Build(container)
     toolbar:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, -6)
     toolbar:SetPoint("RIGHT", container, "RIGHT", -8, 0)
     toolbar:SetHeight(24)
+    widgets.toolbar = toolbar
 
     -- The periods are pages too, Pick dates last with its two days.
     local periodTabs = {}
@@ -2360,30 +2388,16 @@ local function Build(container)
     summary:SetPoint("BOTTOMLEFT", 8, 10)
     widgets.summary = summary
 
-    if ns.SalesBought then ns.SalesBought:Build(container, toolbar, period, Refresh) end
-
     local detail = BuildDetail(container)
     detail:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -8)
     detail:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
     widgets.detail = detail
 
-    local chart = ns.GoldChart.CreateChart(container)
-    chart:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
-    chart:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 42)
-    chart:Hide()
-    widgets.chart = chart
-
-    local legend = ns.GoldChart.CreateLegend(container, DETAIL_WIDTH)
-    legend:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -8)
-    legend:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 8)
-    legend:Hide()
-    widgets.legend = legend
-
     -- Gold changing while the view is up redraws it, a moment later so the
     -- log has written the change down first.
     local goldQueued = false
     ns.RegisterEvent(UI, "PLAYER_MONEY", function()
-        if goldQueued or state.view ~= "gold" or not chart:IsVisible() then return end
+        if goldQueued or state.view ~= "gold" or not (widgets.chart and widgets.chart:IsVisible()) then return end
         goldQueued = true
         C_Timer.After(0.3, function()
             goldQueued = false
