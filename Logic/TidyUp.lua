@@ -315,6 +315,8 @@ local function Walker(db)
                 if type(value) == "string" and (key == "suffixes" or key == "daily" or key == "ladder")
                     and ns.Prices and ns.Prices.AsSaved then
                     value = ns.Prices.AsSaved(key, value)
+                elseif type(value) == "table" and getmetatable(value) and ns.Disenchant and ns.Disenchant.WholeFacts then
+                    value = ns.Disenchant.WholeFacts(value)
                 end
                 if top.root and key == "prices" and type(value) == "table" then
                     stack[#stack + 1] = { tbl = value, realms = true }

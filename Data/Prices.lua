@@ -2764,6 +2764,7 @@ Prices.DAILY_KEEP = DAILY_KEEP
 -- then ";day,count" for the days before it, oldest first. An empty t or q
 -- is a missing one.
 local DAILY = "^(%d*),(%d*);(%d+),(%d+)(.*)$"
+local WEEK = "^(%d*),(%d*);(%d+),(%d+)" .. (";(%d+),(%d+)"):rep(DAILY_KEEP - 1) .. "$"
 
 --- One item's seven days into one string, in place. True when they were
 --- packed; anything the string can't carry is left as it is.
@@ -2789,7 +2790,15 @@ end
 
 --- Packed days as a new table.
 function Prices.UnpackDaily(text)
-    local t, q, day, sold, before = text:match(DAILY)
+    -- Nearly every item has all seven, read here in one go: logout does
+    -- thousands.
+    local t, q, day, sold, a, b, c, d, e, f, g, h, i, j, k, l = text:match(WEEK)
+    if l then
+        return { t = tonumber(t), q = tonumber(q), days = { a + 0, b + 0, c + 0, d + 0, e + 0, f + 0,
+            g + 0, h + 0, i + 0, j + 0, k + 0, l + 0, day + 0, sold + 0 } }
+    end
+    local before
+    t, q, day, sold, before = text:match(DAILY)
     local days, n = {}, 0
     for a, b in before:gmatch("(%d+),(%d+)") do
         days[n + 1], days[n + 2] = a + 0, b + 0
