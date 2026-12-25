@@ -4096,6 +4096,30 @@ Settings: Tooltips page, "Used In Recipes:" Off / Shift / Always
 (`tooltipUsedIn`, on; `tooltipUsedInShift`, off; never rename), in "All
 Lines". Tested in `tools/test_usedin.lua`.
 
+## Sales in a full mailbox (2026-12-25)
+
+The box lists the newest 50 mails and the server holds the rest. A new mail
+pushes the oldest out of sight. `Mail:Reconcile` read that one as gone and
+wrote its sale down again when it came back. `ledger.boxBy[who]` (never
+rename) now lists the mails out of sight, by their place from the bottom of
+all the server holds (`total` from `GetInboxNumItems`). See the comment above
+`OutOfSight` in `Data/Mail.lua`.
+
+- Missing a sale is worse than counting one twice. The list is kept only while
+  every mail out of sight was written down, and dropped when anything doesn't
+  fit: a box first opened with more than 50, a burst that fills the whole box,
+  a mail about to run out. A mail that comes back then counts as new, as before.
+- `total` is trusted only when the box is full or shows everything. Whether it
+  falls when a mail is taken or at the next list is not known for Forever;
+  `tools/test_mailfullbox.lua` runs both ways.
+- Never tell two mails apart by when they run out alone: like sales land
+  seconds apart.
+- A sale can also pass as a look-alike taken in the same reading. That was
+  missed before too, but a mail counted twice later made up for it. `spare`
+  keeps that balance, so the total never ends up lower than it did.
+- Still open: with more than 50 waiting at first look, a new sale just like
+  the ones shown can pass as one of them.
+
 ## How many Mailbox visits are kept (2026-11-20)
 
 A player found Mailbox visits stopped at 100, two days back. It kept the

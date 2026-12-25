@@ -210,13 +210,14 @@ end
 
 --- Everything the inbox is showing right now.
 --
--- @return mails, complete
+-- @return mails, complete, more, total
 --   mails    array of { index, sender, subject, money, cod, daysLeft,
 --                       attachments = { {itemID, count}, ... }, pending }
 --   complete false when an attachment has not loaded yet, so the caller knows
 --            this reading is not the final word on what is there
 --   more     true when the server holds more mail than the box is showing
 --            (it shows 50 at most; the rest come in as mail is taken)
+--   total    how many mails the server holds, or nil when it doesn't say
 function Mail:ReadInbox()
     local mails, complete = {}, true
 
@@ -225,8 +226,11 @@ function Mail:ReadInbox()
     local ok, count, total = pcall(GetInboxNumItems)
     if not ok or not count then return mails, false, false end
 
-    local more = false
-    pcall(function() more = tonumber(total) ~= nil and tonumber(total) > tonumber(count) end)
+    local more, held = false, nil
+    pcall(function()
+        more = tonumber(total) ~= nil and tonumber(total) > tonumber(count)
+        held = tonumber(total)
+    end)
 
     for index = 1, count do
         local mail = { index = index, attachments = {} }
@@ -274,7 +278,7 @@ function Mail:ReadInbox()
         mails[#mails + 1] = mail
     end
 
-    return mails, complete, more
+    return mails, complete, more, held
 end
 
 --- Read the mailbox once the burst of inbox events is over.
@@ -296,7 +300,7 @@ end
 function Mail:Read()
     if not Util.HasFunction("GetInboxNumItems") then return end
 
-    local mails, complete, more = self:ReadInbox()
+    local mails, complete, more, total = self:ReadInbox()
 
     -- An empty list before the server has answered the mailbox's first inbox
     -- request is not an empty mailbox. Trusting it emptied the stock counts
@@ -336,7 +340,7 @@ function Mail:Read()
     self.lastComplete = complete
 
     self.newSales = nil
-    self:Reconcile(mails, complete)
+    self:Reconcile(mails, complete, total)
     if self.newSales and ns.SaleAlarm and ns.SaleAlarm.RestockFromMail then
         pcall(ns.SaleAlarm.RestockFromMail, ns.SaleAlarm, self.newSales)
     end
@@ -959,10 +963,290 @@ function Mail:TrimLedger(ledger, now)
 end
 
 
-function Mail:Reconcile(mails, complete)
+--------------------------------------------------------------------------------
+-- Mails pushed out of a full box
+--------------------------------------------------------------------------------
+
+-- The box lists the newest 50 mails and the server holds the rest. A new mail
+-- pushes the oldest out of sight, and taking mail brings it back. It read as
+-- gone, then as new, and its sale was written down twice.
+--
+-- A mail's place counted from the bottom of all the server holds never changes
+-- while it is out of sight, and the total says how many are out of sight. So
+-- the mails out of sight are kept as a list, and one that comes back is known
+-- by its place. This is only done while every mail out of sight has been
+-- written down. When anything doesn't fit, the list is dropped and a mail that
+-- comes back counts as new: a sale counted twice is better than one missed.
+--
+-- `ledger.boxBy[who]` (never rename):
+--   shown   the box as last read, newest first: { key, ends, known } for each
+--           mail. known when it was written down itself, not only passed over
+--           as a look-alike of one that was: its price may be another
+--   hidden  the same for the mails out of sight, newest first. Nil when not
+--           known
+--   newest  when the newest mail seen so far runs out
+--   most    the most mails the box has listed
+--   at      when the list last read came in
+--   spare   by fingerprint, how many that came back were not counted again,
+--           less the mails passed over as an old look-alike that had just
+--           been taken. Above 0, the next such mail is written down. Below
+--           0, the next to come back counts as new. So the count never ends
+--           up lower than if every mail that came back counted as new
+
+-- Two readings of when one mail runs out can differ by this many seconds.
+local SAME_MAIL = 120
+-- And by this many when both were taken just after the server's list came in.
+local JITTER = 10
+local SAME_LIST = 2
+-- A list with a mail this close to running out is dropped: once it is gone the
+-- places below it have moved.
+local RUNNING_OUT = 600
+-- Mail with cash on delivery, and mail already read, runs out in 3 days. What
+-- has longer left was sent with the full 30.
+local SHORT_MAIL_DAYS = 3.1
+
+--- Is this mail the one noted? One still loading goes by sender and subject.
+local function IsNoted(mail, ends, noted)
+    if not (noted and noted.key and noted.ends and ends) then return false end
+    if math.abs(noted.ends - ends) > SAME_MAIL then return false end
+    if mail.pending then return noted.key:match("^(.*)|[^|]*$") == Prefix(mail) end
+    return noted.key == Fingerprint(mail)
+end
+
+--- The mails out of sight after this reading, or nil when that can't be said
+--- for sure, with what the reading brought back and pushed out.
+-- @return hidden, back { [mail] = key }, pushed { key, ... }
+local function OutOfSight(box, mails, ends, total)
+    local shown, hidden = box.shown, box.hidden
+    if not (shown and hidden and total) then return nil, {}, {} end
+    for _, noted in ipairs(hidden) do
+        if noted.ends <= time() + RUNNING_OUT then return nil, {}, {} end
+    end
+
+    local count = #mails
+    local out = total - count
+
+    -- Fewer than the box can list, with more waiting: mail was just taken and
+    -- the server has not sent the next list. The total may still count what
+    -- was taken, so it says nothing yet.
+    if out > 0 and count < box.most then
+        if count <= #shown and out >= #hidden then return hidden, {}, {} end
+        return nil, {}, {}
+    end
+
+    if out == #hidden then return hidden, {}, {} end
+
+    if out < #hidden then
+        local back = {}
+        for place = out + 1, math.min(#hidden, total) do
+            local index = total - place + 1
+            local noted = hidden[#hidden - place + 1]
+            if not IsNoted(mails[index], ends[index], noted) then return nil, {}, {} end
+            back[mails[index]] = noted.key
+        end
+        local still = {}
+        for i = #hidden - out + 1, #hidden do still[#still + 1] = hidden[i] end
+        return still, back, {}
+    end
+
+    -- More out of sight than before. With nothing taken, `came` new mails sit
+    -- on top and the old box follows, moved down by as many. Every mail still
+    -- shown must fit that, and one must be older than anything that can have
+    -- come since: then all below it is older too, and was seen.
+    local came = total - #shown - #hidden
+    if came < 1 or came >= count or not box.newest then return nil, {}, {} end
+    local older = false
+    for index, mail in ipairs(mails) do
+        local full = (tonumber(mail.daysLeft) or 0) > SHORT_MAIL_DAYS
+        if index <= came then
+            if full and ends[index] < box.newest - JITTER then return nil, {}, {} end
+        else
+            if not IsNoted(mail, ends[index], shown[index - came]) then return nil, {}, {} end
+            if full and ends[index] < box.newest - JITTER then older = true end
+        end
+    end
+    if not older then return nil, {}, {} end
+
+    local now, pushed = {}, {}
+    for i = count - came + 1, #shown do
+        local noted = shown[i]
+        if not (noted.known and noted.ends) or noted.ends <= time() + RUNNING_OUT then return nil, {}, {} end
+        now[#now + 1] = noted
+        pushed[#pushed + 1] = noted.key
+    end
+    for _, noted in ipairs(hidden) do now[#now + 1] = noted end
+    return now, {}, pushed
+end
+
+-- What was last read this session, by character:
+-- { count, total, left = { [daysLeft] = true } }.
+local lastRead = {}
+
+--- Is this a new list from the server? If the client keeps the days left as
+--- the server sent them, an old list read again gives the very same numbers,
+--- and its mails would seem to run out later than they do.
+local function NewList(who, mails, total)
+    local before, left = lastRead[who], {}
+    -- Only a new list can hold more than before.
+    local new = before ~= nil and (#mails > before.count or (total or 0) > before.total)
+    for _, mail in ipairs(mails) do
+        if mail.daysLeft then
+            left[mail.daysLeft] = true
+            if not (before and before.left[mail.daysLeft]) then new = true end
+        end
+    end
+    lastRead[who] = { count = #mails, total = total or 0, left = left }
+    return new
+end
+
+--- The mails that were in the last reading too: { [mail] = as noted then }.
+local function StillThere(box, mails, ends)
+    local before, still = {}, {}
+    for _, noted in ipairs(box.shown or {}) do
+        if noted.key and noted.ends then
+            before[noted.key] = before[noted.key] or {}
+            table.insert(before[noted.key], noted)
+        end
+    end
+    -- The closest first, so like sales a second apart don't change places.
+    for apart = 0, SAME_LIST do
+        for index, mail in ipairs(mails) do
+            local list = not mail.pending and not still[mail] and ends[index] and before[Fingerprint(mail)]
+            for i, noted in ipairs(list or {}) do
+                if math.abs(noted.ends - ends[index]) == apart then
+                    still[mail] = table.remove(list, i)
+                    break
+                end
+            end
+        end
+    end
+    return still
+end
+
+--- Is there a sale of this fingerprint with no amount yet? Counted as new, it
+--- would hold back every sale like it until its gold came, and those taken
+--- before then would never be written down.
+local function AnyUnpriced(mails, key)
+    for _, mail in ipairs(mails) do
+        if not mail.pending and Fingerprint(mail) == key and Mail:Classify(mail) == "sold"
+            and SaleAmount(mail, Mail:ReadInvoice(mail.index)) == nil then
+            return true
+        end
+    end
+    return false
+end
+
+--- Set `seen` right for the mails that left the box or came back to it.
+-- @return what KeepBox needs once the reading is written down
+local function SettleBox(ledger, who, mails, total, seen)
+    ledger.boxBy = ledger.boxBy or {}
+    local box = ledger.boxBy[who] or { most = 0, spare = {} }
+    ledger.boxBy[who] = box
+
+    local newList, ends = NewList(who, mails, total), {}
+    if newList or not box.at then box.at = time() end
+    for index, mail in ipairs(mails) do
+        local left = tonumber(mail.daysLeft)
+        ends[index] = left and math.floor(box.at + left * 86400 + 0.5) or nil
+    end
+
+    local hidden, back, pushed = OutOfSight(box, mails, ends, total)
+    local spare, loading = box.spare, {}
+
+    -- One pushed out is not in the box, so a new look-alike is a new sale.
+    for _, key in ipairs(pushed) do
+        if seen[key] and not AnyUnpriced(mails, key) then
+            seen[key] = seen[key] > 1 and seen[key] - 1 or nil
+        end
+    end
+
+    -- One that came back was written down before, but never so many that a
+    -- mail sent since the last list passes as an old one.
+    local old, inBox, first = {}, {}, {}
+    local still = StillThere(box, mails, ends)
+    for index, mail in ipairs(mails) do
+        if not mail.pending then
+            local key = Fingerprint(mail)
+            inBox[key] = (inBox[key] or 0) + 1
+            if ends[index] and box.newest and ends[index] < box.newest - JITTER then
+                old[key] = (old[key] or 0) + 1
+            end
+            if newList and box.shown and not still[mail] then first[key] = (first[key] or 0) + 1 end
+        end
+    end
+    for mail, key in pairs(back) do
+        if mail.pending or (seen[key] or 0) < (old[key] or 0) then
+            if (spare[key] or 0) >= 0 then
+                if mail.pending then
+                    loading[key] = (loading[key] or 0) + 1
+                else
+                    seen[key] = (seen[key] or 0) + 1
+                    if first[key] then first[key] = first[key] - 1 end
+                end
+            end
+            spare[key] = (spare[key] or 0) + 1
+        end
+    end
+    for key, count in pairs(loading) do seen[key] = (seen[key] or 0) + count end
+
+    -- First shown now, and about to pass as look-alikes no longer there.
+    for key, count in pairs(first) do
+        local there = inBox[key] - count + (loading[key] or 0)
+        local passed = math.min(count, (seen[key] or 0) - there)
+        if passed > 0 then
+            local write = math.max(0, math.min(passed, spare[key] or 0))
+            if write > 0 and AnyUnpriced(mails, key) then write = 0 end
+            if write > 0 then seen[key] = there + passed - write end
+            spare[key] = (spare[key] or 0) - passed
+        end
+    end
+    for key, count in pairs(spare) do
+        if count == 0 then spare[key] = nil end
+    end
+
+    local known = {}
+    for mail, was in pairs(still) do known[mail] = was.known end
+    for mail in pairs(back) do known[mail] = true end
+
+    return { box = box, ends = ends, hidden = hidden, back = back, known = known,
+        loading = loading, newList = newList }
+end
+
+--- Note the box as it stands.
+-- @param written the mails that count as written down by this reading
+local function KeepBox(settled, mails, total, written)
+    local box, ends, hidden = settled.box, settled.ends, settled.hidden
+    local count = #mails
+
+    -- All of it is listed, so nothing is out of sight.
+    if total and total <= count then hidden = {} end
+
+    -- Only a new list from the server can hold a newer mail.
+    if settled.newList then
+        for index, mail in ipairs(mails) do
+            if ends[index] and mail.daysLeft <= AUCTION_MAIL_DAYS + 0.001 then
+                box.newest = math.max(box.newest or 0, ends[index])
+            end
+        end
+    end
+
+    if hidden then box.most = math.max(box.most, count) end
+    box.hidden, box.shown = hidden, {}
+    for index, mail in ipairs(mails) do
+        box.shown[index] = {
+            key = settled.back[mail] or not mail.pending and Fingerprint(mail),
+            ends = ends[index],
+            known = written[mail] or settled.known[mail] or nil,
+        }
+    end
+end
+
+function Mail:Reconcile(mails, complete, total)
     local ledger = self:GetLedger()
     local who = ns.Config:GetCharacterKey()
     local seen, firstReading = SeenFor(ledger, who)
+    local settled = SettleBox(ledger, who, mails, total, seen)
+    local written = {}
     local used = {}
     -- Only entries from earlier visits: two identical sales in this reading
     -- are two sales.
@@ -986,7 +1270,9 @@ function Mail:Reconcile(mails, complete)
     end
     local gone = {}
     for key, count in pairs(seen) do
-        if count > (inBox[key] or 0) then gone[key] = count - (inBox[key] or 0) end
+        -- One back in the box and still loading is not gone.
+        local missing = count - (inBox[key] or 0) - (settled.loading[key] or 0)
+        if missing > 0 then gone[key] = missing end
     end
     -- Mails still loading, by sender and subject: any mail missing from this
     -- reading may be one of them.
@@ -1114,6 +1400,13 @@ function Mail:Reconcile(mails, complete)
                     wrote = true
                 end
             end
+
+            -- Not one waiting for its amount, nor one only passed over. A
+            -- letter has nothing to write down.
+            if present[key] == occurrence and (occurrence > (seen[key] or 0)
+                or ((mail.money or 0) == 0 and not self:Classify(mail))) then
+                written[mail] = true
+            end
         end
     end
 
@@ -1143,6 +1436,8 @@ function Mail:Reconcile(mails, complete)
             if not present[key] then seen[key] = nil end
         end
     end
+
+    KeepBox(settled, mails, total, written)
 
     -- A sale trimmed off here is kept, small, for Profit by method's longer
     -- periods (Logic/MethodProfit.lua), so they don't all show one day.
@@ -1697,6 +1992,7 @@ function Mail:ResetLedger()
     ledger.entries = {}
     ledger.seen = {}
     ledger.seenBy = {}
+    ledger.boxBy = {}
 
     return had
 end
