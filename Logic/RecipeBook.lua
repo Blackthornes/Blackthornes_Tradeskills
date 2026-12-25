@@ -166,6 +166,51 @@ end
 -- What the profession window shows
 --------------------------------------------------------------------------------
 
+-- One { itemID, quantity } table for each pair the shipped book uses, kept
+-- for the session: thousands of recipes share a few hundred pairs, and no
+-- reader changes them, so every build reuses the same ones.
+local sharedReagents = {}
+local function SharedReagent(itemID, quantity)
+    if itemID == nil or quantity == nil then return { itemID = itemID, quantity = quantity } end
+    local byQuantity = sharedReagents[itemID]
+    if not byQuantity then byQuantity = {}; sharedReagents[itemID] = byQuantity end
+    local reagent = byQuantity[quantity]
+    if not reagent then
+        reagent = { itemID = itemID, quantity = quantity }
+        byQuantity[quantity] = reagent
+    end
+    return reagent
+end
+
+-- The materials a window showed, sharing those tables too: a saved recipe's
+-- were half of what `seenRecipes` takes in memory. A list that says what
+-- the book's own does is that list. The save writes each out in full, as
+-- before.
+local function ShareReagents(entry, listed)
+    local own = entry.reagents
+    local same = type(listed) == "table" and #listed == #own
+    for index = 1, #own do
+        local reagent = own[index]
+        local itemID, quantity, fields = nil, nil, 0
+        if type(reagent) == "table" then
+            itemID, quantity = reagent.itemID, reagent.quantity
+            for _ in pairs(reagent) do fields = fields + 1 end
+        end
+        if fields == 2 and itemID ~= nil and quantity ~= nil then
+            own[index] = SharedReagent(itemID, quantity)
+            same = same and own[index] == listed[index]
+        else
+            same = false
+        end
+    end
+    if same then
+        for key in pairs(own) do
+            if listed[key] == nil then return end
+        end
+        entry.reagents = listed
+    end
+end
+
 --- Remember a recipe a profession window showed, learned or not.
 --- Called by Recipes:Harvest. Nothing about who was looking is kept.
 function RecipeBook:NoteSeen(recipeID, data)
@@ -176,7 +221,7 @@ function RecipeBook:NoteSeen(recipeID, data)
 
     local reagents = {}
     for _, reagent in ipairs(data.reagents or {}) do
-        reagents[#reagents + 1] = { itemID = reagent.itemID, quantity = reagent.quantity }
+        reagents[#reagents + 1] = SharedReagent(reagent.itemID, reagent.quantity)
     end
 
     local old = seen[recipeID]
@@ -219,22 +264,6 @@ function RecipeBook:PatchSeen(recipeID, entry)
     record.reagents = entry.reagents
     record.seenInGame = true
     return true
-end
-
--- One { itemID, quantity } table for each pair the shipped book uses, kept
--- for the session: thousands of recipes share a few hundred pairs, and no
--- reader changes them, so every build reuses the same ones.
-local sharedReagents = {}
-local function SharedReagent(itemID, quantity)
-    if itemID == nil or quantity == nil then return { itemID = itemID, quantity = quantity } end
-    local byQuantity = sharedReagents[itemID]
-    if not byQuantity then byQuantity = {}; sharedReagents[itemID] = byQuantity end
-    local reagent = byQuantity[quantity]
-    if not reagent then
-        reagent = { itemID = itemID, quantity = quantity }
-        byQuantity[quantity] = reagent
-    end
-    return reagent
 end
 
 --------------------------------------------------------------------------------
@@ -350,6 +379,7 @@ function RecipeBook:GetAll()
             record.profession = record.profession or seen.profession
                 or self:ProfessionName(seen.skillLineID)
             if type(seen.reagents) == "table" and #seen.reagents > 0 then
+                ShareReagents(seen, record.reagents)
                 record.reagents = seen.reagents
             end
             record.seenInGame = true
