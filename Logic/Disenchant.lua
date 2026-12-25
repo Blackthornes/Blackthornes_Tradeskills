@@ -210,9 +210,6 @@ end
 -- that never arrives is given up on rather than asked for for ever.
 local waiting, attempts, arrived = {}, {}, {}
 
--- Whether each item is a weapon or armour, from the instant lookup.
-local gearMemo = {}
-
 -- An answer that never comes should not strand an item: ask again after this,
 -- up to MAX_ATTEMPTS times in all.
 local WAIT_SECONDS = 10
@@ -518,7 +515,6 @@ end
 function Disenchant:_ForgetItems()
     sessionFacts, waiting, attempts, arrived, tooltipRetried = {}, {}, {}, {}, {}
     clientLocale, nameAsked = nil, {}
-    gearMemo = {}
     if ns.db then ns.db.itemFacts = {} end
     budget.second, budget.used = nil, 0
 end
@@ -1350,18 +1346,12 @@ end
 --- Weapons and armour only, asked of the instant lookup, which answers
 --- without the item being cached. Saves asking the client to load thousands
 --- of scanned items that could never be disenchanted.
+--- Demand keeps each item's kind for the session, so thousands of scanned
+--- items are not kept a second time here. No answer yet counts as maybe.
 local function CouldBeGear(itemID)
-    local known = gearMemo[itemID]
-    if known ~= nil then return known end
-
-    if not Util.HasFunction("C_Item.GetItemInfoInstant") then return true end
-
-    local ok, _, _, _, _, _, classID = pcall(C_Item.GetItemInfoInstant, itemID)
-    if not ok or classID == nil then return true end
-
-    -- Asked once a session: an item's class never changes.
-    gearMemo[itemID] = classID == CLASS_WEAPON or classID == CLASS_ARMOR
-    return gearMemo[itemID]
+    if not (ns.Demand and ns.Demand.Kind) then return true end
+    local kind = ns.Demand.Kind(itemID)
+    return kind == nil or kind == "gear"
 end
 
 --- What buying one from someone else costs right now: their cheapest
