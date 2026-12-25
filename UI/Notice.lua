@@ -111,27 +111,28 @@ function Notice.Layout()
     end
 end
 
+local pool = {}
+
+--- Take a card off the stack. It goes back to the pool of the copy that made
+--- it (each copy's cards run that copy's code), or to this one's for a card
+--- from an older copy; once only, so two notes never share a card.
 local function Remove(card)
+    local listed = false
     for index, other in ipairs(shared.cards) do
         if other == card then
             table.remove(shared.cards, index)
+            listed = true
             break
         end
     end
+    if not listed then return end
     card:Hide()
     card.key = nil
+    local home = type(card.pool) == "table" and card.pool or pool
+    home[#home + 1] = card
     Notice.Layout()
 end
 Notice.Remove = Remove
-
-local pool = {}
-
--- A card goes back to the pool of the copy that made it (each copy's cards
--- run that copy's code), or to this one's for a card from an older copy.
-local function Recycle(card)
-    local home = type(card.pool) == "table" and card.pool or pool
-    home[#home + 1] = card
-end
 
 local function CreateCard()
     local card = CreateFrame("Frame", nil, UIParent)
@@ -164,7 +165,6 @@ local function CreateCard()
             self:SetAlpha(1 - (age - Notice.FADE_IN - hold) / Notice.FADE_OUT)
         else
             Remove(self)
-            Recycle(self)
         end
     end)
     card:Hide()
@@ -185,9 +185,7 @@ function Notice:Show(text, opts)
         card = table.remove(pool) or CreateCard()
         table.insert(shared.cards, 1, card)
         while #shared.cards > Notice.MOST do
-            local oldest = shared.cards[#shared.cards]
-            Remove(oldest)
-            Recycle(oldest)
+            Remove(shared.cards[#shared.cards])
         end
     end
     card.key = opts.key

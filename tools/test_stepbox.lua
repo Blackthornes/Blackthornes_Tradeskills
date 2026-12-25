@@ -13,6 +13,7 @@
 --   4. The glass is thin until the mouse comes; the buttons wait for it.
 --   5. The big arrow keeps only its name while the box shows.
 --   6. The close gem puts it away for this place only.
+--   8. It keeps room on the right shelf only while it stands there.
 
 local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
 local check = kit.check
@@ -147,6 +148,34 @@ check("panel put away: back under the arrow", TravelCard.where == "dial", Travel
 dialFrame:Hide()
 TravelCard:Update({ trip = trip, mode = "trip" })
 check("arrow hidden too: free again", TravelCard.where == "free", TravelCard.where)
+
+-- 8. On the right shelf it keeps room only while it stands there, and the
+-- pieces under it are laid again when it leaves or comes back.
+do
+    local joined, laid = nil, 0
+    ns.SharedWindow = {
+        ShelfPlace = function(_, _, piece) joined = piece return true end,
+        ShelfChanged = function(key) if key == "travel.shared" then laid = laid + 1 end end,
+    }
+    TravelCard:RestorePlace()
+    check("on the shelf it keeps its room", joined and joined.free() == true)
+    dialFrame:Show()
+    TravelCard:Update({ trip = trip, mode = "trip" })
+    check("under the arrow it gives its room back", TravelCard.where == "dial" and joined.free() == false)
+    check("and the pieces under it move up", laid == 1, laid)
+    hang:Show()
+    TravelCard:Update({ trip = trip, mode = "trip" })
+    check("from the arrow to the panel nothing on the shelf moves", TravelCard.where == "panel" and laid == 1, laid)
+    hang:Hide()
+    dialFrame:Hide()
+    TravelCard:Update({ trip = trip, mode = "trip" })
+    check("back on the shelf it takes its room again", TravelCard.where == "free" and joined.free() == true)
+    check("and the pieces under it move down", laid == 2, laid)
+    db.travelCardX, db.travelCardY = 10, 20
+    check("dragged away it keeps none", joined.free() == false)
+    db.travelCardX, db.travelCardY = nil, nil
+    ns.SharedWindow = nil
+end
 
 -- 4. See-through.
 check("thin glass while the mouse is away", not TravelCard.solid and TravelCard.glass == TravelCard.GLASS_CLEAR
