@@ -668,6 +668,7 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
     -- GetAny, so a craft that lives on an alt can still be costed. Material
     -- cost is realm-wide regardless of who does the crafting.
     local recipe
+    local apart = opts and (opts.recipe or opts.made)
     if opts and opts.recipe then
         recipe = opts.recipe
         opts = { valueOwned = opts.valueOwned, made = opts.made }
@@ -689,7 +690,11 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
         total = 0,
     }
 
-    local valueOwned = (opts and opts.valueOwned) or ns.Config:Get("valueOwnedMaterials")
+    local setting = ns.Config:Get("valueOwnedMaterials")
+    local valueOwned = (opts and opts.valueOwned) or setting
+    -- Not what a plain GetCraftCost(recipeID) would say (`apart`), so it can't
+    -- stand in for one (Profit:ChooseRivalPostPrice).
+    if apart or (valueOwned and not setting) then result.apart = true end
 
     for _, reagent in ipairs(recipe.reagents or {}) do
         local itemID, quantity = reagent.itemID, reagent.quantity

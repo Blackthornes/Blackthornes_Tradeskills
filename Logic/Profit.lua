@@ -684,9 +684,10 @@ function Profit:ChooseRivalPostPrice(itemID, knownCost, link)
     if not recipeID then return underPrice, "undercut", nil, uncertain end
 
     local recipe = ns.Recipes:GetAny(recipeID)
-    -- The caller's costing when it is of this very recipe: every craft
-    -- analysed was costed twice, once to show and once to check this.
-    local cost = type(knownCost) == "table" and knownCost.recipeID == recipeID and knownCost
+    -- The caller's costing when it is a plain one of this very recipe: every
+    -- craft analysed was costed twice, once to show and once to check this.
+    local cost = type(knownCost) == "table" and knownCost.recipeID == recipeID
+        and not knownCost.apart and knownCost
         or ns.Cost:GetCraftCost(recipeID)
     local profit = ProfitAtPrice(recipe, cost, underPrice)
 

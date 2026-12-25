@@ -7317,7 +7317,8 @@ never change it. `tools/test_ahlight.lua`, `test_sellticker.lua`.
 nets `price * keep - off`. `Profit:Analyse(..., sale)` is the money alone:
 its stock, time and skill-up fields mean nothing. Pass `sale.cost` only when
 it is what `GetCraftCost(recipeID)` would give. `ChoosePostPrice`'s
-`knownCost` must be a plain costing too, never one made with `made`.
+`knownCost` stands in for a plain costing unless it is marked `apart`
+(made with `made`, `recipe`, or owned materials charged against the setting).
 `GetCraftCost`'s `opts.units` shares material prices over calls in one
 frame; throw it away after. `kept.enchanting` in Butler is nil until a green
 asks. `Recipes:GetCharacters(true)` has no notes or `recipeCount`. Jobs
