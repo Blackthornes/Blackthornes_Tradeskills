@@ -1875,12 +1875,23 @@ function UI:SellListLook()
     local key = UI.SellListKey()
     if key == UI.sellListKey then return false end
     UI.sellListKey = key
+    -- The drawer was drawn from these very things already (a tab picked, a
+    -- switch turned): the look after it has nothing to add. Not in a visit's
+    -- first seconds, when the game may still be answering "not yet".
+    local panel = ns.PostPanel
+    if panel and key == panel.readKey and not UI.postButton
+        and UI.visitAt and GetTime and GetTime() - UI.visitAt >= UI.VISIT_SETTLES then
+        return false
+    end
     UI.sellListAt = GetTime and GetTime() or nil
 
     UI:UpdatePostButton()
     if ns.PostPanel then ns.PostPanel:Refresh() end
     return true
 end
+
+-- How long after the auction house opens a look always builds, in seconds.
+UI.VISIT_SETTLES = 3
 
 -- The least time between two looks asked for by SellListSoon, so a burst of
 -- changes is still one build.
@@ -2997,6 +3008,7 @@ function UI:OnEnable()
         -- rebuilds only when something they are made from has changed; a
         -- second with nothing new costs a handful of comparisons.
         UI.sellListKey = nil
+        UI.visitAt = GetTime and GetTime() or nil
         UI.postTicker = C_Timer.NewTicker(1, function()
             if not ns.Scanner.isAuctionHouseOpen then return end
 
