@@ -21,7 +21,7 @@
 --     (recipeSkills). Game IDs and numbers only; no names, nothing taken
 --     from anyone else. Both are the same in every language, so any client
 --     sends.
---   * Since 2026-11-12 (the owner: "data share with me"), also where the
+--   * Since 2026-11-12, also where the
 --     sender learned each Craftsman's Writ is handed in
 --     (merchantsFavor.writCustomers: the customer's name, the zone, its map
 --     and spot), by the item the writ asks for. Those are words, so only

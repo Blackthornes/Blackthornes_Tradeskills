@@ -2170,8 +2170,7 @@ end
 -- Ignored crafts
 --------------------------------------------------------------------------------
 
--- Asked 2026-10-03: a way to "permanently add a profit listed craft to
--- ignore so it no longer appears in the recommended list". Kept for the whole
+-- Asked 2026-10-03: a way to keep a craft off the list for good. Kept for the whole
 -- account, and Settings lists them with a Restore button, so a misclick is
 -- never for good.
 

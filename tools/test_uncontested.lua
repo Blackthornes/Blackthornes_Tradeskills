@@ -1,9 +1,7 @@
 -- What to charge when you are the only seller.
 --
--- Asked 2026-09-24, about Woolen Reagent Bags: "if there are no items of
--- something i'm selling on the AH the selling price should get pushed up to
--- 50% over material price ... i'm currently the only one selling but the
--- addon just keeps recommending market value."
+-- Asked 2026-09-24: with nobody else selling an item, its price goes up to
+-- 50% over what the materials cost, not the market value.
 --
 -- Market value counts your own listings, so with nobody competing it is
 -- mostly a reflection of what you charged last time. Holding at it means

@@ -1,6 +1,6 @@
 -- The price graph covers the days asked for, not just the last few scans
--- (a player's report, 2026-11-29: "most of my price history is under 24
--- hours, though I scan the auction house several times a day for weeks").
+-- (a player's report, 2026-11-29: under a day of history, after weeks of
+-- several scans a day).
 --
 -- An item nobody on the account crafts or uses, and not starred, keeps no
 -- hourly line. Its graph fell back to the price table's last twelve

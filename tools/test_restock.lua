@@ -1,7 +1,6 @@
--- Wait until it runs low, and Fast sellers keep more (asked 2026-10-10:
--- "only queue new items if I have 0 ... a minimum stock to keep on hand ...
--- and then set a maximum? For items with a high confirmed sale rate ...
--- increase their crafted count"). Drives the real Auctions:GetRoom.
+-- Wait until it runs low, and Fast sellers keep more (asked 2026-10-10: a
+-- least and a most to keep of each item, and more of what sells well).
+-- Drives the real Auctions:GetRoom.
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end

@@ -1,9 +1,8 @@
 -- Blackthornes Tradeskills -- UI/MailReport.lua
 -- The report after a mailbox visit, and the running tally while you are there.
 --
--- Asked 2026-09-28: "better mail tracking and reporting after mails are
--- collected, needs to look nextgen and keep with the dopamine hits as we're
--- doing with farmer". So collecting mail is a moment: a tally over the
+-- Asked 2026-09-28, to feel as good as Farmer's kills panel.
+-- So collecting mail is a moment: a tally over the
 -- mailbox counts up with a "+3g" rising off it each time gold lands, and when
 -- you walk away a report opens with the total counting up to the sound of
 -- coins, where it came from, the best sale lit gold, what came back, and a
@@ -954,7 +953,7 @@ function MailReport:BuildTally()
     heading:SetPoint("TOPLEFT", 12, -6)
     heading:SetText(L["This Visit:"])
 
-    -- Asked 2026-09-28: "i see no way to get rid of the message". A close
+    -- Asked 2026-09-28: a way to put the tally away. A close
     -- button, and the tally also goes by itself once the mailbox is gone.
     -- The house's small red close gem over the top right corner.
     local close
@@ -1075,7 +1074,7 @@ function MailReport:HideTally()
     self.tallyDismissed = true
 end
 
--- Asked 2026-09-28: "it should fade on it's own 30sec after leaving mailbox".
+-- Asked 2026-09-28: it fades 30 seconds after you leave the mailbox.
 local TALLY_LINGER = 30
 local TALLY_FADE = 1.5
 

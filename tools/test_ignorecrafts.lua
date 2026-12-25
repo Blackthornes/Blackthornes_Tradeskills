@@ -1,6 +1,4 @@
--- Ignoring a craft on the Profit tab (2026-10-03: "permanently add a
--- profit listed craft to ignore so it no longer appears in the recommended
--- list").
+-- Ignoring a craft on the Profit tab (asked 2026-10-03).
 --
 -- What must hold:
 --   * an ignored craft is left out of the ranked list, so out of the rows,

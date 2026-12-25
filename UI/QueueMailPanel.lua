@@ -1,8 +1,8 @@
 -- Blackthornes Tradeskills -- UI/QueueMailPanel.lua
 -- Beside the mailbox: what to send your other characters for the queue.
 --
--- Asked 2026-10-03: "when you go to the mail it should allow you to auto
--- send materials this character has to the one that needs it". One row per
+-- Asked 2026-10-03: send the materials this character has to the one that
+-- needs them, from the mailbox. One row per
 -- character, with what to send and a Send to button that opens Send Mail,
 -- fills in the name and attaches the items. The player presses Send: mail
 -- costs postage and cannot be taken back. Logic/QueueMail.lua works out

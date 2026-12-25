@@ -1,8 +1,8 @@
 -- A quick full scan stopped before its answer came still gets read.
 --
--- A player's report (2026-11-22): the quick full scan "almost never works,
--- always aborts halfway, doesn't save any prices but still triggers the 15
--- min cd". The game counts a quick scan when it is sent. Stopping one while
+-- A player's report (2026-11-22): the quick full scan often stopped halfway,
+-- saved no prices and still used up its 15 minute wait.
+-- The game counts a quick scan when it is sent. Stopping one while
 -- it waited for its answer (Cancel, or shutting the auction house, and the
 -- auto scan sends one by itself on the way in) threw the answer away, so
 -- the wait was spent for no prices. Shutting the auction house while the

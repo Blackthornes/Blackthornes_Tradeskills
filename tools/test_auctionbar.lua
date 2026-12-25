@@ -4,7 +4,7 @@
 -- drawer, which asks for the bar again for its header. The inner call made
 -- the bar the drawer showed; the outer call then made a second one and hung
 -- Scan and Post Crafted on that, so the drawer's header had neither
--- (2026-10-13: "where is the scan button now?"). There must be one bar, and
+-- (2026-10-13). There must be one bar, and
 -- it must be the drawer's header.
 
 local GLOBALS = { "CreateFrame", "UIParent", "C_Timer", "Minimap", "GetTime", "time" }

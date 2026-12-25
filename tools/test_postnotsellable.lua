@@ -263,8 +263,8 @@ Posting.pending = { itemID = 3001, startedAt = clock - 30 }
 check("listing sent", Posting:Post(GREEN, 1, 5000, true), true)
 check("does not say still listing", Said("Still listing"), false)
 
--- a player's report, Discord 2026-12-03: "is in use right now. Put it back in your
--- bags" on greens sitting in the bags, every click. A copy can be locked
+-- A player's report, 2026-12-03: every click refused as in use,
+-- for greens sitting in the bags. A copy can be locked
 -- with nothing of ours going up and nothing on the cursor: the game's own
 -- Sell slot locks the copy put in it (C_Item.LockItem), and a right-click
 -- in the bags with the auction house open puts it there. The game's own

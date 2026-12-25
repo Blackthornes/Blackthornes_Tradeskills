@@ -1042,7 +1042,7 @@ do
 end
 
 -- Price History on a copy with a random suffix opens that suffix, not the
--- plain item (a player's report, 2026-11-27: "it doesnt show the suffix").
+-- plain item (a player's report, 2026-11-27).
 do
     local widgets, state = UI._PricesWidgets()
     local MONKEY, EAGLE = 1197, 1200

@@ -3,9 +3,9 @@
 -- a profession that the character playing has not learned, with what one craft costs, sells
 -- and disenchants for, and what the recipe costs to get.
 --
--- Asked 2026-10-05 by a player who wanted to judge "if it's worth it to get
--- a recipe or not at a glance", and "even a list of all recipes possible for
--- a profession". The numbers come from Logic/RecipeBook.lua; the pane on the
+-- A player asked (2026-10-05) for a quick way to judge if a recipe is worth
+-- getting, and for every recipe a profession has.
+-- The numbers come from Logic/RecipeBook.lua; the pane on the
 -- right says where a picked recipe is learned and what goes into it.
 
 local _, ns = ...
@@ -92,8 +92,7 @@ RecipeBookView.NAME_MIN = NAME_MIN
 ns.Columns:Register("recipes", L["Recipes to learn"], COLUMNS)
 
 --- One copy of the view, with its own filters and its own frames. The
---- Profit tab and the Level Up tab each carry one (asked 2026-10-05: "recipes
---- to learn should be under level up as well").
+--- Profit tab and the Level Up tab each carry one (asked 2026-10-05).
 --
 -- @param opts.order  "skill" lists recipes by the skill they need, for
 --   levelling; otherwise the most profit comes first

@@ -1,7 +1,7 @@
 -- The quick full scan that always gave way to the page-by-page one.
 --
--- Asked 2026-10-03: "it asks for a quick scan and then a few seconds later
--- it does a page by page even when it's been hours since the last scan."
+-- Reported 2026-10-03: a quick scan started, then the page-by-page scan took
+-- over a few seconds later, though the last scan was hours old.
 --
 --  * The wait for the snapshot was six seconds. As the auction house filled
 --    up the server took longer than that to build it, so every quick scan

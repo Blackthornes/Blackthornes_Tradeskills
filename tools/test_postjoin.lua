@@ -1,9 +1,8 @@
 -- Copies of one item, listed back to back.
 --
--- Asked 2026-10-04: "if i have multiples of the same crafted item, the addon
--- should allow me to post all of them rapidly, but have it post them one at a
--- time, just like the Blizzard AH UI does ... right now i have to wait 5
--- seconds between each". Each listing used to be confirmed against the server
+-- Asked 2026-10-04: copies of one crafted item go up one at a time, as the
+-- game's own window does it, without five seconds between each.
+-- Each listing used to be confirmed against the server
 -- before the next could start. Another copy of the same item now joins the
 -- listing being confirmed, and one check a few seconds after the last click
 -- counts them all. A different item no longer waits either (2026-10-13):

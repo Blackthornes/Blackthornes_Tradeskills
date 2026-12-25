@@ -204,8 +204,8 @@ Posting.pending = { itemID = OIL, quantity = 1, many = false, postedBefore = 0, 
 Posting:ResolvePending(0, false)
 check("a single listing failing changes nothing", Posting.manyRefused[OIL] == true, false)
 
--- Asked 2026-10-04: "multiposting works sometimes for crafted items and
--- other times it does not". One doubtful reading turned it off for every
+-- Reported 2026-10-04: listing several at once worked only some of the
+-- time. One doubtful reading turned it off for every
 -- item for the rest of the session.
 print("")
 print("one doubtful reading does not turn it off")

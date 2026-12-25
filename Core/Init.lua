@@ -566,8 +566,7 @@ SlashCmdList["BLACKTHORNESTS"] = function(input)
     -- Wrapped because a command that errors is otherwise completely silent:
     -- this client does not show Lua errors unless scriptErrors is on, so a
     -- broken command and a command that did nothing look identical from the
-    -- chat frame. "It isn't doing anything" is not a diagnosis anyone can act
-    -- on, so say which of the two it was.
+    -- chat frame. Say which of the two it was.
     local ok, err = pcall(command.fn, rest or "")
 
     if not ok then

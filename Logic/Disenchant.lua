@@ -846,8 +846,7 @@ end
 
 --- The auction value of one of a material, or nil when it has never been
 --- priced. Its lowest posting, leaving out a lone one far below the rest
---- (2026-09-27: "based on DE mat's lowest posting value disregarding
---- outliers"), since that is what the materials would sell for today.
+--- (2026-09-27), since that is what the materials would sell for today.
 function Disenchant:GetMaterialPrice(itemID)
     -- While GetAuctionRows walks every scanned item, each material is
     -- priced once: the same few dusts, essences and shards were priced

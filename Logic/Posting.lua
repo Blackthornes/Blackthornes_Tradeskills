@@ -66,8 +66,7 @@ Posting.FRESH_FOR = FRESH_FOR
 
 -- A quick scan or full scan that finished this recently prices the whole
 -- Sell list: nothing on it is searched again before it lists (the owner,
--- 2026-11-23: rechecking after a quick scan "is just adding too much time
--- and extra clunkiness to posting items"). Fifteen minutes, the same as the
+-- 2026-11-23: checking again only slows listing). Fifteen minutes, the same as the
 -- wait before the game allows the next quick scan, so there is no gap
 -- between one scan going stale and the next being possible.
 local SCAN_FRESH_FOR = 900
@@ -166,9 +165,9 @@ function Posting:CanPost(itemID)
     -- Refusing here means the buttons know, and SecondsUntilPostable can count
     -- it down instead of the player discovering it at the end.
     --
-    -- Another copy of the same item is the exception (2026-10-04: "post
-    -- them one at a time, just like the Blizzard AH UI does", not five seconds
-    -- apart). Its listing joins the one being confirmed and both are counted
+    -- Another copy of the same item is the exception (2026-10-04: copies go
+    -- up one after another with no wait between).
+    -- Its listing joins the one being confirmed and both are counted
     -- together, so nothing has to be told apart.
     --
     -- And a different item no longer waits either (2026-10-13): each listing
@@ -575,8 +574,8 @@ end
 -- When a batch of an item comes back with only one listed (or none), that
 -- item goes back to one at a time for the rest of the session.
 --
--- Reported 2026-10-04: "multiposting works sometimes for crafted items and
--- other times it does not". One doubtful reading used to turn this off for
+-- Reported 2026-10-04: listing several at once worked only some of the
+-- time. One doubtful reading used to turn this off for
 -- every item until the next login, and the first listing of a visit is
 -- measured against a count from the last visit, so a sale in between made a
 -- full batch read as one. Now only a reading that can tell new auctions
@@ -709,8 +708,8 @@ end
 --- listing several at once. The game's own Sell slot locks the copy put in
 --- it too (a right-click in the bags with the auction house open puts it
 --- there), but its Sell tab lists from that very copy, so that lock never
---- stops ours (a player's report, Discord 2026-12-03: "in use right now" on greens
---- sitting in the bags, every click).
+--- stops ours (a player's report, 2026-12-03: every click refused as in use,
+--- for greens sitting in the bags).
 local function LockedInUse(itemID)
     if type(GetCursorInfo) == "function" then
         local ok, kind, cursorID = pcall(GetCursorInfo)
@@ -1264,8 +1263,7 @@ end
 -- Ignored items
 --------------------------------------------------------------------------------
 
--- Asked 2026-10-04: "an ignore button ... for items in the sell list so they
--- can be set to no longer appear in the list". The same shape as ignored
+-- Asked 2026-10-04: a button that keeps an item off the Sell list. The same shape as ignored
 -- crafts on the Profit tab: kept for the whole account, by item, with the
 -- item's name so Settings can list it with a Restore button.
 
@@ -2792,8 +2790,8 @@ end
 -- Fast listing
 --------------------------------------------------------------------------------
 --
--- Asked 2026-10-14: "can we speed up the posting speed on the AH instead of
--- waiting 5 seconds". The wait was ours: every click searched for its one
+-- Asked 2026-10-14: listing without the five second wait. The wait was
+-- ours: every click searched for its one
 -- item, waited for the answer, then asked Yes or No, and the Yes was the
 -- click that listed. Now one search checks every price on the Sell list,
 -- and while an item's price is fresh (FRESH_FOR) its click lists it at once.
