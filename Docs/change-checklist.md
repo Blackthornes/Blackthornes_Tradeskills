@@ -669,6 +669,6 @@ Why: A refused buy's timer reset the row while the next try was being paid
 ## A look at part of an item
 Lines: ITEM_SEARCH_RESULTS|RecordPassive|Prices:Record\(|RecordEmpty|itemSuffix
 Check: Listings found by one suffix's key or name are that suffix's alone.
-  They never replace the item's count, average or cheapest, and what they
-  leave out is not sold.
+  They never replace the item's count or average, its cheapest only moves
+  for that suffix's own listings, and what they leave out is not sold.
 Why: A check of one "of the Wolf" copy read as the whole item (2026-12-25).

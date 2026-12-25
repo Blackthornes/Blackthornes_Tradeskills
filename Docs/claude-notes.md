@@ -40,8 +40,8 @@ clicked in the auction house) goes to `Prices:RecordSuffixLook`, and a search
 by a suffix's name ("of the Wolf", `Scanner:SearchedBySuffix`) keeps to the
 rows' own suffixes. Before, 2 of the Wolf stood in for all 50 listed, and the
 other 48 were counted as sold. The item's count, sales and average wait for a
-look at all of it. Its cheapest moves only when it was that suffix's and is
-gone (`FollowSuffix`). An item with no price yet starts from the suffix, its
+look at all of it. Its cheapest follows (`FollowSuffix`): a cheaper copy takes
+its place, and one that was that suffix's and is gone gives way. An item with no price yet starts from the suffix, its
 count left out of sales. Tested in `tools/test_suffixsearch.lua`.
 
 Forever names a suffix two ways, and neither is a link's old suffix field

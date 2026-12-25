@@ -2557,9 +2557,12 @@ function Posting:MarketAndLowest(itemID)
     if lowestText == NONE then
         local own
         if copy and ns.Prices.GetSuffixValue then
-            -- No rival of this suffix, so a listing of it is the player's.
+            -- A recent look with no rival of this suffix: a listing of it is
+            -- the player's. An old one may name someone else's.
             local entry = ns.Prices:GetSuffixEntry(itemID, Util.LinkSuffix(copy))
-            own = entry and entry.min
+            local recent = entry and time() - (tonumber(entry.seen) or 0)
+                <= (ns.Config:Get("staleAfterSeconds") or 48 * 3600)
+            own = recent and not entry.rival and entry.min or nil
         else
             local record = ns.Prices:Get(itemID)
             own = record and record.ownMin

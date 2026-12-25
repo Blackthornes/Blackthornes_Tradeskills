@@ -248,6 +248,43 @@ do
     check("the cheapest was the Wolf's: the next one up stands in", Prices:Get(LEAD_BAND).rivalMin == 5000
         and Prices:Get(LEAD_BAND).min == 5000 and Prices:Get(LEAD_BAND).quantity == 50)
 
+    -- A lone cheap Wolf, kept apart from the item's price, is gone too.
+    Scanned(3000)
+    priceTable[LEAD_BAND].rivalMin, priceTable[LEAD_BAND].ignoredLow = 5000, 1000
+    Prices:RecordSuffix(LEAD_BAND, WOLF, 1000, 1000, 1000, 1, wall)
+    priceTable[LEAD_BAND].min = 1000
+    Rows(2, 41000)
+    Look(false)
+    check("a lone cheap one that is gone is not offered", Prices:Get(LEAD_BAND).ignoredLow == nil
+        and Prices:Get(LEAD_BAND).min == 5000)
+
+    -- One of three at 30s bought: the two left are on offer.
+    Scanned(3000)
+    Prices:NoteBought(LEAD_BAND, 3000, 1, wall)
+    Rows(2, 3000)
+    Look(false)
+    check("after a buy, the ones left are the cheapest", Prices:Get(LEAD_BAND).rivalMin == 3000)
+    Scanned(40000)
+    Rows(1, 4000)
+    Look(false)
+    check("a cheaper Wolf is the item's cheapest", Prices:Get(LEAD_BAND).rivalMin == 4000
+        and Prices:Get(LEAD_BAND).quantity == 50)
+    Scanned(40000)
+    Rows(1, 10)
+    Look(false)
+    check("one for next to nothing is kept apart", Prices:Get(LEAD_BAND).rivalMin == 5000
+        and Prices:Get(LEAD_BAND).ignoredLow == 10)
+
+    -- An old look's cheapest is someone else's, never called yours.
+    Scanned(40000)
+    wall = wall + 5 * 86400
+    local _, lowest = Posting:MarketAndLowest(LEAD_BAND)
+    check("an old rival is not called yours", not lowest:find("yours", 1, true))
+    Rows(1, 39000, true)
+    Look(true)
+    _, lowest = Posting:MarketAndLowest(LEAD_BAND)
+    check("your own, just read, is", lowest:find("yours", 1, true) ~= nil)
+
     -- An item never scanned still gets a price, with no sales read from it.
     for _, ours in ipairs({ true, false }) do
         Scanned(3000)

@@ -2112,19 +2112,37 @@ function Prices:RecordSuffixEmpty(itemID, suffix, scannedAt)
     return entry
 end
 
---- One suffix's cheapest rival is gone. When it was the item's cheapest too,
---- the item's is now the cheapest of the suffixes read since its last look,
---- or not known.
-local function FollowSuffix(record, was)
-    if not was or record.rivalMin ~= was then return end
-    local cheapest
-    for _, seen, _, rival in Prices.EachSuffixPrice(record) do
-        if rival and (seen or 0) >= (record.seen or 0) and (not cheapest or rival < cheapest) then cheapest = rival end
+--- The item's cheapest listing after a look at one suffix. `hadRival` and
+--- `hadMin` are what that suffix's row said before. A cheaper copy than the
+--- item's cheapest takes its place, unless it is so far under the usual price
+--- that it may be a lone one (Prices.BrowseLow). One that was the item's
+--- cheapest and is `gone` gives way to the cheapest of the suffixes read since
+--- the item's last look, or to not known.
+local function FollowSuffix(record, entry, hadRival, hadMin, gone)
+    local rival = entry and entry.rival
+    local cheapest, low = record.rivalMin, record.ignoredLow
+    if gone and low and (low == hadRival or low == hadMin) and (entry and entry.min) ~= low then low = nil end
+    if gone and cheapest and cheapest == hadRival then
+        cheapest = nil
+        for _, seen, _, other in Prices.EachSuffixPrice(record) do
+            if other and (seen or 0) >= (record.seen or 0) and (not cheapest or other < cheapest) then
+                cheapest = other
+            end
+        end
     end
-    if cheapest == was then return end
-    record.rivalMin, record.ladder, record.ladderAt = cheapest, nil, nil
+    if rival and (not cheapest or rival < cheapest) then
+        if Prices.BrowseLow(record, rival) then
+            low = math.min(low or rival, rival)
+        else
+            cheapest = rival
+        end
+    end
+    if cheapest == record.rivalMin and low == record.ignoredLow then return end
+
+    if cheapest ~= record.rivalMin then record.ladder, record.ladderAt = nil, nil end
+    record.rivalMin, record.ignoredLow = cheapest, low
     local min = cheapest
-    for _, price in ipairs({ record.ignoredLow or false, record.ownMin or false }) do
+    for _, price in ipairs({ low or false, record.ownMin or false }) do
         if price and (not min or price < min) then min = price end
     end
     record.min = min
@@ -2136,22 +2154,23 @@ end
 --- one suffix, the item read as 2 listed and the other 48 as sold. An item
 --- with no price yet starts from these, its count left out of sales.
 function Prices:RecordSuffixLook(itemID, suffix, listings, scannedAt, partial)
-    if #listings == 0 then
-        local was = self:GetSuffixValue(itemID, suffix, "rival")
-        self:RecordSuffixEmpty(itemID, suffix, scannedAt)
-        local record = self:GetTable()[itemID]
-        if type(record) == "table" then FollowSuffix(record, was) end
-        return
-    end
-
-    if not self:HasScanPrice(itemID) then
+    if #listings > 0 and not self:HasScanPrice(itemID) then
         local market, min, quantity, rival, own, ignoredLow, ladder = self:Summarise(listings)
         self:Record(itemID, market, min, quantity, scannedAt, rival, own, ignoredLow, ladder, true)
     end
-    local was = self:GetSuffixValue(itemID, suffix, "rival")
-    self:CommitSuffixes(itemID, { [suffix] = listings }, scannedAt)
+
+    local before = self:GetSuffixEntry(itemID, suffix)
+    local hadRival, hadMin = before and before.rival, before and before.min
+    if #listings > 0 then
+        self:CommitSuffixes(itemID, { [suffix] = listings }, scannedAt)
+    else
+        self:RecordSuffixEmpty(itemID, suffix, scannedAt)
+    end
+
     local record = self:GetTable()[itemID]
-    if type(record) == "table" and not partial then FollowSuffix(record, was) end
+    if type(record) == "table" then
+        FollowSuffix(record, self:GetSuffixEntry(itemID, suffix), hadRival, hadMin, not partial)
+    end
 end
 
 --- One suffix's price, or nil when it has none recent enough. Same `which`
