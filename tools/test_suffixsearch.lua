@@ -275,6 +275,35 @@ do
     check("one for next to nothing is kept apart", Prices:Get(LEAD_BAND).rivalMin == 5000
         and Prices:Get(LEAD_BAND).ignoredLow == 10)
 
+    -- The Wolf's row changes before the look that says what is gone: by a
+    -- search for its name, or by the first part of its listings.
+    Scanned(3000)
+    browse = { { itemKey = { itemID = LEAD_BAND, itemSuffix = WOLF }, minPrice = 6000, totalQuantity = 1 } }
+    Scanner:NameSearchSent({ searchString = "of the Wolf" })
+    Scanner:CapturePassiveBrowse()
+    check("a search by name lets the gone one go", Prices:Get(LEAD_BAND).rivalMin == 5000)
+    browse[1].minPrice = 4000
+    clock = clock + 100
+    Scanner:CapturePassiveBrowse()
+    check("and finds a cheaper one", Prices:Get(LEAD_BAND).rivalMin == 4000)
+    Scanned(3000)
+    Rows(1, 6000)
+    C_AuctionHouse.HasFullItemSearchResults = function() return false end
+    Look(false)
+    check("a part look lets nothing go", Prices:Get(LEAD_BAND).rivalMin == 3000)
+    C_AuctionHouse.HasFullItemSearchResults = function() return true end
+    Look(false)
+    check("the whole one after it does", Prices:Get(LEAD_BAND).rivalMin == 5000)
+
+    -- The listings can be read again before the buy is confirmed.
+    Scanned(3000)
+    local asked = wall
+    wall = wall + 1
+    Rows(2, 3000)
+    Look(false)
+    Prices:NoteBought(LEAD_BAND, 3000, 1, asked)
+    check("the ones left, read before the buy was confirmed, stay", Prices:Get(LEAD_BAND).rivalMin == 3000)
+
     -- An old look's cheapest is someone else's, never called yours.
     Scanned(40000)
     wall = wall + 5 * 86400

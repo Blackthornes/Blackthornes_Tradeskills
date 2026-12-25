@@ -989,7 +989,9 @@ function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     -- Forever it is read again between the click and the client's answer,
     -- at the old price (2026-11-24), and taking that as the newer word kept
     -- a sold out price on the Disenchanting tab.
-    if askedAt and (record.ladderAt or 0) > askedAt then return false end
+    -- A look at one suffix alone counts as that too (RecordSuffixLook).
+    local lookAt = math.max(record.ladderAt or 0, self.suffixLookAt[itemID] or 0)
+    if askedAt and lookAt > askedAt then return false end
 
     quantity = math.max(1, math.floor(tonumber(quantity) or 1))
     local paid = tonumber(unitPrice)
@@ -2148,6 +2150,24 @@ local function FollowSuffix(record, entry, hadRival, hadMin, gone)
     record.min = min
 end
 
+-- When one suffix's listings were last read, by item; for the session.
+Prices.suffixLookAt = {}
+-- What a suffix's row said before a look that read only part of its
+-- listings, { [itemID] = { [suffix] = { rival, min } } }: such a look can't
+-- say what is gone, and the whole one after it finds the row changed already.
+local beforePart = {}
+
+--- One suffix's row from a search by its name: its cheapest, not its
+--- listings. Kept as RecordSuffix keeps it, and the item's cheapest follows.
+function Prices:RecordSuffixRow(itemID, suffix, price, rival, quantity, scannedAt)
+    local before = self:GetSuffixEntry(itemID, suffix)
+    local hadRival, hadMin = before and before.rival, before and before.min
+    local entry = self:RecordSuffix(itemID, suffix, price, price, rival, quantity, scannedAt)
+    -- The row shows the cheapest of all, so anything under it is gone.
+    local gone = hadRival ~= nil and price > hadRival
+    if entry then FollowSuffix(self:GetTable()[itemID], entry, hadRival, hadMin, gone) end
+end
+
 --- A look at one suffix alone ("Lead Band of the Wolf"): `listings` are all
 --- of that suffix. They go to the suffix's own row. The item's count, sales
 --- and average stay as the last look at every suffix left them: written from
@@ -2161,7 +2181,19 @@ function Prices:RecordSuffixLook(itemID, suffix, listings, scannedAt, partial)
 
     local before = self:GetSuffixEntry(itemID, suffix)
     local hadRival, hadMin = before and before.rival, before and before.min
+    local parts = beforePart[itemID]
+    local first = parts and parts[suffix]
+    if first then hadRival, hadMin = first[1], first[2] end
+    if partial then
+        parts = parts or {}
+        parts[suffix] = first or { hadRival, hadMin }
+        beforePart[itemID] = parts
+    elseif parts then
+        parts[suffix] = nil
+    end
+
     if #listings > 0 then
+        self.suffixLookAt[itemID] = scannedAt
         self:CommitSuffixes(itemID, { [suffix] = listings }, scannedAt)
     else
         self:RecordSuffixEmpty(itemID, suffix, scannedAt)

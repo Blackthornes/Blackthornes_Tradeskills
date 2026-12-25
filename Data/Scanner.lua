@@ -914,10 +914,16 @@ end
 Scanner.SplitBrowseRow = SplitBrowseRow
 
 --- Keep the price of each random suffix a combined browse row saw.
-function Scanner.RecordRowSuffixes(item, now)
+--- `follow` when the rows are not all of the item: its cheapest then moves
+--- with them (Prices:RecordSuffixRow), as nothing else wrote it.
+function Scanner.RecordRowSuffixes(item, now, follow)
     if type(item.suffixes) ~= "table" or not (ns.Prices and ns.Prices.RecordSuffix) then return end
     for suffix, own in pairs(item.suffixes) do
-        ns.Prices:RecordSuffix(item.itemID, suffix, own.price, own.price, own.rival, own.quantity, now)
+        if follow then
+            ns.Prices:RecordSuffixRow(item.itemID, suffix, own.price, own.rival, own.quantity, now)
+        else
+            ns.Prices:RecordSuffix(item.itemID, suffix, own.price, own.price, own.rival, own.quantity, now)
+        end
     end
 end
 
@@ -2317,13 +2323,15 @@ function Scanner:CapturePassiveBrowse()
     -- ownership included and an item's rows taken together. A row priced
     -- past what anyone can pay is passed over for the same reason it is there.
     for _, item in ipairs((CombineBrowseRows(results))) do
-        if self:HeldAfterBuy(item.itemID, item.price) then
+        local held = self:HeldAfterBuy(item.itemID, item.price)
+        local part = self:SearchedBySuffix(item)
+        if held then
             -- The listing just bought, still in the browse row: not read.
         elseif self:RecordPassive(item.itemID, item.price, item.price, item.quantity,
-            item.rivalMin, item.ownMin, nil, nil, nil, nil, self:SearchedBySuffix(item) and "browse" or nil) then
+            item.rivalMin, item.ownMin, nil, nil, nil, nil, part and "browse" or nil) then
             learned = learned + 1
         end
-        Scanner.RecordRowSuffixes(item, time())
+        Scanner.RecordRowSuffixes(item, time(), part and not held)
     end
 
     if learned > 0 and ns.Persist then ns.Persist:SaveLater() end
