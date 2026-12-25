@@ -205,9 +205,15 @@ local function KeptRows(key, changes)
     if keptRows.key ~= key or keptRows.changes ~= changes or not keptRows.rows then return nil end
     local now = time()
     local Prices = ns.Prices
-    for _, row in ipairs(keptRows.rows) do
+    local rows, never = keptRows.rows, math.huge
+    -- The rows with suffixes, which are few, so only they are looked at for
+    -- an open one (AddSuffixRows).
+    local suffixed, n = keptRows.suffixed or {}, 0
+    keptRows.suffixed = suffixed
+    for index = 1, #rows do
+        local row = rows[index]
         local seen = row.record.seen
-        row.age = seen and now - seen or math.huge
+        row.age = seen and now - seen or never
         local holds = row.suffixHolds
         if holds == nil or now > holds then
             if type(row.record.suffixes) == "table" and Prices.SuffixCount then
@@ -215,11 +221,18 @@ local function KeptRows(key, changes)
             else
                 row.suffixCount = 0
             end
-            if not row.suffixHolds then row.suffixHolds = math.huge end
+            if not row.suffixHolds then row.suffixHolds = never end
+            row.open = nil
         end
-        row.open = nil
+        local count = row.suffixCount
+        if count and count > 0 then
+            row.open = nil
+            n = n + 1
+            suffixed[n] = row
+        end
     end
-    return keptRows.rows
+    for index = #suffixed, n + 1, -1 do suffixed[index] = nil end
+    return rows, suffixed
 end
 
 --- Forget the kept rows (for the tests, whose pretend prices change).
@@ -300,8 +313,10 @@ local function BuildList(spread)
     local keepKey = not wantNames and not reagents and type(time) == "function"
         and Util and Util.Count and KeptKey(prices, trendDays) or nil
     local changes = ns.Prices.changes or 0
-    local kept = keepKey and KeptRows(keepKey, changes)
-    if kept then return AddSuffixRows(kept) end
+    if keepKey then
+        local kept, suffixed = KeptRows(keepKey, changes)
+        if kept then return AddSuffixRows(kept, suffixed) end
+    end
 
     -- The Enchanting tab's materials list lives here now
     -- (2026-10-07): every enchanting material, priced or not.
@@ -643,12 +658,13 @@ function SuffixMatcher(needle)
 end
 
 --- The item rows with each open item's suffix rows put in under it.
-function AddSuffixRows(rows)
+--- `suffixed` is the rows that have any, when the caller knows them.
+function AddSuffixRows(rows, suffixed)
     -- A short search ("c") finds hundreds of items: those stay closed, so
     -- the list stays readable and no name is looked up for each suffix.
     local searching = state.search ~= "" and #rows <= AUTO_OPEN_MOST
     local anyOpen = false
-    for _, row in ipairs(rows) do
+    for _, row in ipairs(suffixed or rows) do
         if row.suffixCount and row.suffixCount > 0 then
             local open = state.open[row.itemID]
             if open == nil then open = searching end
@@ -1674,9 +1690,12 @@ function Refresh()
     end
 
     -- Suffix rows are not counted as items of their own.
-    local items = 0
-    for _, entry in ipairs(data) do
-        if not entry.kid then items = items + 1 end
+    -- The kept rows are items alone.
+    local items = #data
+    if data ~= keptRows.rows then
+        for _, entry in ipairs(data) do
+            if entry.kid then items = items - 1 end
+        end
     end
     local starredText = starred > 0 and L.Format(", %d starred", starred) or ""
     widgets.countLabel:SetText(items == 1
