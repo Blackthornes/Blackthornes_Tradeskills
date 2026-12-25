@@ -42,13 +42,21 @@ do
     local clock = 1000000
     time = function() return clock end
 
+    -- built: rows built (each reads its record's lowest once). read:
+    -- stock histories read for How fast it moves. looks: kept rows whose
+    -- suffixes were counted again.
+    local built, read, stars = 0, 0, {}
+    local looks = 0
+    local Counted = { __index = function(_, key)
+        if key == "min" then built = built + 1 end
+        return nil
+    end }
+    local function Record(record) return setmetatable(record, Counted) end
+
     local ITEMS = 300
     local prices = {}
-    for itemID = 1, ITEMS do prices[itemID] = { market = itemID * 10, seen = clock - itemID } end
+    for itemID = 1, ITEMS do prices[itemID] = Record({ market = itemID * 10, seen = clock - itemID }) end
 
-    -- built: rows built (each asks its age once). read: stock histories
-    -- read for How fast it moves.
-    local built, read, stars = 0, 0, {}
     local ns = {
         Theme = {}, Widgets = {},
         Util = {
@@ -64,7 +72,6 @@ do
         changes = 0,
         GetTable = function() return prices end,
         GetAge = function(_, itemID)
-            built = built + 1
             return prices[itemID] and clock - prices[itemID].seen or nil
         end,
         GetSalesPerDay = function() read = read + 1; return nil end,
@@ -94,6 +101,35 @@ do
     check("a second pick builds none again", built, ITEMS)
     check("and gives the same rows in the same order", again[1] == first[1] and again[ITEMS] == first[ITEMS], true)
     check("with their age read again", again[1].age, ITEMS + 60)
+
+    -- Of the kept rows only those with suffixes are looked at, and one is
+    -- counted again only once its first suffix is too old (2026-12-25).
+    local holds, left = clock + 100, 2
+    ns.Prices.SuffixCount = function()
+        looks = looks + 1
+        if left == 0 then return 0 end
+        return left, holds
+    end
+    prices[5].suffixes = {}
+    ns.Prices.changes = ns.Prices.changes + 1
+    local function RowOf(list, itemID)
+        for _, row in ipairs(list) do if row.itemID == itemID then return row end end
+    end
+    check("an item's suffixes are counted", RowOf(List(""), 5).suffixCount, 2)
+    looks = 0
+    List("")
+    clock = holds
+    List("")
+    check("not again while the count holds", looks, 0)
+    clock, left, holds = holds + 1, 1, holds + 50
+    check("again once the first is too old", RowOf(List(""), 5).suffixCount, 1)
+    check("that one item only", looks, 1)
+    clock, left = holds + 1, 0
+    check("and none left reads none", RowOf(List(""), 5).suffixCount, 0)
+    List("")
+    check("after which it is not counted again", looks, 2)
+    prices[5].suffixes = nil
+    built = ITEMS
 
     -- A scan priced one item.
     prices[7].market = 99999
@@ -148,7 +184,7 @@ do
         return table.concat(ids, ",")
     end
     local function Change(itemID, market)
-        if market then prices[itemID] = prices[itemID] or { seen = clock }; prices[itemID].market = market
+        if market then prices[itemID] = prices[itemID] or Record({ seen = clock }); prices[itemID].market = market
         else prices[itemID] = nil end
         ns.Prices.changes = ns.Prices.changes + 1
         touchedSince = touchedSince or {}
@@ -258,7 +294,7 @@ do
         -- Enough items for several sorted runs to merge.
         local MANY = 2600
         for itemID = ITEMS + 1, MANY do
-            prices[itemID] = { market = (itemID * 7919) % 1000, seen = clock - (itemID % 50) }
+            prices[itemID] = Record({ market = (itemID * 7919) % 1000, seen = clock - (itemID % 50) })
         end
         prices[9100] = nil
 
@@ -292,7 +328,7 @@ do
         check("a frame later a few rows are built", built - before, PER_FRAME)
         check("the old rows still up", list.sets, sets)
         check("done over many frames", Frames() > 10, true)
-        check("every priced item built once, and the starred one with no price", built - before, MANY)
+        check("every priced item built once", built - before, MANY - 1)
         check("then the list is drawn", list.sets, sets + 1)
         check("the new price on top", list.data[1].itemID, 77)
         check("the starred one in it", #list.data, MANY)
