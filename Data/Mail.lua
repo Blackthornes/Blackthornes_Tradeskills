@@ -1489,6 +1489,72 @@ function Mail:GetRecent(limit, itemID)
     return out
 end
 
+--- Mail.ItemKey, with each answer kept for one walk of the ledger: the same
+--- few names come up again and again, and each asks the game for the item.
+local function KeyKeeper()
+    local byItem = {}
+    return function(itemID, name)
+        if not itemID or type(name) ~= "string" then return Mail.ItemKey(itemID, name) end
+        local keys = byItem[itemID]
+        if not keys then
+            keys = {}
+            byItem[itemID] = keys
+        end
+        local key = keys[name]
+        if key == nil then
+            key = Mail.ItemKey(itemID, name)
+            keys[name] = key
+        end
+        return key
+    end
+end
+
+--- Each item's sales and expiries over every sale ever kept, as
+--- { [itemID] = { sold =, expired = } }: what GetItems() counts for the last
+--- of its rows with that item ID, without working out what each sale made.
+--- Demand asks for it each time the ledger moves. Keep the two in step.
+function Mail:SoldAndExpired()
+    local byKey, byItem = {}, {}
+    local KeyOf = KeyKeeper()
+
+    local function Bucket(itemID, name)
+        local key = KeyOf(itemID, name)
+        local bucket = byKey[key]
+        if not bucket then
+            bucket = { sold = 0, expired = 0 }
+            byKey[key] = bucket
+            byItem[itemID] = bucket
+        end
+        return bucket
+    end
+
+    local names = self:NameIndex()
+    local cutoff = self:LedgerCutoff()
+
+    for _, entry in ipairs(self:Entries()) do
+        local itemID = entry.itemID or names[entry.name]
+        if itemID then
+            local bucket = Bucket(itemID, entry.name)
+            local rolledUp = cutoff ~= nil and not entry.linked and entry.t ~= nil and entry.t <= cutoff
+            if rolledUp or entry.kind == "removed" then
+                -- The row stands, with nothing to add.
+            elseif entry.kind == "sold" then
+                bucket.sold = bucket.sold + 1
+            else
+                bucket.expired = bucket.expired + 1
+            end
+        end
+    end
+
+    for itemID, record in pairs(self:GetRestoredRollup() or {}) do
+        local bucket = Bucket(itemID, nil)
+        bucket.sold = bucket.sold + (record.sold or 0)
+        bucket.expired = bucket.expired + (record.expired or 0)
+    end
+
+    return byItem
+end
+
 --- The whole ledger folded down to one row per item.
 --
 -- The same arithmetic GetSummary does for a single item, done once for all of
@@ -1509,12 +1575,13 @@ function Mail:GetItems(from, to)
     local windowed = from ~= nil and to ~= nil
     local byKey = {}
     local order = {}
+    local KeyOf = KeyKeeper()
 
     local function Bucket(itemID, name)
         -- Two different unresolved names must not share a row, and an
         -- unresolved name must not collide with item 0 either, so the string
         -- key is prefixed rather than used bare.
-        local key = Mail.ItemKey(itemID, name)
+        local key = KeyOf(itemID, name)
         local bucket = byKey[key]
 
         if not bucket then
@@ -1828,6 +1895,22 @@ function Mail:SettleHeard()
     local now = time()
     local kept, waiting = {}, {}
 
+    -- The sales any of them could be, in the ledger's order: found in one
+    -- walk, not one for each sale waiting at every look at the mailbox.
+    local first
+    for _, heard in ipairs(list) do
+        local at = heard.t or 0
+        if not heard.collected and at >= now - HEARD_KEEP_SECONDS and (not first or at < first) then first = at end
+    end
+    local sales = {}
+    if first then
+        for _, entry in ipairs(entries) do
+            if entry.kind == "sold" and not entry.heard and (entry.t or 0) >= first - 5 then
+                sales[#sales + 1] = entry
+            end
+        end
+    end
+
     for _, heard in ipairs(list) do
         local settled = false
 
@@ -1836,9 +1919,8 @@ function Mail:SettleHeard()
         elseif (heard.t or 0) < now - HEARD_KEEP_SECONDS then
             settled = true
         else
-            for _, entry in ipairs(entries) do
-                if entry.kind == "sold" and not entry.heard
-                    and (entry.t or 0) >= (heard.t or 0) - 5
+            for _, entry in ipairs(sales) do
+                if not entry.heard and (entry.t or 0) >= (heard.t or 0) - 5
                     and (heard.who == nil or entry.who == heard.who)
                     and SameItem(heard, entry) then
                     entry.heard = true

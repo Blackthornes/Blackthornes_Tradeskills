@@ -182,6 +182,18 @@ function RealmPrices:GetValue(itemID, which, now)
     return Median(values), newest
 end
 
+--- Does a list hold only prices no older than `keep` seconds?
+local function AllRecent(list, now, keep)
+    if type(list) ~= "table" then return false end
+    local count = #list
+    if count == 0 then return false end
+    for index = 2, count + 1, STRIDE do
+        local at = list[index]
+        if type(at) ~= "number" or now - at > keep then return false end
+    end
+    return true
+end
+
 --- Drop prices older than KEEP, and items left with none.
 function RealmPrices:Prune(now)
     now = now or time()
@@ -190,19 +202,23 @@ function RealmPrices:Prune(now)
     for _, realm in pairs((ns.db and ns.db.realmPrices) or {}) do
         if type(realm) == "table" then
             for itemID, list in pairs(realm) do
-                local kept = {}
-                if type(list) == "table" then
-                    for index = 1, #list, STRIDE do
-                        if type(list[index + 1]) == "number" and now - list[index + 1] <= self.KEEP then
-                            for offset = 0, STRIDE - 1 do kept[#kept + 1] = list[index + offset] end
+                -- Looked through first: most lists lose nothing, and this
+                -- runs over every item at login.
+                if not AllRecent(list, now, self.KEEP) then
+                    local kept = {}
+                    if type(list) == "table" then
+                        for index = 1, #list, STRIDE do
+                            if type(list[index + 1]) == "number" and now - list[index + 1] <= self.KEEP then
+                                for offset = 0, STRIDE - 1 do kept[#kept + 1] = list[index + offset] end
+                            end
                         end
                     end
-                end
-                if #kept == 0 then
-                    realm[itemID] = nil
-                    removed = removed + 1
-                elseif #kept < #list then
-                    realm[itemID] = kept
+                    if #kept == 0 then
+                        realm[itemID] = nil
+                        removed = removed + 1
+                    elseif #kept < #list then
+                        realm[itemID] = kept
+                    end
                 end
             end
         end

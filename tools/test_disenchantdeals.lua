@@ -110,6 +110,8 @@ local function Enchanter(level)
     }
 end
 
+-- Demand keeps each item's kind for both.
+assert(loadfile(lfs_cwd .. "/Logic/Demand.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
 
 local Disenchant = ns.Disenchant
@@ -153,6 +155,11 @@ check("and an old scan is marked stale", gloves.stale == true)
 check("trade goods are left out", Find(rows, 2004) == nil)
 check("an item with no priced material is left out", Find(rows, 2005) == nil)
 check("trade goods were skipped before loading them", instantAsked[2004] == true)
+do
+  instantAsked[2004] = nil
+  local kind = ns.Demand.Kind(2004)
+  check("their kind is kept once, for Demand too", kind == "goods" and instantAsked[2004] == nil)
+end
 
 local belt = Find(rows, 2006)
 check("a loss is still listed without the deals filter", belt and belt.gain < 0 and not belt.beatsSale)

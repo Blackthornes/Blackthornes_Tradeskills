@@ -2050,7 +2050,14 @@ local function ApplyView()
     -- Bought and Broken has parts of its own; the others' hide.
     local ledger = state.view == "ledger"
     for _, part in ipairs(widgets.pageParts or {}) do part:SetShown(not ledger) end
-    if ns.DisenchantLedgerView then ns.DisenchantLedgerView:Show(ledger) end
+    if ns.DisenchantLedgerView then
+        -- Made the first time it is picked.
+        if ledger and not widgets.ledgerBuilt and widgets.container then
+            widgets.ledgerBuilt = true
+            ns.DisenchantLedgerView:Build(widgets.container, widgets.view)
+        end
+        ns.DisenchantLedgerView:Show(ledger)
+    end
     if ledger then
         if widgets.detail and ns.Disenchanter and ns.Disenchanter.anchor == widgets.detail.disenchantButton then
             ns.Disenchanter:Disarm()
@@ -2376,7 +2383,7 @@ local function Build(container)
 
     -- What Bought and Broken hides while it shows.
     widgets.pageParts = { toolbar, headings, divider, list, emptyLabel, countLabel, hint, detail }
-    if ns.DisenchantLedgerView then ns.DisenchantLedgerView:Build(container, view) end
+    widgets.container = container
 
     ApplyView()
     UpdateDetail(nil)

@@ -210,9 +210,6 @@ end
 -- that never arrives is given up on rather than asked for for ever.
 local waiting, attempts, arrived = {}, {}, {}
 
--- Whether each item is a weapon or armour, from the instant lookup.
-local gearMemo = {}
-
 -- An answer that never comes should not strand an item: ask again after this,
 -- up to MAX_ATTEMPTS times in all.
 local WAIT_SECONDS = 10
@@ -518,7 +515,6 @@ end
 function Disenchant:_ForgetItems()
     sessionFacts, waiting, attempts, arrived, tooltipRetried = {}, {}, {}, {}, {}
     clientLocale, nameAsked = nil, {}
-    gearMemo = {}
     if ns.db then ns.db.itemFacts = {} end
     budget.second, budget.used = nil, 0
 end
@@ -532,16 +528,17 @@ end)
 --
 -- @return true, false, or nil when the item is not cached yet.
 function Disenchant:IsDisenchantable(itemID)
-    local facts = self:GetItemFacts(itemID)
-    if not facts then return nil end
+    if not itemID then return nil end
+    -- The kept facts themselves, not GetItemFacts' copy: a list asks this
+    -- of thousands of items and only looks.
+    local known = Store()[itemID] or Fetch(itemID)
+    if not known then return nil end
 
-    if not QUALITY_NAME[facts.quality] then return false end
-    if facts.classID ~= CLASS_WEAPON and facts.classID ~= CLASS_ARMOR then return false end
-    if NOT_DISENCHANTABLE_SLOT[facts.equipLoc] then return false end
+    if not QUALITY_NAME[known.q] then return false end
+    if known.c ~= CLASS_WEAPON and known.c ~= CLASS_ARMOR then return false end
+    if NOT_DISENCHANTABLE_SLOT[known.e] then return false end
     if NOT_DISENCHANTABLE_ITEM[itemID] then return false end
-
-    local known = Store()[itemID]
-    if known and NOT_DISENCHANTABLE_NAME[known.n] then return false end
+    if known.n and NOT_DISENCHANTABLE_NAME[known.n] then return false end
     if self:Refused(itemID) then return false end
     if ns.RecipeBook and ns.RecipeBook.IsMadeBy and ns.RecipeBook:IsMadeBy(itemID, ENCHANTING) then
         return false
@@ -881,6 +878,31 @@ function Disenchant:GetValue(itemID)
     local outcomes, facts = self:GetOutcomes(itemID)
     if not outcomes then return nil end
     return self:ValueOf(outcomes, facts)
+end
+
+--- GetValue's value and partial without the breakdown, for the items a
+--- list only looks at to leave out. While a list builds, every item in the
+--- same row of the table is worth the same, so each row is worked out once
+--- (`bandValues`, which lives as long as materialPrices does). An item with
+--- results of its own is always worked out in full.
+function Disenchant:GetValueOnly(itemID)
+    local kept = self.bandValues
+    local known = kept and Store()[itemID]
+    local log = ns.DisenchantLog
+    if not known or (log and log.GetItem and log:GetItem(itemID)) then
+        local value, partial = self:GetValue(itemID)
+        return value, partial
+    end
+
+    local band = Band(known.q == 2 and UNCOMMON or known.q == 3 and RARE or EPIC, known.l)
+    local rows = known.c == CLASS_WEAPON and kept.weapon or kept.armor
+    local row = band and rows[band]
+    if not row then
+        local value, partial = self:GetValue(itemID)
+        if band then rows[band] = { value = value, partial = partial } end
+        return value, partial
+    end
+    return row.value, row.partial
 end
 
 --- GetValue's sum for any list of outcomes (the plain ones, or the
@@ -1350,18 +1372,12 @@ end
 --- Weapons and armour only, asked of the instant lookup, which answers
 --- without the item being cached. Saves asking the client to load thousands
 --- of scanned items that could never be disenchanted.
+--- Demand keeps each item's kind for the session, so thousands of scanned
+--- items are not kept a second time here. No answer yet counts as maybe.
 local function CouldBeGear(itemID)
-    local known = gearMemo[itemID]
-    if known ~= nil then return known end
-
-    if not Util.HasFunction("C_Item.GetItemInfoInstant") then return true end
-
-    local ok, _, _, _, _, _, classID = pcall(C_Item.GetItemInfoInstant, itemID)
-    if not ok or classID == nil then return true end
-
-    -- Asked once a session: an item's class never changes.
-    gearMemo[itemID] = classID == CLASS_WEAPON or classID == CLASS_ARMOR
-    return gearMemo[itemID]
+    if not (ns.Demand and ns.Demand.Kind) then return true end
+    local kind = ns.Demand.Kind(itemID)
+    return kind == nil or kind == "gear"
 end
 
 --- What buying one from someone else costs right now: their cheapest
@@ -1437,10 +1453,22 @@ function Disenchant:AuctionRow(itemID, record, ctx)
     end
     if not disenchantable then return nil end
 
+    -- Most of what a scan saw is left out of the list: found out from the
+    -- value alone, before a row and its breakdown are made for it.
+    if ctx.profitableOnly and self.bandValues and not self:PricedBySalvager() then
+        local worth = self:GetValueOnly(itemID)
+        if not worth then return nil end
+        local gain = math.floor(worth * (1 - ctx.cut) + 0.5) - buy
+        if not (gain > 0 and gain >= ctx.minProfit and gain / buy >= ctx.minMargin) then
+            -- As a row would: a name saved in another language is asked for.
+            self:ItemName(itemID)
+            return gain > 0 and "hidden" or nil
+        end
+    end
+
     local value, partial, breakdown, plain = self:ListValue(itemID)
     if not value then return nil end
 
-    local facts = breakdown.facts or {}
     local net = math.floor(value * (1 - ctx.cut) + 0.5)
     local gain = net - buy
 
@@ -1530,14 +1558,14 @@ function Disenchant:BeginAuctionRows(opts)
         -- Nothing prices an item while a step runs, so a material's price
         -- is kept for the build (GetMaterialPrice) and let go after each
         -- step, even when a row raises.
-        materialPrices = {},
+        materialPrices = {}, bandValues = { weapon = {}, armor = {} },
     }
 end
 
 function Disenchant:AuctionRowStep(steps, itemID)
-    self.materialPrices = steps.materialPrices
+    self.materialPrices, self.bandValues = steps.materialPrices, steps.bandValues
     local ok, place, row = pcall(self.AuctionRow, self, itemID, steps.prices[itemID], steps.ctx)
-    self.materialPrices = nil
+    self.materialPrices, self.bandValues = nil, nil
     if not ok then error(place, 0) end
 
     steps.places[itemID] = place

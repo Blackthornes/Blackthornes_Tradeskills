@@ -832,7 +832,8 @@ function Profit:AveragePrice(itemID)
     if type(record) == "table" and record.history ~= nil and prices.EachReading then
         local since = time() - Profit.AVERAGE_DAYS * 86400
         local sum, count = 0, 0
-        for _, t, m in prices.EachReading(record.history) do
+        -- Through History, which keeps what it unpacks: a list asks often.
+        for _, t, m in prices.EachReading(prices.History and prices.History(record) or record.history) do
             if type(t) == "number" and t >= since and type(m) == "number" and m > 0 then
                 sum, count = sum + m, count + 1
             end
@@ -2043,7 +2044,9 @@ function Profit:RollRange(analysis)
 
     local okTable, all = pcall(prices.GetTable, prices)
     local record = okTable and type(all) == "table" and all[itemID] or nil
+    -- They may be packed into one string (Prices.SuffixTable).
     local suffixes = type(record) == "table" and record.suffixes or nil
+    if type(suffixes) == "string" then suffixes = prices.SuffixTable(record) end
     if type(suffixes) ~= "table" then return nil end
 
     local oldest = time() - (prices.SUFFIX_KEEP or 0)

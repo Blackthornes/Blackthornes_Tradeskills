@@ -616,6 +616,17 @@ Posting:NoteChecked(OIL)
 check("one check redoes its row once", redone, 1)
 PostPanel.RedoRow = realRedo
 
+Reset()
+settings.askBeforeListing = true
+recorded[POTION] = 290
+Posting:NoteChecked(POTION)
+RowFor(POTION).post:Click()
+check("asked", RowFor(POTION).post.text, "List It")
+Posting:NoteScanned({ [OIL] = 100 })
+check("a scan without the item leaves its question", Posting:AskingFor(POTION) ~= nil, true)
+Posting:NoteScanned({ [POTION] = 290, [OIL] = 100 })
+check("a scan of it takes the question down", Posting:AskingFor(POTION) == nil, true)
+
 --------------------------------------------------------------------------------
 print("")
 print("a list's Search All keeps its results")

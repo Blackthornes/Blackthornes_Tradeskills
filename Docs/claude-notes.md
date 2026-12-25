@@ -7248,3 +7248,56 @@ Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 12),
   passes through `Glass.LiftColor` and `Glass.LiftText`. The small functions
   they run inside a pcall are now made once, when the file loads. One redraw
   of Pets' Pet tab leaves 90 KB to clean up instead of 142 KB (fake game).
+
+## Lighter and faster, round one (2026-12-25)
+
+The owner asked for less time and less memory with nothing lost. Timed in
+the test rig with a big save; the game itself was not timed.
+
+**Prices packed while playing.** Suffix rows were 27 of the 42 MB the price
+table took in memory. From `Prices.SUFFIX_PACK_FIRST` seconds after login
+`Prices.PackSuffixes` puts each item's rows in one string on
+`record.suffixes`, on the frame worker (`SUFFIX_PACK_MS`), never beside a
+scan or in a fight. Never read `record.suffixes` as a table: read through
+`GetSuffixEntry` (may be a copy), `GetSuffixValue`, `SuffixCount`,
+`SuffixRows`, `EachSuffix`, `EachSuffixPrice` or `SuffixTable`, and write
+through `LooseSuffixes`. `PackAll` makes them tables again at logout, so
+the save keeps its shape. `PackLater(record)` packs a written record again
+after `SUFFIX_PACK_AGAIN` seconds. `tools/test_suffixpack.lua`.
+
+**Scans that stay packed.** `Prices.AddReading` and `NoteTrend` add whole
+numbers to the packed string (`AddPacked`, `NotePacked`) and
+`StockMovement` reads it in place (`PackedMovement`); anything else unpacks
+as before. Never read `record.history` or `record.trend` directly.
+`Scanner.worker` is nil once a scan ends. `Util.NewWorker{ doneAlone = true }`
+runs onDone in a frame with no items. `Util.ResolvePath` keeps a path's
+split names, never what it finds. `Mail:SettleHeard` walks the ledger once.
+`tools/test_packedadd.lua`, `test_linkfields.lua`, `test_heardwalk.lua`.
+
+**Login and tabs.** Login checks over saved prices make no table for a good
+record. Views inside a tab (Stats, the disenchant ledger, Recipes to Learn,
+Your Time, Shuffles) are built when first shown; code that reads their
+widgets must allow for nil. `Disenchant:GetValueOnly` keeps one value per
+table row for a build step; items with their own results are always worked
+out in full. An item name arriving ranks Profit over frames; a ranking
+under way finishes, then runs once more. `tools/test_loginandtabs.lua`.
+
+**A lighter recipe book.** A merged record (`RecipeBook:GetAll`) holds only
+what differs from the usual: `starter` false, `quantityMin` and
+`quantityMax` 1 come from one shared fallback (`RECORD`). Read a record by
+field, never with `pairs`. Keep it at 16 fields: a 17th doubles its memory,
+and a nil inside the braces takes a slot. A recipe only a window showed has
+no fallback. `MadeIndex` returns `{ [itemID] = set of Classic lines }`; the
+sets are shared, so never write to one (`WithLine` makes the next). Whether
+an item is gear is asked of `Demand.Kind`, which keeps it once a session.
+`GuildCrafters:Tick` reads the recipes only in a guild. Equipment's
+`make_enchants.py` reads `Spots.SKILLS` in `Data/LearnSpots.lua` by its
+text: change that shape in both repos. `tools/test_booklight.lua`.
+
+**Hovers and Butler's questions.** Demand's own-sales fold is
+`Mail:SoldAndExpired`: the counts of `Mail:GetItems`, without each sale's
+profit; change both together. `Recipes:GetAccountKnown(skipDropped)` is
+`GetAccountWide` without copies, in the same order:
+`{ [recipeID] = { recipe, knownBy } }`. Never write to its recipes.
+`Cost:RebuildOutputIndex` asks `IsCooldownCraft` once per recipe and name in
+each pass. `tools/test_kepthovers.lua`.

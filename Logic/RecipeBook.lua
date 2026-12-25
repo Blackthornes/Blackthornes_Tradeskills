@@ -212,8 +212,10 @@ function RecipeBook:PatchSeen(recipeID, entry)
     if record.profession == nil then return false end
     if type(entry.reagents) ~= "table" or #entry.reagents == 0 then return false end
 
-    record.quantityMin = entry.quantityMin or record.quantityMin or 1
-    record.quantityMax = entry.quantityMax or record.quantityMax or record.quantityMin
+    local least = entry.quantityMin or record.quantityMin or 1
+    local most = entry.quantityMax or record.quantityMax or least
+    if least ~= record.quantityMin then record.quantityMin = least end
+    if most ~= record.quantityMax then record.quantityMax = most end
     record.reagents = entry.reagents
     record.seenInGame = true
     return true
@@ -238,6 +240,11 @@ end
 --------------------------------------------------------------------------------
 -- The merged book
 --------------------------------------------------------------------------------
+
+-- What nearly every record says, kept once. A record holds only what differs
+-- and the fields it has, which keeps nearly all at 16 slots, half the memory
+-- of 32 (a table's size doubles). Read a record by field, never with pairs.
+local RECORD = { __index = { starter = false, quantityMin = 1, quantityMax = 1 } }
 
 --- Every recipe, the shipped book with what the game showed laid over it.
 --
@@ -271,7 +278,9 @@ function RecipeBook:GetAll()
             reagents[#reagents + 1] = SharedReagent(materials[i], materials[i + 1])
         end
 
-        local record = {
+        -- No more than 16 names in here, and the ones a recipe may not have
+        -- are set below only when it does: a nil in the braces takes a slot.
+        local record = setmetatable({
             recipeID = recipeID,
             bookID = recipeID,
             name = row[7],
@@ -281,21 +290,26 @@ function RecipeBook:GetAll()
             skillLineID = row[1],
             profession = book.PROFESSIONS[row[1]],
             skill = row[2],
+            classicSkill = row[2],
             outputItemID = foreverMade[recipeID] or ((row[3] or 0) ~= 0 and row[3] or nil),
-            quantityMin = row[4] or 1,
-            quantityMax = row[5] or row[4] or 1,
             reagents = reagents,
-            trainerCost = row.t,
-            starter = row.s == 1,
-            recipeItems = itemsFor[recipeID],
-            forever = row.f == 1 or nil,
             yellow = row.y,
             grey = row.g,
-            -- The camp station it needs, and the Runed Rod (as its mask),
-            -- from Data/ForeverRecipes.lua; Road to 300 reads them.
-            station = book.STATIONS and book.STATIONS[recipeID] or nil,
-            rod = book.RODS and book.RODS[recipeID] or nil,
-        }
+        }, RECORD)
+        local least = row[4] or 1
+        local most = row[5] or least
+        if least ~= 1 then record.quantityMin = least end
+        if most ~= 1 then record.quantityMax = most end
+        if row.t then record.trainerCost = row.t end
+        if row.s == 1 then record.starter = true end
+        if itemsFor[recipeID] then record.recipeItems = itemsFor[recipeID] end
+        if row.f == 1 then record.forever = true end
+        -- The camp station it needs, and the Runed Rod (as its mask),
+        -- from Data/ForeverRecipes.lua; Road to 300 reads them.
+        local station = book.STATIONS and book.STATIONS[recipeID]
+        if station then record.station = station end
+        local rod = book.RODS and book.RODS[recipeID]
+        if rod then record.rod = rod end
 
         merged[recipeID] = record
         -- A recipe Forever added (Data/ForeverRecipes.lua) is kept under the
@@ -328,8 +342,10 @@ function RecipeBook:GetAll()
 
             record.name = seen.name or record.name
             record.outputItemID = seen.outputItemID or record.outputItemID
-            record.quantityMin = seen.quantityMin or record.quantityMin or 1
-            record.quantityMax = seen.quantityMax or record.quantityMax or record.quantityMin
+            local least = seen.quantityMin or record.quantityMin or 1
+            local most = seen.quantityMax or record.quantityMax or least
+            if least ~= record.quantityMin then record.quantityMin = least end
+            if most ~= record.quantityMax then record.quantityMax = most end
             record.skillLineID = seen.skillLineID or record.skillLineID
             record.profession = record.profession or seen.profession
                 or self:ProfessionName(seen.skillLineID)
@@ -347,7 +363,6 @@ function RecipeBook:GetAll()
     -- is kept as classicSkill: which trainer teaches it goes by that.
     local foreverSkills = ns.LEARN_SPOTS and ns.LEARN_SPOTS.SKILLS or {}
     for _, record in pairs(merged) do
-        record.classicSkill = record.skill
         local forever = foreverSkills[record.bookID or record.recipeID]
         if type(forever) == "table" then
             record.skill = forever[1] or record.skill
@@ -419,7 +434,24 @@ end
 function RecipeBook:Invalidate()
     self.merged = nil
     self.known = nil
-    self.made = nil
+    self.madeBy = nil
+end
+
+-- Sets of professions, one table for each set: nearly every item is made by
+-- one, so thousands of items share a dozen. Never written once made.
+local NO_LINES = {}
+local setsWith = {}
+local function WithLine(set, line)
+    if set[line] then return set end
+    local bySet = setsWith[set]
+    if not bySet then bySet = {}; setsWith[set] = bySet end
+    local more = bySet[line]
+    if not more then
+        more = { [line] = true }
+        for other in pairs(set) do more[other] = true end
+        bySet[line] = more
+    end
+    return more
 end
 
 --- Is this item made by a profession? Any recipe in the book or seen in a
@@ -428,31 +460,31 @@ end
 function RecipeBook:IsCrafted(itemID)
     itemID = tonumber(itemID)
     if not itemID then return false end
-    self:MadeIndex()
-    return self.made[itemID] == true
+    return self:MadeIndex()[itemID] ~= nil
 end
 
---- Every item a recipe makes, and the professions that make it, read once.
+--- Every item a recipe makes, with the set of professions that make it,
+--- read once.
 function RecipeBook:MadeIndex()
-    if not self.made then
-        local made, madeBy = {}, {}
+    if not self.madeBy then
+        local madeBy = {}
         for _, record in pairs((self:GetAll())) do
             local out = record.outputItemID
             if out then
-                made[out] = true
+                local lines = madeBy[out] or NO_LINES
                 if record.skillLineID then
                     -- Under the Classic line: a recipe an enchanter's own
                     -- window showed carries 2940, not 333 (a player's
                     -- report, 2026-12-05: Dreambough Wand back on the
                     -- Disenchanting tab).
-                    madeBy[out] = madeBy[out] or {}
-                    madeBy[out][RecipeBook.ClassicLine(record.skillLineID)] = true
+                    lines = WithLine(lines, RecipeBook.ClassicLine(record.skillLineID))
                 end
+                madeBy[out] = lines
             end
         end
-        self.made, self.madeBy = made, madeBy
+        self.madeBy = madeBy
     end
-    return self.made, self.madeBy
+    return self.madeBy
 end
 
 --- Is this item made by this profession (its skill line, 333 or 2940 for
@@ -460,8 +492,8 @@ end
 function RecipeBook:IsMadeBy(itemID, skillLineID)
     itemID = tonumber(itemID)
     if not itemID then return false end
-    local _, madeBy = self:MadeIndex()
-    return madeBy[itemID] ~= nil and madeBy[itemID][RecipeBook.ClassicLine(skillLineID)] == true
+    local lines = self:MadeIndex()[itemID]
+    return lines ~= nil and lines[RecipeBook.ClassicLine(skillLineID)] == true
 end
 
 --- One recipe by ID, or nil.
@@ -765,8 +797,15 @@ local function KnownIndex()
 
     known = { at = Now(), byRecipe = {}, byOutput = {} }
 
-    if ns.Recipes and ns.Recipes.GetAccountWide then
-        for recipeID, recipe in pairs(ns.Recipes:GetAccountWide(true)) do
+    local recipes = ns.Recipes
+    if recipes and recipes.GetAccountKnown then
+        for recipeID, entry in pairs(recipes:GetAccountKnown(true)) do
+            local made = entry.recipe.outputItemID
+            known.byRecipe[recipeID] = entry.knownBy
+            if made then known.byOutput[made] = entry.knownBy end
+        end
+    elseif recipes and recipes.GetAccountWide then
+        for recipeID, recipe in pairs(recipes:GetAccountWide(true)) do
             known.byRecipe[recipeID] = recipe.knownBy
             if recipe.outputItemID then known.byOutput[recipe.outputItemID] = recipe.knownBy end
         end

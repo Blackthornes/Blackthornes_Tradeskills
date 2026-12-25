@@ -287,9 +287,14 @@ end
 function GuildCrafters:Tick(now)
     if not self:IsOn() then return end
     now = now or Now()
-    local _, hash = self:Mine()
-    if not self.helloAt or now - self.helloAt >= self.HELLO_EVERY or hash ~= self.lastHash then
-        if self:Hello(not self.saidHello) then
+    -- With no guild to tell, the recipes are not gone through each minute.
+    if InGuild() then
+        local due = not self.helloAt or now - self.helloAt >= self.HELLO_EVERY
+        if not due then
+            local _, hash = self:Mine()
+            due = hash ~= self.lastHash
+        end
+        if due and self:Hello(not self.saidHello) then
             self.helloAt, self.saidHello = now, true
         end
     end

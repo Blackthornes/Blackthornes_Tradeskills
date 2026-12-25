@@ -6,8 +6,8 @@
 --   2. Packing keeps every number: a missing value, a fraction, a big
 --      price, readings out of order. One that would not read back the
 --      same stays a table.
---   3. A new reading on a packed record unpacks it first and keeps the
---      newest MAX_HISTORY.
+--   3. A new reading on a packed record keeps the newest MAX_HISTORY.
+--      Whole numbers go in the string (test_packedadd.lua).
 --   4. The logout pass packs every realm's items and suffixes, and the
 --      packed form is much shorter than the table the game would write.
 

@@ -233,6 +233,28 @@ cara.ns.GuildCrafters:Tick()
 Run()
 check("Ana hears Cara's new recipe", Names(ana, 7777), "Cara Lee")
 
+do
+    -- The look once a minute: recipes are read only with a guild to tell.
+    local crafters, mine = cara.ns.GuildCrafters, 0
+    local real, inGuild = crafters.Mine, IsInGuild
+    crafters.Mine = function(...) mine = mine + 1 return real(...) end
+    current = cara
+    local sent, helloAt = guildSent, crafters.helloAt
+    IsInGuild = function() return false end
+    cara.known[7778] = { name = "newer" }
+    crafters:Tick()
+    Run()
+    check("no guild: the recipes are not read", mine, 0)
+    check("no guild: no hello", guildSent, sent)
+    check("no guild: the last hello stands", crafters.helloAt, helloAt)
+    IsInGuild = inGuild
+    current = cara
+    crafters:Tick()
+    Run()
+    check("back in a guild: the new recipe is told", guildSent, sent + 1)
+    crafters.Mine = real
+end
+
 --------------------------------------------------------------------------------
 print("\nwhisper and off")
 --------------------------------------------------------------------------------

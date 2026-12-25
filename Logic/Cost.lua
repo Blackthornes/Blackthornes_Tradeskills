@@ -215,6 +215,19 @@ Cost.TakesItsOwnItem = TakesItsOwnItem
 function Cost:RebuildOutputIndex()
     local index = {}
 
+    -- IsCooldownCraft, asked once a recipe for this one pass: most are known
+    -- by several characters, and each asking walks every saved cooldown. The
+    -- answer turns on the recipe's ID and name alone.
+    local cooldownID, cooldownName = {}, {}
+    local function OnCooldown(recipeID, recipe)
+        local name = recipe.name or false
+        if cooldownID[recipeID] == nil or cooldownName[recipeID] ~= name then
+            cooldownID[recipeID] = self:IsCooldownCraft(recipeID, recipe) and true or false
+            cooldownName[recipeID] = name
+        end
+        return cooldownID[recipeID]
+    end
+
     for recipeID, recipe in pairs(ns.Recipes:GetAll()) do
         -- A dropped profession's crafts are not offered as sub-crafts, nor
         -- is one the player said never to make as a sub-craft. Nor is a
@@ -224,7 +237,7 @@ function Cost:RebuildOutputIndex()
         -- player set it to Make on the Level Up tab. Alts' were already left
         -- out (BuildAltIndex).
         local dropped = ns.Recipes.IsDropped and ns.Recipes:IsDropped(recipe)
-        local cooldown = recipe.outputItemID and self:IsCooldownCraft(recipeID, recipe)
+        local cooldown = recipe.outputItemID and OnCooldown(recipeID, recipe)
             and not self:IsAlwaysSubCraft(recipeID)
         if recipe.outputItemID and not dropped and not cooldown
             and not self:IsNeverSubCraft(recipeID) and not TakesItsOwnItem(recipe) then
@@ -237,11 +250,15 @@ function Cost:RebuildOutputIndex()
     -- And for FindRecipeToMake, those without a cooldown.
     local anywhere, make = {}, {}
 
-    if ns.Recipes.GetAccountWide then
-        for recipeID, recipe in pairs(ns.Recipes:GetAccountWide(true)) do
+    -- Read in place where Recipes can: nothing here writes to a recipe.
+    local known = ns.Recipes.GetAccountKnown and ns.Recipes:GetAccountKnown(true)
+        or ns.Recipes.GetAccountWide and ns.Recipes:GetAccountWide(true)
+    if known then
+        for recipeID, entry in pairs(known) do
+            local recipe = entry.recipe or entry
             if recipe.outputItemID and not TakesItsOwnItem(recipe) then
                 anywhere[recipe.outputItemID] = recipeID
-                if not self:IsCooldownCraft(recipeID, recipe) or self:IsAlwaysSubCraft(recipeID) then
+                if not OnCooldown(recipeID, recipe) or self:IsAlwaysSubCraft(recipeID) then
                     make[recipe.outputItemID] = recipeID
                 end
             end
@@ -251,7 +268,7 @@ function Cost:RebuildOutputIndex()
     self.recipeByOutput = index
     self.anyRecipeByOutput = anywhere
     self.makeRecipeByOutput = make
-    self.altRecipeByOutput = self:BuildAltIndex()
+    self.altRecipeByOutput = self:BuildAltIndex(OnCooldown)
     self.recipeIndexStale = false
 end
 
@@ -272,8 +289,9 @@ end
 -- that binds when picked up, which can't be mailed.
 
 --- Every other character's crafts by the item they make, for AltRecipeFor.
+--- @param onCooldown optional: IsCooldownCraft's answers, kept for this pass
 --- @return [itemID] = { recipeID, characterKey }
-function Cost:BuildAltIndex()
+function Cost:BuildAltIndex(onCooldown)
     local list = {}
     local selfKey = ns.Config.GetCharacterKey and ns.Config:GetCharacterKey() or nil
     local characters = ns.db and ns.db.characters
@@ -294,7 +312,12 @@ function Cost:BuildAltIndex()
                 local itemID = type(recipe) == "table" and recipe.outputItemID
                 local dropped = itemID and ns.Recipes.IsDropped
                     and ns.Recipes:IsDropped(recipe, characterKey)
-                local cooldown = itemID and self:IsCooldownCraft(recipeID, recipe)
+                local cooldown
+                if itemID and onCooldown then
+                    cooldown = onCooldown(recipeID, recipe)
+                elseif itemID then
+                    cooldown = self:IsCooldownCraft(recipeID, recipe)
+                end
                 if itemID and not list[itemID] and not dropped and not cooldown
                     and not self:IsNeverSubCraft(recipeID) and not TakesItsOwnItem(recipe) then
                     list[itemID] = { recipeID = recipeID, characterKey = characterKey }

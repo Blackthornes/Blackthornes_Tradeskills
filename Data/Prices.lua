@@ -109,13 +109,15 @@ Prices.MAX_CREDIBLE_COPPER = MAX_CREDIBLE_COPPER
 
 --- Could this price actually be paid, and is it a number at all?
 -- Nil is credible: "no price" is a real state and is not what this rejects.
-function Prices.IsCredible(price)
-    if price == nil then return true end
-
+local function CanBePaid(price)
     return type(price) == "number"
         and price == price                  -- NaN fails every comparison below
         and price >= 0
         and price <= MAX_CREDIBLE_COPPER
+end
+
+function Prices.IsCredible(price)
+    return price == nil or CanBePaid(price)
 end
 
 -- How many price steps of the book are kept for buying many at once. A craft
@@ -269,7 +271,8 @@ function Prices.PackRecord(record)
 end
 
 --- A record's history as a table, unpacked in place the first time. Read
---- and add to history through this or the readers below, never by index.
+--- history through this or the readers below, never by index, and add to it
+--- with Prices.AddReading.
 function Prices.History(record)
     if type(record) ~= "table" then return nil end
     if type(record.history) == "string" then
@@ -289,7 +292,10 @@ function Prices:PackAll()
             if type(record) == "table" then
                 if Prices.PackRecord(record) then packed = packed + 1 end
                 if Prices.PackTrendRecord(record) then trends = trends + 1 end
-                if type(record.suffixes) == "table" then
+                if type(record.suffixes) == "string" then
+                    -- Packed for play: the save keeps the rows as tables.
+                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+                elseif type(record.suffixes) == "table" then
                     for _, entry in pairs(record.suffixes) do
                         if Prices.PackRecord(entry) then packed = packed + 1 end
                     end
@@ -370,8 +376,56 @@ function Prices.FlattenHistory(record)
     return true
 end
 
+-- Where each reading of the string being added to goes on after its time,
+-- and that time.
+local readingAt, readingTime = {}, {}
+
+--- A packed history with one reading more, as a string: what packing the
+--- table would give. Nil when the string or the reading is not all whole
+--- numbers; the caller then unpacks it.
+local function AddPacked(text, t, m, q, most)
+    if type(t) ~= "number" or t <= -1e15 or t >= 1e15 then return nil end
+    if m == nil then m = false end
+    if q == nil then q = false end
+
+    local count, last, want = 0, nil, 1
+    for start, step, comma, stop in text:gmatch("()(%-?%d+)(),%-?%d*,%-?%d*()") do
+        if start ~= want then return nil end
+        count = count + 1
+        last = (last or 0) + step
+        readingAt[count], readingTime[count] = comma, last
+        want = stop + 1
+    end
+    -- Every letter has to be part of a reading.
+    if count > 0 and want ~= #text + 2 or count == 0 and text ~= "" then return nil end
+
+    local step, wholeT = PackNumber(last and t - last or t)
+    local market, wholeM = PackNumber(m)
+    local listed, wholeQ = PackNumber(q)
+    if not (wholeT and wholeM and wholeQ) then return nil end
+    if count == 0 then return step .. "," .. market .. "," .. listed end
+
+    -- Past the most kept, the oldest go.
+    local first = count + 2 - most
+    if first > count then return nil end
+    if first > 1 then
+        return ("%d"):format(readingTime[first]) .. text:sub(readingAt[first])
+            .. ";" .. step .. "," .. market .. "," .. listed
+    end
+    return text .. ";" .. step .. "," .. market .. "," .. listed
+end
+
 --- Adds a reading at the end and keeps the newest MAX_HISTORY (or `most`).
+--- A packed history stays packed: a full scan adds to thousands, and the
+--- tables they unpacked into stayed in memory for the rest of the session.
 function Prices.AddReading(record, t, m, q, most)
+    if type(record.history) == "string" then
+        local text = AddPacked(record.history, t, m, q, tonumber(most) or MAX_HISTORY)
+        if text then
+            record.history = text
+            return
+        end
+    end
     Prices.History(record)
     if type(record.history) ~= "table" then record.history = {} end
     Prices.FlattenHistory(record)
@@ -767,6 +821,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     Prices.NoteTrend(record, scannedAt)
 
     Prices.AddReading(record, scannedAt, record.market, counted)
+    Prices.PackLater(record)
 
     -- The graph and the Stats tab keep your side's house only: a goblin
     -- house's readings stay in its own record.
@@ -830,6 +885,7 @@ function Prices:RecordEmpty(itemID, scannedAt)
     Prices.NoteDaily(record, scannedAt, 0)
 
     Prices.AddReading(record, scannedAt, record.market, 0)
+    Prices.PackLater(record)
 
     -- Sold out counts on the volume bars: none listed this hour.
     if ns.PriceHistory and not Prices:AtNeutralHouse() then ns.PriceHistory:NoteListed(itemID, 0, scannedAt) end
@@ -1252,20 +1308,29 @@ function Prices:OnSale()
     if not last then return out, nil end
     local keep = ns.Config and ns.Config.Get and ns.Config:Get("staleAfterSeconds") or 172800
     local oldest = time() - keep
+    -- Each suffix's bonus, read once: asked for one suffix at a time
+    -- (SuffixLink), every bonus was walked for every roll.
+    local bonusOf = {}
+    local words = type(ns.db) == "table" and ns.db.suffixWords
+    local bonuses = type(words) == "table" and words.bonuses
+    for bonus, suffix in pairs(type(bonuses) == "table" and bonuses or {}) do
+        if bonusOf[suffix] == nil then bonusOf[suffix] = bonus end
+    end
     for itemID, record in pairs(self:GetTable()) do
         if type(itemID) == "number" and type(record) == "table" and (tonumber(record.seen) or 0) >= oldest
             and (tonumber(record.quantity) or 0) > 0 then
             local price = Prices.LowestListed(record) or record.ignoredLow
             if price then
                 local entry = { price = price, count = record.quantity, seen = record.seen }
-                if type(record.suffixes) == "table" then
-                    for suffix, roll in pairs(record.suffixes) do
-                        local cost = type(roll) == "table" and (tonumber(roll.min) or tonumber(roll.rival))
-                        if cost and (tonumber(roll.seen) or 0) >= oldest and (tonumber(roll.quantity) or 1) > 0 then
-                            local link = Prices.SuffixLink(itemID, suffix)
-                            if link then
+                if record.suffixes then
+                    for suffix, seen, min, rival, quantity in Prices.EachSuffixPrice(record) do
+                        local cost = tonumber(min) or tonumber(rival)
+                        if cost and (tonumber(seen) or 0) >= oldest and (tonumber(quantity) or 1) > 0 then
+                            local bonus = bonusOf[tonumber(suffix)]
+                            if bonus then
+                                local link = ("item:%d::::::::::::1:%d"):format(itemID, bonus)
                                 entry.rolls = entry.rolls or {}
-                                entry.rolls[#entry.rolls + 1] = { link = link, price = cost, count = roll.quantity }
+                                entry.rolls[#entry.rolls + 1] = { link = link, price = cost, count = quantity }
                             end
                         end
                     end
@@ -1601,6 +1666,260 @@ function Prices.SuffixOf(link)
     return Util.LinkSuffix(link)
 end
 
+--------------------------------------------------------------------------------
+-- Prices packed while playing (2026-12-25, less memory)
+--
+-- One item can keep forty suffix rows, each a table of its own, and on a big
+-- save they were nearly half of what the whole save takes in memory. Few are
+-- ever looked at in one sitting. So a while after login each item's rows are
+-- put into one string on `record.suffixes`, a few items a frame, and an item
+-- that gets a new reading is a table again until it has been quiet a while.
+-- At logout every one is a table again (PackAll): the save keeps its shape.
+-- An item's own history and trend go back to their packed form with them.
+--
+-- Never read `record.suffixes` as a table. GetSuffixEntry, GetSuffixValue,
+-- SuffixCount, SuffixRows and EachSuffix answer from the string without
+-- unpacking it; SuffixTable gives every row, to read only; LooseSuffixes
+-- makes it a table again, to write to.
+--
+-- The string: how many rows, then the rows, the longest unseen first:
+--   "2|14310:market:seen:min:rival:quantity:odd:readings|14311:...|"
+-- An empty field is a missing value; odd is "u" or "d" (up or down) and its
+-- count; "-" is no readings kept at all. Rows holding anything else are left as they are, and a string is
+-- kept only when it reads back exactly the same.
+--------------------------------------------------------------------------------
+
+-- Seconds after login, and after a new reading, before rows are packed, and
+-- how much of a frame that may take.
+Prices.SUFFIX_PACK_FIRST = 90
+Prices.SUFFIX_PACK_AGAIN = 120
+Prices.SUFFIX_PACK_MS = 1
+
+local ROW = "^(%-?%d+):(%d+):(%d+):(%d*):(%d*):(%d*):([^:]*):([^|]*)|()"
+
+-- A whole number the string keeps exactly, or nil (allowed with `empty`).
+local function Whole(v, empty)
+    if v == nil then return empty end
+    return type(v) == "number" and v >= 0 and v < 1e14 and v % 1 == 0
+end
+
+local ROW_FIELDS = { market = true, seen = true, min = true, rival = true, quantity = true, odd = true,
+    history = true }
+
+local function Packable(suffix, entry)
+    if type(suffix) ~= "number" or not Whole(math.abs(suffix)) or type(entry) ~= "table" then return false end
+    for field in pairs(entry) do
+        if not ROW_FIELDS[field] then return false end
+    end
+    if not (Whole(entry.market) and Whole(entry.seen) and Whole(entry.min, true) and Whole(entry.rival, true)
+        and Whole(entry.quantity, true)) then return false end
+    local odd = entry.odd
+    if odd ~= nil then
+        if type(odd) ~= "table" or type(odd.up) ~= "boolean" or not Whole(odd.n) then return false end
+        for field in pairs(odd) do
+            if field ~= "up" and field ~= "n" then return false end
+        end
+    end
+    Prices.PackRecord(entry)
+    local history = entry.history
+    return history == nil or (type(history) == "string" and not history:find("[|:]") and history ~= "-")
+end
+
+local function RowEntry(market, seen, min, rival, quantity, odd, history)
+    return {
+        market = tonumber(market), seen = tonumber(seen), min = tonumber(min), rival = tonumber(rival),
+        quantity = tonumber(quantity),
+        odd = odd ~= "" and { up = odd:byte() == 117, n = tonumber(odd:sub(2)) } or nil,
+        history = history ~= "-" and history or nil,
+    }
+end
+
+-- One suffix's row out of the string, its values still text: suffix, market,
+-- seen, min, rival, quantity, odd, readings. Nil when it isn't there.
+local function PackedRow(text, suffix)
+    local at = text:find(("|%d:"):format(suffix), 1, true)
+    if at then return text:match(ROW, at + 1) end
+end
+
+--- Packed suffix rows as a new table.
+function Prices.UnpackSuffixes(text)
+    local rows = {}
+    if type(text) ~= "string" then return rows end
+    local at = (text:find("|", 1, true) or #text) + 1
+    while true do
+        local suffix, market, seen, min, rival, quantity, odd, history, after = text:match(ROW, at)
+        if not suffix then return rows end
+        rows[tonumber(suffix)] = RowEntry(market, seen, min, rival, quantity, odd, history)
+        at = after
+    end
+end
+
+-- The string reads back as exactly these rows, `count` of them.
+local function ReadsBack(text, suffixes, count)
+    local at = (text:find("|", 1, true) or #text) + 1
+    for _ = 1, count do
+        local suffix, market, seen, min, rival, quantity, odd, history, after = text:match(ROW, at)
+        local row = suffix and suffixes[tonumber(suffix)]
+        if not row or tonumber(market) ~= row.market or tonumber(seen) ~= row.seen
+            or tonumber(min) ~= row.min or tonumber(rival) ~= row.rival or tonumber(quantity) ~= row.quantity
+            or (history ~= "-" and history or nil) ~= row.history then return false end
+        local kept = row.odd
+        if odd ~= (kept and (kept.up and "u" or "d") .. kept.n or "") then return false end
+        at = after
+    end
+    return at == #text + 1
+end
+
+--- One item's suffix rows into one string, in place. True when they were
+--- packed; rows that would not read back the same are left as they are.
+function Prices.PackSuffixes(record)
+    local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) ~= "table" then return false end
+    local order = {}
+    for suffix, entry in pairs(suffixes) do
+        if not Packable(suffix, entry) then return false end
+        order[#order + 1] = suffix
+    end
+    if #order == 0 then return false end
+    table.sort(order, function(a, b)
+        local seenA, seenB = suffixes[a].seen, suffixes[b].seen
+        if seenA ~= seenB then return seenA < seenB end
+        return a < b
+    end)
+
+    local parts = { #order .. "|" }
+    for _, suffix in ipairs(order) do
+        local entry = suffixes[suffix]
+        local odd = entry.odd
+        parts[#parts + 1] = suffix .. ":" .. entry.market .. ":" .. entry.seen .. ":" .. (entry.min or "") .. ":"
+            .. (entry.rival or "") .. ":" .. (entry.quantity or "") .. ":"
+            .. (odd and (odd.up and "u" or "d") .. odd.n or "") .. ":" .. (entry.history or "-")
+    end
+    local text = parts[1] .. table.concat(parts, "|", 2) .. "|"
+
+    if not ReadsBack(text, suffixes, #order) then return false end
+    record.suffixes = text
+    return true
+end
+
+--- Every suffix row of a record, to read only: packed ones come as a copy.
+--- Nil when it keeps none.
+function Prices.SuffixTable(record)
+    local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then return Prices.UnpackSuffixes(suffixes) end
+    return type(suffixes) == "table" and suffixes or nil
+end
+
+--- for suffix in Prices.EachSuffix(record.suffixes): the suffixes alone.
+function Prices.EachSuffix(suffixes)
+    if type(suffixes) ~= "string" then return pairs(suffixes) end
+    local at = (suffixes:find("|", 1, true) or #suffixes) + 1
+    return function()
+        local suffix, after = suffixes:match("^(%-?%d+)[^|]*|()", at)
+        at = after
+        return tonumber(suffix)
+    end
+end
+
+--- for suffix, seen, min, rival, quantity in Prices.EachSuffixPrice(record):
+--- each row's price in its last reading, with no copy made of the rows.
+function Prices.EachSuffixPrice(record)
+    local suffixes = record.suffixes
+    if type(suffixes) == "string" then
+        local at = (suffixes:find("|", 1, true) or #suffixes) + 1
+        return function()
+            local suffix, seen, min, rival, quantity, after = suffixes:match(
+                "^(%-?%d+):%d+:(%d+):(%d*):(%d*):(%d*)[^|]*|()", at)
+            if not suffix then return nil end
+            at = after
+            return tonumber(suffix), tonumber(seen), tonumber(min), tonumber(rival), tonumber(quantity)
+        end
+    end
+    if type(suffixes) ~= "table" then suffixes = {} end
+    local suffix, row
+    return function()
+        repeat
+            suffix, row = next(suffixes, suffix)
+        until type(row) == "table" or suffix == nil
+        if suffix ~= nil then return suffix, row.seen, row.min, row.rival, row.quantity end
+    end
+end
+
+-- Records waiting to be packed: written to since, or not packed yet.
+local loose = setmetatable({}, { __mode = "k" })
+local packWorker, packWaiting, packListed
+
+--- A record's suffix rows as the table kept on it, to write to, or nil when
+--- it keeps none. They are packed again after a while.
+function Prices.LooseSuffixes(record)
+    if type(record.suffixes) == "string" then record.suffixes = Prices.UnpackSuffixes(record.suffixes) end
+    if type(record.suffixes) ~= "table" then return nil end
+    Prices.PackLater(record)
+    return record.suffixes
+end
+
+--- A record got a new reading: its suffix rows, history and trend, tables
+--- while they are written to, are packed again after a while. A full scan
+--- used to leave every item's as tables for the rest of the session.
+function Prices.PackLater(record)
+    loose[record] = true
+    if not packWaiting then Prices:PackSuffixesSoon() end
+end
+
+-- Never beside a scan or in a fight.
+local function PackMustWait()
+    local scanner = ns.Scanner
+    if scanner and (scanner.isScanning or scanner.isReading) then return true end
+    return type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown() and true or false
+end
+
+local function PackOne(record)
+    if PackMustWait() then
+        packWorker:Cancel()
+        Prices:PackSuffixesSoon()
+        return
+    end
+    loose[record] = nil
+    Prices.PackSuffixes(record)
+    Prices.PackRecord(record)
+    Prices.PackTrendRecord(record)
+end
+
+local function PackLoose()
+    packWaiting = nil
+    if PackMustWait() or (packWorker and packWorker:IsRunning()) then return Prices:PackSuffixesSoon() end
+    if not packListed then
+        -- The first time: everything the save came with.
+        packListed = true
+        for _, prices in Prices.EachPriceTable(true) do
+            for _, record in pairs(prices) do
+                if type(record) == "table" and type(record.suffixes) == "table" then loose[record] = true end
+            end
+        end
+    end
+    local list = {}
+    for record in pairs(loose) do list[#list + 1] = record end
+    if #list == 0 then return end
+    packWorker = packWorker or Util.NewWorker({ onItem = PackOne, budgetMs = Prices.SUFFIX_PACK_MS,
+        onDone = function(worker)
+            worker.items = {}
+            -- A table keeps the room a whole scan's records took.
+            if next(loose) == nil then loose = setmetatable({}, { __mode = "k" }) end
+        end,
+        onCancel = function(worker) worker.items = {} end })
+    packWorker:Start(list)
+end
+
+--- Pack what waits, `delay` seconds from now. One wait at a time.
+function Prices:PackSuffixesSoon(delay)
+    if packWaiting or not (Util.NewWorker and type(C_Timer) == "table" and C_Timer.After) then return end
+    packWaiting = true
+    -- Never at once, under the caller that is writing the rows.
+    local waited = false
+    C_Timer.After(delay or Prices.SUFFIX_PACK_AGAIN, function() if waited then PackLoose() end end)
+    waited = true
+end
+
 --- Keep one suffix's reading. Only beside a price the item already has.
 -- `rival` is the cheapest listing not yours, nil when every one is yours.
 function Prices:RecordSuffix(itemID, suffix, marketValue, minBuyout, rival, quantity, scannedAt)
@@ -1614,11 +1933,8 @@ function Prices:RecordSuffix(itemID, suffix, marketValue, minBuyout, rival, quan
     if not Prices.IsCredible(minBuyout) then minBuyout = nil end
     if not Prices.IsCredible(rival) then rival = nil end
 
-    local suffixes = record.suffixes
-    if type(suffixes) ~= "table" then
-        suffixes = {}
-        record.suffixes = suffixes
-    end
+    if type(record.suffixes) ~= "string" and type(record.suffixes) ~= "table" then record.suffixes = {} end
+    local suffixes = Prices.LooseSuffixes(record)
 
     local entry = suffixes[suffix]
     if type(entry) ~= "table" then
@@ -1674,6 +1990,13 @@ function Prices:GetSuffixValue(itemID, suffix, which)
     if not (itemID and suffix and suffix ~= 0) then return nil end
     local record = self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then
+        local _, market, seen, min, rival = PackedRow(suffixes, suffix)
+        if not market or tonumber(seen) < time() - Prices.SUFFIX_KEEP then return nil end
+        if which == "rival" then return tonumber(rival) end
+        if which == "min" or which == "lowest" then return tonumber(min) or tonumber(market) end
+        return tonumber(market)
+    end
     local entry = type(suffixes) == "table" and suffixes[suffix]
     if type(entry) ~= "table" then return nil end
     if (tonumber(entry.seen) or 0) < time() - Prices.SUFFIX_KEEP then return nil end
@@ -1683,12 +2006,17 @@ function Prices:GetSuffixValue(itemID, suffix, which)
     return entry.market or entry.min
 end
 
---- One suffix's saved reading, recent or not, or nil.
+--- One suffix's saved reading, recent or not, or nil. To read only: it may
+--- be a copy.
 function Prices:GetSuffixEntry(itemID, suffix)
     suffix = tonumber(suffix)
     if not (itemID and suffix and suffix ~= 0) then return nil end
     local record = self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then
+        local _, market, seen, min, rival, quantity, odd, history = PackedRow(suffixes, suffix)
+        return market and RowEntry(market, seen, min, rival, quantity, odd, history) or nil
+    end
     local entry = type(suffixes) == "table" and suffixes[suffix]
     return type(entry) == "table" and entry or nil
 end
@@ -1832,7 +2160,7 @@ function Prices.ResolveSuffix(link)
     local tail = TailOf(base, full)
     if tail then
         local record = Prices:GetTable()[itemID]
-        local kept = type(record) == "table" and type(record.suffixes) == "table" and record.suffixes or nil
+        local kept = Prices.SuffixTable(record)
         local match
         for suffix, known in pairs(Tails(words)) do
             if known == tail and (match == nil or (kept and kept[suffix])) then match = suffix end
@@ -1898,8 +2226,8 @@ end
 function Prices:SuffixRows(itemID)
     local rows = {}
     local record = itemID and self:GetTable()[itemID]
-    local suffixes = type(record) == "table" and record.suffixes
-    if type(suffixes) ~= "table" then return rows end
+    local suffixes = Prices.SuffixTable(record)
+    if not suffixes then return rows end
     local oldest = time() - Prices.SUFFIX_KEEP
     for suffix, entry in pairs(suffixes) do
         if type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0) >= oldest then
@@ -1922,8 +2250,21 @@ end
 function Prices:SuffixCount(itemID)
     local record = itemID and self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
-    if type(suffixes) ~= "table" then return 0 end
     local oldest, count, first = time() - Prices.SUFFIX_KEEP, 0, nil
+    if type(suffixes) == "string" then
+        -- The longest unseen come first: only the too old ones are read.
+        local many, at = suffixes:match("^(%d+)|()")
+        count = tonumber(many) or 0
+        while count > 0 do
+            local seen, after = suffixes:match("^%-?%d+:%d+:(%d+)[^|]*|()", at)
+            first = tonumber(seen)
+            if not first then return 0 end
+            if first >= oldest then return count, first + Prices.SUFFIX_KEEP end
+            count, at = count - 1, after
+        end
+        return 0
+    end
+    if type(suffixes) ~= "table" then return 0 end
     for _, entry in pairs(suffixes) do
         local seen = type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0)
         if seen and seen >= oldest then
@@ -1957,7 +2298,7 @@ function Prices:GetLinkValue(link, which)
         -- suffix's rival is never this one's, so once the item keeps suffix
         -- prices the item's own rival does not stand in.
         local record = self:GetTable()[itemID]
-        if type(record) == "table" and type(record.suffixes) == "table" then
+        if type(record) == "table" and record.suffixes then
             local entry = self:GetSuffixEntry(itemID, suffix)
             local fresh = ns.Config and ns.Config:Get("staleAfterSeconds") or (48 * 3600)
             if entry and (tonumber(entry.seen) or 0) >= time() - fresh then
@@ -2002,7 +2343,8 @@ function Prices:GetSuffixRival(link)
     local suffix = Prices.SuffixOf(link)
     if not suffix then
         local record = self:GetTable()[itemID]
-        local keeps = type(record) == "table" and type(record.suffixes) == "table" and next(record.suffixes) ~= nil
+        local keeps = type(record) == "table" and (type(record.suffixes) == "string"
+            or type(record.suffixes) == "table" and next(record.suffixes) ~= nil)
         local bonuses = Util.LinkBonuses and Util.LinkBonuses(link) or {}
         return nil, keeps and #bonuses > 0
     end
@@ -2221,9 +2563,47 @@ Prices.SALES_MIN_SPAN = SALES_MIN_SPAN
 -- nothing is answered for under SALES_MIN_SPAN of readings. Like GetLiquidity
 -- it under-reports, because a restock hides sales.
 -- @return nil when there is not enough time or stock to go on
+-- StockMovement's answer read straight from a packed history, or false when
+-- the string is not all whole numbers. Demand asks this for every item priced
+-- after each scan: unpacked, each one's table stayed in memory after. One
+-- item is asked about several times in a row, so the last answer stands.
+local movedText, movedDrops, movedStock, movedDays
+local function PackedMovement(text)
+    if text == movedText then return movedDrops, movedStock, movedDays end
+    local at, want = nil, 1
+    local count, drops, stock, firstT, lastT, lastQ = 0, 0, 0, nil, nil, nil
+    for start, step, listed, stop in text:gmatch("()(%-?%d+),%-?%d*,(%-?%d*)()") do
+        if start ~= want then return false end
+        want = stop + 1
+        at = (at or 0) + step
+        local q = tonumber(listed)
+        if q and q > 0 and (not lastT or at - lastT >= SALES_GAP) then
+            if lastT then
+                if q < lastQ then drops = drops + (lastQ - q) end
+                stock = stock + lastQ
+            else
+                firstT = at
+            end
+            count, lastT, lastQ = count + 1, at, q
+        end
+    end
+    if want ~= #text + 2 then return false end
+
+    movedText, movedDrops, movedStock, movedDays = text, nil, nil, nil
+    if count >= 2 and lastT - firstT >= SALES_MIN_SPAN and stock ~= 0 then
+        movedDrops, movedStock, movedDays = drops, stock / (count - 1), (lastT - firstT) / 86400
+    end
+    return movedDrops, movedStock, movedDays
+end
+
 --- The stock's movement over the kept readings: listings gone, the average
 -- stock, and the days the readings span. nil when there is too little to go on.
 local function StockMovement(record)
+    if type(record) == "table" and type(record.history) == "string" then
+        local drops, stock, days = PackedMovement(record.history)
+        if drops ~= false then return drops, stock, days end
+    end
+
     local history = Prices.History(record)
     if not history then return nil end
 
@@ -2386,7 +2766,8 @@ Prices.TREND_PERIODS = { 7, 14 }
 -- "day,copper;dd,copper;..." (dd is the days since the pair before), the way
 -- price history is. A list is packed only when unpacking it gives back
 -- exactly what it held, and it is unpacked into a table the first time it is
--- read or added to (Prices.Trend), so nothing that reads it sees the string.
+-- read (Prices.Trend), so nothing that reads it sees the string. A scan adds
+-- to the string (NotePacked).
 -- A save from before keeps its table and reads as it did.
 --------------------------------------------------------------------------------
 
@@ -2424,8 +2805,8 @@ function Prices.UnpackTrend(text)
     return list
 end
 
---- A record's trend as a table, unpacked in place the first time. Read and
---- add to the trend through this, never record.trend itself.
+--- A record's trend as a table, unpacked in place the first time. Read the
+--- trend through this, never record.trend itself.
 function Prices.Trend(record)
     if type(record) ~= "table" then return nil end
     if type(record.trend) == "string" then
@@ -2447,8 +2828,44 @@ function Prices.PackTrendRecord(record)
     return true
 end
 
+--- A packed trend with `today`'s price put in, as a string: what packing the
+--- table would give. Nil when it is not all whole numbers.
+local function NotePacked(text, today, value)
+    local price, whole = PackNumber(value)
+    if not whole then return nil end
+
+    local oldest = today - Prices.TREND_KEEP + 1
+    local day, want = 0, 1
+    -- The first day still kept, and where the last price starts.
+    local firstDay, firstAt, lastAt
+    for start, step, comma, stop in text:gmatch("()(%-?%d+)(),%-?%d+()") do
+        if start ~= want then return nil end
+        day = day + step
+        if not firstDay and day >= oldest then firstDay, firstAt = day, comma end
+        lastAt = comma
+        want = stop + 1
+    end
+    -- Every letter has to be part of a day.
+    if not lastAt or want ~= #text + 2 then return nil end
+    -- A clock set back: left as it was.
+    if day > today then return text end
+    if not firstDay then return ("%d"):format(today) .. "," .. price end
+
+    local lead = ("%d"):format(firstDay)
+    if day == today then return lead .. text:sub(firstAt, lastAt) .. price end
+    return lead .. text:sub(firstAt) .. ";" .. ("%d"):format(today - day) .. "," .. price
+end
+
 function Prices.NoteTrend(record, at)
     if type(record) ~= "table" or type(at) ~= "number" or type(record.market) ~= "number" then return end
+
+    if type(record.trend) == "string" then
+        local text = NotePacked(record.trend, math.floor(at / DAY), record.market)
+        if text then
+            record.trend = text
+            return
+        end
+    end
 
     local list = Prices.Trend(record)
     if type(list) ~= "table" then
@@ -2888,24 +3305,40 @@ end
 function Prices:Scrub()
     local dropped, cleared = 0, 0
 
+    -- Every record of every realm at each login, so nothing is made for one
+    -- that is fine: no list of fields, and no call for a figure not there.
     for _, prices in Prices.EachPriceTable(true, self:GetTable(), self:GetHomeTable()) do
         for itemID, record in pairs(prices) do
             if type(record) ~= "table" then
                 -- Not a price record: left as it is.
-            elseif not Prices.IsCredible(record.market) then
+            elseif record.market ~= nil and not CanBePaid(record.market) then
                 prices[itemID] = nil
                 dropped = dropped + 1
             else
-                for _, field in ipairs({ "min", "rivalMin", "ownMin" }) do
-                    if not Prices.IsCredible(record[field]) then
-                        record[field] = nil
-                        cleared = cleared + 1
-                    end
+                if record.min ~= nil and not CanBePaid(record.min) then
+                    record.min = nil
+                    cleared = cleared + 1
                 end
-                if type(record.suffixes) == "table" then
-                    for suffix, entry in pairs(record.suffixes) do
-                        if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
-                            record.suffixes[suffix] = nil
+                if record.rivalMin ~= nil and not CanBePaid(record.rivalMin) then
+                    record.rivalMin = nil
+                    cleared = cleared + 1
+                end
+                if record.ownMin ~= nil and not CanBePaid(record.ownMin) then
+                    record.ownMin = nil
+                    cleared = cleared + 1
+                end
+                -- Never packed in a save, but one that is gets the same look.
+                if type(record.suffixes) == "string" then
+                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+                end
+                local suffixes = record.suffixes
+                if type(suffixes) == "table" then
+                    -- Most of the rows by far, so CanBePaid is written out.
+                    for suffix, entry in pairs(suffixes) do
+                        local market = type(entry) ~= "table" or entry.market
+                        if market ~= nil and not (type(market) == "number"
+                            and market >= 0 and market <= MAX_CREDIBLE_COPPER) then
+                            suffixes[suffix] = nil
                             cleared = cleared + 1
                         end
                     end
@@ -2972,6 +3405,7 @@ function Prices:OnEnable()
     self:Prune()
     self:FlattenSoon()
     self:WaitForHours()
+    self:PackSuffixesSoon(Prices.SUFFIX_PACK_FIRST)
     -- Last thing before the game writes the save: the short form.
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function()
         pcall(Prices.PackAll, Prices)
