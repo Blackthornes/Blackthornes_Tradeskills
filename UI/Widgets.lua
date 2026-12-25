@@ -1380,8 +1380,12 @@ function Widgets.CreateNumberBox(parent, opts)
     container.min, container.max = opts.min, opts.max
 
     local editBox = CreateFrame("EditBox", nil, container)
-    editBox:SetPoint("TOPLEFT", 5, 0)
-    editBox:SetPoint("BOTTOMRIGHT", -5, 0)
+    -- Larger text takes its extra room from the ends of the box: the game
+    -- cuts off the first number when the numbers and the typing cursor don't
+    -- fit (24 silver read 4).
+    local inset = 5 - (Theme.TextStep and Theme.TextStep() or 0)
+    editBox:SetPoint("TOPLEFT", inset, 0)
+    editBox:SetPoint("BOTTOMRIGHT", -inset, 0)
     editBox:SetAutoFocus(false)
     editBox:SetJustifyH(opts.justify or "RIGHT")
     editBox:SetFont(Theme.FONT, Theme.sizes.small, "")
@@ -1416,8 +1420,8 @@ function Widgets.CreateNumberBox(parent, opts)
         placeholder:SetFont(Theme.FONT, Theme.sizes.small, "")
         placeholder:SetTextColor(Theme.Unpack("dim"))
         if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(placeholder) end
-        placeholder:SetPoint("TOPLEFT", 5, 0)
-        placeholder:SetPoint("BOTTOMRIGHT", -5, 0)
+        placeholder:SetPoint("TOPLEFT", inset, 0)
+        placeholder:SetPoint("BOTTOMRIGHT", -inset, 0)
         placeholder:SetJustifyH(opts.justify or "RIGHT")
         placeholder:SetText(opts.placeholder or "")
     end
