@@ -44,7 +44,7 @@ end
 
 assert(loadfile(lfs_cwd .. "/Logic/ListSets.lua"))("Blackthornes_TS", ns)
 local ListSets = ns.ListSets
-ListSets:Init()
+ListSets:OnEnable()
 
 local checks = 0
 local function check(label, condition)

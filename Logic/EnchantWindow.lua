@@ -154,28 +154,15 @@ function EnchantWindow:ProbeLines()
             Yes(caps.enchantItems), tostring(caps.recipeType)) },
         { "enchant way", self:Way() .. (settings.enchantWindowWay and " (picked)" or "") },
     }
-    -- Where the strip sits under the recipe pane, and what it follows.
-    local ui = ns.EnchantWindowUI
-    if ui and type(ui.ProbeLines) == "function" then
-        local ok, more = pcall(ui.ProbeLines, ui)
-        if ok and type(more) == "table" then
-            for _, line in ipairs(more) do lines[#lines + 1] = line end
-        end
-    end
-    -- The craft strip shares the foot of the recipe pane (UI/CraftStrip.lua).
-    local strip = ns.CraftStrip
-    if strip and type(strip.ProbeLines) == "function" then
-        local ok, more = pcall(strip.ProbeLines, strip)
-        if ok and type(more) == "table" then
-            for _, line in ipairs(more) do lines[#lines + 1] = line end
-        end
-    end
-    -- Enchant by the Sheet (UI/EnchantSheet.lua).
-    local sheet = ns.EnchantSheet
-    if sheet and type(sheet.ProbeLines) == "function" then
-        local ok, more = pcall(sheet.ProbeLines, sheet)
-        if ok and type(more) == "table" then
-            for _, line in ipairs(more) do lines[#lines + 1] = line end
+    -- Where the strip sits under the recipe pane, the craft strip that shares
+    -- its foot, and Enchant by the Sheet.
+    for _, name in ipairs({ "EnchantWindowUI", "CraftStrip", "EnchantSheet" }) do
+        local ui = ns[name]
+        if ui and type(ui.ProbeLines) == "function" then
+            local ok, more = pcall(ui.ProbeLines, ui)
+            if ok and type(more) == "table" then
+                for _, line in ipairs(more) do lines[#lines + 1] = line end
+            end
         end
     end
     return lines

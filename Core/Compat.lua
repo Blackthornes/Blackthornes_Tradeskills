@@ -169,16 +169,8 @@ function Compat:DetectAuction(caps)
         auction.supportsCopperValues = ok and supports or false
     end
 
-    -- Legacy page-scan path.
-    auction.hasLegacyQuery =
-        caps.legacyGlobals["QueryAuctionItems"] and
-        caps.legacyGlobals["GetAuctionItemInfo"] and
-        caps.legacyGlobals["GetNumAuctionItems"]
-
     if auction.hasBrowseQuery and auction.hasBrowseResults then
         auction.mode = "modern"
-    elseif auction.hasLegacyQuery then
-        auction.mode = "legacy"
     else
         auction.mode = "unknown"
     end
@@ -204,14 +196,8 @@ function Compat:DetectTradeskill(caps)
         Util.HasFunction("C_TradeSkillUI.GetItemReagentQualityInfo") or
         Util.HasFunction("C_TradeSkillUI.GetRecipeItemQualityInfo")
 
-    trade.hasLegacyTradeSkill =
-        caps.legacyGlobals["GetTradeSkillInfo"] and
-        caps.legacyGlobals["GetNumTradeSkills"]
-
     if trade.hasAllRecipeIDs and trade.hasSchematic then
         trade.mode = "modern"
-    elseif trade.hasLegacyTradeSkill then
-        trade.mode = "legacy"
     else
         trade.mode = "unknown"
     end

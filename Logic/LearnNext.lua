@@ -554,10 +554,6 @@ function LearnNext.ZoneName(place)
     return place.inside or LearnNext.TOWNS[place.name or ""] or (place.zone and CityOf(place)) or nil
 end
 
---- Where a recipe is learned: the trainer or vendor to go to.
---
--- @return { kind = "trainer" | "vendor", name, zone, x, y, price, itemID,
---   mapID (only where the game saw a vendor stand) } or nil when neither teaches it on the player's side
 --- Whether a recipe is one of a specialist's own (see SPECIALISTS).
 local function OwnRecipe(pattern, name)
     if type(name) ~= "string" then return false end
@@ -580,27 +576,27 @@ function LearnNext.OtherCosts(costs)
     return favor, token
 end
 
+--- Where a recipe is learned: the trainer or vendor to go to.
+--
+-- @return { kind = "trainer" | "vendor", name, zone, x, y, price, itemID,
+--   mapID (only where the game saw a vendor stand) } or nil when neither teaches it on the player's side
 function LearnNext:Place(record)
     if not record then return nil end
     local side = Side()
     local spots = Spots()
 
     local trainers, sideTop = {}, nil
+    local line = ns.RecipeBook.ClassicLine and ns.RecipeBook.ClassicLine(record.skillLineID)
+        or record.skillLineID
+    local needs = record.classicSkill or record.skill or 0
     if record.trainerCost then
-        local line = ns.RecipeBook.ClassicLine and ns.RecipeBook.ClassicLine(record.skillLineID)
-            or record.skillLineID
-        local needs = record.classicSkill or record.skill or 0
         local specialists = LearnNext.SPECIALISTS[line] or {}
         local plain, special, own = {}, {}, {}
         for _, row in ipairs((spots.TRAINERS or {})[line] or {}) do
             if OnSide(row[5], side) then sideTop = math.max(sideTop or 0, row[6] or 0) end
             if OnSide(row[5], side) and (row[6] or 0) >= needs then
-                local seen = SeenAt(row[1], row[2], "trainer")
-                local place = LearnNext.InUndercity({
-                    kind = "trainer", name = row[1], zone = row[2],
-                    x = seen and seen.x or row[3], y = seen and seen.y or row[4],
-                    mapID = seen and seen.mapID, price = record.trainerCost,
-                })
+                local place = TrainerPlace(row)
+                place.price = record.trainerCost
                 local pattern = specialists[row[1]]
                 local teaches = LearnNext.SPECIALIST_OF[row[1]]
                 if teaches and not LearnNext.HasSpecialty(teaches) then -- luacheck: ignore
@@ -675,11 +671,8 @@ function LearnNext:Place(record)
     -- places teaches that high: Classic's Artisan trainers stand in places
     -- the data has no spot for. Still listed, with no spot to pin, rather
     -- than left out of the list.
-    if record.trainerCost and sideTop and (record.classicSkill or record.skill or 0) > sideTop then
+    if record.trainerCost and sideTop and needs > sideTop then
         -- One inside a dungeon, pinned at its door (Annora in Uldaman).
-        local line = ns.RecipeBook.ClassicLine and ns.RecipeBook.ClassicLine(record.skillLineID)
-            or record.skillLineID
-        local needs = record.classicSkill or record.skill or 0
         for _, row in ipairs(LearnNext.INSIDE_TRAINERS[line] or {}) do
             if OnSide(row[5], side) and (row[6] or 0) >= needs then
                 local inside = TrainerPlace(row)

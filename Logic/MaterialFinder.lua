@@ -44,10 +44,6 @@ MaterialFinder.FARM_MOST = 3
 -- Rows of each way listed at most.
 MaterialFinder.PER_WAY = 5
 
-local function Number(value)
-    return type(value) == "number" and value or tonumber(value)
-end
-
 local function Clock()
     return type(GetTime) == "function" and GetTime() or 0
 end
@@ -62,9 +58,9 @@ end
 function MaterialFinder.Odds(outcomes, materialID)
     for _, outcome in ipairs(type(outcomes) == "table" and outcomes or {}) do
         if outcome.itemID == materialID then
-            local chance = Number(outcome.chance) or 0
-            local each = Number(outcome.average)
-                or ((Number(outcome.min) or 1) + (Number(outcome.max) or Number(outcome.min) or 1)) / 2
+            local chance = tonumber(outcome.chance) or 0
+            local each = tonumber(outcome.average)
+                or ((tonumber(outcome.min) or 1) + (tonumber(outcome.max) or tonumber(outcome.min) or 1)) / 2
             if chance > 0 and each > 0 then return chance, each, chance * each end
         end
     end
@@ -83,7 +79,7 @@ end
 
 --- "Every time", or "1 in N" for one disenchant's chance.
 function MaterialFinder.OddsText(chance)
-    chance = Number(chance)
+    chance = tonumber(chance)
     if not chance or chance <= 0 then return "" end
     if chance >= 0.995 then return L["Every time"] end
     return L.Format("1 in %d", math.max(2, math.floor(1 / chance + 0.5)))
@@ -91,7 +87,7 @@ end
 
 --- "1 in N kills", or "N a kill" when it is more than one.
 function MaterialFinder.KillText(perKill)
-    perKill = Number(perKill)
+    perKill = tonumber(perKill)
     if not perKill or perKill <= 0 then return "" end
     if perKill >= 0.995 then
         return L.Format("%s a kill", tostring(math.floor(perKill * 10 + 0.5) / 10))
@@ -147,15 +143,15 @@ function MaterialFinder:Had(materialID)
 
     for itemID, record in pairs(log:GetTable().items or {}) do
         local got = type(record) == "table" and type(record.got) == "table" and record.got[materialID]
-        if got and (Number(got.times) or 0) > 0 then
+        if got and (tonumber(got.times) or 0) > 0 then
             made = made or MadeByYou()
             local row = {
                 kind = "had",
                 itemID = itemID,
                 name = ns.Disenchant:ItemName(itemID),
-                casts = Number(record.casts) or 0,
-                times = Number(got.times) or 0,
-                total = Number(got.total) or 0,
+                casts = tonumber(record.casts) or 0,
+                times = tonumber(got.times) or 0,
+                total = tonumber(got.total) or 0,
             }
             if made[itemID] then
                 row.how = "made"
@@ -296,11 +292,11 @@ function MaterialFinder:FromFarming(materialID)
 
     local rows = {}
     for _, mob in ipairs(list) do
-        if type(mob) == "table" and type(mob.mob) == "string" and Number(mob.perKill) then
+        if type(mob) == "table" and type(mob.mob) == "string" and tonumber(mob.perKill) then
             local items = {}
             for _, item in ipairs(type(mob.items) == "table" and mob.items or {}) do
-                if type(item) == "table" and Number(item.id) then
-                    items[#items + 1] = { id = Number(item.id), name = item.name, corpses = Number(item.corpses) }
+                if type(item) == "table" and tonumber(item.id) then
+                    items[#items + 1] = { id = tonumber(item.id), name = item.name, corpses = tonumber(item.corpses) }
                 end
             end
             rows[#rows + 1] = {
@@ -310,9 +306,9 @@ function MaterialFinder:FromFarming(materialID)
                 zone = type(mob.zone) == "string" and mob.zone or nil,
                 -- The zone as the player's client names it, for showing.
                 shownZone = type(mob.shownZone) == "string" and mob.shownZone or nil,
-                kills = Number(mob.kills) or 0,
-                perKill = Number(mob.perKill),
-                perHour = Number(mob.perHour),
+                kills = tonumber(mob.kills) or 0,
+                perKill = tonumber(mob.perKill),
+                perHour = tonumber(mob.perHour),
                 items = items,
             }
         end

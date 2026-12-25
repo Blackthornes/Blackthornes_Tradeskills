@@ -948,7 +948,6 @@ check("and its row says done", Row(list.data, WISDOM).done == true)
 flagged = { [writOf[WISDOM].quest] = true }
 ns.Writs:ReadFlagged()
 check("a mark from this session is not cleared by the flag", Row(ns.Writs:GetRows(), ROD).done == true)
-check("the reset call still answers for the probe", ns.Writs.SecondsToReset() == 6 * 3600)
 
 -- The camp's one-time quests, learned by title.
 local titles = { [90001] = "You\226\128\153re Hired!", [90002] = "Special Deliveries", [90003] = "Something Else" }

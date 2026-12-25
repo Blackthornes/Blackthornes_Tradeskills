@@ -267,14 +267,6 @@ local function TellButler()
     end
 end
 
-local function Copy(answer)
-    local copy = {}
-    for itemID, need in pairs(answer or {}) do
-        copy[itemID] = { key = need.key, to = need.to, count = need.count, profession = need.profession }
-    end
-    return copy
-end
-
 --- { [itemID] = { key, to, count, profession } }: what the alts' roads to
 --- 300 still need, less what they have; nil while the first answer is
 --- worked out. `leaveOut` ({ [key] = true }) are alts the player left out:
@@ -331,7 +323,7 @@ function AltLevelUp:Needs(leaveOut)
     if not ok or type(answer) ~= "table" then return nil end
     local fine, gathered = pcall(Gather, answer, leaveOut)
     if not fine then return nil end
-    return Copy(gathered)
+    return gathered
 end
 
 --- Forget the kept answer (a test).
@@ -397,26 +389,6 @@ function AltLevelUp:CanLearn(record, leaveOut)
     end)
     if not ok then return {} end
     return list
-end
-
---- Can the character playing learn it now itself: the profession, the
---- skill, and not known? Then Butler keeps it here.
-function AltLevelUp:PlayingCanLearn(record)
-    if type(record) ~= "table" then return false end
-    local ok, can = pcall(function()
-        local book = ns.RecipeBook
-        if book and book.KnowsIt and book:KnowsIt(record) then return false end
-        local learn = ns.LearnNext
-        if learn and learn.WrongSpecialty and learn.WrongSpecialty(record) then return false end
-        local learned = ns.Recipes and ns.Recipes.GetLearnedProfessions and ns.Recipes:GetLearnedProfessions() or {}
-        for _, profession in ipairs(learned) do
-            if English(profession) == record.profession then
-                return (tonumber(profession.skillLevel) or 0) >= (tonumber(record.skill) or 0)
-            end
-        end
-        return false
-    end)
-    return ok and can == true
 end
 
 --- Can the character playing learn it, now or once its skill is high

@@ -1,10 +1,6 @@
 -- Blackthornes Tradeskills -- Logic/RecipeBook.lua
 -- Every recipe, learned or not, and what each is worth making.
 --
--- A player asked (2026-10-05) what a recipe not learned yet would cost to
--- make and disenchant for, to tell if it is worth buying: at the auction house
--- and as a list of every recipe a profession has.
---
 -- The rest of the addon only knows recipes a character has learned, read
 -- from the profession window (Data/Recipes.lua). A recipe item at the auction
 -- house is just an item to the game: nothing says what it teaches. So three
@@ -1138,6 +1134,10 @@ function RecipeBook:GetRecipePrice(record, extraItemID)
     return best, how, which
 end
 
+local function Money(copper)
+    return Util.FormatMoney(copper, { short = true })
+end
+
 --- Everything a recipe is worth, for one craft.
 --
 -- @return {
@@ -1153,7 +1153,6 @@ end
 --- pickup shows what the rest cost, plus those reagents by name and count,
 --- since they can never be bought (a player's report, 2026-11-14).
 function RecipeBook:CostText(value)
-    local function Money(c) return ns.Util.FormatMoney(c, { short = true }) end
     if value.cost then return Money(value.cost) end
     local detail = value.costDetail
     if not (detail and detail.onlyBound and detail.partial) then
@@ -1355,10 +1354,6 @@ end
 function RecipeBook:TooltipEnabled()
     if not ns.Config then return true end
     return ns.Config:Get("showRecipeValueOnTooltips") ~= false
-end
-
-local function Money(copper)
-    return Util.FormatMoney(copper, { short = true })
 end
 
 --- "Mira Ashvale (Tailoring 162)" for the alt who can learn a recipe now,

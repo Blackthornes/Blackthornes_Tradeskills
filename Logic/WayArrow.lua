@@ -201,11 +201,8 @@ function WayArrow:Here()
     local position = Read(map.GetPlayerMapPosition, mapID, "player")
     if position == nil then return nil end
     local ok, x, y = pcall(function()
-        if type(position) == "table" and position.GetXY then
-            local px, py = position:GetXY()
-            return px + 0, py + 0
-        end
-        return position + 0, nil
+        local px, py = position:GetXY()
+        return px + 0, py + 0
     end)
     if not ok or not x or not y or (x == 0 and y == 0) then return nil end
 
@@ -391,38 +388,6 @@ end
 function WayArrow:OnEnable()
     ns.RegisterEvent(self, "TRAINER_SHOW", function() WayArrow:Reached() end)
     ns.RegisterEvent(self, "MERCHANT_SHOW", function() WayArrow:Reached() end)
-end
-
---------------------------------------------------------------------------------
--- Checking what the client allows
---------------------------------------------------------------------------------
-
-local function YesNo(ok)
-    local colors = ns.COLORS
-    return ("|c%s%s|r"):format(ok and colors.good or colors.warn, ok and "yes" or "no")
-end
-
---- The arrow check: what the arrow can read here, line by line.
-function WayArrow:Check()
-    ns.Print("arrow check:")
-    local here = self:Here()
-    ns.PrintRaw(("  map position: %s%s"):format(YesNo(here),
-        here and (" (map %d, %.1f, %.1f)"):format(here.map, here.x * 100, here.y * 100) or ""))
-    local facing = WayArrow.Facing()
-    ns.PrintRaw(("  facing: %s%s"):format(YesNo(facing), facing and (" (%.2f)"):format(facing) or ""))
-    ns.PrintRaw(("  world position: %s"):format(YesNo(here and here.continent)))
-    ns.PrintRaw(("  in an instance: %s"):format(WayArrow.Inside() and "yes, so the arrow hides" or "no"))
-    if ns.TomTom then ns.PrintRaw(ns.TomTom.CheckLine()) end
-    if ns.Polestar then ns.PrintRaw(ns.Polestar.CheckLine()) end
-    if ns.Travel and ns.Travel.CorpseCheck then ns.PrintRaw(ns.Travel.CorpseCheck(self:Here())) end
-    if ns.Travel and ns.Travel.RideCheck then ns.PrintRaw(ns.Travel:RideCheck()) end
-    if ns.Travel then
-        local count = 0
-        for _ in pairs(ns.Travel:AllFlights()) do count = count + 1 end
-        ns.PrintRaw(("  way there: %s, %d flight paths known"):format(ns.Travel.IsOn() and "on" or "off", count))
-    end
-    local place = self:Place()
-    ns.PrintRaw(("  following: %s"):format(place and (place.name or "?") or "nothing"))
 end
 
 --------------------------------------------------------------------------------

@@ -2216,19 +2216,8 @@ end
 --- One suffix's price, or nil when it has none recent enough. Same `which`
 --- as GetScanValue ("lowest" reads as "min").
 function Prices:GetSuffixValue(itemID, suffix, which)
-    suffix = tonumber(suffix)
-    if not (itemID and suffix and suffix ~= 0) then return nil end
-    local record = self:GetTable()[itemID]
-    local suffixes = type(record) == "table" and record.suffixes
-    if type(suffixes) == "string" then
-        local _, market, seen, min, rival = PackedRow(suffixes, suffix)
-        if not market or tonumber(seen) < time() - Prices.SUFFIX_KEEP then return nil end
-        if which == "rival" then return tonumber(rival) end
-        if which == "min" or which == "lowest" then return tonumber(min) or tonumber(market) end
-        return tonumber(market)
-    end
-    local entry = type(suffixes) == "table" and suffixes[suffix]
-    if type(entry) ~= "table" then return nil end
+    local entry = self:GetSuffixEntry(itemID, suffix)
+    if not entry then return nil end
     if (tonumber(entry.seen) or 0) < time() - Prices.SUFFIX_KEEP then return nil end
 
     if which == "rival" then return entry.rival end
@@ -2418,13 +2407,9 @@ function Prices.SuffixName(itemID, suffix)
         if tail then return base .. tail end
 
         -- A bonus known to be this suffix names it in any language.
-        for bonus, known in pairs(words.bonuses) do
-            if known == suffix then
-                local name = ItemName(("item:%d::::::::::::1:%d"):format(itemID, bonus))
-                if name and name ~= base then return name end
-                break
-            end
-        end
+        local link = Prices.SuffixLink(itemID, suffix)
+        local name = link and ItemName(link)
+        if name and name ~= base then return name end
 
         -- The auction house's own name for it, kept for next time.
         if Prices:LearnKeyName({ itemID = itemID, itemLevel = 0, itemSuffix = suffix, battlePetSpeciesID = 0 }) then
@@ -3254,12 +3239,7 @@ function Prices:GetConfidence(itemID)
 
     -- Name what is holding the number down, and only when something is.
     --
-    -- This used to pick a weakest link unconditionally, off a <= comparison
-    -- that resolves ties in favour of the first branch. An item scanned
-    -- seconds ago, deep and seen often, has all three scores at 1, so every
-    -- one of those ties went to age and it reported "99% (stale data)" about
-    -- data that could not have been fresher. A diagnostic that confidently
-    -- names the wrong cause is worse than one that says nothing.
+    -- Ties must not blame age.
     local weakest = math.min(scanScore, depthScore, ageScore)
     if weakest >= WEAKNESS_THRESHOLD then return score, nil end
 
@@ -3830,11 +3810,10 @@ ns.RegisterCommand("price", L["<item link or name>: what the auction house says"
     ns.PrintRaw(L.Format("  market %s   min %s   qty %d",
         Util.FormatMoney(record.market), Util.FormatMoney(record.min), record.quantity or 0))
 
+    -- Asked of the chooser rather than worked out again here, so this cannot
+    -- drift from the price the Sell tab would use.
+    local postPrice, basis, why = ns.Profit:ChoosePostPrice(itemID, nil, nil, true)
     if record.rivalMin then
-        -- Asked of the chooser rather than worked out again here, so this
-        -- cannot drift from the price the Sell tab would actually use.
-        local postPrice, basis, why = ns.Profit:ChoosePostPrice(itemID, nil, nil, true)
-
         ns.PrintRaw(L.Format("  cheapest rival %s   you would post at %s (%s)",
             Util.FormatMoney(record.rivalMin),
             Util.FormatMoney(postPrice or record.rivalMin),
@@ -3845,9 +3824,6 @@ ns.RegisterCommand("price", L["<item link or name>: what the auction house says"
         -- things from you.
         if why then ns.PrintRaw(("    %s"):format(why)) end
     else
-        -- No rival on record. Asked of the chooser for the same reason as
-        -- above: this must not drift from the price the Sell tab would use.
-        local postPrice, basis, why = ns.Profit:ChoosePostPrice(itemID, nil, nil, true)
 
         if ns.Prices:HoldsLowest(itemID) then
             ns.PrintRaw(L.Format("  |c%syou hold the lowest listing|r", ns.COLORS.profit))

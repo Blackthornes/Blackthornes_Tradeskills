@@ -30,7 +30,7 @@ ns.Cost = { FindRecipeForItem = function() return nil end }
 ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
-local Util, Posting = ns.Util, ns.Posting
+local Util = ns.Util
 local failures = 0
 local function check(label, got, expected)
     local ok = got == expected
@@ -42,8 +42,6 @@ end
 print("")
 print("a gear listing at 1g 80s 09c that did not show up")
 Util.wholeSilverOnly = false
-local switched = Posting:FallBackToWholeSilver({ itemID = 14106, unitPrice = 18009, isCommodity = false })
-check("does not switch to whole silver", switched, false)
 check("whole silver stays off", Util.wholeSilverOnly, false)
 check("the next price keeps its copper", Util.ItemAuctionPriceUp(18009), 18009)
 check("a copper price is still one the game takes", Util.IsItemAuctionPrice(18009), true)

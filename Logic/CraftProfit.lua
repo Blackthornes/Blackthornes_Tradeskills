@@ -12,6 +12,7 @@
 -- or `KEEP` seconds pass, since the rows ask four times a second.
 
 local _, ns = ...
+local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 local CraftProfit = ns.NewModule("CraftProfit")
 
@@ -260,7 +261,6 @@ function CraftProfit.ItemName(itemID)
         if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
             Try(C_Item.RequestLoadItemDataByID, itemID)
         end
-        local L = ns.L
         return L and L.Format and L.Format("item %d", itemID) or ("item " .. tostring(itemID))
     end
     if ns.Util and ns.Util.ColorItemName then
@@ -287,8 +287,6 @@ end
 --------------------------------------------------------------------------------
 -- Words and money, shared by the row, its hover and the card
 --------------------------------------------------------------------------------
-
-local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 local MINUS = "\226\136\146" -- the minus sign, wider than a hyphen
 

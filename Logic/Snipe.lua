@@ -833,15 +833,22 @@ end
 -- Searching, one small batch at a time
 --------------------------------------------------------------------------
 
---- Has Snipe used so much of the auction house's budget that the player's
---- own click would have to wait?
-function Snipe.CrowdsPlayer()
+--- Do the requests sent just now leave fewer than `room` of the budget?
+local function Crowds(room)
     local q = ns.AHQueue
     if not (q and q.RecentSendCount) then return false end
     local ok, count = pcall(q.RecentSendCount, q)
     if not (ok and type(count) == "number") then return false end
-    return count >= (q.BUDGET_MAX or 8) - Snipe.HEADROOM
+    return count >= (q.BUDGET_MAX or 8) - room
 end
+
+--- Has Snipe used so much of the auction house's budget that the player's
+--- own click would have to wait?
+function Snipe.CrowdsPlayer() return Crowds(Snipe.HEADROOM) end
+
+--- Is the top find's price check still getting too little room? It may
+--- use the requests searching leaves alone, all but BUY_ROOM.
+function Snipe.CrowdsBuy() return Crowds(Snipe.BUY_ROOM) end
 
 --- A deal readied in the background, waiting for the player's click.
 function Snipe:WaitingReady()
@@ -850,16 +857,6 @@ function Snipe:WaitingReady()
     -- A run-out price waits for a click and holds nothing up.
     if p.phase == "expired" then return true end
     return p.auto == true and (p.phase == "quoted" or p.phase == "planned")
-end
-
---- Is the top find's price check still getting too little room? It may
---- use the requests searching leaves alone, all but BUY_ROOM.
-function Snipe.CrowdsBuy()
-    local q = ns.AHQueue
-    if not (q and q.RecentSendCount) then return false end
-    local ok, count = pcall(q.RecentSendCount, q)
-    if not (ok and type(count) == "number") then return false end
-    return count >= (q.BUDGET_MAX or 8) - Snipe.BUY_ROOM
 end
 
 --- Is there a top find whose price is not ready yet? Searching holds
@@ -1086,8 +1083,7 @@ function Snipe:OnBrowseResults()
     local kind = self:Watch()
     -- A find still for sale stays the same find (its readied price, its
     -- wait and its place are kept), and the list is drawn again only when
-    -- something on it changed: each search used to make every find anew,
-    -- which let the readied price go and redrew the list every time.
+    -- something on it changed.
     local byItem = {}
     for _, find in ipairs(self.finds) do byItem[find.itemID] = find end
     local kept, fresh, changed = {}, false, false
@@ -1394,12 +1390,8 @@ end
 
 --- Units to ask for: the listing, the cap and the most-at-once allow.
 function Snipe:UnitsFor(find)
-    local left = self:Left()
-    local units = math.min(find.qty or 1, self.MOST_UNITS)
-    if find.kind == "lists" and find.want then
-        units = math.min(units, Snipe.Need(find.want, find.itemID))
-    end
-    if find.price > 0 then units = math.min(units, math.floor(left / find.price)) end
+    local units = math.min(find.qty or 1, self:MostFor(find))
+    if find.price > 0 then units = math.min(units, math.floor(self:Left() / find.price)) end
     return math.max(0, units)
 end
 

@@ -1,10 +1,8 @@
 -- Blackthornes Tradeskills -- Logic/GuildPrices.lua
 -- Auction prices shared within a guild.
 --
--- A player asked (2026-10-07), so the price history has more to show.
--- The owner chose the guild rather than
--- the whole server: a guild is a smaller, known group, so there is far less
--- traffic and far less room for someone to feed in made-up prices.
+-- The guild rather than the whole server: it is a smaller, known group, so
+-- there is far less traffic and less room to feed in made-up prices.
 --
 -- On by default (the owner, 2026-10-07); Settings, Sharing: `guildPrices`.
 -- When on:
@@ -120,6 +118,7 @@ local function Median(values)
     if count % 2 == 1 then return values[(count + 1) / 2] end
     return math.floor((values[count / 2] + values[count / 2 + 1]) / 2 + 0.5)
 end
+GuildPrices.Median = Median
 
 --- What guildmates say an item is worth: the middle of their last prices.
 -- `which` as Prices:GetValue: "market" (default), "min" or "lowest" read
@@ -325,10 +324,6 @@ local function InGuild()
     return ok and yes == true
 end
 
-local function IsMe(sender)
-    return Comm.IsMe(sender)
-end
-
 --- Why the last scan is not being shared now, or nil when it should be.
 function GuildPrices:WhyNotShare(now)
     now = now or time()
@@ -424,15 +419,12 @@ function GuildPrices:Resend(scanAt, now)
     local batches, head, count = self:Batches(scanAt)
     if #batches == 0 then return false end
     self.answeredAt = now
-    ns.db.guildPricesSent = type(ns.db.guildPricesSent) == "table" and ns.db.guildPricesSent or {}
-    ns.db.guildPricesSent[ns.Config:GetRealmKey()] = { at = now, scanAt = scanAt, count = math.min(count, self.MAX_ITEMS) }
-    Comm:Send("S", Comm.ToBase36(scanAt), "GUILD")
-    for _, body in ipairs(batches) do Comm:Send("P", head:sub(2) .. body, "GUILD") end
+    self:SendShare(now, scanAt, batches, head, count)
     return true
 end
 
 function GuildPrices:OnAsk(sender, body, channel, now)
-    if channel ~= "GUILD" or IsMe(sender) or not self:IsOn() then return end
+    if channel ~= "GUILD" or Comm.IsMe(sender) or not self:IsOn() then return end
     now = now or time()
     local theirs = Comm.FromBase36(body) or 0
     local scanAt = ns.Prices:GetLastScan()
@@ -467,7 +459,7 @@ end
 --------------------------------------------------------------------------------
 
 function GuildPrices:OnAnnounce(sender, body, channel)
-    if channel ~= "GUILD" or IsMe(sender) then return end
+    if channel ~= "GUILD" or Comm.IsMe(sender) then return end
     local at = Comm.FromBase36(body)
     if not at or at > time() + HOUR then return end
     self.heard = self.heard or {}
@@ -484,7 +476,7 @@ local function TooFar(itemID, value)
 end
 
 function GuildPrices:OnPrices(sender, body, channel)
-    if channel ~= "GUILD" or IsMe(sender) or not self:IsOn() then return end
+    if channel ~= "GUILD" or Comm.IsMe(sender) or not self:IsOn() then return end
     local who = Comm.NameKey(sender)
     if not who then return end
 
@@ -502,7 +494,7 @@ function GuildPrices:OnPrices(sender, body, channel)
         self.counts[who] = tally
     end
 
-    local taken, refused, moved = 0, 0, false
+    local taken, moved = 0, false
     local items = {}
     for idText, marketText, lowestText in list:gmatch("(%w+),(%w+),?(%w*);") do
         if tally.items >= self.MAX_PER_SENDER_HOUR then break end
@@ -527,15 +519,12 @@ function GuildPrices:OnPrices(sender, body, channel)
             items[itemID] = true
             if ns.PriceHistory and ns.PriceHistory.Fill then ns.PriceHistory:Fill(itemID, lowest, at) end
             taken = taken + 1
-        else
-            refused = refused + 1
         end
     end
 
     if moved then ns.Prices.changes = (ns.Prices.changes or 0) + 1 end
     if taken > 0 then self.lastHeard = { who = sender:match("^[^%-]+") or sender, at = now } end
     if taken > 0 then self:NoteHeard(sender, who, items) end
-    if refused > 0 then self.refused = (self.refused or 0) + refused end
 end
 
 --------------------------------------------------------------------------------

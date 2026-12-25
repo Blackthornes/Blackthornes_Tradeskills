@@ -244,13 +244,8 @@ function PriceHistory:Fill(itemID, price, at)
     local now = time()
     if at > now + 3600 or now - at > KEEP_SECONDS then return end
 
-    local realm = RealmTable(true)
-    if not realm then return end
-    local list = realm[itemID]
-    if type(list) ~= "table" then
-        list = {}
-        realm[itemID] = list
-    end
+    local list = ListFor("priceHistory", itemID, nil, true)
+    if not list then return end
 
     local hour = math.floor(at / 3600)
     local position = #list + 1
@@ -269,23 +264,21 @@ end
 -- Reading
 --------------------------------------------------------------------------------
 
---- The kept prices for an item, oldest first, as { t = time(), p = copper },
---- from `since` seconds ago until now (all fourteen days when not given).
---- With `suffix`, that random suffix's prices instead.
-function PriceHistory:GetPoints(itemID, since, now, suffix)
+--- One kept list's numbers since `since`, oldest first, as { t, [name] = n }.
+local function Points(root, name, itemID, since, now, suffix)
     now = now or time()
-    local list = ListFor("priceHistory", itemID, suffix, false)
+    local list = ListFor(root, itemID, suffix, false)
     if type(list) ~= "table" then return {} end
 
     local from = since and (now - since) or (now - KEEP_SECONDS)
     local points = {}
 
     for index = 1, #list - 1, 2 do
-        local hour, price = list[index], list[index + 1]
-        if type(hour) == "number" and type(price) == "number" then
+        local hour, value = list[index], list[index + 1]
+        if type(hour) == "number" and type(value) == "number" then
             local t = hour * 3600
             if t + 3600 > from and t <= now then
-                points[#points + 1] = { t = t, p = price }
+                points[#points + 1] = { t = t, [name] = value }
             end
         end
     end
@@ -293,27 +286,17 @@ function PriceHistory:GetPoints(itemID, since, now, suffix)
     return points
 end
 
+--- The kept prices for an item, oldest first, as { t = time(), p = copper },
+--- from `since` seconds ago until now (all fourteen days when not given).
+--- With `suffix`, that random suffix's prices instead.
+function PriceHistory:GetPoints(itemID, since, now, suffix)
+    return Points("priceHistory", "p", itemID, since, now, suffix)
+end
+
 --- How many were listed each hour a scan saw the item, oldest first, as
 --- { t = time(), q = count }, over the same span as GetPoints.
 function PriceHistory:GetListed(itemID, since, now, suffix)
-    now = now or time()
-    local list = ListFor("priceListed", itemID, suffix, false)
-    if type(list) ~= "table" then return {} end
-
-    local from = since and (now - since) or (now - KEEP_SECONDS)
-    local listed = {}
-
-    for index = 1, #list - 1, 2 do
-        local hour, quantity = list[index], list[index + 1]
-        if type(hour) == "number" and type(quantity) == "number" then
-            local t = hour * 3600
-            if t + 3600 > from and t <= now then
-                listed[#listed + 1] = { t = t, q = quantity }
-            end
-        end
-    end
-
-    return listed
+    return Points("priceListed", "q", itemID, since, now, suffix)
 end
 
 --- The average of the prices shown, for the graph's average line.
@@ -372,7 +355,7 @@ function PriceHistory:GetBestTimes(itemID, now, suffix)
     end
 
     local sums, counts = {}, {}
-    local seenHours, hours, days = {}, 0, 0
+    local hours, days = 0, 0
 
     for _, day in pairs(byDay) do
         if day.count >= 2 and day.sum > 0 then
@@ -381,11 +364,8 @@ function PriceHistory:GetBestTimes(itemID, now, suffix)
             for _, entry in ipairs(day.hours) do
                 local h = entry.hour
                 sums[h] = (sums[h] or 0) + entry.p / average
+                if not counts[h] then hours = hours + 1 end
                 counts[h] = (counts[h] or 0) + 1
-                if not seenHours[h] then
-                    seenHours[h] = true
-                    hours = hours + 1
-                end
             end
         end
     end

@@ -1,13 +1,10 @@
 -- Blackthornes Tradeskills -- Core/Comm.lua
 -- Addon messages: talking to the same addon on another player's client.
 --
--- Asked 2026-10-07 (on Discord, the owner agreeing): share a player's
--- characters between their own accounts, and auction prices within a guild,
--- without a desktop app. Logic/AccountLink.lua and Logic/GuildPrices.lua are
--- the two features; this file is only the wire they share.
+-- Logic/AccountLink.lua and Logic/GuildPrices.lua are the two features; this
+-- file is only the wire they share.
 --
--- What the client allows, as on retail (not yet measured on Forever; /bts
--- share test reports it):
+-- What the client allows (/bts share test reports it):
 --   * A message is at most 255 bytes, under a registered prefix of up to 16.
 --   * Each prefix is throttled: a short burst, then about one a second. A
 --     throttled send is refused, not queued, so this file queues and paces.

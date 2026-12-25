@@ -326,7 +326,6 @@ function Probe:PrintReport()
     Line("browse query", Yes(caps.auction.hasBrowseQuery))
     Line("quick full scan", Yes(caps.auction.hasReplicate))
     Line("busy check", Yes(caps.auction.hasThrottleCheck))
-    Line("old-style page scan", Yes(caps.auction.hasLegacyQuery))
     Line("copper values", Yes(caps.auction.supportsCopperValues))
 
     -- Scanning depends on these arriving; a rejected registration is silent

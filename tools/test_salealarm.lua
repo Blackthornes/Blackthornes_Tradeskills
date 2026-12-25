@@ -291,10 +291,8 @@ local function Add(_, text) printed[#printed + 1] = text end
 ChatFrame1 = { AddMessage = Add }
 NUM_CHAT_WINDOWS = 1
 settings.hideSaleChat = true
-SaleAlarm:InstallChatHider()
 check("hiding on leaves AddMessage as the game made it", ChatFrame1.AddMessage == Add, true)
 settings.hideSaleChat = nil
-SaleAlarm:InstallChatHider()
 check("hiding off leaves AddMessage as the game made it", ChatFrame1.AddMessage == Add, true)
 ChatFrame1, NUM_CHAT_WINDOWS = nil, nil
 ChatFrame_AddMessageEventFilter, ns.Mail = nil, nil

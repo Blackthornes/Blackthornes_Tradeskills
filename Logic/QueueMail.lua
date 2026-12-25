@@ -228,14 +228,7 @@ function QueueMail:NoteSent(toKey, items)
 end
 
 -- Are two saved keys the same character? Characters:Same, the one test.
-local function Same(a, b)
-    if a == nil or b == nil then return false end
-    if a == b then return true end
-    local characters = ns.Characters
-    if not (characters and characters.Same) then return false end
-    local ok, same = pcall(characters.Same, characters, a, b)
-    return ok and same == true
-end
+local function Same(a, b) return ns.Characters:Same(a, b) end
 
 -- Drops empty tables left in `owed` once their last item goes.
 local function TidyOwed(store)
@@ -442,14 +435,13 @@ end
 -- this character's own crafts use.
 --
 -- Finished crafts go in a delivery of their own (`crafts = true`), ahead of
--- the materials for the same character (asked 2026-10-06).
+-- the materials for the same character.
 -- A craft is what this character can make and the other one's queued
 -- crafts use (bolts for Ana's bag), or what it made from a craft another
 -- character queued (`owed`).
 --
--- All of it is offered whether or not alts are given sub-crafts (asked the
--- same day). The queue is shared either way, so a
--- craft only an alt knows is the alt's to make with the setting off too,
+-- All of it is offered whether or not alts are given sub-crafts. The queue
+-- is shared either way, so a craft only an alt knows is the alt's to make with the setting off too,
 -- and the materials for it can be in another character's bags. The setting
 -- only decides whether sub-crafts are handed to alts.
 --
@@ -580,25 +572,17 @@ end
 -- Gear for the disenchanter
 --------------------------------------------------------------------------------
 
--- Asked 2026-10-04: one character gets the gear to disenchant by mail, up to
--- a quality the player picks.
+-- One character gets the gear to disenchant by mail, up to a quality the
+-- player picks.
 -- The name is typed in Settings, so it can be any character, one on another
 -- account included. What goes: green and better armour and weapons that can
 -- be disenchanted, up to the quality picked, never a soulbound copy, never
--- crafted gear (asked 2026-10-11), never gear that binds when picked up, and never an upgrade for the character
+-- crafted gear, never gear that binds when picked up, and never an upgrade for the character
 -- carrying it (when Equipment is loaded to say so). Like the queue's mail,
 -- nothing is sent from here: the panel fills the mail and the player
 -- presses Send.
 
 local GREEN, PURPLE = 2, 4
-
---- A name for comparing: lower case, spaces between words kept single.
-local function Fold(text)
-    if type(text) ~= "string" then return nil end
-    text = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
-    if text == "" then return nil end
-    return text:lower()
-end
 
 --- A plain string from the client, or nil: read in a pcall and copied, since
 --- the client can hand out values that raise when touched.
@@ -618,17 +602,17 @@ end
 --- this session still counts.
 local function IsCharacterPlaying(typed)
     local name, realm = typed:match("^(.-)%-([^%-]+)$")
-    name = Fold(name or typed)
+    name = ns.Characters.Fold(name or typed)
     if not name then return false end
 
     local record = CharacterRecord(SelfKey()) or {}
-    local first = Fold(ClientString(UnitName, "player")) or Fold(record.name)
+    local first = ns.Characters.Fold(ClientString(UnitName, "player")) or ns.Characters.Fold(record.name)
     if not first then return false end
 
-    local surname = Fold(record.surname)
+    local surname = ns.Characters.Fold(record.surname)
     if not surname and ns.Config.ReadSurname then
         local ok, found = pcall(ns.Config.ReadSurname, ns.Config)
-        surname = ok and Fold(found) or nil
+        surname = ok and ns.Characters.Fold(found) or nil
     end
 
     if name ~= first and not (surname and name == first .. " " .. surname) then
@@ -783,11 +767,7 @@ function QueueMail:GoesToDisenchanter(itemID, quality, link)
     if not itemID then return false end
     local Disenchant = ns.Disenchant
     if not (Disenchant and Disenchant.IsDisenchantable) then return false end
-    if quality == nil and type(C_Item) == "table" and type(C_Item.GetItemQualityByID) == "function" then
-        local ok, read = pcall(C_Item.GetItemQualityByID, itemID)
-        quality = ok and tonumber(read) or nil
-    end
-    quality = tonumber(quality)
+    quality = tonumber(quality) or ns.QueueActions:Quality(itemID)
     if not quality or quality < GREEN or quality > self:GetDisenchantQuality() then return false end
     if Disenchant:IsDisenchantable(itemID) ~= true or Bound(itemID) then return false end
     if Crafted(itemID) then return false end
@@ -1464,7 +1444,7 @@ function QueueMail:FindCharacter(typed)
     local selfRecord = CharacterRecord(SelfKey())
     local realm = selfRecord and selfRecord.realm
     local wanted, wantedRealm = typed:match("^([^-]+)-?(.*)$")
-    wanted = Fold(wanted or typed)
+    wanted = ns.Characters.Fold(wanted or typed)
     if not wanted then return nil end
     if wantedRealm ~= nil and wantedRealm ~= "" then realm = wantedRealm end
     local first, last = wanted:match("^(%S+) (.+)$")
@@ -1472,7 +1452,7 @@ function QueueMail:FindCharacter(typed)
     local function Named(record)
         if first then
             return record.name:lower() == first
-                and type(record.surname) == "string" and Fold(record.surname) == last
+                and type(record.surname) == "string" and ns.Characters.Fold(record.surname) == last
         end
         return record.name:lower() == wanted
     end

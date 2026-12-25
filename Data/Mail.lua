@@ -365,15 +365,7 @@ function Mail:Read()
     ns.Debug(("mailbox: %d mail(s), %d item stack(s)%s"):format(
         #mails, Util.Count(counts), complete and "" or " (still loading)"))
 
-    -- OnInventoryUpdated redraws the tab itself; asking here too drew it
-    -- twice on every mailbox update.
-    if ns.UI then
-        if ns.UI.OnInventoryUpdated then
-            ns.UI:OnInventoryUpdated()
-        else
-            ns.UI:RefreshActiveTab()
-        end
-    end
+    if ns.UI then ns.UI:OnInventoryUpdated() end
 end
 
 --------------------------------------------------------------------------------
@@ -446,7 +438,7 @@ end
 function Mail:ReadInvoice(index)
     if not Util.HasFunction("GetInboxInvoiceInfo") then return nil end
 
-    local ok, invoiceType, itemName, playerName, bid, buyout, deposit, consignment,
+    local ok, invoiceType, itemName, playerName, bid, _, deposit, consignment,
         moneyDelay, _, _, count = pcall(GetInboxInvoiceInfo, index)
 
     if not ok or not invoiceType then return nil end
@@ -2153,12 +2145,7 @@ ns.RegisterCommand("mail", L["[reset]: what is in the mailbox and what has sold"
         end
     end
 
-    -- What the client actually said, mail by mail.
-    --
-    -- The ledger once recorded a Linen Reagent Bag as having sold for nothing,
-    -- and working out why from the outside was guesswork: the header's money,
-    -- the invoice's figures and how they relate are exactly the things that
-    -- cannot be seen from a summary. So they are printed raw.
+    -- Printed raw, mail by mail, to check what the ledger read.
     local mails = Mail:ReadInbox()
 
     if #mails > 0 then
@@ -2185,15 +2172,8 @@ ns.RegisterCommand("mail", L["[reset]: what is in the mailbox and what has sold"
                 ns.PrintRaw("       invoice: none")
             end
 
-            -- Everything the invoice returns past the eight ReadInvoice names.
-            --
-            -- A sale leaves no attachment -- the item is gone -- so nothing in
-            -- the ledger knows whether a stack of twenty sold or a single
-            -- item did, and the Sales tab has to leave that column blank. If
-            -- this client's invoice carries a count somewhere further along,
-            -- this is what will show it. Printed rather than guessed at: a
-            -- quantity read out of a slot nobody has looked at would be a
-            -- number the tab states with confidence and gets wrong.
+            -- Everything the invoice returns past the eight ReadInvoice names, so
+            -- a new value from the client shows here.
             if hasInvoice then
                 local count, results = PackResults(pcall(GetInboxInvoiceInfo, mail.index))
 

@@ -220,37 +220,37 @@ inbox = {
 }
 
 Open()
-check("opening the mailbox collects nothing",          MailHaul:Current().total, 0)
+check("opening the mailbox collects nothing",          MailHaul.visit.total, 0)
 
 Take(1)
-check("taking a sale adds its gold",                   MailHaul:Current().total, 5000)
-check("and counts one sale",                           #MailHaul:Current().sales, 1)
+check("taking a sale adds its gold",                   MailHaul.visit.total, 5000)
+check("and counts one sale",                           #MailHaul.visit.sales, 1)
 check("the tally over the mailbox appears",            MailReport.tally and MailReport.tally.shown, true)
 
 -- The letter from Alt: gold first, then the item, in two goes.
 inbox[3].money = 0
 Mail:Read()
-check("gold taken off a letter counts",                MailHaul:Current().gold.other, 10000)
+check("gold taken off a letter counts",                MailHaul.visit.gold.other, 10000)
 
 inbox[3].items = {}
 Mail:Read()
-check("its item counts once taken",                    MailHaul:Current().items.other[VIAL], 1)
-check("still one letter, not two",                     MailHaul:Current().letters, 1)
+check("its item counts once taken",                    MailHaul.visit.items.other[VIAL], 1)
+check("still one letter, not two",                     MailHaul.visit.letters, 1)
 
 -- The expired cloth: the mail goes when its item is taken.
 Take(2)
-check("an expired stack is collected",                 MailHaul:Current().items.expired[CLOTH], 20)
+check("an expired stack is collected",                 MailHaul.visit.items.expired[CLOTH], 20)
 
 --------------------------------------------------------------------------------
 print("")
 print("what arrives or changes while you stand there is not collected")
 --------------------------------------------------------------------------------
 
-local before = MailHaul:Current().total
+local before = MailHaul.visit.total
 
 inbox[#inbox + 1] = Sold("Linen Bag", 8000)
 Mail:Read()
-check("a sale arriving is not gold you took",          MailHaul:Current().total, before)
+check("a sale arriving is not gold you took",          MailHaul.visit.total, before)
 
 -- A sale whose gold the auction house is still holding reads 0, then pays out.
 inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction successful: Linen Bag", money = 0,
@@ -258,7 +258,7 @@ inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction successful: L
 Mail:Read()
 inbox[#inbox].money = 4000
 Mail:Read()
-check("gold being released is not gold you took",      MailHaul:Current().total, before)
+check("gold being released is not gold you took",      MailHaul.visit.total, before)
 
 -- An attachment that stops being readable for a moment is not one you took.
 inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction won: Wool Cloth",
@@ -266,10 +266,10 @@ inbox[#inbox + 1] = { sender = "Auction House", subject = "Auction won: Wool Clo
 Mail:Read()
 inbox[#inbox].items[1].unloaded = true
 Mail:Read()
-check("an item still loading is not collected",        MailHaul:Current().items.won, nil)
+check("an item still loading is not collected",        MailHaul.visit.items.won, nil)
 inbox[#inbox].items[1].unloaded = nil
 Mail:Read()
-check("and it is not counted when it loads again",     MailHaul:Current().items.won, nil)
+check("and it is not counted when it loads again",     MailHaul.visit.items.won, nil)
 
 --------------------------------------------------------------------------------
 print("")
@@ -278,7 +278,7 @@ print("then all of it is taken")
 
 while #inbox > 0 do Take(1) end
 
-local visit = MailHaul:Current()
+local visit = MailHaul.visit
 check("sales and refunds and the letter add up",       visit.total, 3000 + 5000 + 10000 + 2500 + 8000 + 4000)
 check("the refunded bid is kept apart",                visit.gold.outbid, 2500)
 check("four sales",                                    #visit.sales, 4)
@@ -438,18 +438,18 @@ Open()
 
 local first = table.remove(inbox, 1)
 Mail:Read()
-check("gone once: counted",                            MailHaul:Current().total, 5000)
+check("gone once: counted",                            MailHaul.visit.total, 5000)
 table.insert(inbox, 1, first)
 Mail:Read()
-check("back again: taken off",                         MailHaul:Current().total, 0)
-check("and its sale with it",                          #MailHaul:Current().sales, 0)
+check("back again: taken off",                         MailHaul.visit.total, 0)
+check("and its sale with it",                          #MailHaul.visit.sales, 0)
 table.remove(inbox, 1)
 Mail:Read()
-check("gone for good: counted once",                   MailHaul:Current().total, 5000)
+check("gone for good: counted once",                   MailHaul.visit.total, 5000)
 Take(1)
-check("the next sale adds normally",                   MailHaul:Current().total, 8000)
-check("two sales, not three",                          #MailHaul:Current().sales, 2)
-local logged = MailHaul:Current().log
+check("the next sale adds normally",                   MailHaul.visit.total, 8000)
+check("two sales, not three",                          #MailHaul.visit.sales, 2)
+local logged = MailHaul.visit.log
 check("the log says what happened",                    logged[3] ~= nil and logged[3]:find("came back", 1, true) ~= nil, true)
 Close()
 check("the log is kept for /bts haul log",             MailHaul.lastLog ~= nil, true)
@@ -487,14 +487,14 @@ Open()
 -- Whatever the mail says, gold only counts once the purse shows it.
 purse = purse + 5000
 Take(1)
-check("the tally follows the purse",                   MailHaul:Current().total, 5000)
+check("the tally follows the purse",                   MailHaul.visit.total, 5000)
 
 -- A reading that somehow counts the other sale twice cannot push the
 -- total past what actually arrived.
-MailHaul:Current().gold.sold = MailHaul:Current().gold.sold + 3000
+MailHaul.visit.gold.sold = MailHaul.visit.gold.sold + 3000
 purse = purse + 3000
 Take(1)
-check("the total is what the purse gained",            MailHaul:Current().total, 8000)
+check("the total is what the purse gained",            MailHaul.visit.total, 8000)
 local purseHaul = Close()
 check("the report agrees",                             purseHaul.total, 8000)
 check("and the split is scaled to fit",                purseHaul.gold.sold, 8000)
@@ -507,7 +507,7 @@ purse = purse - 30
 MailHaul:CheckMoney()
 purse = purse + 2000
 Take(1)
-check("gold spent at the mailbox is left out",         MailHaul:Current().total, 2000)
+check("gold spent at the mailbox is left out",         MailHaul.visit.total, 2000)
 Close()
 
 -- Gold one of your own characters mailed you was yours already, so the
@@ -522,8 +522,8 @@ inbox = {
 Open()
 purse = purse + 50000
 Take(1)
-check("gold from your own alt is not counted",         MailHaul:Current().total, 0)
-check("nor put under other mail",                      MailHaul:Current().gold.other, 0)
+check("gold from your own alt is not counted",         MailHaul.visit.total, 0)
+check("nor put under other mail",                      MailHaul.visit.gold.other, 0)
 purse = purse + 700
 Take(1)
 purse = purse + 3000
@@ -594,11 +594,11 @@ inbox = { Sold("Linen Bag", 800), Sold("Linen Bag", 400) }
 Open()
 Take(1)
 if hooks.OnHide then hooks.OnHide() end
-check("still at the mailbox after the window hides",   MailHaul:InVisit(), true)
+check("still at the mailbox after the window hides",   MailHaul.visit ~= nil, true)
 Take(1)
-check("both sales in the same visit",                  #MailHaul:Current().sales, 2)
+check("both sales in the same visit",                  #MailHaul.visit.sales, 2)
 handlers.MAIL_CLOSED()
-check("the game saying it closed ends it",             MailHaul:InVisit(), false)
+check("the game saying it closed ends it",             MailHaul.visit ~= nil, false)
 MailFrame = nil
 
 --------------------------------------------------------------------------------
@@ -671,7 +671,6 @@ do
     check("not written on the row's view",                   rawget(row, "leftOut"), nil)
     check("the row reads it through",                        MailHaul.IsLeftOut(row), true)
     check("still saved, nothing deleted",                    #MailHaul:GetHistory(), 3)
-    check("one left out",                                    MailHaul:LeftOutCount(), 1)
     bestHaul, bestSale = MailHaul:Records()
     check("best haul skips it",                              bestHaul, 2000)
     check("best sale skips it",                              bestSale, 900)

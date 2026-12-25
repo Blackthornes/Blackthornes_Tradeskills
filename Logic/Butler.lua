@@ -818,27 +818,21 @@ local function Breaking(itemID, kept, quality)
     end
 
     -- On Forever any Enchanting skill breaks any item.
-    local function Enough(skill)
-        return skill ~= nil
-    end
-
     -- Enchanting on this character's own record is enough: it teaches
     -- Disenchant, and on Forever the spell checks can say no for one that
     -- disenchants (as ItemTooltip.CanDisenchant has it). Knowing the spell
     -- with no skill on record yet counts as able too.
-    local can = Enough(kept.selfSkill) or (kept.selfSkill == nil and kept.knows == true)
+    local can = kept.selfSkill ~= nil or kept.knows == true
     if can then return value, true, nil end
 
     local chosen = kept.chosen
     if chosen and (quality == nil or quality <= chosen.quality)
-        and (not chosen.known or Enough(chosen.skill)) then
+        and (not chosen.known or chosen.skill ~= nil) then
         return value, false, chosen.name
     end
 
-    for _, alt in ipairs(kept.enchanters) do
-        if Enough(alt.skill) then return value, false, alt.name end
-    end
-    return value, false, nil
+    local alt = kept.enchanters[1]
+    return value, false, alt and alt.name
 end
 
 --- How many the account bought to disenchant, or nil for none.
@@ -1016,8 +1010,7 @@ end
 
 --- True when the player ignored this craft on the Profit tab. Asked on
 --- every call, not kept, so ignoring or bringing one back takes hold at
---- once (a player's report, 2026-12-04: Butler still said to make an
---- ignored craft).
+--- once.
 local function Ignored(recipeID)
     local profit = ns.Profit
     if not (profit and type(profit.IsIgnored) == "function") then return false end
@@ -1363,6 +1356,35 @@ local function CharacterNamed(name)
     return best
 end
 
+local function FullName(characterKey)
+    local recipes = ns.Recipes
+    if recipes and recipes.GetCharacterName then
+        local ok, name = pcall(recipes.GetCharacterName, recipes, characterKey)
+        if ok and type(name) == "string" and name ~= "" then return name end
+    end
+    return tostring(characterKey)
+end
+
+--- A character key from a key or a full name.
+local function KeyFor(who)
+    if type(who) ~= "string" or who == "" then return nil end
+    local records = Characters()
+    if records[who] then return who end
+    local wanted = who:lower()
+    for candidate in pairs(records) do
+        if FullName(candidate):lower() == wanted then return candidate end
+    end
+    return nil
+end
+
+--- A map's keys, in a set order.
+local function Sorted(map)
+    local keys = {}
+    for key in pairs(type(map) == "table" and map or {}) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    return keys
+end
+
 --- Butler's "Clear Items" on a character's jobs line (2026-11-10): forget
 -- that character's saved bags, bank, mail and gold (Recipes:ClearItems).
 -- `who` is a character key or its full name. Never the character playing.
@@ -1373,14 +1395,7 @@ function Butler:ClearHoldings(who)
         local recipes = ns.Recipes
         if not (recipes and recipes.ClearItems) or type(who) ~= "string" then return false, "unknown" end
         local records = Characters()
-        local key = records[who] and who or nil
-        if not key then
-            local wanted = who:lower()
-            for candidate in pairs(records) do
-                local full = recipes.GetCharacterName and recipes:GetCharacterName(candidate)
-                if type(full) == "string" and full:lower() == wanted then key = candidate break end
-            end
-        end
+        local key = KeyFor(who)
         if not key then return false, "unknown" end
         local full = recipes.GetCharacterName and recipes:GetCharacterName(key) or key
         if key == SelfKey() or (ns.Characters and ns.Characters:IsPlaying(key)) then
@@ -1440,8 +1455,7 @@ function Butler:FillMail(name, items, money)
 end
 
 --- What a mail Butler filled left out, said in chat: Butler's window
---- covers the mail panel that would say it (two herbs went missing from a
---- mail with nothing said, 2026-10-13).
+--- covers the mail panel that would say it.
 function Butler.FillDone(attached, leftOver)
     if not (leftOver and leftOver > 0) then return end
     if ns.QueueMail and ns.QueueMail.splitBlocked then
@@ -1473,8 +1487,7 @@ local function FromBank()
     end
 
     -- And what its mail for another character's craft has to take out of
-    -- the bank first (a player opened the bank with the leather for one
-    -- in it, and Butler stayed shut, 2026-10-11).
+    -- the bank first.
     for _, job in ipairs(Butler:Jobs() or {}) do
         if job.isCurrent then
             for _, step in ipairs(job.steps) do
@@ -1507,15 +1520,6 @@ end
 -- Jobs across characters, for Butler's step list
 --------------------------------------------------------------------------------
 
-local function FullName(characterKey)
-    local recipes = ns.Recipes
-    if recipes and recipes.GetCharacterName then
-        local ok, name = pcall(recipes.GetCharacterName, recipes, characterKey)
-        if ok and type(name) == "string" and name ~= "" then return name end
-    end
-    return tostring(characterKey)
-end
-
 local function ItemList(counts)
     local list = {}
     for itemID, count in pairs(type(counts) == "table" and counts or {}) do
@@ -1546,8 +1550,7 @@ end
 -- what its own queued crafts use and what it was already asked to mail
 -- for another craft. Only the rest counts, so one character is never
 -- asked to mail the same bars to two crafters, or the bars its own craft
--- needs (a player was sent around four characters with copper bars they
--- didn't have, 2026-11-30). And both must have their side on record: a
+-- needs. And both must have their side on record: a
 -- character whose side was never saved is not one to mail from.
 local function KnownSide(records, a, b)
     local from, to = records[a], records[b]
@@ -1613,16 +1616,14 @@ local function Holder(records, crafterKey, itemID, Playing, selfKey, Held, kept)
     return nil
 end
 
---- True when a character's bags were last seen more than STALE_DAYS ago
--- (2026-11-10, a player was sent to mail hundreds of items alts had long
--- since used): what it held then is no reason to log in on it. A record
+--- True when a character's bags were last seen more than STALE_DAYS ago:
+-- what it held then is no reason to log in on it. A record
 -- never stamped stays as it was.
 Butler.STALE_DAYS = 30
 function Butler.Stale(record, now)
     local at = type(record) == "table" and tonumber(record.inventoryAt) or nil
     if not at then return false end
-    now = now or (type(time) == "function" and time()) or nil
-    if not now then return false end
+    now = now or time()
     return now - at > Butler.STALE_DAYS * 86400
 end
 
@@ -1675,9 +1676,7 @@ local function Jobs()
         local record = records[key]
         if type(record) ~= "table" or record.linkedFrom then return nil end
         -- Another record of a character already listed (an old name-realm
-        -- one beside its GUID one) is that character, never a second line
-        -- (a player was told to log out for the character they were on,
-        -- 2026-10-11).
+        -- one beside its GUID one) is that character, never a second line.
         for otherKey, other in pairs(byKey) do
             if SameCharacter(records, otherKey, key) then
                 -- Named by its GUID record, which has the whole name.
@@ -1845,16 +1844,10 @@ local function Jobs()
 
     -- The others: what they made for someone and still owe.
     if mail and mail.GetOwedBy then
-        local keys = {}
-        for characterKey in pairs(records) do keys[#keys + 1] = characterKey end
-        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        for _, fromKey in ipairs(keys) do
+        for _, fromKey in ipairs(Sorted(records)) do
             if not Playing(fromKey) then
                 local owed = mail:GetOwedBy(fromKey)
-                local targets = {}
-                for toKey in pairs(owed) do targets[#targets + 1] = toKey end
-                table.sort(targets, function(a, b) return tostring(a) < tostring(b) end)
-                for _, toKey in ipairs(targets) do
+                for _, toKey in ipairs(Sorted(owed)) do
                     local items = ItemList(owed[toKey])
                     -- Never a mail to itself, under any record of it.
                     -- And only to one it can mail: the same realm and side.
@@ -1905,10 +1898,7 @@ local function Jobs()
         end
     end
     if mail and mail.InFlightItems then
-        local keys = {}
-        for characterKey in pairs(records) do keys[#keys + 1] = characterKey end
-        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        for _, toKey in ipairs(keys) do
+        for _, toKey in ipairs(Sorted(records)) do
             for itemID, count in pairs(mail:InFlightItems(toKey)) do
                 local job = count > 0 and Job(toKey)
                 if job then
@@ -1943,8 +1933,7 @@ local function Jobs()
 
     -- Does Clear Their Queue have anything to clear for this character: a
     -- craft it makes or asked for, or a craft it still owes? A line with
-    -- only a mailbox visit or a cooldown has neither, and the row did
-    -- nothing there (2026-12-04).
+    -- only a mailbox visit or a cooldown has neither.
     -- Who has something to clear, gathered in one walk for every line: many
     -- crafts are one character's, so few keys are left to compare.
     local clears
@@ -2004,18 +1993,6 @@ end
 -- Each answers true and a name for the chat line, or false and why
 -- ("unknown", "nothing", "error"), and never raises. The keys come from
 -- the steps Jobs gave (`crafter`, `fromKey`, `toKey`) or a job's `key`.
-
--- A character key from a key or a full name.
-local function KeyFor(who)
-    if type(who) ~= "string" or who == "" then return nil end
-    local records = Characters()
-    if records[who] then return who end
-    local wanted = who:lower()
-    for candidate in pairs(records) do
-        if FullName(candidate):lower() == wanted then return candidate end
-    end
-    return nil
-end
 
 local function Changed()
     if ns.Queue and ns.Queue.Notify then ns.Queue:Notify() end
@@ -2136,12 +2113,6 @@ local function Trip(itemID, recipeID)
         return type(record) == "table" and not record.linkedFrom and not Playing(characterKey)
             and not leaveOut[characterKey] and queue:CanMail(characterKey, selfKey)
             and KnownSide(records, characterKey, selfKey)
-    end
-    local function Sorted(map)
-        local keys = {}
-        for key in pairs(type(map) == "table" and map or {}) do keys[#keys + 1] = key end
-        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        return keys
     end
     local trip = { itemID = itemID, recipeID = recipeID, mats = {}, sent = {}, short = {} }
     local function Crafter(characterKey)
@@ -2571,9 +2542,8 @@ end
 
 --- A recipe's profession with its levels. Forever lists each profession
 --- under two skill-line IDs and only one of them may carry the levels, so
---- a recipe tagged with the other found nothing and Butler's line stayed
---- empty (2026-10-20). The other ID, and the last good read Recipes keeps,
---- fill in for it.
+--- a recipe tagged with the other finds nothing. The other ID, and the
+--- last good read Recipes keeps, fill in for it.
 local function ProfessionOf(skillLineID, lookup)
     local info = ReadLine(skillLineID)
     if info and (tonumber(info.maxSkillLevel) or 0) > 0 and info.professionName then return info end
@@ -2787,13 +2757,19 @@ function Butler:AltLevelUp(leaveOut)
     if not (alts and alts.Needs) then return nil end
     local ok, needs = pcall(alts.Needs, alts, type(leaveOut) == "table" and leaveOut or nil)
     if not (ok and type(needs) == "table") then return nil end
-    local copy = {}
-    for itemID, need in pairs(needs) do
-        if type(need.to) == "string" and (need.count or 0) > 0 then
-            copy[itemID] = { to = need.to, count = need.count, profession = need.profession }
+    return needs
+end
+
+--- What to say of the first alt that can learn a recipe and holds no copy.
+local function FirstAlt(record, itemID, leaveOut)
+    local alts = ns.AltLevelUp
+    for _, alt in ipairs(alts:CanLearn(record, leaveOut)) do
+        local holder = { key = alt.key, record = ns.db.characters[alt.key] }
+        if holder.record and alts.Has(holder, itemID) == 0 then
+            return { to = alt.name, profession = alt.profession, skill = tonumber(record.skill) or 0,
+                has = alt.skill, now = not alt.short }
         end
     end
-    return copy
 end
 
 --- Who of the player's characters can learn a recipe item, now or once
@@ -2816,14 +2792,7 @@ function Butler:LearnerFor(itemID, leaveOut)
         if mine then
             return { me = true, profession = mine.profession, skill = need, has = mine.skill, now = mine.now }
         end
-        for _, alt in ipairs(alts:CanLearn(record, leaveOut)) do
-            local holder = { key = alt.key, record = ns.db.characters[alt.key] }
-            if holder.record and alts.Has(holder, itemID) == 0 then
-                return { to = alt.name, profession = alt.profession, skill = need,
-                    has = alt.skill, now = not alt.short }
-            end
-        end
-        return nil
+        return FirstAlt(record, itemID, leaveOut)
     end)
     if ok and type(answer) == "table" then return answer end
     return nil
@@ -2842,15 +2811,9 @@ function Butler:RecipeFor(itemID, leaveOut)
         if not record then return nil end
         -- Someone on the account knows it: it stays free to sell.
         if #book:WhoKnows(record) > 0 then return nil end
-        if alts:PlayingCanLearn(record) then return nil end
-        for _, alt in ipairs(alts:CanLearn(record, leaveOut)) do
-            local holder = { key = alt.key, record = ns.db.characters[alt.key] }
-            if holder.record and alts.Has(holder, itemID) == 0 then
-                return { to = alt.name, profession = alt.profession, skill = tonumber(record.skill) or 0,
-                    has = alt.skill, now = not alt.short }
-            end
-        end
-        return nil
+        local mine = alts.PlayingCouldLearn and alts:PlayingCouldLearn(record)
+        if mine and mine.now then return nil end
+        return FirstAlt(record, itemID, leaveOut)
     end)
     if ok and type(answer) == "table" then return answer end
     return nil

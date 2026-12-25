@@ -38,15 +38,10 @@ local DEPOSIT_CACHE_SECONDS = 30
 local VERIFY_GIVE_UP = 15
 
 -- How many different items may be waiting to be confirmed at once. Each is
--- told apart by its item ID, so they need not wait for each other (the owner,
--- 2026-10-13: the five seconds between listings); this only keeps a burst of
--- clicks from piling up more checks than the auction house can answer. Six
--- since fast listing (2026-10-14): listings close together share one read
--- back (VERIFY_SHARE), so more of them cost no more requests.
--- Thirty since 2026-11-21: at six, a steady run of listings (the wheel)
--- reached the cap in about three seconds and every click after it was
--- refused until a read back came in. A read sent after a listing settles
--- it (VerifyPending), so thirty waiting cost no more reads than six did.
+-- told apart by its item ID, so they need not wait for each other;
+-- this only keeps a burst of clicks from piling up. Listings close together
+-- share one read back (VERIFY_SHARE), so thirty cost no more reads than six,
+-- and a steady run of listings (the wheel) does not reach the cap.
 local MAX_CONFIRMING = 30
 Posting.MAX_CONFIRMING = MAX_CONFIRMING
 
@@ -146,11 +141,9 @@ function Posting:CanPost(itemID)
         return false, L["wait for the scan to finish"]
     end
 
-    -- Restored as a real gate. It was demoted to advisory to unstick a button
-    -- that never re-checked it, and the cost of that was our own traffic
-    -- pushing the auction house into "You're doing that too fast" -- which
-    -- blocks the player's own manual listings, not just ours. The one-second
-    -- ticker now re-checks this, so a refusal here clears on its own.
+    -- Our own traffic could push the auction house into "You're doing that
+    -- too fast", which blocks the player's own listings too. The one-second
+    -- ticker re-checks this, so a refusal here clears on its own.
     if self:IsThrottled() then
         return false, L["the auction house is busy, try again in a moment"]
     end
@@ -159,11 +152,8 @@ function Posting:CanPost(itemID)
     -- before the first is confirmed cannot be told apart from it when the
     -- owned auctions are read back.
     --
-    -- This gate used to live in Post alone, which is the last step. So a click
-    -- spent a live price check and put up a confirmation dialog, and only after
-    -- the player clicked that did anything mention the listing still settling.
-    -- Refusing here means the buttons know, and SecondsUntilPostable can count
-    -- it down instead of the player discovering it at the end.
+    -- Refusing here, not in Post, means the buttons know, and
+    -- SecondsUntilPostable can count it down.
     --
     -- Another copy of the same item is the exception (2026-10-04: copies go
     -- up one after another with no wait between).
@@ -305,12 +295,7 @@ function Posting:ConfirmingFull(itemID)
 end
 
 --- Is the auction house still catching up?
---
--- Advisory, not a block. A request sent while throttled can be dropped
--- silently, but this client can sit unready for a long time, and refusing to
--- even try leaves a button that never works and never says why. The listing
--- is verified against the server afterwards either way, so a dropped one is
--- reported rather than assumed successful.
+-- CanPost refuses while it is.
 function Posting:IsThrottled()
     if not Util.HasFunction("C_AuctionHouse.IsThrottledMessageSystemReady") then
         return false
@@ -318,14 +303,6 @@ function Posting:IsThrottled()
 
     local ok, ready = pcall(C_AuctionHouse.IsThrottledMessageSystemReady)
     return ok and not ready
-end
-
---- Whether live prices and deposits are available, and why not when they are not.
-function Posting:CanPrice()
-    if not ns.Scanner.isAuctionHouseOpen then
-        return false, L["open the auction house for deposits and live prices"]
-    end
-    return true
 end
 
 --------------------------------------------------------------------------------
@@ -353,9 +330,11 @@ local function MadeCostOf(itemID, recipeID)
     return UnitCostOf(recipeID)
 end
 
---- Bag slot holding an item, skipping locked slots.
--- @return bag, slot, stackCount
-local function FindInBags(itemID)
+--- Bag slot holding an item, skipping locked slots. With `locked`, only a
+--- locked one: a copy goes locked while its listing goes up, while it is on
+--- the cursor, and while it sits in the game's own Sell slot.
+-- @return bag, slot, stackCount, or nil
+local function FindInBags(itemID, locked)
     -- Inventory owns the list of containers the character is carrying, reagent
     -- bag included. Keeping a second list here is how the sell list came to
     -- offer a different set of items than the counts said you had.
@@ -366,7 +345,8 @@ local function FindInBags(itemID)
             for slot = 1, slots do
                 local infoOk, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
 
-                if infoOk and info and info.itemID == itemID and not info.isLocked
+                if infoOk and info and info.itemID == itemID
+                        and (info.isLocked or false) == (locked or false)
                         and info.isBound ~= true then
                     return bag, slot, info.stackCount or 1
                 end
@@ -555,8 +535,7 @@ local function LooksBound(itemID)
     return BOUND_ON_PICKUP[bindType] == true
 end
 
---- Can this item be auctioned at all, and how many of it?
---
+--------------------------------------------------------------------------------
 -- Several copies of an item that does not stack, in one listing click
 --------------------------------------------------------------------------------
 
@@ -573,13 +552,9 @@ end
 --
 -- When a batch of an item comes back with only one listed (or none), that
 -- item goes back to one at a time for the rest of the session.
---
--- Reported 2026-10-04: listing several at once worked only some of the
--- time. One doubtful reading used to turn this off for
--- every item until the next login, and the first listing of a visit is
--- measured against a count from the last visit, so a sale in between made a
--- full batch read as one. Now only a reading that can tell new auctions
--- apart counts, and only against the item it was about.
+-- Only a reading that can tell new auctions apart counts, and only against
+-- the item it was about: the first listing of a visit is measured against a
+-- count from the last visit.
 Posting.manyRefused = {}
 
 --- Can this item's copies not stack? Item info that has not loaded yet
@@ -601,12 +576,6 @@ function Posting:CanPostMany(itemID, link)
     return MaxStack(itemID) == 1
 end
 
---------------------------------------------------------------------------------
--- These take an ItemLocation and read the auction house's sell state, which
--- was investigated as a cause of Blizzard's own Sell tab failing with
--- "Internal auction error". It was ruled out: the error occurs with this addon
--- disabled entirely, so it is a realm-side problem and these calls are safe.
---
 -- @param held  optional { bag, slot } the caller already found, so a list
 --   building many of these does not re-walk the bags for each one. A table
 --   with no bag means the caller looked and there is no slot to list from.
@@ -679,29 +648,6 @@ end
 local IN_FLIGHT_SECONDS = POST_VERIFY_DELAY + VERIFY_GIVE_UP + 2
 Posting.IN_FLIGHT_SECONDS = IN_FLIGHT_SECONDS
 
---- The first copy in the bags that is free to sell but locked right now.
---- A copy goes locked while its listing goes up, while it is on the
---- cursor, and while it sits in the game's own Sell slot.
--- @return bag, slot, stackCount, or nil
-local function FindLockedInBags(itemID)
-    for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
-        local slotsOk, slots = pcall(C_Container.GetContainerNumSlots, bag)
-        if slotsOk and slots then
-            for slot = 1, slots do
-                local infoOk, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
-                if infoOk and info and info.itemID == itemID and info.isLocked
-                        and info.isBound ~= true then
-                    return bag, slot, info.stackCount or 1
-                end
-            end
-        end
-    end
-end
-
-local function HasLockedCopy(itemID)
-    return FindLockedInBags(itemID) ~= nil
-end
-
 --- Is a locked copy truly in use, so a listing can't be made from it?
 --- Only two locks are: the item on the cursor, and the game's own Sell tab
 --- listing several at once. The game's own Sell slot locks the copy put in
@@ -735,16 +681,12 @@ end
 
 --- After GetSellInfo said no: is that only for a moment, while the last
 --- listing goes up? Only when a listing of ours truly is going up.
----
---- It used to count a yes for the item in the last ten seconds too. The Sell
---- list asks the game about every row each time it draws, so that yes was
---- always fresh: one item the game kept saying no to showed "Still listing
---- the last one" on every click, the first click of a visit too (a
---- player's report, 2026-12-02, a random suffix green that came back unsold).
+--- A recent yes for the item does not count: the Sell list asks about every
+--- row each time it draws, so that yes is always fresh.
 function Posting:StillListing(itemID)
     if not self:ListingInFlight() then return false end
     local bag = FindInBags(itemID)
-    if not bag then return HasLockedCopy(itemID) end
+    if not bag then return FindInBags(itemID, true) ~= nil end
     return true
 end
 
@@ -2017,7 +1959,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         end
         local freeBag, _, freeStack = FindInBags(itemID)
         local lockedBag, lockedSlot, lockedStack
-        if not freeBag then lockedBag, lockedSlot, lockedStack = FindLockedInBags(itemID) end
+        if not freeBag then lockedBag, lockedSlot, lockedStack = FindInBags(itemID, true) end
         if freeBag then
             -- A free copy that is not locked, and nothing of ours going up:
             -- the game's own Sell tab lists such a copy, so this listing is
@@ -2519,14 +2461,14 @@ function Posting:IsCheckedForRow(itemID)
     return type(at) == "number" and (GetTime() - at) <= FRESH_FOR
 end
 
+local function Money(copper)
+    return Util.FormatMoney(copper, { noColor = true })
+end
+
 --- What an item usually sells for and the cheapest listing from someone
 --- else, as words for the question before a listing (the box, and the row's
 --- own line). Also returns the market figure in copper.
 function Posting:MarketAndLowest(itemID)
-    local function Money(copper)
-        return Util.FormatMoney(copper, { noColor = true })
-    end
-
     -- The auction house's own figure, beside the price the player set. A
     -- random suffix reads its own, when one is kept.
     local copy = self:ListedCopy(itemID)
@@ -2572,10 +2514,6 @@ end
 --- The confirmation's text, kept apart from the dialog so it can be tested.
 function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
     check = check or {}
-
-    local function Money(copper)
-        return Util.FormatMoney(copper, { noColor = true })
-    end
 
     local marketText, lowestText, market = self:MarketAndLowest(itemID)
 
@@ -2650,76 +2588,6 @@ function Posting:ShowConfirm(itemID, quantity, unitPrice, text, byHand)
     end
 end
 
---- Search the auction house for one item's price, without listing anything.
---
--- The Post tab offers the whole bag now, and a bag holds things no scan has
--- ever covered: a drop, a gathered stack, something bought this morning. Such
--- a row used to be a dead button beside a tooltip telling the player to go and
--- scan, and on a client that shows no Lua error a button that does nothing
--- looks exactly like a broken one.
---
--- This is the same single-item search the addon already makes immediately
--- before every listing, pointed at the row the player asked about. It never
--- posts: the price lands in the price table and the caller redraws.
---
--- @param onDone  called with (itemID, price, status) once the search settles.
---   status is Scanner's -- "fresh", "recent", "empty", "unavailable" or
---   "superseded". price is nil when nothing is listed and nothing is known.
--- @return true if a search actually went out
-function Posting:CheckPrice(itemID, onDone)
-    if not itemID then return false end
-
-    local allowed, reason = self:CanPrice()
-    if not allowed then
-        ns.Print(reason or L["cannot check prices right now"])
-        if onDone then onDone(itemID, nil, "unavailable") end
-        return false
-    end
-
-    ns.Print(L.Format("checking the current price of %s", Util.GetItemLabel(itemID)))
-
-    -- One answer only. A search can settle through the callback, through the
-    -- fallback timer, or through both, and reporting twice would redraw the
-    -- row underneath a price it had already been drawn with.
-    local settled = false
-
-    local function Settle(status)
-        if settled then return end
-        settled = true
-
-        -- Read the price back after the search, never before. A search that
-        -- came back empty has just cleared the rival price, and an empty
-        -- auction house is an answer rather than a failure.
-        local price = self:GetPostPrice(itemID)
-
-        if onDone then onDone(itemID, price, status) end
-    end
-
-    local function OnAnswer(_, _, _, _, _, _, status)
-        Settle(status or "fresh")
-    end
-
-    C_Timer.After(5, function()
-        if settled then return end
-
-        -- The search may still answer after this. It is no longer this
-        -- check's answer, so it must not be served as a checked price later.
-        ns.Scanner:AbandonItemScan(OnAnswer)
-
-        ns.Warn(L["the price check did not come back."])
-        Settle("unavailable")
-    end)
-
-    -- quiet: this check says for itself when nothing came back, and the
-    -- search's own "using the last known price" is wrong here, with no price.
-    local started = ns.Scanner:ScanItem(itemID, OnAnswer,
-        { quiet = true, itemKey = self:GetSearchKey(itemID) })
-
-    if not started then Settle("unavailable") end
-
-    return started and true or false
-end
-
 --- What one of these cost to make, when `price` is under it and listing at a
 --- loss is not allowed; nil when the listing may go ahead on cost.
 function Posting:BelowCost(itemID, price)
@@ -2788,11 +2656,8 @@ end
 -- Fast listing
 --------------------------------------------------------------------------------
 --
--- Asked 2026-10-14: listing without the five second wait. The wait was
--- ours: every click searched for its one
--- item, waited for the answer, then asked Yes or No, and the Yes was the
--- click that listed. Now one search checks every price on the Sell list,
--- and while an item's price is fresh (FRESH_FOR) its click lists it at once.
+-- One search checks every price on the Sell list, and while an item's price
+-- is fresh (FRESH_FOR) its click lists it at once.
 -- Every guard Post has still runs, and each listing is still read back.
 
 --- Is fast listing on? On unless unticked.
@@ -2849,14 +2714,10 @@ function Posting:NoteScanned(itemIDs, whole)
 end
 
 --- A scan of the whole auction house just finished. For SCAN_FRESH_FOR
---- (fifteen minutes since 2026-11-23, ten until then, five until
---- 2026-11-14) every price counts as checked, also for an item the scan did
---- not see (nobody is selling it) and for a copy with a random suffix, so
---- a click or wheel turn lists with no second search first (the owner,
---- 2026-11-12). Before, only the items the scan priced
---- were marked, so one nobody else sold cost a search of the list, a
---- search of its own and a "Click again". Kept through closing the auction
---- house: coming back inside fifteen minutes is still inside them.
+--- (fifteen minutes) every price counts as checked, also for an item the
+--- scan did not see (nobody is selling it) and for a copy with a random
+--- suffix, so a click or wheel turn lists with no second search first. Kept
+--- through closing the auction house.
 function Posting:NoteWholeScan()
     self.wholeScanAt = GetTime()
 end
@@ -3598,17 +3459,6 @@ function Posting:ResolvePending(posted, appeared, target)
     end
 end
 
---- A gear listing with copper in its price that did not go up.
---- Forever takes copper on gear (tried in game 2026-11-16), and the owner
---- asked (2026-11-19) that gear always lists to the copper, so a miss never
---- switches to whole silver: one missed listing, often only a slow or
---- misread auctions list, had rounded every gear price after it up to a
---- silver for the rest of the session. Always false; the caller warns as
---- for any other miss. `Util.wholeSilverOnly` stays for the tests only.
-function Posting:FallBackToWholeSilver(pending)
-    return false
-end
-
 --- Sample the auction house throttle over a few seconds.
 --
 -- Posting blocks while the throttle says it is busy, so if this client never
@@ -3806,277 +3656,4 @@ ns.RegisterCommand("posttest", L["try one listing and show every step: /bts post
             end
         end)
     end)
-end)
-
---- Ask the client what arguments its auction functions expect.
---
--- A call with no arguments fails with a usage string naming the real
--- signature. That is how the commodity-status call was found to want an
--- ItemLocation rather than an item ID, after three wrong guesses.
---
--- Creates nothing: every call here is designed to fail.
-ns.RegisterCommand("sig", L["show which auction functions this version of the game has"], function()
-    -- PostItem and PostCommodity are deliberately absent. Calling them at all
-    -- outside a real click trips "Interface action failed because of an
-    -- AddOn", so probing their signature costs a scary red error for a string
-    -- we already have: PostItem(item, duration, quantity [, bid, buyout]).
-    local names = {
-        "CalculateItemDeposit", "CalculateCommodityDeposit",
-        "GetItemCommodityStatus", "IsSellItemValid", "GetAvailablePostCount",
-        "MakeItemKey", "IsThrottledMessageSystemReady",
-    }
-
-    ns.Print("auction functions")
-
-    -- The Classic posting path, which may be what item auctions still want.
-    local legacy = {}
-    for _, name in ipairs({ "StartAuction", "ClickAuctionSellItemButton",
-        "GetAuctionSellItemInfo", "CalculateAuctionDeposit", "PickupContainerItem" }) do
-        local present = type(_G[name]) == "function"
-            or (name == "PickupContainerItem" and C_Container
-                and type(C_Container.PickupContainerItem) == "function")
-
-        legacy[#legacy + 1] = ("%s=%s"):format(name, present and "yes" or "no")
-    end
-    ns.PrintRaw(("  |cffC8A44Dold-style|r %s"):format(table.concat(legacy, " ")))
-
-    for _, name in ipairs(names) do
-        if not Util.HasFunction("C_AuctionHouse." .. name) then
-            ns.PrintRaw(("  %s: |cffE5604Fmissing|r"):format(name))
-        else
-            local ok, err = pcall(C_AuctionHouse[name])
-
-            if ok then
-                ns.PrintRaw(("  %s: accepted no arguments"):format(name))
-            else
-                -- The usage line is the part worth reading; the file and line
-                -- prefix is noise.
-                local usage = tostring(err)
-                    :gsub("^.-Usage:%s*", "")
-                    :gsub("^.-:%d+:%s*", "")
-
-                ns.PrintRaw(("  |cffC8A44D%s|r: %s"):format(name, usage))
-            end
-        end
-    end
-end)
-
---- Try one specific PostItem argument shape, and report whether it listed.
---
--- Blizzard's own Sell tab lists this item; our call with apparently the same
--- data is refused. So the difference is in how the arguments are passed, and
--- guessing has already been wrong twice. This walks the plausible shapes one
--- click at a time.
---
--- A slash command counts as a hardware event, which is why this can post at
--- all. It stops as soon as one works.
-local POST_VARIANTS = {
-    { name = "bid nil, buyout set",
-      build = function(price) return nil, price end },
-
-    { name = "bid = buyout",
-      build = function(price) return price, price end },
-
-    { name = "bid only, no buyout",
-      build = function(price) return price, nil end },
-
-    { name = "bid 1c under buyout",
-      build = function(price) return math.max(1, price - 1), price end },
-
-    { name = "no prices at all",
-      build = function() return nil, nil end },
-
-    { name = "the old Classic way: sell slot, then StartAuction",
-      legacy = true,
-      build = function(price) return price, price end },
-}
-
---- The Classic way: put the item in the auction slot, then start the auction.
---
--- Forever is Classic content on the modern API, and the two posting paths may
--- not have been unified. Commodities demonstrably work through PostCommodity;
--- item auctions may still expect this.
-local function TryLegacyPost(bagID, slotID, bid, buyout, duration)
-    local missing = {}
-
-    for _, name in ipairs({ "ClickAuctionSellItemButton", "StartAuction" }) do
-        if type(_G[name]) ~= "function" then missing[#missing + 1] = name end
-    end
-
-    local pickup = C_Container and C_Container.PickupContainerItem or _G.PickupContainerItem
-    if type(pickup) ~= "function" then missing[#missing + 1] = "PickupContainerItem" end
-
-    if #missing > 0 then
-        return false, "this version of the game has no " .. table.concat(missing, ", ")
-    end
-
-    -- Anything already on the cursor would be put into the slot instead.
-    pcall(ClearCursor)
-
-    local pickedUp = pcall(pickup, bagID, slotID)
-    if not pickedUp then
-        pcall(ClearCursor)
-        return false, "could not pick the item up"
-    end
-
-    local clicked = pcall(ClickAuctionSellItemButton)
-    if not clicked then
-        pcall(ClearCursor)
-        return false, "could not place it in the auction slot"
-    end
-
-    local ok, err = pcall(StartAuction, bid, buyout, duration)
-
-    -- Whatever happened, do not leave the item stuck to the cursor.
-    pcall(ClearCursor)
-
-    if not ok then
-        return false, tostring(err):gsub("^.-:%d+: ", "")
-    end
-
-    return true
-end
-
-ns.RegisterCommand("posttry", L["try one way of calling PostItem: /bts posttry <n> [name]"], function(args)
-    local index, needle = (args or ""):match("^(%d+)%s*(.*)$")
-    index = tonumber(index)
-
-    if not index or not POST_VARIANTS[index] then
-        ns.Print("ways to try:")
-        for i, variant in ipairs(POST_VARIANTS) do
-            ns.PrintRaw(("  |cffC8A44D/bts posttry %d|r  %s"):format(i, variant.name))
-        end
-        ns.PrintRaw("  add part of an item name to choose what to list.")
-        return
-    end
-
-    local line
-    for _, candidate in ipairs(ns.Posting:GetPostable({ includeAll = true })) do
-        if needle == "" or (candidate.label or ""):lower():find(needle:lower(), 1, true) then
-            if not ns.Scanner:IsCommodity(candidate.itemID) then
-                line = candidate
-                break
-            end
-        end
-    end
-
-    if not line then
-        ns.Print("no item auction in your bags matching that. Commodities already work.")
-        return
-    end
-
-    local itemID, quantity, price = line.itemID, line.postQuantity, line.unitPrice
-
-    local bagID, slotID = FindInBags(itemID)
-    local location = bagID and MakeLocation(bagID, slotID)
-    if not location then
-        ns.Warn(L["could not find that item in your bags"])
-        return
-    end
-
-    local variant = POST_VARIANTS[index]
-    local bid, buyout = variant.build(price)
-    local duration = ns.Config:Get("postDuration") or 2
-
-    ns.Print(("posttry %d (%s): %s x%d, bid=%s buyout=%s duration=%s"):format(
-        index, variant.name, Util.GetItemLabel(itemID), quantity,
-        tostring(bid), tostring(buyout), tostring(duration)))
-
-    local before = ns.Auctions:GetOwnPostedCount(itemID)
-
-    if variant.legacy then
-        local worked, why = TryLegacyPost(bagID, slotID, bid, buyout, duration)
-        ns.PrintRaw(("  old-style call: %s%s"):format(
-            tostring(worked), why and (": " .. why) or ""))
-    else
-        local ok, returned = pcall(C_AuctionHouse.PostItem, location, duration, quantity, bid, buyout)
-        ns.PrintRaw(("  call: ok=%s returned=%s"):format(tostring(ok), tostring(returned)))
-    end
-
-    C_Timer.After(4, function()
-        ns.Auctions:Refresh()
-
-        C_Timer.After(2, function()
-            local after = ns.Auctions:GetOwnPostedCount(itemID)
-
-            if after > before then
-                ns.Print(("|cff4FD18Bway %d worked: %s.|r"):format(index, variant.name))
-                ns.Print("report which number worked so it can be made the default.")
-            else
-                ns.Print(("|cffE5604Fway %d did not list.|r Try the next one."):format(index))
-            end
-        end)
-    end)
-end)
-
---- Watch what Blizzard's own Sell tab passes when a listing succeeds.
---
--- Six argument shapes have now failed while the default UI lists the same item
--- without complaint, so the difference is something not being guessed. Rather
--- than try a seventh, hook the call and read the arguments off a posting that
--- actually works.
---
--- hooksecurefunc observes without replacing, so Blizzard's call is unaffected
--- and nothing here can taint it.
-ns.RegisterCommand("watchpost", L["show what Blizzard's Sell tab sends when you post"], function()
-    if Posting.watching then
-        ns.Print("already watching. Post something with Blizzard's Sell tab.")
-        return
-    end
-
-    local function Describe(value)
-        if type(value) ~= "table" then return tostring(value) end
-
-        -- An ItemLocation prints as a table; the bag and slot are the point.
-        local ok, bagID, slotID = pcall(value.GetBagAndSlot, value)
-        if ok and bagID then
-            return ("location(bag %s slot %s)"):format(tostring(bagID), tostring(slotID))
-        end
-
-        local keyOk, itemID = pcall(function() return value.itemID end)
-        if keyOk and itemID then
-            return ("itemKey(%s)"):format(tostring(itemID))
-        end
-
-        return "table"
-    end
-
-    local function Log(label, ...)
-        local parts = {}
-        for i = 1, select("#", ...) do
-            parts[#parts + 1] = ("%d=%s"):format(i, Describe((select(i, ...))))
-        end
-
-        ns.Print(("|cff4FD18B%s|r %s"):format(label, table.concat(parts, "  ")))
-    end
-
-    local hooked = {}
-
-    if C_AuctionHouse then
-        for _, name in ipairs({ "PostItem", "PostCommodity", "SetSellItem" }) do
-            if type(C_AuctionHouse[name]) == "function" then
-                hooksecurefunc(C_AuctionHouse, name, function(...)
-                    Log("C_AuctionHouse." .. name, ...)
-                end)
-                hooked[#hooked + 1] = name
-            end
-        end
-    end
-
-    for _, name in ipairs({ "StartAuction", "ClickAuctionSellItemButton" }) do
-        if type(_G[name]) == "function" then
-            hooksecurefunc(name, function(...) Log(name, ...) end)
-            hooked[#hooked + 1] = name
-        end
-    end
-
-    if #hooked == 0 then
-        ns.Warn("nothing to watch; this version of the game has none of the posting functions.")
-        return
-    end
-
-    Posting.watching = true
-
-    ns.Print(("watching: %s"):format(table.concat(hooked, ", ")))
-    ns.Print("now post an item with Blizzard's own Sell tab, and report what prints.")
 end)

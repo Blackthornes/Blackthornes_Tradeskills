@@ -135,17 +135,8 @@ Posting:Request(2589, 1)
 check("the next click searches again", searches == 2)
 check("and no confirm until it answers or falls back", #confirmed == 1)
 
--- The price-check button abandons its search the same way.
-print("\nthe price-check button")
-timers, searchTimers = {}, {}
 Scanner:ClearSearchState()
 Scanner.recentItemScans = {}
-Posting.requesting = {}
-local answers = {}
-Posting:CheckPrice(2589, function(_, _, status) answers[#answers + 1] = status end)
-for _, fn in ipairs(timers) do fn() end
-check("the check answers once, unavailable", #answers == 1 and answers[1] == "unavailable")
-check("its search is let go", Scanner.pendingItem == nil)
 
 -- Only the caller's own search is let go.
 Scanner:ScanItem(4306, nil)

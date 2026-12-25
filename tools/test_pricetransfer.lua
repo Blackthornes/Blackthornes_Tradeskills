@@ -72,7 +72,7 @@ pa[300] = { market = 777, min = 700, seen = clock - 40 * 86400, scans = 1, histo
 pa[400] = { market = 0, seen = at }                                                         -- no price
 parts = a.PriceTransfer:Export()
 check("one part", #parts, 1)
-check("two recent prices go", a.PriceTransfer:Describe(), 2)
+check("two recent prices go", #a.PriceTransfer:Collect(), 2)
 check("code has no pipe", parts[1]:find("|", 1, true), nil)
 
 local ok, message = b.PriceTransfer:Import(parts[1])

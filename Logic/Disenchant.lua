@@ -624,8 +624,6 @@ local function BandKey(facts, band)
     return ("%d:any:%s"):format(facts.quality, top)
 end
 
-local COLOUR_WORD = { [2] = "green", [3] = "blue", [4] = "purple" }
-
 -- The colour and kind in words, one whole phrase each so a translation can
 -- order them its own way.
 local KIND_WORDS = {
@@ -638,7 +636,7 @@ local KIND_WORDS = {
 function Disenchant:DescribeKey(key)
     local quality, kind, top = tostring(key or ""):match("^(%d):(%a+):(%w+)$")
     quality = tonumber(quality)
-    if not quality or not COLOUR_WORD[quality] then return tostring(key) end
+    if not quality or not KIND_WORDS[quality] then return tostring(key) end
 
     local bands = quality == 2 and UNCOMMON or quality == 3 and RARE or EPIC
     local upTo = top == "top" and math.huge or tonumber(top)
@@ -658,9 +656,7 @@ function Disenchant:DescribeKey(key)
         levels = L.Format("item level %d to %d", from, upTo)
     end
 
-    local what = KIND_WORDS[quality][kind]
-        or ("%s %s"):format(COLOUR_WORD[quality], kind == "any" and "items" or kind)
-    return L.Format("%s, %s", what, levels)
+    return L.Format("%s, %s", KIND_WORDS[quality][kind], levels)
 end
 
 --- What one disenchant of this item can give.

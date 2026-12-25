@@ -323,18 +323,6 @@ function MailHaul:Split(visit)
     }
 end
 
---- Is there a visit being watched?
-function MailHaul:InVisit()
-    return self.visit ~= nil
-end
-
---- The visit so far, for the live tally beside the mailbox.
-function MailHaul:Current()
-    return self.visit
-end
-
---- Fold what was collected into the visit.
--- @return gold collected by these events
 --- Whether this mail came from one of the player's own characters (any
 --- character Tradeskills keeps a record of, linked accounts included).
 function MailHaul.FromOwnCharacter(event)
@@ -346,6 +334,8 @@ function MailHaul.FromOwnCharacter(event)
     return ok and own == true
 end
 
+--- Fold what was collected into the visit.
+-- @return gold collected by these events
 function MailHaul:Record(events)
     local visit = self.visit
     local gained = 0
@@ -695,15 +685,6 @@ function MailHaul:SetLeftOut(haul, on)
 
     if changed and ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
     return changed
-end
-
---- How many saved visits are left out.
-function MailHaul:LeftOutCount(history)
-    local n = 0
-    for _, haul in ipairs(history or self:GetHistory()) do
-        if MailHaul.IsLeftOut(haul) then n = n + 1 end
-    end
-    return n
 end
 
 --- The best haul and best single sale before this one. Left out visits

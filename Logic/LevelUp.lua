@@ -27,8 +27,6 @@ local LevelUp = ns.NewModule("LevelUp")
 -- would be worse than showing it lower down.
 local BAND = { optimal = 1, medium = 2, easy = 3, unknown = 4, trivial = 5 }
 
-LevelUp.BAND = BAND
-
 -- Short words for the CHANCE column. SkillUp's own labels are sentences,
 -- which is right for a tooltip and too long for a column.
 LevelUp.CHANCE_LABEL = {
@@ -442,13 +440,10 @@ function LevelUp:RankOne(steps, recipeID)
     else
         row = self:BuildRow(recipeID, recipe, materials)
     end
-    if row then row.knownBy = knownBy[recipeID] end
-
-    if row then
-        if row and steps.purse and self:ShortOfGold(row, steps.purse) then row = nil end
-    end
-
-    if row then steps.rows[#steps.rows + 1] = row end
+    if not row then return end
+    row.knownBy = knownBy[recipeID]
+    if steps.purse and self:ShortOfGold(row, steps.purse) then return end
+    steps.rows[#steps.rows + 1] = row
 end
 
 function LevelUp:FinishRanked(steps)

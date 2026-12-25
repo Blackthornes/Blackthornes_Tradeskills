@@ -38,8 +38,6 @@ PriceTransfer.MAX_RECORDS = 60000      -- a code with more is refused
 PriceTransfer.MAX_PARTS = 40
 PriceTransfer.KEEP_DAYS = 21           -- older scans are not worth carrying
 
-local function Comm() return ns.Comm end
-
 local function Squash(text)
     return (tostring(text or ""):gsub("%s", ""))
 end
@@ -88,7 +86,7 @@ function PriceTransfer:Export()
     if #rows == 0 then return nil, L["no recent prices to export yet, scan the auction house first"] end
 
     local realm = RealmKey()
-    local toBase = Comm().ToBase36
+    local toBase = ns.Comm.ToBase36
     local chunks, current, size = {}, {}, 0
 
     for _, row in ipairs(rows) do
@@ -106,15 +104,10 @@ function PriceTransfer:Export()
     local parts = {}
     for index, body in ipairs(chunks) do
         parts[index] = table.concat({
-            FORMAT, realm, index .. "/" .. #chunks, Comm().Hash(realm .. body), body,
+            FORMAT, realm, index .. "/" .. #chunks, ns.Comm.Hash(realm .. body), body,
         }, SECTION_SEP)
     end
     return parts, #rows
-end
-
---- What an export holds, for saying so before it is copied: how many items.
-function PriceTransfer:Describe()
-    return #self:Collect()
 end
 
 --- Read and check one part without changing anything.
@@ -137,14 +130,14 @@ function PriceTransfer:Parse(code)
     if not index or not total or index < 1 or index > total or total > self.MAX_PARTS then
         return nil, L["that prices code is damaged, copy it again"]
     end
-    if Comm().Hash(realm .. body) ~= checksum then
+    if ns.Comm.Hash(realm .. body) ~= checksum then
         return nil, L["that prices code is damaged, copy it again"]
     end
     if SameRealm(realm) ~= SameRealm(RealmKey()) then
         return nil, L["that prices code is from another realm or side"]
     end
 
-    local fromBase = Comm().FromBase36
+    local fromBase = ns.Comm.FromBase36
     local rows = {}
     for record in body:gmatch("[^" .. RECORD_SEP .. "]+") do
         local id, market, min, seen = record:match("^(%w+):(%w+):(%w*):(%w+)$")

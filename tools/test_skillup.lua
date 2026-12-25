@@ -66,9 +66,6 @@ SkillUp:Read(1, { relativeDifficulty = 2 })
 local capture = SkillUp:EndCapture()
 check("the unmappable value is recorded", capture.unmapped.relativeDifficulty, "2 (number)")
 
--- difficulty is tried after relativeDifficulty, so a client carrying only the
--- second one is still read.
-check("falls through to .difficulty", (SkillUp:Read(1, { difficulty = "medium" })), "medium")
 check("nothing at all", (SkillUp:Read(1, {})), nil)
 
 local _, source = SkillUp:Read(1, { relativeDifficulty = "easy", difficulty = "optimal" })

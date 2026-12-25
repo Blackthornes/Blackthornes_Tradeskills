@@ -135,6 +135,12 @@ function Profit:DeriveFromMaterials(itemID, knownCost)
         markup, Util.FormatMoney(perUnit, { noColor = true }))
 end
 
+--- true or false once known, nil while the game has not said.
+local function CommodityStatus(itemID)
+    if ns.Scanner.GetCommodityStatus then return ns.Scanner:GetCommodityStatus(itemID) end
+    return ns.Scanner:IsCommodity(itemID)
+end
+
 --- Round a no-competition price for the kind of auction it will be listed as.
 --
 -- Upwards on an item auction, unlike an undercut. There is no rival to get
@@ -204,12 +210,7 @@ function Profit:ChoosePostPrice(itemID, knownCost, link, forSale)
     end
     if not mine and not high then return self:ChooseMarketPostPrice(itemID, knownCost, link, forSale) end
 
-    local status
-    if ns.Scanner.GetCommodityStatus then
-        status = ns.Scanner:GetCommodityStatus(itemID)
-    else
-        status = ns.Scanner:IsCommodity(itemID)
-    end
+    local status = CommodityStatus(itemID)
     local floor = mine and RoundForSale(mine, status ~= false)
 
     if mode == "use" then
@@ -260,14 +261,9 @@ function Profit:ChooseMarketPostPrice(itemID, knownCost, link, forSale)
     return price, basis, why, uncertain
 end
 
--- A player's report (2026-11-30, the owner said build it): a writ they had
--- listed at 5g, then dropped to 75s, was still offered at 5g. Their own
--- auctions are left out of the price to undercut, so with only theirs up it
--- fell back on the usual price, which their old 5g listings had set (and a
--- drop that big waits for three scans to agree). With others selling at
--- 1g 50s it matched them, a copper over their own 1g 49s 99c. So a new
--- listing never goes above your own cheapest one up now: it would only wait
--- behind it. Only when listing from the bags, only where the book set the
+-- A new listing never goes above your own cheapest one up now: it would
+-- only wait behind it. (Your own auctions are left out of the price to
+-- undercut, so the book alone would price it higher.) Only when listing from the bags, only where the book set the
 -- price (List At: Average Price and Overcutting are left alone, they list
 -- higher on purpose), and not for a random suffix, whose own copies are not
 -- told apart. Your Prices tab price, list rules and Post at Minimum Profit
@@ -483,21 +479,12 @@ function Profit:LeastProfitablePrice(itemID, minProfit)
     if not zero then return nil end
     local price = math.max(1, math.ceil(((minProfit or 0) - zero) / (yield * keep)))
 
-    local status
-    if ns.Scanner.GetCommodityStatus then
-        status = ns.Scanner:GetCommodityStatus(itemID)
-    else
-        status = ns.Scanner:IsCommodity(itemID)
-    end
-    local function Round(p)
-        if status == false then return Util.ItemAuctionPriceUp(p) end
-        return p
-    end
-    price = Round(price)
+    local status = CommodityStatus(itemID)
+    price = RoundForSale(price, status ~= false)
     for _ = 1, 3 do
         local profit = ProfitAtPrice(recipe, cost, price)
         if not profit or profit >= (minProfit or 0) then break end
-        price = Round(price + 1)
+        price = RoundForSale(price + 1, status ~= false)
     end
     return price
 end
@@ -560,12 +547,7 @@ function Profit:ChooseRivalPostPrice(itemID, knownCost, link)
     -- so guessing "item auction" overstated a cheap commodity's revenue by
     -- up to double, while guessing "commodity" only understates an item
     -- auction's by the silver it would be rounded to.
-    local status
-    if ns.Scanner.GetCommodityStatus then
-        status = ns.Scanner:GetCommodityStatus(itemID)
-    else
-        status = ns.Scanner:IsCommodity(itemID)
-    end
+    local status = CommodityStatus(itemID)
 
     local isCommodity = status ~= false
     local uncertain = status == nil
@@ -1311,8 +1293,6 @@ function Profit:DescribeWays(analysis)
             if way == "disenchant" then
                 if option.canDisenchant == nil then
                     note = L["no enchanter"]
-                elseif option.canDisenchant == false then
-                    note = L["skill too low"]
                 end
             end
             lines[#lines + 1] = { way = way, label = labels[way], profit = option.profit,
@@ -1774,9 +1754,7 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
         -- so only the listings expected to run out first cost it.
         -- Each item's share of a listing's deposit, not a whole listing's:
         -- one craft goes up in a stack with the rest, and a stack pays one
-        -- deposit. Charging the 1s least deposit to every craft made a
-        -- 2s 60c oil from 2s of materials read as a 54c loss (a player's
-        -- report, 2026-11-08), and ten queued as a 5s loss.
+        -- deposit.
         local held = HeldDeposit(recipe.outputItemID, yield)
         local deposit = Profit.LostDepositEach(recipe.outputItemID) * yield
             * Profit.LostListings(recipe.outputItemID)
@@ -1907,15 +1885,12 @@ end
 -- The age of every price in a profit (2026-12-06)
 --------------------------------------------------------------------------------
 --
--- A player's report: after the morning's scan a few crafts still showed a
--- profit and sold at a loss, each with dozens of listings. A page-by-page
--- scan stops at the page limit, and what sits on later pages keeps its old
--- price. AGE read the made item's price alone and stayed grey for two days,
--- so nothing on the row said a price was yesterday's. Now `age` is the
+-- A page-by-page scan stops at the page limit, and what sits on later pages
+-- keeps its old price. So `age` is the
 -- oldest price the profit is made from, the made item's or a bought
 -- material's, `stale` is set when any of them is, and `scanMissed` when the
 -- newest scan did not read one of them (Prices:MissedByScan). The row's AGE
--- wears the warning color for either (AgeIsOld). No words changed.
+-- wears the warning color for either (AgeIsOld).
 
 --- Fold the bought materials of `cost` (Cost:GetCraftCost's result) into
 --- the analysis's age, stale and scanMissed. A material a vendor sells, one

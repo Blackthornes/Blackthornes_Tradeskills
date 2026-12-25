@@ -151,14 +151,6 @@ function RealmPrices:Store(itemID, sender, at, market, lowest)
     self.version = (self.version or 0) + 1
 end
 
-local function Median(values)
-    table.sort(values)
-    local count = #values
-    if count == 0 then return nil end
-    if count % 2 == 1 then return values[(count + 1) / 2] end
-    return math.floor((values[count / 2] + values[count / 2 + 1]) / 2 + 0.5)
-end
-
 --- What players on the realm say an item is worth: the middle of their last
 --- prices, once MIN_SENDERS of them are fresh. `which` as GuildPrices.
 -- @return copper, and when the newest of those scans was; nil without
@@ -188,7 +180,7 @@ function RealmPrices:GetValue(itemID, which, now)
     end
     if count == 0 or count < self.MIN_SENDERS then return nil end
     if not values then return first, newest end
-    return Median(values), newest
+    return ns.GuildPrices.Median(values), newest
 end
 
 --- Does a list hold only prices no older than `keep` seconds?
@@ -236,9 +228,7 @@ function RealmPrices:Prune(now)
     return removed
 end
 
---- Items kept for this realm, and how many players sent them. The players
---- are counted only when asked (the Settings line), and again only after
---- something new was kept.
+--- Items kept for this realm.
 function RealmPrices:Count()
     local realm = RealmTable(false)
     local count = 0
@@ -246,6 +236,8 @@ function RealmPrices:Count()
     return count
 end
 
+--- How many players sent them: counted only when asked (the Settings line),
+--- and again only after something new was kept.
 function RealmPrices:Players()
     if self.playersAt == self.version and self.players then return self.players end
     local seen, players = {}, 0
@@ -377,9 +369,7 @@ function RealmPrices:StepBack()
     end
     local swap = type(C_ChatInfo) == "table" and C_ChatInfo.SwapChatChannelsByChannelIndex
     if type(swap) == "function" and pcall(swap, ours, behind) then
-        if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-            C_Timer.After(self.STEP_RECHECK, function() RealmPrices:Join() end)
-        end
+        C_Timer.After(self.STEP_RECHECK, function() RealmPrices:Join() end)
         return true
     end
     self.stepAside = true
@@ -436,11 +426,7 @@ function RealmPrices:OnNotice(notice, channelString, channelName)
     if notice ~= "YOU_LEFT" then return self:OnRefused(notice) end
     if self.stepAside then return true end
     self.triedTemporary = nil
-    if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(self.REJOIN_DELAY, function() RealmPrices:Join() end)
-    else
-        self:Join()
-    end
+    C_Timer.After(self.REJOIN_DELAY, function() RealmPrices:Join() end)
     return true
 end
 

@@ -349,11 +349,7 @@ workerFrame:SetScript("OnUpdate", function()
     for turn = 0, n - 1 do
         local worker = stepList[(firstTurn - 1 + turn) % n + 1]
         if activeWorkers[worker] then
-            if worker.running then
-                StepWorker(worker, frameDeadline)
-            else
-                activeWorkers[worker] = nil
-            end
+            StepWorker(worker, frameDeadline)
         end
     end
     for i = 1, n do stepList[i] = nil end
@@ -754,12 +750,7 @@ function Util.GetItemLabel(itemID)
         end
     end
 
-    -- Ask the client to cache it so the next render can show a real name.
-    if Util.HasFunction("C_Item.RequestLoadItemDataByID") then
-        pcall(C_Item.RequestLoadItemDataByID, itemID)
-    end
-
-    return L.Format("item %d", itemID)
+    return Util.GetItemName(itemID)
 end
 
 --- Text without its colour codes, so a label's own colour shows. An item

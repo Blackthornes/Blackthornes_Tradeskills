@@ -55,7 +55,6 @@ SaleAlarm.listening = { chat = false, notice = false }
 SaleAlarm.played = 0
 SaleAlarm.lastPlayAt = nil
 SaleAlarm.lastSale = nil       -- { item = name or nil, at = time(), via = "chat"|"notice" }
-SaleAlarm.lastPlayAccepted = nil
 
 local function Now()
     if type(GetTime) == "function" then return GetTime() end
@@ -147,7 +146,6 @@ end
 -- game being in the background with background sound off, silences it.
 function SaleAlarm:Play(sound)
     if type(PlaySound) ~= "function" and type(PlaySoundFile) ~= "function" then
-        self.lastPlayAccepted = false
         return false
     end
     sound = sound or self:Sound()
@@ -165,11 +163,9 @@ function SaleAlarm:Play(sound)
         answer = Answer(pcall(ns.PlaySound or PlaySound, kit, "Master"))
     end
 
-    self.lastPlayAccepted = answer or false
-
     self.played = self.played + 1
     self.lastPlayAt = Now()
-    return self.lastPlayAccepted
+    return answer or false
 end
 
 --- Record a sale from either route and sound the alarm, once per burst.
@@ -318,18 +314,9 @@ end
 -- every sale.
 function SaleAlarm.ChatFilter(_, _, text)
     if ns.Config:Get("hideSaleChat") ~= true then return false end
+    -- The notice's own copy still shows: swapping a chat window's AddMessage
+    -- to stop it tainted every chat line, and the game then refused them.
     return SaleAlarm:IsSoldText(text)
-end
-
---- Kept so older calls still work; it changes nothing now.
--- It used to swap each chat window's AddMessage for our own, to stop the
--- line the auction notice prints. Writing that field tainted every chat
--- line, and in battlegrounds the game then refused each one (taint.log
--- 2026-11-24, "Execution tainted by Blackthornes_TS while reading field
--- AddMessage"). The chat filter above still keeps the sold line out of
--- chat; the notice's own copy shows, which is safer than breaking chat.
-function SaleAlarm:InstallChatHider()
-    return false
 end
 
 --- Every notice the auction house sends, sold or not.
@@ -368,8 +355,6 @@ function SaleAlarm:OnEnable()
             self.filtering = pcall(add, "CHAT_MSG_SYSTEM", self.ChatFilter)
         end
     end
-
-    self:InstallChatHider()
 
     local plain = ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW_NOTIFICATION",
         self.AUCTION_HOUSE_SHOW_NOTIFICATION)
