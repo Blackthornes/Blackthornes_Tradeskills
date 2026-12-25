@@ -1378,6 +1378,20 @@ function RecipeBookView.WithSwitch(spec)
         end
     end
 
+    -- The views still empty, by key: how each is filled. The tab's own
+    -- view is filled with the tab; every other one the first time it
+    -- shows, as the tabs themselves are (UI:NeedTab). Most players never
+    -- open them all, and filling them made the first pick of Profit and
+    -- Level Up wait for lists nobody asked for.
+    local unfilled = {}
+
+    local function Fill(key)
+        local fill = unfilled[key]
+        if not fill then return end
+        unfilled[key] = nil
+        fill(views[key])
+    end
+
     --- `built`: the views were just made (tab.Build), with the window
     --- shut. The list is then left for the tab's first showing, which
     --- draws it (UI:DrawTab), so logging in works nothing out.
@@ -1388,6 +1402,7 @@ function RecipeBookView.WithSwitch(spec)
         end
 
         tab.view = views[key] and key or spec.mainKey
+        Fill(tab.view)
 
         for viewKey, view in pairs(views) do
             view:SetShown(viewKey == tab.view)
@@ -1471,8 +1486,8 @@ function RecipeBookView.WithSwitch(spec)
         end
 
         spec.buildMain(made[spec.mainKey])
-        for _, extra in ipairs(extras) do extra.build(made[extra.key]) end
-        learn.Build(made.learn)
+        for _, extra in ipairs(extras) do unfilled[extra.key] = extra.build end
+        unfilled.learn = learn.Build
 
         views = made
         strip = BuildSwitch(container)

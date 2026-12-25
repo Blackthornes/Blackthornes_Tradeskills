@@ -109,13 +109,15 @@ Prices.MAX_CREDIBLE_COPPER = MAX_CREDIBLE_COPPER
 
 --- Could this price actually be paid, and is it a number at all?
 -- Nil is credible: "no price" is a real state and is not what this rejects.
-function Prices.IsCredible(price)
-    if price == nil then return true end
-
+local function CanBePaid(price)
     return type(price) == "number"
         and price == price                  -- NaN fails every comparison below
         and price >= 0
         and price <= MAX_CREDIBLE_COPPER
+end
+
+function Prices.IsCredible(price)
+    return price == nil or CanBePaid(price)
 end
 
 -- How many price steps of the book are kept for buying many at once. A craft
@@ -3012,24 +3014,36 @@ end
 function Prices:Scrub()
     local dropped, cleared = 0, 0
 
+    -- Every record of every realm at each login, so nothing is made for one
+    -- that is fine: no list of fields, and no call for a figure not there.
     for _, prices in Prices.EachPriceTable(true, self:GetTable(), self:GetHomeTable()) do
         for itemID, record in pairs(prices) do
             if type(record) ~= "table" then
                 -- Not a price record: left as it is.
-            elseif not Prices.IsCredible(record.market) then
+            elseif record.market ~= nil and not CanBePaid(record.market) then
                 prices[itemID] = nil
                 dropped = dropped + 1
             else
-                for _, field in ipairs({ "min", "rivalMin", "ownMin" }) do
-                    if not Prices.IsCredible(record[field]) then
-                        record[field] = nil
-                        cleared = cleared + 1
-                    end
+                if record.min ~= nil and not CanBePaid(record.min) then
+                    record.min = nil
+                    cleared = cleared + 1
                 end
-                if type(record.suffixes) == "table" then
-                    for suffix, entry in pairs(record.suffixes) do
-                        if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
-                            record.suffixes[suffix] = nil
+                if record.rivalMin ~= nil and not CanBePaid(record.rivalMin) then
+                    record.rivalMin = nil
+                    cleared = cleared + 1
+                end
+                if record.ownMin ~= nil and not CanBePaid(record.ownMin) then
+                    record.ownMin = nil
+                    cleared = cleared + 1
+                end
+                local suffixes = record.suffixes
+                if type(suffixes) == "table" then
+                    -- Most of the rows by far, so CanBePaid is written out.
+                    for suffix, entry in pairs(suffixes) do
+                        local market = type(entry) ~= "table" or entry.market
+                        if market ~= nil and not (type(market) == "number"
+                            and market >= 0 and market <= MAX_CREDIBLE_COPPER) then
+                            suffixes[suffix] = nil
                             cleared = cleared + 1
                         end
                     end
