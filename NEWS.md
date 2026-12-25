@@ -23,6 +23,24 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.84.1
+
+**This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
+
+- Memory: With a lot of saved prices, Tradeskills uses about 30% less memory after login, and about 50% less after a full scan.
+- Login and logout: The biggest step at login takes about 50% less time. Logging out after a full scan takes about 80% less.
+- Auction house and mailbox: Both open in about 50% less time.
+- Crafting: Working through your queue with Profit open uses up about 40% less memory.
+- Tabs: Going back to Prices takes about 80% less time, and searching Level Up takes about 65% less.
+
+Fixes and changes:
+- Buy Sets no longer pays twice for a row, or goes past your spend limit, when the game turns down a buy and you try again.
+- Looking up one version of an item, such as "of the Wolf", no longer changes the prices of its other versions.
+- Check Places stops when you leave the auction house. It used to stay stuck until a `/reload`.
+- Road to 300 stays on the recipes you queued when prices move. For crafts already in your queue, press Queue To 300 once more.
+- Silver and copper boxes show the whole number at Large and Larger Text Size.
+- The best times under the price graph show in your game's language, and hours are written the way your language writes them.
+
 ## 1.84.0
 
 - Boats and Skycutters: Take Me There knows more rides: Stormwind Harbor to Auberdine, Menethil Harbor to Southshore and Feathermoon Stronghold to the Forgotten Coast for the Alliance, and Steamwheedle Port to Powderfuse Port for both sides. It also knows the skycutters to Zephras Isle, from Dalaran for the Alliance and from Mulgore for the Horde.
