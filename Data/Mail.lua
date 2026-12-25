@@ -1828,6 +1828,22 @@ function Mail:SettleHeard()
     local now = time()
     local kept, waiting = {}, {}
 
+    -- The sales any of them could be, in the ledger's order: found in one
+    -- walk, not one for each sale waiting at every look at the mailbox.
+    local first
+    for _, heard in ipairs(list) do
+        local at = heard.t or 0
+        if not heard.collected and at >= now - HEARD_KEEP_SECONDS and (not first or at < first) then first = at end
+    end
+    local sales = {}
+    if first then
+        for _, entry in ipairs(entries) do
+            if entry.kind == "sold" and not entry.heard and (entry.t or 0) >= first - 5 then
+                sales[#sales + 1] = entry
+            end
+        end
+    end
+
     for _, heard in ipairs(list) do
         local settled = false
 
@@ -1836,9 +1852,8 @@ function Mail:SettleHeard()
         elseif (heard.t or 0) < now - HEARD_KEEP_SECONDS then
             settled = true
         else
-            for _, entry in ipairs(entries) do
-                if entry.kind == "sold" and not entry.heard
-                    and (entry.t or 0) >= (heard.t or 0) - 5
+            for _, entry in ipairs(sales) do
+                if not entry.heard and (entry.t or 0) >= (heard.t or 0) - 5
                     and (heard.who == nil or entry.who == heard.who)
                     and SameItem(heard, entry) then
                     entry.heard = true
