@@ -440,7 +440,7 @@ function LevelUp:RankOne(steps, recipeID)
     end
 
     local row
-    if ns.Cost.Keeping then
+    if ns.Cost and ns.Cost.Keeping then
         row = ns.Cost:Keeping(steps, self.BuildRow, self, recipeID, recipe, materials)
     else
         row = self:BuildRow(recipeID, recipe, materials)
