@@ -216,7 +216,7 @@ local function KeptRows(key, changes)
         row.age = seen and now - seen or never
         local holds = row.suffixHolds
         if holds == nil or now > holds then
-            if type(row.record.suffixes) == "table" and Prices.SuffixCount then
+            if row.record.suffixes and Prices.SuffixCount then
                 row.suffixCount, row.suffixHolds = Prices:SuffixCount(row.itemID)
             else
                 row.suffixCount = 0
@@ -367,7 +367,7 @@ local function BuildList(spread)
         local name = wantNames and (PlainName(itemID) or stored[itemID]
             or ("~item %d"):format(itemID)) or ""
         local suffixCount, suffixHolds = 0, nil
-        if type(record.suffixes) == "table" and ns.Prices.SuffixCount then
+        if record.suffixes and ns.Prices.SuffixCount then
             suffixCount, suffixHolds = ns.Prices:SuffixCount(itemID)
             suffixCount = suffixCount or 0
         end
@@ -637,10 +637,10 @@ function SuffixMatcher(needle)
     return function(row)
         local record = row.record
         local suffixes = type(record) == "table" and record.suffixes
-        if type(suffixes) ~= "table" then return nil end
+        if not suffixes then return nil end
         local lowerName = row.name:lower()
         local found
-        for suffix in pairs(suffixes) do
+        for suffix in (ns.Prices.EachSuffix or pairs)(suffixes) do
             local key = tonumber(suffix) or suffix
             local hit = byTail[key]
             if not hit and spans[key] then

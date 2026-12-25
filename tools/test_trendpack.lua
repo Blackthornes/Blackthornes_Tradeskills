@@ -7,7 +7,7 @@
 --      not read back the same stays a table.
 --   2. A save from before (a plain table) still reads, and still gets new
 --      days.
---   3. A new day on a packed record unpacks it first; a 31st day drops the
+--   3. A new day goes on a packed record's text; a 31st day drops the
 --      oldest.
 --   4. Every reader sees the same numbers packed or not: the trend itself
 --      (Prices:GetTrend), the graph's daily prices (PriceGraph.DailyBefore)
@@ -129,7 +129,7 @@ check("a table from before reads", before ~= nil, true)
 P.NoteTrend(prices[OLD], now)
 check("and takes today", #prices[OLD].trend, 30)
 
--- Packed, then a new day: unpacked first, nothing lost.
+-- Packed, then a new day: put on the text, nothing lost.
 local PACKED = 2589
 prices[PACKED] = { market = 1000, seen = now - HOUR, trend = Copy(thirty) }
 check("packs in place", P.PackTrendRecord(prices[PACKED]), true)

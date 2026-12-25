@@ -180,7 +180,7 @@ local function BuildList(search)
                 name = name or "",
                 net = net[itemID] or 0,
                 worth = type(record) == "table" and tonumber(record.market) or 0,
-                suffixCount = type(record) == "table" and type(record.suffixes) == "table"
+                suffixCount = type(record) == "table" and record.suffixes
                     and ns.Prices.SuffixCount and ns.Prices:SuffixCount(itemID) or 0,
             }
         end

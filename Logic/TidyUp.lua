@@ -210,9 +210,11 @@ local function TidyRecord(record, cutoff, apply, tally)
         tally.bytes = tally.bytes + old * 16
         if apply then record.history = kept end
     end
-    local suffixes = record.suffixes
+    -- Packed rows are looked at as a copy, kept only when it changed.
+    local packed = type(record.suffixes) == "string"
+    local suffixes = packed and ns.Prices.UnpackSuffixes(record.suffixes) or record.suffixes
     if type(suffixes) ~= "table" then return end
-    local gone
+    local gone, trimmed
     for suffix, entry in pairs(suffixes) do
         if type(entry) == "table" then
             if (tonumber(entry.seen) or 0) < cutoff then
@@ -227,13 +229,17 @@ local function TidyRecord(record, cutoff, apply, tally)
                 if oldRow > 0 then
                     tally.readings = tally.readings + oldRow
                     tally.bytes = tally.bytes + oldRow * 16
-                    if apply then entry.history = keptRow end
+                    if apply then entry.history, trimmed = keptRow, true end
                 end
             end
         end
     end
     if gone then
         for _, suffix in ipairs(gone) do suffixes[suffix] = nil end
+    end
+    if packed and (gone or trimmed) then
+        record.suffixes = suffixes
+        ns.Prices.LooseSuffixes(record)
     end
 end
 
@@ -305,6 +311,10 @@ local function Walker(db)
                 stack[#stack] = nil
             else
                 top.key = key
+                -- Packed for play: counted as the tables the save gets.
+                if key == "suffixes" and type(value) == "string" and ns.Prices and ns.Prices.UnpackSuffixes then
+                    value = ns.Prices.UnpackSuffixes(value)
+                end
                 if top.root and key == "prices" and type(value) == "table" then
                     stack[#stack + 1] = { tbl = value, realms = true }
                 elseif top.realms then
