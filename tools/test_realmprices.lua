@@ -370,7 +370,6 @@ Scan(dora, { [2589] = 900000 }, clock - 60)
 current = ana
 check("Ana shares her scan", (ana.ns.RealmPrices:Share()), true)
 check("it waits in her outbox", #ana.ns.RealmPrices.outbox, 2)
-current = ana
 ana.ns.RealmPrices:Drip()
 check("one message goes at a time", #ana.ns.RealmPrices.outbox, 1)
 check("and only once the last has gone", ana.ns.Comm:Pending() <= 1, true)
@@ -437,7 +436,6 @@ Scan(bob, { [2589] = 1050 }, clock - 30)
 current = bob
 check("three others covered Bob's scan", select(2, Realm:Share()), "others shared one")
 Realm.heard = nil
-current = bob
 bob.channels = {}
 check("not in the channel: wait", select(2, Realm:Share()), "not in the channel")
 bob.channels = { btspricesa = 4 }
@@ -592,7 +590,6 @@ do
     check("a third stops it for the session", Fay.quietUntil, math.huge)
     uptime = uptime + 24 * 3600
     check("still quiet a day later", Fay:Quiet(), true)
-    current = ana
 end
 
 --------------------------------------------------------------------------------

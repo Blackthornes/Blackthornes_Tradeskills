@@ -13,8 +13,6 @@
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-ns.Debug = function() end
 ns.Util = { FormatMoney = function(c) return tostring(c) .. "c" end, HasFunction = function() return false end }
 
 local config = {}
@@ -55,7 +53,6 @@ ns.Cost = { GetCraftCost = function(_, id) return details[id] end }
 ns.SkillUp = { GetForRecipe = function(_, _, recipe) return { tier = recipe.tier } end }
 ns.Profit = { GetCraftableCount = function() return 0 end,
     METHOD_WAYS = { best = { "vendor", "auction", "disenchant" }, vendordisenchant = { "vendor", "disenchant" } } }
-ns.Prices = { GetValue = function() return nil end }
 ns.Vendor = { GetUnitPrice = function() return nil end, GetSellPrice = function() return nil end }
 
 assert(loadfile(lfs_cwd .. "/Logic/LevelUp.lua"))("Blackthornes_TS", ns)

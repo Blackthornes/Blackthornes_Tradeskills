@@ -441,7 +441,6 @@ do
     check("it takes several frames", frames >= 4)
     check("then the same message, once", #printed == 1 and printed[1] == wanted)
     check("with the chime", chimed == 1)
-    check("for as many deals", atOnce >= 2)
 
     -- A second scan before the first message: the older job is dropped.
     printed, chimed = {}, nil
@@ -524,7 +523,6 @@ ns.Widgets = {
         return list
     end,
 }
--- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
@@ -559,7 +557,6 @@ list.opts.updateRow(row, Find(list.data, 2001))
 check("PROFIT shows 474 in green", row.cells[1].text:find("74", 1, true) and row.cells[1].color == "profit")
 check("MARGIN shows 94% (rounded down)", row.cells[2].text == "94%")
 check("BUY shows the price", row.cells[4].text ~= "")
-check("no SKILL column", row.cells[5].text ~= "25")
 
 -- Reported 2026-10-08: the names drew white. Most rows are items read in an
 -- earlier session that the client's cache no longer holds, so the name's

@@ -20,7 +20,6 @@ ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-ns.Util = { GetVendorSellPrice = function() return 150 end }
 
 time = time or os.time
 
@@ -33,7 +32,6 @@ local recipes = {
              reagents = { { itemID = LEATHER, quantity = 10 } } },
 }
 ns.Recipes = {
-    Get = function(_, id) return recipes[id] end,
     GetAny = function(_, id) return recipes[id] end,
     GetAll = function() return recipes end,
 }
@@ -41,9 +39,7 @@ ns.Recipes = {
 ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
-    GetMailCount = function() return 0 end,
     GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
 }
 
 local auction = { [LEATHER] = 100 }
@@ -64,7 +60,6 @@ local function Analyse(_, recipeID)
              priceDerived = (not scanned) or nil }
 end
 ns.Profit = { Analyse = Analyse, Counted = function(self, id) return Analyse(self, id) end }
-ns.CraftTime = { GetCast = function() return 3 end }
 
 local Queue = ns.Queue
 

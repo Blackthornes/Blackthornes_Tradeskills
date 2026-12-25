@@ -13,7 +13,6 @@
 -- closed bank reads as empty and an empty read must never replace a good one.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
@@ -83,17 +82,7 @@ C_Item = {
     end,
 }
 
-GetInventoryItemID = function() return nil end
 GetMoney = function() return 0 end
-
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path)
-        return path == "C_Item.GetItemCount" or path == "GetInventoryItemID"
-    end,
-}
 
 CreateFrame = function()
     local frame = {}
@@ -119,12 +108,9 @@ local function Tick() clock = clock + 10 end
 time = time or os.time
 
 ns.db = {}
-ns.Config = { Get = function() return nil end }
 
 local record = { recipes = {}, inventory = {} }
 ns.Recipes = { GetCharacterRecord = function() return record end }
-ns.Auctions = { GetPostedCount = function() return 0 end }
-ns.Profit = { Resolve = function() return nil, "no" end }
 
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)

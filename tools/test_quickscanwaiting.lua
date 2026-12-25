@@ -17,11 +17,9 @@ ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function() return true end
-local warnings = {}
 local printed = {}
 ns.Print = function(msg) printed[#printed + 1] = msg end
 ns.PrintRaw, ns.Debug = function() end, function() end
-ns.Warn = function(msg) warnings[#warnings + 1] = msg end
 
 ns.Util = {
     Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
@@ -64,23 +62,11 @@ local function sendNext()
     assert(req, "nothing was waiting to be sent")
     return req.send()
 end
-local function giveUpNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to give up")
-    if req.onGiveUp then req.onGiveUp() end
-end
-
-local ui = { completes = 0, progress = nil }
-ns.UI = {
-    SetScanProgress = function(_, f) ui.progress = f end,
-    OnScanComplete = function() ui.completes = ui.completes + 1 ui.progress = nil end,
-}
 
 local now = 100000
 time = function() return now end
 GetTime = function() return 1000 end
 
--- Timers are kept so the test can run one out. A cancelled one never fires.
 local timers = {}
 C_Timer = {
     NewTimer = function(seconds, fn)
@@ -91,12 +77,6 @@ C_Timer = {
     end,
     After = function() end,
 }
-local function live()
-    local out = {}
-    for _, t in ipairs(timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
-    return out
-end
-local function fire(t) t.fired = true t.fn() end
 
 Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
 UnitName = function() return "Tester" end
@@ -158,11 +138,6 @@ C_AuctionHouse.GetReplicateItemInfo = function(index)
 end
 
 local check = Suite.Check
-local function said(text)
-    for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
-    return false
-end
-
 local function wipe() for k in pairs(priceTable) do priceTable[k] = nil end end
 local function fresh()
     wipe()

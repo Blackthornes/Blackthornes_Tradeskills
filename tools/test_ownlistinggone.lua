@@ -41,43 +41,18 @@ time = time or os.time
 
 local POTION = 3928         -- a commodity: sells by the unit, takes copper
 local BELT   = 7357         -- an item auction: whole silver only
-local HERB   = 2453         -- a reagent
-local VIAL   = 3371         -- a second reagent
 
-local POTION_RECIPE, BELT_RECIPE = 101, 102
-
-local settings, bags, vendorSells
-
-local recipes = {
-    [POTION_RECIPE] = {
-        recipeID = POTION_RECIPE, name = "Potion", outputItemID = POTION,
-        quantityMin = 1, quantityMax = 1,
-        reagents = { { itemID = HERB, quantity = 2 }, { itemID = VIAL, quantity = 1 } },
-    },
-    [BELT_RECIPE] = {
-        recipeID = BELT_RECIPE, name = "Belt", outputItemID = BELT,
-        quantityMin = 1, quantityMax = 1,
-        reagents = { { itemID = HERB, quantity = 3 } },
-    },
-}
+local settings
 
 ns.Config = {
     Get = function(_, key) return settings[key] end,
     GetCharacterKey = function() return "Tester-Realm" end,
 }
 
-ns.Recipes = {
-    GetAll = function() return recipes end,
-    GetAny = function(_, recipeID) return recipes[recipeID], "Tester-Realm" end,
-    Get = function(_, recipeID) return recipes[recipeID] end,
-    GetCharacterName = function() return "Tester" end,
-}
+ns.Recipes = {}
 
 ns.Inventory = {
-    GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
-    GetCharacterBagCount = function(_, _, itemID) return bags[itemID] or 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
     GetAltTotal = function() return 0 end,
 }
 
@@ -93,13 +68,10 @@ ns.Scanner = {
 }
 
 ns.Posting = { GetCachedUnitDeposit = function() return nil end }
-
 -- What a vendor PAYS, read by Util.GetVendorSellPrice through the client's
 -- own item cache. sellPrice is the eleventh return.
 C_Item = {
-    GetItemInfo = function(itemID)
-        return "item", "link", 1, 1, 1, "", "", 1, "", "", vendorSells[itemID]
-    end,
+    GetItemInfo = function() end,
 }
 
 local priceTable = {}
@@ -134,8 +106,6 @@ local function Reset()
         priceUnscannedCrafts = true,
     }
 
-    bags = {}
-    vendorSells = {}
     Util._ForgetItemMemo()
     commodityStatus = { [POTION] = true, [BELT] = false }
 

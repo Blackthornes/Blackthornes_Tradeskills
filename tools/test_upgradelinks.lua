@@ -37,8 +37,6 @@ C_Texture = { GetAtlasInfo = function(name) return name == "bags-greenarrow" and
 local ns = {}
 ns.Config = { Get = function() return nil end }
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-ns.UI = { RefreshActiveTab = function() end }
 
 assert(loadfile(lfs_cwd .. "/Logic/Upgrades.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/Theme.lua"))("Blackthornes_TS", ns)

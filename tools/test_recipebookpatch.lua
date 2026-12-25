@@ -156,7 +156,6 @@ check("mid-sweep the book is kept", Book.merged, kept)
 check("and a rebuild is owed", Book.rebuildAfterSweep, true)
 Book.sweeping = nil
 Book.rebuildAfterSweep = false
-Book.sweeping = false
 ns.RECIPE_BOOK.ITEMS[400006] = { 777778, 100 }
 tooltips[400006] = { lines = { { leftText = "Requires Leatherworking (125)" } } }
 Book:LearnSkill(400006)

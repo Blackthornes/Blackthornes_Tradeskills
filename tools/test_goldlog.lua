@@ -18,8 +18,7 @@ date = os.date
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
-local events = {}
-ns.RegisterEvent = function(_, event, fn) events[event] = fn return true end
+ns.RegisterEvent = function() return true end
 
 local realm = "Realm-A"
 ns.Config = { GetRealmKey = function() return realm end }
@@ -199,7 +198,6 @@ check("the first reading writes nothing", GL.lastMoney, 1000)
 money = 900000
 GL:OnMoney(NOW)
 check("nor does a change before the world loads", ns.db.goldLog[realm].days[20261006].other.i, 5)
-money = 1000
 GL.lastMoney = 1000
 GL.ready = true
 money = 1600
@@ -310,7 +308,6 @@ money = 1675
 GL:OnMoney(NOW)
 check("no inbox reading: mail as before", ns.db.goldLog[realm].hours[hour].mail.i, 275)
 GetMoney = nil
-ns.Config.GetCharacterKey = nil
 
 GetInboxHeaderInfo, InRepairMode = nil, nil
 time, date = savedTime, savedDate

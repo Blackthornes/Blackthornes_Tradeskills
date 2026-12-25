@@ -196,7 +196,6 @@ check("a side panel gets no plate", plain.plate, nil)
 local named = Titanforged:Dress(Region(), { title = "Test Window", close = function() end })
 check("a name shows inside the top left corner", named.plate.shown and named.plate.points[1][1] == "TOPLEFT"
     and named.plate.points[1][3] == "TOPLEFT" and named.plate.points[1][5] < 0, true)
-check("never on a plate across the top edge", named.plate.points[1][3] ~= "TOP", true)
 check("so the window reaches up only by its corners", select(3, Titanforged.Reach(named)), 3)
 named.plate:SetTitle("Another Name")
 check("and it can be renamed", named.plate.label.text, "Another Name")

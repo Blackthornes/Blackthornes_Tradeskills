@@ -35,7 +35,6 @@ _G.C_Item = {
   GetItemInfo = function(id)
     if NAMES[id] then return NAMES[id], nil, QUALITY[id] or 1 end
   end,
-  GetItemInfoInstant = function() return nil end,
   RequestLoadItemDataByID = function() end,
 }
 -- A frame passes between each step, as it does in the game: a few recipes a

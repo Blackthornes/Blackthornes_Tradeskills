@@ -39,7 +39,6 @@ local function Label(size)
     return Stub({
         text = "", size = SIZES[size] or size or 12, wrap = false,
         SetText = function(self, value) self.text = tostring(value) end,
-        GetText = function(self) return self.text end,
         SetFont = function(self, _, fontSize) self.size = fontSize end,
         SetWordWrap = function(self, on) self.wrap = on and true or false end,
         GetStringWidth = function(self) return #Plain(self.text) * self.size * 0.6 end,
@@ -52,7 +51,6 @@ local function Frame()
         shown = true, scripts = {},
         Show = function(self) self.shown = true end,
         Hide = function(self) self.shown = false end,
-        SetShown = function(self, on) self.shown = on and true or false end,
         SetScript = function(self, name, fn) self.scripts[name] = fn end,
         CreateTexture = function() return Stub() end,
         CreateFontString = function() return Label() end,
@@ -94,7 +92,6 @@ C_Item = {
 }
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
@@ -134,7 +131,6 @@ ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.Creat
 -- Auction prices: the grey fang has one the addon must never use.
 local AUCTION = { [1] = 100, [2] = 50, [3] = 999, [4] = 2000, [5] = 99999, [6] = 300 }
 ns.Prices = { GetValue = function(_, itemID) return AUCTION[itemID] end }
-ns.Config = { GetCharacterKey = function() return "Player-main" end }
 ns.db = { characters = {
     ["Player-main"] = { name = "Main", bank = { [1] = 20, [2] = 20 }, bankAt = 1000 },
 } }

@@ -33,31 +33,6 @@ C_Timer = {
     NewTicker = function() return { Cancel = noop } end,
 }
 
-local LINEN, WOOL, BAR, SWORD = 2589, 2592, 2840, 9999
-
--- Cloth and bars stack to 20 here, a sword to 1. The stack size is the
--- eighth thing the game says about an item.
-local stackSizes = { [LINEN] = 20, [WOOL] = 20, [BAR] = 20, [SWORD] = 1 }
-C_Item = {
-    GetItemInfo = function(itemID)
-        local stack = stackSizes[itemID]
-        if not stack then return nil end
-        return "item", "link", 1, 1, 1, "Trade Goods", "Cloth", stack
-    end,
-}
-
--- The snapshot's rows: how many, the buyout of the whole row, the item. No
--- GetItemCommodityStatus, so only what is on record says what a commodity is.
-local rows = {}
-C_AuctionHouse = {
-    GetReplicateItemInfo = function(index)
-        local row = rows[index + 1]
-        if not row then return nil end
-        return "x", 0, row[1], 1, true, 1, "", 0, 0, row[2], 0, false, nil,
-            "Rival", "Rival-TestRealm", 0, row[3], true
-    end,
-}
-
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end

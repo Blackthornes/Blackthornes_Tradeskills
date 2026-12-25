@@ -36,7 +36,6 @@ ns.RegisterCommand = function() end
 ns.Warn, ns.Print, ns.PrintRaw, ns.Debug = function() end, function() end, function() end, function() end
 ns.COLORS = {}
 ns.Util = {
-    Count = function(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end,
     CopyDeep = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end,
 }
 ns.Compat = { Get = function() return { tradeskill = { hasAllProfessionLines = true } } end }

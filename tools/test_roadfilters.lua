@@ -17,7 +17,6 @@ local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 ns.Print = function() end
-ns.Debug = function() end
 
 time = function() return 1000 end
 GetTime = function() return 1000 end
@@ -89,26 +88,19 @@ local prices = { [6217] = 30, [10940] = 10, [6338] = 50, [11128] = 80, [10998] =
 ns.Prices = { GetValue = function(_, id) return prices[id] end, scanCount = 1 }
 ns.Vendor = {
   GetUnitPrice = function() return nil end,
-  IsLimited = function() return false end,
-  GetTable = function() return {} end,
 }
 local bags, bank = {}, {}
 ns.Inventory = {
   changes = 1,
   GetBagCount = function(_, id) return bags[id] or 0 end,
   GetBankCount = function(_, id) return bank[id] or 0 end,
-  GetCharacterBagCount = function(_, _, id) return bags[id] or 0 end,
 }
 local known = {}
 ns.Recipes = {
-  GetAny = function() return nil end,
   GetAll = function() return {} end,
   GetAccountWide = function() return known end,
-  GetShortCharacterName = function(_, key) return key end,
-  GetLearnedProfessions = function() return {} end,
 }
 ns.db = { characters = { me = { recipesCachedAt = 5 } } }
-ns.charDb = {}
 
 assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/RecipeBook.lua"))("Blackthornes_TS", ns)

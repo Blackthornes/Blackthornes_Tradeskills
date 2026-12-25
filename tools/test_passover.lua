@@ -1,11 +1,6 @@
 -- A stack whose listing is refused, or skipped in the box, is passed over
 -- for the rest of the visit, so List Next and the mouse wheel move on.
 --
--- The owner's report (2026-11-08): wheel up still broke. The stack on top of the Sell list was refused at the price the
--- check found (or asked about, far under its usual price), and it stayed on
--- top: every click and every wheel turn hit it again and nothing after it
--- was ever listed.
---
 -- What must hold:
 --   1. A refused stack (under the floor, under its cost) is no longer next;
 --      the stack after it is.
@@ -154,18 +149,10 @@ ns.AHQueue = {
     SecondsUntilReady = function() return 1.2, "spacing out requests to the auction house" end,
     Request = function(_, request) queued[#queued + 1] = request; return true end,
 }
-local function SendQueued()
-    local list = queued
-    queued = {}
-    for _, request in ipairs(list) do request.send() end
-end
 
-local posted, keysSearched, browseRows = {}, nil, {}
+local posted = {}
 C_AuctionHouse = {
     PostCommodity = function(_, _, quantity, price) posted[#posted + 1] = { quantity = quantity, price = price } end,
-    MakeItemKey = function(itemID) return { itemID = itemID, itemSuffix = 0 } end,
-    SearchForItemKeys = function(keys) keysSearched = keys end,
-    GetBrowseResults = function() return browseRows end,
 }
 
 ns.UI = { RefreshActiveTab = noop, UpdatePostButton = noop }

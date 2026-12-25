@@ -8,7 +8,6 @@ local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ff" end })
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn =
     function() end, function() end, function() end, function() end
-ns.Util = { Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end }
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
 ns.RegisterCommand = function() end
 time = os.time

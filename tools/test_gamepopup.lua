@@ -150,7 +150,6 @@ local function Said(fragment)
     end
     return false
 end
-
 -- Tradeskills' own question window, as far as Posting uses it.
 local asked
 ns.PostConfirm = {

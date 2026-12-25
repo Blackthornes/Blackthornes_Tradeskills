@@ -31,8 +31,6 @@ time = time or os.time
 -- items, the slots hand back nothing.
 local inbox = {}
 
-ATTACHMENTS_MAX_RECEIVE = 16
-
 GetInboxNumItems = function() return #inbox end
 
 GetInboxHeaderInfo = function(index)
@@ -94,22 +92,12 @@ local itemNames = {
 local cachedByName = {}
 
 C_Item = {
-    GetItemCount = function() return 0 end,
     GetItemInfo = function(item)
         if type(item) == "number" then return itemNames[item] end
         local itemID = cachedByName[item]
         if not itemID then return nil end
         return item, ("|cffffffff|Hitem:%d::::::::::|h[%s]|h|r"):format(itemID, item)
     end,
-}
-C_Container = {
-    GetContainerNumSlots = function() return 0 end,
-    GetContainerItemInfo = function() return nil end,
-}
-
-C_Timer = {
-    After = function() end,
-    NewTimer = function() return { Cancel = function() end } end,
 }
 
 CreateFrame = function()
@@ -119,8 +107,6 @@ CreateFrame = function()
     end
     return frame
 end
-
-GetInventoryItemID = function() return nil end
 
 --------------------------------------------------------------------------------
 -- The addon around it
@@ -148,18 +134,11 @@ ns.Recipes = {
     end,
 }
 
-ns.Queue = { GetAll = function() return {} end }
-
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
 
 local Inventory, Mail = ns.Inventory, ns.Mail
-
--- Inventory and Auctions lean on each other; Auctions is not under test here.
-ns.Auctions = { GetPostedCount = function(_, itemID)
-    return ({ [LINEN_BAG] = 3 })[itemID] or 0
-end }
 
 --------------------------------------------------------------------------------
 
@@ -168,8 +147,6 @@ local check = Suite.Same
 --- Start again with an empty mailbox and an empty ledger.
 local function Reset()
     inbox = {}
-    characterRecord.mail = nil
-    characterRecord.mailAt = nil
     ns.db.mailLedger = {}
     Mail.nameCache = nil
     Mail.isOpen = false

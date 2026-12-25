@@ -38,18 +38,6 @@ ItemLocation = {
     end,
 }
 
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    -- Nothing from C_AuctionHouse: the postable count then comes from the bags
-    -- and the deposit is unknown, which is the away-from-the-auction-house case
-    -- and the one that keeps this test about quantities.
-    HasFunction = function() return false end,
-}
-
 -- Core/Util.lua builds a worker frame at load time. Nothing here drives it.
 CreateFrame = function()
     local frame = {}
@@ -308,11 +296,6 @@ do
         "Waiting, cheapest listing " .. ns.Util.FormatMoney(700, { noColor = true })
         .. ", your least is " .. ns.Util.FormatMoney(900, { noColor = true }))
     check("keeps a short form", held and held.heldShort, "Waiting, others are selling for less")
-    Posting.GetPostPrice = function(self, itemID, link)
-        if itemID == CLOTH then return 900, "floor", "the least you set", false, true end
-        return realPrice(self, itemID, link)
-    end
-
     Posting:SetChosenPrice(CLOTH, 950)
     local chosen = LineFor(CLOTH)
     check("a price typed by hand lists it anyway", chosen and chosen.unitPrice, 950)

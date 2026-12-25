@@ -101,7 +101,6 @@ bags[ME][DUST] = 0
 check("open: the game's 20", Profit:GetCraftableCount(POISON), 20)
 Crafting.isTradeSkillOpen = false
 check("closed: the last count the game gave", Profit:GetCraftableCount(POISON), 20)
-gameCount = 5
 bags[ME][DUST] = 3
 
 print("")

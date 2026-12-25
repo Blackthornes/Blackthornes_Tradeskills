@@ -46,7 +46,6 @@ local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand, ns.RegisterEvent = noop, noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.Util = { HasFunction = function(name) return type(_G[name]) == "function" end }
 
 local settings = { valueOwnedMaterials = true, autoQueueSubCrafts = true,
@@ -319,13 +318,8 @@ do
     check("a buyout counts its listing's quantity", AHBuys:GetPending(CLOTH), 7)
 end
 
--- A bug pass (2026-12-14): only the last item search answered was looked
--- in, so a buyout from one item's listings went uncounted when another
--- item's search answered first (Check Prices Ahead, a page scan's follow-up,
--- Snipe, Buy One). And an auction house error dropped the newest buy asked
--- for, though the game answers in order: a refused buyout then a good one
--- wrote down the refused item at the good one's price.
 print("")
+-- Every item's results are looked in, and the game answers in order.
 print("a buyout after another item's search answered")
 
 do
@@ -521,9 +515,6 @@ do
     Pay(20000)
     check("a failed leather leaves the shaker's buy", CostOf(SHAKER), "1 for 20000")
     check("and the leather never counts", AHBuys:GetPending(LEATHER), 0)
-
-    ns.MethodProfit, ns.DisenchantBuys, ns.DisenchantLedger = nil, nil, nil
-    C_AuctionHouse = nil
 end
 
 print("")
@@ -640,9 +631,6 @@ do
     AHBuys:DropStale()
     check("then it went through", AHBuys:GetPending(CARD), 3)
     check("for the gold that left", CostOf(), "3 for 260000")
-
-    ns.MethodProfit = nil
-    C_AuctionHouse = nil
 end
 
 print("")
@@ -694,10 +682,6 @@ do
         LOWEST[CLOTH] = 10
         return each
     end)(), 6 * G)
-
-    ns.MethodProfit, ns.CraftedCost, ns.BuyLog = nil, nil, nil
-    ns.db.methodLog, ns.db.craftedCosts = nil, nil
-    ns.Config.GetRealmKey, ns.Util.IsBoundOnPickup = nil, nil
 end
 
 print("")
@@ -724,5 +708,3 @@ do
     AHBuys:Prune()
     check("and nothing older than auction mail lasts", #record.ahBuys, 0)
 end
-
-ns.db.queue = {}

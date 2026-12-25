@@ -17,10 +17,6 @@
 
 local ns = {}
 
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn =
-    function() end, function() end, function() end, function() end
-
 ns.Util = {
     HasFunction = function(path)
         return path == "C_AuctionHouse.IsThrottledMessageSystemReady"
@@ -32,8 +28,6 @@ ns.NewModule = function(name)
     ns[name] = m
     return m
 end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
 
 local clock = 0
 GetTime = function() return clock end
@@ -45,14 +39,8 @@ C_AuctionHouse = {
     IsThrottledMessageSystemReady = function() return clientReady end,
 }
 
-_G = _G or {}
 _G.AuctionHouseFrame = {
     ItemSellFrame = { IsShown = function() return sellFrameShown end },
-}
-
-C_Timer = {
-    NewTicker = function() return { Cancel = function() end } end,
-    After = function() end,
 }
 
 local chunk = assert(loadfile(lfs_cwd .. "/Core/AHQueue.lua"))

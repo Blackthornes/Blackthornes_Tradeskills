@@ -15,9 +15,7 @@
 
 local clock = 100
 GetTime = function() return clock end
-time = function() return clock end
 UnitGUID = function() return "Player-1" end
-UnitName = function() return "Ana" end
 C_Item = { GetItemNameByID = function(itemID)
     return ({ [12360] = "Arcanite Bar", [6450] = "Silk Bandage", [6451] = "Heavy Silk Bandage" })[itemID]
 end }

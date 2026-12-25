@@ -66,8 +66,6 @@ local LearnNext = {}
 do
   local ns = { LEARN_SPOTS = learn }
   ns.NewModule = function(name) ns[name] = LearnNext return LearnNext end
-  ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-  ns.Print, ns.Debug = function() end, function() end
   assert(loadfile(lfs_cwd .. "/Logic/LearnNext.lua"))("Blackthornes_TS", ns)
   LearnNext = ns.LearnNext or LearnNext
 end

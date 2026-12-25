@@ -5,7 +5,6 @@
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 local check = Suite.Check
 
-local COST = 4000 -- four of one material at 1000 each
 local ROW = 22
 
 --- A login with one craft for each price given: { name, sells for }.
@@ -102,7 +101,7 @@ local function Shown(made, text)
   end
 end
 
---- The title in the craft pane.
+--- The name on the list row that is picked.
 local function Picked(made)
   for _, row in ipairs(made.list.rows) do
     if row.data and row.selected then return row.data.name end

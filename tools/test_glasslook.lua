@@ -39,12 +39,6 @@ local saved = {}
 for _, name in ipairs({ "CreateFrame", "UIParent", "CreateColor", "GameTooltip", "C_AddOns",
     "IsAddOnLoaded", "GetAddOnEnableState", "UnitName", "BlackthornesUIBar", "BlackthornesOneWindow" }) do saved[name] = rawget(_G, name) end
 
--- Art the pretend client lacks.
-local missing = {}
-
--- Whether this client can desaturate a texture (SetDesaturated's answer).
-local desaturates = false
-
 local function Region(parent)
     local region = { shown = true, parent = parent, scripts = {}, points = {}, alpha = 1,
         width = 0, height = 0, events = {}, children = {} }
@@ -122,7 +116,6 @@ local function Region(parent)
         if not p then return nil end
         return p[1], p[2], p[3], p[4], p[5]
     end
-    region.IsMouseOver = function(self) return self.mouseOver == true end
     region.RegisterEvent = function(self, event) self.events[event] = true end
     region.UnregisterEvent = function(self, event) self.events[event] = nil end
     region.regions = {}
@@ -133,23 +126,13 @@ local function Region(parent)
         return texture
     end
     region.GetRegions = function(self) return unpack(self.regions) end
-    region.GetTextureFileID = function(self)
-        if self.texture == nil or missing[self.texture] then return nil end
-        return 1
-    end
+    region.GetTextureFileID = function(self) return self.texture and 1 or nil end
     region.SetVertexColor = function(self, r, g, b, a) self.vertex = { r, g, b, a } end
-    region.SetDesaturated = function(self, on) self.desaturated = on return desaturates end
     region.CreateFontString = function(self) return Region(self) end
     region.GetParent = function(self) return self.parent end
     region.GetChildren = function(self) return unpack(self.children) end
-    region.GetMinMaxValues = function(self) return self.min or 0, self.max or 0 end
-    region.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
-    region.GetValue = function(self) return self.value or 0 end
-    region.SetValue = function(self, v) self.value = v end
     region.SetTexture = function(self, path) self.texture = path end
     region.SetTexCoord = function(self, ...) self.coords = { ... } end
-    region.SetRotation = function(self, radians) self.rotation = radians end
-    region.SetBlendMode = function(self, mode) self.blend = mode end
     region.SetFrameLevel = function(self, level) self.level = level end
     region.GetFrameLevel = function(self) return self.level or 1 end
     region.GetDrawLayer = function(self) return self.layer end
@@ -163,11 +146,8 @@ end
 
 -- Frames remember their children, so a test can find the ones a widget keeps
 -- to itself (a menu's entries).
-local templates = {}
 CreateFrame = function(_, _, parent, template)
     local frame = Region(parent)
-    frame.template = template
-    templates[#templates + 1] = template
     if type(parent) == "table" and rawget(parent, "children") then
         parent.children[#parent.children + 1] = frame
     end
@@ -176,7 +156,6 @@ end
 UIParent = Region()
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = Region()
-
 --- Load the look's files with Blackthornes UI in the state given:
 --- "loaded", "enabled" (on, loads later), "unloadable", "off" or "missing".
 local function Fresh(state, settings)
@@ -458,7 +437,6 @@ print("below Blackthornes UI's bar")
 do
     Fresh("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
-    check("glass for the bar checks", Glass.On() == true)
     local getTop = UIParent.GetTop
     UIParent.GetTop = function() return 768 end
     local bar = Region()
@@ -493,10 +471,7 @@ end
 
 print("")
 print("the insets a window reads back are the house's own")
--- Butler reads the one window's insets, sets them with its tabs' reach and
--- puts them back as it leaves. Each read gave the bar's room as if the
--- house had asked for it, so every visit to Butler pushed the window's
--- highest spot one bar further down the screen (2026-12-10).
+-- Butler reads them, sets them with its tabs' reach and puts them back.
 do
     Fresh("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
@@ -541,11 +516,8 @@ end
 
 print("")
 print("a panel built before the bar")
--- A panel open at login (Goblin Gold) is built and shown before Blackthornes
--- UI builds its bar: that addon loads after this one. The bar was read only
--- as a frame showed, so it was never counted for such a panel until it was
--- closed and opened again. It is read again once the world comes in, and
--- each time the bar shows, hides or changes size.
+-- A panel open at login is built and shown before Blackthornes UI builds its
+-- bar, so the bar is read again once the world comes in and as it changes.
 do
     Fresh("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
@@ -679,12 +651,8 @@ end
 
 print("")
 print("in a fight")
--- In a fight (2026-12-15). A window holding a secure button (Pets' Feed
--- button, Butler's Bags, Farmer's fishing bars) is protected, and the game
--- blocks an addon changing it in a fight. The bar can move in a fight
--- (Blackthornes UI fits it again as buffs come and go), and held each kept
--- window at once. A protected window now waits for the fight to end; one
--- that isn't follows the bar at once.
+-- The game blocks an addon changing a protected window in a fight, so that
+-- one waits for the fight to end; any other follows the bar at once.
 do
     Fresh("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
@@ -954,8 +922,6 @@ do
     Fresh("missing", { windowStyle = "titanforged" })
     check("a saved Gold Frame pick keeps the gold frame", ns.GlassLook.On() == false)
     check("and Theme.Glass says no", ns.Theme.Glass() == false)
-    Fresh("loaded", { windowStyle = "blizzard" })
-    check("a saved Game pick keeps the game's style", ns.GlassLook.On() == false)
 end
 
 print("")
@@ -1001,7 +967,6 @@ print("window tabs inside the glass (FILE_VERSION 11)")
 do
     Fresh("missing", { windowStyle = "glass" })
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 16 or newer", Glass.FILE_VERSION >= 16)
     local window = Window()
     ns.Titanforged:Dress(window, { title = "Window", close = function() end })
     local body = rawget(window, "glassBody")
@@ -1308,9 +1273,6 @@ end
 print("")
 print("a check box in glass: its groove starts after its name")
 do
-    -- The shared measure takes a size and words in the other addons; here
-    -- it takes a label, so the name was measured as nothing and the groove
-    -- sat on it. The name's own label measures it now.
     Fresh("loaded")
     local box = ns.GlassLook.CheckboxSwitch(Window(), "Show Finished", nil, true)
     local words = box.label:GetStringWidth()
@@ -1324,8 +1286,6 @@ end
 print("")
 print("the one-time card's buttons grow for long words")
 do
-    -- Measured as nothing here before, they stayed 120 wide whatever the
-    -- language.
     Fresh("loaded")
     local words = { ["Keep My Look"] = "Оставить мой вид", ["Try Glass"] = "Попробовать стекло" }
     ns.L = setmetatable({}, { __index = function(_, key) return words[key] or key end })
@@ -1439,8 +1399,6 @@ do
     inner:Show()
     check("and comes back with it", under.shown == true)
 
-    -- Found in review (FILE_VERSION 18): inside the one window the rim is
-    -- put out, and its light must go with it.
     body:SetHosted(true)
     local lit = 0
     for _, tex in ipairs(body.rimGlow) do if tex.shown ~= false then lit = lit + 1 end end

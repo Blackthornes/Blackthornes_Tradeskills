@@ -325,7 +325,6 @@ Snipe.running = false
 ns.ShoppingLists, ns.ListRules, ns.Inventory, ns.Prices = nil, nil, nil, nil
 settings.snipeWatch, settings.snipeList, settings.snipeCap = nil, nil, nil
 
-
 -- 16. Batch size.
 Snipe.batch = nil
 assert(Snipe:BatchSize() == Snipe.BATCH_MOST, "starts at the most")

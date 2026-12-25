@@ -20,16 +20,11 @@ ns.Util = {
             or path == "C_AuctionHouse.QueryOwnedAuctions"
     end,
     GetItemLabel = function(i) return "item" .. tostring(i) end,
-    WhenAuctionReady = function(action) action() end,
 }
 
 ns.db = {}
 ns.Config = { GetRealmKey = function() return "TestRealm" end }
 ns.Scanner = { isAuctionHouseOpen = true }
-ns.Inventory = { GetOwnedCount = function() return 0 end }
-ns.Queue = { GetAll = function() return {} end }
-ns.Recipes = { GetAny = function() return nil end }
-ns.AHQueue = { PRIORITY = { urgent = 10, normal = 50, scan = 90 } }
 
 time = time or os.time
 

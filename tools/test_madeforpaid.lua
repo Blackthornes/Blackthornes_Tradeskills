@@ -37,7 +37,6 @@ ns.Util = {
   GetItemLabel = function(id) return "item" .. tostring(id) end,
   IsBoundOnPickup = function() return false end,
 }
-ns.BagsFull = { MaxStack = function() return 20 end }
 
 local G = 10000
 local LINEN, THREAD, BOLT, SHIRT, RARE, CLOAK, PAIR, ROBE =
@@ -103,7 +102,6 @@ now = now + DAY
 auction[LINEN] = 3 * G                         -- the market went up
 CC:NoteCraft(1)
 check("Made For takes the 1g paid", MadeFor(SHIRT), 1 * G + 100)
-check("thread, never bought, at its worth", MadeFor(SHIRT) - 1 * G, 100)
 CC:NoteCraft(2)
 check("two per craft at what was paid", MadeFor(BOLT), 2 * G)
 CC:NoteCraft(4)

@@ -80,5 +80,4 @@ BlackthornesButler = nil
 check("no Butler: still queued", Queue:Add(20, 1), true)
 check("and nothing raises", (pcall(RunTimers)), true)
 
-ns.db.queue = {}
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end

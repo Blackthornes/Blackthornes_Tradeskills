@@ -1,15 +1,4 @@
--- The wait between two posts, which is not the one it looks like.
---
--- Measured in game on 2026-09-20: posting felt slow, and `/bts throttle` taken
--- during a run read `waiting: 0`, `in the last 15s: 1 of 8 allowed`,
--- `dropped messages: 0`, `backing off: no`, `your clicks: clear to send`. The
--- request queue was idle. It was idle *because* posting never got as far as
--- asking it for anything: only one listing may be in flight at a time, and the
--- next post waits for the previous one to be confirmed against the server.
---
--- Since 2026-10-13 (the owner asked whether the five seconds were still
--- needed) a listing being confirmed no longer holds the next back: each is
--- told apart by its item, so what is asserted is
+-- The wait between two posts: the request queue's, not the last listing's.
 --
 --   1. CanPost and SecondsUntilPostable no longer wait on one listing being
 --      confirmed, only on the queue's own spacing.
@@ -42,11 +31,7 @@ ns.AHQueue = {
 local clock = 100
 GetTime = function() return clock end
 
-local clientReady = true
-
 C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end }
-C_AuctionHouse = { IsThrottledMessageSystemReady = function() return clientReady end }
-_G = _G or {}
 
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
@@ -77,7 +62,6 @@ local function Reset()
     Posting.others = nil
     Posting.blocked = nil
     queueSeconds, queueReason = 0, nil
-    clientReady = true
     ns.Scanner.isAuctionHouseOpen = true
     ns.Scanner.isScanning = false
 end

@@ -289,15 +289,6 @@ local function Game(code, textSize, beforeSave, glass)
     return ns, made
 end
 
---- Every frame made on `parent`'s family that is shown, with its words.
-local function ShownText(frames)
-    local out = {}
-    for _, f in ipairs(frames) do
-        if f.shown and (f.text or "") ~= "" then out[#out + 1] = f end
-    end
-    return out
-end
-
 --------------------------------------------------------------------------------
 -- 1. Switches as wide as their words at Larger text
 --------------------------------------------------------------------------------
@@ -379,7 +370,6 @@ for _, code in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
             local tl, tr, tt = Rect(toolbar)
             local parts = {}
             local function Add(name, frame) parts[#parts + 1] = { name, frame } end
-            for _, child in ipairs({ "professionDropdown", "methodDropdown", "search" }) do end
             local search = made.searches[1]
             Add("search", search)
             for _, switch in ipairs(made.switches) do

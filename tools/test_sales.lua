@@ -113,9 +113,6 @@ local selectView, selectPeriod, viewTabs, periodTabs, whoTabs, tradeSwitch
 ns.Widgets = {
     CreateSearchBox = function() return Stub() end,
     CreateDropdown = function(_, options, onSelect)
-        local first = options and options[1] and options[1].value
-        if first == "sales" then selectView = onSelect end
-        if first == "session" then selectPeriod = onSelect end
         return Stub()
     end,
     CreateTabStrip = function(_, tabs, onSelect)
@@ -391,7 +388,6 @@ check("and the item is dated by its most recent event", linen.lastAt, NOW - 50)
 print("")
 print("The By item view")
 
-tab.refresh()  -- still in the Recent view: sales only
 check("the event list shows only what sold", #listData, 3)
 
 assert(selectView, "Tab_Sales did not hand over its view pages' callback")
@@ -830,7 +826,6 @@ selectView("sales")
 print("")
 print("The Trades page: trades with other players (a player asked, 2026-12-21)")
 do
-    ns.NewModule = function(name) local m = {} ns[name] = m return m end
     assert(loadfile(lfs_cwd .. "/Logic/TradeSales.lua"))("Blackthornes_TS", ns)
     saved.salesMethodsFolded, saved.countFairTrades = "", true
     local seen = {}

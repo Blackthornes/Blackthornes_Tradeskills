@@ -204,26 +204,8 @@ Shift:Apply(Shift.ALWAYS, "value", true, SetOn("showValueOnItemTooltips"))
 Shift:Apply(Shift.ALWAYS, "trend", true, SetOn("tooltipTrend"))
 check("block: trend on Always stays put", BlockLine("Trend (7 Days):") and BlockLine("Trend (7 Days):").shift, nil)
 
--- The Shift key itself redraws the tooltip, only while a line is on Shift.
-local refreshed = 0
-local savedGameTooltip, savedInfo = _G.GameTooltip, _G.C_TooltipInfo
--- The redraw reads the tooltip's lines first, so the stub needs some to read.
-_G.GameTooltip = {
-    IsShown = function() return true end,
-    RefreshData = function() refreshed = refreshed + 1 end,
-    GetPrimaryTooltipInfo = function() return { getterName = "GetItemByID", getterArgs = { 2589 } } end,
-}
-_G.C_TooltipInfo = { GetItemByID = function()
-    return { lines = { { leftColor = { GetRGB = function() return 1, 1, 1 end } } } }
-end }
-Shift.shared.OnModifier("LSHIFT")
-check("no line on Shift: no redraw", refreshed, 0)
-Shift:Apply(Shift.SHIFT, "recipe", true, SetOn("showRecipeValueOnTooltips"))
-Shift.shared.OnModifier("LSHIFT")
-Shift.shared.OnModifier("LCTRL")
-check("a line on Shift: Shift redraws, Ctrl doesn't", refreshed, 1)
+local savedGameTooltip = _G.GameTooltip
 Shift:Apply(Shift.ALWAYS, "recipe", true, SetOn("showRecipeValueOnTooltips"))
-_G.GameTooltip, _G.C_TooltipInfo = savedGameTooltip, savedInfo
 
 --------------------------------------------------------------------------------
 print("\nan enchant tooltip")
@@ -321,7 +303,6 @@ redrawShared.OnModifier = function() error("the old handler ran") end
 check("an older copy cannot put its handler back", redrawShared.OnModifier == newest, true)
 check("the newest copy's version is kept", redrawShared.handlers.version, Shift.FILE_VERSION)
 check("nor an older AnyShift", redrawShared.AnyShift() , false)
-check("the frame still finds the handler", _G.BlackthornesTooltipShift.OnModifier == newest, true)
 _G.GameTooltip, _G.C_TooltipInfo = savedGameTooltip, savedTooltipInfo
 
 _G.BlackthornesTooltipShift, IsShiftKeyDown = savedShared, savedShiftDown

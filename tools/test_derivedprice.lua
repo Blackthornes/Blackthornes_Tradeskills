@@ -10,11 +10,8 @@
 -- valued at what they are worth rather than at what is left to pay for them.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 -- Core/Util.lua builds a worker frame at load time; it only has to exist.
 CreateFrame = function()
@@ -25,7 +22,6 @@ CreateFrame = function()
     return frame
 end
 
-GetTime = function() return os.clock() end
 time = time or os.time
 
 --------------------------------------------------------------------------------
@@ -70,8 +66,6 @@ ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
     GetCharacterBagCount = function(_, _, itemID) return bags[itemID] or 0 end,
     GetBankCount = function() return 0 end,
-    GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
-    GetAltTotal = function() return 0 end,
 }
 
 -- What a merchant CHARGES for a reagent. Nothing is sold by one here, so the
@@ -82,14 +76,12 @@ ns.Vendor = { GetUnitPrice = function() return nil end }
 local commodityStatus = {}
 ns.Scanner = {
     GetCommodityStatus = function(_, itemID) return commodityStatus[itemID] end,
-    IsCommodity = function(_, itemID) return commodityStatus[itemID] == true end,
 }
 
 ns.Posting = { GetCachedUnitDeposit = function() return nil end }
 
 ns.Auctions = {
     GetRoom = function() return nil, 0, 0, 0, nil, 0 end,
-    GetPostedCount = function() return 0 end,
 }
 
 -- What a vendor PAYS, read by Util.GetVendorSellPrice through the client's

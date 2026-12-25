@@ -11,7 +11,6 @@ local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 local commands = {}
 ns.RegisterCommand = function(name, _, fn) commands[name] = fn end
-ns.Print = function() end
 
 -- Pretend items: 1 Silk Cloth (white), 2 Broken Fang (grey), 3 an item the
 -- client hands back as a secret name, 4 an item the client has not loaded.

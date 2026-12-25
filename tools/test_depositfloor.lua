@@ -12,12 +12,8 @@
 Suite.Keep({ "time", "GetTime", "C_Timer", "Enum" })
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-ns.Util = { HasFunction = function() return false end, FormatMoney = tostring }
 
 local settings = { postDuration = 2 }
 ns.Config = { Get = function(_, key) return settings[key] end }
@@ -26,9 +22,6 @@ ns.Scanner = { isAuctionHouseOpen = false }
 
 local clock = 1794268800 + 1000
 time = function() return clock end
-GetTime = function() return clock end
-C_Timer = { After = function() end, NewTimer = function() return { Cancel = function() end } end,
-    NewTicker = function() return { Cancel = function() end } end }
 Enum = Enum or { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
 
 assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)

@@ -106,43 +106,6 @@ local function NewClient(name, realmKey)
     return client
 end
 
-local clients = {}
-local sentToChannel = 0
-
---- Drip, send and deliver until everything has gone. A channel message
---- reaches everyone in the channel, the sender too, as the probe saw.
-local function Run(rounds)
-    for _ = 1, rounds or 600 do
-        uptime = uptime + 3
-        local busy = false
-        for _, client in ipairs(clients) do
-            current = client
-            client.ns.RealmPrices:Drip()
-            client.ns.Comm:Pump()
-            if client.ns.Comm:Pending() > 0 or (client.ns.RealmPrices.outbox and #client.ns.RealmPrices.outbox > 0) then
-                busy = true
-            end
-        end
-        local batch = network
-        network = {}
-        for _, message in ipairs(batch) do
-            if message.channel == "CHANNEL" then sentToChannel = sentToChannel + 1 end
-            for _, client in ipairs(clients) do
-                local shown
-                for channelName, id in pairs(client.channels) do
-                    if message.channel == "CHANNEL" and tostring(id) == message.target then shown = channelName end
-                end
-                if shown then
-                    current = client
-                    client.ns.Comm:CHAT_MSG_ADDON("CHAT_MSG_ADDON", "BTSshare", message.text, "CHANNEL",
-                        message.from .. "-Realm", "4. " .. shown, 0, 4, shown)
-                end
-            end
-        end
-        if not busy and #batch == 0 then return end
-    end
-end
-
 local function Scan(client, prices, at)
     current = client
     local table = client.ns.Prices:GetTable()
@@ -190,7 +153,7 @@ print("\nto the realm")
 
 local ana = NewClient("Ana", "Forever-Alliance")
 local bob = NewClient("Bob", "Forever-Alliance")
-clients = { ana, bob }
+local clients = { ana, bob }
 for _, client in ipairs(clients) do
     current = client
     client.ns.RealmPrices:Join()

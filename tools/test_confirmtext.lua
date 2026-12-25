@@ -11,26 +11,11 @@ local ns = {}
 ns.COLORS = setmetatable({ accent = "ffc8a44d" }, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 
 ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     Comma = tostring,
     FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    FormatAgeAgo = function() return "" end,
     GetItemLabel = function(i) return "item" .. tostring(i) end,
-    GetMaxStackSize = function() return 20 end,
-    UnitPriceFromStack = function(_, buyout, quantity) return math.floor(buyout / (quantity or 1)) end,
-    HasFunction = function() return false end,
-    ItemAuctionPrice = function(p) if p < 100 then return 100 end return math.floor(p / 100) * 100 end,
-    IsItemAuctionPrice = function(p) return p >= 100 and p % 100 == 0 end,
-    -- No AHQueue here, so the search goes out at once.
-    WhenAuctionReady = function(action) action() end,
 }
 
 local priceTable = {}
@@ -41,34 +26,14 @@ ns.Config = {
         return nil
     end,
     GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
 }
 ns.db = {}
 ns.Cost = { FindRecipeForItem = function() return nil end }
 ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-ns.Auctions = { GetPostedCount = function() return 0 end }
 ns.AHQueue = { PRIORITY = { urgent = 10, normal = 50, scan = 90 } }
 
 time = time or os.time
-GetTime = function() return 100 end
 Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
-
--- Timers are collected so the five-second fallback can be fired by hand.
-local timers = {}
-C_Timer = {
-    NewTimer = function(_, fn) return { Cancel = function() end } end,
-    After = function(_, fn) timers[#timers + 1] = fn end,
-    NewTicker = function() return { Cancel = function() end } end,
-}
-
-local searches = 0
-C_AuctionHouse = {
-    MakeItemKey = function(itemID) return { itemID = itemID } end,
-    SendSearchQuery = function() searches = searches + 1 return true end,
-    GetNumItemSearchResults = function() return 0 end,
-}
 
 assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
@@ -143,8 +108,16 @@ check("no market value reads none", unknown[1] == "Average Market Value: none")
 -- Listing below what it cost to make: the one extra line allowed.
 ns.Cost.FindRecipeForItem = function() return 1 end
 ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-ns.Profit.Analyse = function() return { costPerUnit = 600 } end
 ns.Profit.UnitCostForSale = function() return 600 end
 local loss = lines(Posting:BuildConfirmText(3530, 1, 240, { state = "fresh" }))
 check("a loss adds one line", #loss == 5 and loss[4]:find("Below the 600 it cost to make", 1, true) ~= nil)
 check("and the question stays last", loss[5] == "List it at this price, or skip it.")
+
+-- The question window is handed the item, for its icon, and the same words.
+Prices:Record(2589, 500, 450, 20, time(), 450, nil)
+local asked
+ns.PostConfirm = { Show = function(_, ask) asked = ask; return true end }
+Posting:Confirm(2589, 1, 400, { state = "fresh" })
+check("the item goes along for its icon", asked and asked.itemID == 2589)
+check("with its own words", asked and #lines(asked.text) >= 4)
+ns.PostConfirm = nil

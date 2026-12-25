@@ -14,11 +14,9 @@ ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function() return true end
-local warnings = {}
 local printed = {}
 ns.Print = function(msg) printed[#printed + 1] = msg end
-ns.PrintRaw, ns.Debug = function() end, function() end
-ns.Warn = function(msg) warnings[#warnings + 1] = msg end
+ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 
 ns.Util = {
     Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
@@ -44,7 +42,6 @@ ns.Config = {
 }
 ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
 ns.db = {}
-ns.Auctions = { GetOwnMinPrice = function() return nil end }
 
 -- A queue that holds requests until the test says the budget lets one go,
 -- which is what the real one does eight times in any fifteen seconds.
@@ -61,18 +58,6 @@ local function sendNext()
     assert(req, "nothing was waiting to be sent")
     return req.send()
 end
-local function giveUpNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to give up")
-    if req.onGiveUp then req.onGiveUp() end
-end
-
-local ui = { completes = 0, progress = nil }
-ns.UI = {
-    SetScanProgress = function(_, f) ui.progress = f end,
-    OnScanComplete = function() ui.completes = ui.completes + 1 ui.progress = nil end,
-}
-
 time = os.time
 GetTime = function() return 1000 end
 
@@ -121,9 +106,6 @@ ns.Util.NewWorker = function(opts)
     end, IsRunning = function() return false end }
 end
 ns.Util.UnitPriceFromStack = function(_, total) return total end
-ns.Util.GetMaxStackSize = function() return 20 end
-Scanner.IsCommodity = function() return false end
-Scanner.GetCommodityStatus = function() return false end
 
 local SWORD, AXE = 9999, 9998
 local rows = { { 1, 5000, SWORD }, { 1, 7000, AXE } }
@@ -144,9 +126,7 @@ end
 
 print("\na quick full scan that is slow to answer")
 
---------------------------------------------------------------------------------
 -- The wait is long enough for a big auction house
---------------------------------------------------------------------------------
 
 Scanner:StartFullScan()
 sendNext()
@@ -163,9 +143,7 @@ check("the wait was stopped", wait.cancelled == true)
 check("it counts as answered", ns.db.lastReplicateAnswered ~= nil)
 check("and the scan is finished", not Scanner.isScanning and not Scanner.isReading)
 
---------------------------------------------------------------------------------
 -- An answer after the wait still takes over from the page-by-page scan
---------------------------------------------------------------------------------
 
 for k in pairs(priceTable) do priceTable[k] = nil end
 timers, queue, printed, replicateCount = {}, {}, {}, 0
@@ -191,9 +169,7 @@ browseResults = { { itemKey = { itemID = 123 }, minPrice = 10, totalQuantity = 1
 Scanner:OnBrowseResults()
 check("a page landing after the stop asks for no more", #queue == 0 and not Scanner.isBrowsing)
 
---------------------------------------------------------------------------------
 -- An answer after the page-by-page scan finished is still read
---------------------------------------------------------------------------------
 
 for k in pairs(priceTable) do priceTable[k] = nil end
 timers, queue, printed, replicateCount, browseResults, full = {}, {}, {}, 0, {}, false
@@ -218,9 +194,7 @@ for k in pairs(priceTable) do priceTable[k] = nil end
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("one request is read once", Prices:Get(SWORD) == nil)
 
---------------------------------------------------------------------------------
 -- Somebody else's quick scan, or one after the auction house closed
---------------------------------------------------------------------------------
 
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("an answer the addon did not ask for is left alone", Prices:Get(SWORD) == nil and not Scanner.isScanning)

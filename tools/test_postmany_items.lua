@@ -1,10 +1,7 @@
 -- Different items listed back to back, each confirmed on its own.
 --
--- Asked 2026-10-13: whether the 5 second wait between listings was still needed
--- Each listing used to be read back from the auction house before any other
--- item could go up, about five seconds a listing. The auction house itself
--- only asks for about a second between requests, so now a different item
--- goes up after that spacing, up to Posting.MAX_CONFIRMING items being
+-- A different item goes up after the auction house's own spacing, about a
+-- second between requests, up to Posting.MAX_CONFIRMING items being
 -- confirmed at once, and one reading of your auctions settles all of them.
 --
 -- What must hold:

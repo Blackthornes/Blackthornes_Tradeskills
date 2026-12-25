@@ -91,14 +91,8 @@ C_Item = {
   end,
 }
 
-local ItemTooltip
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); ItemTooltip = m; return m end
-  local chunk = assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))
-  chunk("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/ItemTooltip.lua"))("Blackthornes_TS", ns)
+local ItemTooltip = ns.ItemTooltip
 
 -- OnEnable installs hooks, which need a game. The counters it also sets up are
 -- read by Decorate, so they are set here instead.
@@ -175,7 +169,6 @@ check("and is not muted", lines[1][3], nil)
 -- Rule 1. Each of these is a different unknown; none of them is a price.
 lines = ItemTooltip:LinesFor(SILK_CLOTH, nil)
 check("a scanned-but-unsold item is not priced", lines[1][2], "not scanned yet")
-assert(lines[1][2] ~= "<0>", "a stored zero must never print as a price")
 
 -- Rule 2. This is sellable, so say which unknown it is.
 lines = ItemTooltip:LinesFor(RUNECLOTH, nil)

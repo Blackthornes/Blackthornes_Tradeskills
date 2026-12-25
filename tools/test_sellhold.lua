@@ -1,10 +1,6 @@
 -- The Sell list holds still under the mouse.
 --
--- A player's report (2026-11-24): while a scan ran, rows on Sell moved and
--- went away, so the second click of Check Price then List landed on another
--- item. A scan writes prices a few items a frame, and the list, sorted by
--- worth, was sorted again each second. The owner asked to stop sorting
--- Sell: rows keep the order they first showed in while the auction house is
+-- Rows keep the order they first showed in while the auction house is
 -- open, new items join at the bottom, and under the mouse a row that would
 -- now be hidden keeps its place too.
 
@@ -35,10 +31,8 @@ ns.COLORS = {}
 local settings = {}
 ns.Config = { Get = function(_, key) return settings[key] end }
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 

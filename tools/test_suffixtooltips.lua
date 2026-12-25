@@ -235,8 +235,6 @@ do
     local link = ns.Prices.SuffixLink and ns.Prices.SuffixLink(CAPTAIN, MAGIC_KEY)
     check("a suffix with a known bonus has a link", link and NameOf(link), "Captain's Breastplate of Magic")
     check("one without has none", ns.Prices.SuffixLink and ns.Prices.SuffixLink(CAPTAIN, 14999), nil)
-    local opened = link and C_Item.GetItemInfo(link)
-    check("and the link names the suffix", opened, "Captain's Breastplate of Magic")
 
     local prices = ns.Prices
     local ui = NewNs()
@@ -246,7 +244,6 @@ do
     ui.Prices = { SuffixLink = prices.SuffixLink, GetTable = function() return {} end }
     ui.Mail = { GetLedger = function() return { entries = {} } end }
     ui.db = { characters = {} }
-    local listOpts
     ui.Widgets = setmetatable({
         ShowItemTooltip = Recorder().ShowItemTooltip,
         CreateScrollList = function(_, opts) listOpts = opts; return Frame() end,
@@ -342,14 +339,11 @@ do
     end
     local row = Frame()
     listOpts.createRow(row)
-    if row and sorcererSale then
-        listOpts.updateRow(row, sorcererSale)
-        local shown = ns.Util.StripColors and ns.Util.StripColors(row.name:GetText()) or row.name:GetText()
-        check("the sale's row names the suffix", shown and shown:match("%[?(Royal Cape[^%]|]*)"),
-            "Royal Cape of the Sorcerer")
-    else
-        check("a sale's row could be drawn", row ~= nil and sorcererSale ~= nil, true)
-    end
+    check("a sale's row could be drawn", sorcererSale ~= nil, true)
+    listOpts.updateRow(row, sorcererSale)
+    local shown = ns.Util.StripColors and ns.Util.StripColors(row.name:GetText()) or row.name:GetText()
+    check("the sale's row names the suffix", shown and shown:match("%[?(Royal Cape[^%]|]*)"),
+        "Royal Cape of the Sorcerer")
 
     listOpts.onClick(sorcererSale)
     check("picking the sale shows its suffix in the pane", detailTitle and

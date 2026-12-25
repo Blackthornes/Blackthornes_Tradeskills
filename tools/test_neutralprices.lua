@@ -29,11 +29,7 @@ time = time or os.time
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    HasFunction = function() return false end,
     GetItemLabel = function(i) return "item" .. tostring(i) end,
 }
 ns.NewModule = function(name) local m = { RegisterEvent = function() end }; ns[name] = m; return m end

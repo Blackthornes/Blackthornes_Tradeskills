@@ -76,9 +76,7 @@ local function EdgeShown(spot)
 end
 local function Width(spot) return spot._w end
 
---------------------------------------------------------------------------------
 print("Sell")
---------------------------------------------------------------------------------
 
 PostPanel.ShownLines = function() return {
     { itemID = 1001, link = LINK, label = "Thing 1", count = 5, postQuantity = 5, maxQuantity = 5,
@@ -135,9 +133,7 @@ check("no Prices tab, no spot", not spot:IsShown())
 ns.PricesUI = prices
 spot:Follow()
 
---------------------------------------------------------------------------------
 print("Buy")
---------------------------------------------------------------------------------
 
 local shopping = PostPanel.shoppingList
 shopping:SetHeight(400)
@@ -167,9 +163,7 @@ shopping:SetData({ { kind = "group", group = "queue", label = "Craft Queue:", to
 check("a group's bar has no spot", not buyRow.priceSpot:IsShown())
 PostPanel.grouped = nil
 
---------------------------------------------------------------------------------
 print("Lists")
---------------------------------------------------------------------------------
 
 local Lists, View = ns.ShoppingLists, ns.ShoppingListsView
 local index = Lists:Make("Potions")

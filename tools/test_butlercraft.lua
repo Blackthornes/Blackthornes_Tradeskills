@@ -19,15 +19,11 @@ ns.NewModule = function(name) local m = {} ns[name] = m return m end
 local SELF = "Player-1"
 ns.db = { characters = { [SELF] = { name = "Mia", realm = "R", faction = "Alliance", professions = {} } } }
 ns.Config = { GetCharacterKey = function() return SELF end, Get = function() end }
-ns.Prices = { GetValue = function() return nil end }
 ns.Disenchanter = { Knows = function() return false end }
 ns.Queue = { version = 0, GetAll = function() return {} end }
 ns.QueueMail = { GetDeliveries = function() return {} end }
 ns.Disenchant = {
-  GetItemFacts = function() return nil end,
-  IsDisenchantable = function() return false end,
 }
-ns.RecipeBook = { Get = function() return nil end, IsCrafted = function() return false end }
 
 local WOOL, BOLT, DUST, SEED, OIL, OTHER = 2592, 2997, 10940, 17034, 20744, 9999
 local recipes = {

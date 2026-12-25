@@ -1,9 +1,7 @@
 -- Several copies of an item that does not stack, in one listing click.
 --
--- Asked 2026-10-04: Mana Oils do not stack, so each went up on its own
--- click with the wait for the last one in between. An item that cannot stack
--- and has no random suffix may now list every copy at once (one auction
--- each); a stackable item auction still lists one slot. A batch that comes
+-- An item that cannot stack and has no random suffix lists every copy at once
+-- (one auction each); a stackable item auction still lists one slot. A batch that comes
 -- back with only one listed turns this off for the session.
 
 local ns = {}
@@ -47,18 +45,6 @@ ItemLocation = {
     CreateFromBagAndSlot = function(_, bag, slot)
         return { bag = bag, slot = slot, IsValid = function() return true end }
     end,
-}
-
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    -- Nothing from C_AuctionHouse: the postable count then comes from the bags
-    -- and the deposit is unknown, which is the away-from-the-auction-house case
-    -- and the one that keeps this test about quantities.
-    HasFunction = function() return false end,
 }
 
 -- Core/Util.lua builds a worker frame at load time. Nothing here drives it.
@@ -197,16 +183,12 @@ Posting.pending = { itemID = OIL, quantity = 1, many = false, postedBefore = 0, 
 Posting:ResolvePending(0, false)
 check("a single listing failing changes nothing", Posting.manyRefused[OIL] == true, false)
 
--- Reported 2026-10-04: listing several at once worked only some of the
--- time. One doubtful reading turned it off for every
--- item for the rest of the session.
 print("")
 print("one doubtful reading does not turn it off")
 
 Reset()
 Posting.pending = { itemID = OIL, quantity = 3, many = true, postedBefore = 0, idsBefore = {} }
 Posting:ResolvePending(1, true)
-maxStacks[BAND] = 1
 bags[0][6].link, bags[0][7].link = nil, nil
 check("another item still lists together", LineFor(BAND).maxQuantity, 2)
 

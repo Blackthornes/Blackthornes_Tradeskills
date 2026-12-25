@@ -90,5 +90,3 @@ sub = "Northshire Valley"
 Crafting:OnZoneChanged()
 check("a new subzone looks again", (Crafting:GetReadiness(10)), true)
 check("and Craft Next goes back to it", Next(), "Bolt")
-
-ns.db.queue = {}

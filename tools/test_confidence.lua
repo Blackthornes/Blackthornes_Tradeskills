@@ -15,11 +15,8 @@
 -- is no weakness, so there is no reason.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 -- Core/Util.lua builds a worker frame at load time. Nothing here drives it;
 -- it only has to exist so the file loads outside the client.
@@ -30,8 +27,6 @@ CreateFrame = function()
     end
     return frame
 end
-
-GetTime = function() return os.clock() end
 
 local priceTable = {}
 ns.Config = {
@@ -72,7 +67,6 @@ do
     local confidence, reason = Prices:GetConfidence(ITEM)
     check("confidence is high", confidence > 0.95, true)
     check("and nothing is blamed for it", reason, nil)
-    check("in particular not the freshest thing about it", reason == "stale data", false)
 end
 
 --------------------------------------------------------------------------------
@@ -102,7 +96,6 @@ check("the lowest score wins, not the first test",
 print("")
 print("never seen at all")
 
-priceTable[9999] = nil
 do
     local confidence, reason = Prices:GetConfidence(9999)
     check("no confidence", confidence, 0)

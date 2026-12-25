@@ -32,15 +32,12 @@ end
 
 local function Frame()
   local f = Label()
-  f.CreateFontString = function() return Label() end
   f.CreateTexture = function() return Stub() end
-  f.IsVisible = function() return true end
   return f
 end
 
 CreateFrame = function() return Frame() end
 GameTooltip = Stub()
-C_Timer = { After = function() end }
 C_Item = { GetItemInfo = function() return "item" end }
 
 ns.Theme = {
@@ -75,16 +72,12 @@ ns.Widgets = {
     list.SetData = function(self, d) self.data = d end
     return list
   end,
-  ShowItemOnly = function() end,
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 ns.Util = {
   FormatMoney = function(c) return tostring(c) .. "c" end,
-  GetItemLabel = function(id) return "item" .. id end,
-  ColorItemName = function(_, name) return name end,
   ColoredItemName = function(id) return "item" .. tostring(id) end,
-  GetItemName = function(id, fallback) return fallback or ("item" .. tostring(id)) end,
   Uncolored = function(t) return t end,
   -- Item 12 is green; the others the client has not sent yet.
   GetItemQualityColor = function(id) if id == 12 then return 0.1, 1, 0 end end,
@@ -113,7 +106,6 @@ local rows = {
 ns.CraftOrFarm = {
   HasFarmer = function() return hasFarmer end,
   Rows = function() return rows, false end,
-  Build = function() end,
 }
 
 assert(loadfile(lfs_cwd .. "/UI/Columns.lua"))("Blackthornes_TS", ns)
@@ -187,7 +179,6 @@ check("the hover holds the note", type(detail.ways[1].hoverLines) == "table"
 list.opts.onClick(rows[1], nil, "LeftButton")
 check("the Farmer note sits on Farm it, then craft",
   detail.ways[1].hoverLines[#detail.ways[1].hoverLines]:find("Blackthornes Farmer", 1, true) ~= nil, true)
-ns.Theme.TextWidth = nil
 
 print("\nyour time: no Farmer")
 hasFarmer = false

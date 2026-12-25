@@ -12,7 +12,6 @@ local check = Suite.Check
 local function Frame()
     local frame = {}
     function frame.RegisterEvent() end
-    function frame.UnregisterEvent() end
     function frame.SetScript(self, name, fn) self[name] = fn end
     return frame
 end

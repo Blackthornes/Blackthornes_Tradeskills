@@ -48,9 +48,7 @@ local settings = { undercutCopper = 1, auctionCut = 0.05, expectedRelists = 1, m
 local ns = {}
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-local events = {}
-ns.RegisterEvent = function(owner, event, fn) events[event] = function(...) return fn(owner, event, ...) end end
-ns.RegisterCommand = noop
+ns.RegisterCommand, ns.RegisterEvent = noop, noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 ns.db = {}
 
@@ -67,7 +65,6 @@ ns.Recipes = {
     GetAccountWide = function() return recipes end,
     GetCharacterName = function() return "Me" end,
     IsDropped = function() return false end,
-    GetDisplayLink = function() return "[Linen Belt]" end,
 }
 ns.Inventory = {
     GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
@@ -119,7 +116,6 @@ check("an hour is the profit over the time", near(plans.buy.perHour, plans.buy.p
 check("buying earns more an hour here", plans.best.kind, "buy")
 check("the powder is made in the make plan", plans.make.made[POWDER], true)
 
--- Powder at 6c: buying saves little, making takes 15s longer... still buy?
 -- Powder listed at 200c: making wins.
 ns.Prices:Record(POWDER, 200, 200, 500, time(), 200, nil)
 plans = Profit:Analyse(DYN_RECIPE, nil, "auction").hourPlans

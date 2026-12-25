@@ -95,7 +95,6 @@ assert(Snipe.pending.phase == "planned", "ready for the next click, got " .. tos
 assert(Snipe.pending.count == 3 and Snipe.pending.expected == 270)
 assert(#started == 0, "no price asked outside a click")
 assert(known[40] == true, "what the answer showed is kept")
--- Old timers must not take the planned buy away early.
 assert(Snipe:Pay() == "checking" and #started == 1 and Snipe.pending.fromClick)
 handlers.COMMODITY_PRICE_UPDATED(nil, nil, 90, 270)
 assert(Snipe.pending.phase == "quoted" and Snipe.pending.total == 270)

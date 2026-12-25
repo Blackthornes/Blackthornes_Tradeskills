@@ -23,7 +23,6 @@ CreateFrame = function()
         if type(k) == "string" and k:match("^%u") then return noop end
     end })
 end
-GetTime = function() return 1000 end
 time = function() return 100000 end
 
 local BAG, SATCHEL, WOOL = 4245, 4246, 2592       -- the satchel: never scanned
@@ -80,7 +79,6 @@ ns.Recipes = {
 ns.Inventory = {
     GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
     GetBankCount = function() return 0 end, GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
 }
 ns.Vendor = { GetUnitPrice = function() return nil end }
 ns.Scanner = { GetCommodityStatus = function(_, itemID) return not itemAuction[itemID] end }

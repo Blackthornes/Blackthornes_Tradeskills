@@ -14,9 +14,9 @@ local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 local printed = {}
+ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 ns.Print = function(text) printed[#printed + 1] = text end
 
 local clock = 1000000
@@ -248,7 +248,6 @@ print("\nfinished crafts come before materials for the same character")
 local characters = freshCharacters()
 characters[BOB].recipes[30] = { recipeID = 30, name = "Spare Bolt", outputItemID = 9999,
     quantityMin = 1, quantityMax = 1, reagents = { { itemID = BOLT, quantity = 1 } } }
-characters[LOOM].recipes[30] = nil
 loginAs(BOB, {})
 ns.db = { queue = {}, characters = characters }
 Queue:Add(10, 1)
@@ -458,7 +457,6 @@ print("\nat a vendor, only your own crafts' materials are bought")
 -- The owner, 2026-11-27: the Buy button at a vendor took what an alt's crafts
 -- use too, which then had to be mailed. A vendor that sells wool and thread:
 -- Bob buys the thread for his bag, and leaves the wool for Loom's bolts.
-ns.AHBuys = nil
 assert(loadfile(lfs_cwd .. "/Data/Vendor.lua"))("Blackthornes_TS", ns)
 local Vendor = ns.Vendor
 Vendor.isMerchantOpen = true

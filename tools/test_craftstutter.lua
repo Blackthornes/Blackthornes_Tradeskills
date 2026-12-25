@@ -35,7 +35,6 @@ _G.GetTime = function() return now end
 local timers = {}
 _G.C_Timer = {
   After = function(_, fn) timers[#timers + 1] = fn end,
-  NewTicker = function() return { Cancel = function() end } end,
 }
 local function NextFrame()
   now = now + 0.016
@@ -45,8 +44,6 @@ local function NextFrame()
 end
 _G.C_Item = {
   GetItemQualityByID = function() return 1 end,
-  GetItemInfo = function() return nil end,
-  GetItemInfoInstant = function() return nil end,
 }
 
 -- Twenty recipes, each made from one mat, all for sale.
@@ -57,8 +54,6 @@ for id = 1, 20 do
 end
 ns.Recipes = {
   GetAny = function(_, id) worked = worked + 1; return RECIPES[id] end,
-  GetAll = function() return RECIPES end,
-  Count = function() return 20 end,
 }
 ns.Cost = {
   GetReagentUnitCost = function() return 100, "auction" end,
@@ -120,13 +115,11 @@ local function Region(text)
     text = text,
     GetText = function(self) return self.text end,
     GetStringWidth = function(self) return #(self.text or "") * 6 end,
-    GetUnboundedStringWidth = function(self) return #(self.text or "") * 6 end,
     GetJustifyH = function() return "LEFT" end,
     GetLeft = function() edges = edges + 1; return 20 end,
     GetRight = function() edges = edges + 1; return 300 end,
     GetWidth = function() edges = edges + 1; return 280 end,
     IsShown = function() return true end,
-    SetWidth = function() end,
   }
 end
 local function Label()

@@ -178,7 +178,6 @@ Pass(Snipe.REST * 3 + 0.1)
 assert(requests.snipe.send() == true)
 local before = Snipe:BatchSize()
 Snipe.batch = 30
-before = Snipe:BatchSize()
 requests.snipe.onGiveUp()
 assert(Snipe:BatchSize() < before, "no answer: fewer next time")
 

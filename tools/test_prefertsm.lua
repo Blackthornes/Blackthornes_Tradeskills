@@ -97,8 +97,6 @@ settings.staleAfterSeconds = 48 * 3600
 Scan(4, 500, 2)
 check("a 2 hour old scan gives way to TSM", Prices:GetValue(4) == 900)
 
-check("an item never scanned takes TSM's price", Prices:GetValue(4) == 900)
-
 -- Other sources TSM stands ahead of.
 ns.AccountLink = { PriceFor = function() return 111, time() end }
 ns.GuildPrices = { IsOn = function() return true end, GetValue = function() return 222, time() end }

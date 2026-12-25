@@ -30,7 +30,6 @@ local function Frame()
 end
 
 CreateFrame = function() return Frame() end
-ns.Theme.CreatePanel = function() return Frame() end
 
 assert(loadfile(lfs_cwd .. "/UI/Widgets.lua"))("Blackthornes_TS", ns)
 local Widgets = ns.Widgets

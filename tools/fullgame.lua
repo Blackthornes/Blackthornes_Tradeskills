@@ -69,7 +69,6 @@ function M.New(opts)
         function f:SetWidth(v) self._w = v end
         function f:GetWidth() return self._w or 200 end
         function f:SetSize(w, h) self._w, self._h = w, h end
-        function f:GetSize() return self._w or 200, self._h or 20 end
         function f:SetText(v) self._text = v end
         function f:GetText() return self._text end
         function f:GetStringWidth() return #(tostring(self._text or "")) * 6 end
@@ -86,8 +85,6 @@ function M.New(opts)
         function f:GetRight() return 300 end
         function f:GetTop() return 600 end
         function f:GetBottom() return 400 end
-        function f:GetCenter() return 200, 500 end
-        function f:GetRect() return 100, 400, 200, 200 end
         function f:GetScale() return 1 end
         function f:GetEffectiveScale() return 1 end
         function f:GetFrameLevel() return 1 end
@@ -96,45 +93,17 @@ function M.New(opts)
         function f:SetParent(p) self._parent = p end
         function f:RegisterEvent(e) self._events[e] = true end
         function f:UnregisterEvent(e) self._events[e] = nil end
-        function f:IsEventRegistered(e) return self._events[e] end
         function f:CreateTexture() return Stub({ _parent = self, _shown = true }) end
         function f:CreateFontString() return Stub({ _parent = self, _shown = true }) end
         function f:CreateAnimationGroup() return Stub({ _parent = self }) end
-        function f:CreateMaskTexture() return Stub({ _parent = self }) end
-        function f:GetFontString() self._fs = self._fs or Stub(); return self._fs end
         function f:GetChildren() return end
         function f:GetRegions() return end
-        function f:GetNumChildren() return 0 end
-        function f:GetValue() return self._value or 0 end
-        function f:SetValue(v) self._value = v end
-        function f:GetMinMaxValues() return 0, 100 end
-        function f:GetVerticalScroll() return 0 end
-        function f:GetVerticalScrollRange() return 0 end
-        function f:GetName() return self._name end
         function f:GetObjectType() return self._type or "Frame" end
-        function f:IsObjectType() return false end
         function f:IsMouseOver() return false end
-        function f:IsForbidden() return false end
-        function f:IsProtected() return false end
-        function f:GetAlpha() return 1 end
-        function f:GetAttribute(k) return self._attr and self._attr[k] end
-        function f:SetAttribute(k, v) self._attr = self._attr or {}; self._attr[k] = v end
-        function f:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
         function f:GetTextColor() return 1, 1, 1, 1 end
-        function f:GetVertexColor() return 1, 1, 1, 1 end
-        function f:GetTexture() return nil end
-        function f:GetNumLines() return 0 end
         function f:NumLines() return 0 end
-        function f:GetID() return self._id or 0 end
-        function f:SetID(v) self._id = v end
         function f:IsEnabled() return true end
-        function f:GetChecked() return self._checked end
-        function f:SetChecked(v) self._checked = v end
-        function f:GetCursorPosition() return 0 end
         function f:HasFocus() return false end
-        function f:IsDragging() return false end
-        function f:IsMovable() return true end
-        function f:GetDataProvider() return nil end
         return setmetatable(f, { __index = function(self, k)
             if type(k) ~= "string" or k:sub(1, 1) == "_" or not k:match("^%u") then return nil end
             local noop = function() end
@@ -151,13 +120,11 @@ function M.New(opts)
     local timers = {}
     env.debugprofilestop = function() return game.cpu end
     env.GetTime = function() return game.now end
-    env.GetTimePreciseSec = function() return game.now end
     env.time = function(t) if t then return os.time(t) end return 1796300000 + math.floor(game.now) end
     env.date = os.date
     local function Timer(delay, fn, period, left)
         local t = { at = game.now + (delay or 0), fn = fn, period = period, left = left }
         function t:Cancel() self.dead = true end
-        function t:IsCancelled() return self.dead end
         timers[#timers + 1] = t
         return t
     end
@@ -259,10 +226,6 @@ function M.New(opts)
     env.UIParent = Stub({ _shown = true })
     env.UIParent.GetWidth = function() return 1920 end
     env.UIParent.GetHeight = function() return 1080 end
-    env.UIParent.GetRight = function() return 1920 end
-    env.UIParent.GetLeft = function() return 0 end
-    env.UIParent.GetTop = function() return 1080 end
-    env.UIParent.GetBottom = function() return 0 end
     env.WorldFrame = Stub({ _shown = true })
     env.Minimap = Stub({ _shown = true })
     env.GameTooltip = Stub()
@@ -278,17 +241,12 @@ function M.New(opts)
     env.UnitName = function(unit) if unit == "player" then return "Tester" end end
     env.UnitFullName = function(unit) if unit == "player" then return "Tester", "TestRealm" end end
     env.GetRealmName = function() return "Test Realm" end
-    env.GetNormalizedRealmName = function() return "TestRealm" end
     env.UnitFactionGroup = function() return "Horde", "Horde" end
     env.UnitLevel = function() return 47 end
     env.UnitClass = function() return "Warlock", "WARLOCK", 9 end
     env.UnitRace = function() return "Orc", "Orc", 2 end
     env.GetMoney = function() return game.money end
     env.InCombatLockdown = function() return false end
-    env.IsLoggedIn = function() return true end
-    env.IsShiftKeyDown = function() return false end
-    env.IsControlKeyDown = function() return false end
-    env.IsAltKeyDown = function() return false end
     env.hooksecurefunc = function(a, b, c)
         local owner, name, hook = env, a, b
         if type(a) == "table" then owner, name, hook = a, b, c end
@@ -296,13 +254,6 @@ function M.New(opts)
         if type(orig) ~= "function" then return end
         owner[name] = function(...) local r = { orig(...) }; hook(...); return unpack(r) end
     end
-    env.strsplit = function(sep, s, n)
-        local out = {}
-        for piece in (s .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = piece end
-        return unpack(out)
-    end
-    env.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-    env.strjoin = function(sep, ...) return table.concat({ ... }, sep) end
     env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     env.tinsert, env.tremove = table.insert, table.remove
     env.format = string.format
@@ -310,18 +261,8 @@ function M.New(opts)
     env.gsub, env.strlen, env.strrep, env.strmatch = string.gsub, string.len, string.rep, string.match
     env.floor, env.ceil, env.max, env.min, env.abs = math.floor, math.ceil, math.max, math.min, math.abs
     env.mod = math.fmod
-    env.tContains = function(t, v) for _, x in pairs(t) do if x == v then return true end end return false end
-    local function Copy(t)
-        local c = {}
-        for k, v in pairs(t) do c[k] = type(v) == "table" and Copy(v) or v end
-        return c
-    end
-    env.CopyTable = Copy
-    env.Mixin = function(o, ...) for _, m in ipairs({ ... }) do for k, v in pairs(m) do o[k] = v end end return o end
-    env.CreateFromMixins = function(...) return env.Mixin({}, ...) end
-    env.securecallfunction = function(fn, ...) return fn(...) end
-    env.issecretvalue = function() return false end
     env.Enum = { TooltipDataType = { Item = 0, Spell = 1, Unit = 2 } }
+    env.TooltipDataProcessor = { AddTooltipPostCall = function() end }
 
     -- Items: game.items[itemID] = { name, quality, class, vendor, stack }.
     local function IdOf(x)
@@ -348,7 +289,6 @@ function M.New(opts)
         return id, "Trade Goods", "Other", item.equip or "", 134400, item.class or 7, 0
     end
     env.GetItemInfo, env.GetItemInfoInstant = Info, Instant
-    env.GetItemQualityColor = function() return 1, 1, 1, "ffffffff" end
 
     -- Bags: game.slots[index] = { itemID, stackCount }, twenty to a bag.
     local function Slot(bag, slot)
@@ -371,19 +311,15 @@ function M.New(opts)
     env.C_Container = {
         GetContainerNumSlots = function(bag) return (bag >= 0 and bag <= 4) and 20 or 0 end,
         GetContainerItemInfo = function(bag, slot) return Slot(bag, slot) end,
-        GetContainerItemID = function(bag, slot) local held = Slot(bag, slot) return held and held.itemID end,
-        GetContainerItemLink = function(bag, slot) local held = Slot(bag, slot) return held and held.hyperlink end,
         GetContainerNumFreeSlots = function() return 2, 0 end,
     }
     env.C_Item = {
         GetItemInfo = Info,
         GetItemInfoInstant = Instant,
         GetItemCount = Count,
-        GetItemNameByID = function(id) local item = game.items[IdOf(id)] return item and item.name end,
         GetItemQualityByID = function(id) local item = game.items[IdOf(id)] return item and item.quality or 1 end,
         GetItemIconByID = function() return 134400 end,
         RequestLoadItemDataByID = function() end,
-        DoesItemExistByID = function() return true end,
         IsItemDataCachedByID = function() return true end,
     }
 
@@ -399,44 +335,13 @@ function M.New(opts)
         return nil, nil, mail.sender, mail.subject, mail.money or 0, 0, 29.5, #(mail.items or {}),
             false, false, false, false, false, 1
     end
-    env.GetInboxItem = function(index, slot)
-        local held = game.inbox[index] and game.inbox[index].items and game.inbox[index].items[slot]
-        if not held then return nil end
-        return (game.items[held.id] or {}).name, held.id, 134400, held.count or 1, 1, true
-    end
-    env.GetInboxItemLink = function(index, slot)
-        local held = game.inbox[index] and game.inbox[index].items and game.inbox[index].items[slot]
-        return held and Link(held.id)
-    end
     env.GetInboxInvoiceInfo = function(index)
         local invoice = game.inbox[index] and game.inbox[index].invoice
         if not invoice then return nil end
         return "seller", invoice.name, invoice.buyer or "Buyer", invoice.bid, invoice.bid,
             invoice.deposit or 0, invoice.cut or 0, 0, 0, 0, 1
     end
-    env.GetInboxText = function() return "" end
     env.ATTACHMENTS_MAX_RECEIVE = 16
-
-    -- Tooltips: game:Hover(itemID) shows an item's tooltip the way the
-    -- game does, through the data processor.
-    local tooltipCalls = {}
-    env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
-        tooltipCalls[#tooltipCalls + 1] = { kind = kind, fn = fn }
-    end }
-    function game:Hover(itemID)
-        local tip = env.GameTooltip
-        tip._shown, tip._lines = true, 0
-        tip.GetItem = function() return (game.items[itemID] or {}).name, Link(itemID), itemID end
-        tip.AddLine = function(self) self._lines = self._lines + 1 end
-        tip.AddDoubleLine = tip.AddLine
-        tip.NumLines = function(self) return self._lines end
-        local data = { type = 0, id = itemID, hyperlink = Link(itemID) }
-        return game:Do(function()
-            for _, call in ipairs(tooltipCalls) do
-                if call.kind == 0 then call.fn(tip, data) end
-            end
-        end)
-    end
 
     -- The profession window, shut. game.skills[skill line] = { level, max }.
     game.skills = opts.skills or { [2948] = { 200, 300 } }
@@ -447,14 +352,7 @@ function M.New(opts)
             return { professionID = skillLineID, professionName = "Tailoring",
                 skillLevel = skill[1], maxSkillLevel = skill[2] }
         end,
-        GetAllRecipeIDs = function() return {} end,
         GetAllProfessionTradeSkillLines = function() return { 171, 164, 333, 202, 182, 165, 186, 393, 197 } end,
-        IsTradeSkillReady = function() return false end,
-        IsTradeSkillLinked = function() return false end,
-        IsTradeSkillGuild = function() return false end,
-        IsNPCCrafting = function() return false end,
-        GetRecipesTracked = function() return {} end,
-        GetCategories = function() return {} end,
     }
 
     -- Every other global: a loose nothing, so the files load.

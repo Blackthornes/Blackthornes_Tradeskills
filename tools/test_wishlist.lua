@@ -38,7 +38,6 @@ ns.Debug = function() end
 local settings = { recipeWishlistOn = true }
 ns.Config = {
   Get = function(_, key) return settings[key] end,
-  Set = function(_, key, value) settings[key] = value end,
 }
 ns.db = {}
 
@@ -73,14 +72,6 @@ ns.Recipes = {
   GetLearnedProfessions = function() return { { name = "Blacksmithing", skillLevel = skill } } end,
   EnglishProfessionName = function(profession) return profession.name end,
 }
-
-local timers = {}
-C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-local function RunTimers()
-  local list = timers
-  timers = {}
-  for _, fn in ipairs(list) do fn() end
-end
 
 local redraws = 0
 ns.UI = { RefreshActiveTab = function() redraws = redraws + 1 end }

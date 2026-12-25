@@ -125,5 +125,3 @@ check("unticked follows the queue", plain, "C")
 check("and says nothing of bag space", plainSlots, nil)
 config.craftFreesSpaceFirst = nil
 check("ticked again picks D", (Next()), "D")
-
-ns.db.queue = {}

@@ -7,8 +7,6 @@ ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.Util = { Clamp = function(v,l,h) return math.max(l, math.min(h,v)) end,
             Count = function(t) local n=0 for _ in pairs(t) do n=n+1 end return n end,
             FormatMoney = function(c) return tostring(c) .. "c" end,
-            FormatAge = function() return "" end,
-            HasFunction = function() return false end,
             GetItemLabel = function(i) return "item"..tostring(i) end,
             ItemAuctionPrice = function(p) return math.max(100, math.floor(p)) end,
             ItemAuctionPriceUp = function(p) return math.max(100, math.ceil(p)) end }
@@ -97,7 +95,6 @@ check("on, market price: no floor either", basis, "match")
 -- craft (three Ruined Leather Scraps), so with a Minimum Profit of 20s it
 -- listed at 21s 44c while the auction house sold it at 34c. Trade goods
 -- (leather, cloth, bars, herbs) are materials and list at the market.
-settings.postAtMinProfit = true
 local itemClass = 7
 C_Item = { GetItemInfoInstant = function(id) return id, "Trade Goods", "Leather", "", 1, itemClass, 6 end }
 price, basis = Profit:ChoosePostPrice(5, nil, nil, true)

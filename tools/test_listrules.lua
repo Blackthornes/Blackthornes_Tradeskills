@@ -135,8 +135,6 @@ print("\nthe price, the length and the buy box")
 local status = true
 ns.Scanner = { GetCommodityStatus = function() return status end }
 local market = 0
-ns.Profit = nil
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.Util.ItemAuctionPrice = function(v) return v end
 ns.Util.LinkSuffix = function() return nil end
 assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
@@ -239,7 +237,6 @@ check("a listing goes up for its list's length", ns.Posting:DurationFor(MAGE) ==
 check("others for the usual one", ns.Posting:DurationFor(SILK) == 2)
 
 -- Most I'll Pay counts the cheap units.
-ns.Theme = nil
 assert(loadfile(lfs_cwd .. "/UI/BuyQuantity.lua"))("Blackthornes_TS", ns)
 local listings = {
     { unitPrice = 40, quantity = 10, own = 2 },
@@ -332,7 +329,6 @@ local function Box()
     function box:GetValue() return self.value end
     return box
 end
-local drops = {}
 ns.Widgets = {
     CreateButton = function() return Stub() end,
     CreateNumberBox = function(_, opts)
@@ -343,18 +339,13 @@ ns.Widgets = {
     CreateDropdown = function(_, options, onSelect)
         local drop = Box()
         drop.menu, drop.label, drop.options, drop.onSelect = Stub(), Stub(), options, onSelect
-        drops[#drops + 1] = drop
         return drop
     end,
 }
--- Toolbars use switches since 2026-12-04; the fake answers both.
-ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
-local moneys = {}
 ns.PriceEditor = { MoneyBoxes = function(_, onCommit)
     local money = { onCommit = onCommit, copper = Stub() }
     function money:SetPoint() end
     function money:Set(copper) self.value = copper end
-    moneys[#moneys + 1] = money
     return money
 end }
 assert(loadfile(lfs_cwd .. "/UI/ListRulesWindow.lua"))("Blackthornes_TS", ns)

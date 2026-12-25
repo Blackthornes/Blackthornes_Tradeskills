@@ -13,7 +13,6 @@ ns.db = { queue = {}, postLimits = {}, postedAuctions = {} }
 local config = { maxPostedPerItem = 5 }
 ns.Config = {
     Get = function(_, key) return config[key] end,
-    GetRealmKey = function() return "Test-Realm" end,
 }
 
 local ITEM, OTHER = 100, 200
@@ -25,7 +24,6 @@ ns.Inventory = {
     GetBagCount = function(_, id) return bags[id] or 0 end,
     GetBankCount = function() return 0 end,
     GetMailCount = function() return 0 end,
-    GetOwnedCount = function(_, id) return bags[id] or 0 end,
 }
 ns.Queue = { GetAll = function() return ns.db.queue end }
 

@@ -23,8 +23,6 @@ local BOLT, WOOL = 2997, 2592
 local BOB, ALT, LOOM, FAR = "Player-1-BOB", "Player-1-ALT", "Player-2-LOOM", "Player-2-FAR"
 local BOB_REALM, LOOM_REALM = "foreverrealm7pve-horde", "foreverrealm3pve-horde"
 
-ns.Util = { IsBoundOnPickup = function() return false end }
-
 local settings = { linkShareSales = true, linkNames = "Loom" }
 local currentKey, currentRealm = BOB, BOB_REALM
 ns.Config = {
@@ -47,26 +45,12 @@ ns.Recipes = {
     ForgetCharacter = function(_, guid) forgotten[guid] = true; ns.db.characters[guid] = nil end,
 }
 
-ns.Inventory = {
-    GetBagCount = function() return 0 end,
-    GetBankCount = function() return 0 end,
-    GetMailCount = function() return 0 end,
-    GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
-}
-
 assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/AccountLink.lua"))("Blackthornes_TS", ns)
 
 local Mail, AccountLink = ns.Mail, ns.AccountLink
 
 local check = Suite.Check
-
-local function count(t)
-    local n = 0
-    for _ in pairs(t or {}) do n = n + 1 end
-    return n
-end
 
 -- Loom's account, logged in as Loom.
 local function loomAccount()

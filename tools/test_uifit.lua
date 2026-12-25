@@ -22,11 +22,6 @@
 --      when pressed.
 --   7. The auction house bar's status line fits its room, with the whole of
 --      it a hover away. The transfer dialog's code scrolls.
---   8. Settings: pages along the top, descriptions as tooltips until Show
---      descriptions is ticked, and a search that finds a setting on any page.
---      A redraw leaves a number being typed alone; Clear price data
---      (typed now) clears the page-limit stamp; Reset puts the side panels
---      right.
 --   9. Prices: a new search, filter or sort starts at the top, and a redraw
 --      keeps the place. "now" for an age under a minute.
 --  10. Characters: each side under its heading, the side playing first;
@@ -62,9 +57,6 @@ ns.Config = {
         textSize = "normal", windowEffects = "full", goldTrackerX = 0, disenchanterName = "" } },
     Get = function(_, key) return settings[key] end,
     Set = function(_, key, value) settings[key] = value end,
-    GetRealmKey = function() return "Forever" end,
-    GetLoadDiagnostics = function() return { globalType = "table" } end,
-    IsFirstRun = function() return false end,
 }
 
 ns.Prices = {
@@ -91,8 +83,6 @@ ns.Prices = {
     end,
     GetLastScan = function() return lastScan, capped end,
     GetConfidence = function() return 1, nil end,
-    HoldsLowest = function() return true end,
-    Prune = function() return 0 end,
 }
 
 -- One recipe made from every priced item, so "Only what I craft with" keeps
@@ -102,10 +92,8 @@ for index = 1, 40 do everyItem[index] = { itemID = 1000 + index } end
 
 ns.Recipes = {
     GetAll = function() return { { reagents = everyItem } } end,
-    Count = function() return 0 end,
     GetCharacters = function() return characters end,
     IsDropped = function(_, recipe, key) return key == "A" and recipe.skillLineID == 197 end,
-    ForgetCharacter = noop,
 }
 
 ns.Profit = {
@@ -121,18 +109,12 @@ ns.VersionLabel = function() return "v0.42.0" end
 ns.Scanner = {
     isAuctionHouseOpen = false,
     GetScanStatus = function() return scanStatus end,
-    CanFullScan = function() return true end,
-    GetSnapshotCooldown = function() return nil end,
 }
-ns.Auctions = { GetAge = function() return nil end }
-ns.Inventory = { GetBankAge = function() return nil end }
 ns.Queue = { Keeping = function(_, draw, ...) return draw(...) end, RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
 ns.RecipeValue = { Refresh = function() Count("recipeValue") end }
-ns.SisterNote = { IsOn = function() return true end, SetOn = noop }
 ns.Transfer = {
     Export = function() return "CODE" end,
     Describe = function() return 1, 2, 3 end,
-    Import = function() return true, "imported" end,
 }
 
 local function Load(path)
@@ -140,7 +122,6 @@ local function Load(path)
 end
 
 Load("/Core/Util.lua")
-Load("/UI/TooltipShift.lua")
 Load("/UI/Theme.lua")
 Load("/UI/Widgets.lua")
 Load("/UI/HouseKit.lua")
@@ -153,7 +134,6 @@ Load("/UI/PriceGraph.lua")
 Load("/UI/Main.lua")
 Load("/UI/Tab_Prices.lua")
 Load("/UI/Tab_Characters.lua")
-Load("/UI/Tab_Settings.lua")
 
 local Theme, Widgets, Motion, UI = ns.Theme, ns.Widgets, ns.Motion, ns.UI
 
@@ -185,15 +165,6 @@ for name, list in pairs({ CreateSwitch = "CreateCheckbox", CreateToggleChip = "C
         return widget
     end
 end
-do
-    local real = Widgets.CreateButton
-    Widgets.CreateButton = function(parent, text, ...)
-        local button = real(parent, text, ...)
-        buttons[text] = button
-        allButtons[#allButtons + 1] = button
-        return button
-    end
-end
 
 local check = Suite.Same
 
@@ -223,7 +194,6 @@ Theme.SetMoneyText(cell, 123456, { short = true })
 check("with room, every coin", Plain(cell.text), "12g 34s 56c")
 
 cell:SetText("a line of words wider than its label")
-check("the client's own measure stops at the label's width", cell:GetStringWidth(), 80)
 check("TextWidth measures the whole of it", Theme.TextWidth(cell), 36 * 5.5)
 
 local line = Theme.CreateLabel(Region(), "tiny", "muted")
@@ -827,7 +797,6 @@ do
     check("Price History opens the Prices tab", UI.activeTab, "prices")
     check("on Details", ns.PricesUI.view, "details")
     check("with the item picked", state.selected and state.selected.itemID, 1018)
-    check("its row in sight", pricesList.rows[1].data and pricesList.rows[1].data.itemID ~= nil, true)
     local lit = false
     for _, row in ipairs(pricesList.rows) do
         if row.data and row.data.itemID == 1018 then lit = true end

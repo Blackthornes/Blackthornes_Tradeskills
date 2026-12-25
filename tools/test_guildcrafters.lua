@@ -130,9 +130,7 @@ local function Names(client, recipeID)
     return table.concat(client.ns.GuildCrafters:WhoCanMake(recipeID), ", ")
 end
 
---------------------------------------------------------------------------------
 print("\noff by default")
---------------------------------------------------------------------------------
 
 local ana = NewClient("Ana", "Smith", { 18560, 3914 })
 local bob = NewClient("Bob", "Jones", { 18560, 1000123 })
@@ -147,9 +145,7 @@ Run()
 check("off: nothing went to the guild", guildSent, 0)
 check("off: nobody is named", Names(ana, 18560), "")
 
---------------------------------------------------------------------------------
 print("\nturned on")
---------------------------------------------------------------------------------
 
 for _, client in ipairs(clients) do
     current = client
@@ -167,9 +163,7 @@ check("never yourself", Names(bob, 1000123), "")
 check("a recipe nobody knows", Names(ana, 77), "")
 check("nothing is saved", next(ana.ns.db), "characters")
 
---------------------------------------------------------------------------------
 print("\nonly the guild, only after a hello")
---------------------------------------------------------------------------------
 
 clock = clock + 2 * 60   -- past the minute after Ana's first hello
 current = ana
@@ -189,9 +183,7 @@ ana.ns.GuildCrafters:OnList("Dan Black", "not a table", "WHISPER")
 ana.ns.GuildCrafters:OnList("Dan Black", { h = {}, r = "ff" }, "WHISPER")
 check("bad tables change nothing", Names(ana, 555), "Dan Black")
 
---------------------------------------------------------------------------------
 print("\nonline")
---------------------------------------------------------------------------------
 
 roster = { { "Bob Jones", false }, { "Cara Lee", true } }
 current = ana
@@ -213,9 +205,7 @@ cara.ns.GuildCrafters:Tick()
 Run()
 check("a new hello brings them back", Names(ana, 3914), "Cara Lee")
 
---------------------------------------------------------------------------------
 print("\na new recipe goes out again")
---------------------------------------------------------------------------------
 
 cara.known[7777] = { name = "new" }
 clock = clock + 11 * 60
@@ -246,9 +236,7 @@ do
     crafters.Mine = real
 end
 
---------------------------------------------------------------------------------
 print("\nwhisper and off")
---------------------------------------------------------------------------------
 
 local told
 ChatFrame_SendTell = function(name) told = name end

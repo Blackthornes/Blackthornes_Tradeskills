@@ -427,7 +427,6 @@ print("")
 print("a search that never answers")
 
 Reset()
-lines[1], lines[2] = nil, nil
 lines = { lines[3] }
 rows = { rows[3] }
 PostPanel.list.rows, PostPanel.shownLines = rows, lines

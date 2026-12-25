@@ -138,8 +138,6 @@ now = before
 
 print("\nbrowse rows and which rows are asked for a link")
 
-ns.Scanner = nil
-ns.Inventory = nil
 ns.Compat = { Get = function() return { auction = {} } end }
 local scannerOk = pcall(function()
     assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)

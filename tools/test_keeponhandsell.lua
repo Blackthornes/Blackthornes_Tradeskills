@@ -15,9 +15,6 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, funct
 local bags = {}
 local commodities = {}
 local prices = {}
-local bindTypes = {}
-local reserved = {}
-local recipes = {}
 
 C_Container = {
     GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
@@ -33,8 +30,6 @@ C_Container = {
 }
 
 -- The client's own item data, in the order C_Item.GetItemInfo returns it.
--- bindType is the fourteenth, which is the one under test here; the vendor
--- price is deliberately zero so no loss floor muddies these rows.
 C_Item = {
     GetItemInfo = function(itemID)
         return ("item%d"):format(itemID),  -- name
@@ -45,9 +40,8 @@ C_Item = {
             "", "",                         -- equipLoc, texture
             0,                              -- sellPrice
             0, 0,                           -- classID, subclassID
-            bindTypes[itemID] or 0          -- bindType
+            0                               -- bindType
     end,
-    RequestLoadItemDataByID = function() end,
 }
 
 ItemLocation = {
@@ -68,17 +62,12 @@ GetTime = function() return os.clock() end
 time = time or os.time
 
 ns.db = {}
-sisterKeepsOn = true
-altUpgradesOn = true
 ns.Config = {
     Get = function(_, k)
         if k == "undercutCopper" then return 1 end
         if k == "staleAfterSeconds" then return 48 * 3600 end
         if k == "postDuration" then return 2 end
         if k == "allowPostingAtALoss" then return false end
-        if k == "sellHoldsSisterKeeps" then return sisterKeepsOn end
-        if k == "sellHoldsAltUpgrades" then return altUpgradesOn end
-        if k == "postAnyway" then return postAnyway end
         return nil
     end,
     GetPriceTable = function() return {} end,
@@ -101,8 +90,6 @@ ns.Prices = {
 ns.Inventory = {
     GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
 
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
     GetBagCount = function(_, itemID)
         local total = 0
         for _, slots in pairs(bags) do
@@ -115,15 +102,12 @@ ns.Inventory = {
 }
 
 ns.Recipes = {
-    GetAccountWide = function() return recipes end,
-    GetCharacterName = function(_, key) return key == "Player-1-ALT" and "Ana Stormwood" or "?" end,
+    GetAccountWide = function() return {} end,
 }
-ns.FarmerGoals = { ItemName = function(itemID) return ("item%d"):format(itemID) end }
 
 ns.Queue = {
     GetShoppingList = function()
         local list = {}
-        for itemID in pairs(reserved) do list[#list + 1] = { itemID = itemID } end
         return list
     end,
 }
@@ -139,17 +123,10 @@ assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepOnHand.lua"))("Blackthornes_TS", ns)
 ns.Inventory.GetOwnedCount = function(self, itemID) return self:GetBagCount(itemID) end
 ns.Queue.GetAll = function() return {} end
+local altHeld = {}
 ns.Queue.HeldBy = function(_, key, itemID) return altHeld[key] and altHeld[key][itemID] or 0 end
-altHeld = {}
 
 local Posting = ns.Posting
-
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
 
 local check = Suite.Same
 
@@ -162,11 +139,8 @@ local function LineFor(lines, itemID)
 end
 
 local function Reset(keep, carried, alt)
-    postAnyway = nil
     Posting.chosenQuantity = {}
-    ns.SisterKeeps:Forget()
     commodities = { [WHEEL] = true, [PLAIN] = true }
-    reserved, recipes, bindTypes = {}, {}, {}
     prices = { [WHEEL] = { market = 1000 }, [PLAIN] = { market = 1000 } }
     bags = { [0] = { { itemID = WHEEL, stackCount = carried }, { itemID = PLAIN, stackCount = 3 } } }
     ns.db.keepOnHand = { [WHEEL] = keep }
@@ -208,4 +182,3 @@ do
 end
 
 UnitGUID = nil
-sisterKeepsOn, postAnyway, altHeld = nil, nil, nil

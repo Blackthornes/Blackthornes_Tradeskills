@@ -224,6 +224,4 @@ check("the Best list ranks it", ids(Profit:GetRanked({ method = "best" }))[100] 
 check("the AH list does not", not ids(Profit:GetRanked({ method = "auction" }))[100])
 check("the star list follows the Profit tab's choice", ids(ns.SkillUp:GetRecommended())[100] == true)
 
-ns.Disenchant = nil
-
 C_Item, GetTime = saved.C_Item, saved.GetTime

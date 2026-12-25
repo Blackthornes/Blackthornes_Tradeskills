@@ -461,6 +461,3 @@ check("and its skill is the trainer's", Book:GetSkill(2881), 5)
 ns.TrainerRecipes.Get = function() return { cost = 0 } end
 Book:Invalidate()
 check("a free row leaves the mark", Book:GetAll()[2881].starter, true)
-ns.TrainerRecipes = nil
-ns.RECIPE_BOOK.RECIPES[2881] = nil
-Book:Invalidate()

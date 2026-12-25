@@ -6,24 +6,18 @@
 -- and never page by page when it does not answer.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
 ns.RegisterEvent = function() return true end
-local warnings = {}
 local printed = {}
 ns.Print = function(msg) printed[#printed + 1] = msg end
 ns.PrintRaw, ns.Debug = function() end, function() end
-ns.Warn = function(msg) warnings[#warnings + 1] = msg end
+ns.Warn = function() end
 
 ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     Comma = function(n) return tostring(n) end,
-    FormatMoney = function(c) return tostring(c) end,
     FormatAge = function() return "" end,
     FormatAgeAgo = function() return "just now" end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
     HasFunction = function(path)
         return path == "C_AuctionHouse.SendBrowseQuery"
             or path == "C_AuctionHouse.HasFullBrowseResults"
@@ -40,7 +34,6 @@ ns.Config = {
 }
 ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
 ns.db = {}
-ns.Auctions = { GetOwnMinPrice = function() return nil end }
 
 -- A queue that holds requests until the test says the budget lets one go,
 -- which is what the real one does eight times in any fifteen seconds.
@@ -57,17 +50,6 @@ local function sendNext()
     assert(req, "nothing was waiting to be sent")
     return req.send()
 end
-local function giveUpNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to give up")
-    if req.onGiveUp then req.onGiveUp() end
-end
-
-local ui = { completes = 0, progress = nil }
-ns.UI = {
-    SetScanProgress = function(_, f) ui.progress = f end,
-    OnScanComplete = function() ui.completes = ui.completes + 1 ui.progress = nil end,
-}
 
 time = os.time
 GetTime = function() return 1000 end
@@ -129,9 +111,7 @@ ns.Util.NewWorker = function(opts)
     end, IsRunning = function() return false end }
 end
 ns.Util.UnitPriceFromStack = function(_, total) return total end
-ns.Util.GetMaxStackSize = function() return 20 end
 Scanner.IsCommodity = function() return false end
-Scanner.GetCommodityStatus = function() return false end
 
 local SWORD, AXE = 9999, 9998
 local rows = { { 1, 5000, SWORD }, { 1, 7000, AXE } }
@@ -297,12 +277,8 @@ Scanner:StartFullScan()
 check("the Scan button still talks", said("asking for a quick full scan..."))
 check("and is not quick only", Scanner.quickOnly == false)
 
--- A list's Search All while the auto scan's quick scan is out. The quick
--- scan reads its own rows and leaves the game's search results alone, so the
--- search goes out. It used to be refused as "a scan is running", in chat
--- only: the first visit of a session showed nothing on the Buy tab, and the
--- next visit, with the quick scan cooling down, worked (a player's report,
--- 2026-12-13).
+-- The quick scan reads its own rows and leaves the game's search results
+-- alone, so a list's search goes out while it runs.
 print("\na list's Search All during the quiet quick scan")
 ns.L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 assert(loadfile(lfs_cwd .. "/Logic/ShoppingLists.lua"))("Blackthornes_TS", ns)

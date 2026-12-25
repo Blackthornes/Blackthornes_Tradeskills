@@ -47,14 +47,12 @@ C_Container = {
 }
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand, ns.RegisterEvent = noop, noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
 
 local record = { inventory = { [2589] = 20, [2592] = 5 }, gold = 500 }
 ns.Recipes = { GetCharacterRecord = function() return record end }
-ns.Config = { Get = function() return nil end }
 
 local redraws, moved = 0, nil
 ns.UI = { OnInventoryUpdated = function() redraws = redraws + 1 end }

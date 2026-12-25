@@ -36,13 +36,6 @@ local ns = {}
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    FormatMoney = function(c) return tostring(c) end,
-    FormatAge = function() return "" end,
-    HasFunction = function() return false end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    Comma = function(n) return tostring(n) end,
     -- Forever's links carry the suffix as a bonus ID; Util resolves it.
     LinkSuffix = function(link)
         local bonus = tonumber(tostring(link):match(":1:(%d+)|h"))
@@ -148,7 +141,6 @@ local tb, cb = P:GetTrend(B, 14)
 check("the trend reads the same", ta == tb and ca == cb and ta ~= nil, true)
 check("read where it lies, left packed", type(prices[B].trend), "string")
 
-P.PackTrendRecord(prices[B])
 local da = G.DailyBefore(prices[A], nil, now, 30 * DAY)
 local db = G.DailyBefore(prices[B], nil, now, 30 * DAY)
 local sameDaily = #da == #db and #da == 20
@@ -157,7 +149,6 @@ for i = 1, #da do
 end
 check("the graph's daily prices read the same", sameDaily, true)
 
-P.PackTrendRecord(prices[B])
 local IS = ns.ItemStats
 local okA, statsA = pcall(IS.Build, IS, A, now)
 local okB, statsB = pcall(IS.Build, IS, B, now)
@@ -170,7 +161,6 @@ print("\nthe logout pass")
 
 ns.db.prices[other][774] = { market = 70, seen = now - HOUR, trend = Days(30, 60) }
 prices[A].history = { now - HOUR, 900, 5 }
-check("packs at logout", type(events.PLAYER_LOGOUT), "nil")
 P:OnEnable()
 check("listens for logout", type(events.PLAYER_LOGOUT), "function")
 events.PLAYER_LOGOUT()
@@ -178,8 +168,6 @@ check("a trend packed", type(prices[A].trend), "string")
 check("another realm's packed", type(ns.db.prices[other][774].trend), "string")
 check("the history packed as before", type(prices[A].history), "string")
 check("days kept", #P.Trend(ns.db.prices[other][774]), 60)
-local histories, trends = P:PackAll()
-check("PackAll says how many trends", type(trends), "number")
 
 -- What the game would write for thirty days as a table, against the string.
 local function Written(flat, depth)

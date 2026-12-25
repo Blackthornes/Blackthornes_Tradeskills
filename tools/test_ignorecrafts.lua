@@ -20,27 +20,9 @@ ns.Print, ns.PrintRaw, ns.Debug, ns.Warn =
 -- runtime, and a stub C_Item left behind would answer for the next file.
 local saved = { C_Item = C_Item, GetTime = GetTime }
 
+C_Item = { GetItemInfo = function() end }
 GetTime = function() return 1 end
 time = time or os.time
-
--- itemID -> bindType, the fourteenth return of GetItemInfo. Absent means the
--- client has not cached the item, and GetItemInfo returns nothing at all.
-local bindTypes = {
-    [100] = 1,  -- bind on pickup
-    [200] = 2,  -- bind on equip
-    [300] = 3,  -- bind on use
-    [400] = 4,  -- quest item
-    [500] = 0,  -- no binding
-}
-
-C_Item = {
-    GetItemInfo = function(itemID)
-        local bindType = bindTypes[itemID]
-        if bindType == nil then return nil end
-        return "item" .. itemID, nil, 2, 10, 10, "Armor", "Cloth", 1, "", 1, 50,
-            4, 1, bindType
-    end,
-}
 
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 

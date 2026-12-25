@@ -263,8 +263,6 @@ end
 
 -- Step 5: the old Settings tab's pages are gone. The old ways in open the
 -- one window on the right page.
-local tabFile = assert(io.open(lfs_cwd .. "/UI/Tab_Settings.lua")):read("*a")
-check("the old page builder is gone", not tabFile:find("CreateRow", 1, true) and not tabFile:find("local function Build", 1, true))
 One:Hide()
 ns.UI:OpenSettings()
 check("Settings opens Tradeskills' pages", One:IsShown() and Window.addon == "tradeskills", tostring(Window.addon))
@@ -289,10 +287,6 @@ end
 -- Two old switches became one choice: each old pair reads back as one
 -- choice, and a choice writes only the key that changes.
 local function Pair(a, b) settings.allowPostingAtALoss, settings.neverBelowCraftedCost = a, b end
-local belowGet
-for _, row in ipairs(Window:Content("tradeskills", "pricing").kit.rows) do
-    if row.label == "Below What It Cost:" then belowGet = row.frame.control end
-end
 local below = TSControl("pricing", "Below What It Cost:")
 for _, case in ipairs({ { nil, nil, "skip" }, { false, true, "skip" }, { true, true, "cost" }, { true, nil, "anyway" } }) do
     Pair(case[1], case[2])

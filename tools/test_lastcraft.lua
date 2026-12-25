@@ -155,5 +155,3 @@ do
     BoltLands()
     check("a bolt turning up later is not counted", Left(), before)
 end
-
-ns.db.queue = {}

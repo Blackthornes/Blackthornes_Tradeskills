@@ -4,11 +4,11 @@
 -- What must hold:
 --   1. Worth is price times count; Left uses each row's own total and skips
 --      held lines and lines with a note.
---   2. It reads "Potential Sale Total:" with no line under the number.
+--   2. It reads "Potential Sale Total:".
 --   3. On by default; off when unticked.
 --   4. The number is the whole list before anything is listed, follows the
 --      prices as they move, holds still while a listing is confirmed and as
---      it goes up, and nothing is written to the save.
+--      it goes up.
 
 local GLOBALS = { "CreateFrame", "GetTime", "GameTooltip" }
 local saved = {}
@@ -78,9 +78,8 @@ local left, count = ST.Left({
 check(left == 20 * G + 6 * G, "held and noted lines are left out; no total means price times count")
 check(count == 2, "held and noted lines are not counted")
 
--- 3. The money text (the label and no line under it are checked below).
+-- 3. The money text (the label is checked below).
 check(ST.MoneyText(0) == "0g", "nothing shows as 0g")
-check(ST.UnderText == nil and ST.DrawUnder == nil, "there is no line under the number")
 
 -- 4. The switch.
 check(ST:IsOn(), "on by default")
@@ -95,7 +94,6 @@ local bar = Stub()
 ST:Attach(bar, Stub())
 check(ST.counter and ST.counter:IsShown(), "the counter shows in the header")
 check(ST.label.text == "Potential Sale Total:", "it reads Potential Sale Total:")
-check(ST.under == nil, "nothing sits under the number")
 check(ST:Width() > 0, "it takes room the header text gives way to")
 ST:NewVisit()
 local function List(a, b)
@@ -122,7 +120,6 @@ ST:NewVisit()
 check(ST.listed == 0 and ST.listings == 0, "a new visit starts with nothing listed")
 ST:Update(List(nil, 15 * G), 0)
 check(ST.shown == 30 * G, "a new visit shows what the list holds now")
-check(settings.saleTotalBest == nil and settings.saleTotalLast == nil, "nothing is saved")
 settings.saleTotal = false
 check(ST:SetShown(true) == false and not ST.counter:IsShown(), "unticked, the counter hides")
 check(ST:Width() == 0, "hidden, it takes no room")

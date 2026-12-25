@@ -13,7 +13,6 @@ ns.RegisterEvent = function() end
 local printed = {}
 ns.Print = function(text) printed[#printed + 1] = text end
 ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
-ns.Util = {}
 ns.db = { queue = {}, postLimits = {}, postedAuctions = {} }
 
 time = time or os.time
@@ -85,8 +84,6 @@ ns.Profit = {
     end,
     Analyse = function(_, id) return { totalCost = 10, profit = profits[id] or 5 } end,
 }
-ns.Auctions.GetPostedCount = function() return 0 end
-ns.UI = { OnQueueUpdated = function() end }
 
 local Auctions, Queue, SaleAlarm = ns.Auctions, ns.Queue, ns.SaleAlarm
 local check = Suite.Check
@@ -97,7 +94,6 @@ end
 
 check("boots: 7 sold this week, two days' worth is 2", Auctions:GetLearnedLimit(BOOTS) == 2,
     Auctions:GetLearnedLimit(BOOTS))
-check("a sale named only by name counts", Auctions:GetLearnedLimit(BOOTS) == 2)
 check("shirt: one sale still keeps 1", Auctions:GetLearnedLimit(SHIRT) == 1)
 check("cloak: nothing sold this week, nothing learned", Auctions:GetLearnedLimit(CLOAK) == nil)
 check("a big seller is capped", Auctions:GetLearnedLimit(BELT) == Auctions.LEARN_MOST)
@@ -223,4 +219,3 @@ check("an unheard sale in the mail fills the stock back up", fromMail == 1 and q
 check("and chat says so once", printed[#printed]
     == "Boots sold while you were away: queued more to keep your stock up.", printed[#printed])
 check("nothing new: nothing said", SaleAlarm:RestockFromMail({}) == 0)
-ns.db.postLimits[BOOTS] = nil

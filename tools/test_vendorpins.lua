@@ -262,7 +262,6 @@ ns.Util = {
   GetItemLabel = function(id) return "item " .. id end,
   FormatMoney = function(c) return tostring(c) .. "c" end,
 }
-ns.Theme = { Unpack = function() return 1, 1, 1, 1 end }
 assert(loadfile(lfs_cwd .. "/UI/VendorPins.lua"))("Blackthornes_TS", ns)
 local lines = ns.VendorPinsUI.TooltipLines({ name = "Lucan Cordell", saving = 240,
   items = { { itemID = VIAL, count = 10, cost = 40 } } }, false)
@@ -327,7 +326,6 @@ do
 end
 
 print("\nwhere the game saw a vendor wins (Show the way)")
-VP.MOST_VENDORS = 300
 ns.db.vendorSpots = {}
 CLASSES[9100] = 9   -- a recipe
 npc.guid, npc.name, npc.faction = "Creature-0-1-2-3-340-0000ABCD", "Recipe Seller", "Alliance"

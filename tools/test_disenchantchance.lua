@@ -26,7 +26,6 @@ local ChanceText = rawget(ns.UI, "DisenchantChanceText")
 local check = Suite.Check
 
 check("the tab hands its chance words to the tests", type(ChanceText) == "function")
-check("a 0.5% Nexus Crystal does not read 1%", ChanceText({ chance = 0.005 }) ~= "1%")
 check("a 0.5% Nexus Crystal reads 0.5%", ChanceText({ chance = 0.005 }) == "0.5%")
 check("a 2.5% chance keeps its decimal", ChanceText({ chance = 0.025 }) == "2.5%")
 check("a 58% chance stays whole", ChanceText({ chance = 0.58 }) == "58%")

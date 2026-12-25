@@ -21,7 +21,6 @@ local clock = 100000
 time = function() return clock end
 
 local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
 ns.NewModule = function(name) local m = { moduleName = name }; ns[name] = m; return m end
 ns.RegisterEvent = noop
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop

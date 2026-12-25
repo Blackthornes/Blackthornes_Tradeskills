@@ -17,7 +17,6 @@ local function Tex()
         SetAlpha = function(self, a) self.alpha = a end,
         SetColorTexture = function(self, r, g, b, a) self.color = { r, g, b, a } end,
         SetVertexColor = function(self, r, g, b, a) self.vertex = { r, g, b, a } end,
-        Hide = function(self) self.hidden = true end,
     }
 end
 

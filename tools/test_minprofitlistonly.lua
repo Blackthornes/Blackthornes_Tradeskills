@@ -90,11 +90,6 @@ local Cost, Profit, Posting = ns.Cost, ns.Profit, ns.Posting
 
 local check = Suite.Same
 
--- Wool at 30c, so ten of it is 3s of materials, and 4s 50c with the 50%
--- markup. Every listing of the bag is yours, at 2s.
-ns.Prices:Record(WOOL, 30, 30, 200, time(), 30, nil)
-ns.Prices:Record(BAG, 200, 200, 2, time(), nil, 200)
-
 local crafts = { [BAG_RECIPE] = Recipe(BAG_RECIPE, "Woolen Reagent Bag", BAG) }
 current, byCharacter = "Crafter", { Crafter = crafts }
 Cost:InvalidateIndex()

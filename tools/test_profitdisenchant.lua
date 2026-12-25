@@ -38,7 +38,6 @@ end
 local function Label()
     return Stub({
         text = "",
-        color = nil,
         SetText = function(self, value) self.text = tostring(value) end,
         SetTextColor = function(self, a, b, c) self.color = { a, b, c } end,
         Hide = function(self) self.hidden = true end,
@@ -64,9 +63,6 @@ ns.Theme = {
     Unpack = function(key) return key end,
     ProfitColor = function(value) return (value or 0) >= 0 and "profit" or "loss" end,
 
-    -- The skill-up star. It remembers the tier it was last set to, so a row
-    -- can be asked whether it is wearing one -- false rather than nil, because
-    -- the stub answers a missing field with a no-op function.
     CreateMark = function() return Stub({ tier = false }) end,
     SetMark = function(mark, tier) mark.tier = tier or false end,
 
@@ -81,8 +77,6 @@ ns.Theme = {
 }
 
 local checkboxes = {}
-local lastDropdown, lastOptions
-
 ns.Widgets = {
     CreateSearchBox = function() return Stub() end,
     CreateDropdown = function(_, options, onSelect)
@@ -93,7 +87,6 @@ ns.Widgets = {
     CreateCheckbox = function(_, text) local box = Stub({ shown = true, SetShown = function(self, v) self.shown = v end }); checkboxes[text] = box; return box end,
     ShowItemTooltip = function() return true end,
     CreateNumberBox = function() return Stub({ editBox = Stub() }) end,
-    CreateButton = function() return Stub() end,
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
@@ -103,19 +96,7 @@ ns.Widgets.GrowToFit = function() end
 -- What the client knows about each item
 --------------------------------------------------------------------------------
 
-local GREEN = { 0.12, 1.00, 0.00 }
-local BLUE  = { 0.00, 0.44, 0.87 }
-
-local quality = {}
-
 ns.Util = {
-    -- Nil for an item the client has not sent yet, which is the case the
-    -- redraw exists for.
-    GetItemQualityColor = function(itemID)
-        local color = quality[itemID]
-        if not color then return end
-        return color[1], color[2], color[3]
-    end,
 
     FormatMoney = function(copper) return tostring(copper or 0) end,
     FormatAge = function() return "1h" end,

@@ -39,13 +39,6 @@ local function Frame()
     frame.IsShown = function(self) return self.shown end
     frame.SetShown = function(self, on) self.shown = on and true or false end
     frame.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    frame.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
-    frame.GetMinMaxValues = function(self) return self.min, self.max end
-    frame.SetValue = function(self, v)
-        self.value = v
-        if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v) end
-    end
-    frame.GetValue = function(self) return self.value end
     frame.CreateTexture = function() return Frame() end
 
     return setmetatable(frame, { __index = function() return function() end end })

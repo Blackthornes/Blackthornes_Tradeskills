@@ -6,7 +6,6 @@
 --   1. A button with its words in `label` grows to the words plus room.
 --   2. A button already wide enough keeps its width.
 
-local lfs_cwd = os.getenv("PWD") or "."
 local check = Suite.Same
 
 local ns = {}

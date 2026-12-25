@@ -299,5 +299,3 @@ a = Profit:Analyse(RECIPE, nil, "auction")
 check("listed 20 at a time, one craft pays 1s spread over 20", a.deposit, 5)
 check("the deposit held up front is still the listing's 1s", a.depositHeld, 100)
 check("and the profit is 95c better", math.floor((a.profit - whole.profit) * 100 + 0.5), 9500)
-ns.db = db
-settings.expectedRelists = 2

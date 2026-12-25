@@ -168,7 +168,6 @@ check("post: floor over the rival holds", price, 150)
 check("post: basis", basis, "floor")
 
 commodity = false
-Prices:SetMine(SILK, 150, "floor")
 price = Profit:ChoosePostPrice(SILK)
 check("post: item auction rounds a floor up to the silver", price, 200)
 commodity = true

@@ -59,10 +59,6 @@ assert(loadfile(lfs_cwd .. "/Data/PriceHistory.lua"))("Blackthornes_TS", ns)
 ns.Theme, ns.Widgets = {}, {}
 assert(loadfile(lfs_cwd .. "/UI/PriceGraph.lua"))("Blackthornes_TS", ns)
 
-local P, G = ns.Prices, ns.PriceGraph
-local LINEN = 2589
-
--- Twenty days of scans, six a day, four hours apart.
 local P, G, H = ns.Prices, ns.PriceGraph, ns.PriceHistory
 local ELIXIR, OLD = 3928, 2459
 

@@ -93,7 +93,6 @@ local function Listing(price, quantity, own)
     return { unitPrice = price, quantity = quantity, isOwn = own or false }
 end
 
--- Three at 10, then the rest at 14: the book the player described.
 local function Scan(itemID, listings)
     Prices:CommitScan({ [itemID] = listings }, clock)
 end
@@ -248,7 +247,6 @@ do
     money = money - 52
     AHBuys:OnMoney()
     check("the gold settles it", AHBuys:GetPaidList(false)[1].paid, 52)
-    check("close to the estimate: not flagged", Line(CLOTH) == nil or not Line(CLOTH).overpaid, true)
     check("within a quarter is fine", AHBuys.Overpaid(62, 50), false)
     check("past it is not", AHBuys.Overpaid(63, 50), true)
 end

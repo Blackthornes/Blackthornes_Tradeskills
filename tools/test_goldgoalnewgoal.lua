@@ -17,25 +17,16 @@ local function Region()
     local region = { disabled = false, shown = false, scripts = {}, hooks = {}, alpha = 1, width = 200, height = 0 }
     region.Show = function(self) self.shown = true end
     region.Hide = function(self)
-        local was = self.shown
         self.shown = false
-        if was or true then
-            if self.scripts.OnHide then self.scripts.OnHide(self) end
-            for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end
-        end
+        if self.scripts.OnHide then self.scripts.OnHide(self) end
+        for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end
     end
     region.IsShown = function(self) return self.shown end
     region.SetShown = function(self, on) self.shown = on and true or false end
     region.SetText = function(self, text) self.text = text end
     region.GetText = function(self) return self.text end
-    region.SetAlpha = function(self, a) self.alpha = a end
-    region.SetSize = function(self, w, h) self.width, self.height = w, h end
-    region.SetHeight = function(self, h) self.height = h end
     region.GetHeight = function(self) return self.height end
-    region.GetWidth = function(self) return self.width end
-    region.SetWidth = function(self, w) self.width = w end
     region.SetScript = function(self, name, fn) self.scripts[name] = fn end
-    region.GetScript = function(self, name) return self.scripts[name] end
     region.HookScript = function(self, name, fn)
         self.hooks[name] = self.hooks[name] or {}
         table.insert(self.hooks[name], fn)
@@ -43,7 +34,6 @@ local function Region()
     region.SetPoint = function(self, point, rel) self.point, self.rel = point, rel end
     region.CreateTexture = function() return Region() end
     region.CreateFontString = function() return Region() end
-    region.SetFont = function(self, _, size) self.size = size end
     return setmetatable(region, { __index = function() return function() end end })
 end
 
@@ -89,7 +79,6 @@ bar.shown = true
 -- The cheer goes; nothing set since, so the ask comes up under the bar.
 UI:ShowGoalWindow({ goal = 5000000, took = 3600 })
 local cheer = UI.goalWindow
-check("the cheer window has no goal box",                rawget(cheer, "box") == nil, true)
 cheer:Hide()
 local ask = UI.askWindow
 check("closing it brings up the new goal window",        ask and ask.shown, true)
@@ -153,7 +142,6 @@ UI.ShowGoalWindow = function(...) opened = opened + 1 return real(...) end
 local apply, refresh, play, track = UI.Apply, UI.Refresh, UI.Play, UI.trackWidth
 local played
 UI.Apply, UI.Refresh, UI.Play = function() end, function() end, function(kind) played = kind end
-ns.Motion = ns.Motion or { Level = function() return "off" end }
 UI:Cheer({ kind = "goal", goal = 5000000, took = 60 })
 check("off: no goal window",                             opened, 0)
 check("the bar still cheers",                            played, "goal")

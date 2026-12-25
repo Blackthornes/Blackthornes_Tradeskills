@@ -124,7 +124,6 @@ check(Opener:ProfessionFor(5) == nil, "no skill line, no guess")
 
 check(Opener:WindowShowsRecipe(1) == false, "closed window shows nothing")
 ns.Crafting.isTradeSkillOpen = true
-openSet = { [1] = true }
 openSet = nil
 check(Opener:WindowShowsRecipe(1) == true, "open window the client will not describe gets the benefit of the doubt")
 openSet = { [2] = true }

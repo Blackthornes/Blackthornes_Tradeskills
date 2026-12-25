@@ -25,14 +25,8 @@ ns.Util = {
   FormatMoney = function(copper) return ("<%d>"):format(copper) end,
 }
 
-local RecipeValue
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); RecipeValue = m; return m end
-  local chunk = assert(loadfile(lfs_cwd .. "/UI/RecipeValue.lua"))
-  chunk("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/RecipeValue.lua"))("Blackthornes_TS", ns)
+local RecipeValue = ns.RecipeValue
 
 --------------------------------------------------------------------------------
 -- The world the rows are read against
@@ -110,10 +104,6 @@ check("and formatted", RecipeValue:TextFor(101), "<12000>")
 check("unknown recipe says nothing", RecipeValue:TextFor(999), nil)
 check("a craft with no sellable item says nothing", RecipeValue:TextFor(106), nil)
 check("a scanned-but-unsold item says nothing", RecipeValue:TextFor(103), nil)
-
--- ...and nothing is not the string "0", which is what a naive `or 0` produces
--- and what would be read as a price.
-assert(RecipeValue:TextFor(103) ~= "<0>", "an unsold item must not print as zero")
 
 --------------------------------------------------------------------------------
 -- Which recipe a row is showing

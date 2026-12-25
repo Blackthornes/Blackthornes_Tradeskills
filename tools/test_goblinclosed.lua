@@ -132,7 +132,6 @@ end
 local commitAtOnce = Scanner.COMMIT_AT_ONCE
 Scanner.COMMIT_AT_ONCE = 0
 
--- The house a scan was sent at (Scanner:HouseNow, from this fix on).
 local function HouseNow()
     if Scanner.HouseNow then return Scanner:HouseNow() end
     return nil

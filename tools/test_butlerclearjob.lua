@@ -18,7 +18,6 @@
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
@@ -57,7 +56,6 @@ ns.Recipes = {
         local record = ns.db.characters[currentKey]
         return record and record.recipes or {}
     end,
-    Get = function(self, id) return self:GetAll()[id] end,
     GetAny = function(self, id)
         local mine = self:GetAll()[id]
         if mine then return mine, currentKey end
@@ -66,13 +64,6 @@ ns.Recipes = {
         end
     end,
     GetCharacterName = function(_, key) return ns.db.characters[key].name end,
-    GetCharacters = function(self)
-        local list = {}
-        for key in pairs(ns.db.characters) do
-            list[#list + 1] = { key = key, name = self:GetCharacterName(key) }
-        end
-        return list
-    end,
 }
 
 local bags = {}
@@ -81,7 +72,6 @@ ns.Inventory = {
     GetBankCount = function() return 0 end,
     GetMailCount = function() return 0 end,
     GetOwnedCount = function(_, id) return bags[id] or 0 end,
-    GetAltTotal = function() return 0 end,
 }
 
 -- Making the oil beats buying it.
@@ -241,7 +231,6 @@ local visit = stepOf(jobOf(MAIN), "pickup")
 check("oil in the mailbox is a visit", visit ~= nil and visit.items[1].itemID == OIL)
 check("with nothing on its way to forget", visit.inFlight ~= true)
 check("and forgetting it finds nothing", select(2, Butler:ForgetInFlight(visit.toKey, visit.items)) == "nothing")
-ns.Inventory.GetMailCount = function() return 0 end
 Queue:Remove(30)
 
 loginAs(MAIN, { [HERB] = 5 })

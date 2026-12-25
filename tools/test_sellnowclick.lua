@@ -308,7 +308,6 @@ do
     C_Timer = { After = function() end }
     ns.AHQueue = { NoteListing = function() end, Yield = function() end }
     ns.Auctions = { GetOwnPostedCount = function() return 0 end }
-    local realCanPost = Posting.CanPost
     Posting.CanPost = function() return true end
     ns.Scanner.isAuctionHouseOpen = true
 
@@ -320,10 +319,7 @@ do
     check("all three of them", posted[1] and posted[1].quantity, 3)
     check("and that ends it", Posting:PostsAnyway(PLAIN), false)
 
-    Posting.CanPost = realCanPost
-    ns.Scanner.isAuctionHouseOpen = false
     C_AuctionHouse, C_Timer, ns.AHQueue, ns.Auctions = nil, nil, nil, nil
-    Posting.pending, Posting.others = nil, nil
 end
 
 BlackthornesFarmer, BlackthornesEquipment, BlackthornesPets, BlackthornesButler = nil, nil, nil, nil

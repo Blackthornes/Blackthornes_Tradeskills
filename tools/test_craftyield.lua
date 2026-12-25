@@ -9,10 +9,8 @@
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
 local printed = {}
 ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
 ns.Util = {}
 
 time = time or os.time
@@ -51,7 +49,6 @@ ns.Recipes = {
 local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
-    GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
 }
 ns.Cost = { GetCraftCost = function() return nil end, FindRecipeForItem = function() return nil end }
 

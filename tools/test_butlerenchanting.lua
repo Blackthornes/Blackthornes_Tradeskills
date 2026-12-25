@@ -26,9 +26,7 @@ ns.db = {
 }
 ns.Config = { GetCharacterKey = function() return SELF end, Get = function() end }
 ns.Prices = { GetValue = function() return nil end }
-ns.Profit = { NetFromListing = function(_, _, unit) return unit end }
 ns.Disenchanter = { Knows = function() return true end }
-ns.Queue = { version = 0, GetAll = function() return {} end }
 ns.QueueMail = { GetDeliveries = function() return {} end }
 
 local DUST, ESSENCE, SHARD, ROD = 10940, 10938, 10978, 6217
@@ -71,7 +69,6 @@ local crafted = { [4] = true }
 ns.Recipes = {
   SKILL_LINE_PROFESSIONS = { [333] = "Enchanting", [2940] = "Enchanting", [197] = "Tailoring" },
   GetAll = function() return recipes end,
-  GetShortCharacterName = function(_, key) return ns.db.characters[key].name end,
 }
 ns.RecipeBook = {
   Get = function(_, recipeID) return book[recipeID] end,

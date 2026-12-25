@@ -63,13 +63,8 @@ ns.Cost = {
 }
 ns.Inventory = { changes = 1 }
 
-local EnchantTooltip
-do
-  local realNew = ns.NewModule
-  ns.NewModule = function(name) local m = realNew(name); EnchantTooltip = m; return m end
-  assert(loadfile(lfs_cwd .. "/UI/EnchantTooltip.lua"))("Blackthornes_TS", ns)
-  ns.NewModule = realNew
-end
+assert(loadfile(lfs_cwd .. "/UI/EnchantTooltip.lua"))("Blackthornes_TS", ns)
+local EnchantTooltip = ns.EnchantTooltip
 EnchantTooltip.fired, EnchantTooltip.cache, EnchantTooltip.shown = {}, {}, 0
 
 local check = Suite.Same

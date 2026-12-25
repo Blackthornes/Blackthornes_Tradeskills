@@ -67,14 +67,6 @@ end
 Enum = { BagIndex = { Bank = BANK_BAG, Reagentbank = -3, BankBag_1 = 6 } }
 NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4
 
-ns.Util = {
-    Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
-    Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
-    GetItemLabel = function(i) return "item" .. tostring(i) end,
-    HasFunction = function(path)
-        return path == "C_Item.GetItemCount" or path == "GetInventoryItemID"
-    end,
-}
 CreateFrame = function()
     local frame = {}
     for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize", "RegisterEvent" }) do

@@ -21,7 +21,6 @@ date = function(fmt, t) if fmt == "%Y-%m-%d" then return today end return realDa
 
 local ns = {}
 ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() return true end
 local settings = {}
 ns.Config = {
   Get = function(_, k) return settings[k] end,

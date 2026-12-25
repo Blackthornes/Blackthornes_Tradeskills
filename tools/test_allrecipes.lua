@@ -40,9 +40,7 @@ end
 
 local function Frame()
   local f = Label()
-  f.CreateFontString = function() return Label() end
   f.CreateTexture = function() return Label() end
-  f.IsVisible = function() return true end
   f.HookScript = function(self, what, fn) rawset(self, "hook_" .. what, fn) end
   return f
 end
@@ -123,10 +121,8 @@ ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.Creat
 ns.Util = {
   ColorItemName = function(_, name) return name end,
   GetItemQualityColor = function() return nil end,
-  GetItemLabel = function(id) return "item" .. tostring(id) end,
 }
 ns.RegisterEvent = function() end
-ns.Print = function() end
 ns.SkillUp = { GetTierColor = function() return 1, 0.5, 0.25 end }
 ns.Recipes = { Count = function() return 6 end, SKILL_LINE_PROFESSIONS = { [197] = "Tailoring", [171] = "Alchemy", [333] = "Enchanting" } }
 
@@ -371,8 +367,7 @@ do
   check(select(2, side.Profit.PickedProfession()) == false, "All professions here is shared")
 end
 
-for name, value in pairs(saved) do _G[name] = value end
-for name in pairs({ CreateFrame = 1, UIParent = 1, GameTooltip = 1, C_Timer = 1, UISpecialFrames = 1 }) do
-  if saved[name] == nil then _G[name] = nil end
+for _, name in ipairs({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "UISpecialFrames" }) do
+  _G[name] = saved[name]
 end
 print(("test_allrecipes: %d checks passed"):format(passed))

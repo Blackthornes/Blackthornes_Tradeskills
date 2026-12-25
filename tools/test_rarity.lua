@@ -43,7 +43,6 @@ end
 local function Label()
     return Stub({
         text = "",
-        color = nil,
         SetText = function(self, value) self.text = tostring(value) end,
         SetTextColor = function(self, a, b, c) self.color = { a, b, c } end,
     })

@@ -18,11 +18,8 @@
 -- recipe that still has shelf space.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 ns.Util = { Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
             Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
@@ -30,11 +27,6 @@ ns.Util = { Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
             FormatAge = function() return "" end,
             HasFunction = function() return false end,
             GetItemLabel = function(i) return "item" .. tostring(i) end }
-
-ns.Config = { Get = function() return nil end, GetPriceTable = function() return {} end }
-ns.Scanner = { IsCommodity = function() return true end }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 
 time = time or os.time
 
@@ -79,10 +71,8 @@ print("\nwhen a craft makes several items")
 -- The whole point. Ten items of room, five to a craft, is two crafts. Before
 -- this it was read as ten crafts, which is fifty stones against a limit of ten.
 check("ten items of room at five each is two crafts", RoomInCrafts(10, FIVE_EACH), 2)
-check("and that is ten items, not fifty", RoomInCrafts(10, FIVE_EACH) * 5, 10)
 
 check("odd room rounds down", RoomInCrafts(7, { quantityMin = 2 }), 3)
-check("rather than overshooting the limit", RoomInCrafts(7, { quantityMin = 2 }) * 2, 6)
 
 -- Overshooting by part of a craft is accepted on purpose, because the
 -- alternative is a recipe that can never be queued while it still has room.
@@ -116,7 +106,6 @@ local function MaxButton(craftableNow, room, recipe)
 end
 
 check("materials for 20, room for 10 items at 5 each", MaxButton(20, 10, FIVE_EACH), 2)
-check("which lists 10 items, exactly the limit", MaxButton(20, 10, FIVE_EACH) * 5, 10)
 check("materials are still the other ceiling", MaxButton(1, 100, ONE_EACH), 1)
 check("no limit set leaves materials in charge", MaxButton(20, nil, FIVE_EACH), 20)
 check("a full shelf offers nothing, not one past the limit", MaxButton(20, 0, FIVE_EACH), 0)

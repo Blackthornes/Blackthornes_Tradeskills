@@ -85,7 +85,6 @@ local function NewNS(style)
         Get = function(_, key) return settings[key] end,
         Set = function(_, key, value) settings[key] = value end,
     }
-    ns.VersionLabel = function() return "v0.42.0" end
     ns.Prices = { Count = function() return 1234 end, GetLastScan = function() return 100000 - 1200 end }
     ns.Recipes = { Count = function() return 56 end }
     local canScan, reason = false, "Open the auction house first."

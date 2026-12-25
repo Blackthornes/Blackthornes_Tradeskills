@@ -13,11 +13,8 @@
 --     offered as though it could.
 
 local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
 --------------------------------------------------------------------------------
 -- A player with bags
@@ -88,7 +85,6 @@ ns.Config = {
         if k == "allowPostingAtALoss" then return false end
         return nil
     end,
-    GetPriceTable = function() return {} end,
 }
 
 ns.Scanner = {
@@ -138,12 +134,6 @@ assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 
 local Posting = ns.Posting
 
--- What a craft cost is not what this file is about, and the real Analyse wants
--- a whole recipe tree to answer. A flat figure keeps the crafted rows honest
--- without dragging costing into a test about which rows appear at all.
-ns.Profit.Analyse = function(_, recipeID)
-    return recipeID and { costPerUnit = 1 } or nil
-end
 -- The Sell list asks for the cost alone (Profit:UnitCostForSale).
 ns.Profit.UnitCostForSale = function(_, recipeID)
     return recipeID and 1 or nil

@@ -11,7 +11,6 @@
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand, ns.RegisterEvent = function() end, function() end
-ns.Print, ns.Debug = function() end, function() end
 ns.Util = {}
 
 local realm, lastScan = "A", 1000
@@ -79,8 +78,6 @@ end
 rows = Mixed({ { 1, true }, { 99, false } })
 check("an item under the minimums is not new", rows[99].isNew, false)
 check("and is not written down", ns.db.dealsSeen.C.items[99], nil)
-rows = Mixed({ { 98, false, }, })
-rows[98] = nil
 local merged = { itemID = 97, clears = false, others = { { itemID = 97, clears = true } } }
 VendorFlips:NoteSeen({ merged })
 check("a deal by another route counts", merged.isNew, true)

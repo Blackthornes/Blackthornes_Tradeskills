@@ -262,8 +262,5 @@ ns.db.characters["Player-BOB"].professions = nil
 ns.db.characters["Player-DUSTY"].professions, ns.db.characters["Player-ENZO"] = nil, nil
 check("nobody with Enchanting: no", QueueMail:IsDisenchanterPlaying(), false)
 
-ns.db.characters["Player-DUSTY"].professions, ns.db.characters["Player-DUSTY"].surname = nil, nil
-ns.db.characters["Player-ENZO"] = nil
-
 C_Container = nil
 UnitName, GetRealmName = oldUnitName, oldRealmName

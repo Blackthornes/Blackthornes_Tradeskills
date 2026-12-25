@@ -52,9 +52,7 @@ C_Item = {
         if not item then return nil end
         return "item" .. itemID, nil, item[1], 10, 1, "Type", "Sub", 20, "", 1, item[2], item[3], 1, 2
     end,
-    GetItemInfoInstant = function(itemID) return itemID end,
     IsItemDataCachedByID = function() return true end,
-    RequestLoadItemDataByID = function() end,
 }
 C_TooltipInfo = {
     GetItemByID = function(itemID)
@@ -88,12 +86,9 @@ local records = {
 ns.Config = { Get = function() return 0 end, GetCharacterKey = function() return "Tester-Realm" end }
 ns.Prices = {
     GetTable = function() return records end,
-    GetValue = function() return nil end,
     GetAge = function() return 600 end,
     IsStale = function() return false end,
-    Count = function() return 6 end,
 }
-ns.Cost = { InvalidateIndex = function() end }
 ns.db = { characters = {} }
 
 assert(loadfile(lfs_cwd .. "/Data/VendorPrices.lua"))("Blackthornes_TS", ns)

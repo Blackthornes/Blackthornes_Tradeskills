@@ -1,9 +1,6 @@
 -- A Snipe buy is counted once, and only when Snipe itself bought.
 --
--- Snipe's events were never heard in the game until 2026-11-26, so what
--- they do beside the rest of the addon had never run there. Two things
--- went wrong once they were heard:
---
+-- Two faults this keeps out:
 --   * AHBuys watches every stack buy itself (it hooks the game's
 --     ConfirmCommoditiesPurchase and hears the purchase event), and Snipe
 --     wrote the same buy down again. The shopping lists then counted twice

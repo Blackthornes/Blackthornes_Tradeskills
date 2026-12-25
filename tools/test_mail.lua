@@ -31,9 +31,7 @@ local function Tick() clock = clock + 10 end
 
 time = time or os.time
 
---------------------------------------------------------------------------------
 -- A client with a mailbox
---------------------------------------------------------------------------------
 
 -- Each entry: { sender, subject, money, cod, items = { { itemID, count } },
 --               invoice = { ... }, declared = n }
@@ -123,9 +121,7 @@ end
 
 GetInventoryItemID = function() return nil end
 
---------------------------------------------------------------------------------
 -- The addon around it
---------------------------------------------------------------------------------
 
 local characterRecord = { recipes = {}, inventory = {} }
 local settings = { countMailAsStock = true, stockPenalty = 1 }
@@ -140,7 +136,6 @@ ns.Config = {
 
 ns.Recipes = {
     GetCharacterRecord = function(_, create)
-        if create then return characterRecord end
         return characterRecord
     end,
     GetAll = function() return {} end,
@@ -149,20 +144,11 @@ ns.Recipes = {
     end,
 }
 
-ns.Queue = { GetAll = function() return {} end }
-
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Inventory.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Data/Mail.lua"))("Blackthornes_TS", ns)
 
 local Inventory, Mail = ns.Inventory, ns.Mail
-
--- Inventory and Auctions lean on each other; Auctions is not under test here.
-ns.Auctions = { GetPostedCount = function(_, itemID)
-    return ({ [LINEN_BAG] = 3 })[itemID] or 0
-end }
-
---------------------------------------------------------------------------------
 
 local check = Suite.Same
 
@@ -179,10 +165,8 @@ local function Reset()
     Tick()
 end
 
---------------------------------------------------------------------------------
 print("")
 print("what is in the mailbox is stock you own")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -201,14 +185,10 @@ check("the total agrees",                      Inventory:GetOwnedCount(LINEN_BAG
 check("bags are untouched by any of it",       Inventory:GetBagCount(LINEN_BAG), 0)
 check("something else is still nowhere",       Inventory:GetMailCount(CLOTH), 0)
 
--- The point of the whole exercise: before this, two Linen Bags on their way
--- home counted as zero, and the Profit tab said make more.
 check("mail is read this session",             Mail:HasReadThisSession(), true)
 
---------------------------------------------------------------------------------
 print("")
 print("stacks across several mails add up")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -225,10 +205,8 @@ Mail:Read()
 check("every stack of it, wherever it came from", Inventory:GetMailCount(CLOTH), 37)
 check("and the second item on that mail",          Inventory:GetMailCount(VIAL), 1)
 
---------------------------------------------------------------------------------
 print("")
 print("the setting turns it off without anything else knowing")
---------------------------------------------------------------------------------
 
 settings.countMailAsStock = false
 
@@ -238,10 +216,8 @@ check("nor owned",                             Inventory:GetOwnedCount(CLOTH), 0
 settings.countMailAsStock = true
 check("and back again",                        Inventory:GetMailCount(CLOTH), 37)
 
---------------------------------------------------------------------------------
 print("")
 print("an attachment that has not loaded yet is not an empty mail")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -263,10 +239,8 @@ Mail:Read()
 check("counted once it arrives",               Inventory:GetMailCount(LINEN_BAG), 2)
 check("and recorded exactly once",             #Mail:GetLedger().entries, 1)
 
---------------------------------------------------------------------------------
 print("")
 print("telling a sale from a return")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -303,10 +277,8 @@ check("with the gold against it",               bagSummary.net, 285)
 
 check("the gift is still stock though",         Inventory:GetMailCount(CLOTH), 20)
 
---------------------------------------------------------------------------------
 print("")
 print("reading the same inbox again changes nothing")
---------------------------------------------------------------------------------
 
 -- MAIL_INBOX_UPDATE fires repeatedly. If a re-read recorded the same sale
 -- again, a morning at the mailbox would invent a fortune.
@@ -317,10 +289,8 @@ Mail:Read()
 check("still two entries after three re-reads", #Mail:GetLedger().entries, 2)
 check("and the gold has not multiplied",        Mail:GetSummary().net, 285)
 
---------------------------------------------------------------------------------
 print("")
 print("two identical sales are two sales")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -342,10 +312,8 @@ check("and both lots of gold",                  Mail:GetSummary().net, 570)
 Mail:Read()
 check("re-reading still leaves two",            Mail:GetSummary().sold, 2)
 
---------------------------------------------------------------------------------
 print("")
 print("an identical sale after collecting the first is a new sale")
---------------------------------------------------------------------------------
 
 -- The failure this guards: remembering "seen it" rather than "there are two of
 -- it" means the next identical sale is silently dropped, and the ledger quietly
@@ -362,10 +330,8 @@ Mail:Read()
 check("the next one counts too",                Mail:GetSummary().sold, 3)
 check("and its gold",                           Mail:GetSummary().net, 855)
 
---------------------------------------------------------------------------------
 print("")
 print("a half-loaded inbox does not double-record")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -394,10 +360,8 @@ Mail:Read()
 check("with no repeats from the settled ones",  #Mail:GetLedger().entries, 3)
 check("stock adds up across all three",         Inventory:GetMailCount(CLOTH), 20)
 
---------------------------------------------------------------------------------
 print("")
 print("the subjects come from the client, so localisation works")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -429,10 +393,8 @@ AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
 AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
 Mail:InvalidateMatchers()
 
---------------------------------------------------------------------------------
 print("")
 print("a client with no subject strings still records sales")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -462,10 +424,8 @@ AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
 AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
 Mail:InvalidateMatchers()
 
---------------------------------------------------------------------------------
 print("")
 print("which shape of GetInboxItem this client has")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -498,10 +458,8 @@ check("and the count from the third slot",      count, 7)
 
 GetInboxItem = newer
 
---------------------------------------------------------------------------------
 print("")
 print("a client with no mailbox API at all")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -514,10 +472,8 @@ check("and no phantom entries",                 #Mail:GetLedger().entries, 0)
 
 GetInboxNumItems = saved
 
---------------------------------------------------------------------------------
 print("")
 print("what you already hold pushes a craft down the list")
---------------------------------------------------------------------------------
 
 -- The owner does not want a cap to configure. So holding stock does not hide a
 -- craft, it demotes it: the eleventh of something only sells once the other ten
@@ -557,10 +513,8 @@ check("a loss is never improved by holding more",
 check("and a missing figure sorts last",
     RankValue({ stockDivisor = 1 }, "profit"), -math.huge)
 
---------------------------------------------------------------------------------
 print("")
 print("and that is the order the list comes out in")
---------------------------------------------------------------------------------
 
 -- Analysis is stubbed: the sort is what is under test, not the costing.
 local canned = {
@@ -590,10 +544,8 @@ check("and all three are still there",          #ranked, 3)
 local raw = Profit:GetRanked({ ignoreStock = true })
 check("the raw order is still available",       raw[1].name, "Overstocked")
 
---------------------------------------------------------------------------------
 print("")
 print("a sale whose gold is still being held")
---------------------------------------------------------------------------------
 
 -- The bug this is here for, seen in game on 2026-09-19: two Linen Reagent Bags
 -- sold and the ledger read "sold Linen Reagent Bag for 0c" against one of them.
@@ -615,10 +567,8 @@ check("priced from the invoice, not as nothing", Mail:GetSummary().net, 325)
 check("and flagged as not yet in the pocket",   Mail:GetSummary().estimated, 1)
 check("nothing is waiting once it is priced",   Mail.awaitingAmount, 0)
 
---------------------------------------------------------------------------------
 print("")
 print("and the payout landing is not a second sale")
---------------------------------------------------------------------------------
 
 -- This is what made the old code dangerous rather than merely wrong. Money used
 -- to be part of a mail's fingerprint, so the same sale looked like a different
@@ -634,10 +584,8 @@ Mail:Read()
 Mail:Read()
 check("however many times you look",            Mail:GetSummary().sold, 1)
 
---------------------------------------------------------------------------------
 print("")
 print("two sales of one item, paid out at different times")
---------------------------------------------------------------------------------
 
 -- Exactly the owner's case: two of the same bag sold, one paid, one still held.
 -- These share a fingerprint deliberately, so each has to be described from its
@@ -676,10 +624,8 @@ Mail:Read()
 check("its own gold settles it",                Mail:GetSummary().estimated, 0)
 check("at its own amount",                      Mail:GetSummary().net, 1125)
 
---------------------------------------------------------------------------------
 print("")
 print("a sale nothing can price yet waits rather than reading as free")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -704,10 +650,8 @@ check("and nothing waiting any more",           Mail.awaitingAmount, 0)
 Mail:Read()
 check("and not again on the next look",         Mail:GetSummary().sold, 1)
 
---------------------------------------------------------------------------------
 print("")
 print("throwing the ledger away")
---------------------------------------------------------------------------------
 
 -- The owner's ledger carried rows written before the payout fix, reading "sold
 -- Linen Reagent Bag for 0c". Entries are never rewritten, so the only way to be
@@ -748,10 +692,8 @@ check("with its gold intact",                   Mail:GetSummary().net, 285)
 Mail:Read()
 check("and still not twice",                    #Mail:GetLedger().entries, 2)
 
---------------------------------------------------------------------------------
 print("")
 print("a cancelled listing is not a failure to sell")
---------------------------------------------------------------------------------
 
 -- The owner cancelled nine listings to test something, and the sell-through number
 -- counted them as nine the market had turned down. Pulling a listing yourself
@@ -808,10 +750,8 @@ local withExpiry = Mail:GetSummary()
 check("the expiry is told apart from them",     withExpiry.expired, 1)
 check("they still are not in the ratio",        withExpiry.sellThrough, 0)
 
---------------------------------------------------------------------------------
 print("")
 print("a mailbox shut before the server answered")
---------------------------------------------------------------------------------
 
 -- Bump a mailbox and press Escape: the delayed read finds nothing listed.
 -- It used to take that as an empty box and forget every mail on record, so
@@ -834,10 +774,8 @@ Mail.inboxUpdatedThisVisit = true
 Mail:Read()
 check("and not again on the next visit",        Mail:GetSummary().sold, 1)
 
---------------------------------------------------------------------------------
 print("")
 print("sales and expiries of an uncrafted item share one row")
---------------------------------------------------------------------------------
 
 -- Cloth sold from the whole-bag Post tab: the sale mail names it but has no
 -- item, and no recipe makes it, so the sale had no id. Its expiry has one.
@@ -858,10 +796,8 @@ end
 check("one row for the cloth",                  clothRows, 1)
 check("its summary counts the sale too",        Mail:GetSummary(CLOTH).sold, 1)
 
---------------------------------------------------------------------------------
 print("")
 print("items sold in a window of time")
---------------------------------------------------------------------------------
 
 -- The Sales tab's By Item view counts only the sales in the period picked.
 Reset()
@@ -887,10 +823,8 @@ do
     check("an empty window has no rows",        #Mail:GetItems(400, 500), 0)
 end
 
---------------------------------------------------------------------------------
 print("")
 print("two characters with the same kind of mail")
---------------------------------------------------------------------------------
 
 -- The list of mails already written down was shared by every character on
 -- the realm, and a fingerprint does not say whose mailbox it is in. The alt's
@@ -928,11 +862,8 @@ check("the switch does not write it down twice", #Mail:GetLedger().entries, 1)
 
 ns.Config.GetCharacterKey = function() return "Tester-Testrealm" end
 
---------------------------------------------------------------------------------
-
 print("")
 print("a returned listing in several stacks is written down once")
---------------------------------------------------------------------------------
 
 Reset()
 
@@ -970,7 +901,6 @@ check("a new return after that is new",         Mail:GetSummary().expired, 2)
 
 print("")
 print("a heard sale is not swept while the box holds mail back")
---------------------------------------------------------------------------------
 
 -- The box shows 50 at most. With more on the server, a sale's mail can be in
 -- the part not shown yet, so not seeing it says nothing about it.
@@ -1023,10 +953,8 @@ check("and nothing waits after",                 due, nil)
 Mail.Read = realRead
 C_Timer.NewTimer = function() return { Cancel = function() end } end
 
---------------------------------------------------------------------------------
 print("")
 print("how many were in a sale")
---------------------------------------------------------------------------------
 
 check("a count the invoice gives",               Mail.InvoiceCount(20), 20)
 check("not a broken one",                        Mail.InvoiceCount(0), nil)
@@ -1092,10 +1020,8 @@ do
     check("old prices are let go",               record.listedPrices[1], nil)
 end
 
---------------------------------------------------------------------------------
 print("")
 print("a sale trimmed off a full ledger is kept for Profit by method")
---------------------------------------------------------------------------------
 
 Reset()
 do
@@ -1122,7 +1048,6 @@ end
 
 print("")
 print("sales are kept 60 days, up to 2,000, and at least 400")
---------------------------------------------------------------------------------
 
 Reset()
 do
@@ -1168,10 +1093,8 @@ do
     ns.MethodProfit = nil
 end
 
---------------------------------------------------------------------------------
 print("")
 print("cash on delivery is not yours until you pay (the audit, 2026-12-07)")
---------------------------------------------------------------------------------
 
 -- The queue counted a COD mail's items as on hand, but they can't be taken
 -- without paying, and Take Next Batch rightly skips them.

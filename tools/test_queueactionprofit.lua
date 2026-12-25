@@ -11,7 +11,6 @@
 --   2. Picked by hand, the row, the footer and Gold per Hour count the way
 --      picked.
 --   3. A right-click back to the best counts as before again.
---   4. A sub-craft still earns nothing of its own.
 --
 -- Drives the real Cost.lua, Queue.lua and QueueActions.lua.
 

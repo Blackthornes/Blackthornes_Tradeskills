@@ -74,27 +74,19 @@ ns.Config = {
     Get = function(_, key) return config[key] end,
     Set = function(_, key, value) config[key] = value end,
 }
--- Items whose record says none are listed now.
-local noneListed = {}
 ns.Prices = {
     GetValue = function(_, itemID) return prices[itemID] end,
     ListedNow = function(_, itemID)
-        if noneListed[itemID] then return nil, true end
         return prices[itemID], false
     end,
     ListedCounts = function(_, itemID)
-        if noneListed[itemID] then return nil, nil end
         return 4, 9
     end,
     Count = function() return 6 end,
 }
--- Shops, as Cost prices them: a vendor's price beats the auction house's.
--- itemID -> { price, limited }
-local shops = {}
 local makes = {}
 ns.Cost = {
     GetReagentUnitCost = function(_, itemID)
-        if shops[itemID] then return shops[itemID][1], "vendor" end
         return prices[itemID], "buy"
     end,
     -- Made from bought materials: itemID -> { recipeID, copper for one }.
@@ -105,7 +97,6 @@ ns.Cost = {
         end
     end,
 }
-ns.Vendor = { IsLimited = function(_, itemID) return shops[itemID] ~= nil and shops[itemID][2] == true end }
 
 local bags = {}
 ns.Inventory = {

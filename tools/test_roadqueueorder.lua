@@ -17,9 +17,6 @@ local function noop() end
 GetTime = function() return 100 end
 time = function() return 100000 end
 C_Timer = { After = noop, NewTicker = function() return { Cancel = noop } end }
-GetZoneText = function() return "Stranglethorn Vale" end
-GetSubZoneText = function() return "" end
-C_TradeSkillUI = {}
 
 local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
@@ -30,7 +27,6 @@ ns.Util = { HasFunction = function() return false end }
 local config = {}
 ns.Config = {
     Get = function(_, key) return config[key] end,
-    Set = function(_, key, value) config[key] = value end,
     GetCharacterKey = function() return "me" end,
 }
 ns.BagsFull = { MaxStack = function() return 20 end }
@@ -51,8 +47,6 @@ ns.Inventory = { changes = 0, GetBagCount = function(_, id) return BAGS[id] or 0
     GetOwnedCount = function(_, id) return BAGS[id] or 0 end }
 ns.Profit = { GetCraftableCount = function() return 8 end, Analyse = function() return nil end }
 ns.Cost = { GetCraftCost = function() return nil end, FindRecipeForItem = function() return nil end }
-ns.CraftTime = { GetCast = function() return 1 end }
-ns.PlaySoundFile = function() return true end
 ns.db = { queue = {} }
 
 assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)

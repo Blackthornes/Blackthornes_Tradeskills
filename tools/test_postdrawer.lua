@@ -67,10 +67,8 @@ ns.Posting = {
     Request = function(_, itemID, quantity, price) requested = { itemID, quantity, price } end,
 }
 
-local PostPanel
-local realNew = ns.NewModule
-ns.NewModule = function(name) local m = realNew(name); PostPanel = m; return m end
 assert(loadfile(lfs_cwd .. "/UI/PostPanel.lua"))("Blackthornes_TS", ns)
+local PostPanel = ns.PostPanel
 
 local check = Suite.Check
 

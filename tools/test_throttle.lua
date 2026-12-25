@@ -48,7 +48,6 @@ C_AuctionHouse = {
     IsThrottledMessageSystemReady = function() return clientReady end,
 }
 
-_G = _G or {}
 _G.AuctionHouseFrame = {
     ItemSellFrame = { IsShown = function() return sellFrameShown end },
 }

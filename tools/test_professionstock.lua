@@ -128,8 +128,6 @@ for _, pair in ipairs(ns.Recipes.SECONDARY_LINES) do
     end
 end
 
--- Saved data is never renamed: the item numbers stay where they were.
-check("item numbers stay in postLimits", ns.db.postLimits[POTION] == nil and type(ns.db.postLimits) == "table")
 check("profession numbers saved by English name",
     ns.db.professionStockLimits.Alchemy == 10 and ns.db.professionStockLimits["First Aid"] == 5)
 

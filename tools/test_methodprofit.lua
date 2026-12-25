@@ -116,7 +116,6 @@ BlackthornesFarmer = { Looted = { Has = function() error("boom") end } }
 s = MP:Summary(now - 3600, now + 1)
 check("a Farmer that raises: back to Other", s.methods.other.n, 1)
 BlackthornesFarmer = nil
-s = MP:Summary(now - 3600, now + 1)
 
 print("\nvendor buyback")
 -- With no timer a look is taken at once (tools/test_vendorsales.lua runs the wait).

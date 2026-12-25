@@ -71,9 +71,6 @@ print("the bag that was offered for a copper")
 check("241 of a thing that stacks to 1 is not a stack",
     UnitPriceFromStack(LINEN_BAG, 300, 241), 300)
 
--- What it used to do, for the record.
-check("the old arithmetic is what gave 1c", math.floor(300 / 241), 1)
-
 print("")
 print("a genuine stack still divides")
 
