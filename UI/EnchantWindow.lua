@@ -394,7 +394,7 @@ function EnchantWindowUI:Update()
     local sheet = ns.EnchantSheet
     local bySheet = sheet and sheet.IsUp and sheet:IsUp() or false
     if bySheet or not EnchantWindowUI.ShouldShow({ on = on, open = open, enchanting = enchanting,
-        combat = InCombat(), enchant = enchant }) then
+        combat = self.fight or InCombat(), enchant = enchant }) then
         if self.frame then self.frame:Hide() end
         self.recipeID = enchant and enchant.recipeID or nil
         return
@@ -928,7 +928,12 @@ function EnchantWindowUI:OnEnable()
         end
         if EnchantWindowUI.button then EnchantWindowUI.button:EnableMouse(true) end
         -- Nothing happens in a fight: the strip steps away until it ends.
+        -- The game locks only after this event, so InCombat() still says no.
+        EnchantWindowUI.fight = true
         EnchantWindowUI:Update()
     end)
-    ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() EnchantWindowUI:Update() end)
+    ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
+        EnchantWindowUI.fight = nil
+        EnchantWindowUI:Update()
+    end)
 end

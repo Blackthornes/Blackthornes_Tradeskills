@@ -118,6 +118,11 @@ function KeepOnHandBox:Refresh()
     end
     self:Build(spot.parent)
     self:Place(spot)
+    -- A number still being typed belongs to the recipe it was typed under:
+    -- letting go of the cursor saves it there before the box moves on.
+    if self.itemID and self.itemID ~= itemID and Typing(self.box) then
+        self.box.editBox:ClearFocus()
+    end
     local keep = ns.KeepOnHand and ns.KeepOnHand:Get(itemID) or nil
     if (self.itemID ~= itemID or self.shownKeep ~= keep) and not Typing(self.box) then
         self.box:SetValue(keep, true)

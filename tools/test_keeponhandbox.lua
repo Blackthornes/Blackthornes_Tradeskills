@@ -45,7 +45,13 @@ ns.Theme = { CreateLabel = function(parent)
 end }
 ns.Widgets = { CreateNumberBox = function(parent, opts)
     local box = Frame(parent)
-    box.editBox = { HasFocus = function() return false end }
+    box.editBox = { focus = false, HasFocus = function(self) return self.focus end }
+    -- As the real box: losing the cursor saves what was typed.
+    function box.editBox:ClearFocus()
+        if not self.focus then return end
+        self.focus = false
+        box:SetValue(self.typed)
+    end
     function box:SetValue(value, silent)
         self.value = value
         if not silent then opts.onChange(value) end
@@ -93,6 +99,16 @@ Box.box:SetValue(4)
 check("typing saves for the picked item", keeps[2000] == 4)
 Box:Refresh()
 check("the number stays after a look", Box.box.value == 4)
+
+-- Typing a number, then clicking another recipe with the cursor still in
+-- the box: the number is the first item's, and the box shows the second's.
+Box.box.editBox.focus, Box.box.editBox.typed = true, 7
+Box:Refresh()
+check("a look while typing leaves the box alone", Box.box.editBox.focus and Box.box.value == 4)
+pick = 100
+Box:Refresh()
+check("typed, then another recipe: saved for the first", keeps[2000] == 7)
+check("and the second keeps its own number", keeps[1000] == 3 and Box.box.value == 3)
 
 pick = 300
 Box:Refresh()
