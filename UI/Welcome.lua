@@ -32,8 +32,8 @@ function WelcomeUI:Build()
     frame:Hide()
     -- Escape closes the card too. With the whole screen hidden it is still
     -- open, so that does not count.
-    frame:SetScript("OnHide", function(self)
-        if not self:IsShown() then ns.Welcome:MarkSeen() end
+    frame:SetScript("OnHide", function()
+        if not frame:IsShown() then ns.Welcome:MarkSeen() end
     end)
 
     Theme.Fill(frame, "window")
