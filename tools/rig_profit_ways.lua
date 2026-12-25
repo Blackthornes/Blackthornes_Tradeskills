@@ -22,7 +22,7 @@ local recipe = { recipeID = RECIPE, name = "Linen Belt", outputItemID = BELT,
     quantityMin = 1, quantityMax = 1, reagents = { { itemID = LINEN, quantity = 7 } } }
 
 -- Two listings to sell: the first runs out and keeps its deposit, so one
--- deposit counts. A sale hands the deposit back (see the end).
+-- deposit counts. A sale hands the deposit back.
 local settings = { undercutCopper = 1, auctionCut = 0.05, expectedRelists = 2, minProfit = 0,
     staleAfterSeconds = 48 * 3600, valueOwnedMaterials = true, unscannedMarkupPercent = 50,
     priceUnscannedCrafts = true }
@@ -74,6 +74,8 @@ assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
 ns.Posting = { MIN_DEPOSIT = 100, GetCachedUnitDeposit = function() return 3 end }
 
 local Profit = ns.Profit
+-- The belt disenchants to 2s of materials on average, and needs Enchanting 50.
+-- `rig.enchanterSkill` is who can disenchant: nil until a suite sets it.
 rig.disenchantable = true
 ns.Disenchant = {
     IsDisenchantable = function() return rig.disenchantable end,

@@ -24,7 +24,9 @@ UnitFactionGroup = function() return "Alliance" end
 -- Clients and the channel
 --------------------------------------------------------------------------------
 
-rig.network = {}            -- the client whose code is running
+-- `rig.current` is the client whose code is running; `rig.network` holds the
+-- messages on their way: { from, text, channel, target }.
+rig.network = {}
 rig.filters = 0
 
 C_ChatInfo = {

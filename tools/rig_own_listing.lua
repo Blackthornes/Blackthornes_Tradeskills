@@ -20,7 +20,7 @@ time = time or os.time
 --------------------------------------------------------------------------------
 
 local POTION = 3928         -- a commodity: sells by the unit, takes copper
-local BELT   = 7357
+local BELT   = 7357         -- an item auction: whole silver only
 
 -- What a merchant CHARGES for a reagent. Nothing is sold by one here, so the
 -- reagent prices below are the auction house's alone.

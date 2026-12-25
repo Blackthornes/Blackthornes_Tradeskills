@@ -31,6 +31,8 @@ local clock = 1790000000
 GetTime = function() return clock end
 time = function() return clock end
 
+-- Each mail, newest first: { sender, subject, money, daysLeft,
+--   items = { { itemID, count } }, invoice = { itemName, bid, cut, deposit } }
 GetInboxHeaderInfo = function(index)
     local mail = rig.inbox[index]
     if not mail then return nil end
