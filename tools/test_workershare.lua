@@ -111,6 +111,37 @@ for i, item in ipairs(scan.seen) do if item ~= i then inOrder = false end end
 for i, item in ipairs(list.seen) do if item ~= i then inOrder = false end end
 check("every item handled once, in order", inOrder)
 
+print("\na finish in a frame of its own")
+
+local function Alone(count)
+    local job = { items = 0, done = 0, cancelled = 0 }
+    job.worker = Util.NewWorker({
+        budgetMs = 8,
+        doneAlone = true,
+        onItem = function() clock = clock + 1; job.items = job.items + 1 end,
+        onDone = function() job.done = job.done + 1 end,
+        onCancel = function(worker) job.cancelled = job.cancelled + 1; job.left = count - worker.index end,
+    })
+    job.worker:Start(Items(count))
+    return job
+end
+local own = Alone(10)
+onUpdate() onUpdate()
+check("the last items run with no finish after them", own.items == 10 and own.done == 0)
+check("still running, its bar full", own.worker:IsRunning() and own.worker:GetProgress() == 1)
+onUpdate()
+check("the next frame finishes, once", own.done == 1 and not own.worker:IsRunning())
+onUpdate()
+check("and never again", own.done == 1)
+own = Alone(5)
+onUpdate()
+own.worker:Cancel()
+onUpdate()
+check("stopped in between: told, with nothing left to do", own.cancelled == 1 and own.left == 0 and own.done == 0)
+own = Alone(0)
+onUpdate()
+check("nothing to do finishes at once", own.done == 1)
+
 CreateFrame, debugprofilestop, GetTime, geterrorhandler =
     savedCreateFrame, savedProfile, savedGetTime, savedHandler
 

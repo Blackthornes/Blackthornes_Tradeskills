@@ -2804,8 +2804,14 @@ end
 function Posting:NoteScanned(itemIDs, whole)
     if whole == true then self:NoteWholeScan() end
     if type(itemIDs) ~= "table" then return end
+    -- What NoteChecked(itemID, nil, true) does, for thousands at once.
+    local asking = rawget(self, "asking")
+    local asked = type(asking) == "table" and asking.itemID
+    if type(asked) == "number" and itemIDs[asked] ~= nil then self:EndAsking() end
+    if type(rawget(self, "checkedAt")) ~= "table" then self.checkedAt = {} end
+    local checked, now = self.checkedAt, GetTime()
     for itemID in pairs(itemIDs) do
-        if type(itemID) == "number" then self:NoteChecked(itemID, nil, true) end
+        if type(itemID) == "number" then checked[itemID] = now end
     end
 end
 

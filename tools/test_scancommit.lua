@@ -177,6 +177,7 @@ check("the full scan is stamped", Prices:GetLastFullScan() == time())
 check("the finish is told once, with the count", #finished == 1 and finished[1].items == 4)
 check("every item is marked as just scanned", noted ~= nil and noted.whole == true and noted.items[WOOL] ~= nil)
 check("the bar is let go", Scanner:GetProgress() == nil)
+check("the listings read are let go", Scanner.worker == nil)
 check("a commodity is marked as priced by its row", Prices:Get(WOOL).rowPriceFixed == true)
 
 print("")
@@ -233,6 +234,12 @@ check("the scan is over", Scanner.isReading == false and Scanner.isScanning == f
 check("nothing is left to read on the next visit", Scanner.replicateUnread == nil)
 workers[2]:Step(10)
 check("the stopped pass writes nothing more", #finished == 1)
+check("the listings read are let go", Scanner.worker == nil)
+
+Begin(SNAPSHOT)
+workers[1]:Step(3)
+Scanner:CancelScan()
+check("stopped while reading, they are let go too", Scanner.worker == nil and Scanner.isReading == false)
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
