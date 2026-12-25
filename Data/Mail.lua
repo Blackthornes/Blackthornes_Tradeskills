@@ -979,8 +979,9 @@ end
 -- comes back counts as new: a sale counted twice is better than one missed.
 --
 -- `ledger.boxBy[who]` (never rename):
---   shown   the box as last read, newest first: { key, ends } for each mail,
---           key false when it was not written down yet
+--   shown   the box as last read, newest first: { key, ends, known } for each
+--           mail. known when it was written down itself, not only passed over
+--           as a look-alike of one that was: its price may be another
 --   hidden  the same for the mails out of sight, newest first. Nil when not
 --           known
 --   newest  when the newest mail seen so far runs out
@@ -1069,7 +1070,7 @@ local function OutOfSight(box, mails, ends, total)
     local now, pushed = {}, {}
     for i = count - came + 1, #shown do
         local noted = shown[i]
-        if not (noted.key and noted.ends) or noted.ends <= time() + RUNNING_OUT then return nil, {}, {} end
+        if not (noted.known and noted.ends) or noted.ends <= time() + RUNNING_OUT then return nil, {}, {} end
         now[#now + 1] = noted
         pushed[#pushed + 1] = noted.key
     end
@@ -1098,32 +1099,28 @@ local function NewList(who, mails, total)
     return new
 end
 
---- How many of each fingerprint this list shows that the last reading didn't.
-local function FirstShown(box, mails, ends)
-    local before, first = {}, {}
+--- The mails that were in the last reading too: { [mail] = as noted then }.
+local function StillThere(box, mails, ends)
+    local before, still = {}, {}
     for _, noted in ipairs(box.shown or {}) do
         if noted.key and noted.ends then
             before[noted.key] = before[noted.key] or {}
-            table.insert(before[noted.key], noted.ends)
+            table.insert(before[noted.key], noted)
         end
     end
-    for index, mail in ipairs(mails) do
-        if not mail.pending and ends[index] then
-            local key, found = Fingerprint(mail), nil
-            for i, at in ipairs(before[key] or {}) do
-                local apart = math.abs(at - ends[index])
-                if apart <= SAME_LIST and not (found and found.apart <= apart) then
-                    found = { i = i, apart = apart }
+    -- The closest first, so like sales a second apart don't change places.
+    for apart = 0, SAME_LIST do
+        for index, mail in ipairs(mails) do
+            local list = not mail.pending and not still[mail] and ends[index] and before[Fingerprint(mail)]
+            for i, noted in ipairs(list or {}) do
+                if math.abs(noted.ends - ends[index]) == apart then
+                    still[mail] = table.remove(list, i)
+                    break
                 end
             end
-            if found then
-                table.remove(before[key], found.i)
-            else
-                first[key] = (first[key] or 0) + 1
-            end
         end
     end
-    return first
+    return still
 end
 
 --- Set `seen` right for the mails that left the box or came back to it.
@@ -1150,8 +1147,8 @@ local function SettleBox(ledger, who, mails, total, seen)
 
     -- One that came back was written down before, but never so many that a
     -- mail sent since the last list passes as an old one.
-    local old, inBox = {}, {}
-    local first = newList and box.shown and FirstShown(box, mails, ends) or {}
+    local old, inBox, first = {}, {}, {}
+    local still = StillThere(box, mails, ends)
     for index, mail in ipairs(mails) do
         if not mail.pending then
             local key = Fingerprint(mail)
@@ -1159,6 +1156,7 @@ local function SettleBox(ledger, who, mails, total, seen)
             if ends[index] and box.newest and ends[index] < box.newest - JITTER then
                 old[key] = (old[key] or 0) + 1
             end
+            if newList and box.shown and not still[mail] then first[key] = (first[key] or 0) + 1 end
         end
     end
     for mail, key in pairs(back) do
@@ -1190,12 +1188,17 @@ local function SettleBox(ledger, who, mails, total, seen)
         if count == 0 then spare[key] = nil end
     end
 
-    return { box = box, ends = ends, hidden = hidden, back = back, loading = loading, newList = newList }
+    local known = {}
+    for mail, was in pairs(still) do known[mail] = was.known end
+    for mail in pairs(back) do known[mail] = true end
+
+    return { box = box, ends = ends, hidden = hidden, back = back, known = known,
+        loading = loading, newList = newList }
 end
 
 --- Note the box as it stands.
--- @param noted mail -> its fingerprint, for each one written down or passed over
-local function KeepBox(settled, mails, total, noted)
+-- @param written the mails that count as written down by this reading
+local function KeepBox(settled, mails, total, written)
     local box, ends, hidden = settled.box, settled.ends, settled.hidden
     local count = #mails
 
@@ -1214,8 +1217,11 @@ local function KeepBox(settled, mails, total, noted)
     if hidden then box.most = math.max(box.most, count) end
     box.hidden, box.shown = hidden, {}
     for index, mail in ipairs(mails) do
-        local key = noted[mail] or settled.back[mail] or false
-        box.shown[index] = { key = key, ends = ends[index] }
+        box.shown[index] = {
+            key = settled.back[mail] or not mail.pending and Fingerprint(mail),
+            ends = ends[index],
+            known = written[mail] or settled.known[mail] or nil,
+        }
     end
 end
 
@@ -1224,7 +1230,7 @@ function Mail:Reconcile(mails, complete, total)
     local who = ns.Config:GetCharacterKey()
     local seen, firstReading = SeenFor(ledger, who)
     local settled = SettleBox(ledger, who, mails, total, seen)
-    local noted = {}
+    local written = {}
     local used = {}
     -- Only entries from earlier visits: two identical sales in this reading
     -- are two sales.
@@ -1379,8 +1385,12 @@ function Mail:Reconcile(mails, complete, total)
                 end
             end
 
-            -- Written down or passed over, not waiting for its amount.
-            if present[key] == occurrence then noted[mail] = key end
+            -- Not one waiting for its amount, nor one only passed over. A
+            -- letter has nothing to write down.
+            if present[key] == occurrence and (occurrence > (seen[key] or 0)
+                or ((mail.money or 0) == 0 and not self:Classify(mail))) then
+                written[mail] = true
+            end
         end
     end
 
@@ -1411,7 +1421,7 @@ function Mail:Reconcile(mails, complete, total)
         end
     end
 
-    KeepBox(settled, mails, total, noted)
+    KeepBox(settled, mails, total, written)
 
     -- A sale trimmed off here is kept, small, for Profit by method's longer
     -- periods (Logic/MethodProfit.lua), so they don't all show one day.

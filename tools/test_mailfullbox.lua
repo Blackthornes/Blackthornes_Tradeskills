@@ -328,6 +328,24 @@ local function Scenes()
     end
     check("all three sales count",                          Written(), 3)
 
+    print("one that passed as a look-alike is pushed out: its own price still counts")
+    Reset()
+    Sale().money = 99999
+    for _ = 1, 50 do Sale(20) end
+    Look()
+    Take(rig.inbox[1]) Mail:Read() Look()
+    Sale(20)
+    Look()
+    while #server > 0 do
+        for _ = 1, #rig.inbox do Take(rig.inbox[1]) Mail:Read() end
+        Look()
+    end
+    local priced = 0
+    for _, entry in ipairs(Mail:GetLedger().entries) do
+        if entry.net == 99999 then priced = priced + 1 end
+    end
+    check("it is written down",                             priced, 1)
+
     print("stacks taken from the last return in a full box")
     Reset()
     local three = Expired()
