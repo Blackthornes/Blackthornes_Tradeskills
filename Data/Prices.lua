@@ -404,7 +404,8 @@ local function AddPacked(text, t, m, q, most)
     local first = count + 2 - most
     if first > count then return nil end
     if first > 1 then
-        text = ("%d"):format(readingTime[first]) .. text:sub(readingAt[first])
+        return ("%d"):format(readingTime[first]) .. text:sub(readingAt[first])
+            .. ";" .. step .. "," .. market .. "," .. listed
     end
     return text .. ";" .. step .. "," .. market .. "," .. listed
 end
