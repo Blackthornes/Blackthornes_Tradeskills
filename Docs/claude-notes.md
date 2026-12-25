@@ -7235,8 +7235,9 @@ a plain version.
 
 ## Shared speed savings (2026-12-25)
 
-Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 12),
-`UI/GlassLook.lua` (FILE_VERSION 21) and `tools/test_sharedspeed.lua`.
+Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 13),
+`UI/TravelTrail.lua`, `UI/GlassLook.lua` (FILE_VERSION 21) and
+`tools/test_sharedspeed.lua`.
 
 - **One copy of the travel tables.** Each addon ships the same
   `TRAVEL_DATA`, `TRAVEL_ZONES` and `TRAVEL_PATHS`. As `Logic/Travel.lua`
@@ -7244,6 +7245,12 @@ Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 12),
   `_G.BlackthornesTravel.data`) and takes that one when every value is the
   same, which frees about 77 KB in each addon after the first. An addon with
   other values keeps its own. Read these tables, never write to them.
+- **The minimap trail makes nothing to throw away at rest.** It looks ten
+  times a second. `TravelTrail:Step` reads the clock only once there is an
+  arrow to draw for. `Read` in both travel files passes on the answers of
+  pcall without a table, and `Travel.Number` and `Travel.Readable` run
+  functions made once. A minute with no arrow up went from 108 KB to clean up
+  to none in each addon (fake game).
 - **No throwaway functions in glass labels.** Every label in the glass look
   passes through `Glass.LiftColor` and `Glass.LiftText`. The small functions
   they run inside a pcall are now made once, when the file loads. One redraw

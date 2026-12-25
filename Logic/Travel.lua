@@ -71,7 +71,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 12
+Travel.FILE_VERSION = 13
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -208,18 +208,33 @@ Travel.ZONES = ZONES
 -- Reading the client
 --------------------------------------------------------------------------------
 
+local function Answer(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
 local function Read(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
+    return Answer(pcall(fn, ...))
+end
+
+-- Made once: these run many times a second, and a new function each time is
+-- memory to clean up.
+local function CopyText(value)
+    local copy = value .. ""
+    return copy ~= "" and copy or nil
+end
+
+local function CopyNumber(value)
+    local copy = value + 0
+    return copy == copy and copy or nil
 end
 
 --- Text the client gave, or nil for nil, numbers and secret values.
 function Travel.Readable(value)
     local kind = type(value)
     if kind == "number" or kind == "boolean" or value == nil then return nil end
-    local ok, text = pcall(function() local copy = value .. "" return copy ~= "" and copy or nil end)
+    local ok, text = pcall(CopyText, value)
     return ok and type(text) == "string" and text or nil
 end
 
@@ -227,7 +242,7 @@ end
 function Travel.Number(value)
     local kind = type(value)
     if kind == "string" or kind == "boolean" or value == nil then return nil end
-    local ok, number = pcall(function() local copy = value + 0 return copy == copy and copy or nil end)
+    local ok, number = pcall(CopyNumber, value)
     return ok and type(number) == "number" and number or nil
 end
 

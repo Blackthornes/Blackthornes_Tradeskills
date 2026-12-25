@@ -1,11 +1,16 @@
--- The savings in the shared files (Logic/Travel.lua FILE_VERSION 12 and
--- UI/GlassLook.lua FILE_VERSION 21), outside WoW. The same file in all five
--- addons.
+-- The savings in the shared files (Logic/Travel.lua FILE_VERSION 13,
+-- UI/TravelTrail.lua and UI/GlassLook.lua FILE_VERSION 21), outside WoW. The
+-- same file in all five addons.
 --
 --   1. Two addons that ship the same travel tables keep one between them; an
 --      addon with other values keeps its own.
 --   2. Coloring a label again and again in the glass look makes nothing to
 --      throw away, and gives the same colors and words as before.
+--   3. The minimap trail looks ten times a second. With no arrow up a look
+--      leaves the clock alone and makes nothing to throw away, and an arrow
+--      that starts after a long rest gets its dots on the next look.
+--   4. A read of the client gives every answer, gaps too, and nil for one
+--      that breaks.
 
 local savedShared = _G.BlackthornesTravel
 local savedQuality, savedFind = rawget(_G, "ITEM_QUALITY_COLORS"), string.find
@@ -113,4 +118,109 @@ string.find = savedFind
 check("words that can't be searched are shown as they are", shownText == "Kept back")
 
 _G.ITEM_QUALITY_COLORS = savedQuality
+
+--------------------------------------------------------------------------------
+-- 3. The minimap trail at rest
+--------------------------------------------------------------------------------
+
+local GLOBALS = { "GetTime", "CreateFrame", "Minimap", "GetCVar", "GetMinimapShape", "IsIndoors", "GetPlayerFacing",
+    "C_Map", "UnitOnTaxi", "IsInInstance" }
+local saved = {}
+for _, key in ipairs(GLOBALS) do saved[key] = rawget(_G, key) end
+local plainCheck = check
+check = function(label, ok, detail)
+    if not ok then
+        for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
+    end
+    plainCheck(label, ok, detail)
+end
+
+local shown, onUpdate = 0, nil
+local function Region()
+    local region = { on = true }
+    for _, name in ipairs({ "SetTexture", "SetSize", "SetVertexColor", "SetAlpha", "SetPoint", "ClearAllPoints",
+        "SetAllPoints", "SetFrameLevel" }) do
+        region[name] = function() end
+    end
+    function region:Show() if not self.on then self.on, shown = true, shown + 1 end end
+    function region:Hide() if self.on then self.on, shown = false, shown - 1 end end
+    function region:IsShown() return self.on end
+    function region:SetScript(_, fn) onUpdate = fn end
+    function region:CreateTexture() shown = shown + 1 return Region() end
+    return region
+end
+local now, asked = 100, 0
+GetTime = function() asked = asked + 1 return now end
+CreateFrame = function() return Region() end
+Minimap = { GetWidth = function() return 140 end, GetFrameLevel = function() return 1 end,
+    GetZoom = function() return 0 end }
+GetCVar = function() return "0" end
+GetMinimapShape, IsIndoors, GetPlayerFacing = nil, nil, nil
+
+_G.BlackthornesTravel = nil
+local trailNS = Addon("Blackthornes_Test")
+assert(loadfile(lfs_cwd .. "/UI/TravelTrail.lua"))("Blackthornes_Test", trailNS)
+local Trail = trailNS.TravelTrail
+local pill = Region()
+pill.on = false
+local state = { mode = "point", trip = { continent = 0, north = 300, west = 0 } }
+local here = { continent = 0, north = 0, west = 0, map = 1 }
+local db, dial = {}, { frame = pill }
+trailNS.TravelHost = {
+    DB = function() return db end,
+    Dial = function() return dial end,
+    State = function() return state end,
+    Here = function() return here end,
+    InInstance = function() return false end,
+}
+Trail:OnEnable()
+asked = 0
+local rest = Garbage(function() onUpdate(nil, 0.1) end)
+check("200 looks with no arrow up leave nothing behind", rest < 1, rest .. " KB")
+check("and never ask the clock", asked == 0, asked)
+
+now = now + 7200
+pill.on = true
+onUpdate(nil, 0.1)
+check("an arrow after a long rest has its dots on the next look", shown == 16, shown)
+local trail = _G.BlackthornesTravel.trail
+check("and says so to the other copies, by the clock now", trail and trail.by == "Blackthornes_Test" and trail.at == now)
+pill.on = false
+onUpdate(nil, 0.1)
+check("the dots go with the arrow", shown == 0, shown)
+_G.BlackthornesTravel.trail = { by = "Another", at = now }
+pill.on = true
+now = now + 0.4
+onUpdate(nil, 0.1)
+check("another copy that drew just now keeps the trail", shown == 0, shown)
+now = now + 0.2
+onUpdate(nil, 0.1)
+check("and gives it up once it stops", shown == 16, shown)
+
+--------------------------------------------------------------------------------
+-- 4. Reading the client
+--------------------------------------------------------------------------------
+
+local Host = trailNS.Travel.Host
+trailNS.TravelHost = nil
+C_Map = { GetBestMapForUnit = function() return 7 end,
+    GetPlayerMapPosition = function() return { GetXY = function() return 0.25, 0.75 end } end }
+local spot = Host.Here()
+check("where you stand reads the same", spot and spot.map == 7 and spot.x == 0.25 and spot.y == 0.75)
+C_Map.GetPlayerMapPosition = function() error("secret") end
+check("a read that breaks gives nothing", Host.Here() == nil)
+IsInInstance = function() return nil, "none" end
+check("a nil first answer stays nil", Host.InInstance() == false)
+
+local Number, Readable = trailNS.Travel.Number, trailNS.Travel.Readable
+local secret = setmetatable({}, { __add = function() error("secret") end, __concat = function() error("secret") end })
+check("numbers read as before", Number(5) == 5 and Number(0) == 0 and Number(0 / 0) == nil and Number("5") == nil
+    and Number(true) == nil and Number(nil) == nil and Number(secret) == nil)
+check("words read as before", Readable("Durotar") == "Durotar" and Readable("") == nil and Readable(5) == nil
+    and Readable(nil) == nil and Readable(secret) == nil)
+local reads = Garbage(function() Number(5) Readable("Durotar") Host.InInstance() end)
+check("200 reads leave nothing behind", reads < 1, reads .. " KB")
+
+for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
+_G.BlackthornesTravel = savedShared
 print(("  sharedspeed: %d checks passed"):format(checks))
