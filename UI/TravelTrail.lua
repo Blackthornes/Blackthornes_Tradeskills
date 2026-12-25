@@ -60,11 +60,14 @@ local INDOOR_RADIUS = { [0] = 150, 120, 90, 60, 40, 25 }
 local function Travel() return ns.Travel end
 local function Host() return ns.Travel.Host end
 
+local function Answer(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
 local function Read(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
+    return Answer(pcall(fn, ...))
 end
 
 local function Number(value) return Travel().Number(value) end
@@ -278,9 +281,11 @@ end
 
 --- One look: lay the line when needed and place the dots.
 function TravelTrail:Step()
-    local clock = Clock()
     local state, here = self:Wanted()
     local aim = state and TravelTrail.Aim(state, here)
+    -- The clock is read only when there is something to draw: with no arrow
+    -- up, a look leaves nothing to clean up.
+    local clock = aim and Clock()
     if not aim or TravelTrail.OtherDraws(clock) then
         if self.line or self.drawnKey then self:Clear() end
         return
