@@ -486,9 +486,11 @@ function QueueMailPanel:FillFor(row)
     local panel = self.frame
     local delivery = row.delivery
     local short = ShortName(delivery)
-    self.lastFilled = delivery
 
+    -- With nothing to put in, Fill is over before it returns.
+    local finished = false
     local started, why = ns.QueueMail:Fill(delivery, function(attached, leftOver)
+        finished = true
         if not panel then return end
 
         local postage = Postage()
@@ -522,12 +524,14 @@ function QueueMailPanel:FillFor(row)
         QueueMailPanel:Refresh()
     end)
 
+    self.lastFilled = started and delivery or nil
     if not started then
         Theme.FitText(panel.status, { L.Format("Can't fill the mail: %s", why or L["the mailbox is busy"]), why or "" },
             WIDTH - 2 * PAD)
         return
     end
 
+    if finished then return end
     Theme.FitText(panel.status, { L.Format("Filling a mail for %s", short), L["Filling"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end
@@ -536,7 +540,9 @@ end
 function QueueMailPanel:TakeFor(row)
     local panel = self.frame
 
+    local finished = false
     local started, why = ns.QueueMail:TakeBatch(function(units, stacks)
+        finished = true
         if not panel then return end
         local texts = stacks > 0
             and { stacks == 1 and L.Format("Took %d (%d stack). Craft, then take the next batch.", units, stacks)
@@ -553,6 +559,7 @@ function QueueMailPanel:TakeFor(row)
         return
     end
 
+    if finished then return end
     Theme.FitText(panel.status, { L["Taking the next batch"], L["Taking"] }, WIDTH - 2 * PAD)
     for _, other in ipairs(panel.rows) do other.send:SetEnabledState(false) end
 end

@@ -209,3 +209,18 @@ ns.db.useTomTom, ns.db.arrowBy = nil, nil
 Arrow:Clear()
 
 _G.TomTom = nil
+
+-- 10. Closed while a trip's steps were up: the step box goes with the arrow.
+do
+    local box = false
+    ns.TravelCard = { Hide = function() box = false end, Update = function() box = true end }
+    Place(300, { line = "Take the boat", plan = { key = "boat" } })
+    ArrowUI:Claim()
+    -- The pill's own pieces aren't made here; the steps are drawn first.
+    pcall(ArrowUI.Draw, ArrowUI, true)
+    check("a trip shows its step box", box)
+    Arrow:Clear()
+    ArrowUI:Refresh()
+    check("the arrow closed: its step box goes too", not box)
+    ns.TravelCard = nil
+end

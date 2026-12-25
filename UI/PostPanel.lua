@@ -2736,6 +2736,8 @@ function PostPanel:Attach()
 
     frame:ClearAllPoints()
     self.dockedTo, self.dockedLeft = nil, nil
+    -- The dragged spot is put back by Redock below.
+    self.dockedSpotX, self.dockedSpotY = nil, nil
 
     if auctionFrame then
         -- One anchor and a measured height, rather than a point on the auction
@@ -3318,11 +3320,6 @@ function PostPanel.ShowCrateTooltip(row, line)
                     L.Format("%s a crate", Util.FormatMoney(other.cost, { short = true })), 1, 1, 1, 1, 1, 1)
             end
         end
-    end
-    -- On the icon a click opens Price History instead (its own last line).
-    if PostPanel:CanSearch(line) and not (Widgets.OnPriceHistorySpot and Widgets.OnPriceHistorySpot(row)) then
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L["Click to search the auction house"], 0.78, 0.64, 0.30)
     end
     GameTooltip:Show()
 end

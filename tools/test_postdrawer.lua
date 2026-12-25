@@ -98,6 +98,23 @@ check("and it stays away while the auction house is open", shown == false)
 PostPanel:Hide()
 check("leaving the auction house forgets it", PostPanel.closedThisVisit == false)
 
+-- Dragged somewhere by the player: every visit opens it there. It went back
+-- to the auction window's edge from the second visit on.
+do
+    local at
+    PostPanel.frame.SetPoint = function(_, _, _, _, x, y) at = x .. "," .. y end
+    PostPanel.WatchSideFrames, PostPanel.PlaceBar, PostPanel.Refresh = function() end, function() end, function() end
+    local build = PostPanel.Build
+    PostPanel.Build = function(self) return self.frame end
+    ns.db = { postPanelSpot = { x = 200, y = -50 } }
+    PostPanel:Attach()
+    check("the first visit opens at the dragged spot", at == "200,-50")
+    PostPanel:Attach()
+    check("and so does the next", at == "200,-50")
+    PostPanel.Build, PostPanel.Refresh, ns.db = build, nil, nil
+    PostPanel.WatchSideFrames, PostPanel.PlaceBar = nil, nil
+end
+
 -- 3
 local button = Stub({ SetText = function(self, text) self.text = text end,
     SetEnabledState = function(self, on) self.enabled = on end })

@@ -68,6 +68,8 @@ text, can = View.RowBuyState(finds[2])
 check("never takes over a buy under way", not can)
 View:RowBuy(finds[2])
 check("and a click there does nothing", #log == 0)
+View.ClickRow(finds[2])
+check("nor does a click on the row itself", #log == 0 and snipe.pending.find == finds[1])
 
 log = {}
 snipe.pending = { find = finds[1], phase = "listing", auto = true }
