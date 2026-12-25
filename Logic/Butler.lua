@@ -1557,28 +1557,45 @@ local function KnownSide(records, a, b)
 end
 Butler.KnownSide = KnownSide
 
-local function Holder(records, crafterKey, itemID, Playing, selfKey, Held)
-    local bestKey, bestCount = nil, 0
+--- Who could mail a crafter anything: { { key, record, own } } (own: an old
+--- record of the crafter itself), and `mine`, true when the character playing
+--- could. It says nothing of any item, so one look at the queue works it out
+--- once per crafter.
+local function Senders(records, crafterKey, Playing, selfKey)
     local queue = ns.Queue
-    Held = Held or function() return 0 end
+    local list = {}
     for key, record in pairs(records) do
         if key ~= crafterKey and type(record) == "table" and not record.linkedFrom and not Playing(key)
             and not Butler.Stale(record) and KnownSide(records, key, crafterKey)
             and not (queue and queue.CanMail and not queue:CanMail(key, crafterKey)) then
-            local count = 0
-            if type(record.inventory) == "table" then count = count + (tonumber(record.inventory[itemID]) or 0) end
-            if type(record.bank) == "table" then count = count + (tonumber(record.bank[itemID]) or 0) end
-            -- An old record of the crafter itself is the crafter's own.
-            if not SameCharacter(records, key, crafterKey) then count = math.max(0, count - Held(key, itemID)) end
-            if count > bestCount or (count == bestCount and count > 0 and tostring(key) < tostring(bestKey)) then
-                bestKey, bestCount = key, count
-            end
+            list[#list + 1] = { key = key, record = record, own = SameCharacter(records, key, crafterKey) }
+        end
+    end
+    list.mine = selfKey and not Playing(crafterKey) and KnownSide(records, selfKey, crafterKey)
+        and not (queue and queue.CanMail and not queue:CanMail(selfKey, crafterKey))
+    return list
+end
+
+-- `kept` (optional): a table one caller hands to every call it makes, for
+-- each crafter's Senders.
+local function Holder(records, crafterKey, itemID, Playing, selfKey, Held, kept)
+    local bestKey, bestCount = nil, 0
+    Held = Held or function() return 0 end
+    local senders = kept and kept[crafterKey] or Senders(records, crafterKey, Playing, selfKey)
+    if kept then kept[crafterKey] = senders end
+    for _, sender in ipairs(senders) do
+        local key, record = sender.key, sender.record
+        local count = 0
+        if type(record.inventory) == "table" then count = count + (tonumber(record.inventory[itemID]) or 0) end
+        if type(record.bank) == "table" then count = count + (tonumber(record.bank[itemID]) or 0) end
+        -- An old record of the crafter itself is the crafter's own.
+        if not sender.own then count = math.max(0, count - Held(key, itemID)) end
+        if count > bestCount or (count == bestCount and count > 0 and tostring(key) < tostring(bestKey)) then
+            bestKey, bestCount = key, count
         end
     end
     local inventory = ns.Inventory
-    if selfKey and not Playing(crafterKey) and inventory and inventory.GetBagCount
-        and KnownSide(records, selfKey, crafterKey)
-        and not (queue and queue.CanMail and not queue:CanMail(selfKey, crafterKey)) then
+    if senders.mine and inventory and inventory.GetBagCount then
         local bags = inventory:GetBagCount(itemID) or 0
         local bank = inventory.GetBankCount and inventory:GetBankCount(itemID) or 0
         -- What it keeps on this character is never mailed away for a craft.
@@ -1634,9 +1651,18 @@ local function Jobs()
 
     local records = Characters()
     local byKey = {}
+    -- Asked for every record and craft over and over, and nothing in here
+    -- changes a record: each answer is kept until this look is done.
+    local playingKeys = {}
     local function Playing(characterKey)
-        return characterKey == selfKey
-            or (mail and mail.IsPlaying and mail:IsPlaying(characterKey) == true)
+        if characterKey == nil then return false end
+        local playing = playingKeys[characterKey]
+        if playing == nil then
+            playing = characterKey == selfKey
+                or (mail and mail.IsPlaying and mail:IsPlaying(characterKey) == true) or false
+            playingKeys[characterKey] = playing
+        end
+        return playing
     end
 
     -- A character's entry, made the first time it has a step. The character
@@ -1736,7 +1762,7 @@ local function Jobs()
         local sent = given[characterKey] and given[characterKey][itemID] or 0
         return own + sent
     end
-    local blocked, counted = {}, {}
+    local blocked, counted, senders = {}, {}, {}
     for _, job in pairs(byKey) do
         if not counted[job] then
             counted[job] = true
@@ -1753,7 +1779,7 @@ local function Jobs()
         local job, step = item.job, item.step
         local still = {}
         for _, need in ipairs(step.missing) do
-            local holderKey, holderCount, inBags = Holder(records, job.key, need.itemID, Playing, selfKey, Held)
+            local holderKey, holderCount, inBags = Holder(records, job.key, need.itemID, Playing, selfKey, Held, senders)
             if holderKey and SameCharacter(records, holderKey, job.key) then
                 need.count = need.count - holderCount
                 if need.count > 0 then still[#still + 1] = need end
@@ -1918,21 +1944,31 @@ local function Jobs()
     -- craft it makes or asked for, or a craft it still owes? A line with
     -- only a mailbox visit or a cooldown has neither, and the row did
     -- nothing there (2026-12-04).
+    -- Who has something to clear, gathered in one walk for every line: many
+    -- crafts are one character's, so few keys are left to compare.
+    local clears
     local function CanClear(key)
-        for _, entry in ipairs(queue:GetAll()) do
-            if type(entry) == "table" and not entry.isDependency
-                and (not queue.InReach or queue:InReach(entry))
-                and (SameCharacter(records, queue:GetCrafter(entry), key)
-                    or SameCharacter(records, entry.owner, key)) then
-                return true
-            end
-        end
-        if mail and mail.GetOwedBy then
-            for characterKey in pairs(records) do
-                if SameCharacter(records, characterKey, key) and next(mail:GetOwedBy(characterKey)) ~= nil then
-                    return true
+        if not clears then
+            clears = {}
+            for _, entry in ipairs(queue:GetAll()) do
+                if type(entry) == "table" and not entry.isDependency
+                    and (not queue.InReach or queue:InReach(entry)) then
+                    local crafter = queue:GetCrafter(entry)
+                    if crafter ~= nil then clears[crafter] = true end
+                    if entry.owner ~= nil then clears[entry.owner] = true end
                 end
             end
+            if mail and mail.GetOwedBy then
+                for characterKey in pairs(records) do
+                    if not clears[characterKey] and next(mail:GetOwedBy(characterKey)) ~= nil then
+                        clears[characterKey] = true
+                    end
+                end
+            end
+        end
+        if clears[key] then return true end
+        for characterKey in pairs(clears) do
+            if SameCharacter(records, characterKey, key) then return true end
         end
         return false
     end
