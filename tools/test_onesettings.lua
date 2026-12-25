@@ -128,7 +128,7 @@ local check = Suite.Check
 
 local One = ns.OneSettings
 check("Tradeskills joined", One and One.hub.entries.tradeskills ~= nil)
-check("the shared file is version 9", One and One.FILE_VERSION == 9)
+check("the shared file is version 10", One and One.FILE_VERSION == 10)
 local Window = One.Window
 One:Open()
 check("it opens on All Addons", Window.addon == "all")
@@ -624,6 +624,9 @@ if newsButton then
 else
     check("the What's New Open button was found", false)
 end
+-- Find a Setting: rows used again, and no row its page hides.
+dofile(lfs_cwd .. "/tools/findsetting.lua")(ns, check)
+
 ns.WhatsNew = realNews
 
 _G.BlackthornesOneSettings = nil

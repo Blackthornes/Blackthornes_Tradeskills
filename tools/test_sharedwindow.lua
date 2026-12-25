@@ -595,6 +595,35 @@ do
     assert(#laid == 1 and laid[1] == "bar", "showing is heard by itself")
     SW.ShelfJoin("arrow.test", { frame = arrow, place = function() end })
     assert(#arrow.hooks.OnShow == 1, "joined again, it is watched once")
+    -- Two pieces on two shelves change in the same moment: what follows
+    -- each of them is laid again, not only what follows the first.
+    do
+        local tracker, step = Piece(120), Piece(60)
+        SW.ShelfJoin("auctions.test", { shelf = "right", frame = tracker })
+        SW.ShelfJoin("travel.test", { shelf = "right", frame = step, place = function() laid[#laid + 1] = "step" end })
+        local timer, later = _G.C_Timer, {}
+        _G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+        local function Run()
+            local list = later
+            later = {}
+            for _, fn in ipairs(list) do fn() end
+        end
+        laid = {}
+        tracker:Fire("OnHide")
+        gold:Fire("OnHide")
+        assert(#later == 1 and #laid == 0, "a burst waits and lays once")
+        Run()
+        local words = "," .. table.concat(laid, ",") .. ","
+        assert(words:find(",step,", 1, true), "the first one's shelf is laid again")
+        assert(words:find(",bar,", 1, true), "and the second one's shelf too: " .. words)
+        laid = {}
+        tracker:Fire("OnShow")
+        tracker:Fire("OnSizeChanged")
+        Run()
+        assert(#laid == 1 and laid[1] == "step", "one piece alone still lays only what follows it")
+        _G.C_Timer = timer
+        BlackthornesShelves.pieces["auctions.test"], BlackthornesShelves.pieces["travel.test"] = nil, nil
+    end
     local fight = _G.InCombatLockdown
     _G.InCombatLockdown = function() return true end
     laid = {}

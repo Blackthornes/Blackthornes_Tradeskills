@@ -312,7 +312,7 @@ local function EquipSpot(link)
         if ok then return spot end
     end
     if type(GetItemInfoInstant) == "function" then
-        local ok, _, _, _, spot = pcall(GetItemInfoInstant, link)
+        local ok, _, _, _, spot = pcall(GetItemInfoInstant, link) -- bug-pattern-ok: bare-item-info (C_Item was asked first)
         if ok then return spot end
     end
     return nil

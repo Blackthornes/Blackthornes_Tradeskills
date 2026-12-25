@@ -48,6 +48,7 @@ local function Stub(kind)
     function o:GetText() return self._text end
     function o:GetStringWidth() return #(self._text or "") * 6 end
     function o:SetWordWrap(v) self._wrap = v end
+    function o:SetFont(path) self._font = path end
     function o:SetScript(name, fn) self._scripts[name] = fn end
     function o:GetScript(name) return self._scripts[name] end
     function o:HookScript(name, fn) self._scripts[name] = fn end
@@ -97,6 +98,8 @@ local function Addon(folder, db, news, opts)
     function ns.Debug() end
     ns.Theme = { sizes = { small = 11, normal = 12, large = 14, title = 16 },
         colors = setmetatable({}, { __index = function() return { 1, 1, 1 } end }) }
+    -- The real Theme works FONT out when asked (the player's Font: pick).
+    setmetatable(ns.Theme, { __index = function(_, key) if key == "FONT" then return "Fonts/Picked.ttf" end end })
     ns.Titanforged = { MEDIA = "Media/Frame/", Gradient = function() end }
     ns.Motion = {
         Level = function() return "full" end,
@@ -210,6 +213,14 @@ for _, region in ipairs(made) do
 end
 check("every label wraps", wraps)
 check("nothing is cut short", not cut, cut)
+do
+    local other
+    for _, region in ipairs(made) do
+        local font = region._kind == "FontString" and rawget(region, "_font")
+        if font and font ~= "Fonts/Picked.ttf" then other = font end
+    end
+    check("every label takes the player's font", not other, other)
+end
 
 local owner = farmer.WhatsNew.Owner()
 check("the longest line fits its card", owner.cards[2]:GetHeight() > 60, owner.cards[2]:GetHeight())

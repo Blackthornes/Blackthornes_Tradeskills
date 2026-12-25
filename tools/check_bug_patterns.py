@@ -170,6 +170,14 @@ PATTERNS = [
         "good": "GameTooltip:SetText(L[\"Drag to change the size.\"], 1, 1, 1, 1, true)",
     },
     {
+        "id": "rawget-theme-font",
+        "why": "Theme works FONT out when asked, so rawget never finds it and the window ignores the player's Font pick.",
+        "found": "the What's New window kept the game's font (2026-12-25)",
+        "regex": r"\brawget\(\s*(?:ns\.)?Theme\s*,\s*[\"']FONT[\"']",
+        "bad": 'local path = Theme and rawget(Theme, "FONT")',
+        "good": "local path = Theme and Theme.FONT",
+    },
+    {
         "id": "gear-set-locations",
         "why": "Asking where gear set pieces are closed the whole game on a Mac, and a pcall can't catch that.",
         "found": "Butler and Tradeskills Mac crash fix (gear set pieces)",
@@ -257,6 +265,14 @@ PATTERNS = [
         "regex": r"[bB]uyout\w*\s*/",
         "bad": "if buyout / qty <= cur.most then",
         "good": "if Util.UnitPriceFromStack(cur.itemID, buyout, qty) <= cur.most then",
+    },
+    {
+        "id": "bare-item-info",
+        "why": "This client has no GetItemInfo or GetItemInfoInstant of its own, only C_Item's, so the call never ran and nothing said so.",
+        "found": "Farmer rare drops shown in English and junk counted as fish (2026-12-25)",
+        "regex": r"\bpcall\(\s*GetItemInfo(Instant)?\b",
+        "bad": "local ok, name = pcall(GetItemInfo, id)",
+        "good": "local ok, name = pcall(C_Item.GetItemInfo, id)",
     },
 ]
 
