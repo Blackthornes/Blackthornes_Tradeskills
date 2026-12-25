@@ -158,11 +158,9 @@ end
 
 --- Units bought since the mailbox was last read: the ones a mail count
 --- cannot include yet. What came before is in the reading, or was trimmed.
+--- Asked only when GetPending is above 0, so there is a list.
 function AHBuys:GetUnread(itemID)
-    if not itemID then return 0 end
-    if ns.Config and ns.Config:Get("countMailAsStock") == false then return 0 end
     local list = self:GetList(false)
-    if not list then return 0 end
     local record = ns.Recipes:GetCharacterRecord(false)
     local readAt = record and tonumber(record.mailAt) or 0
     local total = 0
@@ -346,8 +344,6 @@ function AHBuys:DropStale()
             end
         end
         if #waits == 0 then self.awaiting = nil end
-    else
-        self.awaiting = nil
     end
     local settling = self.settling
     if type(settling) == "table" then
@@ -364,8 +360,6 @@ function AHBuys:DropStale()
             end
         end
         if #settling == 0 then self.settling = nil end
-    else
-        self.settling = nil
     end
     for _, wait in ipairs(paidPart) do self:Settle(wait) end
 end
@@ -377,10 +371,6 @@ local function CheckLater(seconds)
     if type(timer) == "table" and type(timer.After) == "function" then
         pcall(timer.After, (seconds or AHBuys.SETTLE_WINDOW) + 1, function() AHBuys:DropStale() end)
     end
-end
-
-local function Open(self)
-    return (self.awaiting and #self.awaiting or 0) + (self.settling and #self.settling or 0)
 end
 
 function AHBuys:Await(itemID, quantity, auctionID, price)
@@ -399,8 +389,6 @@ function AHBuys:Await(itemID, quantity, auctionID, price)
     self:TakeMoney()
     self:DropStale()
     local money = self:Money()
-    if Open(self) == 0 then self.moneySeen = money end
-
     self.awaiting = self.awaiting or {}
     local waits = self.awaiting
     waits[#waits + 1] = { itemID = itemID, quantity = quantity, at = Now(),

@@ -61,7 +61,6 @@ local function Lists() return ns.ShoppingLists end
 local function AtAuctionHouse()
     return ns.Scanner ~= nil and ns.Scanner.isAuctionHouseOpen == true
 end
-View.AtAuctionHouse = AtAuctionHouse
 
 --------------------------------------------------------------------------------
 -- Building the rows
@@ -320,7 +319,6 @@ local function Typing(row)
     end
     return false
 end
-View.Typing = Typing
 
 local function CreateRow(row)
     -- Open or shut: our own mark, or a typed + and - on a client that lacks
@@ -1627,9 +1625,7 @@ function View:OnItemInfo()
     end)
 end
 
-if ns.RegisterEvent then
-    ns.RegisterEvent(View, "GET_ITEM_INFO_RECEIVED", function() View:OnItemInfo() end)
-end
+ns.RegisterEvent(View, "GET_ITEM_INFO_RECEIVED", function() View:OnItemInfo() end)
 
 --- What the drawer's summary line says on Lists.
 function View:Summary()
@@ -1739,6 +1735,4 @@ function View:ToggleWindow()
     self:OpenWindow()
 end
 
-if ns.RegisterCommand then
-    ns.RegisterCommand("lists", L["open your shopping lists"], function() View:ToggleWindow() end)
-end
+ns.RegisterCommand("lists", L["open your shopping lists"], function() View:ToggleWindow() end)

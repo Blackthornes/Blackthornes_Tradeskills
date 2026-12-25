@@ -307,7 +307,6 @@ ns.Disenchant = {
         return out
     end,
     GetCraftRows = function() return craftRows end,
-    GetMaterialRows = function() return {} end,
     GetAuctionRows = function() return auctionRows, 0, 0 end,
     GetBestEnchanter = function() return 300, "Me" end,
     WasRequested = function() return true end,

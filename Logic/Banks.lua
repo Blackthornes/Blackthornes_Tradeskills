@@ -232,14 +232,9 @@ end
 --------------------------------------------------------------------------------
 
 ns.RegisterCommand("bank", L["see what is in every character's bank"], function()
-    if ns.UI and ns.UI.Show then
-        ns.UI:Show()
-        if ns.UI.SelectTab then ns.UI:SelectTab("characters") end
-        if ns.CharactersTab and ns.CharactersTab.ShowView then
-            ns.CharactersTab.ShowView("bank")
-        end
-        return
+    ns.UI:Show()
+    if ns.UI.SelectTab then ns.UI:SelectTab("characters") end
+    if ns.CharactersTab and ns.CharactersTab.ShowView then
+        ns.CharactersTab.ShowView("bank")
     end
-
-    ns.Print(L["the window is not ready yet, try again in a moment"])
 end)

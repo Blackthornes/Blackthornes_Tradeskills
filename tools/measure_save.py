@@ -42,17 +42,12 @@ def code_words(root):
     words = set()
     for folder in ("Core", "Data", "Logic", "UI"):
         base = os.path.join(root, folder)
-        if not os.path.isdir(base):
-            continue
         for dirpath, _, files in os.walk(base):
             for name in files:
                 if not name.endswith(".lua"):
                     continue
-                try:
-                    with open(os.path.join(dirpath, name), encoding="utf-8", errors="replace") as f:
-                        words.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", f.read()))
-                except OSError:
-                    pass
+                with open(os.path.join(dirpath, name), encoding="utf-8", errors="replace") as f:
+                    words.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", f.read()))
     return words
 
 

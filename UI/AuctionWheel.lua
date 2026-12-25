@@ -232,7 +232,6 @@ end
 -- OnUpdate can miss the moment it first shows, which left the wheel unbound
 -- until something else asked again.
 function AuctionWheel:AuctionOpened()
-    self.atAuction = true
     -- Bind fresh on every visit, even when it thinks it still holds the wheel.
     if self.bound and not InFight() then
         if type(ClearOverrideBindings) == "function" and self.owner then pcall(ClearOverrideBindings, self.owner) end
@@ -253,7 +252,6 @@ function AuctionWheel:AuctionOpened()
 end
 
 function AuctionWheel:AuctionClosed()
-    self.atAuction = false
     if self.ticking and self.owner then
         self.owner:SetScript("OnUpdate", nil)
         self.ticking = false

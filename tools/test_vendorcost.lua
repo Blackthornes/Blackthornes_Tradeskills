@@ -110,10 +110,6 @@ do
     Vendor:GetTable()[VIAL] = { price = 5, extendedCost = true }
     check("an item bought with tokens has no gold price", Vendor:GetUnitPrice(VIAL), nil)
     ns.db.vendorPrices = {}
-
-    local short = Cost:GetShortfall(POTION_RECIPE, 3)
-    check("the shortfall prices vials at the vendor too", short[1].unitCost, 4)
-    check("three of them", short[1].estimatedCost, 12)
 end
 
 print("")

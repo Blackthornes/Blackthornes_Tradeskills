@@ -1067,7 +1067,6 @@ function RoadPlan:Plan(opts)
     local ranks = RoadPlan.RANKS[line] or {}
     local candidates = opts.candidates or {}
     local pick = RoadPlan.PICK_BY[opts.pickBy] and opts.pickBy or "lowest"
-    local real = pick == "real"
     -- Stop At: the road ends there (a stop already passed goes on to the next).
     local target = RoadPlan.StopFor(now, opts.stop)
     local learned = {}
@@ -1406,12 +1405,6 @@ function RoadPlan.Shown(steps)
     end
     for _, step in ipairs(done) do open[#open + 1] = step end
     return open
-end
-
---- The list's rows: Shown's. The whole road's shopping row went (the
---- owner, 2026-11-19): each step lists what it needs and has Queue Step.
-function RoadPlan.Listed(plan)
-    return RoadPlan.Shown(plan and plan.steps)
 end
 
 --------------------------------------------------------------------------------
@@ -1804,10 +1797,6 @@ function RoadPlan.IsFishingName(name)
     local ok, spell = pcall(function()
         local api = rawget(_G, "C_Spell")
         local value = api and api.GetSpellName and api.GetSpellName(7620)
-        if not value then
-            local fn = rawget(_G, "GetSpellInfo")
-            value = fn and fn(7620)
-        end
         if type(value) == "string" and value ~= "" then return value .. "" end
     end)
     return ok and spell == name or false
@@ -1896,8 +1885,6 @@ local function LurePrice(item)
         local ok, price = pcall(vendor.GetUnitPrice, vendor, item)
         if ok and type(price) == "number" and price > 0 then return price end
     end
-    local prices = ns.VENDOR_PRICES
-    return prices and tonumber(prices[item]) or nil
 end
 
 local function BagCount(item, owned)

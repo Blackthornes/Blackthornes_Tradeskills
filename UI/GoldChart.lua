@@ -139,7 +139,6 @@ function GoldChart.PlacePlot(chart, withLine)
         chart.lineBottom:SetText("")
         chart.lineNow:Hide()
     end
-    chart.withLine = withLine and true or false
 end
 
 --- One bar's frame: a hit area for the tooltip and a pool of segments.
@@ -382,7 +381,6 @@ local function LineDot(chart, index, x, y, size, alpha)
     dot:SetPoint("CENTER", chart.linePlot, "BOTTOMLEFT", x, y)
     dot:SetColorTexture(Theme.Unpack("accentHi", alpha))
     dot:Show()
-    return dot
 end
 
 --- Draw your gold at the end of each bin over the bars, or take it away.

@@ -59,8 +59,6 @@ local function Build()
     window.icon:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, window.top)
 
     window.text = Theme.CreateLabel(window, "normal", "text", "CENTER")
-    window.text:SetPoint("TOPLEFT", window, "TOPLEFT", PAD + PostConfirm.ICON + GAP, window.top)
-    window.text:SetWidth(PostConfirm.WIDTH - (PAD + PostConfirm.ICON + GAP) - PAD)
 
     window.listIt = Widgets.CreateButton(window, L["List It"], function() PostConfirm:Accept() end,
         { width = 110, height = BUTTON_HEIGHT, primary = true })

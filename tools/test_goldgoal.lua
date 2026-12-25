@@ -230,8 +230,6 @@ ns.GoldLog = {
 }
 assert(loadfile(lfs_cwd .. "/UI/GoldGoal.lua"))("Blackthornes_TS", ns)
 local UI = ns.GoldGoalUI
-check("how long it took", UI.TookText(11 * 86400 + 5) == "Took 11 days" and UI.TookText(86400) == "Took 1 day"
-    and UI.TookText(7300) == "Took 2 hours" and UI.TookText(60) == "Took under an hour")
 local today = tonumber(os.date("%Y%m%d", now))
 check("a best day this week by its name", UI.BestDayText(612 * GOLD, today, now):find("^%a+day, 612g$") ~= nil)
 local old = tonumber(os.date("%Y%m%d", now - 12 * 86400))

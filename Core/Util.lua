@@ -506,17 +506,6 @@ function Util.GetTooltipSellPrice(itemID)
         if type(line) == "table" then
             local price, kind, text = line.price, line.type, line.leftText
 
-            -- Early 10.0 builds hand the fields over as an args list.
-            if type(line.args) == "table" then
-                for _, arg in ipairs(line.args) do
-                    if type(arg) == "table" then
-                        if arg.field == "type" and kind == nil then kind = arg.intVal end
-                        if arg.field == "price" and price == nil then price = arg.intVal end
-                        if arg.field == "leftText" and text == nil then text = arg.stringVal end
-                    end
-                end
-            end
-
             if found == nil and kind == sellType and type(price) == "number" and price >= 0 then
                 found = price
             end

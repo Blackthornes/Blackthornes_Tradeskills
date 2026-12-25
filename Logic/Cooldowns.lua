@@ -120,7 +120,6 @@ local function Now() return time() end
 local function IsOn()
     return ns.Config:Get("cooldownAlerts") ~= false
 end
-Cooldowns.IsOn = IsOn
 
 local function InCombat()
     return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
@@ -468,10 +467,8 @@ function Cooldowns.PickCraft(characterKey, group, entries)
             best, bestCount, bestID = entry, count, sortID
         end
     end
-    if best then
-        group.name = best.name or group.name
-        group.recipeID, group.itemID = best.recipeID, best.itemID
-    end
+    group.name = best.name or group.name
+    group.recipeID, group.itemID = best.recipeID, best.itemID
 end
 
 local function Name(characterKey)
@@ -708,19 +705,17 @@ function Cooldowns:OnEnable()
             Cooldowns:ReadSoon()
         end
     end)
-    if C_Timer and C_Timer.After then
-        C_Timer.After(Cooldowns.LOGIN_DELAY, function()
-            if InCombat() then
-                -- Read once the fight ends; until then the saved times still
-                -- set the timer for the next to come ready.
-                Cooldowns.readAfterCombat = true
-                Cooldowns:Schedule()
-            else
-                Cooldowns:Read()
-            end
-            Cooldowns:Announce()
-        end)
-    end
+    C_Timer.After(Cooldowns.LOGIN_DELAY, function()
+        if InCombat() then
+            -- Read once the fight ends; until then the saved times still
+            -- set the timer for the next to come ready.
+            Cooldowns.readAfterCombat = true
+            Cooldowns:Schedule()
+        else
+            Cooldowns:Read()
+        end
+        Cooldowns:Announce()
+    end)
 end
 
 ns.RegisterCommand("cooldowns", L["profession cooldowns on every character (transmutes, Mooncloth, Salt Shaker)"], function()

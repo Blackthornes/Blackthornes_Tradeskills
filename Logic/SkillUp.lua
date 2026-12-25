@@ -202,14 +202,6 @@ function SkillUp:Read(recipeID, info)
         local tier, raw = source.read(recipeID, info)
 
         if tier then
-            -- Recorded the same way Probe records quality tiers: observed, not
-            -- inferred from a function existing.
-            if ns.Compat then
-                local trade = ns.Compat:Get().tradeskill
-                trade.skillUpSource = source.key
-                trade.skillUpSourceLabel = source.label
-            end
-
             return tier, source.key, raw
         end
 
@@ -293,7 +285,6 @@ function SkillUp:BeginCapture()
         byTier = {},
         unmapped = {},
         examples = {},
-        startedAt = time(),
         hadLegacyList = self.legacyByName ~= nil,
     }
 end
@@ -305,7 +296,6 @@ function SkillUp:EndCapture()
     self.legacyByName = nil
 
     if capture then
-        capture.finishedAt = time()
         self.lastCapture = capture
     end
 

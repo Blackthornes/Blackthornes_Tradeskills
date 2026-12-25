@@ -110,9 +110,6 @@ check("the game's spell data, in seconds", seconds, 5)
 check("said to be the game's", source, "game")
 check("a cast time of 0 from the game is not believed", CraftTime:GetCast(BOLT_RECIPE), nil)
 
-C_Spell = nil
-GetSpellInfo = function(id) return "Bolt", nil, nil, id == BOLT_RECIPE and 2000 or 0 end
-check("or the old GetSpellInfo's fourth return", CraftTime:GetCast(BOLT_RECIPE), 2)
 
 CraftTime:NoteCast(BELT_RECIPE, 4.96)
 seconds, source = CraftTime:GetCast(BELT_RECIPE)
@@ -197,8 +194,7 @@ print("the Profit tab")
 local a = Profit:Analyse(BELT_RECIPE, nil, "auction")
 check("the time is on the analysis", a.craftSeconds, 8)
 -- Sold at 299 less a 5% cut, less 40c of linen: 244c a belt, 450 belts an hour.
-check("gold an hour is the profit over that time", a.goldPerHour, a.profit * 3600 / 8)
-check("which is about 10g 98s", math.floor(a.goldPerHour / 100), 1098)
+check("which makes about 10g 98s an hour", math.floor(CraftTime.PerHour(a.profit, a.timeSeconds) / 100), 1098)
 
 -- Disenchanted, each belt is a 3s disenchant more.
 ns.db.castTimes[DE] = 3
@@ -210,7 +206,6 @@ ns.Disenchant = {
 }
 a = Profit:Analyse(BELT_RECIPE, nil, "disenchant")
 check("disenchanted, the time takes in the disenchant", a.timeSeconds, 11)
-check("and gold an hour is over that", a.goldPerHour, a.profit * 3600 / 11)
 
 ns.db.castTimes[DE] = nil
 a = Profit:Analyse(BELT_RECIPE, nil, "disenchant")

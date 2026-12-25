@@ -124,7 +124,7 @@ function EnchantWindow:Way()
 
     local seen = type(settings.enchantWindowSeen) == "table" and settings.enchantWindowSeen or {}
     local caps = self:Caps()
-    if caps.craftEnchant and caps.itemLocation and seen.one ~= "failed" and not self.oneFailed then
+    if caps.craftEnchant and caps.itemLocation and seen.one ~= "failed" then
         return "one"
     end
     if caps.craftRecipe and caps.targeting and seen.two ~= "failed" then return "two" end
@@ -137,7 +137,6 @@ function EnchantWindow:Saw(way, result)
     if not settings then return end
     if type(settings.enchantWindowSeen) ~= "table" then settings.enchantWindowSeen = {} end
     settings.enchantWindowSeen[way] = result
-    if way == "one" and result == "failed" then self.oneFailed = true end
 end
 
 function EnchantWindow:ProbeLines()
@@ -331,7 +330,6 @@ local function EquipSpot(link)
     end
     return nil
 end
-EnchantWindow.EquipSpot = EquipSpot
 
 --- The equip spots a recipe fits, from its English name or Equipment's slot.
 function EnchantWindow:SpotsFor(enchant)
@@ -478,7 +476,6 @@ local function EnchantedPattern()
     enchantedPattern = "^" .. escaped:gsub("%%%%s", "(.+)") .. "$"
     return enchantedPattern
 end
-EnchantWindow.EnchantedPattern = EnchantedPattern
 
 --- The name of what is on an item now, or nil when nothing is.
 function EnchantWindow:CurrentEnchant(entry, advice)

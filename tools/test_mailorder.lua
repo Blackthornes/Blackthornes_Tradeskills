@@ -105,7 +105,7 @@ ns.Config = {
 ns.Recipes = {
     GetCharacterRecord = function() return record end,
     GetAll = function() return {} end,
-    GetAccountWide = function() return { [1] = { outputItemID = LINEN_BAG } } end,
+    GetAccountWideOutputs = function() return { [1] = { outputItemID = LINEN_BAG } } end,
 }
 
 assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)

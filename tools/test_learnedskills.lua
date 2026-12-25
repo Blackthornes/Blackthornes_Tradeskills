@@ -118,7 +118,7 @@ lines = { 165 }
 levels = { [165] = { 100, 150 }, [2939] = { 0, 0 }, [185] = { 225, 300 } }
 ns.db.characters[SELF].professions = nil
 local function WithSecondary(name)
-    for _, p in ipairs(Recipes:GetLearnedWithSecondary()) do
+    for _, p in ipairs(Recipes:GetLearnedProfessions()) do
         if p.name == name then return p end
     end
 end
@@ -139,7 +139,7 @@ levels[129] = { 40, 75 }
 check("First Aid once learned", WithSecondary("First Aid") ~= nil and WithSecondary("First Aid").skillLevel == 40)
 lines = { 165, 185 }
 local count = 0
-for _, p in ipairs(Recipes:GetLearnedWithSecondary()) do if p.name == "Cooking" then count = count + 1 end end
+for _, p in ipairs(Recipes:GetLearnedProfessions()) do if p.name == "Cooking" then count = count + 1 end end
 check("listed by the game too, Cooking shows once", count == 1)
 -- Fishing was left off the Characters tab's card while every other
 -- secondary showed (Discord, 2026-12-06): Forever lists it only under its
@@ -154,7 +154,7 @@ for _, p in ipairs(ns.db.characters[SELF].professions or {}) do
 end
 check("and saved for the Characters tab", fishing ~= nil and fishing.skillLevel == 130)
 C_TradeSkillUI.GetProfessionInfoBySkillLineID = function() error("secret") end
-check("a client that raises gives no made-up level", pcall(Recipes.GetLearnedWithSecondary, Recipes))
+check("a client that raises gives no made-up level", pcall(Recipes.GetLearnedProfessions, Recipes))
 check("nor raises in the main list", pcall(Recipes.GetProfessions, Recipes))
 
 print(("\n%d checks passed"):format(checks))

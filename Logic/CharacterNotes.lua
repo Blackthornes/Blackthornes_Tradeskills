@@ -36,8 +36,7 @@ CharacterNotes.SETTLE = 1
 -- that asks at login answers first.
 CharacterNotes.ASK_DELAY = 8
 
-local session = { loginAt = nil, playedAtLogin = nil, heard = false, queued = false }
-CharacterNotes._session = session
+local session = { loginAt = nil, playedAtLogin = nil, queued = false }
 
 local function Now()
     local ok, value = pcall(GetTime)
@@ -144,7 +143,6 @@ end
 function CharacterNotes:Heard(total)
     total = tonumber(total)
     if not total or total < 0 then return end
-    session.heard = true
     session.loginAt = session.loginAt or Now()
     session.playedAtLogin = total - math.max(0, Now() - session.loginAt)
     self:Note()
@@ -166,7 +164,7 @@ function CharacterNotes:EnteredWorld()
     if not record or session.playedAtLogin or session.asked then return end
     session.asked = true
     C_Timer.After(self.ASK_DELAY, function()
-        if session.heard or session.playedAtLogin then return end
+        if session.playedAtLogin then return end
         if type(RequestTimePlayed) == "function" then pcall(RequestTimePlayed) end
     end)
 end

@@ -17,11 +17,6 @@ local function GetMeta(field)
         local ok, value = pcall(C_AddOns.GetAddOnMetadata, ADDON_NAME, field)
         if ok then return value end
     end
-    -- Bare GetAddOnMetadata is gone on mainline; kept only as a courtesy.
-    if type(_G.GetAddOnMetadata) == "function" then
-        local ok, value = pcall(_G.GetAddOnMetadata, ADDON_NAME, field)
-        if ok then return value end
-    end
     return nil
 end
 
@@ -415,25 +410,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     -- One handler erroring must not swallow the rest.
     for i = 1, #list do
         local entry = list[i]
-        if entry then
-            local started = Perf.wrapped and Perf.Clock()
-            local ok, err = pcall(entry.fn, entry.owner, event, ...)
-            if started then
-                local finished = Perf.Clock()
-                if finished then
-                    -- The label made once per handler, not on every event.
-                    local label = entry.label
-                    if not label then
-                        local owner = type(entry.owner) == "table" and rawget(entry.owner, "moduleName") or "?"
-                        label = ("%s on %s"):format(owner, event)
-                        entry.label = label
-                    end
-                    Perf:Add(label, finished - started)
+        local started = Perf.wrapped and Perf.Clock()
+        local ok, err = pcall(entry.fn, entry.owner, event, ...)
+        if started then
+            local finished = Perf.Clock()
+            if finished then
+                -- The label made once per handler, not on every event.
+                local label = entry.label
+                if not label then
+                    local owner = type(entry.owner) == "table" and rawget(entry.owner, "moduleName") or "?"
+                    label = ("%s on %s"):format(owner, event)
+                    entry.label = label
                 end
+                Perf:Add(label, finished - started)
             end
-            if not ok then
-                geterrorhandler()(err)
-            end
+        end
+        if not ok then
+            geterrorhandler()(err)
         end
     end
 end)

@@ -121,8 +121,6 @@ local function Ask(global, module, method, ...)
     return a, b
 end
 
-SisterKeeps.Ask = Ask
-
 --- Why Butler says to wait for a better price on this bag copy, or nil.
 --- `held` is Posting's bag entry ({ bag, slot, link }).
 function SisterKeeps:ButlerWait(itemID, held)
@@ -234,11 +232,6 @@ function SisterKeeps.SetCopiesInBags(itemID)
         if fine and tonumber(id) == itemID then worn = worn + 1 end
     end
     return math.max(0, needed - worn)
-end
-
---- Is a copy of this item that an equipment set uses in the bags?
-function SisterKeeps.SetCopyInBags(itemID)
-    return SisterKeeps.SetCopiesInBags(itemID) > 0
 end
 
 --- How many of `count` bag copies to hold for Butler's equipment sets, and

@@ -570,18 +570,11 @@ end
 --- such as Carved Centaur Totems). Nil, nil for gold alone.
 function LearnNext.OtherCosts(costs)
     if type(costs) ~= "table" then return nil, nil end
-    local favorModule = ns.MerchantsFavor
     local favor, token
     for _, cost in ipairs(costs) do
         local amount = type(cost) == "table" and tonumber(cost.amount) or nil
         if amount and amount > 0 then
-            local isFavor
-            if favorModule and favorModule.IsFavorCost then
-                isFavor = favorModule.IsFavorCost(cost)
-            else
-                isFavor = cost.currency == 3402
-            end
-            if isFavor then favor = (favor or 0) + amount else token = true end
+            if ns.MerchantsFavor.IsFavorCost(cost) then favor = (favor or 0) + amount else token = true end
         end
     end
     return favor, token

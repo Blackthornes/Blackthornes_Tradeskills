@@ -87,10 +87,8 @@ for i, rt, rm, rq in P.EachReading(record.history) do
     if rt == before[i].t and rm == before[i].m and rq == before[i].q then seen = seen + 1 end
 end
 check("every reading through EachReading", seen, 12)
-local liquidityOld = P:GetLiquidity(2589)
 local salesOld = P:GetSalesPerDay(2589)
 local usualOld = VF.UsualPrice(record)
-check("liquidity reads", liquidityOld ~= nil, true)
 check("usual price reads", usualOld ~= nil, true)
 
 print("\nlaid out flat, nothing lost")
@@ -104,7 +102,6 @@ for i, rt, rm, rq in P.EachReading(record.history) do
     if rt == before[i].t and rm == before[i].m and rq == before[i].q then same = same + 1 end
 end
 check("every number reads back the same", same, 12)
-check("liquidity unchanged", P:GetLiquidity(2589), liquidityOld)
 check("sales per day unchanged", P:GetSalesPerDay(2589), salesOld)
 check("usual price unchanged", VF.UsualPrice(record), usualOld)
 check("flattening twice changes nothing", P.FlattenHistory(record), false)

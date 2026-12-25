@@ -53,7 +53,8 @@ ns.Recipes = {
 }
 ns.Cost = { GetCraftCost = function(_, id) return details[id] end }
 ns.SkillUp = { GetForRecipe = function(_, _, recipe) return { tier = recipe.tier } end }
-ns.Profit = { GetCraftableCount = function() return 0 end }
+ns.Profit = { GetCraftableCount = function() return 0 end,
+    METHOD_WAYS = { best = { "vendor", "auction", "disenchant" }, vendordisenchant = { "vendor", "disenchant" } } }
 ns.Prices = { GetValue = function() return nil end }
 ns.Vendor = { GetUnitPrice = function() return nil end, GetSellPrice = function() return nil end }
 

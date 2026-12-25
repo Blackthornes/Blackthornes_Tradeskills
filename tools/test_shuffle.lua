@@ -242,10 +242,6 @@ local wants = {}
 for _, item in ipairs(lists[1].items) do wants[item.id] = item.want end
 check("a second click never doubles it", #lists[1].items == 2 and wants[ORE] == 10 and wants[LINEN] == 5)
 
-ns.ShoppingLists = nil
-local none, why = Shuffle:AddToList(belts)
-check("without lists it says why", none == nil and why == "Shopping lists aren't ready yet.")
-
 check("disenchants counted for the odds", Shuffle.BrokenSoFar() == 9)
 
 -- A recipe saved with no top yield makes its low one, with no error.

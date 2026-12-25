@@ -66,6 +66,7 @@ local function NewSide(me, partnerName, guid)
         GetMailCount = function() return 0 end,
         GetAltTotal = function() return 0 end,
     }
+    ns.AHBuys = { OwnedWithBuys = function(id) return side.owned[id] or 0 end }
     ns.Prices = { GetValue = function() return 100 end }
     ns.Recipes = { GetAll = function() return {} end, GetAny = function() end,
                    ForgetCharacter = function(_, guid) ns.db.characters[guid] = nil end }

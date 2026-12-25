@@ -52,7 +52,6 @@ local widgets = {}
 
 AllRecipesView._state = state
 AllRecipesView._widgets = widgets
-AllRecipesView.COLUMNS = COLUMNS
 
 local awaitingItemData = false
 
@@ -352,7 +351,6 @@ local function UpdateRow(row, analysis)
     row.keep:SetAlpha(alpha)
     row.keepClear:SetAlpha(alpha)
     for _, cell in pairs(cells) do cell:SetAlpha(alpha) end
-    row.ignore:SetAlpha(1)
 end
 
 --------------------------------------------------------------------------------
@@ -393,7 +391,6 @@ local function RefreshProfessions(professions)
         local options = { { text = L["All professions"], value = nil } }
         for _, name in ipairs(names) do options[#options + 1] = { text = name, value = name } end
         dropdown:SetOptions(options)
-        if state.profession and not professions[state.profession] then state.profession = nil end
         dropdown:SetValue(state.profession)
     elseif dropdown:GetValue() ~= state.profession then
         dropdown:SetValue(state.profession)
@@ -611,12 +608,10 @@ function AllRecipesView.Build(container)
         end
     end
     queueAll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -8, 2)
-    widgets.queueAll = queueAll
 
     local colors = Theme.CreateLabel(container, "tiny", "dim", "RIGHT")
     colors:SetPoint("BOTTOMRIGHT", queueAll, "BOTTOMLEFT", -12, 6)
     colors:SetText(L["Grey, yellow, green and orange dots are skill-up colors."])
-    widgets.colorsLabel = colors
 
     -- A rarity colour needs the item, which may come later: redraw the rows
     -- on screen once, after a burst of arrivals, and only while waiting.

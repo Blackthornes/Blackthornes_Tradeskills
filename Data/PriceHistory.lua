@@ -30,7 +30,6 @@ local KEEP_SECONDS = 14 * DAY
 -- The best times look at the last week only: an hour's pattern from two
 -- weeks back says little about this week's market.
 local BEST_SECONDS = 7 * DAY
-PriceHistory.KEEP_SECONDS = KEEP_SECONDS
 
 -- What the best times need before they are said: scans in this many
 -- different hours of the day, on this many different days, and at least
@@ -503,14 +502,6 @@ function PriceHistory:Prune(now)
         end
     end
     return removed
-end
-
---- How many items have a history on this realm.
-function PriceHistory:Count()
-    local realm = RealmTable(false)
-    local count = 0
-    for _ in pairs(realm or {}) do count = count + 1 end
-    return count
 end
 
 function PriceHistory:OnEnable()

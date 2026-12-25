@@ -691,11 +691,7 @@ function UI:OnScanComplete(result)
         if ns.Disenchant and C_Timer and C_Timer.After then
             C_Timer.After(1.5, function()
                 -- A few items a frame, not every priced item in one.
-                if ns.Disenchant.AnnounceDealsSoon then
-                    ns.Disenchant:AnnounceDealsSoon()
-                else
-                    ns.Disenchant:AnnounceDeals()
-                end
+                ns.Disenchant:AnnounceDealsSoon()
             end)
         end
         -- Not while the flips are put away (UI/Tab_Deals.lua).
@@ -1520,12 +1516,6 @@ function UI:AttachToAuctionHouse()
     if ns.PostPanel then ns.PostPanel:Attach() end
 end
 
---- A Post button beside the Scan button on the auction house window.
---
--- Left-click lists the most valuable stack; posting needs a hardware event per
--- listing anyway, so clicking repeatedly works through them. Right-click opens
--- the Post tab for the full table when you want to pick rather than take the
--- top of the list.
 function UI:UpdateAuctionButton()
     self:RefreshAuctionStatus()
 
@@ -2494,7 +2484,6 @@ function UI:BuildMinimapButton()
     button:SetMovable(true)
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnDragStart", function(self)
-        self.dragging = true
         self:SetScript("OnUpdate", function()
             local mx, my = Minimap:GetCenter()
             local cx, cy = GetCursorPosition()
@@ -2511,7 +2500,6 @@ function UI:BuildMinimapButton()
     end)
 
     button:SetScript("OnDragStop", function(self)
-        self.dragging = false
         self:SetScript("OnUpdate", nil)
     end)
 
@@ -2740,7 +2728,6 @@ end
 -- on and Slim Panel with it off. Those older keys are only read, never
 -- written here. Tested in tools/test_onewindow.lua (parts 9 to 12).
 UI.WINDOW_AT = { auction = "windowAtAuction", profession = "windowAtProfession", mail = "windowAtMail" }
-UI.WINDOW_CHOICES = { "full", "slim", "button", "closed" }
 local WINDOW_CHOICE = { full = true, slim = true, button = true, closed = true }
 
 --- True while "One Window:" is on and Tradeskills has moved in.
@@ -2899,10 +2886,6 @@ function UI:RepositionMinimapButton()
 end
 
 --------------------------------------------------------------------------------
--- Lifecycle
---------------------------------------------------------------------------------
-
---------------------------------------------------------------------------------
 -- The game's own AddOns options list
 --
 -- As in the other four addons: a small line under Options > AddOns with a
@@ -2951,7 +2934,6 @@ function UI:RegisterGameOptions()
         registered = pcall(function()
             local category = Settings.RegisterCanvasLayoutCategory(panel, OPTIONS_TITLE)
             Settings.RegisterAddOnCategory(category)
-            UI.optionsCategory = category
         end)
     end
 
@@ -3098,10 +3080,7 @@ end
 -- (UI.AUCTION_TABS, TSTabs:Settle).
 -- ---------------------------------------------------------------------------
 
-TSTabs.area = nil
-TSTabs.wanted = nil
 TSTabs.leaving = false
-TSTabs.switching = false
 TSTabs.atAuction = false
 TSTabs.ahOpened = false
 
@@ -3118,11 +3097,6 @@ function TSTabs.One()
     local ok, drawer = pcall(SharedWindow.Drawer)
     local api = ok and type(drawer) == "table" and drawer.api or nil
     return type(api) == "table" and api or nil
-end
-
---- True while Tradeskills shows in the one window.
-function TSTabs:Hosted()
-    return self.area ~= nil
 end
 
 -- What the window wears, put out of sight inside the one window and back
@@ -3485,11 +3459,9 @@ function TSTabs:AtDock(place)
         if place == "profession" and not (okOpenNow and openNow) and Strip and Strip.OneHasRoom then
             local okRoom, room = pcall(Strip.OneHasRoom, Strip, One)
             if okRoom and room == false then
-                self.noRoomAt = place
                 return false
             end
         end
-        self.noRoomAt = nil
         local okOpen, isOpen = pcall(One.IsOpen)
         if not self.area and not (okOpen and isOpen) then
             UI.openedFor = place
@@ -3653,7 +3625,7 @@ end
 --- The window closed by itself (Escape, a click on its tab button): inside
 --- the one window, the one window closes with it.
 function TSTabs:Closed(frame)
-    if not self.area or self.leaving or self.switching then return end
+    if not self.area or self.leaving then return end
     -- A window built for the first time hides itself before it is laid
     -- in, and that is no close: only one inside the area counts.
     if frame and frame.GetParent and frame:GetParent() ~= self.area then return end

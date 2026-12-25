@@ -272,10 +272,8 @@ end
 
 function AuctionTracker:OnEnable()
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
-        if C_Timer and C_Timer.After then
-            C_Timer.After(3, function()
-                if ns.AuctionTrackerUI and ns.AuctionTrackerUI.Apply then ns.AuctionTrackerUI:Apply() end
-            end)
-        end
+        C_Timer.After(3, function()
+            if ns.AuctionTrackerUI and ns.AuctionTrackerUI.Apply then ns.AuctionTrackerUI:Apply() end
+        end)
     end)
 end

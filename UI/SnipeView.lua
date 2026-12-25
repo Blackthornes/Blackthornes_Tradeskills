@@ -263,7 +263,7 @@ local function CreateRow(row)
     -- seen by a live search.
     if Widgets.CreateChip then
         local chip = Widgets.CreateChip(row, L["Last Scan"], function()
-            if row.data and SnipeView.ClickFind then SnipeView.ClickFind(row.data, nil, "LeftButton") end
+            if row.data then SnipeView.ClickRow(row.data, nil, "LeftButton") end
         end, { height = 16 })
         chip.label:SetText(L["Last Scan"])
         chip:SetPoint("RIGHT", row, "RIGHT", NAME_RIGHT, 0)
@@ -489,8 +489,6 @@ local function ShowTooltip(row, find)
         end
     end
 end
-
-function SnipeView.ClickFind(...) return SnipeView.ClickRow(...) end
 
 local function ClickRow(find, _, mouseButton)
     if mouseButton == "RightButton" then return end
@@ -748,7 +746,6 @@ function SnipeView:LayStrip()
         if label ~= self.listPick.label or listing then texts[#texts + 1] = label:GetText() end
     end
     local column = SnipeView.LabelColumn(texts)
-    self.labelColumn = column
     local x = 8 + column + LABEL_GAP
     for _, label in ipairs(self.rows) do label:SetWidth(column) end
     for _, box in ipairs({ self.cap, self.confirm, self.pct, self.watch, self.listPick }) do
@@ -763,7 +760,6 @@ function SnipeView:LayStrip()
     for _, option in ipairs(self.watchOptions) do all[#all + 1] = option end
     if listing then for _, option in ipairs(options) do all[#all + 1] = option end end
     local width = SnipeView.ChoiceWidth(all)
-    self.choiceWidth = width
     self.watch:SetWidth(width)
     self.listPick:SetWidth(width)
     self.listPick:SetValue(Snipe():ListChoice() or 0)

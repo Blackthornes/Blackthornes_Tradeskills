@@ -370,17 +370,6 @@ function ItemTooltip.IsAuctionable(itemID)
     return true
 end
 
---- The lines to append for one item, in order.
---
--- Each is `{ label, value, muted }`. Returning an empty list means "say
--- nothing at all", which is a different outcome from a list holding the
--- not-scanned line, and the diagnostic counts them separately.
---
--- The value is the smoothed market value of one unit -- the same number
--- UI/RecipeValue.lua puts beside a recipe -- rather than the cheapest current
--- listing. "What is this worth" is the question a tooltip is asked; what it
--- would cost to buy one right now is a question asked at the auction house,
--- where the Prices tab answers it with the whole book.
 --- Lines that belong to Value on Tooltips: the price, lowest posting,
 --- stack total and disenchant value. Only these follow that setting; every other line keeps its
 --- own (a player's report, 2026-11-22: Value off hid the sales and
@@ -510,6 +499,8 @@ function ItemTooltip:ForgetLines()
     self.keptLines = nil
 end
 
+--- The value line is one unit's smoothed market value, as beside a recipe
+--- (UI/RecipeValue.lua), not the cheapest listing: the Prices tab has those.
 function ItemTooltip:BuildLinesFor(itemID, count, link)
     local lines = self:AllLinesFor(itemID, count, link)
     local valueOn = self:IsEnabled()
@@ -1124,11 +1115,6 @@ function ItemTooltip:SalesDetailsOn()
     return not (ns.Config and ns.Config:Get("tooltipSalesDetails") == false)
 end
 
---- Whether the sales lines go on the tooltip now.
-function ItemTooltip:ShowsSalesDetails()
-    return ItemTooltip.Shows("sales")
-end
-
 --- One inline bar, its foot on the line's foot.
 local function Bar(height, color)
     local full = ItemTooltip.BAR_HEIGHT
@@ -1185,7 +1171,7 @@ end
 --- Demand, then (when shown) the four sales lines under it.
 function ItemTooltip:AddDemandLines(lines, itemID)
     if not self:SalesDetailsOn() then return end
-    local details = self:ShowsSalesDetails()
+    local details = ItemTooltip.Shows("sales")
 
     local demand = self:DemandLine(itemID, details)
     if demand then lines[#lines + 1] = demand end
@@ -1399,13 +1385,6 @@ end
 -- What has already been decorated. Weak keys, so a tooltip the client throws
 -- away takes its entry with it, and no field of ours is written onto a
 -- Blizzard frame.
---
--- More than one hook is installed on purpose -- see the header -- so more than
--- one of them may fire for the same tooltip. This is what stops that showing
--- up as the line appearing twice: a tooltip is marked with the item and the
--- line count it had once we were finished, and a later call for the same item
--- that finds the tooltip no shorter than that has nothing left to do. Clearing
--- the tooltip drops the mark, so the next draw is decorated again.
 local decorated = setmetatable({}, { __mode = "k" })
 
 function ItemTooltip.Forget(tooltip)

@@ -123,7 +123,6 @@ local function WritItem(itemID)
     end
     return writItems[itemID] == true
 end
-Contribute.WritItem = WritItem
 
 --- One customer in the shape that goes over the wire, or nil when anything
 --- in it is not what the writ list keeps.
@@ -470,11 +469,6 @@ function Contribute:Alert(line)
     end
     if ns.Notice and ns.Notice.Show then
         pcall(ns.Notice.Show, ns.Notice, line, { key = "contribute" })
-        return
-    end
-    local frame = _G.UIErrorsFrame
-    if type(frame) == "table" and type(frame.AddMessage) == "function" then
-        pcall(frame.AddMessage, frame, line, 1, 0.82, 0.2, 1)
     end
 end
 

@@ -210,7 +210,6 @@ rows = Disenchant:GetAuctionRows()
 chest = Find(rows, 2001)
 check("the chest names no skill it needs", chest.needs == nil)
 check("Enchanting 4 can break a level 22 chest", chest.canDisenchant == true)
-check("it names the enchanter", chest.enchanter == "Alt" and chest.enchanterSkill == 4)
 check("and the low level bracers", Find(rows, 2007).canDisenchant == true)
 
 ns.db.characters = {}
@@ -365,9 +364,12 @@ Enchanter(50)
 local chimed
 SOUNDKIT = { UI_EPICLOOT_TOAST = 1 }
 PlaySound = function(kit) chimed = kit end
+local function AnnounceDeals()
+    return Disenchant:AnnounceRows((Disenchant:GetAuctionRows({ profitableOnly = true })))
+end
 
 printed = {}
-local count = Disenchant:AnnounceDeals()
+local count = AnnounceDeals()
 check("it counts the deals", count >= 2)
 check("it names the best one", printed[1] and printed[1]:find("Disenchant deals", 1, true)
     and printed[1]:find("item2003", 1, true))
@@ -376,7 +378,7 @@ check("with a chime", chimed == 1)
 -- Settings: Sound when a scan finishes, turned off. The message still shows.
 config.scanSounds = false
 printed, chimed = {}, nil
-Disenchant:AnnounceDeals()
+AnnounceDeals()
 check("with scan sounds off, the message and no sound", #printed == 1 and chimed == nil)
 config.scanSounds = nil
 
@@ -393,15 +395,15 @@ local allDeals = #Disenchant:GetAuctionRows({ profitableOnly = true })
 check("Enchanting 4 can break every deal", Breakable() == allDeals)
 printed = {}
 check("the message counts every deal for Enchanting 4",
-    Disenchant:AnnounceDeals() == allDeals)
+    AnnounceDeals() == allDeals)
 ns.db.characters = {}
-check("with no enchanter known, every deal counts", Disenchant:AnnounceDeals() == allDeals)
+check("with no enchanter known, every deal counts", AnnounceDeals() == allDeals)
 Enchanter(50)
 
 local backup = records
 records = { [2006] = { rivalMin = 5000 } }
 printed, chimed = {}, nil
-check("no deals, no message", Disenchant:AnnounceDeals() == 0 and #printed == 0 and chimed == nil)
+check("no deals, no message", AnnounceDeals() == 0 and #printed == 0 and chimed == nil)
 records = backup
 
 -- After a scan the message is worked out a few items a frame (2026-12-01):
@@ -409,7 +411,7 @@ records = backup
 -- The same message and chime, once every item has been looked at.
 do
     printed, chimed = {}, nil
-    local atOnce = Disenchant:AnnounceDeals()
+    local atOnce = AnnounceDeals()
     local wanted = printed[1]
 
     -- A worker stepped by hand, two items a frame.
@@ -456,10 +458,6 @@ do
     while job.running do job:Frame() end
     check("and the message is said once", #printed == 1)
 
-    -- With no worker to be had, at once, as before.
-    ns.Util.NewWorker = nil
-    printed = {}
-    check("with no worker it is said at once", Disenchant:AnnounceDealsSoon() == true and #printed == 1)
     ns.Util.NewWorker = realWorker
 end
 

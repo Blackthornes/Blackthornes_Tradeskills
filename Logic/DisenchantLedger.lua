@@ -233,7 +233,6 @@ local function Cut()
     local cut = ns.Config and ns.Config.Get and ns.Config:Get("auctionCut")
     return type(cut) == "number" and cut or 0.05
 end
-DisenchantLedger.Cut = Cut
 
 --- What a buy's broken ones cost: its price shared over how many it was.
 function DisenchantLedger.SpentOn(buy)

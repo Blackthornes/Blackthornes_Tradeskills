@@ -1047,7 +1047,7 @@ end
 check("the road has more than one brewing step", #brewSteps >= 2, true)
 -- The owner (2026-11-19): no "Get everything before you start" row. Each
 -- step lists what it needs and has Queue Step.
-local listed = Road.Listed(brew)
+local listed = Road.Shown(brew.steps)
 check("the step to do now is the first row", listed[1], brewSteps[1])
 local anyShop = false
 for _, row in ipairs(listed) do if row.kind == "shop" then anyShop = true end end
@@ -1456,6 +1456,12 @@ local function CandidateFor(id)
   for _, c in ipairs(Road:Candidates(164)) do if c.record.recipeID == id then return c end end
 end
 
+local worth = nil
+ns.MerchantsFavor = {
+  FavorHave = function() return 210 end,
+  PerFavor = function() return worth end,
+  IsFavorCost = function(cost) return cost.currency == 3402 end,
+}
 check("what a vendor asks: favor", (Learn.OtherCosts(favorCost)), 30)
 check("what a vendor asks: a token", select(2, Learn.OtherCosts(gorhak.costs)), true)
 check("gold alone asks nothing else", (Learn.OtherCosts(nil)), nil)
@@ -1467,12 +1473,7 @@ check("a gold vendor wins over a favor one", both and both.place.name, "Gold Ven
 check("and asks no favor", both and both.place.favor, nil)
 
 settings.roadUseFavor = true
-local worth = nil
-ns.MerchantsFavor = {
-  FavorHave = function() return 210 end,
-  PerFavor = function() return worth end,
-  IsFavorCost = function(cost) return cost.currency == 3402 end,
-}
+worth = nil
 check("on: the switch reads true", Road.UseFavor(), true)
 local favored = CandidateFor(81)
 check("on: a favor recipe comes on", favored ~= nil, true)

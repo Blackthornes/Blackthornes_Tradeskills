@@ -156,7 +156,6 @@ function SaleTotal:Build(bar)
     counter:SetWidth(60)
     counter:EnableMouse(true)
     self.counter = counter
-    self.bar = bar
 
     -- The light behind the number: brighter the more it has been fed.
     local glow = counter:CreateTexture(nil, "BACKGROUND", nil, 3)
@@ -258,7 +257,6 @@ function SaleTotal:SetNumber(copper)
         self:Fit()
     end
 end
-
 
 --- Light the glow behind the number to `p` of its strength.
 function SaleTotal:Light(p)

@@ -42,6 +42,8 @@ local LEATHER, THREAD, HEAVY = 2318, 2320, 4234
 local BOOTS, CLOAK, NEWBAG, MYSHIRT = 2307, 2308, 300001, 2587
 local PATTERN_BOOTS, PATTERN_CLOAK, PATTERN_NEW = 2406, 2407, 400001
 
+ns.Profit = { WAY_LABELS = { auction = "auction" }, WayColored = function(_, word) return word end }
+
 ns.RECIPE_BOOK = {
   PROFESSIONS = { [165] = "Leatherworking", [197] = "Tailoring" },
   RECIPES = {
@@ -71,6 +73,7 @@ ns.Inventory = {
 -- Who knows what: this character knows the shirt (under the book's ID).
 local accountWide = { [2406] = { outputItemID = MYSHIRT, knownBy = { "me" } } }
 ns.Recipes = {
+  EnglishProfessionName = function(name) return name end,
   GetAny = function() return nil end,
   GetAll = function() return {} end,
   GetAccountWide = function() return accountWide end,

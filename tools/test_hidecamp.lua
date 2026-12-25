@@ -227,8 +227,11 @@ local width
 search.SetWidth = function(_, w) width = w end
 toolbar.scripts.OnSizeChanged()
 check("wide: the search keeps its width", width, ns.Widgets.SEARCH_WIDTH)
-local need = ns.ProfitTab.ToolbarWidth({ switches["Craftable Now:"], switches["Show Unpriced:"],
-    switches["All Characters:"], switches["Show Maxed:"], camp }, 150, 170, ns.Widgets.SEARCH_WIDTH)
+local need = 150 + 8 + 170 + 8 + ns.Widgets.SEARCH_WIDTH
+for _, part in ipairs({ switches["Craftable Now:"], switches["Show Unpriced:"], switches["All Characters:"],
+    switches["Show Maxed:"], camp }) do
+    need = need + 12 + (part:GetWidth() or 0)
+end
 room = need - 40
 toolbar.scripts.OnSizeChanged()
 check("40 short: the search gives up 40", width, ns.Widgets.SEARCH_WIDTH - 40)

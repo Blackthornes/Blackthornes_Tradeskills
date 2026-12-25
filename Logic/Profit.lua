@@ -1182,8 +1182,6 @@ Profit.METHOD_WAYS = {
 -- Short names, for the VIA column and the switch.
 Profit.WAY_LABELS = { auction = L["AH"], vendor = L["Vendor"], disenchant = L["DE"] }
 
---- The source tag that rides after a profit number where there is no VIA
---- column: "(AH)", "(Vendor)" or "(DE)", in that way's colour. "" for none.
 --- Colours text the way a profit came by (AH blue, Vendor cream gold, DE
 --- purple); the text as it is when the way has no colour.
 function Profit.WayColored(way, text)
@@ -1597,7 +1595,6 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
     -- Shown for context so the full picture is visible: the overall cheapest
     -- listing and your own, alongside the rival price actually being undercut.
     local priceRecord = ns.Prices:Get(recipe.outputItemID)
-    analysis.overallMin = priceRecord and priceRecord.min or nil
     analysis.ownListing = priceRecord and priceRecord.ownMin or nil
 
     -- Priced through the same chooser the Sell tab posts at, so the profit
@@ -1686,10 +1683,6 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
     -- charges. Told apart from priceDerived because there IS scan data here,
     -- and the age and confidence beside it are real.
     analysis.priceUncontested = basis == "uncontested" or nil
-    -- Set when nobody has been able to say whether the output sells as a
-    -- commodity or an item auction, so the price above is the plain undercut
-    -- and may round to a silver when it is actually listed.
-    analysis.priceUncertain = uncertain or nil
 
     if competitor then
         analysis.competitorPrice = competitor
@@ -1841,13 +1834,11 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
     analysis.priceBasis = chosen.basis
     analysis.priceDerived = chosen.basis == "derived" or nil
     analysis.priceUncontested = chosen.basis == "uncontested" or nil
-    analysis.priceUncertain = chosen.uncertain or nil
     if analysis.undercut then analysis.matchedRival = chosen.basis == "match" end
 
     analysis.unitRevenue = chosen.unit
     analysis.revenue = chosen.revenue
     analysis.cut = chosen.cut
-    analysis.netRevenue = chosen.revenue - chosen.cut
     analysis.depositKnown = chosen.depositKnown
     analysis.deposit = chosen.deposit
     analysis.depositHeld = chosen.depositHeld
@@ -1867,7 +1858,6 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
         seconds = cast and (seconds + cast * yield) or nil
     end
     analysis.timeSeconds = seconds
-    analysis.goldPerHour = ns.CraftTime and ns.CraftTime.PerHour(analysis.profit, seconds) or nil
 
     -- Buy the parts or make them, whichever earns more an hour (a Discord
     -- player, 2026-11-12). Only while "Gold an Hour:" is ticked, and only

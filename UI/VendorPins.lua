@@ -228,9 +228,6 @@ function VendorPinsUI.Looks(vendors, pinned, zoomedIn)
 end
 
 local COLORS = {
-    white = { 0.945, 0.831, 0.533 },
-    gold = { 0.784, 0.643, 0.302 },
-    green = { 0.310, 0.820, 0.545 },
     blue = { 0.28, 0.71, 1 },
 }
 

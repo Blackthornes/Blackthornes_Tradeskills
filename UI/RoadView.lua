@@ -488,7 +488,7 @@ function RoadView:Refresh()
     end
 
     RoadView:PlaceNote(RoadView.NoteText(profession.line, plan))
-    widgets.list:SetData(ns.RoadPlan.Listed(plan))
+    widgets.list:SetData(ns.RoadPlan.Shown(plan.steps))
     if plan.current then
         widgets.stepOf:SetText(L.Format("Step %d of %d", plan.current, #plan.steps))
     else

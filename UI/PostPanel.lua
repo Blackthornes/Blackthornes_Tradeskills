@@ -85,7 +85,6 @@ local QUEUED_WORD = CHECK .. " " .. L["Queued"]
 -- Skip, beside List It, while "Ask Before Listing" asks on the row (Quick
 -- List, 2026-11-29). As wide as its word. It stands where the amount box
 -- and the x are; past their room, the row's text gives way.
-PostPanel.LISTING_WORD, PostPanel.LISTED_WORD = LISTING_WORD, LISTED_WORD
 
 -- Measured by LayMetrics, once at load and again as the drawer is built,
 -- when the save has said which Text Size to draw at.
@@ -168,13 +167,11 @@ local function LayMetrics()
     end
     -- The text gives way by what the Queue button needs past the amount box.
     QUEUE_INSET = TEXT_INSET + math.max(0, QUEUE_WIDTH - QUANTITY_WIDTH)
-    PostPanel.QUEUE_WIDTH = QUEUE_WIDTH
 
     SKIP_WIDTH = 34
     local skip = WordWidth("small", L["Skip"])
     if skip then SKIP_WIDTH = math.max(SKIP_WIDTH, skip + 14) end
     SKIP_EXTRA = math.max(0, SKIP_WIDTH - (IGNORE_WIDTH + 6 + QUANTITY_WIDTH))
-    PostPanel.SKIP_WIDTH = SKIP_WIDTH
 
     -- The lines: a name at "small", the price line under it at "tiny".
     local small = (sizes and sizes.small) or 11
@@ -189,7 +186,6 @@ local function LayMetrics()
     ROW_HEIGHT = DETAIL_Y + tiny + 5
     -- The switch's knob is drawn a third taller than its track; a line of
     -- them leaves room under the knobs for the words beside the last one.
-    SELL_LINE = 28
     PostPanel.ROW_HEIGHT, PostPanel._PANEL_WIDTH = ROW_HEIGHT, PANEL_WIDTH
 end
 LayMetrics()
@@ -221,7 +217,6 @@ local COLLAPSE_KEY = "postPanelCollapsed"
 -- list, the one beside the profession window (asked 2026-10-01).
 -- Sharing this panel puts it at the auction house without
 -- taking any more of the screen.
-local SWITCH_HEIGHT = 28
 local SHOPPING_ROW_HEIGHT = 28
 
 -- The shopping list walks the queue, the bags and every character's saved
@@ -745,17 +740,6 @@ local function DepositOverSale(line)
         and line.deposit > line.postTotal
 end
 
---- The deposit for the price line, or "" when none is known yet.
-local function DepositText(line)
-    if type(line.deposit) ~= "number" then return "" end
-    local money = Util.FormatMoney(line.deposit, { noColor = true, short = true })
-    if DepositOverSale(line) then
-        return "   " .. ("|c%s%s|r"):format(ns.COLORS.warn, L.Format("Deposit %s, more than it sells for", money))
-    end
-    return "   " .. L.Format("Deposit %s", money)
-end
-
-PostPanel._DepositText = DepositText
 PostPanel._DepositOverSale = DepositOverSale
 
 function UpdateRow(row, line)
@@ -801,9 +785,6 @@ function UpdateRow(row, line)
     row.textInset = inset
     if rawget(row, "nameInset") ~= nameInset then
         row.nameInset = nameInset
-        row.name:ClearAllPoints()
-        row.name:SetPoint("TOPLEFT", 25, -4)
-        row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -nameInset, -4)
         if rawget(row, "chip") then
             row.chip:ClearAllPoints()
             row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -nameInset, -4)
@@ -1401,14 +1382,10 @@ function PostPanel:Build()
     -- The house frame (UI/Titanforged.lua): the gold rim and corner gems,
     -- the name on its plate, and the close gem, which puts the drawer away
     -- until the next visit to the auction house.
-    if ns.Titanforged then
-        ns.Titanforged:Dress(frame, {
-            title = L["Tradeskills"], unnamed = true,
-            close = function() PostPanel:CloseForVisit() end,
-        })
-    else
-        Theme.AddGameOutline(frame, { style = "dialog", color = "natural" })
-    end
+    ns.Titanforged:Dress(frame, {
+        title = L["Tradeskills"], unnamed = true,
+        close = function() PostPanel:CloseForVisit() end,
+    })
     -- The house glow round its edge, flaring as it opens.
     Theme.Halo(frame, 8, 0.08)
 
@@ -1425,9 +1402,6 @@ function PostPanel:Build()
     if UI and type(UI.GetAuctionBar) == "function" then
         header = UI:GetAuctionBar()
         title = header.title
-    end
-    if not (header and title) then
-        header, title = ns.Collapse.CreateHeader(frame, L["Ready to Sell"])
     end
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE_PAD, -HEADER_TOP)
@@ -3708,7 +3682,6 @@ function PostPanel:PlaceSellSummary(text)
     summary:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 14, beside and lay.top or (lay.top - SELL_LINE))
     summary:SetWidth(beside and lay.beside or lay.room)
     if summary.SetJustifyV then summary:SetJustifyV("MIDDLE") end
-    self.summaryOwnLine = not beside
 end
 
 --- Is the drawer up but see-through (Blackthornes UI's auction house covers
@@ -3928,7 +3901,6 @@ function PostPanel:Refresh()
     if self.listAll then self.listAll:Show() end
     -- What List Next does sits on its hover, not in the foot.
     if self.footNote then self.footNote:SetText("") end
-    if self.listAll then self.listAll.tooltipText = L["Lists at your price or the market's."] end
 
     if TypingInList(self.list) then return end
 

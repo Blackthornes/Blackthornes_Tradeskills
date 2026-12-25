@@ -492,7 +492,6 @@ end
 -- @return { live, estimate, more, percent } or nil
 function BuyQuantity:Judge(itemID, quantity, live)
     local percent = ns.Config and tonumber(ns.Config:Get("buyWarnPercent"))
-    if percent == nil then percent = 25 end
     if percent <= 0 or not live or live <= 0 then return nil end
 
     local estimate

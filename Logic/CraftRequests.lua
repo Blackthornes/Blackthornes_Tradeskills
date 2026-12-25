@@ -160,14 +160,12 @@ function CraftRequests:Build()
                     byRecipe[recipeID] = entry
                     if entry.itemID then byItem[entry.itemID] = byItem[entry.itemID] or entry end
 
-                    local seen = {}
                     local itemName = entry.itemID and ItemName(entry.itemID) or nil
                     for i = 1, 2 do
                         local name = i == 1 and itemName or recipe.name
                         if type(name) == "string" then
                             local plain = Plainly(name)
-                            if #plain >= CraftRequests.MIN_NAME and not seen[plain] and not byName[plain] then
-                                seen[plain] = true
+                            if #plain >= CraftRequests.MIN_NAME and not byName[plain] then
                                 byName[plain] = entry
                                 names[#names + 1] = { plain = plain, entry = entry }
                             end
@@ -266,14 +264,6 @@ end
 -- Saying so
 --------------------------------------------------------------------------------
 
-local function SelfKey()
-    local config = ns.Config
-    if not (config and config.GetCharacterKey) then return nil end
-    local ok, key = pcall(config.GetCharacterKey, config)
-    if ok and type(key) == "string" then return key end
-    return nil
-end
-
 local function CharacterName(characterKey)
     if ns.Recipes and ns.Recipes.GetCharacterName then
         local ok, name = pcall(ns.Recipes.GetCharacterName, ns.Recipes, characterKey)
@@ -285,7 +275,7 @@ end
 --- "You can make it.", "Bob Wither can make it.", "You and Bob Wither can
 --- make it.", the character playing first, the others by full name.
 function CraftRequests.WhoMakes(makers)
-    local selfKey = SelfKey()
+    local selfKey = ns.Config:GetCharacterKey()
     local here, others = false, {}
     for _, key in ipairs(makers) do
         local same = key == selfKey

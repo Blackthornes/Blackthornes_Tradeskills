@@ -722,7 +722,6 @@ function Disenchant:GetOutcomes(itemID)
     facts.key = BandKey(facts, band)
     facts.source = "table"
     facts.casts = 0
-    facts.byItem = nil
 
     local log = ns.DisenchantLog
 
@@ -1044,8 +1043,6 @@ local function Beats(value, alternative)
     return value > alternative
 end
 
-Disenchant._Beats = Beats
-
 --- Every craft this character knows that makes something disenchantable.
 --
 -- Soulbound crafts are included on purpose: they cannot be sold, which is why
@@ -1307,28 +1304,6 @@ function Disenchant:GetBagRows(opts)
     return rows
 end
 
---- Every enchanting material with its price and how many are in the bags.
-function Disenchant:GetMaterialRows()
-    local rows = {}
-
-    for _, material in ipairs(self.MATERIALS) do
-        local itemID = material.itemID
-
-        rows[#rows + 1] = {
-            kind = "material",
-            itemID = itemID,
-            name = material.name,
-            materialKind = material.kind,
-            price = self:GetMaterialPrice(itemID),
-            age = ns.Prices and ns.Prices:GetAge(itemID) or nil,
-            stale = ns.Prices and ns.Prices:IsStale(itemID) or nil,
-            have = ns.Inventory and ns.Inventory:GetBagCount(itemID) or 0,
-        }
-    end
-
-    return rows
-end
-
 --------------------------------------------------------------------------------
 -- Auction house deals, for the Disenchanting tab
 --------------------------------------------------------------------------------
@@ -1407,31 +1382,10 @@ end
 
 Disenchant._BuyPrice = BuyPrice
 
---- Can one of your characters break this? On Forever any Enchanting skill
---- breaks any item. nil when no character has Enchanting.
-local function CanDisenchant(skill)
-    if skill == nil then return nil end
-    return true
-end
-
---- Every disenchantable item someone else has on the auction house, with
---- what buying and disenchanting one makes.
---
--- Profit is the disenchant value less the auction house cut you pay when
--- you sell the materials, less the buy price. Margin is that profit over the
--- buy price. Your own listings are left out: buying back your own item is
--- not a deal.
---
--- @param opts { profitableOnly, minProfit, minMargin }
---   profitableOnly keeps rows that clear minProfit (at least 1 copper) and
---   minMargin (a percent); both default to Settings.
--- @return rows best profit first, how many profitable rows were held back
---   by the minimums, and how many listed items are still to be read (none
---   are read while the auction house is open)
 --- What GetAuctionRows works out once for every row.
 function Disenchant:AuctionContext(opts)
     opts = opts or {}
-    local skill, enchanter = self:GetBestEnchanter()
+    local skill = self:GetBestEnchanter()
     -- The Disenchanting row in Minimums by Profession (2026-11-22), else
     -- the usual Minimum Profit and Minimum Margin.
     local usualProfit = ns.Config and ns.Config:Get("minProfit") or 0
@@ -1446,7 +1400,6 @@ function Disenchant:AuctionContext(opts)
         minProfit = opts.minProfit or usualProfit,
         minMargin = (opts.minMargin or usualMargin) / 100,
         skill = skill,
-        enchanter = enchanter,
         -- Only what the last scan (or a search since) actually saw. A listing
         -- missing from the last scan has sold or expired, but its record keeps
         -- the old price, so without this it stays listed as a deal for days.
@@ -1500,10 +1453,8 @@ function Disenchant:AuctionRow(itemID, record, ctx)
         gain = gain,
         margin = gain / buy,
         beatsSale = gain > 0,
-        enchanter = ctx.enchanter,
-        enchanterSkill = ctx.skill,
         -- nil when no character has Enchanting at all.
-        canDisenchant = CanDisenchant(ctx.skill),
+        canDisenchant = ctx.skill ~= nil or nil,
         age = ns.Prices:GetAge(itemID),
         stale = ns.Prices:IsStale(itemID),
     }
@@ -1641,14 +1592,6 @@ function Disenchant:PatchAuctionRows(built, items, opts)
     return true
 end
 
---- After a scan: say how many deals it found and the best one, with a chime
---- when there is at least one worth having. Quiet when there are none.
-function Disenchant:AnnounceDeals()
-    local ok, all = pcall(self.GetAuctionRows, self, { profitableOnly = true })
-    if not ok or type(all) ~= "table" then return 0 end
-    return self:AnnounceRows(all)
-end
-
 -- A frame's share of the after-scan look at every priced item.
 Disenchant.ANNOUNCE_MS = 3
 
@@ -1661,11 +1604,6 @@ function Disenchant:AnnounceDealsSoon()
     local older = self.announcing
     self.announcing = nil
     if older then older:Cancel() end
-
-    if not (Util and type(Util.NewWorker) == "function") then
-        self:AnnounceDeals()
-        return true
-    end
 
     local ok, steps = pcall(self.BeginAuctionRows, self, { profitableOnly = true })
     if not ok or type(steps) ~= "table" then return false end
@@ -1691,15 +1629,7 @@ function Disenchant:AnnounceDealsSoon()
 end
 
 --- Say what a scan found, from GetAuctionRows' profitable rows.
-function Disenchant:AnnounceRows(all)
-
-    -- Only deals one of your characters can break. On Forever any enchanter
-    -- breaks any item, so this leaves out nothing today. With no enchanter
-    -- known at all, canDisenchant is nil and every deal counts, as before.
-    local rows = {}
-    for _, row in ipairs(all) do
-        if row.canDisenchant ~= false then rows[#rows + 1] = row end
-    end
+function Disenchant:AnnounceRows(rows)
     if #rows == 0 then return 0 end
 
     local best = rows[1]
@@ -1773,8 +1703,6 @@ local function Report(input)
         ns.Print(L["disenchant value unknown, since the most likely material hasn't been scanned yet"])
     end
 end
-
-Disenchant._Report = Report
 
 ns.RegisterCommand("de", L["<item link or ID>: what an item disenchants into and its value"], Report)
 

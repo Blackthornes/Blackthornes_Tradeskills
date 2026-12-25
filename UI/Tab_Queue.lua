@@ -15,13 +15,10 @@ local function Titled(text)
     return text
 end
 
---- A craft's profit as the Profit tab counts it (Profit:Counted); a Profit
---- without it (an older test stub) gives the plain sale.
+--- A craft's profit as the Profit tab counts it (Profit:Counted).
 local function CountedProfit(recipeID)
     if ns.Queue.KeptProfit then return ns.Queue:KeptProfit(recipeID, "counted") end
-    local Profit = ns.Profit
-    if Profit.Counted then return Profit:Counted(recipeID) end
-    return Profit:Analyse(recipeID)
+    return ns.Profit:Counted(recipeID)
 end
 
 local Theme = ns.Theme
@@ -50,8 +47,6 @@ local MATERIAL_COLUMNS = {
 
 -- Any of them can be hidden, never the material's name (UI/Columns.lua).
 ns.Columns:Register("queue", L["Queue: materials"], MATERIAL_COLUMNS)
-
-if Widgets.FitColumns then Widgets.FitColumns(MATERIAL_COLUMNS) end
 
 -- The queued amount is a box you can type in (asked 2026-10-05: taking 100
 -- off meant 100 clicks on -). Wide enough for four digits; the label it
@@ -686,7 +681,6 @@ local REMOVE_WIDTH = 16
 
 local function PlaceMaterialRow(row)
     local offset = ns.Columns:Place("queue", MATERIAL_COLUMNS, row.cells, { start = -36, gap = 8 })
-    row.columnsOffset = offset
     row.remove:ClearAllPoints()
     row.remove:SetPoint("RIGHT", row, "RIGHT", offset - 2, 0)
     local nameRight = row.remove:IsShown() and offset - REMOVE_WIDTH - 6 or offset
@@ -943,8 +937,6 @@ UI.ShowMaterialTooltip = ShowMaterialTooltip
 --- Warn when bank counts have not been refreshed this session.
 local function UpdateBankNote()
     local note = widgets.bankNote
-    if not note then return end
-
     -- Nothing queued means nothing to be wrong about; do not nag.
     if ns.Inventory:HasReadBankThisSession() or ns.Queue:Count() == 0 then
         note:SetText("")
@@ -1089,8 +1081,6 @@ end
 
 local function UpdateCraftStatus()
     local button, label = widgets.craftButton, widgets.craftStatus
-    if not button then return end
-
     -- Every other state wants the click to reach the craft button itself.
     -- Only our own button, as the Level Up tab does: that tab may be holding
     -- the secure button over its Craft button.
@@ -1138,8 +1128,6 @@ local MAX_ALT_NOTES = 3
 
 local function UpdateAltNote(lines)
     local note = widgets.altNote
-    if not note then return end
-
     local notes, extra = {}, 0
     for _, line in ipairs(lines) do
         local offer = line.altCraft
@@ -1178,8 +1166,6 @@ end
 --- the queue marked (Logic/QueueActions.lua). One click, one disenchant.
 local function UpdateDisenchantNext()
     local button = widgets.deNext
-    if not button then return end
-
     local itemID, bag, slot, total
     local show = ns.Config:Get("queueDisenchantNext") == true and ns.QueueActions ~= nil
         and ns.Disenchanter ~= nil and not InCombat()
@@ -1219,7 +1205,6 @@ end
 
 -- The Sort By chip picked is lit.
 local function UpdateSortChips()
-    if not widgets.sortChips then return end
     local sort = ns.Queue.SortBy and ns.Queue:SortBy() or "mine"
     for key, chip in pairs(widgets.sortChips) do chip:SetSelected(key == sort) end
 end
@@ -1228,7 +1213,6 @@ end
 -- long name wraps, and the column headings move down under it.
 local function UpdateMaterialsHeading(picked)
     local heading, showAll = widgets.materialsHeading, widgets.showAll
-    if not heading then return end
     local recipe = picked and ns.Recipes:GetAny(picked.recipeID)
     local name = recipe and recipe.name
     if showAll then showAll:SetShown(name ~= nil) end
@@ -1450,12 +1434,6 @@ local function Build(container)
     end
     UpdateSortChips()
 
-    local divider = Theme.CreateDivider(container)
-    divider:SetPoint("TOPLEFT", 8, -46)
-    divider:SetPoint("TOPRIGHT", container, "TOPRIGHT", -MATERIALS_WIDTH - 16, -46)
-    -- Kept as the list's anchor, but the heading carries the house rule now,
-    -- running from the words to the Clear all button, like Materials Needed.
-    divider:Hide()
     Theme.StyleHeading(heading, container)
     heading.rule:ClearAllPoints()
     heading.rule:SetPoint("LEFT", heading, "RIGHT", 6, 0)
@@ -1549,7 +1527,7 @@ local function Build(container)
             ns.RowMenu:Open(lines, { title = ((recipe and recipe.name) or ""):upper() })
         end,
     })
-    craftList:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -4)
+    craftList:SetPoint("TOPLEFT", container, "TOPLEFT", 8, -51)
     craftList:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -MATERIALS_WIDTH - 16, 62)
     widgets.craftList = craftList
 
@@ -1581,7 +1559,6 @@ local function Build(container)
         width = 320, height = 20, covers = widgets.craftStatus,
     })
     widgets.craftProgress:SetPoint("LEFT", widgets.craftButton, "RIGHT", 10, 0)
-
 
     local emptyLabel = Theme.CreateLabel(container, "small", "dim", "CENTER")
     emptyLabel:SetPoint("CENTER", craftList, "CENTER")

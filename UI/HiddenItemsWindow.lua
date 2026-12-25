@@ -34,8 +34,6 @@ local BAR_WIDTH = 8
 -- Rows the wheel moves a notch, as on every other list here.
 local WHEEL_ROWS = 3
 
-HiddenItems.ROWS = ROWS
-
 --- The item's name in its rarity colour, else the name kept when it was hidden.
 function HiddenItems.Name(entry)
     local name = Util and Util.GetItemLabel and Util.GetItemLabel(entry.itemID)
@@ -52,12 +50,6 @@ function HiddenItems.Name(entry)
             math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
     end
     return name
-end
-
---- How many items are hidden now.
-function HiddenItems.Count()
-    if not (ns.Posting and ns.Posting.GetIgnored) then return 0 end
-    return #ns.Posting:GetIgnored()
 end
 
 --- True when the hidden item's name holds `query` (already lower case),
@@ -121,7 +113,6 @@ local function MakeRow(parent, index)
     row.name:SetPoint("RIGHT", row.restore, "LEFT", -8, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(true)
-    row.index = index
     return row
 end
 

@@ -117,14 +117,6 @@ function UI:ResetSettings()
     if UI.RefreshActiveTab then UI:RefreshActiveTab() end
 end
 
---- How long the red Confirm waits for the second click, in seconds.
-UI.RESTORE_CONFIRM_SECONDS = 4
-
---- Grey the old disenchant results buttons when there is nothing to move.
-function UI:RefreshSettingsPlain()
-    UI:RefreshSettings()
-end
-
 --- True when the typed words are "confirm".
 local function Confirmed(args)
     return (args or ""):lower():match("^%s*confirm%s*$") ~= nil
@@ -190,8 +182,7 @@ UI:RegisterTab({
 -- made in a sister is written here the way this addon writes it itself.
 --------------------------------------------------------------------------------
 
---- A choice made in a sister (or on the one Settings window), written here
---- the way this addon writes it itself, without telling the others again.
+--- Writes one of those without telling the others again.
 local function WriteShared(choice, value)
     if not ns.db then return end
     if choice == "textSize" then

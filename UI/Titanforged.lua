@@ -182,7 +182,6 @@ local function Plate(trim, title, unseen)
 
     local label = Theme.CreateLabel(plate, "normal", "accent", "LEFT")
     label:SetPoint("TOPLEFT", plate, "TOPLEFT", 0, 0)
-    pcall(label.SetWordWrap, label, false)
     plate.label = label
 
     --- Name the window. A name too long to clear the close gem steps down
@@ -269,7 +268,6 @@ function Titanforged.TitleBar(frame, trim, title, opts)
     label:SetTextColor(color[1], color[2], color[3], 1)
     pcall(label.SetShadowColor, label, 0, 0, 0, 1)
     pcall(label.SetShadowOffset, label, 1, -1)
-    pcall(label.SetWordWrap, label, false)
     bar.label = label
     bar.slim = true
 

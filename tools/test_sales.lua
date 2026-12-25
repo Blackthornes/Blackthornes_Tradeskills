@@ -177,7 +177,7 @@ ns.Config = {
 
 ns.Recipes = {
     GetAll = function() return {} end,
-    GetAccountWide = function() return {} end,
+    GetAccountWideOutputs = function() return {} end,
     GetCharacterRecord = function() return { mail = {} } end,
 }
 
@@ -734,9 +734,6 @@ check("the item adds its sales' profit", linen.profit, 1400)
 check("both from a real craft cost", linen.costed, 2)
 
 contains("the footer gives the total", LabelStartingWith("3 sold").text, "Profit: +1400c on 2.")
-
-row = Row(linen)
-contains("the item row says it too", row.detail.text, "profit +1400c")
 
 local loss = Row({ kind = "sold", t = NOW, itemID = 2589, net = 500 })
 contains("a loss is shown signed", loss.detail.text, "profit -300c")

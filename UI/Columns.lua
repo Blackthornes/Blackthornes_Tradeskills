@@ -126,7 +126,6 @@ function Columns:Changed(id)
     end
 
     if self.popup and self.popup:IsShown() and self.popup.list == id then self:Fill() end
-    if self.onAnyChange then pcall(self.onAnyChange) end
 end
 
 --------------------------------------------------------------------------------

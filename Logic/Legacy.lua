@@ -44,7 +44,6 @@ end
 -- client gives no tree list.
 Legacy.NODE_RANGES = { { 110284, 110319 }, { 113506, 113513 } }
 Legacy.NODE_FIRST = Legacy.NODE_RANGES[1][1]
-Legacy.NODE_LAST = Legacy.NODE_RANGES[1][2]
 
 -- Currencies in the client's tables: Legacy Track renown and the reset
 -- charges.
@@ -53,7 +52,6 @@ Legacy.CURRENCIES = { 3485, 3499 }
 -- Master Chef: "cooking gives an extra result", 10% a rank, 50% at its
 -- last rank (the probe, 2026-11-10). MASTER_CHEF_NODE can pin another node
 -- by hand; the perk table below finds it otherwise.
-Legacy.MASTER_CHEF_NAME = "master chef"
 Legacy.MASTER_CHEF_NODE = nil
 Legacy.MASTER_CHEF_MOST = 0.5
 
@@ -566,7 +564,6 @@ end
 
 --- Drops every kept answer, so the next ask reads the config again.
 function Legacy:Forget()
-    self.stale = true
     self.masterChefNode, self.perkNodes, self.perkRanks = nil, nil, nil
 end
 

@@ -21,6 +21,11 @@ ns.Mail = {
   LedgerCutoff = function() return nil end,
 }
 
+-- A worker that does its whole list at once.
+ns.Util = { NewWorker = function(opts)
+  return { Start = function(_, items) for _, item in ipairs(items) do opts.onItem(item) end opts.onDone() end }
+end }
+
 local prices = {}
 local liquidity = {}
 local gone = {}

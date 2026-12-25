@@ -59,7 +59,6 @@ local current = {}
 --------------------------------------------------------------------------------
 
 local function Money(copper)
-    if not copper then return Util.FormatMoney(nil) end
     return Util.FormatMoney(copper, { short = true })
 end
 
@@ -251,9 +250,6 @@ local function BuildDetail(parent)
         line.sub:SetWordWrap(false)
         line.sub:Hide()
 
-        line.bar = Theme.CreateBar(line, DETAIL_WIDTH - 24, 2)
-        line.bar:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 0, 0)
-
         -- The line under each name is kept for its words, shown on hover.
         line:EnableMouse(true)
         line:SetScript("OnEnter", function(self)
@@ -335,11 +331,9 @@ local function ShowOverview(detail, overview)
     detail.title:SetPoint("TOPRIGHT", -12, -12)
 
     local total, read = 0, 0
-    local best = 0
     for _, row in ipairs(overview) do
         total = total + row.worth
         if row.bankAt then read = read + 1 end
-        if row.worth > best then best = row.worth end
     end
 
     SetTitle(detail.title, L["Every Bank"], TITLE_ROOM)
@@ -371,7 +365,6 @@ local function ShowOverview(detail, overview)
             line.value:SetTextColor(Theme.Unpack("muted"))
             line.sub:SetText("")
         end
-        line.bar:Set(nil)
 
         line:Show()
     end
@@ -408,7 +401,6 @@ local function ShowItem(detail, entry)
         line.value:SetText(Util.Comma(held))
         line.value:SetTextColor(Theme.Unpack("text"))
         line.sub:SetText(WhereText(holder.bank, holder.bags))
-        line.bar:Set(nil)
         line:Show()
     end
 

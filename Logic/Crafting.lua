@@ -426,12 +426,6 @@ local CAST_KEPT_FOR = 10
 -- craft of the batch stayed on the queue.
 local AFTER_BATCH_SECONDS = 3
 
---- How many are still queued after a "made N of X" line, or nil when all are done.
-local function LeftText(left)
-    if left and left > 0 then return left end
-    return nil
-end
-
 --- A line about crafting from the queue ("made 4 of X, 2 left"). Craft
 -- Messages (`craftChat`, on unless switched off) keeps them out of chat; a
 -- player asked, 2026-11-17. Warnings and refusals still show.
@@ -456,7 +450,7 @@ function Crafting:FlushMade()
         local link = ns.Recipes:GetDisplayLink(t.recipeID)
         if t.sub then
             SayCraft(L.Format("made %d of %s for your other crafts.", t.made, link))
-        elseif LeftText(t.left) then
+        elseif t.left and t.left > 0 then
             SayCraft(L.Format("made %d of %s, %d left", t.made, link, t.left))
         else
             SayCraft(L.Format("made %d of %s, all done", t.made, link))

@@ -167,7 +167,6 @@ end
 local function IsGUID(key)
     return type(key) == "string" and #key <= 40 and key:match("^Player%-[%w%-]+$") ~= nil
 end
-AccountLink.IsGUID = IsGUID
 
 --- This account's own characters: filed by GUID, and not a copy from
 --- someone else. A linked copy is never sent on.
@@ -369,7 +368,6 @@ local function CleanString(value)
         :gsub("|H.-|h", ""):gsub("|h", "")
     return (value:gsub("|", ""))
 end
-AccountLink.CleanString = CleanString
 
 local function CleanNumber(value)
     if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
@@ -659,7 +657,6 @@ function AccountLink:KeepSales(guid, sales)
     end
     self.salesVersion = (self.salesVersion or 0) + 1
 end
-AccountLink.CleanSales = CleanSales
 
 --- Store a character a partner sent.
 -- @return true, or nil and why it was refused
@@ -723,7 +720,6 @@ function AccountLink:Accept(sender, payload, hash)
     self:KeepSales(guid, sales)
 
     characters[guid] = record
-    self.changed = true
     return true
 end
 
@@ -776,7 +772,6 @@ function AccountLink:CountLinked()
 end
 
 function AccountLink:Changed()
-    self.changed = nil
     if ns.Cost and ns.Cost.InvalidateIndex then pcall(ns.Cost.InvalidateIndex, ns.Cost) end
     if ns.PriceHistory and ns.PriceHistory.Retrack then ns.PriceHistory:Retrack() end
     if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
@@ -941,7 +936,6 @@ function AccountLink:OnWant(sender, want, channel)
             end
         end
     end
-    if count > 0 then state.sentAt = time() end
 end
 
 function AccountLink:OnCharacter(sender, value, channel)
@@ -950,7 +944,6 @@ function AccountLink:OnCharacter(sender, value, channel)
     local ok, why = self:Accept(sender, value.data, hash)
     if ok then
         local state = self:PartnerFor(sender)
-        if state then state.receivedAt = time() end
         self:NoteSynced(sender)
         self:Changed()
     else
@@ -1037,17 +1030,16 @@ function AccountLink:NewestOwnPrice(now)
     -- Your side's prices only, even at a goblin auction house.
     local home = prices.GetHomeTable and prices:GetHomeTable() or prices:GetTable()
     if not (cache and cache.changes == changes and cache.table == home) then
-        local table_ = home
         local newest
-        if type(table_) == "table" then
-            for itemID, record in pairs(table_) do
+        if type(home) == "table" then
+            for itemID, record in pairs(home) do
                 if type(itemID) == "number" and Sendable(prices, record, 0, now)
                     and (not newest or record.seen > newest) then
                     newest = record.seen
                 end
             end
         end
-        cache = { changes = changes, table = table_, newest = newest }
+        cache = { changes = changes, table = home, newest = newest }
         self.newestOwn = cache
     end
     local newest = cache.newest
@@ -1267,22 +1259,6 @@ function AccountLink:PricesHeld(name)
     return held.count, tonumber(held.at)
 end
 
---- Let a partner's prices go (by key), or every partner's on every realm.
-function AccountLink:DropPrices(key)
-    local all = ns.db and ns.db.linkedPrices
-    if type(all) ~= "table" then return end
-    local dropped = false
-    if key then
-        for _, realm in pairs(all) do
-            if type(realm) == "table" and realm[key] ~= nil then realm[key] = nil; dropped = true end
-        end
-    else
-        ns.db.linkedPrices = nil
-        dropped = true
-    end
-    if dropped and ns.Prices then ns.Prices.changes = (ns.Prices.changes or 0) + 1 end
-end
-
 --- Let prices older than PRICES_KEEP go, and partners left with none.
 function AccountLink:PrunePrices(now)
     local all = ns.db and ns.db.linkedPrices
@@ -1500,8 +1476,7 @@ ns.RegisterCommand("share", L["share with your other account and guild: with <na
         end
     end)
 
--- Settings had a Forget their characters button; it is typed now (the
--- owner, 2026-10-15), since Settings never deletes data.
+-- Typed only, since Settings never deletes data.
 ns.RegisterCommand("forgetlinked", L["remove the copies of your other account's characters (add confirm)"],
     function(args)
         if not (args or ""):lower():match("^%s*confirm%s*$") then

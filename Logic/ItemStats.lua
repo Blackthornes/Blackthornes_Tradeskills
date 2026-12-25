@@ -45,12 +45,9 @@ local function Ask(module, fn, ...)
 end
 
 --- This realm's ledger entries, with the other account's shared sales
---- when Share Sales is on (Mail:Entries), else the ledger alone.
+--- when Share Sales is on.
 local function LedgerEntries()
-    local entries = Ask(ns.Mail, "Entries")
-    if type(entries) == "table" then return entries end
-    local ledger = Ask(ns.Mail, "GetLedger")
-    return type(ledger) == "table" and type(ledger.entries) == "table" and ledger.entries or {}
+    return Ask(ns.Mail, "Entries") or {}
 end
 
 local function Number(value)
@@ -74,7 +71,6 @@ local function WorthBefore(itemID, record, now, suffix)
 
     -- Through Prices.Trend: the list is saved packed (2026-12-10).
     local trend = isRecord and ns.Prices and ns.Prices.Trend and ns.Prices.Trend(record)
-    if type(trend) ~= "table" then trend = isRecord and type(record.trend) == "table" and record.trend or nil end
     if market and trend then
         local today = math.floor(now / DAY)
         local sum, count = 0, 0
@@ -120,13 +116,11 @@ local function Craft(itemID)
 
     local craft = {
         recipeID = recipeID,
-        yield = yield,
         costEach = Number(analysis.costPerUnit),
         profitEach = Number(analysis.profitPerUnit),
         sellEach = Number(analysis.unitRevenue),
         cutEach = Number(analysis.cut) and analysis.cut / yield or nil,
         depositEach = Number(analysis.deposit) and analysis.deposit / yield or nil,
-        via = analysis.via,
         reason = analysis.reason,
         materials = {},
     }
@@ -233,7 +227,6 @@ local function Market(itemID, record, perDay)
     local market = { share = share, perDay = Number(perDay) }
     if record and Number(record.quantity) then
         market.listed = Number(record.quantity)
-        market.seen = Number(record.seen)
     end
     if market.listed and market.perDay and market.perDay > 0 then
         market.daysToSell = market.listed / market.perDay

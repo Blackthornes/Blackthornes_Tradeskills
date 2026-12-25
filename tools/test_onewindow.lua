@@ -156,7 +156,7 @@ ns.db.oneWindow = nil
 check("on unless unticked", SW.On())
 ns.db.oneWindow = false
 UI:Show()
-check("off: the window opens by itself", UI.window:IsShown() and not Tabs:Hosted())
+check("off: the window opens by itself", UI.window:IsShown() and Tabs.area == nil)
 UI:Hide()
 
 print("2. on")
@@ -165,7 +165,7 @@ UI:Show()
 local area = hub.frame and hub.frame.area
 check("on: the one window opens", hub.frame and hub.frame:IsShown())
 check("on Tradeskills", hub.current == hub.entries.tradeskills and ns.db.oneWindowPick == "tradeskills")
-check("the window is in it", Tabs:Hosted() and UI.window:GetParent() == area and UI.window:IsShown())
+check("the window is in it", Tabs.area ~= nil and UI.window:GetParent() == area and UI.window:IsShown())
 check("without its own size grip", UI.sizeGrip == nil or not UI.sizeGrip:IsShown())
 
 print("3. tabs")
@@ -175,14 +175,14 @@ check("the Settings tab opens its own window; the tab showing stays", UI.activeT
     and UI.activeTab ~= "settings" and UI.window:GetParent() == area)
 UI:SelectTab("profit")
 check("back on Profit, still in the one window", UI.activeTab == "profit" and hub.frame:IsShown()
-    and Tabs:Hosted())
+    and Tabs.area ~= nil)
 
 -- A window built for the first time hides itself before it is laid in
 -- (a player's report, 2026-10-30: picking another addon on the rail once
 -- turned the one window into that addon's own window).
 local fresh = { GetParent = function() return UIParent end }
 Tabs:Closed(fresh)
-check("a window not yet laid in hiding keeps the one window", hub.frame:IsShown() and Tabs:Hosted())
+check("a window not yet laid in hiding keeps the one window", hub.frame:IsShown() and Tabs.area ~= nil)
 
 -- Swapping to another addon on the rail hands Tradeskills' window back
 -- without closing the one window.
@@ -192,16 +192,16 @@ SW:Join({ key = "butler", order = 5, name = "Butler", db = function() return {} 
 SW.Pick("butler")
 check("swapping keeps the one window up", hub.frame:IsShown() and hub.current == hub.entries.butler)
 check("the other addon moved in", entered == 1)
-check("Tradeskills went home, hidden", not Tabs:Hosted() and UI.window:GetParent() == UIParent
+check("Tradeskills went home, hidden", Tabs.area == nil and UI.window:GetParent() == UIParent
     and not UI.window:IsShown())
 SW.Pick("tradeskills")
 check("back on Tradeskills in the same window", hub.frame:IsShown()
-    and hub.current == hub.entries.tradeskills and Tabs:Hosted() and left == 1)
+    and hub.current == hub.entries.tradeskills and Tabs.area ~= nil and left == 1)
 hub.entries.butler = nil
 
 print("4. closing")
 hub.frame:Hide()
-check("closing it lets Tradeskills go", not Tabs:Hosted() and hub.current == nil)
+check("closing it lets Tradeskills go", Tabs.area == nil and hub.current == nil)
 check("the window is back on its own", UI.window:GetParent() == UIParent and not UI.window:IsShown())
 check("with its grip", UI.sizeGrip == nil or UI.sizeGrip:IsShown())
 
@@ -211,7 +211,7 @@ SW:Join({ key = "pets", order = 3, name = "Pets", db = function() return other e
 Tabs:SetOneWindow(false)
 check("unticked in every save", ns.db.oneWindow == false and other.oneWindow == false)
 UI:Show()
-check("opens on its own again", not Tabs:Hosted() and UI.window:GetParent() == UIParent)
+check("opens on its own again", Tabs.area == nil and UI.window:GetParent() == UIParent)
 UI:Hide()
 Tabs:SetOneWindow(true)
 check("ticked again in every save", ns.db.oneWindow == true and other.oneWindow == true)
@@ -445,7 +445,7 @@ SW.SetOn(false)
 settings.windowAtAuction = "full"
 UI:ArrivedAt("auction")
 check("One Window off, Full Window: Tradeskills' own window", UI.window:IsShown()
-    and not Tabs:Hosted() and UI.openedFor == "auction")
+    and Tabs.area == nil and UI.openedFor == "auction")
 UI:CloseWithShop("auction")
 check("it closes with the auction house", not UI.window:IsShown())
 settings.windowAtAuction = "slim"

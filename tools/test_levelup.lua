@@ -80,7 +80,7 @@ ns.Profit = { GetCraftableCount = function(_, recipeID)
         most = math.min(most, math.floor((bags[reagent.itemID] or 0) / reagent.quantity))
     end
     return most
-end }
+end, METHOD_WAYS = { best = { "vendor", "auction", "disenchant" }, vendordisenchant = { "vendor", "disenchant" } } }
 
 local chunk = loadfile(lfs_cwd .. "/Logic/LevelUp.lua")
 if not chunk then error("FAILED: Logic/LevelUp.lua is missing, so there is no levelling order") end

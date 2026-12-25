@@ -223,7 +223,6 @@ function Wishlist:OnLearned(recipeID)
     local key = self.Key(recipeID)
     local found = (list[key] and key) or (list[recipeID] and recipeID)
     if not found then return false end
-    if found ~= key then list[key] = nil end
     Learned(list, found)
     self:Changed()
     self:ReadHere()

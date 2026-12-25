@@ -35,16 +35,11 @@ DailyPrices.MAX_PRICE = 1e11          -- above this is not a price (10 million g
 DailyPrices.ASKS = { market = true, min = true, lowest = true }
 
 local cache = {}                      -- [itemID] = { info or false, at }
-DailyPrices.used = 0                  -- prices taken from the list this session
 
 local function Source()
     local addon = rawget(_G, "BlackthornesPrices")
     if type(addon) ~= "table" or type(addon.Get) ~= "function" then return nil end
     return addon
-end
-
-function DailyPrices:Loaded()
-    return Source() ~= nil
 end
 
 local function Money(value)
@@ -199,9 +194,4 @@ end
 --- Forget kept answers (a new list was loaded, or for the tests).
 function DailyPrices:Forget()
     cache = {}
-end
-
---- Called by Prices:GetValue when it hands out a price from the list.
-function DailyPrices:Used()
-    self.used = self.used + 1
 end

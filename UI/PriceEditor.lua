@@ -105,10 +105,6 @@ function PriceEditor.Notes(line, price, quantity)
         end
     end
 
-    if IsCommodity(line) == false and ns.Util and ns.Util.wholeSilverOnly then
-        notes[#notes + 1] = { L["Gear is listed in whole silver."], "muted" }
-    end
-
     if not refused and ns.Profit and ns.Profit.NetFromListing then
         local ok, net = pcall(ns.Profit.NetFromListing, ns.Profit, line.itemID, price)
         if ok and type(net) == "number" then
@@ -220,7 +216,6 @@ local function MoneyBoxes(parent, onCommit)
     return money
 end
 
--- Also the list rules window's money boxes (UI/ListRulesWindow.lua).
 PriceEditor.MoneyBoxes = MoneyBoxes
 
 local function RowLabel(parent, text, anchor, y)

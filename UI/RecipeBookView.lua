@@ -45,7 +45,6 @@ local ALL = "all"
 local function Learned()
     local recipes = ns.Recipes
     if not recipes then return {} end
-    if recipes.GetLearnedWithSecondary then return recipes:GetLearnedWithSecondary() end
     if recipes.GetLearnedProfessions then return recipes:GetLearnedProfessions() end
     return {}
 end
@@ -705,7 +704,6 @@ local function NewView(opts)
             detail.learnHeading:Hide()
             detail.learn:SetText("")
             detail.note:SetText("")
-            local returns = value.returns or {}
             detail.graphInfo = { outputItemID = entry.outputItemID, cost = value.cost, price = value.price,
                 yield = (value.costDetail and value.costDetail.yield) or 1, vendor = returns.vendor }
             local items = { entry.outputItemID }
@@ -996,7 +994,6 @@ local function NewView(opts)
             if widgets.list then widgets.list:Refresh() end
         end
     end
-    instance.PlaceHeadings = PlaceHeadings
 
     --- Have Skill and Learn From, the Level Up tab's filters for its
     --- recipes to learn (UI/Tab_LevelUp.lua's LEARN NEXT line has the same
@@ -1218,7 +1215,6 @@ local function NewView(opts)
         ns.Columns:Attach(headings, "recipes", widgets.sorter)
         ns.Columns:OnChange("recipes", function()
             PlaceHeadings()
-            if widgets.sorter then widgets.sorter:Sync() end
             if widgets.list then widgets.list:Refresh() end
         end)
 

@@ -34,12 +34,8 @@ FavorsView.BUY_WAIT = 15
 -- How long Pay keeps a price when the game won't say how long it lasts.
 FavorsView.PRICE_KEEP = 30
 
--- C_AuctionHouse's commodity status: 1 is an item sold one at a time.
-local NOT_A_STACK = 1
-
--- The one buy under way: { itemID, count, phase = "asking" | "quoted" |
--- "buying", total }, or nil.
-FavorsView.pending = nil
+-- FavorsView.pending is the one buy under way: { itemID, count, phase =
+-- "asking" | "quoted" | "buying", total }, or nil.
 
 -- Bought this visit, by item: { count, ownedAt }. Counted toward the steps
 -- until the bags or bank show it (mail can hold it a while).
@@ -47,10 +43,6 @@ FavorsView.bought = {}
 
 local function Money(copper)
     return Util.FormatMoney(copper or 0, { noColor = true, short = true })
-end
-
-local function Now()
-    return type(GetTime) == "function" and GetTime() or 0
 end
 
 local function After(seconds, fn)
@@ -126,16 +118,6 @@ function FavorsView.Kind(step)
         local ok, known = pcall(scanner.GetCommodityStatus, scanner, step.itemID)
         if ok and known == false then return "search" end
         if ok and known == true then return "buy" end
-    end
-    if Util.HasFunction("C_AuctionHouse.GetItemCommodityStatus") then
-        local ok, status = pcall(function()
-            local value = C_AuctionHouse.GetItemCommodityStatus(step.itemID)
-            if type(value) == "number" then return value end
-            local enum = rawget(_G, "Enum") and Enum.ItemCommodityStatus
-            if enum and value == enum.Item then return NOT_A_STACK end
-            return nil
-        end)
-        if ok and status == NOT_A_STACK then return "search" end
     end
     return "buy"
 end
@@ -214,7 +196,6 @@ function FavorsView:Pay(pending)
         return CouldNot(pending.itemID)
     end
     pending.phase = "buying"
-    pending.at = Now()
     Moved()
     After(FavorsView.BUY_WAIT, function()
         if FavorsView.pending == pending and pending.phase == "buying" then

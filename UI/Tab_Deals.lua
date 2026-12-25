@@ -129,11 +129,6 @@ local function Now()
     return type(time) == "function" and time() or nil
 end
 
---- Any way ticked in the Sell to menu?
-local function AnyRoute()
-    return next(state.routes) ~= nil
-end
-
 --- One way's profit in words, for a line on what the other ways make.
 local function OtherWay(row)
     local money = Util.FormatMoney(row.gain, { noColor = true, short = true })
@@ -362,11 +357,6 @@ local function SummaryBlock(detail)
 end
 
 --- A color code from a Theme key, for two colors on one label.
-local function Sentences(...)
-    if Util.Sentences then return Util.Sentences(...) end
-    return table.concat({ ... }, " ")
-end
-
 local function Hex(key)
     local r, g, b = Theme.Unpack(key)
     if type(r) ~= "number" then return "ffffffff" end
@@ -526,7 +516,7 @@ local function UpdateResaleDetail(detail, entry)
     local describe = demand and Demand.Describe and Demand:Describe(entry.demand)
     SetLine(lines[6], demand and L["Demand:"] or nil, demand,
         Demand.Color and Demand:Color(entry.demand) or "text",
-        describe and Sentences(describe) or nil)
+        describe and Util.Sentences(describe) or nil)
     SetScanned(lines[7], entry)
     HideWords(block)
 
@@ -641,11 +631,6 @@ local function BuildKey()
     }, "|")
 end
 
---- Which of two ways on the same item wins: the bigger profit.
-local function Beats(a, b)
-    return a.gain > b.gain
-end
-
 --- Every ticked way's rows, one per item on its best way.
 local function MergeRoutes()
     local byItem, order = {}, {}
@@ -660,7 +645,7 @@ local function MergeRoutes()
             if not best then
                 byItem[row.itemID] = row
                 order[#order + 1] = row.itemID
-            elseif Beats(row, best) then
+            elseif row.gain > best.gain then
                 row.others = best.others or {}
                 best.others = nil
                 table.insert(row.others, best)
@@ -736,7 +721,7 @@ local function EmptyText()
         return L["Nothing new in the latest scan. Untick \"New only\" to see every deal."]
     end
 
-    if not AnyRoute() then
+    if next(state.routes) == nil then
         return L["Tick at least one way to sell in the Sell to menu."]
     end
 
@@ -813,12 +798,12 @@ local function SetDealsCount(rows)
     if found and waiting then
         texts = {}
         for _, first in ipairs(found) do
-            texts[#texts + 1] = Sentences(first, waiting[1])
-            texts[#texts + 1] = Sentences(first, waiting[2])
+            texts[#texts + 1] = Util.Sentences(first, waiting[1])
+            texts[#texts + 1] = Util.Sentences(first, waiting[2])
         end
     elseif found or waiting then
         texts = {}
-        for index, text in ipairs(found or waiting) do texts[index] = Sentences(text) end
+        for index, text in ipairs(found or waiting) do texts[index] = Util.Sentences(text) end
     end
 
     if Theme.FitText then

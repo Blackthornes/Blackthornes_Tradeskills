@@ -18,11 +18,6 @@ end
 local Theme = ns.Theme
 local Widgets = ns.Widgets
 local Util = ns.Util
--- Costliest material first; a list as it came when Util is not loaded.
-local function CostliestFirst(list)
-    if Util.CostliestFirst then return Util.CostliestFirst(list) end
-    return list
-end
 
 local UI = ns.UI
 
@@ -947,11 +942,6 @@ local function BuildDetail(parent)
         disenchant = disenchantValue,
     }
     detail.makeValue, detail.makeLabel = SummaryRow(7, L["Can Make:"])
-    -- Kept for the hover on the lead line; no row of its own.
-    detail.realValue = Theme.CreateLabel(summary, "small", "text")
-    detail.realValue:Hide()
-    detail.realLabel = Theme.CreateLabel(summary, "small", "muted")
-    detail.realLabel:Hide()
 
     -- Hovers: the tier's warning, Can Make's warning, "likely" on
     -- Disenchant, and what it pays back on the lead line.
@@ -1202,7 +1192,7 @@ local function UpdateLearnDetail(detail, entry)
 
     local reagents = (entry.costDetail and entry.costDetail.reagents) or {}
     if #reagents == 0 and entry.record then reagents = entry.record.reagents or {} end
-    reagents = CostliestFirst(reagents)
+    reagents = Util.CostliestFirst(reagents)
     for index, line in ipairs(learn.materials) do
         local reagent = reagents[index]
         line:SetShown(reagent ~= nil)
@@ -1388,17 +1378,6 @@ local function UpdateDetail(entry)
             label:SetText("--")
             label:SetTextColor(Theme.Unpack("dim"))
         end
-    end
-
-    if entry.realCost and entry.realCost < 0 then
-        detail.realLabel:SetText(L["Pays you back"])
-        detail.realValue:SetText(Util.FormatMoney(-entry.realCost))
-        detail.realValue:SetTextColor(Theme.Unpack("profit"))
-    else
-        detail.realLabel:SetText(L["Real cost"])
-        local real = entry.realCost or entry.cost
-        detail.realValue:SetText(real and Util.FormatMoney(real) or "--")
-        detail.realValue:SetTextColor(Theme.Unpack(real and "text" or "dim"))
     end
 
     -- The lead: Real Cost big, or what it pays back in green.
@@ -1742,12 +1721,10 @@ Draw = function(known, reuseLearn)
     UpdateSkillLabel()
 
     -- The colours count the recipes known; Learn next has its own count.
-    local rows = known
-
     -- How many of each colour, so the footer says at a glance how much
     -- levelling is left in what you know.
     local counts, unread = {}, 0
-    for _, row in ipairs(rows) do
+    for _, row in ipairs(known) do
         counts[row.tier] = (counts[row.tier] or 0) + 1
         if row.tier == "unknown" then unread = unread + 1 end
     end
@@ -1795,7 +1772,7 @@ Draw = function(known, reuseLearn)
     -- Colours are only readable while the profession window is open. A
     -- list that is all "not read" is one that has never been opened since
     -- this addon was installed, and says so.
-    if #rows > 0 and unread == #rows then
+    if #known > 0 and unread == #known then
         widgets.countLabel:SetText(L["Open this profession once so the skill up colours can be read."])
     end
 

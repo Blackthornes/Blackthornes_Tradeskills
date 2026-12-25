@@ -838,7 +838,6 @@ function EnchantWindowUI:ShowGlow(entry)
     self.glowEntry = entry
     glow:Hide()
     local elapsed = 0
-    glow:SetScript("OnUpdate", nil)
     -- The slot in this window glows too, so something always shows.
     self.slot.edge:SetColorTexture(Theme.Unpack("accentHi"))
     local watcher = self.glowWatch or CreateFrame("Frame")

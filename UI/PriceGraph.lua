@@ -650,8 +650,6 @@ function PriceGraph.Create(parent, opts)
     for _, fraction in ipairs({ 0, 0.5, 1 }) do
         local guide = plot:CreateTexture(nil, "BACKGROUND", nil, 1)
         guide:SetHeight(1)
-        guide:SetPoint("LEFT", plot, "BOTTOMLEFT", 0, 0)
-        guide:SetPoint("RIGHT", plot, "BOTTOMRIGHT", 0, 0)
         guide:SetColorTexture(Theme.Unpack("border", 0.35))
         guide.fraction = fraction
         graph.guides = graph.guides or {}
@@ -789,13 +787,12 @@ function PriceGraph.Create(parent, opts)
             local fraction = (index - 1) / (TICKS - 1)
             tick:ClearAllPoints()
             local x = 6 + fraction * width
-            local anchor = index == 1 and "TOPLEFT" or (index == TICKS and "TOPRIGHT" or "TOP")
             if index == TICKS then
                 tick:SetPoint("TOPRIGHT", self.well, "BOTTOMRIGHT", -6, -1)
             elseif index == 1 then
                 tick:SetPoint("TOPLEFT", self.well, "BOTTOMLEFT", 6, -1)
             else
-                tick:SetPoint(anchor, self.well, "BOTTOMLEFT", x, -1)
+                tick:SetPoint("TOP", self.well, "BOTTOMLEFT", x, -1)
             end
             tick:SetText(PriceGraph.TickText(windowKey,
                 now - window.seconds + fraction * window.seconds, index == TICKS))
@@ -916,7 +913,6 @@ function PriceGraph.Create(parent, opts)
     return graph
 end
 
---- Redraw every graph showing: after a scan, or when the view changes.
 --- A "Price graph" button on a heading's line, at the pane's right edge,
 --- for panes that swap their materials for the graph. The heading's rule
 --- stops short of it.

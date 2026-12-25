@@ -911,8 +911,6 @@ local function SplitBrowseRow(itemID, price, ownerFlag)
     return price, own or (record and record.ownMin) or nil, false
 end
 
-Scanner.SplitBrowseRow = SplitBrowseRow
-
 --- Keep the price of each random suffix a combined browse row saw.
 --- `follow` when the rows are not all of the item: its cheapest then moves
 --- with them (Prices:RecordSuffixRow), as nothing else wrote it.
@@ -1040,7 +1038,6 @@ end
 ---   end of the auction house was never reached.
 --- @param opts.whole true when the sweep read the whole auction house, so an
 ---   item it did not see has sold out. Partial sweeps leave the rest alone.
----   Passing true is the same as both.
 -- Seconds the next seller's price stands while your own listing is the
 -- cheapest and hides it from a page-by-page scan.
 Scanner.RIVAL_KEPT = 15 * 60
@@ -1049,7 +1046,6 @@ Scanner.RIVAL_KEPT = 15 * 60
 Scanner.COMMIT_AT_ONCE = 100
 
 function Scanner:CommitBrowseResults(results, opts)
-    if opts == true then opts = { ended = true, whole = true } end
     opts = opts or {}
     local complete = opts.whole == true
 
@@ -2496,9 +2492,7 @@ end
 -- look's count stays out of Sold a day; its price is still learned.
 function Scanner.HasFullResults(path, arg)
     if not Util.HasFunction(path) then return false end
-    local fn = C_AuctionHouse and C_AuctionHouse[path:match("[^.]+$")]
-    if type(fn) ~= "function" then return false end
-    local ok, full = pcall(fn, arg)
+    local ok, full = pcall(C_AuctionHouse[path:match("[^.]+$")], arg)
     return ok and full == true
 end
 

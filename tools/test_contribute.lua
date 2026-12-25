@@ -9,7 +9,7 @@
 
 local saved, stubbed = {}, { "time", "GetTime", "UnitName", "C_ChatInfo", "C_Timer", "InCombatLockdown",
                         "SendAddonMessage", "ERR_CHAT_PLAYER_NOT_FOUND_S", "GetCurrentRegion",
-                        "GetCurrentRegionName", "PlaySound", "UIErrorsFrame", "date" }
+                        "GetCurrentRegionName", "PlaySound", "date" }
 for _, name in ipairs(stubbed) do saved[name] = _G[name] end
 
 local passed, failed = 0, 0
@@ -35,9 +35,8 @@ SendAddonMessage = nil
 GetCurrentRegionName = nil
 local region = 1
 GetCurrentRegion = function() return region end
-local sounds, flashes = 0, {}
+local sounds, notes = 0, 0
 PlaySound = function() sounds = sounds + 1 end
-UIErrorsFrame = { AddMessage = function(_, text) flashes[#flashes + 1] = text end }
 
 local network, current = {}, nil
 C_ChatInfo = {
@@ -60,6 +59,7 @@ local function NewClient(full)
     ns.PrintRaw, ns.Debug = function() end, function() end
     local settings = {}
     ns.db = { settings = settings }
+    ns.Notice = { Show = function() notes = notes + 1 end }
     ns.Config = {
         Get = function(_, key) return settings[key] end,
         Set = function(_, key, value) settings[key] = value end,
@@ -169,7 +169,7 @@ check("recipe skills came", got.skills and got.skills[2406], 110)
 check("nothing but numbers: no profession name", type(got.skills and got.skills[2406]), "number")
 check("one chat line names the sender", wither.chat[1], "Got disenchants and recipe levels from Ana Smith.")
 check("with a sound", sounds, 1)
-check("and a line on screen", #flashes, 1)
+check("and a line on screen", notes, 1)
 check("the sender heard nothing back", #ana.chat, 0)
 check("it is logged", farmer.ns.db.sharedDataLog and #farmer.ns.db.sharedDataLog, 1)
 check("the player's own disenchant log is untouched", farmer.ns.db.disenchantLog == nil)

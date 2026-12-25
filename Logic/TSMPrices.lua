@@ -83,8 +83,6 @@ end
 --- false when TSM says the typed source is not one it knows; true when it
 --- is, or when TSM can't say (not loaded, or no check call).
 function TSMPrices:SourceValid(text)
-    text = text or self.Typed()
-    if not text then return true end
     local api = self.Api()
     if not api or type(api.IsCustomPriceValid) ~= "function" then return true end
     if validity[text] == nil then

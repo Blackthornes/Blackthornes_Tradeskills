@@ -351,14 +351,6 @@ function CraftedCost:NetOf(price)
     return math.floor(price * (1 - cut))
 end
 
---- What one sale at `price` makes over the last craft cost, after the cut.
--- @return profit (copper, negative for a loss), or nil when either is unknown
-function CraftedCost:ProfitAt(itemID, price)
-    local record = self:Get(itemID)
-    if not record or type(price) ~= "number" then return nil end
-    return self:NetOf(price) - record.cost
-end
-
 --- The last craft cost when the setting is on and `price` brings in less
 --- than it after the cut; nil when the listing may go ahead, or when the
 --- stock was bought on the auction house after it was last made.

@@ -529,11 +529,6 @@ function Auctions:SetProfessionLimit(profession, limit)
     if ns.UI then ns.UI:RefreshActiveTab() end
 end
 
---- Forget the profession index. Tests call it; the key catches real changes.
-function Auctions:ForgetProfessions()
-    professionIndex, professionIndexKey = nil, nil
-end
-
 --- How many to keep in stock when no number is set, learned from your own
 --- sales (the owner, 2026-10-11: Queue All should work on the first day).
 --
@@ -595,11 +590,6 @@ function Auctions:GetLearnedLimit(itemID)
     return math.max(1, math.min(Auctions.LEARN_MOST, keep))
 end
 
---- Forget the learned fold. Tests call it; the key catches real changes.
-function Auctions:ForgetLearned()
-    learnedCache, learnedKey = nil, nil
-end
-
 --- The extra a fast seller may hold beyond its cap, or 0.
 --
 -- Only your own sales count as "confirmed": the Sales tab's ledger has to show
@@ -634,10 +624,6 @@ function Auctions:SetLimit(itemID, limit)
     ns.db.postLimits[itemID] = limit and math.max(0, math.floor(limit)) or nil
 
     if ns.UI then ns.UI:RefreshActiveTab() end
-end
-
-function Auctions:HasOverride(itemID)
-    return ns.db and ns.db.postLimits and ns.db.postLimits[itemID] ~= nil
 end
 
 --- What one queued craft will add to stock: the item and how many, or nil.
@@ -760,11 +746,6 @@ function Auctions:GetRoom(itemID, ignoreRecipeID, useLearned)
     end
 
     return remaining, posted, onHand, queued, limit, inMail, waiting, extra, learned
-end
-
---- Everything you already hold of an item: listed, bags, bank and mailbox.
-function Auctions:GetStock(itemID)
-    return self:GetPostedCount(itemID) + ns.Inventory:GetOwnedCount(itemID)
 end
 
 --------------------------------------------------------------------------------
@@ -1185,11 +1166,6 @@ end
 
 --- The client announcing that owned auctions changed, where it does so.
 function Auctions:OnOwnedAuctionsUpdated()
-    -- Counted, because registering this event and actually receiving it are two
-    -- different things on this client and only the second one is any use.
-    -- Reading registration as proof of delivery is what had the addon waiting
-    -- on an announcement that did not come, and a successful listing reporting
-    -- "could not tell".
     self.ownedEventCount = (self.ownedEventCount or 0) + 1
 
     -- The server has answered, so this reading is as good as it is going to get.
@@ -1227,10 +1203,6 @@ end
 --------------------------------------------------------------------------------
 
 function Auctions:OnEnable()
-    -- This client accepts the registration. Whether it ever sends the event is
-    -- a separate question, and the answer appears to be no -- which is not
-    -- something a registration check can tell you, so both are recorded and
-    -- `/bts auctions` reports them separately. Verification depends on neither.
     self.ownedEventCount = 0
     self.hasOwnedEvent = ns.RegisterEvent(
         self, "OWNED_AUCTIONS_UPDATED", self.OnOwnedAuctionsUpdated) and true or false

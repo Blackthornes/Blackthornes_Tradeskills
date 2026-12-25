@@ -1408,7 +1408,6 @@ function Butler:FillMail(name, items, money)
     money = tonumber(money)
     money = money and money >= 1 and math.floor(money) or nil
     if type(items) ~= "table" then items = {} end
-    if #items == 0 and not money then return false, L["nothing to mail"] end
 
     local list = {}
     for _, item in ipairs(items) do
@@ -1558,7 +1557,6 @@ local function KnownSide(records, a, b)
     if not SameText then return true end
     return SameText(from.faction, to.faction) == true
 end
-Butler.KnownSide = KnownSide
 
 --- Who could mail a crafter anything: { { key, record, own } } (own: an old
 --- record of the crafter itself), and `mine`, true when the character playing

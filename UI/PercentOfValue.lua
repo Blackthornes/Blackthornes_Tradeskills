@@ -38,9 +38,6 @@ PercentOfValue.LISTS = {
     { path = "ItemBuyFrame.ItemList", kind = "item" },
 }
 
--- What the last pass did, for the probe: "12 rows, 9 numbers", ...
-PercentOfValue.lastResult = nil
-
 -- Lists already hooked, and the number frame on each row. Kept here rather
 -- than marked on Blizzard's frames.
 local hooked = setmetatable({}, { __mode = "k" })

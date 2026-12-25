@@ -35,7 +35,7 @@ ns.Util = {
 
 local PEACE, SILVER, VIAL, DYE = 2447, 765, 3371, 4340
 local owned = { [PEACE] = 12, [VIAL] = 50 }
-ns.Inventory = { GetOwnedCount = function(_, id) return owned[id] or 0 end }
+ns.AHBuys = { OwnedWithBuys = function(id) return owned[id] or 0 end }
 local auction = { [PEACE] = 31, [SILVER] = 28, [DYE] = 900 }
 ns.Prices = { GetValue = function(_, id) return auction[id] end }
 local vendor = { [VIAL] = 4, [DYE] = 50 }

@@ -512,7 +512,7 @@ ns.RecipeBook.AllWays = function(_, rec)
   if rec == enchant or rec == cookingRecord then return { trainer = true } end
   return { drop = true }
 end
-ns.Recipes.GetLearnedWithSecondary = function()
+ns.Recipes.GetLearnedProfessions = function()
   return { { name = "Cooking", skillLevel = 225, maxSkillLevel = 300 },
     { name = "Enchanting", skillLevel = 50, maxSkillLevel = 75 } }
 end
@@ -530,7 +530,7 @@ check("and shows on the switch", made["Hide Bind on Pickup:"].checkedNow, true)
 made["Hide Bind on Pickup:"].onToggle(false)
 check("turning it off here is saved for both", config.levelUpHideBound, false)
 rows[4] = nil
-ns.Recipes.GetLearnedWithSecondary = nil
+ns.Recipes.GetLearnedProfessions = nil
 ns.Config, ns.LearnNext = savedConfig, nil
 
 print("\nthe Profit: choice")

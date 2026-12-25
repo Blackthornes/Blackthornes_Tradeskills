@@ -251,11 +251,6 @@ function Inventory:GetMailCount(itemID)
     return ns.Mail:GetCount(itemID)
 end
 
---- Bags plus bank and reagent bank.
-function Inventory:GetTotalCount(itemID)
-    return self:GetBagCount(itemID) + self:GetBankCount(itemID) + self:GetMailCount(itemID)
-end
-
 --- How many are sitting in the bank.
 --
 -- The client's own count is preferred, but it can under-report when the bank
@@ -331,13 +326,9 @@ end
 -- Cached snapshot
 --------------------------------------------------------------------------------
 
-local function GetRecord(create)
-    return ns.Recipes:GetCharacterRecord(create)
-end
-
 --- Store a full count of everything in bags, so alts can be consulted later.
 function Inventory:Snapshot()
-    local record = GetRecord(true)
+    local record = ns.Recipes:GetCharacterRecord(true)
     if not record then return end
 
     -- The walk GetBagCounts keeps, when one was made since the bags last
@@ -363,7 +354,7 @@ end
 --- Record bank contents. Only possible while the bank window is open, so this
 --- is cached and reused afterwards rather than re-read on demand.
 function Inventory:SnapshotBank()
-    local record = GetRecord(true)
+    local record = ns.Recipes:GetCharacterRecord(true)
     if not record then return end
 
     local counts, free = {}, {}
@@ -511,7 +502,7 @@ function Inventory:OnBagUpdate(event)
 
         -- Only coins since the last look: the gold, and the windows told.
         if not Inventory.bagsMoved then
-            local record = GetRecord(false)
+            local record = ns.Recipes:GetCharacterRecord(false)
             if record then
                 local ok, money = pcall(GetMoney)
                 if ok then record.gold = money end
@@ -523,7 +514,7 @@ function Inventory:OnBagUpdate(event)
         end
         Inventory.bagsMoved = nil
 
-        local record = GetRecord(false)
+        local record = ns.Recipes:GetCharacterRecord(false)
         local before = record and record.inventory or {}
         local snapshot = Inventory:Snapshot()
         local after = snapshot or {}

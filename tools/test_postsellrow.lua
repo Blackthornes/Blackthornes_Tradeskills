@@ -125,7 +125,13 @@ local function NewNamespace()
         IsCollapsed = function() return false end,
         Height = function(_, full) return full end,
     }
-    ns.UI = { ApplyWaitLabel = noop, FindAuctionFrame = function() return nil end }
+    ns.UI = { ApplyWaitLabel = noop, FindAuctionFrame = function() return nil end,
+        GetAuctionBar = function()
+            local bar = CreateFrame("Frame")
+            bar.title = CreateFrame("Frame")
+            return bar
+        end }
+    ns.Titanforged = { Dress = noop }
     ns.Theme = Theme()
     return ns
 end

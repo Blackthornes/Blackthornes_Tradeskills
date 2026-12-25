@@ -197,7 +197,6 @@ function GuildCrafters:OnList(sender, value, channel, now)
     entry.hash, entry.set = hash, set
     entry.at = now or Now()
     entry.name = sender:match("^[^%-]+") or sender
-    self.version = (self.version or 0) + 1
     if ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
 end
 
@@ -280,7 +279,6 @@ function GuildCrafters:SetOn(on)
     else
         self.held, self.asked, self.answered = {}, {}, {}
         self.openUntil, self.members = nil, nil
-        self.version = (self.version or 0) + 1
     end
 end
 

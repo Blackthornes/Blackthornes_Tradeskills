@@ -199,7 +199,6 @@ local function CreateRow(row)
 
     row.price = Theme.CreateLabel(row, "small", "text", "RIGHT")
     row.price:SetPoint("RIGHT", row.action, "LEFT", -8, 0)
-    row.price:SetWordWrap(false)
 
     row.name = Theme.CreateLabel(row, "small", "text")
     row.name:SetPoint("LEFT", 26, 0)
