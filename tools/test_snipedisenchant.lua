@@ -156,4 +156,5 @@ assert(not Snipe:IsRunning())
 assert(stopped == "You need an enchanter for this. Learn Enchanting, or name yours in Settings.", tostring(stopped))
 
 C_Item, C_Timer, GetTime, AuctionHouseFrame = saved.C_Item, saved.C_Timer, saved.GetTime, saved.frame
+C_AuctionHouse = saved.C_AuctionHouse
 print("test_snipedisenchant: ok")

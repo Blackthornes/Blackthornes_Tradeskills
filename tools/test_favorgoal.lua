@@ -74,7 +74,6 @@ ns.Config = {
     Get = function(_, key) return config[key] end,
     Set = function(_, key, value) config[key] = value end,
 }
-local noneListed = {}
 ns.Prices = {
     GetValue = function(_, itemID) return prices[itemID] end,
     ListedNow = function(_, itemID)
@@ -85,7 +84,6 @@ ns.Prices = {
     end,
     Count = function() return 6 end,
 }
-local shops = {}
 local makes = {}
 ns.Cost = {
     GetReagentUnitCost = function(_, itemID)

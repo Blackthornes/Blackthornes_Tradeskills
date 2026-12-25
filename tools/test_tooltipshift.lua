@@ -204,8 +204,7 @@ Shift:Apply(Shift.ALWAYS, "value", true, SetOn("showValueOnItemTooltips"))
 Shift:Apply(Shift.ALWAYS, "trend", true, SetOn("tooltipTrend"))
 check("block: trend on Always stays put", BlockLine("Trend (7 Days):") and BlockLine("Trend (7 Days):").shift, nil)
 
--- The Shift key itself redraws the tooltip, only while a line is on Shift.
-local savedGameTooltip, savedInfo = _G.GameTooltip, _G.C_TooltipInfo
+local savedGameTooltip = _G.GameTooltip
 Shift:Apply(Shift.ALWAYS, "recipe", true, SetOn("showRecipeValueOnTooltips"))
 
 --------------------------------------------------------------------------------

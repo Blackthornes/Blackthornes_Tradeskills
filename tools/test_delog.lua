@@ -272,6 +272,7 @@ check("at three, the wand uses what it gave", facts.source == "yours" and facts.
 check("Lesser Astral Essence every time", outcomes[1].itemID == LESSER_ASTRAL
     and outcomes[1].chance == 1 and #outcomes == 1)
 check("with the counts it gave", outcomes[1].min == 1 and outcomes[1].max == 2)
+check("the value follows it", math.abs(Disenchant:GetValue(1004) - 1000 * 4 / 3) < 1)
 check("chat says it was learnt and why", Said("Learned:.-item1004 does not break the way the table says", before) ~= nil)
 local learnedLines = 0
 for index = before, #printed do

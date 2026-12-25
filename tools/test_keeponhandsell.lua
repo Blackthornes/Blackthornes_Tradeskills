@@ -123,8 +123,8 @@ assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepOnHand.lua"))("Blackthornes_TS", ns)
 ns.Inventory.GetOwnedCount = function(self, itemID) return self:GetBagCount(itemID) end
 ns.Queue.GetAll = function() return {} end
+local altHeld = {}
 ns.Queue.HeldBy = function(_, key, itemID) return altHeld[key] and altHeld[key][itemID] or 0 end
-altHeld = {}
 
 local Posting = ns.Posting
 

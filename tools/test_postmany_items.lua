@@ -1,6 +1,7 @@
 -- Different items listed back to back, each confirmed on its own.
 --
--- A different item goes up after that spacing, up to Posting.MAX_CONFIRMING items being
+-- A different item goes up after the auction house's own spacing, about a
+-- second between requests, up to Posting.MAX_CONFIRMING items being
 -- confirmed at once, and one reading of your auctions settles all of them.
 --
 -- What must hold:

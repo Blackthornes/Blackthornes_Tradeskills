@@ -18,8 +18,8 @@ local function Region()
     region.Show = function(self) self.shown = true end
     region.Hide = function(self)
         self.shown = false
-            if self.scripts.OnHide then self.scripts.OnHide(self) end
-            for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end
+        if self.scripts.OnHide then self.scripts.OnHide(self) end
+        for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end
     end
     region.IsShown = function(self) return self.shown end
     region.SetShown = function(self, on) self.shown = on and true or false end

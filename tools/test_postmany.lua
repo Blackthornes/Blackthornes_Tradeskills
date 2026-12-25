@@ -1,7 +1,7 @@
 -- Several copies of an item that does not stack, in one listing click.
 --
--- and has no random suffix may now list every copy at once (one auction
--- each); a stackable item auction still lists one slot. A batch that comes
+-- An item that cannot stack and has no random suffix lists every copy at once
+-- (one auction each); a stackable item auction still lists one slot. A batch that comes
 -- back with only one listed turns this off for the session.
 
 local ns = {}
@@ -183,8 +183,6 @@ Posting.pending = { itemID = OIL, quantity = 1, many = false, postedBefore = 0, 
 Posting:ResolvePending(0, false)
 check("a single listing failing changes nothing", Posting.manyRefused[OIL] == true, false)
 
--- Reported 2026-10-04: listing several at once worked only some of the
--- time. One doubtful reading turned it off for every
 print("")
 print("one doubtful reading does not turn it off")
 

@@ -1025,7 +1025,7 @@ local brew = Road:Plan({
   line = 171, skill = 1, max = 75, level = 10, owned = { [HERB] = { 5, 0, 0 }, [VIAL] = { 2, 0, 0 } },
   candidates = { Brew(201, "First Brew", 1, 30, 45), Brew(202, "Second Brew", 25, 60, 75) },
 })
-local brewSteps, herbs, vials = {}, 0, 0
+local brewSteps = {}
 for _, step in ipairs(brew.steps) do
   if not step.done and step.kind == "craft" then
     brewSteps[#brewSteps + 1] = step
