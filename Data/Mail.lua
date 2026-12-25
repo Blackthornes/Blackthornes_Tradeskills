@@ -1000,11 +1000,13 @@ end
 -- full, a new mail pushes the oldest out of sight, and that one comes back
 -- when mail is taken. It read as gone, then as new, and was written down
 -- twice. A mail that is taken is gone for good though, so the two have to be
--- told apart: a pushed out one runs out before everything still shown, and
--- the box is as full as it was.
+-- told apart: nothing listed below a pushed out one is still shown, and the
+-- box is as full as it was. When it runs out can't say it: a letter already
+-- read, or one with cash on delivery, runs out long before a sale does.
 --
 -- `ledger.boxBy[who]` (never rename) is the box as last read in full:
--- `count` mails, `ends[fingerprint]` when each runs out, and
+-- `count` mails, `ends[fingerprint]` when each runs out,
+-- `places[fingerprint]` where each stood (1 is the newest), and
 -- `out[fingerprint]` the same for the ones pushed out.
 -- @return how many of each fingerprint came back, and how many were pushed
 --   out just now
@@ -1013,14 +1015,13 @@ local function PushedOut(ledger, who, mails, complete, more)
     local box = ledger.boxBy[who]
     if not box then return {}, {} end
 
-    local ends, oldest = {}, nil
+    local ends = {}
     for _, mail in ipairs(mails) do
         local at = not mail.pending and RunsOut(mail)
         if at then
             local key = Fingerprint(mail)
             ends[key] = ends[key] or {}
             table.insert(ends[key], at)
-            if not oldest or at < oldest then oldest = at end
         end
     end
 
@@ -1040,10 +1041,16 @@ local function PushedOut(ledger, who, mails, complete, more)
 
     if complete and not more then
         box.out = {}
-    elseif complete and oldest and #mails >= box.count then
+    elseif complete and #mails >= box.count then
+        local still, lowest = {}, 0
         for key, before in pairs(box.ends) do
-            for _, at in ipairs((Unmatched(before, ends[key]))) do
-                if at <= oldest and at > time() then
+            local _, found = Unmatched(ends[key] or {}, before)
+            still[key] = found
+            for i in pairs(found) do lowest = math.max(lowest, box.places[key][i]) end
+        end
+        for key, before in pairs(box.ends) do
+            for i, at in ipairs(before) do
+                if not still[key][i] and box.places[key][i] > lowest and at > time() then
                     box.out[key] = box.out[key] or {}
                     table.insert(box.out[key], at)
                     pushed[key] = (pushed[key] or 0) + 1
@@ -1228,19 +1235,20 @@ function Mail:Reconcile(mails, complete, more)
     -- The box as it stands, for telling a mail pushed out of it from one
     -- taken (PushedOut). Only the mails written down or passed over.
     if complete then
-        local ends, counted = {}, {}
+        local ends, places, counted = {}, {}, {}
         for _, mail in ipairs(walk) do
             local key = not mail.pending and Fingerprint(mail)
             local at = key and RunsOut(mail)
             if at and (counted[key] or 0) < (present[key] or 0) then
                 counted[key] = (counted[key] or 0) + 1
-                ends[key] = ends[key] or {}
+                ends[key], places[key] = ends[key] or {}, places[key] or {}
                 table.insert(ends[key], at)
+                table.insert(places[key], mail.index)
             end
         end
         local box = ledger.boxBy[who]
         local out = box and box.out or {}
-        ledger.boxBy[who] = #mails > 0 and { count = #mails, ends = ends, out = out } or nil
+        ledger.boxBy[who] = #mails > 0 and { count = #mails, ends = ends, places = places, out = out } or nil
     end
 
     -- A mail that shrank lives on under its new fingerprint, so its old one
@@ -1814,6 +1822,7 @@ function Mail:ResetLedger()
     ledger.entries = {}
     ledger.seen = {}
     ledger.seenBy = {}
+    ledger.boxBy = {}
 
     return had
 end

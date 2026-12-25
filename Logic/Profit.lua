@@ -2014,7 +2014,7 @@ local function SaleNote(analysis)
     if basis == "mine" then return L["Your own price"] end
     -- Nobody else has one listed, so it is the market value.
     if basis == "market" then return L["What it last sold for"] end
-    if basis == "undercut" or basis == "match" then return L["The lowest posting right now"] end
+    if basis == "undercut" or basis == "match" or basis == "yours" then return L["The lowest posting right now"] end
     -- Raised, lowered or overcut: not the lowest posting, so nothing is said.
     return nil
 end

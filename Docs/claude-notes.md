@@ -4090,9 +4090,10 @@ The box shows the newest 50 mails and the server holds the rest, so a new
 mail pushes the oldest out of sight. `Mail:Reconcile` read that one as gone
 and wrote its sale down again when it came back. `ledger.boxBy[who]` (never
 rename) is the box as last read in full: `count`, `ends[fingerprint]` (when
-each mail runs out) and `out[fingerprint]` (the same for the ones pushed
-out). `PushedOut` tells a mail pushed out from one taken by when it runs
-out, and by the box being as full as it was. While a look-alike mail is
+each mail runs out), `places[fingerprint]` (where it stood) and
+`out[fingerprint]` (when the ones pushed out run out). `PushedOut` tells a
+mail pushed out from one taken by nothing below it still showing, and by
+the box being as full as it was. While a look-alike mail is
 still loading, a reading never lowers what was seen by more than the mails
 loading. Tested in `tools/test_mailfullbox.lua`.
 

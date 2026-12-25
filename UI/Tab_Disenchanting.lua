@@ -439,8 +439,8 @@ local function FillCell(cell, key, entry)
     elseif key == "difference" then
         -- How much more disenchanting pays than selling, or less.
         if entry.value and entry.sells then
-            cell:SetText(Money(entry.value - entry.sells))
-            cell:SetTextColor(Theme.ProfitColor(entry.value - entry.sells))
+            cell:SetText(Money(entry.gain))
+            cell:SetTextColor(Theme.ProfitColor(entry.gain))
             return
         end
         text, color = "", "dim"
@@ -2235,7 +2235,7 @@ local function Build(container)
     -- Click a heading to sort by it. The headings change with the view, so
     -- each one reads whatever column the view puts there.
     local FIELDS = {
-        difference = function(row) return row.value and row.sells and (row.value - row.sells) or nil end,
+        difference = function(row) return row.value and row.sells and row.gain or nil end,
     }
     local sortLabels, values = { name = nameHeading }, {
         name = function(row) return row.name end,
