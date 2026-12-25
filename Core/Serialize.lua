@@ -21,6 +21,48 @@ local Serialize = {}
 ns.Serialize = Serialize
 
 --------------------------------------------------------------------------------
+-- A slice at a time
+--------------------------------------------------------------------------------
+
+-- Set only while InSteps works: called as the work goes on, it lets it stop
+-- for a frame. Nil for everything else, which then runs straight through.
+local Pause
+
+--- Run `work` a slice at a time, so no one frame does it all. `per` is how
+-- much a slice does (table entries, or Rest's count); `wait(fn)` runs fn on a
+-- later frame (default the next one). `done(ok, value|error)` once. Work that
+-- fits in one slice is done before this returns. Nothing inside `work` may
+-- encode, decode or rest inside a pcall: Lua can't stop there.
+function Serialize.InSteps(work, per, wait, done)
+    per = math.max(1, tonumber(per) or 2000)
+    wait = wait or function(fn) C_Timer.After(0, fn) end
+    local count = 0
+    local function Tick(weight)
+        count = count + (weight or 1)
+        if count >= per then
+            count = 0
+            coroutine.yield()
+        end
+    end
+    local thread = coroutine.create(work)
+    local function Step()
+        Pause = Tick
+        local ok, value = coroutine.resume(thread)
+        Pause = nil
+        if not ok then return done(false, value) end
+        if coroutine.status(thread) == "dead" then return done(true, value) end
+        wait(Step)
+    end
+    Step()
+end
+
+--- For long work of another file's inside InSteps (Core/Comm.lua's Hash):
+--- `weight` table entries' worth has been done. Does nothing outside it.
+function Serialize.Rest(weight)
+    if Pause then Pause(weight) end
+end
+
+--------------------------------------------------------------------------------
 -- Encode
 --------------------------------------------------------------------------------
 
@@ -72,7 +114,21 @@ local function KeyOrder(a, b)
     return a < b
 end
 
-local function EncodeValue(value, out, seen, sorted)
+local EncodeValue
+
+-- Functions and userdata have no meaning once stored, so they are skipped
+-- rather than failing the whole save.
+local function EncodePair(k, v, out, seen, sorted)
+    local vk, vv = type(k), type(v)
+    if (vk == "number" or vk == "string")
+        and (vv ~= "function" and vv ~= "userdata" and vv ~= "thread") then
+        if Pause then Pause() end
+        EncodeValue(k, out, seen, sorted)
+        EncodeValue(v, out, seen, sorted)
+    end
+end
+
+EncodeValue = function(value, out, seen, sorted)
     local kind = type(value)
 
     if value == nil then
@@ -87,6 +143,10 @@ local function EncodeValue(value, out, seen, sorted)
         -- than stored as a number that lies.
         if value ~= value or value == math.huge or value == -math.huge then
             out[#out + 1] = "~"
+
+        -- Nearly every number: %d is safe here, so it needs no pcall.
+        elseif value % 1 == 0 and value > -SAFE_INTEGER_FORMAT and value < SAFE_INTEGER_FORMAT then
+            out[#out + 1] = ("n%d;"):format(value)
 
         else
             out[#out + 1] = "n" .. SafeFormatNumber(value) .. ";"
@@ -105,31 +165,16 @@ local function EncodeValue(value, out, seen, sorted)
 
         out[#out + 1] = "t"
 
-        local keys
         if sorted then
-            keys = {}
+            local keys = {}
             for k in pairs(value) do
                 local vk = type(k)
                 if vk == "number" or vk == "string" then keys[#keys + 1] = k end
             end
-            table.sort(keys, KeyOrder)
-        end
-
-        local function One(k, v)
-            -- Functions and userdata have no meaning once stored, so they are
-            -- skipped rather than failing the whole save.
-            local vk, vv = type(k), type(v)
-            if (vk == "number" or vk == "string")
-                and (vv ~= "function" and vv ~= "userdata" and vv ~= "thread") then
-                EncodeValue(k, out, seen, sorted)
-                EncodeValue(v, out, seen, sorted)
-            end
-        end
-
-        if keys then
-            for i = 1, #keys do One(keys[i], value[keys[i]]) end
+            if keys[2] ~= nil then table.sort(keys, KeyOrder) end
+            for i = 1, #keys do EncodePair(keys[i], value[keys[i]], out, seen, sorted) end
         else
-            for k, v in pairs(value) do One(k, v) end
+            for k, v in pairs(value) do EncodePair(k, v, out, seen, sorted) end
         end
         out[#out + 1] = "e"
 
@@ -159,10 +204,6 @@ end
 --------------------------------------------------------------------------------
 
 local DecodeValue
-
--- Set only while DecodeInSteps works: called once a table entry, it lets the
--- decode stop for a frame. Nil for every other decode.
-local Pause
 
 --- @return value, nextPosition
 DecodeValue = function(text, position)
@@ -246,24 +287,5 @@ function Serialize.DecodeInSteps(text, per, wait, done)
     if type(text) ~= "string" or text == "" then
         return done(false, "empty")
     end
-    per = math.max(1, tonumber(per) or 2000)
-    wait = wait or function(fn) C_Timer.After(0, fn) end
-    local count = 0
-    local function Tick()
-        count = count + 1
-        if count >= per then
-            count = 0
-            coroutine.yield()
-        end
-    end
-    local work = coroutine.create(function() return (DecodeValue(text, 1)) end)
-    local function Step()
-        Pause = Tick
-        local ok, value = coroutine.resume(work)
-        Pause = nil
-        if not ok then return done(false, value) end
-        if coroutine.status(work) == "dead" then return done(true, value) end
-        wait(Step)
-    end
-    Step()
+    Serialize.InSteps(function() return (DecodeValue(text, 1)) end, per, wait, done)
 end
