@@ -774,6 +774,15 @@ do
     UI.tabs.prices.refresh()
     check("a suffix row shows no price taken from its item", my.gold:GetValue(), 0)
     check("and says the item's is used", my.status.text, "Not set, the item's price is used")
+    check("on the price boxes' hover, not on the pane", my.status:IsShown(), false)
+    for _, key in ipairs({ "gold", "silver", "copper" }) do
+        local box = my[key].editBox
+        GameTooltip.lines = {}
+        box.scripts.OnEnter(box)
+        check("the " .. key .. " box's hover says it",
+            table.concat(GameTooltip.lines, "|"):find("Not set, the item's price is used", 1, true) ~= nil, true)
+        box.scripts.OnLeave(box)
+    end
     check("no Highest or When Cheaper for it", my.limits[1]:IsShown(), false)
     my.gold:SetValue(3)
     check("a price typed there saves to that suffix", saved and saved.suffix, MAGIC)
@@ -838,6 +847,21 @@ do
         if row.data and row.data.kid and tonumber(row.data.suffix) == MONKEY then lit = true end
     end
     check("its row on screen", lit, true)
+
+    -- A new scan: the pane follows it, with the row still picked.
+    local oldRows = ns.Prices.SuffixRows
+    ns.Prices.SuffixRows = function(_, itemID)
+        if itemID ~= 1018 then return {} end
+        return { { suffix = MONKEY, market = 333300, min = 222200, rival = 111100, quantity = 9,
+                   name = "Item of the Monkey", seen = NOW } }
+    end
+    UI.tabs.prices.refresh()
+    local values = widgets.detail.values
+    check("a new scan's price shows on the picked suffix", values.market:GetText(), ns.Util.FormatMoney(333300))
+    check("its cheapest listing", values.min:GetText(), ns.Util.FormatMoney(222200))
+    check("its cheapest rival", values.rival:GetText(), ns.Util.FormatMoney(111100))
+    check("and how many are listed", values.quantity:GetText(), "9")
+    ns.Prices.SuffixRows = oldRows
 
     local LION = 1203
     ns.PricesUI:ShowItem(1018, (link:gsub("12722", "12725")))

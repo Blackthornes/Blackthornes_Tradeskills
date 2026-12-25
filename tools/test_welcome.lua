@@ -17,7 +17,11 @@ local check = Suite.Same
 local function Frame()
   local frame = { shown = true, height = 0, scripts = {} }
   function frame:SetScript(name, fn) self.scripts[name] = fn end
-  function frame:Hide() self.shown = false end
+  function frame:Hide()
+    local was = self.shown
+    self.shown = false
+    if was and self.scripts.OnHide then self.scripts.OnHide(self) end
+  end
   function frame:Show() self.shown = true end
   function frame:IsShown() return self.shown end
   function frame:SetHeight(h) self.height = h end
@@ -105,6 +109,18 @@ check("each with its skill", boxes[1].label, "Blacksmithing: 62")
 check("all ticked the first time", boxes[1]:GetChecked() and boxes[2]:GetChecked(), true)
 check("Not Now button", buttons["Not Now"] ~= nil, true)
 check("Show My Road button", buttons["Show My Road"] ~= nil, true)
+check("not seen while it is up", ns.charDb.welcomeSeen, nil)
+
+print("\nEscape")
+-- Alt+Z hides the whole screen, the card with it: it is still open.
+WelcomeUI.frame.scripts.OnHide(WelcomeUI.frame)
+check("hiding the whole screen is not closing it", ns.charDb.welcomeSeen, nil)
+-- Escape hides the card and runs no button of its own.
+WelcomeUI.frame:Hide()
+check("Escape counts as seen", ns.charDb.welcomeSeen, true)
+check("so it does not come back", WelcomeUI:MaybeShow(), false)
+ns.charDb.welcomeSeen = nil
+WelcomeUI:MaybeShow()
 
 print("\nNot Now")
 WelcomeUI:NotNow()

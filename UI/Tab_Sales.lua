@@ -2013,8 +2013,8 @@ function Refresh()
 
     -- Only in the event views, and only when there is something the list
     -- genuinely cannot show. In the By item view the carried-over figures are
-    -- already on screen.
-    local carried = (state.view ~= "item") and CarriedOver() or 0
+    -- already on screen, for All Time only.
+    local carried = (state.view ~= "item" and CurrentPeriod() == "all") and CarriedOver() or 0
 
     widgets.carried:SetShown(carried > 0)
     if carried > 0 then
