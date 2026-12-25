@@ -318,7 +318,7 @@ Lines: Theme\.MeasureText|Theme\.sizes\.|^local [A-Z_]+ = .*(Width|Height|Measur
 Check: A file loads before the save says which Text Size to draw at, so
   anything measured or read from `Theme.sizes` then is Normal's. Work out
   sizes when the window is built (as the drawer's `LayMetrics` does) and
-  measure with `Theme.MeasureNow(size, text)`, or with the control's own
+  measure with `Theme.MeasureText(size, text)`, or with the control's own
   label. Check it at Larger text in the fake game or a render.
 Why: The auction house drawer's header, item names and price boxes were cut
   or ran over each other at Larger text (2026-12-18): its widths and row

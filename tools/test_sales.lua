@@ -454,6 +454,15 @@ contains("an item with no history behind it does not eat a carried sale",
 print("")
 print("Nothing carried over")
 
+-- By item leaves that history out for a picked period, so the note shows for
+-- All Time only.
+ns.MethodProfit = { Range = function() return NOW - 86400, NOW + 1 end }
+selectPeriod("today")
+check("no note for Today", LabelStartingWith("plus ").shown, false)
+selectPeriod("all")
+ns.MethodProfit = nil
+check("back for All Time", LabelStartingWith("plus ").shown, true)
+
 Given({ { kind = "sold", t = NOW, itemID = 2589, net = 1000 } }, nil)
 
 carried = LabelStartingWith("plus ")

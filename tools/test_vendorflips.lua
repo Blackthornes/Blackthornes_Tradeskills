@@ -403,7 +403,7 @@ ns.Widgets = {
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
-ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function() return false end, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
 
 local tabs = {}
 ns.UI = Stub({

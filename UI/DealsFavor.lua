@@ -107,7 +107,7 @@ local function Search(itemID, unseen)
         ns.Print(L["Open the auction house first, then search again."])
         return
     end
-    if scanner.isScanning then
+    if scanner:SearchWouldCutShort() then
         ns.Print(L["A scan is running. Search again once it finishes."])
         return
     end
@@ -150,7 +150,8 @@ end
 local function SearchBoth(row)
     if not row then return end
     local scanner = ns.Scanner
-    if not row.itemID or not row.best or not scanner or not scanner.isAuctionHouseOpen or scanner.isScanning then
+    if not row.itemID or not row.best or not scanner or not scanner.isAuctionHouseOpen
+            or scanner:SearchWouldCutShort() then
         return Search(row.itemID, CRATE_UNSEEN)
     end
     local items, reagents = BothItems(row, state.buy)

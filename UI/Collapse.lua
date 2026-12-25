@@ -3,7 +3,8 @@
 -- panel down to that strip and opens it back up: the gold gem on the
 -- panel's trim, beside its close gem (2026-10-27, as on every other window).
 -- On a house frame the gem folds the panel into a round button instead
--- (UI/FoldWindow.lua, 2026-11-22), still remembered between sessions.
+-- (UI/FoldWindow.lua, 2026-11-22), still remembered between sessions. In the
+-- glass look the gem is glass (UI/GlassLook.lua), as every other window's.
 --
 -- The sell list and the craft pane both sit beside a Blizzard window and take
 -- up a lot of the screen. Closing them outright means losing them until the
@@ -275,6 +276,10 @@ local function CreateGem(trim, onClick)
         if GameTooltip then GameTooltip:Hide() end
     end)
     button:SetScript("OnClick", function() onClick() end)
+
+    -- In the glass look, a glass gem like every other window's. Last, as it
+    -- adds to the mouse scripts above.
+    if rawget(trim, "glass") and ns.GlassLook then ns.GlassLook.RestyleGem(button, close) end
 
     return button
 end

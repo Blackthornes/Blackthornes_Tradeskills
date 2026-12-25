@@ -504,7 +504,7 @@ ns.Widgets = {
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
-ns.Scanner = { isAuctionHouseOpen = true }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function() return false end }
 local tabs = {}
 ns.UI = Stub({
     RegisterTab = function(_, tab) tabs[tab.key] = tab end,
@@ -638,6 +638,26 @@ list.opts.onClick(Row(list.data, "artisan-ore"), 1, "LeftButton")
 rig.printed = {}
 buttons["Search Crate"].onClick()
 check("a crate never seen says to type its name", #rig.printed == 1 and rig.printed[1]:find("type its name") ~= nil)
+
+-- The quiet scan on opening the auction house leaves room for a search.
+ns.Scanner.isScanning = true
+ns.Scanner.SearchWouldCutShort = function() return false end
+rig.printed = {}
+ns.DealsFavor.Search(LINEN)
+check("a search goes out beside the quiet scan", sent[#sent] == LINEN and #rig.printed == 0)
+ns.Scanner.SearchWouldCutShort = function() return true end
+ns.DealsFavor.Search(LINEN + 1)
+check("and waits for a scan it would cut short", sent[#sent] == LINEN and #rig.printed == 1)
+ns.Scanner.isScanning = nil
+ns.Scanner.SearchWouldCutShort = function() return false end
+-- Search Both, and the same buttons on the other pages, ask it too.
+for _, path in ipairs({ "Tab_Deals", "Tab_Disenchanting", "DealsWrits", "DealsFavor" }) do
+    local file = assert(io.open(lfs_cwd .. "/UI/" .. path .. ".lua"))
+    local code = file:read("*a"):gsub("%-%-[^\n]*", "")
+    file:close()
+    check(path .. " asks whether a search would cut the scan short",
+        not code:find("isScanning", 1, true) and code:find("SearchWouldCutShort", 1, true) ~= nil)
+end
 
 check("the over-a-stack box is gone", checkboxes["Skip bundles over a stack"] == nil)
 check("and the linen counts", Row(list.data, "apprentice-textiles").best.itemID == LINEN)

@@ -297,7 +297,7 @@ Disenchant:_ForgetItems()
 Disenchant:GetAuctionRows()               -- the known items, read while it is shut
 local knownCount = #Disenchant:GetAuctionRows()
 
-ns.Scanner = { isAuctionHouseOpen = true }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function() return false end }
 local fetched = {}
 C_Item.RequestLoadItemDataByID = function(itemID) fetched[itemID] = true end
 local askedCached = 0
@@ -526,7 +526,8 @@ ns.Widgets = {
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
-ns.Scanner = { isAuctionHouseOpen = true, QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function() return false end,
+    QueueBrowseQuery = function(_, text) sent[#sent + 1] = text end }
 
 local tabs = {}
 ns.UI = Stub({
@@ -585,6 +586,32 @@ checkboxes["Only Ones I Can Disenchant:"].onToggle(false)
 
 list.opts.menu(Find(list.data, 2003))[1].run()
 check("right-click's menu searches the auction house for it first", sent[#sent] == "item2003")
+
+-- The quiet scan on opening the auction house leaves room for a search; the
+-- Scan button's own does not.
+ns.Scanner.isScanning = true
+ns.Scanner.SearchWouldCutShort = function() return false end
+list.opts.menu(Find(list.data, 2001))[1].run()
+check("a search goes out beside the quiet scan", sent[#sent] == "item2001")
+ns.Scanner.SearchWouldCutShort = function() return true end
+list.opts.menu(Find(list.data, 2003))[1].run()
+check("and waits for a scan it would cut short", sent[#sent] == "item2001")
+ns.Scanner.isScanning = nil
+ns.Scanner.SearchWouldCutShort = function() return false end
+
+-- The list is kept while its scan ages, so the hover asks for the age now.
+local tip
+GameTooltip.AddLine = function(_, text) tip = tip .. text .. "\n" end
+local plainStale = ns.Prices.IsStale
+local function Hover()
+    tip = ""
+    list.opts.onEnter(row, Find(list.data, 2001))
+    return tip:find("Scanned a while ago", 1, true) ~= nil
+end
+check("a fresh scan: no warning on the hover", not Hover())
+ns.Prices.IsStale = function() return true end
+check("the same list, its scan old by now: the warning shows", Hover())
+ns.Prices.IsStale = plainStale
 
 -- Redraws for bag changes and auction events reuse the list; walking every
 -- scanned item each time pushed bag items out of the client's memory.
@@ -833,7 +860,14 @@ local detail
 for _, panel in ipairs(panels) do if rawget(panel, "quickLine") then detail = panel end end
 local button = detail.searchButton
 local chest = Find(list.data, 2001)
+-- The side pane says how old the scan is now, not when the list was made.
+local plainAge, plainIsStale = ns.Prices.GetAge, ns.Prices.IsStale
+ns.Prices.GetAge = function() return 7200 end
+ns.Prices.IsStale = function() return true end
 list.opts.onClick(chest, nil, "LeftButton")
+check("the side pane's scan age is now's", detail.note.text:find(ns.Util.FormatAgeAgo(7200), 1, true) ~= nil)
+check("and says it may have sold", detail.note.text:find("may have sold", 1, true) ~= nil)
+ns.Prices.GetAge, ns.Prices.IsStale = plainAge, plainIsStale
 check("before a search the button searches", button.text == "Search the Auction House")
 
 local most = Quick.MostToPay(chest.net, Disenchant:AuctionContext().minProfit, config.minMarginPercent or 0)

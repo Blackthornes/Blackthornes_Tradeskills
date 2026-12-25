@@ -77,3 +77,30 @@ check("names the frame it anchored to", (find("enchant strip") or ""):find("Sche
 check("says how far it lifted", find("enchant strip lift") ~= nil)
 check("says what it follows", (find("enchant strip pick") or ""):find("hook", 1, true) ~= nil)
 _G.ProfessionsFrame = nil
+
+print("\na fight")
+-- The game locks only after PLAYER_REGEN_DISABLED: the look on that event
+-- still reads "no fight", and nothing looks again until it ends.
+local events, strip = {}, { shown = false }
+ns.RegisterEvent = function(_, event, fn) events[event] = fn end
+function strip:Show() self.shown = true end
+function strip:Hide() self.shown = false end
+function strip:IsShown() return self.shown end
+ns.EnchantWindow = {
+    enchants = {},
+    IsOn = function() return true end, EnchantingOpen = function() return true end,
+    GamePick = function() return 7 end, Find = function() return { recipeID = 7 } end,
+    Remember = function() end,
+}
+UI.Hook, UI.HideList, UI.Refresh = function() end, function() end, function() end
+UI.Build, UI.Place = function(self) self.frame = strip return strip end, function() return true end
+UI:OnEnable()
+UI.open = true
+UI:Update()
+check("up before the fight", strip.shown)
+events.PLAYER_REGEN_DISABLED()
+check("it steps away as the fight starts", not strip.shown)
+UI:Update()
+check("and stays away while it lasts", not strip.shown)
+events.PLAYER_REGEN_ENABLED()
+check("back when it ends", strip.shown)

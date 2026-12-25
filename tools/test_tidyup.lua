@@ -165,6 +165,17 @@ check("still nothing saved", TidyUp:Days(), 0)
 
 check("Always opens no window", Box:Open(0), false)
 
+-- The Tidy Up button on the page behind opens the same window with no cancel
+-- of its own. Cancel still puts the drop-down's unsaved pick back.
+Box:Open(30, function() cancelled = cancelled + 1 end)
+Box:Open(90)
+buttons["Cancel"].onClick()
+check("a second open keeps the waiting pick's Cancel", cancelled, 3)
+Box:Open(30)
+buttons["Cancel"].onClick()
+check("which then runs only once", cancelled, 3)
+cancelled = 2
+
 print("\nConfirm keeps the choice and tidies")
 local tallied
 Box:Open(30, function() cancelled = cancelled + 1 end, function(t) tallied = t end)

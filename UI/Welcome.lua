@@ -30,6 +30,11 @@ function WelcomeUI:Build()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:Hide()
+    -- Escape closes the card too. With the whole screen hidden it is still
+    -- open, so that does not count.
+    frame:SetScript("OnHide", function()
+        if not frame:IsShown() then ns.Welcome:MarkSeen() end
+    end)
 
     Theme.Fill(frame, "window")
     if ns.Titanforged then

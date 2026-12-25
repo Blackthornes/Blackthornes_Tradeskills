@@ -285,7 +285,7 @@ function Disenchanter:Arm(anchor, itemID, bag, slot)
     self.itemID = itemID
     -- The button underneath says what it does (Disenchant next names the
     -- item), and the secure one over it must say the same.
-    overlay.label:SetText(type(anchor.overlayText) == "string" and anchor.overlayText or "Disenchant")
+    overlay.label:SetText(type(anchor.overlayText) == "string" and anchor.overlayText or L["Disenchant"])
     self:Place()
 
     if anchor:IsVisible() then overlay:Show() end

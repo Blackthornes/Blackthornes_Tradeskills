@@ -716,6 +716,21 @@ function SuffixMatcher(needle)
     end
 end
 
+--- One suffix's saved prices (Prices:SuffixRows) under the names an item's
+--- record has.
+local function SuffixRecord(row)
+    return { market = row.market, min = row.min, rivalMin = row.rival,
+             quantity = row.quantity, seen = row.seen }
+end
+
+--- An item's row for one suffix as it is saved now, or nil.
+local function SuffixRowOf(itemID, suffix)
+    suffix = tonumber(suffix) or suffix
+    for _, row in ipairs(ns.Prices.SuffixRows and ns.Prices:SuffixRows(itemID) or {}) do
+        if (tonumber(row.suffix) or row.suffix) == suffix then return row end
+    end
+end
+
 --- The item rows with each open item's suffix rows put in under it.
 --- `suffixed` is the rows that have any, when the caller knows them.
 function AddSuffixRows(rows, suffixed)
@@ -748,9 +763,7 @@ function AddSuffixRows(rows, suffixed)
                         itemID = row.itemID,
                         suffix = suffixRow.suffix,
                         fullName = suffixRow.name,
-                        record = { market = suffixRow.market, min = suffixRow.min,
-                                   rivalMin = suffixRow.rival, quantity = suffixRow.quantity,
-                                   seen = suffixRow.seen },
+                        record = SuffixRecord(suffixRow),
                         market = suffixRow.market or 0,
                         min = suffixRow.min or 0,
                         quantity = suffixRow.quantity or 0,
@@ -1147,25 +1160,10 @@ BuildMyPrice = function(detail, anchor)
     status:SetWidth(DETAIL_WIDTH - 24 - 64 - 8)
     status:SetWordWrap(false)
     my.status = status
-    parts[#parts + 1] = status
     -- The status line ("Not set, the AH price is used.") is on the price
     -- boxes' hover (2026-12-04); the drop-down shows how the price is used.
+    -- Not in `parts`: those are shown with each pick.
     status:Hide()
-    local function ShowStatus(self)
-        local text = status:GetText()
-        if not text or text == "" then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(Util.Sentences(text), 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end
-    for _, key in ipairs({ "gold", "silver", "copper" }) do
-        local box = my[key]
-        local target = box and (box.editBox or box)
-        if target and target.HookScript then
-            target:HookScript("OnEnter", ShowStatus)
-            target:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        end
-    end
 
     -- Highest and When Cheaper, under the status line, only with a
     -- "Never below" price.
@@ -1221,6 +1219,8 @@ BuildMyPrice = function(detail, anchor)
             GameTooltip:SetOwner(box, "ANCHOR_TOP")
             GameTooltip:SetText(L["My price"], 1, 1, 1)
             GameTooltip:AddLine(L["Your own price. Pick whether it replaces the auction house price or is the lowest it can go."], 0.9, 0.9, 0.9, true)
+            local text = status:GetText()
+            if text and text ~= "" then GameTooltip:AddLine(Util.Sentences(text), 1, 1, 1, true) end
             GameTooltip:Show()
         end)
         box.editBox:SetScript("OnLeave", function()
@@ -1557,11 +1557,13 @@ local function UpdateDetail(entry)
     local itemLabel = Util.GetItemLabel(entry.itemID)
     local title = itemLabel
 
-    -- A suffix row picked: its own prices, under its own name.
+    -- A suffix row picked: its own prices as saved now, under its own name.
+    -- The row's record is from when it was clicked.
     if entry.kid then
         local item = record
+        local row = SuffixRowOf(entry.itemID, entry.suffix)
         record = {}
-        for key, value in pairs(entry.record) do record[key] = value end
+        for key, value in pairs(row and SuffixRecord(row) or entry.record) do record[key] = value end
         record.scans = item.scans
         local color = type(itemLabel) == "string" and itemLabel:match("^|c%x%x%x%x%x%x%x%x") or ""
         local name = entry.fullName or ((PlainName(entry.itemID) or "") .. " " .. entry.name)
@@ -2079,18 +2081,14 @@ function PricesUI:ShowItem(itemID, link)
         local record = ns.Prices:Get(itemID) or {}
         state.selected = { itemID = itemID, record = record }
         if suffix then
-            local own
-            for _, row in ipairs(ns.Prices.SuffixRows and ns.Prices:SuffixRows(itemID) or {}) do
-                if tonumber(row.suffix) == suffix then own = row break end
-            end
+            local own = SuffixRowOf(itemID, suffix)
             local name = own and own.name
                 or (ns.Prices.SuffixName and ns.Prices.SuffixName(itemID, suffix))
                 or (type(link) == "string" and link:match("|h%[(.-)%]|h"))
             own = own or {}
             state.selected = {
                 kid = true, itemID = itemID, suffix = suffix, fullName = name, name = name or "",
-                record = { market = own.market, min = own.min, rivalMin = own.rival,
-                           quantity = own.quantity, seen = own.seen },
+                record = SuffixRecord(own),
                 market = own.market or 0, min = own.min or 0, quantity = own.quantity or 0,
             }
         end

@@ -98,6 +98,23 @@ check("and it stays away while the auction house is open", shown == false)
 PostPanel:Hide()
 check("leaving the auction house forgets it", PostPanel.closedThisVisit == false)
 
+-- Dragged somewhere by the player: every visit opens it there. It went back
+-- to the auction window's edge from the second visit on.
+do
+    local at
+    PostPanel.frame.SetPoint = function(_, _, _, _, x, y) at = x .. "," .. y end
+    PostPanel.WatchSideFrames, PostPanel.PlaceBar, PostPanel.Refresh = function() end, function() end, function() end
+    local build = PostPanel.Build
+    PostPanel.Build = function(self) return self.frame end
+    ns.db = { postPanelSpot = { x = 200, y = -50 } }
+    PostPanel:Attach()
+    check("the first visit opens at the dragged spot", at == "200,-50")
+    PostPanel:Attach()
+    check("and so does the next", at == "200,-50")
+    PostPanel.Build, PostPanel.Refresh, ns.db = build, nil, nil
+    PostPanel.WatchSideFrames, PostPanel.PlaceBar = nil, nil
+end
+
 -- 3
 local button = Stub({ SetText = function(self, text) self.text = text end,
     SetEnabledState = function(self, on) self.enabled = on end })
@@ -238,6 +255,20 @@ check("then its column names and lines", data[2].kind == "heading" and data[3] =
 check("then the craft queue group", data[6].kind == "group" and data[6].label == "Craft Queue:"
     and data[6].total == 80 and data[7].kind == "heading" and data[8] == shopping[1])
 check("both groups can be bought", #lines == 5)
+
+-- A crate line's hover says once what a click does.
+do
+    local tip, said = _G.GameTooltip, 0
+    local names = { ns.Widgets.ShowItemTooltip, PostPanel.CanSearch }
+    _G.GameTooltip = { AddDoubleLine = function() end, Show = function() end, AddLine = function(_, text)
+        if text == "Click to search the auction house" then said = said + 1 end
+    end }
+    ns.Widgets.ShowItemTooltip = function() end
+    PostPanel.CanSearch = function() return true end
+    PostPanel.ShowShoppingTooltip({}, crateLines[1])
+    check("a crate line's hover names the click once", said == 1)
+    _G.GameTooltip, ns.Widgets.ShowItemTooltip, PostPanel.CanSearch = tip, names[1], names[2]
+end
 
 many = nil
 ns.ShoppingLists.SearchMany = function(_, ids, counts) many = { ids = ids, counts = counts }; return true end
