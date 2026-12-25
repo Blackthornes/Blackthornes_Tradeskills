@@ -989,7 +989,9 @@ function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     -- Forever it is read again between the click and the client's answer,
     -- at the old price (2026-11-24), and taking that as the newer word kept
     -- a sold out price on the Disenchanting tab.
-    if askedAt and (record.ladderAt or 0) > askedAt then return false end
+    -- A look at one suffix alone counts as that too (RecordSuffixLook).
+    local lookAt = math.max(record.ladderAt or 0, self.suffixLookAt[itemID] or 0)
+    if askedAt and lookAt > askedAt then return false end
 
     quantity = math.max(1, math.floor(tonumber(quantity) or 1))
     local paid = tonumber(unitPrice)
@@ -998,6 +1000,13 @@ function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     if record.ignoredLow and (not cheapest or record.ignoredLow < cheapest) then cheapest = record.ignoredLow end
     if not cheapest then return false end
     if paid and paid < cheapest - 1 then return false end
+    -- Bought from one suffix's listings: the cheaper ones on record are of
+    -- other suffixes and still there, only one fewer is listed.
+    if paid and paid > cheapest + 1 and (self.suffixLookAt[itemID] or 0) >= (record.seen or 0) then
+        record.quantity = math.max(0, (tonumber(record.quantity) or 0) - quantity)
+        self:Touch(itemID)
+        return true
+    end
     local unitPrice = paid or cheapest
 
     local left = quantity
@@ -2082,6 +2091,127 @@ function Prices:CommitSuffixes(itemID, bySuffix, scannedAt)
         end
     end
     return kept
+end
+
+--- Does the item have a price from a scan at this house?
+function Prices:HasScanPrice(itemID)
+    local record = itemID and self:GetTable()[itemID]
+    return type(record) == "table" and record.market ~= nil
+end
+
+--- The auction house was asked for one suffix alone and has none of it. Its
+--- own row says so; the item's other suffixes were not looked at.
+function Prices:RecordSuffixEmpty(itemID, suffix, scannedAt)
+    suffix = tonumber(suffix)
+    local record = itemID and self:GetTable()[itemID]
+    if type(record) ~= "table" or not suffix or suffix == 0 then return nil end
+    if type(record.suffixes) ~= "string" and type(record.suffixes) ~= "table" then record.suffixes = {} end
+    -- With no row yet, the empty table still says the item goes by suffix, so
+    -- another suffix's rival never stands in for this one (GetLinkValue).
+    local entry = Prices.LooseSuffixes(record)[suffix]
+    if type(entry) == "table" then
+        entry.min, entry.rival, entry.quantity = nil, nil, 0
+        entry.seen = scannedAt or time()
+        Prices.AddReading(entry, entry.seen, entry.market, 0, Prices.SUFFIX_READINGS)
+        if ns.PriceHistory and ns.PriceHistory.NoteSuffix and not Prices:AtNeutralHouse() then
+            ns.PriceHistory:NoteSuffix(itemID, suffix, nil, 0, entry.seen)
+        end
+    end
+    Prices:Touch(itemID)
+    return entry
+end
+
+--- The item's cheapest listing after a look at one suffix. `hadRival` and
+--- `hadMin` are what that suffix's row said before. A cheaper copy than the
+--- item's cheapest takes its place, unless it is so far under the usual price
+--- that it may be a lone one (Prices.BrowseLow). One that was the item's
+--- cheapest and is `gone` gives way to the cheapest of the suffixes read since
+--- the item's last look, or to not known.
+local function FollowSuffix(record, entry, hadRival, hadMin, gone)
+    local rival = entry and entry.rival
+    local cheapest, low = record.rivalMin, record.ignoredLow
+    if gone and low and (low == hadRival or low == hadMin) and (entry and entry.min) ~= low then low = nil end
+    if gone and cheapest and cheapest == hadRival then
+        cheapest = nil
+        for _, seen, _, other in Prices.EachSuffixPrice(record) do
+            if other and (seen or 0) >= (record.seen or 0) and (not cheapest or other < cheapest) then
+                cheapest = other
+            end
+        end
+    end
+    if rival and (not cheapest or rival < cheapest) then
+        if Prices.BrowseLow(record, rival) then
+            low = math.min(low or rival, rival)
+        else
+            cheapest = rival
+        end
+    end
+    if cheapest == record.rivalMin and low == record.ignoredLow then return end
+
+    if cheapest ~= record.rivalMin then record.ladder, record.ladderAt = nil, nil end
+    record.rivalMin, record.ignoredLow = cheapest, low
+    local min = cheapest
+    for _, price in ipairs({ low or false, record.ownMin or false }) do
+        if price and (not min or price < min) then min = price end
+    end
+    record.min = min
+end
+
+-- When one suffix's listings were last read, by item; for the session.
+Prices.suffixLookAt = {}
+-- What a suffix's row said before a look that read only part of its
+-- listings, { [itemID] = { [suffix] = { rival, min } } }: such a look can't
+-- say what is gone, and the whole one after it finds the row changed already.
+local beforePart = {}
+
+--- One suffix's row from a search by its name: its cheapest, not its
+--- listings. Kept as RecordSuffix keeps it, and the item's cheapest follows.
+function Prices:RecordSuffixRow(itemID, suffix, price, rival, quantity, scannedAt)
+    local before = self:GetSuffixEntry(itemID, suffix)
+    local hadRival, hadMin = before and before.rival, before and before.min
+    local entry = self:RecordSuffix(itemID, suffix, price, price, rival, quantity, scannedAt)
+    -- The row shows the cheapest of all, so anything under it is gone.
+    local gone = hadRival ~= nil and price > hadRival
+    if entry then FollowSuffix(self:GetTable()[itemID], entry, hadRival, hadMin, gone) end
+end
+
+--- A look at one suffix alone ("Lead Band of the Wolf"): `listings` are all
+--- of that suffix. They go to the suffix's own row. The item's count, sales
+--- and average stay as the last look at every suffix left them: written from
+--- one suffix, the item read as 2 listed and the other 48 as sold. An item
+--- with no price yet starts from these, its count left out of sales.
+function Prices:RecordSuffixLook(itemID, suffix, listings, scannedAt, partial)
+    if #listings > 0 and not self:HasScanPrice(itemID) then
+        local market, min, quantity, rival, own, ignoredLow, ladder = self:Summarise(listings)
+        self:Record(itemID, market, min, quantity, scannedAt, rival, own, ignoredLow, ladder, true)
+    end
+
+    local before = self:GetSuffixEntry(itemID, suffix)
+    local hadRival, hadMin = before and before.rival, before and before.min
+    local parts = beforePart[itemID]
+    local first = parts and parts[suffix]
+    if first then hadRival, hadMin = first[1], first[2] end
+    if partial then
+        parts = parts or {}
+        parts[suffix] = first or { hadRival, hadMin }
+        beforePart[itemID] = parts
+    elseif parts then
+        parts[suffix] = nil
+    end
+
+    if #listings > 0 then
+        self.suffixLookAt[itemID] = scannedAt
+        self:CommitSuffixes(itemID, { [suffix] = listings }, scannedAt)
+    else
+        -- Never seen before: kept as none listed, not as never looked at.
+        if not self:GetTable()[itemID] then self:RecordEmpty(itemID, scannedAt) end
+        self:RecordSuffixEmpty(itemID, suffix, scannedAt)
+    end
+
+    local record = self:GetTable()[itemID]
+    if type(record) == "table" then
+        FollowSuffix(record, self:GetSuffixEntry(itemID, suffix), hadRival, hadMin, not partial)
+    end
 end
 
 --- One suffix's price, or nil when it has none recent enough. Same `which`

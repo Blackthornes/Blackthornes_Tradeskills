@@ -140,6 +140,14 @@ check("but no price today, so nothing to wait for", answer and answer.auctionNow
 local healing = ns.Butler:Advise(PLAIN)
 check("a plain copy still has a price today", healing and healing.auctionNow ~= nil)
 
+-- A check of one suffix leaves the item's own age alone: the copy is judged
+-- by its suffix's reading, however old the item's is.
+Prices:RecordSuffix(GIRDLE, BANDIT_KEY, 7400, 7400, 7400, 1, now)
+Prices:LearnSuffix(BANDIT, BANDIT_KEY)
+ns.Prices.IsStale = function() return true end
+answer = ns.Butler:Advise(BANDIT)
+check("its suffix was just checked, so it has a price today", answer and answer.auctionNow ~= nil)
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print(("\n%d passed, %d failed"):format(passed, failed))

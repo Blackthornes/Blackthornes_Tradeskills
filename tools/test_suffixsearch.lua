@@ -169,6 +169,197 @@ do
     check("of the Wolf again is served from its own recent search", answered == "recent")
 end
 
+print("\na look at one suffix leaves the rest of the item alone")
+
+do
+    local Prices, BEAR = ns.Prices, 613
+    local clock, wall = 1000, 1700000000
+    GetTime = function() return clock end
+    time = function() return wall end
+    local rows = {}
+    ns.Util.HasFunction = function() return true end
+    C_AuctionHouse.GetNumItemSearchResults = function() return #rows end
+    C_AuctionHouse.GetItemSearchResultInfo = function(_, i) return rows[i] end
+    C_AuctionHouse.HasFullItemSearchResults = function() return true end
+    local browse = {}
+    C_AuctionHouse.GetBrowseResults = function() return browse end
+    ns.Util.GetItemName = function() return "Lead Band" end
+    Prices.SuffixName = function(_, suffix)
+        return suffix == WOLF and "Lead Band of the Wolf" or "Lead Band of the Bear"
+    end
+
+    local function Rows(count, price, own)
+        rows = {}
+        for i = 1, count do rows[i] = { buyoutAmount = price, quantity = 1, containsOwnerItem = own } end
+    end
+    -- A scan an hour ago: 50 up from 50s, 2 of them of the Wolf at `wolf`.
+    local function Scanned(wolf)
+        for key in pairs(priceTable) do priceTable[key] = nil end
+        Scanner.passiveSeen, Scanner.passiveParts, Scanner.recentItemScans = nil, nil, {}
+        Scanner:ClearSearchState()
+        wall = wall + 86400
+        local low = math.min(5000, wolf)
+        Prices:Record(LEAD_BAND, 5000, low, 50, wall, low)
+        Prices:RecordSuffix(LEAD_BAND, WOLF, wolf, wolf, wolf, 2, wall)
+        Prices:RecordSuffix(LEAD_BAND, BEAR, 5000, 5000, 5000, 48, wall)
+        wall, clock = wall + 3600, clock + 3600
+    end
+    local function Look(ours)
+        clock = clock + 100
+        local key = { itemID = LEAD_BAND, itemSuffix = WOLF }
+        if ours then Scanner:ScanItem(LEAD_BAND, function() end, { itemKey = key }) end
+        Scanner:ITEM_SEARCH_RESULTS_UPDATED(nil, key)
+    end
+    local function Whole(label)
+        local record = Prices:Get(LEAD_BAND)
+        check(label .. ": still 50 listed", record.quantity == 50)
+        check(label .. ": still from 50s", record.rivalMin == 5000)
+        check(label .. ": the average stays", record.market == 5000)
+        check(label .. ": nothing counted as sold", (Prices.SoldOn(record, math.floor(wall / 86400)) or 0) == 0)
+    end
+
+    for _, ours in ipairs({ true, false }) do
+        local who = ours and "a price check" or "the player's own search"
+        Scanned(40000)
+        Rows(2, 41000)
+        Look(ours)
+        Whole(who)
+        check(who .. ": the Wolf price is kept", Prices:GetSuffixValue(LEAD_BAND, WOLF, "rival") == 41000)
+    end
+
+    Scanned(40000)
+    Rows(0)
+    Look(true)
+    Whole("no Wolf listed")
+    local wolf = Prices:GetSuffixEntry(LEAD_BAND, WOLF)
+    check("no Wolf listed: its own row says so", wolf.quantity == 0 and wolf.rival == nil and wolf.market == 40000)
+    check("the Bear's row is not touched", Prices:GetSuffixValue(LEAD_BAND, BEAR, "rival") == 5000)
+
+    -- No suffix rows yet: another suffix's rival is not the Wolf's.
+    Scanned(40000)
+    priceTable[LEAD_BAND].suffixes = nil
+    Look(true)
+    check("no row yet: no rival for the Wolf", Prices:GetLinkValue(LINKS[1], "rival") == nil)
+
+    -- The Wolf was the item's cheapest and is gone.
+    Scanned(3000)
+    Rows(1, 6000)
+    Look(false)
+    check("the cheapest was the Wolf's: the next one up stands in", Prices:Get(LEAD_BAND).rivalMin == 5000
+        and Prices:Get(LEAD_BAND).min == 5000 and Prices:Get(LEAD_BAND).quantity == 50)
+
+    -- A lone cheap Wolf, kept apart from the item's price, is gone too.
+    Scanned(3000)
+    priceTable[LEAD_BAND].rivalMin, priceTable[LEAD_BAND].ignoredLow = 5000, 1000
+    Prices:RecordSuffix(LEAD_BAND, WOLF, 1000, 1000, 1000, 1, wall)
+    priceTable[LEAD_BAND].min = 1000
+    Rows(2, 41000)
+    Look(false)
+    check("a lone cheap one that is gone is not offered", Prices:Get(LEAD_BAND).ignoredLow == nil
+        and Prices:Get(LEAD_BAND).min == 5000)
+
+    -- One of three at 30s bought: the two left are on offer.
+    Scanned(3000)
+    Prices:NoteBought(LEAD_BAND, 3000, 1, wall)
+    Rows(2, 3000)
+    Look(false)
+    check("after a buy, the ones left are the cheapest", Prices:Get(LEAD_BAND).rivalMin == 3000)
+    Scanned(40000)
+    Rows(1, 4000)
+    Look(false)
+    check("a cheaper Wolf is the item's cheapest", Prices:Get(LEAD_BAND).rivalMin == 4000
+        and Prices:Get(LEAD_BAND).quantity == 50)
+    Scanned(40000)
+    Rows(1, 10)
+    Look(false)
+    check("one for next to nothing is kept apart", Prices:Get(LEAD_BAND).rivalMin == 5000
+        and Prices:Get(LEAD_BAND).ignoredLow == 10)
+
+    -- The Wolf's row changes before the look that says what is gone: by a
+    -- search for its name, or by the first part of its listings.
+    Scanned(3000)
+    browse = { { itemKey = { itemID = LEAD_BAND, itemSuffix = WOLF }, minPrice = 6000, totalQuantity = 1 } }
+    Scanner:NameSearchSent({ searchString = "of the Wolf" })
+    Scanner:CapturePassiveBrowse()
+    check("a search by name lets the gone one go", Prices:Get(LEAD_BAND).rivalMin == 5000)
+    browse[1].minPrice = 4000
+    clock = clock + 100
+    Scanner:CapturePassiveBrowse()
+    check("and finds a cheaper one", Prices:Get(LEAD_BAND).rivalMin == 4000)
+    Scanned(3000)
+    Rows(1, 6000)
+    C_AuctionHouse.HasFullItemSearchResults = function() return false end
+    Look(false)
+    check("a part look lets nothing go", Prices:Get(LEAD_BAND).rivalMin == 3000)
+    C_AuctionHouse.HasFullItemSearchResults = function() return true end
+    Look(false)
+    check("the whole one after it does", Prices:Get(LEAD_BAND).rivalMin == 5000)
+
+    -- The listings can be read again before the buy is confirmed.
+    Scanned(3000)
+    local asked = wall
+    wall = wall + 1
+    Rows(2, 3000)
+    Look(false)
+    Prices:NoteBought(LEAD_BAND, 3000, 1, asked)
+    check("the ones left, read before the buy was confirmed, stay", Prices:Get(LEAD_BAND).rivalMin == 3000)
+
+    -- A dear Wolf bought: the cheaper Bears are still up.
+    Scanned(40000)
+    Rows(2, 40000)
+    Look(false)
+    Prices:NoteBought(LEAD_BAND, 40000, 1, wall)
+    check("buying a dear one leaves the cheaper suffixes", Prices:Get(LEAD_BAND).rivalMin == 5000
+        and Prices:Get(LEAD_BAND).quantity == 49)
+    priceTable[LEAD_BAND] = nil
+    Rows(0)
+    Look(true)
+    check("never scanned and none found: none listed", Prices:Get(LEAD_BAND).quantity == 0
+        and Prices:Get(LEAD_BAND).market == nil)
+
+    -- An old look's cheapest is someone else's, never called yours.
+    Scanned(40000)
+    wall = wall + 5 * 86400
+    local _, lowest = Posting:MarketAndLowest(LEAD_BAND)
+    check("an old rival is not called yours", not lowest:find("yours", 1, true))
+    Rows(1, 39000, true)
+    Look(true)
+    _, lowest = Posting:MarketAndLowest(LEAD_BAND)
+    check("your own, just read, is", lowest:find("yours", 1, true) ~= nil)
+
+    -- An item never scanned still gets a price, with no sales read from it.
+    for _, ours in ipairs({ true, false }) do
+        Scanned(3000)
+        priceTable[LEAD_BAND] = nil
+        Rows(3, 7000)
+        Look(ours)
+        check("never scanned: priced from the Wolf", Prices:Get(LEAD_BAND).market == 7000
+            and Prices:GetSuffixValue(LEAD_BAND, WOLF, "rival") == 7000)
+        Rows(1, 7000)
+        Look(ours)
+        check("never scanned: no sales from a second look",
+            (Prices.SoldOn(Prices:Get(LEAD_BAND), math.floor(wall / 86400)) or 0) == 0)
+    end
+
+    -- "of the wolf" typed in the search box shows the Wolf rows alone.
+    Scanned(40000)
+    browse = { { itemKey = { itemID = LEAD_BAND, itemSuffix = WOLF }, minPrice = 42000, totalQuantity = 2 } }
+    Scanner:NameSearchSent({ searchString = "of the Wolf" })
+    Scanner:CapturePassiveBrowse()
+    Whole("a search for of the Wolf")
+    check("a search for of the Wolf: its price is kept", Prices:GetSuffixValue(LEAD_BAND, WOLF, "min") == 42000)
+    Scanner:NameSearchSent({ searchString = "lead band" })
+    Scanner:CapturePassiveBrowse()
+    check("a search for the item's own name is all of it", Prices:Get(LEAD_BAND).quantity == 2)
+
+    -- The guard on far too low prices asks what this suffix is listed at.
+    Scanned(5000)
+    priceTable[LEAD_BAND].market, priceTable[LEAD_BAND].seen = 140000, wall - 9 * 86400
+    Rows(2, 5500)
+    Look(true)
+    check("a price its own suffix sells at is not far under", not Posting:FarUnderUsual(LEAD_BAND, 5400))
+end
+
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")

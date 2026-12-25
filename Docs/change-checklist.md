@@ -656,3 +656,19 @@ Check: A guessed length (a ship's loop, a respawn) is never run forward for
   sign for its ship) is checked against where the thing itself is.
 Why: A zeppelin's loop was guessed at 270 seconds for 356, so its wait was
   wrong within the hour and sent a player the long way round (2026-12-23).
+
+## A wait that checks only a row's state
+Lines: \bAfter\(|NewTimer\(
+Check: A timer on something that can be tried again checks which try it
+  belongs to (a number or a table of its own), not only the state: the next
+  try has the same state. A wait for a search's answer also ends when the
+  auction house closes, since a search dropped there never answers.
+Why: A refused buy's timer reset the row while the next try was being paid
+  for, and Check Places stayed stuck after leaving mid-run (2026-12-25).
+
+## A look at part of an item
+Lines: ITEM_SEARCH_RESULTS|RecordPassive|Prices:Record\(|RecordEmpty|itemSuffix
+Check: Listings found by one suffix's key or name are that suffix's alone.
+  They never replace the item's count or average, its cheapest only moves
+  for that suffix's own listings, and what they leave out is not sold.
+Why: A check of one "of the Wolf" copy read as the whole item (2026-12-25).

@@ -225,6 +225,58 @@ check("and counts the spend", run.spent == 160)
 run.rows[1].state, run.spent = "todo", 0
 timers = {}
 
+-- A wait left over from a refused buy never touches the next try. The first
+-- try's timer put the row back to Buy while the second was being paid for:
+-- the game's answer was then not counted, and it could be paid for again.
+do
+    local clock, due = 0, {}
+    local function Tick(to)
+        clock = to
+        for i = #due, 1, -1 do
+            if due[i].at <= clock then table.remove(due, i).fn() end
+        end
+    end
+    local simple = C_Timer.After
+    C_Timer.After = function(seconds, fn) due[#due + 1] = { at = clock + seconds, fn = fn } end
+    local row, paid = run.rows[1], #confirmed
+    ListSets:Press(1)
+    handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+    ListSets:Press(1)
+    Tick(5)
+    handlers.COMMODITY_PURCHASE_FAILED()
+    check("a refused buy gives the row back", row.state == "todo" and run.spent == 0)
+    Tick(55)
+    ListSets:Press(1)
+    handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+    ListSets:Press(1)
+    Tick(61)
+    check("the first try's wait leaves the second alone", row.state == "buying")
+    ListSets:Press(1)
+    handlers.COMMODITY_PURCHASE_SUCCEEDED()
+    check("so it is counted, and paid for once more only", row.state == "got" and run.spent == 160
+        and #confirmed == paid + 2)
+
+    -- The same for a price asked for again, and a price given again.
+    row.state, run.spent = "todo", 0
+    due = {}
+    ListSets:Press(1)
+    Tick(65)
+    handlers.COMMODITY_PRICE_UNAVAILABLE()
+    ListSets:Press(1)
+    Tick(71)
+    check("an old wait for a price leaves the new ask alone", row.state == "asking")
+    handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+    Tick(75)
+    handlers.COMMODITY_PURCHASE_FAILED()
+    ListSets:Press(1)
+    handlers.COMMODITY_PRICE_UPDATED(nil, nil, 10, 160)
+    Tick(82)
+    check("an old price's wait leaves the new price alone", row.state == "quoted")
+    Tick(200)
+    check("its own wait still gives the row back", row.state == "todo")
+    C_Timer.After, timers = simple, {}
+end
+
 -- Snipe talking to the game makes Buy Sets wait.
 ns.Snipe = { pending = { phase = "asking" } }
 local before = #started

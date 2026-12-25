@@ -34,6 +34,16 @@ rows stay by item: sales are money received, a craft can't pick its roll,
 and the game already lists searches by suffix. Tested in
 `tools/test_suffixprices.lua`.
 
+A look at one suffix alone writes that suffix's row only (2026-12-25): a
+search with a key that names a suffix (a price check, Check Places, a row
+clicked in the auction house) goes to `Prices:RecordSuffixLook`, and a search
+by a suffix's name ("of the Wolf", `Scanner:SearchedBySuffix`) keeps to the
+rows' own suffixes. Before, 2 of the Wolf stood in for all 50 listed, and the
+other 48 were counted as sold. The item's count, sales and average wait for a
+look at all of it. Its cheapest follows (`FollowSuffix`): a cheaper copy takes
+its place, and one that was that suffix's and is gone gives way. An item with no price yet starts from the suffix, its
+count left out of sales. Tested in `tools/test_suffixsearch.lua`.
+
 Forever names a suffix two ways, and neither is a link's old suffix field
 (found 2026-11-19 from a player's report and the owner's own save: every
 saved suffix was 14298 to 14473, and no link in any save had the field
@@ -2775,6 +2785,10 @@ with "the auction house is busy" every time. `IsStack` now asks
 single item answer for an item nobody knows yet: no listings, so no sets
 fit, as for any item that can't be bought by the unit. Merchant's Favor
 (`FavorsView.Kind`) asks the scanner first as well.
+
+Each wait on a row has its own number (`WaitOn`, 2026-12-25): the wait of a
+refused buy used to put the row back to Buy while the next try was being
+paid for, so it could be paid for again past the limit.
 
 ## Price limits
 

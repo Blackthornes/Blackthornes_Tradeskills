@@ -42,6 +42,10 @@ MyAuctions.FRESH = 3600
 -- How long a cancel may go unseen before it is called a failure.
 MyAuctions.CANCEL_WAIT = 6
 
+-- How long Check Places waits on one item before it moves on. Longer than a
+-- search may wait its turn (6) and then go unanswered (8).
+MyAuctions.CHECK_WAIT = 20
+
 -- Moves when something the list shows changed (a read, a cancel).
 MyAuctions.version = 0
 
@@ -554,34 +558,55 @@ function MyAuctions:CheckPlaces()
     return true
 end
 
-function MyAuctions:CheckNext()
+--- Check Places is over, or cut short by leaving the auction house: a search
+--- dropped there never answers, and the button stayed off until /reload.
+function MyAuctions:StopChecking()
+    if not self.checking then return end
+    self.checking = nil
+    self.version = self.version + 1
+end
+
+--- The next item. `from` is the list a wait or an answer belongs to: one from
+--- an earlier Check Places moves nothing.
+function MyAuctions:CheckNext(from)
     local list = self.checking
+    if from and from ~= list then return end
     local Scanner = ns.Scanner
     if not list or #list == 0 or not (Scanner and Scanner.isAuctionHouseOpen) then
-        self.checking = nil
-        self.version = self.version + 1
+        self:StopChecking()
         return
     end
 
     -- A search the player is waiting on goes first.
     if Scanner.pendingItem then
-        C_Timer.After(3, function() MyAuctions:CheckNext() end)
+        C_Timer.After(3, function() MyAuctions:CheckNext(list) end)
         return
     end
 
     local item = table.remove(list, 1)
-    local started = Scanner:ScanItem(item.itemID, function(_, _, _, _, _, _, status)
+    -- One answer moves the list on once: the search's, or the wait below when
+    -- the search was dropped with no word (a scan stopped with /bts cancel).
+    local answered = false
+    local function Answered(status)
+        if answered then return end
+        answered = true
         if status == "superseded" then
-            C_Timer.After(3, function() MyAuctions:CheckNext() end)
+            C_Timer.After(3, function() MyAuctions:CheckNext(list) end)
         else
-            MyAuctions:CheckNext()
+            MyAuctions:CheckNext(list)
         end
-    end, {
+    end
+    C_Timer.After(self.CHECK_WAIT, function() Answered("unavailable") end)
+    local started = Scanner:ScanItem(item.itemID, function(_, _, _, _, _, _, status) Answered(status) end, {
         itemKey = item.itemKey,
         priority = ns.AHQueue and ns.AHQueue.PRIORITY and ns.AHQueue.PRIORITY.scan,
         quiet = true,
     })
-    if not started then self:CheckNext() end
+    if not started then Answered("unavailable") end
+end
+
+function MyAuctions:OnEnable()
+    ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() MyAuctions:StopChecking() end)
 end
 
 --- For /bts probe: which cancel calls this client has, and what happened.
