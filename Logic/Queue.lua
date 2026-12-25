@@ -2092,7 +2092,7 @@ local function KeepRoadSpan(held, span)
     if not (span and span.by and span.from and span.to and span.from < span.to) then return end
     local spans = {}
     for _, old in ipairs(held.roadSpans or {}) do
-        if old.by ~= span.by or old.line ~= span.line or old.pick ~= span.pick
+        if not SameCharacter(old.by, span.by) or old.line ~= span.line or old.pick ~= span.pick
             or old.to <= span.from or old.from >= span.to then
             spans[#spans + 1] = old
         end
