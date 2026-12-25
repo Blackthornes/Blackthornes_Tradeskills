@@ -73,6 +73,7 @@ ns.Widgets = {
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
+ns.Widgets.GrowToFit = function() end
 
 local TAILORING, ALCHEMY = 197, 171
 local NAMES = { [TAILORING] = "Tailoring" }   -- the client names only this character's

@@ -1070,11 +1070,9 @@ local UNDER_HOVER = {
     L["Wait: keep it in your bags until the price comes back up."],
 }
 
-local function MyPriceTyped(my)
-    local gold = my.gold:GetValue() or 0
-    local silver = my.silver:GetValue() or 0
-    local copper = my.copper:GetValue() or 0
-    return gold * 10000 + silver * 100 + copper
+--- What three coin boxes say, in copper.
+local function Typed(gold, silver, copper)
+    return (gold:GetValue() or 0) * 10000 + (silver:GetValue() or 0) * 100 + (copper:GetValue() or 0)
 end
 
 local function SaveMyPrice()
@@ -1084,15 +1082,8 @@ local function SaveMyPrice()
     local itemID = my and my.itemID
     if not itemID then return end
 
-    ns.Prices:SetMine(itemID, MyPriceTyped(my), my.mode:GetValue() or "use", PlainName(itemID), my.suffix)
+    ns.Prices:SetMine(itemID, Typed(my.gold, my.silver, my.copper), my.mode:GetValue() or "use", PlainName(itemID), my.suffix)
     if Refresh then Refresh() end
-end
-
-local function MyHighTyped(my)
-    local gold = my.highGold:GetValue() or 0
-    local silver = my.highSilver:GetValue() or 0
-    local copper = my.highCopper:GetValue() or 0
-    return gold * 10000 + silver * 100 + copper
 end
 
 local function SaveMyLimits(field)
@@ -1100,7 +1091,7 @@ local function SaveMyLimits(field)
     local itemID = my and my.itemID
     if not itemID or not ns.Prices.SetMyHigh then return end
     if field == "high" then
-        ns.Prices:SetMyHigh(itemID, MyHighTyped(my), my.suffix)
+        ns.Prices:SetMyHigh(itemID, Typed(my.highGold, my.highSilver, my.highCopper), my.suffix)
     else
         ns.Prices:SetMyWait(itemID, my.under:GetValue() == "wait", my.suffix)
     end
@@ -1118,31 +1109,27 @@ BuildMyPrice = function(detail, anchor)
     my.heading = heading
 
     local parts = {}
-    local last
-    local function Coin(key, width, max, suffix)
-        local box = Widgets.CreateNumberBox(detail, {
-            width = width, min = 0, max = max,
-            onChange = function() SaveMyPrice() end,
-        })
-        if last then
-            box:SetPoint("LEFT", last, "RIGHT", 4, 0)
-        else
-            box:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
+    --- Three coin boxes in a row, kept on `my` under `keys` and in
+    --- `list`. The caller places the first.
+    local function CoinBoxes(keys, list, save)
+        local last
+        for index, coin in ipairs({ { 44, 214748, "|cffffd700g|r" }, { 28, 99, "|cffc7c7cfs|r" },
+            { 28, 99, "|cffeda55fc|r" } }) do
+            local box = Widgets.CreateNumberBox(detail, {
+                width = coin[1], min = 0, max = coin[2], onChange = save,
+            })
+            if last then box:SetPoint("LEFT", last, "RIGHT", 4, 0) end
+            local mark = Theme.CreateLabel(detail, "small", "text")
+            mark:SetPoint("LEFT", box, "RIGHT", 2, 0)
+            mark:SetText(coin[3])
+            my[keys[index]] = box
+            list[#list + 1] = box
+            list[#list + 1] = mark
+            last = mark
         end
-
-        local mark = Theme.CreateLabel(detail, "small", "text")
-        mark:SetPoint("LEFT", box, "RIGHT", 2, 0)
-        mark:SetText(suffix)
-
-        my[key] = box
-        parts[#parts + 1] = box
-        parts[#parts + 1] = mark
-        last = mark
     end
-
-    Coin("gold", 44, 214748, "|cffffd700g|r")
-    Coin("silver", 28, 99, "|cffc7c7cfs|r")
-    Coin("copper", 28, 99, "|cffeda55fc|r")
+    CoinBoxes({ "gold", "silver", "copper" }, parts, function() SaveMyPrice() end)
+    my.gold:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
 
     my.mode = Widgets.CreateDropdown(detail, MY_MODES, function() SaveMyPrice() end, { width = 118 })
     my.mode:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, 0)
@@ -1193,28 +1180,8 @@ BuildMyPrice = function(detail, anchor)
     highLabel:SetText(L["Highest:"])
     limits[#limits + 1] = highLabel
 
-    local lastHigh
-    local function HighCoin(key, width, max, suffix)
-        local box = Widgets.CreateNumberBox(detail, {
-            width = width, min = 0, max = max,
-            onChange = function() SaveMyLimits("high") end,
-        })
-        if lastHigh then
-            box:SetPoint("LEFT", lastHigh, "RIGHT", 4, 0)
-        else
-            box:SetPoint("LEFT", highLabel, "RIGHT", 4, 0)
-        end
-        local mark = Theme.CreateLabel(detail, "small", "text")
-        mark:SetPoint("LEFT", box, "RIGHT", 2, 0)
-        mark:SetText(suffix)
-        my[key] = box
-        limits[#limits + 1] = box
-        limits[#limits + 1] = mark
-        lastHigh = mark
-    end
-    HighCoin("highGold", 44, 214748, "|cffffd700g|r")
-    HighCoin("highSilver", 28, 99, "|cffc7c7cfs|r")
-    HighCoin("highCopper", 28, 99, "|cffeda55fc|r")
+    CoinBoxes({ "highGold", "highSilver", "highCopper" }, limits, function() SaveMyLimits("high") end)
+    my.highGold:SetPoint("LEFT", highLabel, "RIGHT", 4, 0)
 
     local underLabel = Theme.CreateLabel(detail, "small", "text")
     underLabel:SetPoint("TOPLEFT", highLabel, "BOTTOMLEFT", 0, -14)

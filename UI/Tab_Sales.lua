@@ -382,15 +382,8 @@ end
 --- The By item row's hover: what sold in the period, and in all.
 local function ShowSoldTooltip(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    local r, g, b = 1, 1, 1
-    if item.itemID and C_Item and C_Item.GetItemQualityByID then
-        local ok, quality = pcall(C_Item.GetItemQualityByID, item.itemID)
-        if ok and quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] then
-            local color = ITEM_QUALITY_COLORS[quality]
-            r, g, b = color.r, color.g, color.b
-        end
-    end
-    GameTooltip:SetText(ItemLabel(item.itemID, item.name), r, g, b)
+    local r, g, b = Util.GetItemQualityColor(item.itemID)
+    GameTooltip:SetText(ItemLabel(item.itemID, item.name), r or 1, g or 1, b or 1)
 
     local units, sales = item.soldUnits or 0, item.sold or 0
     local salesText = Comma(sales)
@@ -1402,6 +1395,12 @@ local function ApplyLayout()
     local trades = state.view == "trades"
     if widgets.tradeSwitch then widgets.tradeSwitch:SetShown(trades) end
 
+    local sales = SalesView()
+    local picking = (bought or gold or methods or sales or trades) and CurrentPeriod() == "pick"
+    widgets.fromDay:SetShown(picking)
+    widgets.toLabel:SetShown(picking)
+    widgets.toDay:SetShown(picking)
+
     -- The Bought view draws its own tiles and list over the whole width.
     if bought then
         for _, key in ipairs({ "list", "detail", "chart", "legend", "search", "who",
@@ -1410,10 +1409,6 @@ local function ApplyLayout()
         end
         widgets.period:Show()
         widgets.period:Select(CurrentPeriod())
-        local picking = CurrentPeriod() == "pick"
-        widgets.fromDay:SetShown(picking)
-        widgets.toLabel:SetShown(picking)
-        widgets.toDay:SetShown(picking)
         if ns.SalesBought then
             NeedBought()
             ns.SalesBought:Show(true)
@@ -1430,7 +1425,6 @@ local function ApplyLayout()
         widgets.chart:SetShown(gold)
         widgets.legend:SetShown(gold)
     end
-    local sales = SalesView()
     widgets.search:SetShown(not gold and not methods and not trades)
     widgets.search:ClearAllPoints()
     if sales then
@@ -1451,11 +1445,6 @@ local function ApplyLayout()
     widgets.list:ClearAllPoints()
     widgets.list:SetPoint("TOPLEFT", byItem and widgets.headings or widgets.divider, "BOTTOMLEFT", 0, -4)
     widgets.list:SetPoint("BOTTOMRIGHT", widgets.container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 42)
-
-    local picking = (gold or methods or sales or trades) and CurrentPeriod() == "pick"
-    widgets.fromDay:SetShown(picking)
-    widgets.toLabel:SetShown(picking)
-    widgets.toDay:SetShown(picking)
 
     if gold or methods or trades then
         widgets.emptyLabel:Hide()

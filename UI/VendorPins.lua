@@ -98,6 +98,37 @@ function VendorPinsUI.WorldView()
         zoomedIn = zoomedIn }
 end
 
+--- The level of the map's pins of one template, the highest or lowest as
+--- `pick` says, of the first `most` found; with none up, the level the game
+--- keeps for them.
+local function PinLevel(map, template, most, pick, kind)
+    local level
+    if type(map.EnumeratePinsByTemplate) == "function" then
+        local ok, step, state, key = pcall(map.EnumeratePinsByTemplate, map, template)
+        if ok and type(step) == "function" then
+            for _ = 1, most do
+                local okNext, nextKey, value = pcall(step, state, key)
+                if not okNext or nextKey == nil then break end
+                key = nextKey
+                local pin = type(nextKey) == "table" and nextKey or value
+                if type(pin) == "table" and type(pin.GetFrameLevel) == "function" then
+                    local okPin, pinLevel = pcall(pin.GetFrameLevel, pin)
+                    pinLevel = okPin and Number(pinLevel)
+                    if pinLevel then level = pick(level or pinLevel, pinLevel) end
+                end
+            end
+        end
+    end
+    if not level and type(map.GetPinFrameLevelsManager) == "function" then
+        local ok, manager = pcall(map.GetPinFrameLevelsManager, map)
+        if ok and type(manager) == "table" and type(manager.GetValidFrameLevel) == "function" then
+            local okKept, kept = pcall(manager.GetValidFrameLevel, manager, kind)
+            level = okKept and Number(kept) or nil
+        end
+    end
+    return level
+end
+
 --- The frame level the pins count up from: the canvas's own, or, on a zone
 --- map, the parts you have explored, which the game lays over the map's art
 --- as pins of their own (Farmer's MapMarkers.BaseLevel: a glow at the
@@ -108,30 +139,7 @@ function VendorPinsUI.BaseLevel(canvas)
     local map = _G.WorldMapFrame
     if type(map) ~= "table" then return level end
 
-    local top
-    if type(map.EnumeratePinsByTemplate) == "function" then
-        local ok, step, state, key = pcall(map.EnumeratePinsByTemplate, map, "MapExplorationPinTemplate")
-        if ok and type(step) == "function" then
-            for _ = 1, 64 do
-                local okNext, nextKey, value = pcall(step, state, key)
-                if not okNext or nextKey == nil then break end
-                key = nextKey
-                local pin = type(nextKey) == "table" and nextKey or value
-                if type(pin) == "table" and type(pin.GetFrameLevel) == "function" then
-                    local okPin, pinLevel = pcall(pin.GetFrameLevel, pin)
-                    pinLevel = okPin and Number(pinLevel)
-                    if pinLevel and (not top or pinLevel > top) then top = pinLevel end
-                end
-            end
-        end
-    end
-    if not top and type(map.GetPinFrameLevelsManager) == "function" then
-        local ok, manager = pcall(map.GetPinFrameLevelsManager, map)
-        if ok and type(manager) == "table" and type(manager.GetValidFrameLevel) == "function" then
-            local okKept, kept = pcall(manager.GetValidFrameLevel, manager, "PIN_FRAME_LEVEL_MAP_EXPLORATION")
-            top = okKept and Number(kept) or nil
-        end
-    end
+    local top = PinLevel(map, "MapExplorationPinTemplate", 64, math.max, "PIN_FRAME_LEVEL_MAP_EXPLORATION")
     if top and top > level then return top end
     return level
 end
@@ -141,31 +149,7 @@ end
 function VendorPinsUI.WaypointLevel()
     local map = _G.WorldMapFrame
     if type(map) ~= "table" then return nil end
-    local level
-    if type(map.EnumeratePinsByTemplate) == "function" then
-        local ok, step, state, key = pcall(map.EnumeratePinsByTemplate, map, "WaypointLocationPinTemplate")
-        if ok and type(step) == "function" then
-            for _ = 1, 8 do
-                local okNext, nextKey, value = pcall(step, state, key)
-                if not okNext or nextKey == nil then break end
-                key = nextKey
-                local pin = type(nextKey) == "table" and nextKey or value
-                if type(pin) == "table" and type(pin.GetFrameLevel) == "function" then
-                    local okPin, pinLevel = pcall(pin.GetFrameLevel, pin)
-                    pinLevel = okPin and Number(pinLevel)
-                    if pinLevel and (not level or pinLevel < level) then level = pinLevel end
-                end
-            end
-        end
-    end
-    if not level and type(map.GetPinFrameLevelsManager) == "function" then
-        local ok, manager = pcall(map.GetPinFrameLevelsManager, map)
-        if ok and type(manager) == "table" and type(manager.GetValidFrameLevel) == "function" then
-            local okKept, kept = pcall(manager.GetValidFrameLevel, manager, "PIN_FRAME_LEVEL_WAYPOINT_LOCATION")
-            level = okKept and Number(kept) or nil
-        end
-    end
-    return level
+    return PinLevel(map, "WaypointLocationPinTemplate", 8, math.min, "PIN_FRAME_LEVEL_WAYPOINT_LOCATION")
 end
 
 --- The level our pins take: over the map's art and the parts explored,

@@ -189,6 +189,13 @@ local function SameRow(a, b)
         and a.recipeID == b.recipeID
 end
 
+--- The picked row's own row in a fresh list, or nil when it has left it.
+local function FindPicked(rows)
+    for _, row in ipairs(rows) do
+        if row.kind ~= "section" and SameRow(row, state.selected) then return row end
+    end
+end
+
 --- How many disenchants this session and what they gave, or 0 before the first.
 local function Session()
     local log = ns.DisenchantLog
@@ -1909,13 +1916,7 @@ local function RefreshBags(rows)
     widgets.countLabel:SetText(text)
 
     local before = state.selected
-    local fresh
-    for _, row in ipairs(rows) do
-        if SameRow(row, state.selected) then
-            fresh = row
-            break
-        end
-    end
+    local fresh = FindPicked(rows)
 
     -- When nothing is picked, the best item worth more disenchanted than sold
     -- is picked for you, so the Disenchant button is ready on it. After a
@@ -1965,13 +1966,7 @@ local function RefreshMaterial(rows)
     end
     widgets.countLabel:SetText(text)
 
-    local fresh
-    for _, row in ipairs(rows) do
-        if row.kind ~= "section" and SameRow(row, state.selected) then
-            fresh = row
-            break
-        end
-    end
+    local fresh = FindPicked(rows)
     state.selected = fresh
     UpdateDetail(fresh)
 end
@@ -2026,16 +2021,7 @@ Refresh = function()
             widgets.countLabel:GetText() or "", state.pending, waiting))
     end
 
-    local fresh
-    if state.selected then
-        for _, row in ipairs(rows) do
-            if SameRow(row, state.selected) then
-                fresh = row
-                break
-            end
-        end
-    end
-
+    local fresh = FindPicked(rows)
     state.selected = fresh
     UpdateDetail(fresh)
 end
@@ -2096,7 +2082,6 @@ local function ApplyView()
     widgets.hideTooHigh:SetShown(state.view == "auction")
     widgets.beatsOnly:SetShown(isBag)
     ShowPriceBy()
-    widgets.hint:SetText("")
 
     -- The material picker, its names as the client gives them.
     if isMaterial then
@@ -2357,13 +2342,9 @@ local function Build(container)
     countLabel:SetPoint("BOTTOMLEFT", 8, 8)
     widgets.countLabel = countLabel
 
-    local hint = Theme.CreateLabel(container, "tiny", "dim", "RIGHT")
-    hint:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 8)
-    widgets.hint = hint
-
     -- The count line grows a long "not checked yet" note while items load,
-    -- and ran under this hint. It stops short of it now and ends in "...".
-    countLabel:SetPoint("RIGHT", hint, "LEFT", -12, 0)
+    -- so it stops short of the details and ends in "...".
+    countLabel:SetPoint("RIGHT", container, "RIGHT", -DETAIL_WIDTH - 28, 0)
     countLabel:SetJustifyH("LEFT")
     countLabel:SetWordWrap(false)
 
@@ -2381,7 +2362,7 @@ local function Build(container)
     end
 
     -- What Bought and Broken hides while it shows.
-    widgets.pageParts = { toolbar, headings, divider, list, emptyLabel, countLabel, hint, detail }
+    widgets.pageParts = { toolbar, headings, divider, list, emptyLabel, countLabel, detail }
     widgets.container = container
 
     ApplyView()

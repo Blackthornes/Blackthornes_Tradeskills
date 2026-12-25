@@ -714,10 +714,16 @@ function SnipeView:ListOptions()
     return options
 end
 
-local function Measure(text)
+local function Measure(text, size)
     if not (Theme.MeasureText and text) then return nil end
-    local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "small", text)
+    local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, size or "small", text)
     if ok and type(width) == "number" then return width end
+end
+
+--- A button width that fits any of the words, `width` at the least.
+local function WidthFor(words, width)
+    for _, word in ipairs(words) do width = math.max(width, (Measure(word) or 0) + 20) end
+    return width
 end
 
 --- How wide the label column is: the longest label, in the client's words.
@@ -813,13 +819,7 @@ function SnipeView:Build(body, frame, topAnchor, opts)
     local pad = opts.edge or 11
     local footMiddle = pad + (opts.footHeight or 34) / 2
 
-    local width = 110
-    if Theme.MeasureText then
-        for _, word in ipairs({ L["Start Sniping"], L["Stop"] }) do
-            local ok, measured = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
-            if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
-        end
-    end
+    local width = WidthFor({ L["Start Sniping"], L["Stop"] }, 110)
     local go = Widgets.CreateButton(body, L["Start Sniping"], function() SnipeView:Toggle() end,
         { width = width, height = 22, primary = true })
     go:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -(pad + 6), footMiddle)
@@ -890,15 +890,7 @@ end
 
 --- A width that fits the Buy button's words.
 function SnipeView:BuyWidth(text)
-    local width = 80
-    if Theme.MeasureText then
-        for _, word in ipairs({ L["Buy It"], L["Asking"], L["Checking"], L["Confirm"],
-            L["Check Price Again"], text }) do
-            local ok, measured = pcall(Theme.MeasureNow or Theme.MeasureText, "small", word)
-            if ok and type(measured) == "number" then width = math.max(width, measured + 20) end
-        end
-    end
-    return width
+    return WidthFor({ L["Buy It"], L["Asking"], L["Checking"], L["Confirm"], L["Check Price Again"], text }, 80)
 end
 
 --- What the Buy button says, and whether it can be clicked.
@@ -1055,9 +1047,7 @@ end
 
 --- How wide a column head's words are, in the tiny size.
 function SnipeView.HeadWidth(text)
-    if not (Theme.MeasureText and text) then return nil end
-    local ok, width = pcall(Theme.MeasureNow or Theme.MeasureText, "tiny", text)
-    if ok and type(width) == "number" then return width end
+    return Measure(text, "tiny")
 end
 
 --- What an empty list says while stopped.
@@ -1118,14 +1108,7 @@ function SnipeView:Summary()
     return L.Format("Spent: %1$s of %2$s", Money(snipe:Spent()), Money(snipe:Cap()))
 end
 
--- The drawer's one-line summary and title.
-function SnipeView:SummaryLine()
-    local snipe = Snipe()
-    if not snipe then return "" end
-    local count = #(snipe:Finds() or {})
-    return L.Format("%d finds", count)
-end
-
+-- The drawer's title.
 function SnipeView:Title()
     return L["Snipe"]
 end

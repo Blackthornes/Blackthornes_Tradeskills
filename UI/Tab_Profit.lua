@@ -1040,17 +1040,7 @@ local function ShowHourPlans(owner, analysis)
     GameTooltip:Show()
 end
 
---- Widen a fixed-width button to its label when the label is longer (a
---- German one is): never narrower than it was made, never "...".
-local function GrowToFit(button)
-    local label = rawget(button, "label")
-    if type(label) ~= "table" or not Theme.TextWidth then return end
-    local text = Theme.TextWidth(label)
-    local ok, width = pcall(button.GetWidth, button)
-    if type(text) == "number" and ok and type(width) == "number" and text + 12 > width then
-        button:SetWidth(math.ceil(text + 12))
-    end
-end
+local GrowToFit = Widgets.GrowToFit
 
 --- One name on the guildmates line: gold, lit under the mouse, a click
 --- opens a whisper. `name` is nil for the "+N more" button, whose hover
@@ -1086,8 +1076,7 @@ end
 --- The material price that makes a craft that almost pays break even, under
 --- its profit. @return true while the line shows
 local function UpdatePaysWhen(detail, analysis)
-    local line = rawget(detail, "paysWhen")
-    if type(line) ~= "table" then return false end
+    local line = detail.paysWhen
     local itemID, each
     if analysis and ns.Profit.PaysWhen then itemID, each = ns.Profit.PaysWhen(analysis) end
     line:SetShown(itemID ~= nil)
@@ -1103,8 +1092,7 @@ end
 --- Fill the guildmates line for a craft, or hide it. The names go on one
 --- row, as many as fit, then "+N more".
 local function UpdateCrafters(detail, analysis)
-    local crafters = rawget(detail, "crafters")
-    if type(crafters) ~= "table" then return end
+    local crafters = detail.crafters
     -- Under the profit, or under the "Pays when" line while it shows.
     local above, indent = detail.subtitle, 0
     if UpdatePaysWhen(detail, analysis) then above, indent = detail.paysWhen, 38 end
@@ -1370,40 +1358,35 @@ local function BuildDetail(parent)
     detail.summaryRows[7].label:Hide()
     detail.summaryRows[7].value:Hide()
     detail.summaryOrder = { 15, 16, 2, 3, 4, 5, 6, 1, 7, 8, 9, 10, 11, 12, 13, 14 }
-    local hourHover = CreateFrame("Frame", nil, summary)
-    hourHover:SetPoint("TOPLEFT", detail.hourLabel, "TOPLEFT", 0, 2)
-    hourHover:SetPoint("BOTTOMRIGHT", detail.planValue, "BOTTOMRIGHT", 0, -2)
-    hourHover:EnableMouse(true)
-    hourHover:SetScript("OnEnter", function(self) ShowHourPlans(self, state.selected) end)
-    hourHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    detail.hourHover = hourHover
+    --- An unseen frame over the lines from `first` to `last`, for a hover.
+    local function Hover(first, last, enter)
+        local hover = CreateFrame("Frame", nil, summary)
+        hover:SetPoint("TOPLEFT", first, "TOPLEFT", 0, 2)
+        hover:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 0, -2)
+        hover:EnableMouse(true)
+        hover:SetScript("OnEnter", enter)
+        hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return hover
+    end
+    detail.hourHover = Hover(detail.hourLabel, detail.planValue,
+        function(self) ShowHourPlans(self, state.selected) end)
     -- Hovering the price says how many one craft makes, when it is more
     -- than one.
-    local yieldHover = CreateFrame("Frame", nil, summary)
-    yieldHover:SetPoint("TOPLEFT", detail.rivalLabel, "TOPLEFT", 0, 2)
-    yieldHover:SetPoint("BOTTOMRIGHT", detail.postValue, "BOTTOMRIGHT", 0, -2)
-    yieldHover:EnableMouse(true)
-    yieldHover:SetScript("OnEnter", function(self)
+    Hover(detail.rivalLabel, detail.postValue, function(self)
         local yield = detail.yield
         if not (type(yield) == "number" and yield > 1) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L.Format("Each craft makes %s.", ns.Profit.YieldText(yield)), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    yieldHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- The deposit shows coins only; when it comes back is on its hover.
-    local depositHover = CreateFrame("Frame", nil, summary)
-    depositHover:SetPoint("TOPLEFT", detail.depositLabel, "TOPLEFT", 0, 2)
-    depositHover:SetPoint("BOTTOMRIGHT", detail.depositValue, "BOTTOMRIGHT", 0, -2)
-    depositHover:EnableMouse(true)
-    depositHover:SetScript("OnEnter", function(self)
+    Hover(detail.depositLabel, detail.depositValue, function(self)
         if not detail.depositNote then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(detail.depositNote, 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    depositHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- A click on the profit shows how it adds up (UI/ProfitCard.lua).
     local profitClick = CreateFrame("Button", nil, summary)
@@ -1429,18 +1412,13 @@ local function BuildDetail(parent)
         detail.summaryRows[index].label:Hide()
         detail.summaryRows[index].value:Hide()
     end
-    hourHover:Hide()
+    detail.hourHover:Hide()
     detail.summaryRoom = 13
 
     -- What the craft breaks into, with each chance, under the mouse on the
     -- "If disenchanted" line (from the Enchanting tab, 2026-10-07).
-    local breaks = CreateFrame("Frame", nil, summary)
-    breaks:SetPoint("TOPLEFT", detail.wayRows.disenchant[2], "TOPLEFT", 0, 2)
-    breaks:SetPoint("BOTTOMRIGHT", detail.wayRows.disenchant[1], "BOTTOMRIGHT", 0, -2)
-    breaks:EnableMouse(true)
-    breaks:SetScript("OnEnter", function(self) ShowBreaksInto(self, state.selected) end)
-    breaks:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    detail.breaksInto = breaks
+    detail.breaksInto = Hover(detail.wayRows.disenchant[2], detail.wayRows.disenchant[1],
+        function(self) ShowBreaksInto(self, state.selected) end)
 
     -- Per-item posted limit. Sits with the queue controls because it is the
     -- thing that decides how many you should be adding.
@@ -1629,7 +1607,6 @@ end
 --- above the queue controls, in their order.
 --- The craft pane's time rows: how long one takes and the profit a day.
 local function UpdateTimeRows(detail, analysis)
-    if type(rawget(detail, "timeValue")) ~= "table" then return end
     local CraftTime = ns.CraftTime
     local seconds = analysis.timeSeconds or analysis.craftSeconds
 
@@ -1671,7 +1648,6 @@ end
 --- The gold an hour rows: shown only with "Gold an Hour:" ticked and plans
 --- worked out. The summary grows by two rows while they show.
 local function UpdateHourRows(detail, analysis)
-    if type(rawget(detail, "hourValue")) ~= "table" then return end
     local plans = analysis and analysis.hourPlans
     local best = plans and plans.best
     local rows = detail.summaryRows
@@ -1706,16 +1682,9 @@ local function LayoutSummary(detail)
     local rows = detail.summaryRows
     local shown = {}
 
-    local order = rawget(detail, "summaryOrder")
-    if type(order) == "table" then
-        for _, index in ipairs(order) do
-            local row = rows[index]
-            if row and row.label:IsShown() then shown[#shown + 1] = row end
-        end
-    else
-        for _, row in ipairs(rows) do
-            if row.label:IsShown() then shown[#shown + 1] = row end
-        end
+    for _, index in ipairs(detail.summaryOrder) do
+        local row = rows[index]
+        if row and row.label:IsShown() then shown[#shown + 1] = row end
     end
 
     local skipped = SummarySkipped(detail)
@@ -2801,16 +2770,11 @@ local function BuildList()
     return Narrow(Keep(from, ns.Profit:GetRanked(RankOptions())))
 end
 
--- Picking the tab analysed every recipe in one frame, a stall with a few
--- hundred recipes and a long one with every character's (the owner's
--- report, 2026-11-21, swapping tabs at the auction house). When the tab is
--- picked the list now keeps the rows it had and the ranking runs a few
--- recipes a frame (Profit:BeginRanked, RankOne, FinishRanked: the same
--- steps GetRanked takes), then the list is drawn from it. Any other
--- refresh (a click, a price) still answers at once and drops a ranking
--- under way. Since 2026-12-04 the bags and coins rank across frames too
--- (UI:RefreshActiveTabOverFrames), and so does the first draw, under
--- "Working it out...": it used to be made at login, with the window shut.
+-- When the tab is picked the list keeps the rows it had while the ranking
+-- runs a few recipes a frame (Profit:BeginRanked, RankOne, FinishRanked: the
+-- same steps GetRanked takes), then the list is drawn from it. Bags, coins
+-- and the first draw ("Working it out...") rank across frames too. Any other
+-- refresh (a click, a price) answers at once and drops a ranking under way.
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
@@ -3501,11 +3465,9 @@ local function BuildCrafts(container)
     toolbar:SetScript("OnSizeChanged", FitToolbar)
     FitToolbar()
 
-    -- TIME and A DAY (asked 2026-10-09; A DAY was GOLD/HR until
-    -- 2026-10-16). Kept in Settings (the key still says per hour); off, the
-    -- craft names keep their room. The craft pane always shows both. Its
-    -- switch sits in the window's top bar, left of Lists, while this tab
-    -- is up (2026-12-09), and redraws the list through here.
+    -- TIME and A DAY: the switch in the window's top bar (its key still says
+    -- per hour) redraws the list through here. The craft pane always shows
+    -- both.
     widgets.perDayChanged = function()
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
@@ -3854,10 +3816,8 @@ end
 -- Views: your crafts, and recipes to learn
 --------------------------------------------------------------------------------
 
--- Recipes to learn (UI/RecipeBookView.lua) was asked for 2026-10-05: every
--- recipe of a profession you have not learned, and whether it is worth
--- getting. It is the same question as this tab's, asked before the recipe
--- is bought, so it lives here behind a switch like the Characters tab's.
+-- Recipes to learn (UI/RecipeBookView.lua): every recipe of a profession
+-- you have not learned, and whether it is worth getting.
 -- Without that file (the tests load this one alone) the tab is the crafts.
 local switch = ns.RecipeBookView and ns.RecipeBookView.WithSwitch({
     mainKey = "crafts",
@@ -3868,10 +3828,9 @@ local switch = ns.RecipeBookView and ns.RecipeBookView.WithSwitch({
     corner = function(parent)
         return ns.Upgrades and ns.Upgrades.CreateAltCheckbox and ns.Upgrades:CreateAltCheckbox(parent)
     end,
-    -- Your time (UI/YourTimeView.lua, the owner said build it 2026-10-15):
-    -- farming a craft's materials against selling them and buying them.
-    -- Shuffles (UI/ShuffleView.lua, the owner said build it 2026-10-25):
-    -- every way to turn one item into gold, after RECIPES TO LEARN.
+    -- Your time (UI/YourTimeView.lua): farming a craft's materials against
+    -- selling them and buying them. Shuffles (UI/ShuffleView.lua): every way
+    -- to turn one item into gold.
     extras = (function()
         local list = {}
         -- All Recipes (UI/AllRecipesView.lua, the owner said build it

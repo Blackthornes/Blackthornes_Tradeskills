@@ -297,27 +297,23 @@ local function TallRow(row, tall)
     end
 end
 
+--- True while one of these boxes is being typed in.
+local function Focused(boxes)
+    for _, box in ipairs(boxes) do
+        local edit = box.editBox
+        if edit and edit.HasFocus and edit:HasFocus() then return true end
+    end
+    return false
+end
+
 --- True while one of a row's boxes is being typed in.
 local function Typing(row)
     if not row:IsShown() then return false end
-    local function Focused(box)
-        local edit = box and box.editBox
-        return edit and edit.HasFocus and edit:HasFocus() and true or false
-    end
-    if row.want and row.want:IsShown() and Focused(row.want) then return true end
+    if row.want and row.want:IsShown() and Focused({ row.want }) then return true end
     local spend = rawget(row, "spend")
-    if spend and row.spendHolder:IsShown() then
-        for _, box in ipairs(spend.boxes) do
-            if Focused(box) then return true end
-        end
-    end
+    if spend and row.spendHolder:IsShown() and Focused(spend.boxes) then return true end
     local pay = rawget(row, "maxPay")
-    if pay and row.payHolder:IsShown() then
-        for _, box in ipairs(pay.boxes) do
-            if Focused(box) then return true end
-        end
-    end
-    return false
+    return pay and row.payHolder:IsShown() and Focused(pay.boxes) or false
 end
 
 local function CreateRow(row)
@@ -398,10 +394,6 @@ local function CreateRow(row)
     row.name:SetPoint("RIGHT", row.total, "LEFT", -6, 0)
     row.name:SetWordWrap(false)
 
-    row.sub = Theme.CreateLabel(row, "tiny", "muted")
-    row.sub:SetPoint("TOPLEFT", 40, -17)
-    row.sub:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
-    row.sub:SetWordWrap(false)
 
     -- An item's have and need, in color on its name line; the price is on
     -- the name's hover. On a row with Most I'll Pay the amount box is on the
@@ -449,15 +441,10 @@ local function CreateRow(row)
         local width = Theme.TextWidth and Theme.TextWidth(row.payLabel)
         row.maxPay:SetPoint("LEFT", row.payLabel, "LEFT",
             math.ceil(type(width) == "number" and width or 70) + 6, 0)
-        row.payRule = Theme.CreateLabel(row.payHolder, "tiny", "muted")
-        row.payRule:SetPoint("LEFT", row.maxPay.boxes[3], "RIGHT", 14, 0)
-        row.payRule:SetPoint("RIGHT", row.payHolder, "RIGHT", 0, 0)
-        row.payRule:SetWordWrap(false)
-        -- The list's rule is on the boxes' hover, not beside them.
-        row.payRule:Hide()
+        -- The list's rule (row.payRule) is on the boxes' hover.
         row.payHolder:EnableMouse(true)
         row.payHolder:SetScript("OnEnter", function(self)
-            local note = row.payRule:GetText()
+            local note = row.payRule
             if not note or note == "" then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(note, 1, 1, 1, 1, true)
@@ -556,7 +543,7 @@ end
 local function HideAll(row)
     View:Release(row)
     for _, part in ipairs({ row.chevron, row.icon, row.searchAll, row.total, row.remove,
-        row.itemSearch, row.want, row.name, row.sub, row.count, row.payHolder, row.spendHolder,
+        row.itemSearch, row.want, row.name, row.count, row.payHolder, row.spendHolder,
         row.setBuy, row.setCost, row.setAct, row.setActGold, row.setTag, row.headBuy, row.headCost }) do
         part:Hide()
     end
@@ -694,8 +681,6 @@ local function UpdateRow(row, entry)
     row.name:SetAlpha(line.need <= 0 and 0.5 or 1)
     -- Have and need as a count in color on the name line; the words and
     -- the price each sit on the name's hover.
-    row.sub:SetText(have .. "  " .. price)
-    row.sub:Hide()
     local done = line.need <= 0 and line.want and line.want > 0
     local note = haveWords
     if done then
@@ -715,8 +700,7 @@ local function UpdateRow(row, entry)
 
     if entry.auto then
         -- The queue's own list: how many it needs, nothing to change here.
-        row.want:SetValue(line.want, true)
-        row.want:Hide()
+        -- HideAll has put the amount box away.
     else
         local key = WantKey(entry)
         local focused = row.want.editBox.HasFocus and row.want.editBox:HasFocus()
@@ -743,11 +727,7 @@ end
 function View:ShowMaxPay(row, entry, key)
     local pay = rawget(row, "maxPay")
     if not pay then return end
-    local typing = false
-    for _, box in ipairs(pay.boxes) do
-        local edit = box.editBox
-        if edit.HasFocus and edit:HasFocus() then typing = true end
-    end
+    local typing = Focused(pay.boxes)
     if typing and row.maxPayFor ~= key then
         -- Another item now: what was typed is dropped, not saved on it.
         row.maxPayFor = nil
@@ -765,7 +745,7 @@ function View:ShowMaxPay(row, entry, key)
         local ok, rules = pcall(ns.ListRules.Of, list)
         rule = ok and type(rules) == "table" and tonumber(rules.maxPay) or nil
     end
-    row.payRule:SetText(rule and rule > 0 and L.Format("List rule, %s", Money(rule)) or "")
+    row.payRule = rule and rule > 0 and L.Format("List rule, %s", Money(rule)) or ""
     row.payHolder:Show()
 end
 
@@ -861,11 +841,7 @@ end
 function View:ShowSpend(row, entry)
     local spend = rawget(row, "spend")
     if spend then
-        local typing = false
-        for _, box in ipairs(spend.boxes) do
-            local edit = box.editBox
-            if edit.HasFocus and edit:HasFocus() then typing = true end
-        end
+        local typing = Focused(spend.boxes)
         if typing and row.spendFor ~= entry.key then
             row.spendFor = nil
             spend:Flush()

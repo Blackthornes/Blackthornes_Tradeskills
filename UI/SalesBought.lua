@@ -136,11 +136,7 @@ end
 
 local function UpdateRow(row, data)
     Theme.SetItemIcon(row.icon, data.id)
-    if Theme.SetRowName then
-        Theme.SetRowName(row.name, NameOf(data.id), "normal")
-    else
-        row.name:SetText(NameOf(data.id))
-    end
+    Theme.SetRowName(row.name, NameOf(data.id), "normal")
     ColorName(row.name, data.id)
 
     row.cells.n:SetText(Util.Comma and Util.Comma(data.n) or tostring(data.n))

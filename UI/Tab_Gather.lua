@@ -350,10 +350,6 @@ local function Refresh()
             or L["%d materials with no price data, so the real total is higher"],
             summary.unknown.count)
         or "")
-
-    -- Vendor prices ship with the addon now (Data/VendorPrices.lua), so there
-    -- is no longer a "visit a vendor first" note to show.
-    widgets.vendorNote:SetText("")
 end
 
 --------------------------------------------------------------------------------
@@ -498,10 +494,6 @@ local function Build(container)
 
     widgets.unknownLabel = Theme.CreateLabel(container, "tiny", "warn")
     widgets.unknownLabel:SetPoint("BOTTOMLEFT", 10, 8)
-
-    widgets.vendorNote = Theme.CreateLabel(container, "tiny", "dim")
-    widgets.vendorNote:SetPoint("BOTTOMLEFT", 430, 22)
-    widgets.vendorNote:SetPoint("BOTTOMRIGHT", -10, 22)
 
     -- A name drawn before the client had its item gets its rarity colour when
     -- the item arrives: the rows on screen again, once for a burst, only

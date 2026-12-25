@@ -2014,6 +2014,19 @@ end
 local TAB_PAD = 20
 local TAB_MIN = 56
 
+--- Widen a fixed-width button to its label when the label is longer (a
+--- German one is): never narrower than it was made, never "...". `pad` is
+--- the room the label needs round it (12).
+function Widgets.GrowToFit(button, pad)
+    local label = rawget(button, "label")
+    if type(label) ~= "table" or not Theme.TextWidth then return end
+    local text = Theme.TextWidth(label)
+    local ok, width = pcall(button.GetWidth, button)
+    if type(text) == "number" and ok and type(width) == "number" and text + (pad or 12) > width then
+        button:SetWidth(math.ceil(text + (pad or 12)))
+    end
+end
+
 --- Widths for tabs sized to their names: each name measured with room either
 --- side, and what is left of `room` shared out, a little each, so a strip of
 --- a few tabs does not stretch them wide. Nil when a name cannot be measured,
@@ -2537,6 +2550,10 @@ function Widgets.FitColumns(columns, texts)
     for _, column in ipairs(columns) do
         column.baseWidth = column.baseWidth or column.width
         local need = column.baseWidth or 0
+        if column.money then
+            local width = measure("small", column.sample or Widgets.MONEY_SAMPLE)
+            if type(width) == "number" then need = width + 2 end
+        end
 
         local headings = texts and texts(column) or column.label
         if type(headings) ~= "table" then headings = { headings } end
@@ -2544,17 +2561,6 @@ function Widgets.FitColumns(columns, texts)
         for _, text in ipairs(headings) do
             local width = measure("tiny", text)
             if type(width) == "number" then need = math.max(need, width + room) end
-        end
-
-        if column.money then
-            local width = measure("small", column.sample or Widgets.MONEY_SAMPLE)
-            if type(width) == "number" then
-                need = width + 2
-                for _, text in ipairs(headings) do
-                    local heading = measure("tiny", text)
-                    if type(heading) == "number" then need = math.max(need, heading + room) end
-                end
-            end
         end
 
         column.width = need

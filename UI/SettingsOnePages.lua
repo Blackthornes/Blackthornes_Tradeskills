@@ -677,12 +677,7 @@ function OnePage.queue(kit)
     end)
     kit:Switch(L["Alts Make Sub-Crafts:"], L["The mailbox lists what to send."], OffKey("queueAltCrafting"), function(on)
         Put("queueAltCrafting", on)
-        if ns.Cost and ns.Cost.Changed then
-            ns.Cost:Changed()
-        else
-            ns.Queue:RebuildDependencies()
-            ns.Queue:Notify()
-        end
+        ns.Cost:Changed()
     end)
     kit:Switch(L["Suggest Other Characters:"], L["Points out materials an alt can make for less."],
         OnKey("suggestOtherCharacters"), Writes("suggestOtherCharacters", Redraw))

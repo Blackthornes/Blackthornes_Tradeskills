@@ -179,13 +179,6 @@ local function RestedText(entry)
     return text
 end
 
---- A realm's name to compare by: case, spaces and Forever's "Realm N"
---- server number left out (Util.RealmKey), so every account's characters
---- on one realm list together.
-local function FoldRealm(name)
-    return RealmKey(name)
-end
-
 --- The realm of the character playing: its own record's, else the game's.
 local function HereRealm(characters)
     for _, entry in ipairs(characters) do
@@ -204,19 +197,19 @@ end
 --- before its realm was kept stays under This Realm, so none goes missing.
 local function RealmMatches(entry, here)
     if state.realm == REALM_ALL then return true end
-    local realm = FoldRealm(entry.realm)
+    local realm = RealmKey(entry.realm)
     if state.realm == REALM_HERE then
-        here = FoldRealm(here)
+        here = RealmKey(here)
         return not here or not realm or realm == here
     end
-    return realm == FoldRealm(state.realm)
+    return realm == RealmKey(state.realm)
 end
 
 --- This Realm, All Realms, then every realm a character is on, by name.
 local function RealmOptions(characters)
     local names, seen = {}, {}
     for _, entry in ipairs(characters) do
-        local folded = FoldRealm(entry.realm)
+        local folded = RealmKey(entry.realm)
         if folded and not seen[folded] then
             seen[folded] = true
             names[#names + 1] = entry.realm

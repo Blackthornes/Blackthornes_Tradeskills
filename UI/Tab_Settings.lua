@@ -13,15 +13,6 @@ local Widgets = ns.Widgets
 
 local UI = ns.UI
 
---- A button as wide as its words, so a long word never ends in "...".
-local function FitButton(button)
-    local width = Theme.TextWidth(button.label)
-    local have = button:GetWidth()
-    if width and type(have) == "number" and width + 16 > have then
-        button:SetWidth(math.ceil(width) + 16)
-    end
-end
-
 -- UI:OpenSettings, the old page names and UI:RefreshSettings are in
 -- UI/Main.lua, so every window can reach them.
 
@@ -270,7 +261,7 @@ end
 local function TestButton(row, play)
     local button = Widgets.CreateButton(row, L["Test"], play, { width = 60, height = 20 })
     button:SetPoint("RIGHT", row.control, "LEFT", -8, 0)
-    FitButton(button)
+    Widgets.GrowToFit(button, 16)
     return button
 end
 
@@ -317,10 +308,8 @@ UI.OneSettingsParts = {
                         ns.Config:Set("tooltipDisenchantAllCharacters", on)
                         if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
                     end)
-                if every and every.label then
-                    every.label:ClearAllPoints()
-                    every.label:SetPoint("LEFT", 32, 0)
-                end
+                every.label:ClearAllPoints()
+                every.label:SetPoint("LEFT", 32, 0)
             end
         end
         -- Under Worth More As, set in a little (a Discord ask, 2026-12-06).
@@ -332,10 +321,8 @@ UI.OneSettingsParts = {
                 if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
                 if ns.PostPanel and ns.PostPanel.Refresh then pcall(ns.PostPanel.Refresh, ns.PostPanel) end
             end)
-        if minimums and minimums.label then
-            minimums.label:ClearAllPoints()
-            minimums.label:SetPoint("LEFT", 32, 0)
-        end
+        minimums.label:ClearAllPoints()
+        minimums.label:SetPoint("LEFT", 32, 0)
 
         kit:Section(L["Profession Window"])
         kit:Switch(L["Value:"], L["Beside each recipe's name."],

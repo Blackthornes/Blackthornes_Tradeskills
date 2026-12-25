@@ -73,14 +73,6 @@ function SaleTotal.Confirming()
     return ok and type(list) == "table" and #list > 0
 end
 
---- Whole gold, "1,234".
-function SaleTotal.Gold(copper)
-    local gold = math.floor((tonumber(copper) or 0) / COPPER_PER_GOLD + 0.5)
-    local Util = ns.Util
-    if Util and Util.Comma then return Util.Comma(gold) end
-    return tostring(gold)
-end
-
 --- Money as the counter shows it: gold with its coins in their colours,
 --- silver and copper only while it is under 100g, and "0g" for nothing.
 function SaleTotal.MoneyText(copper)

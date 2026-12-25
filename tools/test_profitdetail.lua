@@ -181,6 +181,7 @@ ns.Widgets = {
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
+ns.Widgets.GrowToFit = function() end
 
 ns.Util = {
     GetItemQualityColor = function() end,

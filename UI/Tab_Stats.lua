@@ -97,18 +97,7 @@ end
 
 --- itemID -> saved name for what you craft, starred and sold. Read from
 --- saved data only.
---- This realm's ledger entries, with the other account's shared sales
---- when Share Sales is on (Mail:Entries), else the ledger alone.
-local function LedgerEntries()
-    local mail = ns.Mail
-    if not mail then return {} end
-    if mail.Entries then
-        local ok, entries = pcall(mail.Entries, mail)
-        if ok and type(entries) == "table" then return entries end
-    end
-    local ok, ledger = pcall(function() return mail:GetLedger() end)
-    return ok and type(ledger) == "table" and type(ledger.entries) == "table" and ledger.entries or {}
-end
+local LedgerEntries = ns.ItemStats.LedgerEntries
 
 local function Candidates()
     local names, picked = {}, {}

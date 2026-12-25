@@ -35,6 +35,7 @@ end
 local function LedgerEntries()
     return Ask(ns.Mail, "Entries") or {}
 end
+ItemStats.LedgerEntries = LedgerEntries
 
 local function Number(value)
     return type(value) == "number" and value == value and value or nil
