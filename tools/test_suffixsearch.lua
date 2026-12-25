@@ -141,7 +141,7 @@ do
     check("the Lead Band in the bags gives its own key", key and key.itemSuffix == WOLF)
     check("cloth has no suffix, so no special key", Posting:GetSearchKey(CLOTH) == nil)
 
-    Posting:CheckPrice(LEAD_BAND, function() end)
+    Scanner:ScanItem(LEAD_BAND, function() end, { itemKey = Posting:GetSearchKey(LEAD_BAND) })
     check("the check searches for the Wolf suffix", sent[#sent] and sent[#sent].itemSuffix == WOLF)
 
     Scanner:ClearSearchState()

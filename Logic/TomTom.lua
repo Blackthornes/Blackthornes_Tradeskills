@@ -42,8 +42,7 @@ function TomTomLink.IsOn()
     if ns.db == nil then return false end
     -- Picked under "Arrow:" (Logic/Polestar.lua); unset keeps this switch.
     -- Polestar picked but not installed now: the old rule, as "Arrow:" in
-    -- Settings reads it (Polestar.ArrowBy). It said TomTom while nothing
-    -- went to TomTom (2026-12-06).
+    -- Settings reads it (Polestar.ArrowBy).
     local by = ns.db.arrowBy
     if by == "polestar" and ns.Polestar and ns.Polestar.Installed and not ns.Polestar.Installed() then by = nil end
     if by ~= nil then return by == "tomtom" end
@@ -206,15 +205,4 @@ function TomTomLink:Clear()
     if uid == nil then return end
     local tomtom = TomTomLink.Addon()
     if tomtom then pcall(tomtom.RemoveWaypoint, tomtom, uid) end
-end
-
---- One line for the arrow check.
-function TomTomLink.CheckLine()
-    if not TomTomLink.Installed() then
-        return "  TomTom: not installed, so the dial shows the way"
-    end
-    if not TomTomLink.IsOn() then
-        return "  TomTom: installed, not used (Settings, Use TomTom)"
-    end
-    return "  TomTom: yes, its arrow shows the way and the dial hides"
 end

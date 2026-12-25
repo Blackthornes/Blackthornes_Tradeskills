@@ -322,25 +322,21 @@ function TradeSales:Shares(entry)
     return shares
 end
 
---- What a trade's items cost in all, or nil when any has no cost known.
-function TradeSales:CostOf(entry)
-    local cost = 0
+-- One field of every item in a trade added up, or nil when any has none.
+local function Sum(entry, field)
+    local total = 0
     for _, item in ipairs(entry.items or {}) do
-        if type(item.c) ~= "number" then return nil end
-        cost = cost + item.c
+        if type(item[field]) ~= "number" then return nil end
+        total = total + item[field]
     end
-    return cost
+    return total
 end
 
+--- What a trade's items cost in all, or nil when any has no cost known.
+function TradeSales:CostOf(entry) return Sum(entry, "c") end
+
 --- What they sell for in all at auction, or nil when any has no price known.
-function TradeSales:ValueOf(entry)
-    local value = 0
-    for _, item in ipairs(entry.items or {}) do
-        if type(item.v) ~= "number" then return nil end
-        value = value + item.v
-    end
-    return value
-end
+function TradeSales:ValueOf(entry) return Sum(entry, "v") end
 
 --- Why a trade waits, for its row, or nil.
 function TradeSales:ReasonText(entry)

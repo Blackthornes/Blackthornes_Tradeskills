@@ -52,12 +52,16 @@ AHBuys.SETTLE_WINDOW = 10
 
 --- This character's purchases, oldest first: { {itemID, quantity, at}, ... }.
 -- Per character, because the mail goes to the one who bought.
-function AHBuys:GetList(create)
+local function RecordList(field, create)
     local record = ns.Recipes and ns.Recipes.GetCharacterRecord
         and ns.Recipes:GetCharacterRecord(create)
     if not record then return nil end
-    if create and type(record.ahBuys) ~= "table" then record.ahBuys = {} end
-    return type(record.ahBuys) == "table" and record.ahBuys or nil
+    if create and type(record[field]) ~= "table" then record[field] = {} end
+    return type(record[field]) == "table" and record[field] or nil
+end
+
+function AHBuys:GetList(create)
+    return RecordList("ahBuys", create)
 end
 
 local function Now() return time() end
@@ -66,39 +70,27 @@ local function Now() return time() end
 --- { {itemID, quantity, paid, estimate, at}, ... }. paid is nil when the
 --- client never said; estimate is nil when the item had no price.
 function AHBuys:GetPaidList(create)
-    local record = ns.Recipes and ns.Recipes.GetCharacterRecord
-        and ns.Recipes:GetCharacterRecord(create)
-    if not record then return nil end
-    if create and type(record.ahPaid) ~= "table" then record.ahPaid = {} end
-    return type(record.ahPaid) == "table" and record.ahPaid or nil
+    return RecordList("ahPaid", create)
+end
+
+--- Drop from a list what is unreadable, older than `age` or past MAX_KEPT.
+local function Trim(list, age)
+    if not list then return end
+    local now = Now()
+    for i = #list, 1, -1 do
+        local buy = list[i]
+        if type(buy) ~= "table" or not tonumber(buy.itemID) or (tonumber(buy.quantity) or 0) <= 0
+            or now - (tonumber(buy.at) or 0) > age then
+            table.remove(list, i)
+        end
+    end
+    while #list > AHBuys.MAX_KEPT do table.remove(list, 1) end
 end
 
 --- Drop what is too old to be in the mail any more, and anything unreadable.
 function AHBuys:Prune(list)
-    list = list or self:GetList(false)
-    local now = Now()
-    if list then
-        for i = #list, 1, -1 do
-            local buy = list[i]
-            if type(buy) ~= "table" or not tonumber(buy.itemID) or (tonumber(buy.quantity) or 0) <= 0
-                or now - (tonumber(buy.at) or 0) > self.MAX_AGE then
-                table.remove(list, i)
-            end
-        end
-        while #list > self.MAX_KEPT do table.remove(list, 1) end
-    end
-
-    local paid = self:GetPaidList(false)
-    if paid then
-        for i = #paid, 1, -1 do
-            local buy = paid[i]
-            if type(buy) ~= "table" or not tonumber(buy.itemID) or (tonumber(buy.quantity) or 0) <= 0
-                or now - (tonumber(buy.at) or 0) > self.PAID_MAX_AGE then
-                table.remove(paid, i)
-            end
-        end
-        while #paid > self.MAX_KEPT do table.remove(paid, 1) end
-    end
+    Trim(list or self:GetList(false), self.MAX_AGE)
+    Trim(self:GetPaidList(false), self.PAID_MAX_AGE)
 end
 
 --- Units of an item bought on the auction house at or after `at`: listings
@@ -256,18 +248,15 @@ end
 
 -- The purchases the client was asked for and has not answered yet, oldest
 -- first: { {itemID, quantity, at, auctionID, money, price, quoted, spent}, ... }.
--- A list, not one: a buyout clicked while a commodity's answer is still on
--- its way overwrote the commodity, and the commodity's answer then wrote the
--- buyout's item at the commodity's gold (a player's report 2026-12-12).
+-- A list, not one: a buyout can be clicked while a commodity's answer is
+-- still on its way.
 AHBuys.awaiting = nil
 
 -- Purchases the client confirmed before all their gold left, oldest first:
 -- { {entry, at, spent, due, ledgerBuy}, ... }. Each is priced by the gold that
 -- leaves for it, or keeps the buyout or quote when none is seen in time.
 -- `due` is the buyout or quote: gold can leave in parts, one for each seller
--- of a commodity bought from several, and the first part alone was taken
--- for the whole price (a card's "Bought For:" read a third of what it
--- cost, a player's report 2026-12-19).
+-- of a commodity bought from several.
 AHBuys.settling = nil
 
 -- The gold last seen, to tell how much left at each change.
@@ -277,8 +266,7 @@ AHBuys.moneySeen = nil
 --- player looked them up (Prices:CostBeforeLook): the vendor's price for
 --- what a vendor sells, else up the auction listings. A shop with only a
 --- few in stock, or one set to Buy past on the Level Up tab, is passed over
---- as the list passes it over (3 Earthroot "expected" 2s 40c from such a
---- shop while the list showed 3s 60c, a player's report 2026-11-30).
+--- as the list passes it over.
 function AHBuys:Estimate(itemID, quantity)
     local vendor = ns.Vendor and ns.Vendor.GetUnitPrice and ns.Vendor:GetUnitPrice(itemID)
     if vendor and ns.Vendor.IsLimited and ns.Vendor:IsLimited(itemID) then vendor = nil end
@@ -502,9 +490,7 @@ end
 
 --- A purchase failed. A commodity's failure is the oldest commodity asked
 --- for; an error from the auction house is the oldest ask, since the game
---- answers in order. (It was the newest: a refused buyout and then a good
---- one wrote down the refused item at the good one's price, a bug pass,
---- 2026-12-14.)
+--- answers in order.
 function AHBuys:Fail(kind)
     local waits = self.awaiting
     if type(waits) ~= "table" then self.awaiting = nil return end
@@ -619,10 +605,7 @@ function AHBuys:OnConfirmCommodities(itemID, quantity)
 end
 
 -- The item searches answered this visit, newest first, so a buyout can be
--- matched to its listing whichever search showed it. Only the last one was
--- kept, and a buyout went uncounted when another item's search answered
--- between opening its listings and the click (Check Prices Ahead, a page
--- scan's follow-up, Snipe, Buy One; a bug pass, 2026-12-14).
+-- matched to its listing whichever search showed it.
 AHBuys.itemKeys = nil
 AHBuys.KEYS_KEPT = 20
 

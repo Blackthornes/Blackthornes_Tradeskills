@@ -96,10 +96,8 @@ end
 --- How many of an item one bag slot holds. 1 when the game does not say, so
 --- a batch is too small rather than too big.
 function BagsFull.MaxStack(itemID)
-    -- The retail call is GetItemMaxStackSizeByID; it was asked for under a
-    -- name the client does not have, so every batch was sized as if nothing
-    -- stacked. The kept item-info read (Posting uses the same two) comes
-    -- first, since a scan has usually filled it already.
+    -- The kept item-info read (Posting uses the same two) comes first, since
+    -- a scan has usually filled it already.
     local util = ns.Util
     if util and type(util.GetMaxStackSize) == "function" then
         local ok, stack = pcall(util.GetMaxStackSize, itemID)

@@ -106,6 +106,7 @@ ns.Inventory = { GetBagCounts = function()
 end }
 
 assert(loadfile(lfs_cwd .. "/Logic/Disenchant.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/DisenchantLedger.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/DisenchantLog.lua"))("Blackthornes_TS", ns)
 
 local Disenchant, Log = ns.Disenchant, ns.DisenchantLog

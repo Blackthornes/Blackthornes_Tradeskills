@@ -1,10 +1,8 @@
 -- Blackthornes Tradeskills -- Logic/MethodProfit.lua
 -- What you made, by the way you made it.
 --
--- Asked by a player on 2026-10-11 (the owner agreeing): is there a place that
--- shows the profit from crafting, disenchanting, vendoring and flipping
--- individual items? The Sales tab knew auction profit for crafted items only,
--- and the gold chart knows sources but not items. This brings them together:
+-- The Sales tab knows auction profit for crafted items only, and the gold
+-- chart knows sources but not items. This brings them together:
 --
 --   Crafted       auction sales of things you made, against what they cost
 --   Flipped       auction sales of things you bought on the auction house
@@ -706,6 +704,16 @@ function MethodProfit:Summary(from, to, opts)
     for _, method in ipairs(self.METHODS) do methods[method.key] = NewGroup() end
     local costs = ns.CraftedCost and ns.CraftedCost:NewSaleCache() or {}
 
+    -- Which profession made or gathered it (false: none known), once an item.
+    local function NoteProfession(key, item, itemID)
+        if item.profession ~= nil then return end
+        if key == "crafted" and ns.CraftedCost and ns.CraftedCost.ProfessionOf then
+            item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
+        elseif key == "farmed" then
+            item.profession = self:GatherProfession(itemID) or false
+        end
+    end
+
     -- Auction sales, from the ledger.
     local mail = ns.Mail
     if mail and (mail.Entries or mail.GetLedger) then
@@ -737,12 +745,7 @@ function MethodProfit:Summary(from, to, opts)
                 if key == "other" and self:Farmed(itemID, farmed) then key = "farmed" end
 
                 local item = Add(methods[key], itemID, units, income, each and each * units or nil, entry.name)
-                if key == "crafted" and item.profession == nil and ns.CraftedCost
-                    and ns.CraftedCost.ProfessionOf then
-                    item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
-                elseif key == "farmed" and item.profession == nil then
-                    item.profession = self:GatherProfession(itemID) or false
-                end
+                NoteProfession(key, item, itemID)
             elseif (entry.kind == "expired" or entry.kind == "removed") and t >= from and t < to
                 and SoldBy(entry, who) then
                 -- A listing that came back lost its deposit. It goes under
@@ -757,12 +760,7 @@ function MethodProfit:Summary(from, to, opts)
                     end
                     if key == "other" and self:Farmed(itemID, farmed) then key = "farmed" end
                     local item = AddLost(methods[key], itemID, lost)
-                    if key == "crafted" and item.profession == nil and ns.CraftedCost
-                        and ns.CraftedCost.ProfessionOf then
-                        item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
-                    elseif key == "farmed" and item.profession == nil then
-                        item.profession = self:GatherProfession(itemID) or false
-                    end
+                    NoteProfession(key, item, itemID)
                 end
             end
         end
@@ -796,12 +794,7 @@ function MethodProfit:Summary(from, to, opts)
             item.traded = (item.traded or 0) + units
             methods[key].traded = methods[key].traded + units
             tradedIn = tradedIn + income
-            if key == "crafted" and item.profession == nil and ns.CraftedCost
-                and ns.CraftedCost.ProfessionOf then
-                item.profession = ns.CraftedCost:ProfessionOf(itemID, costs) or false
-            elseif key == "farmed" and item.profession == nil then
-                item.profession = self:GatherProfession(itemID) or false
-            end
+            NoteProfession(key, item, itemID)
         end)
     end
 

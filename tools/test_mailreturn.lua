@@ -255,8 +255,8 @@ inbox = {
 Open()
 SendBack(2)
 check("the game was asked to send it back",            sentBack[1], 2)
-check("its gold is not counted",                       MailHaul:Current().total, 0)
-check("nor the letter",                                MailHaul:Current().letters, 0)
+check("its gold is not counted",                       MailHaul.visit.total, 0)
+check("nor the letter",                                MailHaul.visit.letters, 0)
 check("walking away makes no haul",                    Close(), nil)
 check("and saves nothing",                             #MailHaul:GetHistory(), historyBefore)
 
@@ -264,7 +264,7 @@ check("and saves nothing",                             #MailHaul:GetHistory(), h
 inbox = { { sender = "Trader", subject = "cloth", cod = 5000, items = { { itemID = CLOTH, count = 20 } } } }
 Open()
 SendBack(1)
-check("its items are not counted",                     MailHaul:Current().items.other, nil)
+check("its items are not counted",                     MailHaul.visit.items.other, nil)
 check("so walking away makes no haul either",          Close(), nil)
 
 -- One letter taken, another sent back, in the same visit.
@@ -289,7 +289,7 @@ inbox = { Sold("Linen Bag", 7000) }
 Open()
 ReturnInboxItem(1)
 Take(1, 7000)
-check("a sale is still collected",                     MailHaul:Current().total, 7000)
+check("a sale is still collected",                     MailHaul.visit.total, 7000)
 Close()
 
 -- A list that has changed since the last reading, or an index with no mail.
@@ -300,7 +300,7 @@ ReturnInboxItem(2)
 ReturnInboxItem(9)
 Mail:Read()
 Take(2, 3000)
-check("the letter taken still counts",                 MailHaul:Current().total, 3000)
+check("the letter taken still counts",                 MailHaul.visit.total, 3000)
 Close()
 
 -- The purse is the truth even when nothing watched the letter go.
@@ -308,7 +308,7 @@ inbox = { { sender = "Guildmate", subject = "for the raid", money = 50000 } }
 Open()
 table.remove(inbox, 1)
 Mail:Read()
-check("gold that never reached the purse is not counted", MailHaul:Current().total, 0)
+check("gold that never reached the purse is not counted", MailHaul.visit.total, 0)
 Close()
 
 --------------------------------------------------------------------------------

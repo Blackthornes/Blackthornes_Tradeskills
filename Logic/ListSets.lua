@@ -507,7 +507,8 @@ function ListSets:Stop()
     Changed()
 end
 
-function ListSets:Init()
+-- The events go in when the world loads (the lifecycle in Core/Init.lua).
+function ListSets:OnEnable()
     ns.RegisterEvent(self, "COMMODITY_SEARCH_RESULTS_UPDATED", function(_, _, itemID) ListSets:Results(itemID) end)
     ns.RegisterEvent(self, "ITEM_SEARCH_RESULTS_UPDATED", function(_, _, itemKey) ListSets:SingleResults(itemKey) end)
     ns.RegisterEvent(self, "COMMODITY_PRICE_UPDATED", function(_, _, _, total) ListSets:PriceUpdated(total) end)
@@ -516,6 +517,3 @@ function ListSets:Init()
     ns.RegisterEvent(self, "COMMODITY_PURCHASE_FAILED", function() ListSets:Failed() end)
     ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() ListSets:Stop() end)
 end
-
--- The events go in when the world loads (the lifecycle in Core/Init.lua).
-function ListSets:OnEnable() self:Init() end

@@ -71,14 +71,23 @@ function TSMPrices:Loaded()
     return self.Api() ~= nil
 end
 
---- The source the player typed, trimmed, or nil for the usual DBRecent.
-function TSMPrices.Typed()
-    local text = ns.Config and ns.Config:Get("tsmPriceSource")
+--- What the player typed in a source box, trimmed, or nil when it is empty.
+local function Trimmed(key)
+    local text = ns.Config and ns.Config:Get(key)
     if type(text) ~= "string" then return nil end
     text = text:match("^%s*(.-)%s*$")
-    if text == "" or text:lower() == TSMPrices.DEFAULT_SOURCE:lower() then return nil end
+    return text ~= "" and text or nil
+end
+
+--- The source the player typed, or nil for the usual DBRecent.
+function TSMPrices.Typed()
+    local text = Trimmed("tsmPriceSource")
+    if text and text:lower() == TSMPrices.DEFAULT_SOURCE:lower() then return nil end
     return text
 end
+
+--- The gear source the player typed, or nil when the box is empty.
+function TSMPrices.GearTyped() return Trimmed("tsmGearPriceSource") end
 
 --- false when TSM says the typed source is not one it knows; true when it
 --- is, or when TSM can't say (not loaded, or no check call).
@@ -105,15 +114,6 @@ end
 function TSMPrices:SourceRefused()
     local text = self.Typed()
     return text ~= nil and self:Loaded() and not self:SourceValid(text)
-end
-
---- The gear source the player typed, trimmed, or nil when the box is empty.
-function TSMPrices.GearTyped()
-    local text = ns.Config and ns.Config:Get("tsmGearPriceSource")
-    if type(text) ~= "string" then return nil end
-    text = text:match("^%s*(.-)%s*$")
-    if text == "" then return nil end
-    return text
 end
 
 --- True while a typed gear source is one TSM says it doesn't know.
@@ -158,17 +158,14 @@ end
 --- TSM's price for one, in copper, or nil. Same `which` as Prices:GetValue.
 function TSMPrices:GetValue(itemID, which)
     if type(itemID) ~= "number" or not self:IsOn() then return nil end
-    local source = self.SOURCES[which or "market"]
+    local key = which or "market"
+    local source = self.SOURCES[key]
     if not source then return nil end
-    local custom
-    if (which or "market") == "market" then
-        local picked = self:MarketSource()
-        if picked ~= source then custom = picked end
-    end
+    local custom = key == "market" and self:MarketSource() or nil
+    if custom == source then custom = nil end
     local api = self.Api()
     if not api then return nil end
 
-    local key = which or "market"
     local kept = cache[key]
     if not kept then kept = {}; cache[key] = kept end
     local now = GetTime and GetTime() or 0

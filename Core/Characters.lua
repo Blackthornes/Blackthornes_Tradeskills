@@ -23,6 +23,7 @@ local function Fold(text)
     if text == "" then return nil end
     return text:lower()
 end
+Characters.Fold = Fold
 
 --- true or false when both are strings, nil when either is missing.
 local function SameText(a, b)

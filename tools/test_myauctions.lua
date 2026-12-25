@@ -34,7 +34,12 @@ ns.Util = {
 ns.Config = { GetCharacterKey = function() return "Player-1" end }
 ns.Characters = { IsPlaying = function(_, key) return key == "Player-1" end }
 ns.Scanner = { isAuctionHouseOpen = true }
-ns.Posting = { IsThrottled = function() return false end }
+ns.Posting = {
+    IsThrottled = function() return false end,
+    DepositFromRecord = function(record, quantity)
+        return record and math.max(1, math.floor(record.unit * quantity + 0.5)) or nil
+    end,
+}
 
 -- Prices: item 1 undercut (rival 40 under your 48), item 2 you are cheapest,
 -- item 3 scanned two hours ago, item 4 undercut by 1 on a stack of 20.

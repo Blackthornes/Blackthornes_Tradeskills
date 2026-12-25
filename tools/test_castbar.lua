@@ -5,10 +5,10 @@ local ns = {}
 local events, printed = {}, {}
 ns.NewModule = function(name)
   local m = {}
-  function m:RegisterEvent(event, fn) events[event] = fn end
   ns[name] = m
   return m
 end
+ns.RegisterPlayerEvent = function(_, event, fn) events[event] = fn end
 ns.RegisterCommand = function(name, _, fn) ns["cmd_" .. name] = fn end
 ns.Print = function(msg) printed[#printed + 1] = msg end
 ns.Warn = ns.Print

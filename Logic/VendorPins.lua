@@ -241,8 +241,8 @@ function VendorPins:Learn(items, recipes)
     return true
 end
 
--- Road to 300 asks SeenAt for each step's trainer and vendors, and each ask
--- built Known() whole (half of a 120 ms stall, 2026-12-02). The shipped
+-- Road to 300 asks SeenAt for each step's trainer and vendors, so an ask
+-- must not build Known() whole. The shipped
 -- spots are sorted by name once (`namesIndex`, kept while the shipped table
 -- is the same table); the account's own once a frame (OwnSorted).
 local namesIndex = {}
@@ -331,9 +331,8 @@ function VendorPins:SeenAt(name, zone, kind)
 end
 
 -- The Level Up tab's Learn Next view asks RecipeSellers several times for
--- each of about 2,350 recipes. Each ask built Known(): a fresh copy of every
--- shipped vendor. That was about 80% of a 200 ms stall and 97 MB of junk,
--- each time the view showed (a player's clip, 2026-12-02). The shipped spots
+-- each of about 2,350 recipes, so an ask must not build Known(), a fresh
+-- copy of every shipped vendor. The shipped spots
 -- never change in play, so which shipped vendors sell a recipe item is
 -- worked out once (`sellersIndex`, kept while the shipped table is the same
 -- table). The account's own are sorted out afresh each frame (OwnSorted), so

@@ -38,12 +38,13 @@ function AuctionatorPrices:IsOn()
     return not (ns.Config and ns.Config:Get("auctionatorPrices") == false)
 end
 
---- Auctionator's price call, or nil when Auctionator is not loaded.
-function AuctionatorPrices.Call()
+--- One of Auctionator's calls (its price call when none is named), or nil
+--- when Auctionator is not loaded or has none by that name.
+function AuctionatorPrices.Call(name)
     local addon = rawget(_G, "Auctionator")
     local api = type(addon) == "table" and type(addon.API) == "table" and addon.API.v1
-    if type(api) ~= "table" or type(api.GetAuctionPriceByItemID) ~= "function" then return nil end
-    return api.GetAuctionPriceByItemID
+    local call = type(api) == "table" and api[name or "GetAuctionPriceByItemID"]
+    return type(call) == "function" and call or nil
 end
 
 function AuctionatorPrices:Loaded()
@@ -77,18 +78,10 @@ function AuctionatorPrices:GetValue(itemID, which)
     return value
 end
 
---- Auctionator's age call, or nil when this Auctionator has none.
-function AuctionatorPrices.AgeCall()
-    local addon = rawget(_G, "Auctionator")
-    local api = type(addon) == "table" and type(addon.API) == "table" and addon.API.v1
-    if type(api) ~= "table" or type(api.GetAuctionAgeByItemID) ~= "function" then return nil end
-    return api.GetAuctionAgeByItemID
-end
-
 --- How many whole days ago Auctionator last saw the item, or nil.
 function AuctionatorPrices:AgeDays(itemID)
     if type(itemID) ~= "number" or not self:IsOn() then return nil end
-    local call = self.AgeCall()
+    local call = self.Call("GetAuctionAgeByItemID")
     if not call then return nil end
 
     local now = GetTime and GetTime() or 0

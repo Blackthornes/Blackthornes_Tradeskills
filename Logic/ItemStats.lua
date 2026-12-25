@@ -14,20 +14,6 @@
 
 local _, ns = ...
 
--- Every saved price reading, in either history layout (Data/Prices.lua keeps
--- them flat; an old save keeps a table per reading).
-local function EachReading(history)
-    local P = ns.Prices
-    if P and P.EachReading then return P.EachReading(history) end
-    local i = 0
-    return function()
-        i = i + 1
-        local point = type(history) == "table" and history[i]
-        if type(point) ~= "table" then return nil end
-        return i, point.t, point.m, point.q
-    end
-end
-
 local ItemStats = ns.NewModule("ItemStats")
 
 local DAY = 24 * 3600
@@ -85,7 +71,7 @@ local function WorthBefore(itemID, record, now, suffix)
 
     local oldestT, oldestM
     if isRecord then
-        for _, t, m in EachReading(record.history) do oldestT, oldestM = t, m break end
+        for _, t, m in ns.Prices.EachReading(record.history) do oldestT, oldestM = t, m break end
     end
     if market and Number(oldestT) and now - oldestT >= 5 * DAY and Number(oldestM) then
         return oldestM, market
@@ -114,7 +100,7 @@ local function Craft(itemID)
     local yield = Number(analysis.yield) or 1
     if yield <= 0 then yield = 1 end
 
-    local craft = {
+    return {
         recipeID = recipeID,
         costEach = Number(analysis.costPerUnit),
         profitEach = Number(analysis.profitPerUnit),
@@ -122,23 +108,7 @@ local function Craft(itemID)
         cutEach = Number(analysis.cut) and analysis.cut / yield or nil,
         depositEach = Number(analysis.deposit) and analysis.deposit / yield or nil,
         reason = analysis.reason,
-        materials = {},
     }
-
-    local cost = Ask(ns.Cost, "GetCraftCost", recipeID)
-    for _, reagent in ipairs(type(cost) == "table" and cost.reagents or {}) do
-        if type(reagent) == "table" and reagent.itemID then
-            craft.materials[#craft.materials + 1] = {
-                itemID = reagent.itemID,
-                quantity = Number(reagent.quantity) or 1,
-                each = Number(reagent.lineCost) and reagent.lineCost / yield or nil,
-                source = reagent.source,
-            }
-        end
-    end
-    table.sort(craft.materials, function(a, b) return (a.each or 0) > (b.each or 0) end)
-
-    return craft
 end
 
 --- The cheapest price by day of the week and hour, from the last seven
@@ -148,7 +118,7 @@ end
 local function Heat(itemID, now, suffix)
     local points = Ask(ns.PriceHistory, "GetPoints", itemID, WEEK, now, suffix) or {}
     local sums, counts = {}, {}
-    local total, n = 0, 0
+    local n = 0
 
     for _, point in ipairs(points) do
         local price, t = Number(point.p), Number(point.t)
@@ -159,13 +129,12 @@ local function Heat(itemID, now, suffix)
             counts[wday] = counts[wday] or {}
             sums[wday][hour + 1] = (sums[wday][hour + 1] or 0) + price
             counts[wday][hour + 1] = (counts[wday][hour + 1] or 0) + 1
-            total, n = total + price, n + 1
+            n = n + 1
         end
     end
 
     local heat = { cells = {}, count = n }
     if n == 0 then return heat end
-    heat.average = total / n
 
     for wday = 1, 7 do
         heat.cells[wday] = {}
@@ -183,7 +152,6 @@ local function Heat(itemID, now, suffix)
     local best = Ask(ns.PriceHistory, "GetBestTimes", itemID, now, suffix)
     if type(best) == "table" and best.ready and not best.steady then
         heat.buyHour, heat.sellHour = best.buyHour, best.sellHour
-        heat.buyBelow, heat.sellAbove = best.buyBelow, best.sellAbove
     elseif type(best) == "table" and best.steady then
         heat.steady = true
     end
@@ -197,10 +165,8 @@ local function Listings(itemID)
 
     local listings = {
         sold = summary.sold or 0,
-        soldUnits = summary.soldUnits or 0,
         expired = summary.expired or 0,
         cancelled = summary.cancelled or 0,
-        net = summary.net or 0,
         sellThrough = summary.sellThrough,
     }
 
@@ -209,7 +175,7 @@ local function Listings(itemID)
         if type(entry) == "table" and entry.kind == "sold" and Number(entry.net) then
             local each = entry.net / math.max(1, Number(entry.quantity) or 1)
             if not listings.bestEach or each > listings.bestEach then
-                listings.bestEach, listings.bestAt = each, entry.t
+                listings.bestEach = each
             end
         end
     end
@@ -370,7 +336,7 @@ function ItemStats:Build(itemID, now, suffix)
     -- scan with no count (a look that read only part of the book) is left
     -- out rather than drawn as none listed.
     stats.stock = {}
-    for _, t, m, q in EachReading(priced and priced.history) do
+    for _, t, m, q in ns.Prices.EachReading(priced and priced.history) do
         if Number(t) and Number(q) then
             stats.stock[#stats.stock + 1] = { t = t, q = Number(q) or 0, m = Number(m) }
         end

@@ -27,9 +27,7 @@ end
 local REPLICATE_COOLDOWN = 15 * 60
 
 -- How long to wait for the quick full scan to answer before scanning page by
--- page instead. It was six seconds, and as the auction house filled up the
--- server took longer than that to build the snapshot: every quick scan gave
--- way to the page-by-page one even hours after the last (2026-10-03).
+-- page instead.
 -- An answer that comes later still is read anyway; see
 -- REPLICATE_ITEM_LIST_UPDATE.
 local QUICK_SCAN_WAIT = 30
@@ -678,10 +676,8 @@ end
 --- Start (or restart) the wait for the next page of a sweep to answer.
 --
 -- Armed each time a request actually goes out, the first query and every
--- page after it, and stopped when a page lands. It used to be armed once, on
--- the first query, and never again. Paging is paced at eight requests in
--- fifteen seconds, so a sweep still going strong reached page 8 just as that
--- one timer ran out, and was declared dead while it was waiting its turn.
+-- page after it, and stopped when a page lands: a long sweep outlives any
+-- one timer.
 function Scanner:ArmBrowseTimeout()
     if self.browseTimeout then self.browseTimeout:Cancel() end
 
@@ -710,6 +706,20 @@ function Scanner:StopBrowseTimeout()
     end
 end
 
+function Scanner:StopQuickTimeout()
+    if self.timeoutHandle then
+        self.timeoutHandle:Cancel()
+        self.timeoutHandle = nil
+    end
+end
+
+--- "3 listings ignored: priced above 500g".
+local function TooDearLine(count)
+    local ceiling = Util.FormatMoney(ns.Prices.MAX_CREDIBLE_COPPER, { noColor = true, short = true })
+    if count == 1 then return L.Format("%s listing ignored: priced above %s", Util.Comma(count), ceiling) end
+    return L.Format("%s listings ignored: priced above %s", Util.Comma(count), ceiling)
+end
+
 function Scanner:Report(...)
     if self.verbose then
         ns.Print(...)
@@ -720,9 +730,7 @@ end
 
 -- @param event, added  as the game sends them. AUCTION_HOUSE_BROWSE_RESULTS_ADDED
 --   hands over the rows of the new page; they are added to the rows this
---   sweep already holds. The whole list was read again for every page, and
---   it grows with each one: thousands of rows a page late in a long sweep.
---   Any other call reads the whole list, as before.
+--   sweep already holds. Any other call reads the whole list.
 function Scanner:OnBrowseResults(event, added)
     if not self.isBrowsing then
         -- Somebody else's query filled the shared results -- the player's own
@@ -1108,14 +1116,7 @@ function Scanner:CommitBrowseResults(results, opts)
         -- quietly dropped.
         implausible = implausible + ns.Prices:TakeImplausibleCount()
 
-        if implausible > 0 then
-            local ceiling = Util.FormatMoney(ns.Prices.MAX_CREDIBLE_COPPER, { noColor = true, short = true })
-            if implausible == 1 then
-                ns.Print(L.Format("%d listing ignored: priced above %s", implausible, ceiling))
-            else
-                ns.Print(L.Format("%d listings ignored: priced above %s", implausible, ceiling))
-            end
-        end
+        if implausible > 0 then ns.Print(TooDearLine(implausible)) end
 
         for _, itemID in ipairs(lonelyLow) do unsettled[#unsettled + 1] = itemID end
         self:FollowUpOwned(unsettled, crafts)
@@ -1245,19 +1246,13 @@ function Scanner:REPLICATE_ITEM_LIST_UPDATE()
     -- and real rows that come after still take over.
     if not answered then
         if self.quickOnly or self.stoppedWaiting then return end
-        if self.timeoutHandle then
-            self.timeoutHandle:Cancel()
-            self.timeoutHandle = nil
-        end
+        self:StopQuickTimeout()
         ns.Print(L["the quick full scan came back empty, so scanning page by page instead"])
         self:StartBrowseScan()
         return
     end
 
-    if self.timeoutHandle then
-        self.timeoutHandle:Cancel()
-        self.timeoutHandle = nil
-    end
+    self:StopQuickTimeout()
 
     self.awaitingReplicate = false
     self.scanHouse = self.replicateHouse or self:HouseNow()
@@ -1697,14 +1692,7 @@ function Scanner:ReadReplicateResults(numItems, reread)
 
                 implausible = implausible + ns.Prices:TakeImplausibleCount()
 
-                if implausible > 0 then
-                    local ceiling = Util.FormatMoney(ns.Prices.MAX_CREDIBLE_COPPER, { noColor = true, short = true })
-                    if implausible == 1 then
-                        Say(L.Format("%s listing ignored: priced above %s", Util.Comma(implausible), ceiling))
-                    else
-                        Say(L.Format("%s listings ignored: priced above %s", Util.Comma(implausible), ceiling))
-                    end
-                end
+                if implausible > 0 then Say(TooDearLine(implausible)) end
 
                 if ns.UI and ns.UI.OnScanComplete then
                     ns.UI:OnScanComplete({ items = recorded, soldOut = soldOut })
@@ -1746,15 +1734,9 @@ function Scanner:ReadReplicateResults(numItems, reread)
 end
 
 function Scanner:CancelScan()
-    if self.browseTimeout then
-        self.browseTimeout:Cancel()
-        self.browseTimeout = nil
-    end
+    self:StopBrowseTimeout()
 
-    if self.timeoutHandle then
-        self.timeoutHandle:Cancel()
-        self.timeoutHandle = nil
-    end
+    self:StopQuickTimeout()
 
     -- A page-by-page sweep stopped partway keeps the pages it read, as a
     -- quick scan keeps its rows. A whole sweep takes minutes, and walking
@@ -2530,9 +2512,7 @@ end
 Scanner.REDRAW_TABS = { disenchanting = 0.2, deals = 0.2, profit = 2 }
 
 --- A search the addon did not start taught a new price: redraw the tab
---- showing it, once for a burst of results. Nothing redrew before, so
---- Buy for on the Disenchanting tab kept a listing someone had bought
---- until something else happened to redraw it.
+--- showing it, once for a burst of results.
 --- @param slow seconds to wait instead, when many answers are coming: each
 ---   redraw works the whole list out again
 function Scanner:RedrawAfterLearn(slow)

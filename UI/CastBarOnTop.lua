@@ -163,8 +163,7 @@ end
 
 -- Only the player's casts are wanted (ns.RegisterPlayerEvent).
 local function RegisterForPlayer(event, fn)
-    if ns.RegisterPlayerEvent then return ns.RegisterPlayerEvent(CastBar, event, fn) end
-    return CastBar:RegisterEvent(event, fn)
+    return ns.RegisterPlayerEvent(CastBar, event, fn)
 end
 RegisterForPlayer("UNIT_SPELLCAST_START", CastBar.OnCastStart)
 RegisterForPlayer("UNIT_SPELLCAST_STOP", CastBar.OnCastEnd)

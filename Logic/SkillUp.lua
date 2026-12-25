@@ -126,72 +126,7 @@ local SOURCES = {
             return TierFrom(value), value
         end,
     },
-    {
-        key = "difficulty",
-        label = "GetRecipeInfo().difficulty",
-        read = function(_, info)
-            local value = info and info.difficulty
-            return TierFrom(value), value
-        end,
-    },
-    {
-        key = "recipeDifficulty",
-        label = "C_TradeSkillUI.GetRecipeDifficulty()",
-        read = function(recipeID)
-            if not Util.HasFunction("C_TradeSkillUI.GetRecipeDifficulty") then return nil end
-
-            local ok, value = pcall(C_TradeSkillUI.GetRecipeDifficulty, recipeID)
-            if not ok then return nil end
-
-            return TierFrom(value), value
-        end,
-    },
-    {
-        key = "legacyList",
-        label = "GetTradeSkillInfo() by recipe name",
-        read = function(_, info)
-            local byName = SkillUp.legacyByName
-            local name = info and info.name
-
-            if not byName or not name then return nil end
-
-            local entry = byName[name]
-            if not entry then return nil end
-
-            return entry.tier, entry.tier
-        end,
-    },
 }
-
---- Index the classic profession list by recipe name.
---
--- The old API is indexed by position in an open profession window rather than
--- by recipe ID, so the only thing the two models share is the name. Built once
--- per harvest and thrown away afterwards, because the indices shift the moment
--- a filter changes.
-function SkillUp:BuildLegacyIndex()
-    self.legacyByName = nil
-
-    if not Util.HasFunction("GetNumTradeSkills") then return end
-    if not Util.HasFunction("GetTradeSkillInfo") then return end
-
-    local ok, count = pcall(GetNumTradeSkills)
-    if not ok or type(count) ~= "number" or count <= 0 then return end
-
-    local byName = {}
-
-    for index = 1, count do
-        local gotIt, name, kind, _, _, _, skillUps = pcall(GetTradeSkillInfo, index)
-        local tier = gotIt and TierFromWord(kind)
-
-        -- Headers come back as type "header" and are not recipes.
-        if tier and name then
-            byName[name] = { tier = tier, skillUps = skillUps }
-        end
-    end
-
-    self.legacyByName = byName
-end
 
 --- Ask every source in turn what this recipe's difficulty is.
 -- @return tier, source key, the raw value the client gave
@@ -276,7 +211,6 @@ end
 --- Start a run of reads, collecting what the client said as it goes.
 function SkillUp:BeginCapture()
     self:ForgetSkillLevels()
-    self:BuildLegacyIndex()
 
     self.capture = {
         attempted = 0,
@@ -285,7 +219,6 @@ function SkillUp:BeginCapture()
         byTier = {},
         unmapped = {},
         examples = {},
-        hadLegacyList = self.legacyByName ~= nil,
     }
 end
 
@@ -293,7 +226,6 @@ function SkillUp:EndCapture()
     local capture = self.capture
 
     self.capture = nil
-    self.legacyByName = nil
 
     if capture then
         self.lastCapture = capture
@@ -571,14 +503,9 @@ ns.RegisterCommand("skillup",
 function()
     ns.Print(("|c%sSkill ups|r"):format(ns.COLORS.accent))
 
-    local trade = ns.Compat:Get().tradeskill
-
     ns.PrintRaw(("  difficulty list present: %s"):format(
         Accent(tostring(type(Enum) == "table"
             and type(Enum.TradeskillRelativeDifficulty) == "table"))))
-    ns.PrintRaw(("  GetRecipeDifficulty: %s   classic list: %s"):format(
-        Accent(tostring(Util.HasFunction("C_TradeSkillUI.GetRecipeDifficulty"))),
-        Accent(tostring(Util.HasFunction("GetTradeSkillInfo")))))
     ns.PrintRaw(("  IsTradeSkillReady: %s   window still settling: %s"):format(
         Accent(tostring(Util.HasFunction("C_TradeSkillUI.IsTradeSkillReady"))),
         Accent(tostring(ns.Recipes.WindowSettling and ns.Recipes.WindowSettling() or false))))

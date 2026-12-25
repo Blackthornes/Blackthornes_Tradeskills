@@ -207,5 +207,11 @@ ns.Auctions:ReadOwned({ final = true })
 price = Profit:ChoosePostPrice(POT, nil, nil, true)
 check("the alt's 1g one holds nothing", price, 3 * GOLD - 1)
 
+print("\na stack up keeps its size for Your Auctions")
+owned = { Own(POT, 1 * GOLD, 31) }
+owned[1].quantity = 20
+ns.Auctions:ReadOwned({ final = true })
+check("all 20 are counted", ns.Auctions.live[1].quantity, 20)
+
 print(("\n%d failure(s)"):format(failures))
 assert(failures == 0, "own listing checks failed")

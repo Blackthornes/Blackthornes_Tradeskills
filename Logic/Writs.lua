@@ -699,41 +699,10 @@ end
 -- mark from on or after WRIT_ONE_TIME_SINCE is done for good. An older mark
 -- holds the daily reset after its turn-in, and counts only until then, so
 -- every one of those has run out. Written only when the GUID can be read
--- (one key per character). The reset calls stay for `/bts probe`
--- (docs/FOREVER_API_FINDINGS.md).
-
--- One day, the upper bound of a reset count, and the stand-in for a mark
--- written while the game will not say when the reset is.
-local DAY = 86400
+-- (one key per character).
 
 local function Clock()
     return time and time() or 0
-end
-
---- Seconds until the daily reset, or nil when the game will not say.
-function Writs.SecondsToReset()
-    local calls = {
-        { rawget(_G, "C_DateAndTime"), "GetSecondsUntilDailyReset" },
-        { _G, "GetQuestResetTime" },
-    }
-    for _, call in ipairs(calls) do
-        local owner, name = call[1], call[2]
-        local fn = type(owner) == "table" and rawget(owner, name) or nil
-        if type(fn) == "function" then
-            local ok, seconds = pcall(function()
-                local v = fn()
-                if type(v) == "number" and v > 0 and v <= DAY + 3600 then return v + 0 end
-            end)
-            if ok and seconds then return seconds end
-        end
-    end
-    return nil
-end
-
---- The time of the next daily reset, or nil when the game will not say.
-function Writs.ResetAt()
-    local seconds = Writs.SecondsToReset()
-    return seconds and math.floor(Clock() + seconds) or nil
 end
 
 --- The GUID of the character playing, only when the game hands one over
@@ -1088,12 +1057,7 @@ function Writs:OnQuestAccepted(questID)
     local log = C_QuestLog
     if not questID or type(log) ~= "table" then return end
     pcall(Writs.CampQuest, Writs, questID)
-    local title
-    if type(log.GetTitleForQuestID) == "function" then
-        local ok, text = pcall(log.GetTitleForQuestID, questID)
-        title = ok and text or nil
-    end
-    local writ = Writs.WritForTitle(title)
+    local writ = Writs.WritForTitle(Title(questID))
     if not writ or type(log.GetNextWaypoint) ~= "function" then return end
     local ok, mapID, x, y = pcall(log.GetNextWaypoint, questID)
     mapID, x, y = ok and Number(mapID), ok and Number(x), ok and Number(y)
@@ -1237,9 +1201,7 @@ function Writs:OnBags()
     for itemID in pairs(held) do skip[itemID] = true end
     for itemID in pairs(sealed) do skip[itemID] = true end
     for itemID in pairs(writs) do skip[itemID] = true end
-    local all = {}
-    for itemID, count in pairs(counts) do all[itemID] = count end
-    self:NoteBags(all, skip)
+    self:NoteBags(counts, skip)
 
     local before = self.held
     self.held = held
@@ -1260,12 +1222,7 @@ end
 
 --- What one of the item costs bought, and made from bought materials.
 local function ItemCosts(itemID)
-    local buy
-    if ns.Cost and ns.Cost.GetReagentUnitCost then
-        buy = ns.Cost:GetReagentUnitCost(itemID)
-    elseif ns.Prices then
-        buy = ns.Prices:GetValue(itemID, "lowest")
-    end
+    local buy = ns.Cost:GetReagentUnitCost(itemID)
 
     local make, recipeID
     -- Never a craft with a cooldown (FindRecipeToMake): one transmute an
@@ -1286,8 +1243,7 @@ end
 local function OwnedCount(itemID)
     local inventory = ns.Inventory
     if not (itemID and inventory) then return 0 end
-    if inventory.GetOwnedCount then return inventory:GetOwnedCount(itemID) or 0 end
-    return BagCount(itemID)
+    return inventory:GetOwnedCount(itemID) or 0
 end
 
 --- The level of the character playing, or nil when the game will not say.
@@ -1513,12 +1469,7 @@ function Writs:OnEnable()
         ns.RegisterEvent(self, pair[2], function()
             busy[key] = false
             -- What moved while it was open is no opening.
-            local counts = ns.Inventory and ns.Inventory:GetBagCounts()
-            if counts then
-                local copy = {}
-                for itemID, count in pairs(counts) do copy[itemID] = count end
-                self.allHeld = copy
-            end
+            self.allHeld = ns.Inventory and ns.Inventory:GetBagCounts() or self.allHeld
             self.money = ReadMoney()
         end)
     end

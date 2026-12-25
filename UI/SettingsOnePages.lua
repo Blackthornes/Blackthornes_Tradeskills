@@ -901,9 +901,7 @@ function OnePage.mail(kit)
         if ns.MailReport and ns.MailHaul then ns.MailReport:Show(ns.MailHaul:Sample()) end
     end)
     kit:Switch(L["Hide Sale Messages:"], L["Keeps \"A buyer has been found\" out of chat."],
-        OffKey("hideSaleChat"), Writes("hideSaleChat", function(on)
-            if on and ns.SaleAlarm then ns.SaleAlarm:InstallChatHider() end
-        end))
+        OffKey("hideSaleChat"), Writes("hideSaleChat"))
 
     kit:Section(L["At Vendors"])
     kit:Switch(L["Sell Button at Vendors:"], L["Up to 12 a visit."], OnKey("sellMarkedButton"),

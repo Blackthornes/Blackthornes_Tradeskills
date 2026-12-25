@@ -1432,6 +1432,11 @@ function AccountLink:SetNames(text)
     ns.Config:Set("linkNames", text)
 end
 
+local function PrintForgot(count)
+    ns.Print(L.Format(count == 1 and L["forgot %d character from your other account"]
+        or L["forgot %d characters from your other account"], count))
+end
+
 ns.RegisterCommand("share", L["share with your other account and guild: with <names>, sync, guild on|off, forget, test"],
     function(args)
         local word, rest = (args or ""):match("^(%S*)%s*(.-)%s*$")
@@ -1454,11 +1459,7 @@ ns.RegisterCommand("share", L["share with your other account and guild: with <na
             ns.Print(on and L["realm prices on"] or L["realm prices off"])
         elseif word == "forget" then
             local count = AccountLink:Forget(rest ~= "" and rest or nil)
-            if count == 1 then
-                ns.Print(L.Format("forgot %d character from your other account", count))
-            else
-                ns.Print(L.Format("forgot %d characters from your other account", count))
-            end
+            PrintForgot(count)
         elseif word == "test" then
             ns.Comm:Test()
         elseif word == "channel" then
@@ -1484,10 +1485,6 @@ ns.RegisterCommand("forgetlinked", L["remove the copies of your other account's 
             return
         end
         local count = AccountLink:Forget() or 0
-        if count == 1 then
-            ns.Print(L.Format("forgot %d character from your other account", count))
-        else
-            ns.Print(L.Format("forgot %d characters from your other account", count))
-        end
+        PrintForgot(count)
         if ns.UI and ns.UI.RefreshActiveTab then ns.UI:RefreshActiveTab() end
     end)

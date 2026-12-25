@@ -870,9 +870,7 @@ local function Old()
 end
 
 function RoadPlan:IsSkipped(recipeID)
-    if recipeID == nil then return false end
-    local mine, old = Mine(false), Old()
-    return (mine and mine[recipeID] ~= nil) or (old and old[recipeID] ~= nil) or false
+    return self:SkippedName(recipeID) ~= nil
 end
 
 --- The name kept for a skipped recipe, or nil.
@@ -1449,8 +1447,7 @@ function RoadPlan:Professions()
     for _, profession in ipairs(ok and type(learned) == "table" and learned or {}) do all[#all + 1] = profession end
     for _, profession in ipairs(FromBook()) do all[#all + 1] = profession end
     for _, profession in ipairs(all) do
-        local line = Classic(profession.skillLineID)
-        if not RoadPlan.RANKS[line] then line = LineByName(profession) end
+        local line = RoadPlan.LineFor(profession)
         if not line and RoadPlan.IsFishingName(profession.name) then line = RoadPlan.FISHING end
         if line and RoadPlan.RANKS[line] and not seen[line] then
             seen[line] = true
@@ -2126,9 +2123,8 @@ local TRAIN = {
 
 -- A rank learned from a book or a quest, not at a trainer.
 local LEARN = {
-    function(profession) return L.Format("Train Journeyman %s", profession) end,
-    function(profession) return L.Format("Learn Expert %s", profession) end,
-    function(profession) return L.Format("Learn Artisan %s", profession) end,
+    [2] = function(profession) return L.Format("Learn Expert %s", profession) end,
+    [3] = function(profession) return L.Format("Learn Artisan %s", profession) end,
 }
 
 --- Does what the character and its other characters hold cover every
@@ -2155,10 +2151,7 @@ function RoadPlan.Texts(step, professionName, level, line)
         for i, rank in ipairs(RoadPlan.RANKS[line] or {}) do
             if rank == step.rank then index = i end
         end
-        texts.title = (TRAIN[index] or TRAIN[1])(professionName)
-        if step.how then
-            texts.title = (LEARN[index] or LEARN[1])(professionName)
-        end
+        texts.title = (step.how and LEARN[index] or TRAIN[index] or TRAIN[1])(professionName)
         if step.locked then
             texts.chip = L.Format("level %d", step.level)
             texts.range = L.Format("at %d", step.at)

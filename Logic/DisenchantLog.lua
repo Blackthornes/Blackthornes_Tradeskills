@@ -176,19 +176,6 @@ local function MaterialLabel(materialID)
     return ns.Disenchant:MaterialName(materialID) or Util.GetItemLabel(materialID)
 end
 
---- What the materials would sell for, or nil when none has a price.
-local function Worth(results)
-    local total, priced = 0, false
-    for materialID, count in pairs(results) do
-        local price = ns.Disenchant:GetMaterialPrice(materialID)
-        if price then
-            total = total + price * count
-            priced = true
-        end
-    end
-    return priced and total or nil
-end
-
 --- A note on screen, in the shared note slot so it never lands on another
 --- addon's; the game's quest update line when the slot isn't loaded.
 local function Flash(text)
@@ -244,6 +231,22 @@ local function TellLucky(worth, usual, flash)
     return true
 end
 
+--- "Butter 60%, Dust 40%", most likely first, from a tally.
+local function Odds(tally)
+    local odds = {}
+    for materialID, got in pairs(tally.got or {}) do
+        odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / tally.casts }
+    end
+    table.sort(odds, function(a, b)
+        if a.chance ~= b.chance then return a.chance > b.chance end
+        return a.name < b.name
+    end)
+    for index, odd in ipairs(odds) do
+        odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
+    end
+    return table.concat(odds, ", ")
+end
+
 --- Say what that disenchant gave and what it taught.
 function DisenchantLog:Announce(itemID, results, key, band, usual, newFinds, item)
     local Disenchant = ns.Disenchant
@@ -256,7 +259,7 @@ function DisenchantLog:Announce(itemID, results, key, band, usual, newFinds, ite
     end
     table.sort(parts)
 
-    local worth = Worth(results)
+    local worth = ns.DisenchantLedger.Worth(results)
     local progress
     if band.casts < learnAfter then
         progress = L.Format("learning %s: %d of %d", kind, band.casts, learnAfter)
@@ -271,40 +274,16 @@ function DisenchantLog:Announce(itemID, results, key, band, usual, newFinds, ite
     local big = false
 
     if band.casts == learnAfter then
-        local odds = {}
-        for materialID, got in pairs(band.got) do
-            odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / band.casts }
-        end
-        table.sort(odds, function(a, b)
-            if a.chance ~= b.chance then return a.chance > b.chance end
-            return a.name < b.name
-        end)
-        for index, odd in ipairs(odds) do
-            odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
-        end
-
         Say(L.Format("%s %s now uses your own results: %s. From now on, its value follows what you actually get.",
-            Colour("accent", L["Learned:"]), kind, table.concat(odds, ", ")))
+            Colour("accent", L["Learned:"]), kind, Odds(band)))
         Flash(L.Format("Learned: %s", kind))
         big = true
     end
 
     -- An item that breaks differently from its row now uses its own results.
     if item then
-        local odds = {}
-        for materialID, got in pairs(item.got) do
-            odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / item.casts }
-        end
-        table.sort(odds, function(a, b)
-            if a.chance ~= b.chance then return a.chance > b.chance end
-            return a.name < b.name
-        end)
-        for index, odd in ipairs(odds) do
-            odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
-        end
-
         Say(L.Format("%s %s does not break the way the table says for %s, so it now uses your own results: %s.",
-            Colour("accent", L["Learned:"]), Util.GetItemLabel(itemID), kind, table.concat(odds, ", ")))
+            Colour("accent", L["Learned:"]), Util.GetItemLabel(itemID), kind, Odds(item)))
         Flash(L.Format("Learned: %s", Util.GetItemLabel(itemID)))
         big = true
     end
@@ -336,7 +315,7 @@ function DisenchantLog:AnnounceSalvager(itemID, results, usual)
 
     -- Its worth too, like the plain line (a Discord report, 2026-12-01:
     -- only a lucky one said what it was worth).
-    local worth = Worth(results)
+    local worth = ns.DisenchantLedger.Worth(results)
     Say(L.Format("%s %s gave %s.", Colour("accent", L["Salvager:"]), Util.GetItemLabel(itemID),
         table.concat(parts, ", ") .. (worth and L.Format(", worth %s", Util.FormatMoney(worth)) or "")))
 
@@ -350,7 +329,7 @@ function DisenchantLog:AddToSession(results)
     self.session = session
 
     session.count = session.count + 1
-    session.worth = session.worth + (Worth(results) or 0)
+    session.worth = session.worth + (ns.DisenchantLedger.Worth(results) or 0)
 end
 
 --- How many disenchants this session and what their materials are worth.
@@ -388,9 +367,6 @@ local function SpellName(spellID)
     local name
     if Util.HasFunction("C_Spell.GetSpellName") then
         local gotName, value = pcall(C_Spell.GetSpellName, spellID)
-        if gotName then name = value end
-    elseif type(GetSpellInfo) == "function" then
-        local gotName, value = pcall(GetSpellInfo, spellID)
         if gotName then name = value end
     end
     return name
@@ -707,22 +683,6 @@ function DisenchantLog:AtSalvager()
     if not yes then yes = self:SalvagerBuffOn() == true end
     here.at, here.yes = now, yes
     return yes
-end
-
---- "Butter 60%, Dust 40%", most likely first, from a tally.
-local function Odds(tally)
-    local odds = {}
-    for materialID, got in pairs(tally.got or {}) do
-        odds[#odds + 1] = { name = MaterialLabel(materialID), chance = got.times / tally.casts }
-    end
-    table.sort(odds, function(a, b)
-        if a.chance ~= b.chance then return a.chance > b.chance end
-        return a.name < b.name
-    end)
-    for index, odd in ipairs(odds) do
-        odds[index] = ("%s %d%%"):format(odd.name, math.floor(odd.chance * 100 + 0.5))
-    end
-    return table.concat(odds, ", ")
 end
 
 --- Say so when a Salvager disenchant was the one that taught its chances

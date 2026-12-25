@@ -60,7 +60,8 @@ do
   check(src:find("not IsPlayer%(unit%)") ~= nil, "both cast handlers ask IsPlayer")
 
   local ns = {}
-  ns.NewModule = function(name) local m = { RegisterEvent = function() end }; ns[name] = m; return m end
+  ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
+  ns.RegisterPlayerEvent = function() end
   ns.RegisterCommand = function() end
   local savedCast = UnitCastingInfo
   UnitCastingInfo = function() error("attempt to compare a secret boolean value", 0) end

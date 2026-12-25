@@ -264,14 +264,6 @@ end
 -- Saying so
 --------------------------------------------------------------------------------
 
-local function CharacterName(characterKey)
-    if ns.Recipes and ns.Recipes.GetCharacterName then
-        local ok, name = pcall(ns.Recipes.GetCharacterName, ns.Recipes, characterKey)
-        if ok and type(name) == "string" then return name end
-    end
-    return tostring(characterKey)
-end
-
 --- "You can make it.", "Bob Wither can make it.", "You and Bob Wither can
 --- make it.", the character playing first, the others by full name.
 function CraftRequests.WhoMakes(makers)
@@ -286,7 +278,7 @@ function CraftRequests.WhoMakes(makers)
         if same then
             here = true
         else
-            others[#others + 1] = CharacterName(key)
+            others[#others + 1] = ns.Recipes:GetCharacterName(key)
         end
     end
     table.sort(others)

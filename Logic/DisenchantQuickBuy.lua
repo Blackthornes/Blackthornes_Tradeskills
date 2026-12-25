@@ -142,8 +142,7 @@ function QuickBuy:Start(entry)
     if not (ok and key) then return false end
     local minProfit, minMargin = Minimums()
     local mine = {
-        itemID = entry.itemID, key = key, net = entry.net,
-        minProfit = minProfit, minMargin = minMargin,
+        itemID = entry.itemID, key = key,
         most = QuickBuy.MostToPay(entry.net, minProfit, minMargin),
         phase = "asking", listings = {}, tried = {}, bought = 0, spent = 0,
     }

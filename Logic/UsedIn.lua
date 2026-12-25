@@ -113,6 +113,29 @@ function UsedIn:Forget()
     self.answers = {}
 end
 
+--- Build one lookup over frames (`slot` is "book" or "known"): `add` puts
+--- each item in the new index, which takes the old one's place when done.
+function UsedIn:Build(slot, items, add)
+    local index, workerKey = {}, slot .. "Worker"
+    local worker
+    worker = Util.NewWorker({
+        budgetMs = UsedIn.BUDGET_MS,
+        onItem = function(item) add(index, item) end,
+        onDone = function()
+            if UsedIn[workerKey] ~= worker then return end
+            UsedIn[workerKey] = nil
+            UsedIn[slot] = index
+            UsedIn:Forget()
+        end,
+        onCancel = function()
+            if UsedIn[workerKey] == worker then UsedIn[workerKey] = nil end
+        end,
+    })
+    self[workerKey] = worker
+    self.builds = (self.builds or 0) + 1
+    worker:Start(items)
+end
+
 --- Build the book lookup over frames, once a session (and again when new
 --- recipes are seen).
 function UsedIn:BuildBook()
@@ -127,30 +150,13 @@ function UsedIn:BuildBook()
         if type(record) == "table" and record.profession then records[#records + 1] = record end
     end
 
-    local index = {}
-    local worker
-    worker = Util.NewWorker({
-        budgetMs = UsedIn.BUDGET_MS,
-        onItem = function(record)
-            EachMaterial(record, function(id)
-                local list = index[id]
-                if not list then list = {}; index[id] = list end
-                list[#list + 1] = record
-            end)
-        end,
-        onDone = function()
-            if UsedIn.bookWorker ~= worker then return end
-            UsedIn.bookWorker = nil
-            UsedIn.book = index
-            UsedIn:Forget()
-        end,
-        onCancel = function()
-            if UsedIn.bookWorker == worker then UsedIn.bookWorker = nil end
-        end,
-    })
-    self.bookWorker = worker
-    self.builds = (self.builds or 0) + 1
-    worker:Start(records)
+    self:Build("book", records, function(index, record)
+        EachMaterial(record, function(id)
+            local list = index[id]
+            if not list then list = {}; index[id] = list end
+            list[#list + 1] = record
+        end)
+    end)
 end
 
 --- Build the known lookup over frames. The old one keeps answering until
@@ -174,35 +180,18 @@ function UsedIn:BuildKnown()
         end
     end
 
-    local index = {}
-    local worker
-    worker = Util.NewWorker({
-        budgetMs = UsedIn.BUDGET_MS,
-        onItem = function(entry)
-            local recipeID, recipe = entry[1], entry[2]
-            local profession = ProfessionOf(recipe, recipeID)
-            if not profession then return end
-            EachMaterial(recipe, function(id)
-                local byProfession = index[id]
-                if not byProfession then byProfession = {}; index[id] = byProfession end
-                local list = byProfession[profession]
-                if not list then list = {}; byProfession[profession] = list end
-                list[recipeID] = recipe
-            end)
-        end,
-        onDone = function()
-            if UsedIn.knownWorker ~= worker then return end
-            UsedIn.knownWorker = nil
-            UsedIn.known = index
-            UsedIn:Forget()
-        end,
-        onCancel = function()
-            if UsedIn.knownWorker == worker then UsedIn.knownWorker = nil end
-        end,
-    })
-    self.knownWorker = worker
-    self.builds = (self.builds or 0) + 1
-    worker:Start(entries)
+    self:Build("known", entries, function(index, entry)
+        local recipeID, recipe = entry[1], entry[2]
+        local profession = ProfessionOf(recipe, recipeID)
+        if not profession then return end
+        EachMaterial(recipe, function(id)
+            local byProfession = index[id]
+            if not byProfession then byProfession = {}; index[id] = byProfession end
+            local list = byProfession[profession]
+            if not list then list = {}; byProfession[profession] = list end
+            list[recipeID] = recipe
+        end)
+    end)
 end
 
 --- New recipes were saved, a character was forgotten or a profession was

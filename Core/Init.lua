@@ -171,26 +171,11 @@ end
 ns.modules = {}
 ns.moduleOrder = {}
 
-local moduleProto = {}
-moduleProto.__index = moduleProto
-
---- Register an event for this module.
--- @param event  event name
--- @param fn     handler, or nil to use self[event]
--- @return true if the client accepted the registration
-function moduleProto:RegisterEvent(event, fn)
-    return ns.RegisterEvent(self, event, fn or self[event])
-end
-
-function moduleProto:UnregisterEvent(event)
-    return ns.UnregisterEvent(self, event)
-end
-
 function ns.NewModule(name)
     assert(type(name) == "string", "module name must be a string")
     assert(not ns.modules[name], "duplicate module: " .. name)
 
-    local module = setmetatable({ moduleName = name }, moduleProto)
+    local module = { moduleName = name }
     ns.modules[name] = module
     ns.moduleOrder[#ns.moduleOrder + 1] = module
     ns[name] = module

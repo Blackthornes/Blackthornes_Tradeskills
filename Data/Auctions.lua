@@ -1039,16 +1039,13 @@ function Auctions:ReadOwned(opts)
                 end
 
                 if info.auctionID then
-                    local linkOk, link = pcall(function()
-                        return type(info.itemLink) == "string" and info.itemLink or nil
-                    end)
                     local bidOk, hasBid = pcall(function()
                         return (tonumber(info.bidAmount) or 0) > 0 and info.bidder ~= nil
                     end)
                     live[#live + 1] = {
                         auctionID = info.auctionID,
                         itemID = itemID,
-                        link = linkOk and link or nil,
+                        link = listing.link,
                         quantity = quantity,
                         unit = listing.unit,
                         ends = listing.ends,

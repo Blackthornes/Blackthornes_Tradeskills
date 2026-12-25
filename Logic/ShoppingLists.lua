@@ -201,6 +201,13 @@ local function CleanWant(want)
     return math.max(1, math.min(ShoppingLists.MAX_WANT, want))
 end
 
+--- An item's entry on a list and its place, or nil.
+local function FindItem(list, itemID)
+    for i, item in ipairs(Items(list)) do
+        if type(item) == "table" and item.id == itemID then return item, i end
+    end
+end
+
 --- Put an item on a list, or add to how many are wanted when it is there.
 -- @return true, or nil and why
 function ShoppingLists:Add(index, itemID, want)
@@ -210,12 +217,11 @@ function ShoppingLists:Add(index, itemID, want)
     if itemID <= 0 then return nil, L["That is not an item."] end
 
     local items = Items(list)
-    for _, item in ipairs(items) do
-        if type(item) == "table" and item.id == itemID then
-            item.want = CleanWant((tonumber(item.want) or 0) + CleanWant(want))
-            Changed()
-            return true
-        end
+    local item = FindItem(list, itemID)
+    if item then
+        item.want = CleanWant((tonumber(item.want) or 0) + CleanWant(want))
+        Changed()
+        return true
     end
     if #items >= self.MAX_ITEMS then
         return nil, L.Format("A list holds at most %d items.", self.MAX_ITEMS)
@@ -228,31 +234,24 @@ end
 function ShoppingLists:Remove(index, itemID)
     local list = self:Get(index)
     if not list then return false end
-    local items = Items(list)
-    for i, item in ipairs(items) do
-        if type(item) == "table" and item.id == itemID then
-            table.remove(items, i)
-            Changed()
-            return true
-        end
-    end
-    return false
+    local _, i = FindItem(list, itemID)
+    if not i then return false end
+    table.remove(Items(list), i)
+    Changed()
+    return true
 end
 
 function ShoppingLists:SetWant(index, itemID, want)
     local list = self:Get(index)
     if not list then return false end
-    for _, item in ipairs(Items(list)) do
-        if type(item) == "table" and item.id == itemID then
-            local clean = CleanWant(want)
-            if item.want ~= clean then
-                item.want = clean
-                Changed()
-            end
-            return true
-        end
+    local item = FindItem(list, itemID)
+    if not item then return false end
+    local clean = CleanWant(want)
+    if item.want ~= clean then
+        item.want = clean
+        Changed()
     end
-    return false
+    return true
 end
 
 --- The most Snipe pays for one of an item on this list (copper); nil or 0
@@ -263,16 +262,13 @@ function ShoppingLists:SetMaxPay(index, itemID, copper)
     copper = math.floor(tonumber(copper) or 0)
     local most = ns.ListRules and ns.ListRules.MAX_MONEY or (214748 * 10000 + 9999)
     local clean = copper > 0 and math.min(most, copper) or nil
-    for _, item in ipairs(Items(list)) do
-        if type(item) == "table" and item.id == itemID then
-            if item.maxPay ~= clean then
-                item.maxPay = clean
-                Changed()
-            end
-            return true
-        end
+    local item = FindItem(list, itemID)
+    if not item then return false end
+    if item.maxPay ~= clean then
+        item.maxPay = clean
+        Changed()
     end
-    return false
+    return true
 end
 
 --- An item's own Most I'll Pay, cleaned, or nil.
@@ -608,7 +604,7 @@ function ShoppingLists:BuildNames(done, force)
     local ids, known = self:NameCandidates()
     local order = {}
     for id in pairs(ids) do order[#order + 1] = id end
-    building = { order = order, known = known, pos = 1, out = {}, seen = {}, done = done }
+    building = { order = order, known = known, pos = 1, out = {}, done = done }
 
     local function Step()
         local job = building
@@ -665,7 +661,7 @@ function ShoppingLists:Suggest(text, most)
     local wanted = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "):lower()
     if wanted == "" then return {} end
 
-    local found, seen = {}, {}
+    local found = {}
     local words = Words(wanted)
     for _, entry in ipairs(self.names or {}) do
         local at = entry.lower:find(wanted, 1, true)
@@ -683,8 +679,7 @@ function ShoppingLists:Suggest(text, most)
         elseif #words > 0 and HasWords(entry.lower, words) then
             rank = 5
         end
-        if rank and not seen[entry.id] then
-            seen[entry.id] = true
+        if rank then
             found[#found + 1] = { id = entry.id, name = entry.name, rank = rank, lower = entry.lower }
         end
     end

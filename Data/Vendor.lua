@@ -629,8 +629,6 @@ end
 -- short to the auction house, against 10c each here.
 --
 -- The player's own listings are left out of both the price and the count.
--- Counted, his own auction was "the cheaper one" and the vendor buy was
--- skipped when nobody else had any cheaper.
 local function CheaperAtAuction(itemID, stock, shortfall)
     -- A shop that never runs out is where it is bought, whatever is listed.
     if stock.numAvailable < 0 and not stock.extendedCost and Vendor:KeepsInStock(itemID) then
@@ -905,9 +903,7 @@ function Vendor:FinishBuying()
     if not self.buying then return end
 
     -- The last purchase is often still on its way to the bags when the run
-    -- ends. Redrawn now, the button read the old counts and came back as
-    -- "Buy materials 1s 8c" for the 12 thread just bought, and nothing
-    -- redrew it once they landed (2026-10-03). So it stays on
+    -- ends, and the button would read the old counts. So it stays on
     -- "Buying..." until the bags hold what was bought, checked again on
     -- every bag update, or until SETTLE_SECONDS have passed.
     local waiting
@@ -987,9 +983,8 @@ Vendor.READ_AGAIN = { 0.5, 1, 2, 4 }
 --- Read the open vendor and put the Buy Materials button up.
 --
 -- The list is not always there when the vendor opens, and an item's link
--- can lag behind the list. Read once, a slow vendor was taken for an empty
--- one and the button was gone for the whole visit (players' reports,
--- 2026-12-04), so it is read again a few times until it is all there.
+-- can lag behind the list, so it is read again a few times until it is all
+-- there.
 -- `visit` counts vendors opened: a reading left over from the last vendor
 -- stops here.
 function Vendor:ReadOpenVendor(visit, again)
@@ -1038,8 +1033,7 @@ function Vendor:OnEnable()
     end)
 
     -- Bags changed at the vendor: things just bought arriving, or bought
-    -- by hand, or moved. The button only redrew on vendor events, so it
-    -- kept offering what the bags already held.
+    -- by hand, or moved.
     ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function()
         if not Vendor.isMerchantOpen or Vendor.buying then return end
         -- Something sold leaves the bags; the buyback list says for how much.

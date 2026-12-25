@@ -1,10 +1,8 @@
 -- Blackthornes Tradeskills -- Core/Config.lua
 -- Saved-variable bootstrap, schema versioning, and the persistence canary.
 --
--- A community report on the Forever beta claims the client writes SavedVariables
--- but never reads them back. The whole price database depends on that being
--- wrong, so every login stamps a canary and reports whether the previous one
--- survived. `/bts probe` reads the answer out.
+-- Every login stamps a canary and `/bts probe` reports whether the last one
+-- survived.
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -1467,16 +1465,6 @@ function Config:FoldBlankRealm()
     return folded
 end
 
--- Checked and copied inside the pcall for the same dungeon reason as the name.
-local function SafeGUID()
-    local ok, guid = pcall(function()
-        local v = UnitGUID("player")
-        if type(v) == "string" and v ~= "" then return v .. "" end
-    end)
-    if ok then return guid end
-    return nil
-end
-
 --- How characters used to be filed: first name and realm. Saved data from
 --- then stays under this key until its character next logs in.
 function Config:GetLegacyCharacterKey()
@@ -1498,7 +1486,7 @@ function Config:GetCharacterKey()
     if self.characterKey then return self.characterKey end
 
     local charDb = type(ns.charDb) == "table" and ns.charDb or nil
-    local guid = SafeGUID()
+    local guid = PlainString(UnitGUID, "player")
     if guid and charDb then charDb.guid = guid end
     if not guid and charDb and type(charDb.guid) == "string" and charDb.guid ~= "" then
         guid = charDb.guid
