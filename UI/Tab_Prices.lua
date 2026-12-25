@@ -1967,6 +1967,15 @@ function PricesUI.Subject(entry)
     return entry.itemID, entry.kid and tonumber(entry.suffix) or nil
 end
 
+--- Make what the Stats view holds, the first time it shows: its charts are
+--- most of what the tab builds, and Details never needs them.
+local function FillStats()
+    local stats = StatsView()
+    if not widgets.statsView or widgets.statsFilled or not stats then return end
+    widgets.statsFilled = true
+    stats.build(widgets.statsView)
+end
+
 --- Show Details or Stats. Stats opens on the item Details had picked.
 function PricesUI:ShowView(key, itemID)
     if key ~= "stats" or not StatsView() then key = "details" end
@@ -1975,6 +1984,7 @@ function PricesUI:ShowView(key, itemID)
     if widgets.detailsView then widgets.detailsView:SetShown(key == "details") end
     if widgets.statsView then widgets.statsView:SetShown(key == "stats") end
     if key == "stats" then
+        FillStats()
         local stats = StatsView()
         if stats.onShow then stats.onShow() end
         if ns.StatsUI.Pick then
@@ -2077,9 +2087,9 @@ local function Build(container)
         local statsView = CreateFrame("Frame", nil, container)
         statsView:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -VIEW_TOP)
         statsView:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", 0, 0)
-        statsView:Hide()
+        statsView:SetShown(PricesUI.view == "stats")
         widgets.statsView = statsView
-        stats.build(statsView)
+        if PricesUI.view == "stats" then FillStats() end
     end
 
     viewTabs:Select(PricesUI.view, true)

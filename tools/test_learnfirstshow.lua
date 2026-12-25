@@ -176,7 +176,7 @@ local switch = View.WithSwitch({
 })
 local container = Frame()
 switch.Build(container)
-local list = lists[#lists]
+local list
 
 -- The empty line is the label whose text is set while working.
 local function EmptyText()
@@ -185,8 +185,11 @@ local function EmptyText()
 end
 
 print("\n1. picking Learn Next values nothing in that frame")
+check("nothing made for it before it is picked", #lists, 0)
 valued, wholeLists = 0, 0
 switch.ShowView("learn")
+list = lists[#lists]
+check("made once, by the pick", #lists, 1)
 check("no recipe valued in the pick's frame", valued, 0)
 check("no whole list built in that frame", wholeLists, 0)
 check("a worker carries on", EmptyText(), true)
@@ -206,6 +209,7 @@ switch.ShowView("recipes")
 valued = 0
 switch.ShowView("learn")
 check("no recipe valued again", valued, 0)
+check("nor made a second time", #lists, 1)
 check("the kept rows draw at once", list.data and #list.data, 40)
 
 print("\n4. hidden before it is done, it stops")
