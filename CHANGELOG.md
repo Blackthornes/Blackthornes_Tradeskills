@@ -4,6 +4,24 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.84.1
+
+**This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Memory:** With a lot of saved prices, Tradeskills uses about 30% less memory after login, and about 50% less after a full scan.
+- **Login and logout:** The biggest step at login takes about 50% less time. Logging out after a full scan takes about 80% less.
+- **Auction house and mailbox:** Both open in about 50% less time.
+- **Crafting:** Working through your queue with Profit open uses up about 40% less memory.
+- **Tabs:** Going back to Prices takes about 80% less time, and searching Level Up takes about 65% less.
+- **Fix.** Buy Sets no longer pays twice for a row, or goes past your spend limit, when the game turns down a buy and you try again.
+- **Fix.** Looking up one version of an item, such as "of the Wolf", no longer changes the prices of its other versions.
+- **Fix.** Check Places stops when you leave the auction house. It used to stay stuck until a `/reload`.
+- **Fix.** Road to 300 stays on the recipes you queued when prices move. For crafts already in your queue, press Queue To 300 once more.
+- **Fix.** Silver and copper boxes show the whole number at Large and Larger Text Size.
+- **Fix.** The best times under the price graph show in your game's language, and hours are written the way your language writes them.
+
 ## 1.84.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
