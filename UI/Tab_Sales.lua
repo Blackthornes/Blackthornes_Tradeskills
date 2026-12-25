@@ -1763,6 +1763,40 @@ local function TopTaken(items)
     return top
 end
 
+--- Entries newest first, equal times in the order they came. The ledger is
+--- in order already but for a few places, so each stretch in order is found
+--- and the stretches are merged: one sale heard in chat had the whole
+--- ledger sorted on every redraw.
+local function NewestFirst(data)
+    local starts = { 1 }
+    for index = 2, #data do
+        if (data[index].t or 0) > (data[index - 1].t or 0) then starts[#starts + 1] = index end
+    end
+
+    while #starts > 1 do
+        local out, merged, n = {}, {}, 0
+        for run = 1, #starts, 2 do
+            local x, middle = starts[run], starts[run + 1] or #data + 1
+            local y, stop = middle, starts[run + 2] or #data + 1
+            merged[#merged + 1] = n + 1
+            while x < middle or y < stop do
+                n = n + 1
+                -- The later stretch only when it is newer, never on a tie.
+                if y >= stop or (x < middle and (data[x].t or 0) >= (data[y].t or 0)) then
+                    out[n] = data[x]
+                    x = x + 1
+                else
+                    out[n] = data[y]
+                    y = y + 1
+                end
+            end
+        end
+        data, starts = out, merged
+    end
+    return data
+end
+UI._SalesNewestFirst = NewestFirst
+
 function Refresh()
     if not widgets.list then return end
 
@@ -1919,13 +1953,7 @@ function Refresh()
                 end
             end
 
-            -- Kept beside the rows, not on them: ledger rows are saved data.
-            local place = {}
-            for index, entry in ipairs(data) do place[entry] = index end
-            table.sort(data, function(a, b)
-                if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end
-                return place[a] < place[b]
-            end)
+            data = NewestFirst(data)
         end
     end
 
