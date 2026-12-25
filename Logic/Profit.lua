@@ -757,6 +757,10 @@ function Profit:Overcut(itemID, rival, undercut)
     if type(record) ~= "table" then return nil end
     local ladder = record.ladder
     if not (ns.Prices.ValidLadder and ns.Prices.ValidLadder(ladder)) then return nil end
+    if type(ladder) == "string" then
+        if ns.Prices.LadderFirst(ladder) ~= rival then return nil end
+        ladder = ns.Prices.Ladder(record)
+    end
     if ladder[1] ~= rival then return nil end
     if type(record.ladderAt) ~= "number" or time() - record.ladderAt > rules.FRESH then return nil end
 
