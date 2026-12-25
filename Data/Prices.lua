@@ -731,12 +731,16 @@ Prices.ValidLadder = ValidLadder
 -- are tables again in the save. Never index `record.ladder`: ask LadderFirst
 -- for the cheapest price, CountAtOrBelow, or Ladder for the whole list.
 
+-- Prices and counts in the shortest ladder packed.
+Prices.LADDER_PACK_FROM = 8
+
 --- One item's ladder into one string, "price,count,price,count,...", in
---- place. True when it was packed; one that can't be walked, or holds
---- anything but whole numbers, is left as it is.
+--- place. True when it was packed; one that is short, can't be walked,
+--- or holds anything but whole numbers, is left as it is.
 function Prices.PackLadder(record)
     local ladder = record.ladder
-    if type(ladder) ~= "table" or not ValidLadder(ladder) then return false end
+    -- A short one takes little as a table, and logout has to unpack each.
+    if type(ladder) ~= "table" or #ladder < Prices.LADDER_PACK_FROM or not ValidLadder(ladder) then return false end
     local fields = 0
     for _, v in pairs(ladder) do
         if type(v) ~= "number" or v >= 1e14 or v % 1 ~= 0 then return false end
@@ -747,8 +751,18 @@ function Prices.PackLadder(record)
     return true
 end
 
+-- Every step there is (LADDER_STEPS), the most common length.
+local FULL_LADDER = "^(%d+),(%d+)" .. (",(%d+),(%d+)"):rep(9) .. "$"
+
 --- A packed ladder as a new table.
 function Prices.UnpackLadder(text)
+    if #text >= 39 then
+        local a, b, c, d, e, f, g, h, i, j, k, l, m, o, p, q, r, s, t, u = text:match(FULL_LADDER)
+        if u then
+            return { a + 0, b + 0, c + 0, d + 0, e + 0, f + 0, g + 0, h + 0, i + 0, j + 0,
+                k + 0, l + 0, m + 0, o + 0, p + 0, q + 0, r + 0, s + 0, t + 0, u + 0 }
+        end
+    end
     local ladder, n = {}, 0
     for price, count in text:gmatch("(%d+),(%d+)") do
         ladder[n + 1], ladder[n + 2] = price + 0, count + 0

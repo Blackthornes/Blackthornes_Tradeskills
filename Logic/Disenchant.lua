@@ -246,11 +246,13 @@ end
 
 --- An item's facts with every field of its own, as the save holds them.
 function Disenchant.WholeFacts(facts)
-    local kind = type(facts) == "table" and getmetatable(facts)
-    if not kind then return facts end
-    local whole = {}
-    for field, value in pairs(kind.__index) do whole[field] = value end
-    for field, value in pairs(facts) do whole[field] = value end
+    if type(facts) ~= "table" or not getmetatable(facts) then return facts end
+    -- Written out, since logout does thousands; the two few items have are
+    -- set only when there.
+    local whole = { n = facts.n, l = facts.l, v = facts.v, q = facts.q, c = facts.c, e = facts.e,
+        vt = facts.vt, lc = facts.lc }
+    if facts.b ~= nil then whole.b = facts.b end
+    if facts.ch ~= nil then whole.ch = facts.ch end
     return whole
 end
 

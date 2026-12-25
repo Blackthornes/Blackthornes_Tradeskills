@@ -410,9 +410,9 @@ do
         ["days with a hole"] = { daily = { days = { TODAY, 3, nil, 4 } } },
         ["days with half a pair"] = { daily = { days = { TODAY, 3, 4 } } },
         ["no days yet"] = { daily = { days = {} } },
-        ["a ladder of fractions"] = { ladder = { 10.5, 2 } },
-        ["a ladder out of order"] = { ladder = { 10, 2, 5, 1 } },
-        ["a ladder with more kept"] = { ladder = { 10, 2, note = 3 } },
+        ["a ladder of fractions"] = { ladder = { 10.5, 2, 11, 2, 12, 2, 13, 2 } },
+        ["a ladder out of order"] = { ladder = { 10, 2, 5, 1, 11, 1, 12, 1 } },
+        ["a ladder with more kept"] = { ladder = { 10, 2, 11, 2, 12, 2, 13, 2, note = 3 } },
         ["neither"] = { market = 5 },
     }) do
         local before = Text(record)
@@ -420,7 +420,14 @@ do
         check(label .. " is left as it is", Text(record), before)
     end
 
-    local steps = { 100, 3, 140, 5, 200, 2 }
+    local steps = { 100, 3, 140, 5, 170, 1, 200, 2 }
+    for pairsOf = 4, 11 do
+        local ladder = {}
+        for i = 1, pairsOf do ladder[2 * i - 1], ladder[2 * i] = i * (pairsOf == 10 and 1 or 9999), i end
+        local record, before = { ladder = ladder }, Text({ ladder = ladder })
+        check(pairsOf .. " steps come back", P.PackLadder(record) and AsTables(record), before)
+    end
+    check("a short one stays a table", P.PackLadder({ ladder = { 1, 2 } }), false)
     local function Record()
         return { market = 150, min = 100, rivalMin = 100, seen = now, ladderAt = now, quantity = 10,
             ladder = { unpack(steps) } }
