@@ -294,6 +294,31 @@ local function MergeOnce(runs, Before)
     return true
 end
 
+-- The items the search has ruled out by name, so the next letter does not ask
+-- them again: a name without "cop" in it has no "copp" either. Every priced
+-- item's name, and every suffix it has, was read on each key. Only an item
+-- with its real name is noted (a name can arrive late), with the packed
+-- suffixes it had, so new ones are looked at. The notes go when the letters no
+-- longer hold the last ones, the prices are another house's, a suffix's name
+-- is learned, or the box is emptied.
+-- @return { [itemID] = its packed suffixes, or true when it has none }
+local ruled = { needle = nil, prices = nil, items = nil, tails = nil }
+
+local function RuledOut(needle, prices)
+    if not needle then
+        ruled.needle, ruled.prices, ruled.items = nil, nil, nil
+        return nil
+    end
+    local tails = 0
+    for _ in pairs(ns.Prices.SuffixTails and ns.Prices:SuffixTails() or {}) do tails = tails + 1 end
+    if not (ruled.items and ruled.prices == prices and ruled.tails == tails
+        and needle:find(ruled.needle, 1, true)) then
+        ruled.items = {}
+    end
+    ruled.needle, ruled.prices, ruled.tails = needle, prices, tails
+    return ruled.items
+end
+
 --- The list to draw, or nil when `spread` was asked and the rows are being
 --- built over frames: they draw themselves when done.
 local function BuildList(spread)
@@ -336,6 +361,7 @@ local function BuildList(spread)
     -- every priced item only to drop most of the rows.
     local needle = state.search ~= "" and state.search:lower() or nil
     local matcher
+    local ruledOut = RuledOut(needle, prices)
 
     -- How fast an item moves and its trend are read when first asked for:
     -- by the rows on screen, or by every row under a sort on that column.
@@ -359,12 +385,14 @@ local function BuildList(spread)
     end }
 
     local function Add(itemID, record)
+        if ruledOut and ruledOut[itemID] == (record.suffixes or true) then return end
         if reagents and not reagents[itemID] then return end
         if materials and not materials[itemID] then return end
         if state.favouritesOnly and favourites[itemID] == nil then return end
         if state.mineOnly and not AnyMine(itemID) then return end
 
-        local name = wantNames and (PlainName(itemID) or stored[itemID]
+        local known = wantNames and PlainName(itemID) or nil
+        local name = known or wantNames and (stored[itemID]
             or ("~item %d"):format(itemID)) or ""
         local suffixCount, suffixHolds = 0, nil
         if record.suffixes and ns.Prices.SuffixCount then
@@ -374,10 +402,17 @@ local function BuildList(spread)
         local onlySuffixes
         if needle and not name:lower():find(needle, 1, true) then
             -- "of the Bear" finds the item, showing only its Bear.
-            if suffixCount <= 0 then return end
-            matcher = matcher or SuffixMatcher(needle)
-            onlySuffixes = matcher({ itemID = itemID, record = record, name = name })
-            if not onlySuffixes then return end
+            if suffixCount > 0 then
+                matcher = matcher or SuffixMatcher(needle)
+                onlySuffixes = matcher({ itemID = itemID, record = record, name = name })
+            end
+            if not onlySuffixes then
+                -- Suffixes still in a table can gain one unseen.
+                if known and type(record.suffixes) ~= "table" then
+                    ruledOut[itemID] = record.suffixes or true
+                end
+                return
+            end
         end
 
         rows[#rows + 1] = setmetatable({
@@ -634,12 +669,32 @@ function SuffixMatcher(needle)
         return function() return nil end
     end
 
+    -- Packed suffixes are asked for these few alone, not read through.
+    local marks = {}
+    for key in pairs(byTail) do marks[key] = "|" .. tostring(key) .. ":" end
+    for key in pairs(spans) do marks[key] = "|" .. tostring(key) .. ":" end
+
     return function(row)
         local record = row.record
         local suffixes = type(record) == "table" and record.suffixes
         if not suffixes then return nil end
         local lowerName = row.name:lower()
         local found
+        if type(suffixes) == "string" then
+            for key, mark in pairs(marks) do
+                if suffixes:find(mark, 1, true) then
+                    local hit = byTail[key]
+                    for _, head in ipairs(not hit and spans[key] or {}) do
+                        if lowerName:sub(-#head) == head then hit = true; break end
+                    end
+                    if hit then
+                        found = found or {}
+                        found[key] = true
+                    end
+                end
+            end
+            return found
+        end
         for suffix in (ns.Prices.EachSuffix or pairs)(suffixes) do
             local key = tonumber(suffix) or suffix
             local hit = byTail[key]
