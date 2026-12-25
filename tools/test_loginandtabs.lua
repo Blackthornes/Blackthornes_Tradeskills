@@ -76,6 +76,81 @@ do
     for id = 9002, 9004 do prices[id] = nil end
 end
 
+print("1b. the one walk at login does what the three did")
+do
+    local huge = Prices.MAX_CREDIBLE_COPPER + 1
+    local now = getfenv(Prices.LoginLook).time()
+    local old = now - 400 * 86400
+    -- Every odd shape a save could hold, among good ones.
+    local function Fill(t)
+        for id = 1, 60 do
+            t[id] = { market = id, min = id, seen = now - id, suffixes = { [5] = { market = 9 } } }
+        end
+        t[101] = { market = huge, seen = now }
+        t[102] = { market = 5, min = -1, rivalMin = 0 / 0, ownMin = "x", seen = now }
+        t[103] = { market = 5, seen = now, suffixes = { [1] = { market = 7 }, [2] = { market = huge },
+            [3] = "x", [4] = {}, [6] = { market = "7" } } }
+        t[104] = { min = 3, seen = now }
+        t[105] = { market = 5, seen = old }
+        t[106] = { market = 5 }
+        t[107] = { market = 5, seen = tostring(now) }
+        t[108] = { market = "5", seen = now }
+        t[109] = "junk"
+        t[110] = { market = 5, min = huge, seen = old }
+        t[111] = { market = 5, seen = now, history = { { t = now, m = 5, q = 1 } } }
+        t[112] = { market = 5, min = -1, seen = now, history = { { t = now, m = 5, q = 1 } } }
+        t[113] = { market = 5, seen = now, history = { now, 5, 1 } }
+        t[114] = { market = 5, seen = now, history = "1,2,3" }
+        t[115] = 7
+        t[116] = { market = false, seen = now }
+        t[117] = { market = 5, seen = now, suffixes = 7 }
+        return t
+    end
+    local function Text(v)
+        if type(v) ~= "table" then return type(v) .. ":" .. tostring(v) end
+        local parts = {}
+        for key, value in pairs(v) do parts[#parts + 1] = tostring(key) .. "=" .. Text(value) end
+        table.sort(parts)
+        return "{" .. table.concat(parts, ",") .. "}"
+    end
+    local was, wasNeutral = ns.db.prices, ns.db.neutralPrices
+    local GetTable, GetHome, Flatten = Prices.GetTable, Prices.GetHomeTable, Prices.FlattenSoon
+    local own
+    Prices.GetTable = function() return own end
+    Prices.GetHomeTable = Prices.GetTable
+    local ids
+    local function Run(look)
+        own = Fill({})
+        ns.db.prices = { ["Here"] = own, ["There"] = Fill({}), ["UnknownRealm-Horde"] = Fill({}) }
+        ns.db.neutralPrices = {}
+        local dropped, cleared, removed = look()
+        local flat = {}
+        for _, id in ipairs(ids or {}) do flat[#flat + 1] = id end
+        table.sort(flat)
+        return table.concat({ dropped, cleared, removed, table.concat(flat, " "), Text(ns.db.prices) }, "|")
+    end
+    local three = Run(function()
+        local dropped, cleared = Prices:Scrub()
+        local removed = Prices:Prune()
+        ids = {}
+        for id, record in pairs(own) do
+            if type(record) == "table" and type(record.history) == "table"
+                and type(record.history[1]) == "table" then ids[#ids + 1] = id end
+        end
+        return dropped, cleared, removed
+    end)
+    Prices.FlattenSoon = function(_, found) ids = found return #found end
+    local looked, ScrubRecord = 0, Prices.ScrubRecord
+    Prices.ScrubRecord = function(...) looked = looked + 1 return ScrubRecord(...) end
+    local one = Run(function() return Prices:LoginLook() end)
+    check("the same prices, counts and old histories", one, three)
+    check("something was dropped, cleared and aged out", one:find("^9|24|[1-9]") ~= nil, true)
+    check("the good ones are not looked at twice", looked <= 3 * 17, true)
+    Prices.ScrubRecord, Prices.FlattenSoon = ScrubRecord, Flatten
+    Prices.GetTable, Prices.GetHomeTable = GetTable, GetHome
+    ns.db.prices, ns.db.neutralPrices = was, wasNeutral
+end
+
 print("2. shared prices looked over at login")
 for _, name in ipairs({ "GuildPrices", "RealmPrices" }) do
     local module = ns[name]

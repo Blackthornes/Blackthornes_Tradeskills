@@ -3284,6 +3284,10 @@ function Prices:Prune()
         end
     end
 
+    return self:PruneDone(removed)
+end
+
+function Prices:PruneDone(removed)
     if removed > 0 then
         ns.Debug(("removed %d old price(s)"):format(removed))
         -- No one item: lists kept until the prices change build again.
@@ -3296,6 +3300,37 @@ function Prices:Count()
     return Util.Count(self:GetTable())
 end
 
+local SCRUB_FIELDS = { "min", "rivalMin", "ownMin" }
+
+--- One saved price looked at for Scrub.
+-- @return true when it has to go, then how many of its figures were cleared
+function Prices.ScrubRecord(record)
+    -- Not a price record: left as it is.
+    if type(record) ~= "table" then return false, 0 end
+    if not Prices.IsCredible(record.market) then return true, 0 end
+
+    local cleared = 0
+    for _, field in ipairs(SCRUB_FIELDS) do
+        if not Prices.IsCredible(record[field]) then
+            record[field] = nil
+            cleared = cleared + 1
+        end
+    end
+    -- Never packed in a save, but one that is gets the same look.
+    if type(record.suffixes) == "string" then
+        record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+    end
+    if type(record.suffixes) == "table" then
+        for suffix, entry in pairs(record.suffixes) do
+            if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
+                record.suffixes[suffix] = nil
+                cleared = cleared + 1
+            end
+        end
+    end
+    return false, cleared
+end
+
 --- Clear out prices a restored database is already carrying that nothing can
 --- pay. One such record is what broke the save on 2026-09-21, and a database
 --- that came back from macro storage or the data addon with one in it would
@@ -3305,48 +3340,20 @@ end
 function Prices:Scrub()
     local dropped, cleared = 0, 0
 
-    -- Every record of every realm at each login, so nothing is made for one
-    -- that is fine: no list of fields, and no call for a figure not there.
     for _, prices in Prices.EachPriceTable(true, self:GetTable(), self:GetHomeTable()) do
         for itemID, record in pairs(prices) do
-            if type(record) ~= "table" then
-                -- Not a price record: left as it is.
-            elseif record.market ~= nil and not CanBePaid(record.market) then
+            local gone, fields = Prices.ScrubRecord(record)
+            if gone then
                 prices[itemID] = nil
                 dropped = dropped + 1
-            else
-                if record.min ~= nil and not CanBePaid(record.min) then
-                    record.min = nil
-                    cleared = cleared + 1
-                end
-                if record.rivalMin ~= nil and not CanBePaid(record.rivalMin) then
-                    record.rivalMin = nil
-                    cleared = cleared + 1
-                end
-                if record.ownMin ~= nil and not CanBePaid(record.ownMin) then
-                    record.ownMin = nil
-                    cleared = cleared + 1
-                end
-                -- Never packed in a save, but one that is gets the same look.
-                if type(record.suffixes) == "string" then
-                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
-                end
-                local suffixes = record.suffixes
-                if type(suffixes) == "table" then
-                    -- Most of the rows by far, so CanBePaid is written out.
-                    for suffix, entry in pairs(suffixes) do
-                        local market = type(entry) ~= "table" or entry.market
-                        if market ~= nil and not (type(market) == "number"
-                            and market >= 0 and market <= MAX_CREDIBLE_COPPER) then
-                            suffixes[suffix] = nil
-                            cleared = cleared + 1
-                        end
-                    end
-                end
             end
+            cleared = cleared + fields
         end
     end
+    return self:ScrubDone(dropped, cleared)
+end
 
+function Prices:ScrubDone(dropped, cleared)
     if dropped > 0 or cleared > 0 then
         self:Touch()
         ns.Warn(L.Format("removed %d price(s) and %d figure(s) above %s, more than anyone could pay",
@@ -3370,13 +3377,19 @@ end
 Prices.FLATTEN_BUDGET = 200
 Prices.FLATTEN_DELAY = 20
 
-function Prices:FlattenSoon()
+local function NeedsFlat(record)
+    if type(record) ~= "table" then return false end
+    local history = record.history
+    return type(history) == "table" and type(history[1]) == "table"
+end
+
+--- `ids` is given by LoginLook, which has already found them.
+function Prices:FlattenSoon(ids)
     local prices = self:GetTable()
-    local ids = {}
-    for itemID, record in pairs(prices) do
-        if type(record) == "table" and type(record.history) == "table"
-            and type(record.history[1]) == "table" then
-            ids[#ids + 1] = itemID
+    if not ids then
+        ids = {}
+        for itemID, record in pairs(prices) do
+            if NeedsFlat(record) then ids[#ids + 1] = itemID end
         end
     end
     if #ids == 0 then return 0 end
@@ -3400,10 +3413,85 @@ function Prices:FlattenSoon()
     return #ids
 end
 
+-- The record WalkFine is at, for when an odd one stops it with an error.
+local walkingAt
+
+-- Walk on from `key` while the records are fine: no figure Scrub would take,
+-- not older than `cutoff`. Nothing is asked about a value's type: a value of
+-- the wrong one raises an error here, or fails the test, and LoginLook then
+-- looks at that record the careful way.
+-- @return the key of a record that is not fine, or nil at the end
+local function WalkFine(prices, key, cutoff, flat)
+    for itemID, record in next, prices, key do
+        walkingAt = itemID
+        local price = record.market
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.min
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.rivalMin
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.ownMin
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        if not (record.seen >= cutoff) then return itemID end
+        local suffixes = record.suffixes
+        if suffixes then
+            for _, entry in next, suffixes do
+                price = entry.market
+                if not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+            end
+        end
+        if flat and NeedsFlat(record) then flat[#flat + 1] = itemID end
+    end
+end
+
+--- What login does to the saved prices, Scrub, Prune and the search for
+--- FlattenSoon, in one walk instead of three: a big save holds tens of
+--- thousands of rows and nearly every one is fine.
+-- @return prices dropped by Scrub, figures cleared, prices dropped by Prune
+function Prices:LoginLook()
+    local cutoff = time() - PRUNE_AFTER_SECONDS
+    local own, home = self:GetTable(), self:GetHomeTable()
+    local dropped, cleared, removed = 0, 0, 0
+    local flat = {}
+
+    -- Prune leaves a stranded bucket alone, Scrub does not.
+    local pruned = {}
+    for _, prices in Prices.EachPriceTable(false, own, home) do pruned[prices] = true end
+
+    for _, prices in Prices.EachPriceTable(true, own, home) do
+        local key
+        repeat
+            walkingAt = nil
+            local ok, odd = pcall(WalkFine, prices, key, pruned[prices] and cutoff or -math.huge,
+                prices == own and flat or nil)
+            if not ok then odd = walkingAt end
+            key = odd
+            if key ~= nil then
+                local record = prices[key]
+                local gone, fields = Prices.ScrubRecord(record)
+                cleared = cleared + fields
+                if gone then
+                    prices[key] = nil
+                    dropped = dropped + 1
+                elseif type(record) == "table" and pruned[prices]
+                    and (tonumber(record.seen) or 0) < cutoff then
+                    prices[key] = nil
+                    removed = removed + 1
+                elseif prices == own and NeedsFlat(record) then
+                    flat[#flat + 1] = key
+                end
+            end
+        until key == nil
+    end
+
+    self:ScrubDone(dropped, cleared)
+    self:PruneDone(removed)
+    self:FlattenSoon(flat)
+    return dropped, cleared, removed
+end
+
 function Prices:OnEnable()
-    self:Scrub()
-    self:Prune()
-    self:FlattenSoon()
+    self:LoginLook()
     self:WaitForHours()
     self:PackSuffixesSoon(Prices.SUFFIX_PACK_FIRST)
     -- Last thing before the game writes the save: the short form.
