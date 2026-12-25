@@ -169,16 +169,25 @@ function RealmPrices:GetValue(itemID, which, now)
     if type(list) ~= "table" then return nil end
 
     now = now or time()
-    local values, newest = {}, nil
+    local low = (which == "min" or which == "lowest")
+    -- One player's price is answered without a table, as GuildPrices does.
+    local count, first, values, newest = 0, nil, nil, nil
     for index = 1, #list, STRIDE do
         local at = list[index + 1]
-        local value = (which == "min" or which == "lowest") and list[index + 3] or list[index + 2]
+        local value = low and list[index + 3] or list[index + 2]
         if type(at) == "number" and type(value) == "number" and now - at <= self.USE_FOR then
-            values[#values + 1] = value
+            count = count + 1
+            if count == 1 then
+                first = value
+            else
+                values = values or { first }
+                values[count] = value
+            end
             if not newest or at > newest then newest = at end
         end
     end
-    if #values < self.MIN_SENDERS then return nil end
+    if count == 0 or count < self.MIN_SENDERS then return nil end
+    if not values then return first, newest end
     return Median(values), newest
 end
 

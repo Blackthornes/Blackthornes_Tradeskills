@@ -1000,8 +1000,15 @@ end
 --------------------------------------------------------------------------------
 
 --- Prices go across whenever accounts are linked: no tick box of their own.
+--- Asked for every price read, so the names are gone through once a change
+--- of the setting.
 function AccountLink:PricesOn()
-    return #self:GetPartners() > 0
+    local text = Setting("linkNames")
+    if type(text) ~= "string" or text == "" then return false end
+    if self.pricesOnFor ~= text then
+        self.pricesOnFor, self.pricesOn = text, #self:GetPartners() > 0
+    end
+    return self.pricesOn
 end
 
 local function OurRealm()

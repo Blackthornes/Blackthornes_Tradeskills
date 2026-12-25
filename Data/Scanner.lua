@@ -363,6 +363,17 @@ function Scanner:GetCommodityStatus(itemID, location, held)
     return result
 end
 
+--- GetCommodityStatus for an item not known yet, from the bag slot the
+--- caller found it in.
+function Scanner:LearnFromSlot(itemID, bag, slot)
+    if CommodityStore()[itemID] ~= nil or type(_G.ItemLocation) ~= "table" then return end
+    if not Util.HasFunction("C_AuctionHouse.GetItemCommodityStatus") then return end
+    local ok, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+    if not ok or not location then return end
+    local validOk, valid = pcall(location.IsValid, location)
+    if validOk and valid then self:GetCommodityStatus(itemID, location) end
+end
+
 --- Remember what a search or the client said about an item.
 --
 -- A targeted search answers through one of two events, and which one is the

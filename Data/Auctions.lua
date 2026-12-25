@@ -58,15 +58,17 @@ end
 -- (the goblins) is the neutral house. One that cannot be read is taken as
 -- home, as every reading was before.
 -- @return "home" or "neutral", and whether the auctioneer was read at all
+local function AskHouse()
+    if type(UnitExists) ~= "function" or not UnitExists("npc") then return nil end
+    if type(UnitFactionGroup) ~= "function" then return nil end
+    local faction = UnitFactionGroup("npc")
+    if faction == "Alliance" or faction == "Horde" then return "home" end
+    if faction == nil or faction == "Neutral" or faction == "" then return "neutral" end
+    return nil
+end
+
 local function ReadHouse()
-    local ok, kind = pcall(function()
-        if type(UnitExists) ~= "function" or not UnitExists("npc") then return nil end
-        if type(UnitFactionGroup) ~= "function" then return nil end
-        local faction = UnitFactionGroup("npc")
-        if faction == "Alliance" or faction == "Horde" then return "home" end
-        if faction == nil or faction == "Neutral" or faction == "" then return "neutral" end
-        return nil
-    end)
+    local ok, kind = pcall(AskHouse)
     if ok and kind then return kind, true end
     return "home", false
 end

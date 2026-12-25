@@ -607,6 +607,19 @@ function Cost:NeverMadeRecipeFor(itemID)
     return nil
 end
 
+--- Run `fn(...)` with each recipe's plain cost worked out once and handed
+--- to every asker. For one pass in which nothing it is made from can change
+--- (the Sell list asks twice for every crafted stack). Nothing in the pass
+--- may write to a cost. Gives back what fn returns; an error goes on up.
+function Cost:InOnePass(fn, ...)
+    if self.passCosts then return fn(...) end
+    self.passCosts = {}
+    local ok, a, b = pcall(fn, ...)
+    self.passCosts = nil
+    if not ok then error(a, 0) end
+    return a, b
+end
+
 --- Total reagent cost for one craft of a recipe.
 --
 -- @param opts.valueOwned  force the market-price view even when the player
@@ -640,6 +653,15 @@ end
 --   unpriced     array of itemIDs with no price data
 --   priceable    false when any reagent has no price
 function Cost:GetCraftCost(recipeID, depth, visited, opts)
+    local kept = self.passCosts
+    if kept and not (depth or visited or opts) then
+        local known = kept[recipeID]
+        if known == nil then
+            known = self:GetCraftCost(recipeID, 0) or false
+            kept[recipeID] = known
+        end
+        return known or nil
+    end
     depth = depth or 0
     visited = visited or {}
 

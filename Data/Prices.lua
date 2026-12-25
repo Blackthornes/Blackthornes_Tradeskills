@@ -1585,11 +1585,13 @@ function Prices:GetValue(itemID, which)
     -- Auctionator's price also takes over from your own price once that
     -- has gone stale, when Auctionator saw the item more recently, as guild
     -- and realm prices may, whichever Price Order is picked.
-    -- Asked only for a stale price nobody else replaced.
-    if scanned and not filled and self:IsStale(itemID) then
-        local auctionator = ns.AuctionatorPrices
+    -- Asked only for a stale price nobody else replaced, and only while it
+    -- is loaded and can say when it saw an item.
+    local auctionator = not filled and scanned and ns.AuctionatorPrices
+    if auctionator and auctionator.NewerThan and (not auctionator.AgeCall or auctionator.AgeCall())
+        and self:IsStale(itemID) then
         local age = self:GetAge(itemID)
-        if age and auctionator and auctionator.NewerThan and auctionator:NewerThan(itemID, age) then
+        if age and auctionator:NewerThan(itemID, age) then
             local newer = auctionator:GetValue(itemID, which)
             if newer then
                 scanned = newer

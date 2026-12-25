@@ -1416,6 +1416,7 @@ function PostPanel:Build()
     -- Kept before the header is made: the header is UI/Main.lua's auction
     -- bar, which asks for this frame to live in.
     self.frame = frame
+    self:WatchFade(frame)
 
     -- The mouse wheel lists and cancels while the drawer shows, if ticked.
     if ns.AuctionWheel then ns.AuctionWheel:Watch(frame) end
@@ -3705,12 +3706,43 @@ function PostPanel:PlaceSellSummary(text)
     self.summaryOwnLine = not beside
 end
 
+--- Is the drawer up but see-through (Blackthornes UI's auction house covers
+--- it by alpha), so nothing drawn on it can be seen?
+function PostPanel:FadedOut()
+    local ok, alpha = pcall(self.frame.GetAlpha, self.frame)
+    return ok and alpha == 0 and self.watchesFade == true
+end
+
+--- Draw at once, from fresh lists, when a drawer left behind while faded is
+--- given any alpha again. Only our own frame is watched.
+function PostPanel:WatchFade(frame)
+    if self.watchesFade or type(hooksecurefunc) ~= "function" then return end
+    self.watchesFade = pcall(hooksecurefunc, frame, "SetAlpha", function(_, alpha)
+        if not PostPanel.behind or (tonumber(alpha) or 0) <= 0 then return end
+        PostPanel.behind = nil
+        PostPanel.shoppingAt, PostPanel.crateAt = nil, nil
+        PostPanel:Refresh()
+    end)
+end
+
 function PostPanel:Refresh()
     -- Before the shown check: this is how a panel that stepped aside for the
     -- character window comes back.
     self:Redock()
 
     if not self.frame or not self.frame:IsShown() then return end
+
+    -- Faded out by Blackthornes UI's auction house, and on Buy, which that
+    -- reads nothing from: drawn when it comes back in sight (WatchFade).
+    if self.view == "buy" and self:FadedOut() then
+        self.behind = true
+        return
+    end
+    self.behind = nil
+    -- What this drawing is made from, taken before it reads any of it, so
+    -- the next look can tell nothing moved since (UI:SellListLook).
+    local UI = ns.UI
+    self.readKey = UI and UI.SellListKey and UI.SellListKey() or nil
 
     -- The Sale Total counter sits in the header, left of Scan
     -- (UI/SaleTotal.lua), folded or not, while it is on.
