@@ -103,6 +103,81 @@ function Cost:CostOfMany(itemID, count, unit, source, skip)
 end
 
 --------------------------------------------------------------------------------
+-- Prices kept while a list is ranked
+--------------------------------------------------------------------------------
+
+-- A ranking prices a few hundred crafts made from the same hundred or so
+-- materials, and each material was looked up eight to fifteen times over.
+-- While a ranking works out one craft (Cost:Keeping) what a material costs
+-- is read from the ranking's own notes. Everything else that asks, at any
+-- other moment, is answered afresh.
+
+-- The notes start again after this many seconds, and whenever a price or a
+-- setting changes.
+Cost.KEEP_SECONDS = 1
+
+local function Finish(self, ok, ...)
+    self.kept = nil
+    if not ok then error((...), 0) end
+    return ...
+end
+
+--- Call fn(...) with the materials' prices noted in `pass`, the table one
+--- ranking keeps from its first craft to its last.
+function Cost:Keeping(pass, fn, ...)
+    -- Inside another already: that one's notes serve.
+    if self.kept then return fn(...) end
+    local now = type(GetTime) == "function" and GetTime() or 0
+    local prices, settings = ns.Prices and ns.Prices.changes, ns.Config and ns.Config.changes
+    local kept = pass.kept
+    if not kept or kept.prices ~= prices or kept.settings ~= settings
+        or now < kept.at or now - kept.at > Cost.KEEP_SECONDS then
+        kept = { at = now, prices = prices, settings = settings, unit = {}, source = {}, many = {}, bank = {} }
+        pass.kept = kept
+    end
+    self.kept = kept
+    return Finish(self, pcall(fn, ...))
+end
+
+local function UnitCost(self, itemID)
+    local kept = self.kept
+    if not kept or itemID == nil then return self:GetReagentUnitCost(itemID) end
+    local unit = kept.unit[itemID]
+    if unit == nil then
+        local source
+        unit, source = self:GetReagentUnitCost(itemID)
+        kept.unit[itemID], kept.source[itemID] = unit or false, source
+    end
+    return unit or nil, kept.source[itemID]
+end
+
+-- `unit` and `source` are the item's own (UnitCost), so the item and the
+-- count say it all.
+local function ManyCost(self, itemID, count, unit, source)
+    local kept = self.kept
+    if not kept then return self:CostOfMany(itemID, count, unit, source) end
+    local counts = kept.many[itemID]
+    if not counts then counts = {}; kept.many[itemID] = counts end
+    local total = counts[count]
+    if total == nil then
+        total = self:CostOfMany(itemID, count, unit, source) or false
+        counts[count] = total
+    end
+    return total or nil
+end
+
+local function BankCount(self, itemID)
+    local kept = self.kept
+    if not kept or itemID == nil then return ns.Inventory:GetBankCount(itemID) end
+    local count = kept.bank[itemID]
+    if count == nil then
+        count = ns.Inventory:GetBankCount(itemID)
+        kept.bank[itemID] = count
+    end
+    return count
+end
+
+--------------------------------------------------------------------------------
 -- Craft cost
 --------------------------------------------------------------------------------
 
@@ -532,6 +607,19 @@ function Cost:NeverMadeRecipeFor(itemID)
     return nil
 end
 
+--- Run `fn(...)` with each recipe's plain cost worked out once and handed
+--- to every asker. For one pass in which nothing it is made from can change
+--- (the Sell list asks twice for every crafted stack). Nothing in the pass
+--- may write to a cost. Gives back what fn returns; an error goes on up.
+function Cost:InOnePass(fn, ...)
+    if self.passCosts then return fn(...) end
+    self.passCosts = {}
+    local ok, a, b = pcall(fn, ...)
+    self.passCosts = nil
+    if not ok then error(a, 0) end
+    return a, b
+end
+
 --- Total reagent cost for one craft of a recipe.
 --
 -- @param opts.valueOwned  force the market-price view even when the player
@@ -551,6 +639,11 @@ end
 --   (Logic/RecipeBook.lua). Not carried down to sub-crafts, which are
 --   always ones this character can make.
 --
+-- @param opts.units  an empty table to hand to a run of calls made at one
+--   moment (Butler asks about every bag item in a row): each material's unit
+--   cost is kept in it, so one a dozen crafts use is priced once. The caller
+--   throws it away when a price could have changed.
+--
 -- @return result table:
 --   total        copper cost of a single craft, or nil when unpriceable
 --   perUnit      cost per output item
@@ -560,12 +653,22 @@ end
 --   unpriced     array of itemIDs with no price data
 --   priceable    false when any reagent has no price
 function Cost:GetCraftCost(recipeID, depth, visited, opts)
+    local kept = self.passCosts
+    if kept and not (depth or visited or opts) then
+        local known = kept[recipeID]
+        if known == nil then
+            known = self:GetCraftCost(recipeID, 0) or false
+            kept[recipeID] = known
+        end
+        return known or nil
+    end
     depth = depth or 0
     visited = visited or {}
 
     -- GetAny, so a craft that lives on an alt can still be costed. Material
     -- cost is realm-wide regardless of who does the crafting.
     local recipe
+    local apart = opts and (opts.recipe or opts.made)
     if opts and opts.recipe then
         recipe = opts.recipe
         opts = { valueOwned = opts.valueOwned, made = opts.made }
@@ -587,12 +690,24 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
         total = 0,
     }
 
-    local valueOwned = (opts and opts.valueOwned) or ns.Config:Get("valueOwnedMaterials")
+    local setting = ns.Config:Get("valueOwnedMaterials")
+    local valueOwned = (opts and opts.valueOwned) or setting
+    -- Not what a plain GetCraftCost(recipeID) would say (`apart`), so it can't
+    -- stand in for one (Profit:ChooseRivalPostPrice).
+    if apart or (valueOwned and not setting) then result.apart = true end
 
     for _, reagent in ipairs(recipe.reagents or {}) do
         local itemID, quantity = reagent.itemID, reagent.quantity
 
-        local unitCost, source = self:GetReagentUnitCost(itemID)
+        local unitCost, source
+        local units = opts and opts.units
+        local unit = units and units[itemID]
+        if unit then
+            unitCost, source = unit.cost, unit.source
+        else
+            unitCost, source = UnitCost(self, itemID)
+            if units then units[itemID] = { cost = unitCost, source = source } end
+        end
         local crafted = false
         local subCost
         -- The other character who makes it, when it is not made here.
@@ -644,7 +759,7 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
         -- and bank stock counts. Whether you can craft right now is a separate
         -- question, answered by Profit:GetCraftableCount using bags alone.
         local inBags = ns.Inventory:GetBagCount(itemID)
-        local have = inBags + ns.Inventory:GetBankCount(itemID)
+        local have = inBags + BankCount(self, itemID)
 
         -- Cash-out-of-pocket view: what is in the bags is already paid for,
         -- but only that many. The rest of the line is still bought or made.
@@ -652,7 +767,7 @@ function Cost:GetCraftCost(recipeID, depth, visited, opts)
         local lineCost = unitCost and (unitCost * (quantity - free)) or nil
         -- Bought, more than one goes up the listings (GetReagentCost).
         if lineCost and (source == "buy" or source == "mine") and quantity - free > 1 then
-            lineCost = self:CostOfMany(itemID, quantity - free, unitCost, source) or lineCost
+            lineCost = ManyCost(self, itemID, quantity - free, unitCost, source) or lineCost
         end
         if free > 0 and free >= quantity then
             unitCost, source, lineCost = 0, "owned", 0

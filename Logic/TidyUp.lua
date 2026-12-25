@@ -312,8 +312,9 @@ local function Walker(db)
             else
                 top.key = key
                 -- Packed for play: counted as the tables the save gets.
-                if key == "suffixes" and type(value) == "string" and ns.Prices and ns.Prices.UnpackSuffixes then
-                    value = ns.Prices.UnpackSuffixes(value)
+                if type(value) == "string" and (key == "suffixes" or key == "daily" or key == "ladder")
+                    and ns.Prices and ns.Prices.AsSaved then
+                    value = ns.Prices.AsSaved(key, value)
                 end
                 if top.root and key == "prices" and type(value) == "table" then
                     stack[#stack + 1] = { tbl = value, realms = true }

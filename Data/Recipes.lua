@@ -538,7 +538,9 @@ function Recipes:AddNotes(entry, record)
 end
 
 --- Every known character, newest data first.
-function Recipes:GetCharacters()
+-- @param plain  true for a caller after who they are alone (Butler's
+--   Holdings, asked several times a draw): no recipe count and no notes
+function Recipes:GetCharacters(plain)
     local characters = {}
     if not ns.db then return characters end
 
@@ -551,7 +553,7 @@ function Recipes:GetCharacters()
             realm = record.realm,
             gold = record.gold,
             professions = record.professions,
-            recipeCount = record.recipes and Util.Count(record.recipes) or 0,
+            recipeCount = not plain and (record.recipes and Util.Count(record.recipes) or 0) or nil,
             inventoryAt = record.inventoryAt,
             bankAt = record.bankAt,
             isCurrent = characterKey == selfKey,
@@ -559,7 +561,7 @@ function Recipes:GetCharacters()
             -- the name of the character it came through.
             linkedFrom = type(record.linkedFrom) == "string" and record.linkedFrom or nil,
         }
-        self:AddNotes(characters[#characters], record)
+        if not plain then self:AddNotes(characters[#characters], record) end
     end
 
     -- Two characters showing the same name get told apart by level and class.

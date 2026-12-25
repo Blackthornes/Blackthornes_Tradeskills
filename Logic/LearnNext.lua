@@ -883,7 +883,12 @@ function LearnNext:RowOne(steps, record)
         -- skill is grey all the same: Classic's go grey within this.
         if tier == "unknown" and skill >= needs + LearnNext.UNKNOWN_GREY then tier = "trivial" end
         if tier ~= "trivial" then
-            local row = self:BuildRow(record, skill, steps.anyWay)
+            local row
+            if ns.Cost and ns.Cost.Keeping then
+                row = ns.Cost:Keeping(steps, self.BuildRow, self, record, skill, steps.anyWay)
+            else
+                row = self:BuildRow(record, skill, steps.anyWay)
+            end
             if row then
                 local list = row.locked and steps.locked or steps.open
                 list[#list + 1] = row

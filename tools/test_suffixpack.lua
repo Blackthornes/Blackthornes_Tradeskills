@@ -11,7 +11,9 @@
 --      that reached a save reads at the next login.
 --   5. A reading put on a packed history or trend leaves the text the table
 --      would pack to.
---   6. Packing waits well after login, runs a few items a frame, and never
+--   6. Ladders and the seven days are packed too, and every reader answers
+--      the same from the text; what the text can't carry is left alone.
+--   7. Packing waits well after login, runs a few items a frame, and never
 --      beside a scan or in a fight.
 
 local now = 1790000000
@@ -365,6 +367,106 @@ check("the readings are all there", game.Prices.HistoryCount(record8.history), b
 check("the trend is there", #game.Prices.Trend(record8), 2)
 game.events.PLAYER_LOGOUT()
 check("logout leaves none packed", CountPacked(game), 0)
+
+print("\nladders and the seven days")
+do
+    local P = Game({}).Prices
+    local TODAY = math.floor(now / DAY)
+    -- What the client would write: the tables, whatever packed them.
+    local function AsTables(record)
+        local copy = {}
+        for key, value in pairs(record) do copy[key] = P.AsSaved(key, value) end
+        return Text(copy)
+    end
+
+    math.randomseed(5)
+    local wrong, strings, tables = 0, 0, 0
+    for round = 1, 300 do
+        local text, list = {}, {}
+        local at = now - math.random(0, 20) * DAY
+        for step = 1, math.random(1, 25) do
+            at = at + math.random(0, 40) * (round % 3 == 0 and 600 or HOUR)
+            local when = round % 40 == 0 and step % 4 == 0 and at - 3 * DAY or at
+            local count = math.random(1, 9) > 1 and math.random(0, 90) or nil
+            if round % 50 == 0 and count then count = count + 0.5 end
+            P.NoteDaily(text, when, count)
+            P.NoteDaily(list, when, count)
+            local day = math.floor(when / DAY)
+            if P.SoldOn(text, day) ~= P.SoldOn(list, day) or P.SoldOn(text, day - 1) ~= P.SoldOn(list, day - 1)
+                or AsTables(text) ~= Text(list) then wrong = wrong + 1 end
+            P.PackDaily(text)
+            if type(text.daily) == "string" then strings = strings + 1 else tables = tables + 1 end
+            if AsTables(text) ~= Text(list) then wrong = wrong + 1 end
+        end
+        P.GetTable = function() return { [1] = text, [2] = list } end
+        if Text(P:GetDailySales(1, at)) ~= Text(P:GetDailySales(2, at)) then wrong = wrong + 1 end
+    end
+    check("the days read and grow as the table did", wrong, 0)
+    check("nearly all as text", strings > 10 * tables, true)
+
+    for label, record in pairs({
+        ["days with a word in them"] = { daily = { days = { TODAY, "3" }, t = 1, q = 1 } },
+        ["days with more kept"] = { daily = { days = { TODAY, 3 }, t = 1, q = 1, x = 2 } },
+        ["days with a hole"] = { daily = { days = { TODAY, 3, nil, 4 } } },
+        ["days with half a pair"] = { daily = { days = { TODAY, 3, 4 } } },
+        ["no days yet"] = { daily = { days = {} } },
+        ["a ladder of fractions"] = { ladder = { 10.5, 2, 11, 2, 12, 2, 13, 2 } },
+        ["a ladder out of order"] = { ladder = { 10, 2, 5, 1, 11, 1, 12, 1 } },
+        ["a ladder with more kept"] = { ladder = { 10, 2, 11, 2, 12, 2, 13, 2, note = 3 } },
+        ["neither"] = { market = 5 },
+    }) do
+        local before = Text(record)
+        P.PackDaily(record); P.PackLadder(record)
+        check(label .. " is left as it is", Text(record), before)
+    end
+
+    local steps = { 100, 3, 140, 5, 170, 1, 200, 2 }
+    for pairsOf = 4, 11 do
+        local ladder = {}
+        for i = 1, pairsOf do ladder[2 * i - 1], ladder[2 * i] = i * (pairsOf == 10 and 1 or 9999), i end
+        local record, before = { ladder = ladder }, Text({ ladder = ladder })
+        check(pairsOf .. " steps come back", P.PackLadder(record) and AsTables(record), before)
+    end
+    check("a short one stays a table", P.PackLadder({ ladder = { 1, 2 } }), false)
+    local function Record()
+        return { market = 150, min = 100, rivalMin = 100, seen = now, ladderAt = now, quantity = 10,
+            ladder = { unpack(steps) } }
+    end
+    local loose, tight = Record(), Record()
+    check("a ladder packs", P.PackLadder(tight) and type(tight.ladder), "string")
+    check("and reads back", AsTables(tight), Text(loose))
+    check("its first price", P.LadderFirst(tight.ladder), 100)
+    check("it can be walked", P.ValidLadder(tight.ladder), true)
+    local same = true
+    for price = 90, 210, 10 do
+        same = same and P.CountAtOrBelow(tight, price) == P.CountAtOrBelow(loose, price)
+        same = same and P.BrowseLow(tight, price / 5) == P.BrowseLow(loose, price / 5)
+    end
+    check("the same counts and odd prices", same, true)
+    check("still packed after being asked", type(tight.ladder), "string")
+
+    local game = Game({ [1] = loose, [2] = tight })
+    P = game.Prices
+    check("a browse row at the same price keeps it",
+        P:Record(2, 150, 100, 10, now, 100) == tight and type(tight.ladder), "string")
+    P:Record(1, 150, 100, 10, now, 100)
+    P.PackLadder(tight)
+    P:NoteBought(1, 100, 4); P:NoteBought(2, 100, 4)
+    check("a buy takes the same from both", Text(P.Ladder(tight)), Text(loose.ladder))
+    check("and leaves the same price", tight.rivalMin, loose.rivalMin)
+    P.PackLadder(tight)
+    P.OthersStandIn = function() return false end
+    same = true
+    for count = 1, 12 do same = same and P:GetCostFor(1, count) == P:GetCostFor(2, count) end
+    check("costs the same", same, true)
+    check("a ladder costed with stays a table", type(tight.ladder), "table")
+    P.PackLadder(tight)
+    P:Record(2, 150, 90, 10, now, 90)
+    check("a new cheapest drops it", tight.ladder, nil)
+    P.PackLadder(loose)
+    P:PackAll()
+    check("logout makes tables of them", type(loose.ladder) == "table" and type(loose.daily) == "table", true)
+end
 
 time, C_Timer, InCombatLockdown = kept.time, kept.C_Timer, kept.InCombatLockdown
 C_Item = kept.C_Item

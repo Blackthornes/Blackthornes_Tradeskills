@@ -684,7 +684,11 @@ function Profit:ChooseRivalPostPrice(itemID, knownCost, link)
     if not recipeID then return underPrice, "undercut", nil, uncertain end
 
     local recipe = ns.Recipes:GetAny(recipeID)
-    local cost = ns.Cost:GetCraftCost(recipeID)
+    -- The caller's costing when it is a plain one of this very recipe: every
+    -- craft analysed was costed twice, once to show and once to check this.
+    local cost = type(knownCost) == "table" and knownCost.recipeID == recipeID
+        and not knownCost.apart and knownCost
+        or ns.Cost:GetCraftCost(recipeID)
     local profit = ProfitAtPrice(recipe, cost, underPrice)
 
     if not profit then
@@ -757,6 +761,10 @@ function Profit:Overcut(itemID, rival, undercut)
     if type(record) ~= "table" then return nil end
     local ladder = record.ladder
     if not (ns.Prices.ValidLadder and ns.Prices.ValidLadder(ladder)) then return nil end
+    if type(ladder) == "string" then
+        if ns.Prices.LadderFirst(ladder) ~= rival then return nil end
+        ladder = ns.Prices.Ladder(record)
+    end
     if ladder[1] ~= rival then return nil end
     if type(record.ladderAt) ~= "number" or time() - record.ladderAt > rules.FRESH then return nil end
 
@@ -1067,16 +1075,19 @@ end
 --- Sell list (Posting.VendorPaysMore) and Butler's `auction` read this one
 --- answer, so the two never disagree on the same item.
 function Profit:NetAfterRisk(itemID, unitPrice)
-    local ok, net = pcall(Profit.NetFromListing, Profit, itemID, unitPrice)
-    if not ok or type(net) ~= "number" then net = unitPrice end
-    local okLost, lost = pcall(Profit.LostListings, itemID)
-    if okLost and type(lost) == "number" and lost < 1 then
-        local okEach, each = pcall(Profit.LostDepositEach, itemID)
-        if okEach and type(each) == "number" and each > 0 then
-            net = net - each
-        end
-    end
-    return net
+    local ok, keep, off = pcall(Profit.RiskOf, itemID)
+    if not ok then return unitPrice end
+    return unitPrice * keep - off
+end
+
+--- NetAfterRisk's two numbers for an item: the share of a price kept after
+--- the cut, and the deposits that come off. They don't turn on the price, so
+--- a caller weighing two prices for one item (Butler) asks once.
+-- @return keep, off  -- the net is unitPrice * keep - off
+function Profit.RiskOf(itemID)
+    local cut = ns.Config:Get("auctionCut") or 0.05
+    local lost = Profit.LostListings(itemID)
+    return 1 - cut, Profit.LostDepositEach(itemID) * math.max(1, lost)
 end
 
 --- What one unit's share of a lost deposit is: the remembered share, but
@@ -1211,6 +1222,7 @@ local NO_WAY_REASON = {
 --- Enchanting. On Forever any Enchanting skill breaks any item.
 local function CanDisenchant(itemID)
     local Disenchant = ns.Disenchant
+    if Disenchant and Disenchant.AnyEnchanter then return Disenchant:AnyEnchanter() or nil end
     if not (Disenchant and Disenchant.GetBestEnchanter) then return nil end
 
     local skill = Disenchant:GetBestEnchanter()
@@ -1476,7 +1488,11 @@ end
 
 -- @param counted  true when no method is given but the profit is for showing
 --   (AnalyseCounted), not for the listing the Sell tab would make
-function Profit:Analyse(recipeID, characterKey, method, counted)
+-- @param sale  optional, for a caller after the money alone (Butler): a
+--   table, with the costing in `cost` when it has one. What each way pays,
+--   `via`, `cost` and `priceable` are as ever; the craft time, skill-up,
+--   wait, stock, sales and ages are left out.
+function Profit:Analyse(recipeID, characterKey, method, counted, sale)
     local recipe, owner = ns.Recipes:GetAny(recipeID)
     if not recipe then return nil end
 
@@ -1495,7 +1511,7 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
         isMine = crafter == ns.Config:GetCharacterKey(),
     }
 
-    local cost = ns.Cost:GetCraftCost(recipeID)
+    local cost = sale and sale.cost or ns.Cost:GetCraftCost(recipeID)
     analysis.cost = cost
 
     -- Whether the character playing can make it: an alt's recipe, or one of
@@ -1507,7 +1523,7 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
 
     -- How long one takes, sub-crafts included, before the early exits: the
     -- time needs no price.
-    if ns.CraftTime and cost and analysis.knownByMe then
+    if ns.CraftTime and cost and analysis.knownByMe and not sale then
         local timing = ns.CraftTime:ForCost(recipeID, cost)
         analysis.craftTime = timing
         analysis.craftSeconds = timing.seconds
@@ -1515,11 +1531,11 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
 
     -- Read before the early exits below, so a craft that cannot be priced can
     -- still say it would raise your skill.
-    analysis.skillUp = ns.SkillUp and ns.SkillUp:GetForRecipe(recipeID, recipe) or nil
+    analysis.skillUp = not sale and ns.SkillUp and ns.SkillUp:GetForRecipe(recipeID, recipe) or nil
 
     -- A craft with a wait, read before the early exits too: the mark after
     -- the name needs no price (CooldownFor).
-    analysis.cooldown = self:CooldownFor(recipeID, recipe, crafter)
+    analysis.cooldown = not sale and self:CooldownFor(recipeID, recipe, crafter) or nil
 
     if not recipe.outputItemID then
         -- Enchants and similar have no sellable output item.
@@ -1688,8 +1704,11 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
     -- you nothing you do not already own, and ties up gold doing it. Read
     -- before the price checks below, since none of it needs a price: a craft
     -- with no price still has a Keep in stock limit.
-    local room, posted, onHand, queued, limit, inMail, waiting, extra =
-        ns.Auctions:GetRoom(recipe.outputItemID)
+    local room, posted, onHand, queued, limit, inMail, waiting, extra = nil, 0, 0, 0
+    if not sale then
+        room, posted, onHand, queued, limit, inMail, waiting, extra =
+            ns.Auctions:GetRoom(recipe.outputItemID)
+    end
 
     analysis.posted = posted
     analysis.onHand = onHand
@@ -1709,7 +1728,7 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
     analysis.baseLimit = room ~= nil and math.max(0, (limit or 0) - (extra or 0)) or 0
     -- With no number set, what your sales taught: Queue All and a sale's
     -- restock use it, and the detail pane says so.
-    analysis.learnedLimit = room == nil and ns.Auctions.GetLearnedLimit
+    analysis.learnedLimit = not sale and room == nil and ns.Auctions.GetLearnedLimit
         and ns.Auctions:GetLearnedLimit(recipe.outputItemID) or nil
     -- And the crafts that leaves room for, which Max fills in.
     if analysis.learnedLimit then
@@ -1835,6 +1854,10 @@ function Profit:Analyse(recipeID, characterKey, method, counted)
 
     analysis.profit = chosen.profit
     analysis.profitPerUnit = analysis.profit / yield
+    if sale then
+        analysis.priceable = true
+        return analysis
+    end
 
     -- Gold an hour, for the time the crafts take. Disenchanted, each item
     -- made is a disenchant cast more.
@@ -2349,8 +2372,14 @@ function Profit:RankOne(ranking, item)
     -- Hide Camp Crafts: left out before it is analysed, so it is gone from
     -- the rows, the count and Crafts That Pay alike.
     local camp = opts.hideCamp and Profit.NeedsCamp(recipeID)
-    local analysis = not dropped and not ignored and not camp
-        and self:Analyse(recipeID, nil, opts.method) or nil
+    local analysis = nil
+    if not dropped and not ignored and not camp then
+        if ns.Cost and ns.Cost.Keeping then
+            analysis = ns.Cost:Keeping(ranking, self.Analyse, self, recipeID, nil, opts.method)
+        else
+            analysis = self:Analyse(recipeID, nil, opts.method)
+        end
+    end
 
     if analysis then
         local keep = true

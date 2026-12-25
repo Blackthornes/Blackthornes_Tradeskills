@@ -72,8 +72,7 @@ function Prices.BrowseLow(record, price)
     local market = type(record) == "table" and record.market
     if type(market) ~= "number" or market <= 0 or type(price) ~= "number" then return false end
     if price * Prices.ODD_RATIO >= market then return false end
-    local ladder = record.ladder
-    local read = type(ladder) == "table" and tonumber(ladder[1])
+    local read = Prices.LadderFirst(record.ladder)
     return not (read and price * Prices.ODD_RATIO >= read)
 end
 
@@ -292,8 +291,10 @@ function Prices:PackAll()
             if type(record) == "table" then
                 if Prices.PackRecord(record) then packed = packed + 1 end
                 if Prices.PackTrendRecord(record) then trends = trends + 1 end
+                -- Packed for play: the save keeps these as tables.
+                if type(record.daily) == "string" then record.daily = Prices.UnpackDaily(record.daily) end
+                if type(record.ladder) == "string" then record.ladder = Prices.UnpackLadder(record.ladder) end
                 if type(record.suffixes) == "string" then
-                    -- Packed for play: the save keeps the rows as tables.
                     record.suffixes = Prices.UnpackSuffixes(record.suffixes)
                 elseif type(record.suffixes) == "table" then
                     for _, entry in pairs(record.suffixes) do
@@ -708,7 +709,9 @@ end
 
 --- Is this a ladder that can be walked: pairs of a credible price and a
 --- count above 0, cheapest first?
+-- A ladder packed for play (PackLadder) is always one that can.
 local function ValidLadder(ladder)
+    if type(ladder) == "string" then return true end
     if type(ladder) ~= "table" or #ladder < 2 or #ladder % 2 ~= 0 then return false end
     local last = -1
     for i = 1, #ladder, 2 do
@@ -722,6 +725,65 @@ end
 
 Prices.ValidLadder = ValidLadder
 
+-- A ladder and the seven days (`daily`, further down) take a table or two
+-- for every item, and few are asked about in one sitting, so both are packed
+-- while playing beside the suffix rows ("Prices packed while playing") and
+-- are tables again in the save. Never index `record.ladder`: ask LadderFirst
+-- for the cheapest price, CountAtOrBelow, or Ladder for the whole list.
+
+-- Prices and counts in the shortest ladder packed.
+Prices.LADDER_PACK_FROM = 8
+
+--- One item's ladder into one string, "price,count,price,count,...", in
+--- place. True when it was packed; one that is short, can't be walked,
+--- or holds anything but whole numbers, is left as it is.
+function Prices.PackLadder(record)
+    local ladder = record.ladder
+    -- A short one takes little as a table, and logout has to unpack each.
+    if type(ladder) ~= "table" or #ladder < Prices.LADDER_PACK_FROM or not ValidLadder(ladder) then return false end
+    local fields = 0
+    for _, v in pairs(ladder) do
+        if type(v) ~= "number" or v >= 1e14 or v % 1 ~= 0 then return false end
+        fields = fields + 1
+    end
+    if fields ~= #ladder then return false end
+    record.ladder = table.concat(ladder, ",")
+    return true
+end
+
+-- Every step there is (LADDER_STEPS), the most common length.
+local FULL_LADDER = "^(%d+),(%d+)" .. (",(%d+),(%d+)"):rep(9) .. "$"
+
+--- A packed ladder as a new table.
+function Prices.UnpackLadder(text)
+    if #text >= 39 then
+        local a, b, c, d, e, f, g, h, i, j, k, l, m, o, p, q, r, s, t, u = text:match(FULL_LADDER)
+        if u then
+            return { a + 0, b + 0, c + 0, d + 0, e + 0, f + 0, g + 0, h + 0, i + 0, j + 0,
+                k + 0, l + 0, m + 0, o + 0, p + 0, q + 0, r + 0, s + 0, t + 0, u + 0 }
+        end
+    end
+    local ladder, n = {}, 0
+    for price, count in text:gmatch("(%d+),(%d+)") do
+        ladder[n + 1], ladder[n + 2] = price + 0, count + 0
+        n = n + 2
+    end
+    return ladder
+end
+
+--- A record's ladder as a table, unpacked in place: the few that crafts are
+--- costed with stay tables. Whatever is not a list is given as it is.
+function Prices.Ladder(record)
+    if type(record.ladder) == "string" then record.ladder = Prices.UnpackLadder(record.ladder) end
+    return record.ladder
+end
+
+--- The first price of a ladder, packed or not, or nil.
+function Prices.LadderFirst(ladder)
+    if type(ladder) == "string" then return tonumber(ladder:match("^%d+")) end
+    return type(ladder) == "table" and tonumber(ladder[1]) or nil
+end
+
 --- How many others had listed at `price` or less in the last look at the
 --- book (your own listings are never in it), so a real deal stands apart
 --- from one lonely cheap item. nil when the book was not read (a browse
@@ -731,6 +793,13 @@ function Prices.CountAtOrBelow(record, price)
     local ladder = record.ladder
     if not ValidLadder(ladder) then return nil end
     local count = 0
+    if type(ladder) == "string" then
+        for step, units in ladder:gmatch("(%d+),(%d+)") do
+            if tonumber(step) > price then break end
+            count = count + tonumber(units)
+        end
+        return count
+    end
     for i = 1, #ladder, 2 do
         if ladder[i] > price then break end
         count = count + ladder[i + 1]
@@ -801,7 +870,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
         -- When the steps were read, so Overcutting trusts only a fresh book.
         -- A browse row that keeps the ladder below leaves this as it was.
         record.ladderAt = record.ladder and scannedAt or nil
-    elseif record.ladder and not (rivalMin and record.ladder[1] == rivalMin) then
+    elseif record.ladder and not (rivalMin and Prices.LadderFirst(record.ladder) == rivalMin) then
         record.ladder = nil
         record.ladderAt = nil
     end
@@ -835,9 +904,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
 
     -- The Stats tab's ninety days: the cheapest of each day, and its sales.
     if home and ns.StatsLog then
-        local days = type(record.daily) == "table" and record.daily.days
-        local count = type(days) == "table" and #days or 0
-        local sold = count >= 2 and days[count - 1] == math.floor(scannedAt / 86400) and days[count] or nil
+        local sold = Prices.SoldOn(record, math.floor(scannedAt / 86400))
         pcall(ns.StatsLog.NoteDay, ns.StatsLog, itemID, Prices.LowestListed(record), sold, scannedAt)
     end
 
@@ -942,9 +1009,9 @@ function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     end
 
     if ValidLadder(record.ladder) then
-        local kept = {}
-        for i = 1, #record.ladder, 2 do
-            local price, count = record.ladder[i], record.ladder[i + 1]
+        local kept, ladder = {}, Prices.Ladder(record)
+        for i = 1, #ladder, 2 do
+            local price, count = ladder[i], ladder[i + 1]
             -- Under the price paid had already gone (a copper either way is
             -- the same listing: a stack's unit price is rounded). The units
             -- bought come off the cheapest of the rest.
@@ -1585,11 +1652,13 @@ function Prices:GetValue(itemID, which)
     -- Auctionator's price also takes over from your own price once that
     -- has gone stale, when Auctionator saw the item more recently, as guild
     -- and realm prices may, whichever Price Order is picked.
-    -- Asked only for a stale price nobody else replaced.
-    if scanned and not filled and self:IsStale(itemID) then
-        local auctionator = ns.AuctionatorPrices
+    -- Asked only for a stale price nobody else replaced, and only while it
+    -- is loaded and can say when it saw an item.
+    local auctionator = not filled and scanned and ns.AuctionatorPrices
+    if auctionator and auctionator.NewerThan and (not auctionator.AgeCall or auctionator.AgeCall())
+        and self:IsStale(itemID) then
         local age = self:GetAge(itemID)
-        if age and auctionator and auctionator.NewerThan and auctionator:NewerThan(itemID, age) then
+        if age and auctionator:NewerThan(itemID, age) then
             local newer = auctionator:GetValue(itemID, which)
             if newer then
                 scanned = newer
@@ -1741,16 +1810,33 @@ local function PackedRow(text, suffix)
     if at then return text:match(ROW, at + 1) end
 end
 
---- Packed suffix rows as a new table.
+-- A row as far as its readings, and where those start.
+local ROW_HEAD = "^(%-?%d+):(%d+):(%d+):(%d*):(%d*):(%d*):([^:]*):()"
+
+--- Packed suffix rows as a new table. Logout does this for every row there
+--- is (47,000 in a big save), so it takes the short ways: `+ 0` makes a
+--- number of digits faster than tonumber does, and a plain find passes over
+--- the readings faster than a pattern.
 function Prices.UnpackSuffixes(text)
     local rows = {}
     if type(text) ~= "string" then return rows end
-    local at = (text:find("|", 1, true) or #text) + 1
+    local find, match, sub = text.find, text.match, text.sub
+    local at = (find(text, "|", 1, true) or #text) + 1
     while true do
-        local suffix, market, seen, min, rival, quantity, odd, history, after = text:match(ROW, at)
-        if not suffix then return rows end
-        rows[tonumber(suffix)] = RowEntry(market, seen, min, rival, quantity, odd, history)
-        at = after
+        local suffix, market, seen, min, rival, quantity, odd, from = match(text, ROW_HEAD, at)
+        local stop = from and find(text, "|", from, true)
+        if not stop then return rows end
+        local history = sub(text, from, stop - 1)
+        local low = min ~= "" and min + 0 or nil
+        local row = {
+            market = market + 0, seen = seen + 0, min = low,
+            rival = rival == min and low or rival ~= "" and rival + 0 or nil,
+            quantity = quantity ~= "" and quantity + 0 or nil,
+            odd = nil, history = history ~= "-" and history or nil,
+        }
+        if odd ~= "" then row.odd = { up = odd:byte() == 117, n = tonumber(odd:sub(2)) } end
+        rows[suffix + 0] = row
+        at = stop + 1
     end
 end
 
@@ -1800,6 +1886,16 @@ function Prices.PackSuffixes(record)
     if not ReadsBack(text, suffixes, #order) then return false end
     record.suffixes = text
     return true
+end
+
+--- A field of a record as the save holds it: the table, when it is packed
+--- for play.
+function Prices.AsSaved(field, value)
+    if type(value) ~= "string" then return value end
+    if field == "suffixes" then return Prices.UnpackSuffixes(value) end
+    if field == "daily" and value:find("^%d*,%d*;%d+,%d+") then return Prices.UnpackDaily(value) end
+    if field == "ladder" then return Prices.UnpackLadder(value) end
+    return value
 end
 
 --- Every suffix row of a record, to read only: packed ones come as a copy.
@@ -1883,6 +1979,8 @@ local function PackOne(record)
     Prices.PackSuffixes(record)
     Prices.PackRecord(record)
     Prices.PackTrendRecord(record)
+    Prices.PackDaily(record)
+    Prices.PackLadder(record)
 end
 
 local function PackLoose()
@@ -1893,7 +1991,10 @@ local function PackLoose()
         packListed = true
         for _, prices in Prices.EachPriceTable(true) do
             for _, record in pairs(prices) do
-                if type(record) == "table" and type(record.suffixes) == "table" then loose[record] = true end
+                if type(record) == "table" and (type(record.suffixes) == "table"
+                    or type(record.daily) == "table" or type(record.ladder) == "table") then
+                    loose[record] = true
+                end
             end
         end
     end
@@ -2434,7 +2535,7 @@ function Prices:GetCostFor(itemID, count, skip, record)
     -- more went up the older book, so a craft's materials stayed at the old
     -- scan's cost (found 2026-12-06). Now every one costs the price in use.
     if ValidLadder(ladder) and not stale and not (current and self:OthersStandIn(itemID)) then
-        return Walk(ladder, count, skip, mode == "floor" and mine or nil)
+        return Walk(Prices.Ladder(record), count, skip, mode == "floor" and mine or nil)
     end
 
     local unit
@@ -2675,9 +2776,107 @@ local DAY = 86400
 local DAILY_KEEP = 7
 Prices.DAILY_KEEP = DAILY_KEEP
 
+-- Packed while playing, like the ladder: "t,q;day,count" of the newest day,
+-- then ";day,count" for the days before it, oldest first. An empty t or q
+-- is a missing one.
+local DAILY = "^(%d*),(%d*);(%d+),(%d+)(.*)$"
+local WEEK = "^(%d*),(%d*);(%d+),(%d+)" .. (";(%d+),(%d+)"):rep(DAILY_KEEP - 1) .. "$"
+
+--- One item's seven days into one string, in place. True when they were
+--- packed; anything the string can't carry is left as it is.
+function Prices.PackDaily(record)
+    local daily = record.daily
+    if type(daily) ~= "table" then return false end
+    local t, q, days = daily.t, daily.q, daily.days
+    if not (Whole(t, true) and Whole(q, true)) or type(days) ~= "table" then return false end
+    for field in pairs(daily) do
+        if field ~= "t" and field ~= "q" and field ~= "days" then return false end
+    end
+    local count, fields = #days, 0
+    for _, v in pairs(days) do
+        if not Whole(v) then return false end
+        fields = fields + 1
+    end
+    if count < 2 or count % 2 ~= 0 or fields ~= count then return false end
+    local text = (t or "") .. "," .. (q or "") .. ";" .. days[count - 1] .. "," .. days[count]
+    for index = 1, count - 3, 2 do text = text .. ";" .. days[index] .. "," .. days[index + 1] end
+    record.daily = text
+    return true
+end
+
+--- Packed days as a new table.
+function Prices.UnpackDaily(text)
+    -- Nearly every item has all seven, read here in one go: logout does
+    -- thousands.
+    local t, q, day, sold, a, b, c, d, e, f, g, h, i, j, k, l = text:match(WEEK)
+    if l then
+        return { t = tonumber(t), q = tonumber(q), days = { a + 0, b + 0, c + 0, d + 0, e + 0, f + 0,
+            g + 0, h + 0, i + 0, j + 0, k + 0, l + 0, day + 0, sold + 0 } }
+    end
+    local before
+    t, q, day, sold, before = text:match(DAILY)
+    local days, n = {}, 0
+    for a, b in before:gmatch("(%d+),(%d+)") do
+        days[n + 1], days[n + 2] = a + 0, b + 0
+        n = n + 2
+    end
+    days[n + 1], days[n + 2] = day + 0, sold + 0
+    return { days = days, t = tonumber(t), q = tonumber(q) }
+end
+
+-- A reading put on the packed days, as a string: what packing the table
+-- after NoteDaily would give. Nil when the string can't carry the reading.
+local function NoteDailyPacked(text, at, quantity)
+    if not (Whole(at) and Whole(quantity, true)) then return nil end
+    local t, q, day, sold, before = text:match(DAILY)
+    local today = math.floor(at / DAY)
+    local last = tonumber(day)
+    if last > today then return text end
+    if last ~= today then
+        before = before .. ";" .. day .. "," .. sold
+        day, sold = today, 0
+    end
+    if quantity and quantity > 0 then
+        local from, had = tonumber(t), tonumber(q)
+        if not from or not had then
+            t, q = at, quantity
+        elseif at - from >= SALES_GAP then
+            if at - from <= DAY and quantity < had then sold = tonumber(sold) + (had - quantity) end
+            t, q = at, quantity
+        end
+    end
+    local oldest = today - DAILY_KEEP + 1
+    while before ~= "" do
+        local first, after = before:match("^;(%d+),%d+()")
+        if tonumber(first) >= oldest then break end
+        before = before:sub(after)
+    end
+    return t .. "," .. q .. ";" .. day .. "," .. sold .. before
+end
+
+--- How many went on `day`, when that is the newest day kept; else nil.
+function Prices.SoldOn(record, day)
+    local daily = record.daily
+    if type(daily) == "string" then
+        local _, _, last, sold = daily:match(DAILY)
+        return tonumber(last) == day and tonumber(sold) or nil
+    end
+    local days = type(daily) == "table" and daily.days
+    local count = type(days) == "table" and #days or 0
+    return count >= 2 and days[count - 1] == day and days[count] or nil
+end
+
 function Prices.NoteDaily(record, at, quantity)
     if type(record) ~= "table" or type(at) ~= "number" then return end
 
+    if type(record.daily) == "string" then
+        local text = NoteDailyPacked(record.daily, at, quantity)
+        if text then
+            record.daily = text
+            return
+        end
+        record.daily = Prices.UnpackDaily(record.daily)
+    end
     local daily = record.daily
     if type(daily) ~= "table" or type(daily.days) ~= "table" then
         daily = { days = {} }
@@ -2721,6 +2920,7 @@ end
 function Prices:GetDailySales(itemID, now)
     local record = self:GetTable()[itemID]
     local daily = record and record.daily
+    if type(daily) == "string" then daily = Prices.UnpackDaily(daily) end
     if type(daily) ~= "table" or type(daily.days) ~= "table" or #daily.days < 2 then return nil end
 
     local today = math.floor((now or time()) / DAY)
@@ -3284,6 +3484,10 @@ function Prices:Prune()
         end
     end
 
+    return self:PruneDone(removed)
+end
+
+function Prices:PruneDone(removed)
     if removed > 0 then
         ns.Debug(("removed %d old price(s)"):format(removed))
         -- No one item: lists kept until the prices change build again.
@@ -3296,6 +3500,37 @@ function Prices:Count()
     return Util.Count(self:GetTable())
 end
 
+local SCRUB_FIELDS = { "min", "rivalMin", "ownMin" }
+
+--- One saved price looked at for Scrub.
+-- @return true when it has to go, then how many of its figures were cleared
+function Prices.ScrubRecord(record)
+    -- Not a price record: left as it is.
+    if type(record) ~= "table" then return false, 0 end
+    if not Prices.IsCredible(record.market) then return true, 0 end
+
+    local cleared = 0
+    for _, field in ipairs(SCRUB_FIELDS) do
+        if not Prices.IsCredible(record[field]) then
+            record[field] = nil
+            cleared = cleared + 1
+        end
+    end
+    -- Never packed in a save, but one that is gets the same look.
+    if type(record.suffixes) == "string" then
+        record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+    end
+    if type(record.suffixes) == "table" then
+        for suffix, entry in pairs(record.suffixes) do
+            if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
+                record.suffixes[suffix] = nil
+                cleared = cleared + 1
+            end
+        end
+    end
+    return false, cleared
+end
+
 --- Clear out prices a restored database is already carrying that nothing can
 --- pay. One such record is what broke the save on 2026-09-21, and a database
 --- that came back from macro storage or the data addon with one in it would
@@ -3305,48 +3540,20 @@ end
 function Prices:Scrub()
     local dropped, cleared = 0, 0
 
-    -- Every record of every realm at each login, so nothing is made for one
-    -- that is fine: no list of fields, and no call for a figure not there.
     for _, prices in Prices.EachPriceTable(true, self:GetTable(), self:GetHomeTable()) do
         for itemID, record in pairs(prices) do
-            if type(record) ~= "table" then
-                -- Not a price record: left as it is.
-            elseif record.market ~= nil and not CanBePaid(record.market) then
+            local gone, fields = Prices.ScrubRecord(record)
+            if gone then
                 prices[itemID] = nil
                 dropped = dropped + 1
-            else
-                if record.min ~= nil and not CanBePaid(record.min) then
-                    record.min = nil
-                    cleared = cleared + 1
-                end
-                if record.rivalMin ~= nil and not CanBePaid(record.rivalMin) then
-                    record.rivalMin = nil
-                    cleared = cleared + 1
-                end
-                if record.ownMin ~= nil and not CanBePaid(record.ownMin) then
-                    record.ownMin = nil
-                    cleared = cleared + 1
-                end
-                -- Never packed in a save, but one that is gets the same look.
-                if type(record.suffixes) == "string" then
-                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
-                end
-                local suffixes = record.suffixes
-                if type(suffixes) == "table" then
-                    -- Most of the rows by far, so CanBePaid is written out.
-                    for suffix, entry in pairs(suffixes) do
-                        local market = type(entry) ~= "table" or entry.market
-                        if market ~= nil and not (type(market) == "number"
-                            and market >= 0 and market <= MAX_CREDIBLE_COPPER) then
-                            suffixes[suffix] = nil
-                            cleared = cleared + 1
-                        end
-                    end
-                end
             end
+            cleared = cleared + fields
         end
     end
+    return self:ScrubDone(dropped, cleared)
+end
 
+function Prices:ScrubDone(dropped, cleared)
     if dropped > 0 or cleared > 0 then
         self:Touch()
         ns.Warn(L.Format("removed %d price(s) and %d figure(s) above %s, more than anyone could pay",
@@ -3370,13 +3577,19 @@ end
 Prices.FLATTEN_BUDGET = 200
 Prices.FLATTEN_DELAY = 20
 
-function Prices:FlattenSoon()
+local function NeedsFlat(record)
+    if type(record) ~= "table" then return false end
+    local history = record.history
+    return type(history) == "table" and type(history[1]) == "table"
+end
+
+--- `ids` is given by LoginLook, which has already found them.
+function Prices:FlattenSoon(ids)
     local prices = self:GetTable()
-    local ids = {}
-    for itemID, record in pairs(prices) do
-        if type(record) == "table" and type(record.history) == "table"
-            and type(record.history[1]) == "table" then
-            ids[#ids + 1] = itemID
+    if not ids then
+        ids = {}
+        for itemID, record in pairs(prices) do
+            if NeedsFlat(record) then ids[#ids + 1] = itemID end
         end
     end
     if #ids == 0 then return 0 end
@@ -3400,10 +3613,85 @@ function Prices:FlattenSoon()
     return #ids
 end
 
+-- The record WalkFine is at, for when an odd one stops it with an error.
+local walkingAt
+
+-- Walk on from `key` while the records are fine: no figure Scrub would take,
+-- not older than `cutoff`. Nothing is asked about a value's type: a value of
+-- the wrong one raises an error here, or fails the test, and LoginLook then
+-- looks at that record the careful way.
+-- @return the key of a record that is not fine, or nil at the end
+local function WalkFine(prices, key, cutoff, flat)
+    for itemID, record in next, prices, key do
+        walkingAt = itemID
+        local price = record.market
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.min
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.rivalMin
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        price = record.ownMin
+        if price ~= nil and not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+        if not (record.seen >= cutoff) then return itemID end
+        local suffixes = record.suffixes
+        if suffixes then
+            for _, entry in next, suffixes do
+                price = entry.market
+                if not (price >= 0 and price <= MAX_CREDIBLE_COPPER) then return itemID end
+            end
+        end
+        if flat and NeedsFlat(record) then flat[#flat + 1] = itemID end
+    end
+end
+
+--- What login does to the saved prices, Scrub, Prune and the search for
+--- FlattenSoon, in one walk instead of three: a big save holds tens of
+--- thousands of rows and nearly every one is fine.
+-- @return prices dropped by Scrub, figures cleared, prices dropped by Prune
+function Prices:LoginLook()
+    local cutoff = time() - PRUNE_AFTER_SECONDS
+    local own, home = self:GetTable(), self:GetHomeTable()
+    local dropped, cleared, removed = 0, 0, 0
+    local flat = {}
+
+    -- Prune leaves a stranded bucket alone, Scrub does not.
+    local pruned = {}
+    for _, prices in Prices.EachPriceTable(false, own, home) do pruned[prices] = true end
+
+    for _, prices in Prices.EachPriceTable(true, own, home) do
+        local key
+        repeat
+            walkingAt = nil
+            local ok, odd = pcall(WalkFine, prices, key, pruned[prices] and cutoff or -math.huge,
+                prices == own and flat or nil)
+            if not ok then odd = walkingAt end
+            key = odd
+            if key ~= nil then
+                local record = prices[key]
+                local gone, fields = Prices.ScrubRecord(record)
+                cleared = cleared + fields
+                if gone then
+                    prices[key] = nil
+                    dropped = dropped + 1
+                elseif type(record) == "table" and pruned[prices]
+                    and (tonumber(record.seen) or 0) < cutoff then
+                    prices[key] = nil
+                    removed = removed + 1
+                elseif prices == own and NeedsFlat(record) then
+                    flat[#flat + 1] = key
+                end
+            end
+        until key == nil
+    end
+
+    self:ScrubDone(dropped, cleared)
+    self:PruneDone(removed)
+    self:FlattenSoon(flat)
+    return dropped, cleared, removed
+end
+
 function Prices:OnEnable()
-    self:Scrub()
-    self:Prune()
-    self:FlattenSoon()
+    self:LoginLook()
     self:WaitForHours()
     self:PackSuffixesSoon(Prices.SUFFIX_PACK_FIRST)
     -- Last thing before the game writes the save: the short form.

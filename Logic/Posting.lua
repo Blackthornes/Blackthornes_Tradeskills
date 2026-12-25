@@ -957,7 +957,9 @@ function Posting:EstimateDeposit(itemID, quantity)
     return Posting.DepositFromRecord(ns.db.deposits[itemID], quantity)
 end
 
-function Posting:GetDeposit(itemID, quantity)
+-- @param held  optional: the slot IndexBags found for it, which is the one
+--   FindInBags would, so the bags are not walked again for each row
+function Posting:GetDeposit(itemID, quantity, held)
     -- Away from an auction house the cached figure is the only honest answer.
     if not ns.Scanner.isAuctionHouseOpen then
         return self:EstimateDeposit(itemID, quantity)
@@ -993,7 +995,8 @@ function Posting:GetDeposit(itemID, quantity)
     end
 
     if Util.HasFunction("C_AuctionHouse.CalculateItemDeposit") then
-        local bag, slot = FindInBags(itemID)
+        local bag, slot
+        if held then bag, slot = held.bag, held.slot else bag, slot = FindInBags(itemID) end
         local location = bag and MakeLocation(bag, slot)
 
         if location then
@@ -1211,20 +1214,22 @@ end
 --- saw "A vendor pays more" while the auction house paid more).
 function Posting.VendorPaysMore(itemID, price, vendorPrice)
     if not price or not vendorPrice or vendorPrice <= 0 then return false end
-    -- Breaking it into enchanting materials can pay more than the vendor.
-    -- When a known disenchant value beats the vendor, the vendor does not pay more.
-    local DE = ns.Disenchant
-    if DE and DE.GetValue then
-        local ok, de = pcall(DE.GetValue, DE, itemID)
-        if ok and type(de) == "number" and de > vendorPrice then return false end
-    end
     local cut = 0.05
     local Config = ns.Config
     if Config and Config.Get then
         local ok, value = pcall(Config.Get, Config, "auctionCut")
         if ok and type(value) == "number" then cut = value end
     end
-    return price * (1 - cut) <= vendorPrice
+    if price * (1 - cut) > vendorPrice then return false end
+    -- Breaking it into enchanting materials can pay more than the vendor.
+    -- When a known disenchant value beats the vendor, the vendor does not pay
+    -- more. Asked last, only when the vendor would win: it is the dear part.
+    local DE = ns.Disenchant
+    if DE and DE.GetValue then
+        local ok, de = pcall(DE.GetValue, DE, itemID)
+        if ok and type(de) == "number" and de > vendorPrice then return false end
+    end
+    return true
 end
 
 --- True when the item's usual price (its smoothed market value) beats a
@@ -1405,6 +1410,13 @@ end
 -- Items the player ignored are never offered, on any list: ignoring one
 -- means not selling it, so Post Crafted and Post ALL leave it alone too.
 function Posting:GetPostable(opts)
+    local cost = ns.Cost
+    if cost and cost.InOnePass then return cost:InOnePass(self.BuildPostable, self, opts) end
+    return self:BuildPostable(opts)
+end
+
+--- GetPostable's work.
+function Posting:BuildPostable(opts)
     opts = opts or {}
     local anyway = self:PostsAnyway()
 
@@ -1467,6 +1479,11 @@ function Posting:GetPostable(opts)
 
         if wanted then
             local held = slots[itemID]
+            -- Asked of the slot in hand the first time this item is met, so
+            -- the price below does not look through every bag for it.
+            if held.bag and ns.Scanner.LearnFromSlot then
+                ns.Scanner:LearnFromSlot(itemID, held.bag, held.slot)
+            end
 
             local sellable, count = self:GetSellInfo(itemID, held, opts.showNoted)
             local copy = held and held.link and Util.LinkSuffix(held.link) and held.link or nil
@@ -1698,7 +1715,7 @@ function Posting:GetPostable(opts)
                     quantityChosen = postQuantity ~= maxQuantity,
                     total = price and (price * count) or nil,
                     postTotal = price and (price * postQuantity) or nil,
-                    deposit = self:GetDeposit(itemID, postQuantity),
+                    deposit = self:GetDeposit(itemID, postQuantity, held),
                     isCommodity = isCommodity,
                     -- Whether one of this account's recipes makes it, so the
                     -- tab can tell crafted stock from the rest of the bag.
