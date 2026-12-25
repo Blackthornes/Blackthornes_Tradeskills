@@ -1569,14 +1569,13 @@ function Prices:GetValue(itemID, which)
 
     -- Then your realm's (Logic/RealmPrices.lua, off unless ticked), the same
     -- way, only where your guild had nothing to give.
-    -- Asked before whether yours is stale: most items have no realm price.
     local realm = ns.RealmPrices
-    if not filled and realm and realm.IsOn and realm:IsOn() then
+    if not filled and realm and realm.IsOn and realm:IsOn() and (not scanned or self:IsStale(itemID)) then
         local shared, sharedAt = realm:GetValue(itemID, which)
-        if shared and (not scanned or self:IsStale(itemID)) then
+        if shared then
             local record = self:GetTable()[itemID]
             local seen = type(record) == "table" and record.seen or 0
-            if not scanned or sharedAt > seen then
+            if not scanned or (self:IsStale(itemID) and sharedAt > seen) then
                 scanned = shared
                 filled = true
             end
