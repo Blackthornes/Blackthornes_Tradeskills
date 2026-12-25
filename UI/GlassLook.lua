@@ -98,6 +98,10 @@
 -- keyhole on a small gem). A See-Through button the house look drew
 -- as a gold gem (`seeGem`) has that gem quieted, as its dark disc is.
 --
+-- FILE_VERSION 21 (2026-12-25): coloring a label or painting a button makes
+-- no function or table of its own to throw away, since a redraw does
+-- hundreds of them. The same colors and words as before.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
@@ -142,7 +146,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 20
+Glass.FILE_VERSION = 21
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -520,8 +524,9 @@ end
 -- Item quality colors (FILE_VERSION 17)
 --------------------------------------------------------------------------------
 
+local function Plus(value) return value + 0 end
 local function Number(value)
-    local ok, n = pcall(function() return value + 0 end)
+    local ok, n = pcall(Plus, value)
     if ok and type(n) == "number" then return n end
     return nil
 end
@@ -544,6 +549,11 @@ function Glass.QualityColor(quality, r, g, b)
     return r, g, b
 end
 
+local abs = math.abs
+local function Near(nr, ng, nb, cr, cg, cb)
+    return cr and cg and cb and abs(nr - cr) < 0.02 and abs(ng - cg) < 0.02 and abs(nb - cb) < 0.02
+end
+
 --- r, g, b as an item name is drawn, for code that has only the game's
 --- color: the lighter shade in the glass look when it is the game's poor,
 --- rare or epic color, else r, g, b as given.
@@ -551,15 +561,11 @@ function Glass.LiftColor(r, g, b)
     if not Glass.On() then return r, g, b end
     local nr, ng, nb = Number(r), Number(g), Number(b)
     if not (nr and ng and nb) then return r, g, b end
-    local function Near(cr, cg, cb)
-        return cr and cg and cb and math.abs(nr - cr) < 0.02 and math.abs(ng - cg) < 0.02
-            and math.abs(nb - cb) < 0.02
-    end
     local game = rawget(_G, "ITEM_QUALITY_COLORS")
     for quality, own in pairs(GAME_QUALITY) do
         local color = type(game) == "table" and game[quality]
-        local known = type(color) == "table" and Near(Number(color.r), Number(color.g), Number(color.b))
-        if known or Near(own[1], own[2], own[3]) then
+        local known = type(color) == "table" and Near(nr, ng, nb, Number(color.r), Number(color.g), Number(color.b))
+        if known or Near(nr, ng, nb, own[1], own[2], own[3]) then
             local lift = Glass.QUALITY[quality]
             return lift[1], lift[2], lift[3]
         end
@@ -585,13 +591,30 @@ local function LiftNamed(quality)
     if game then return "|cff" .. Glass.QUALITY_CODE[game] end
 end
 
+-- Most words hold no color code. Compared in here, so a secret value raises
+-- inside the pcall and is lifted the long way.
+local function NoCode(text) return string.find(text, "|c", 1, true) == nil end
+
 function Glass.LiftText(text)
     if type(text) ~= "string" or not Glass.On() then return text end
+    local readable, plain = pcall(NoCode, text)
+    if readable and plain then return text end
     local ok, lifted = pcall(string.gsub, text, "|c(%x%x)(%x%x%x%x%x%x)", LiftCode)
     if not (ok and type(lifted) == "string") then return text end
     local named, out = pcall(string.gsub, lifted, "|cnIQ(%d):", LiftNamed)
     if named and type(out) == "string" then return out end
     return lifted
+end
+
+local function NotSame(a, b) return a ~= b end
+local function Differs(a, b)
+    local ok, differs = pcall(NotSame, a, b)
+    return ok and differs
+end
+
+local function IsLifted(now, given) return now == Glass.LiftText(given) end
+local function SameColor(r, g, b, given)
+    return abs(r - given[4]) < 0.005 and abs(g - given[5]) < 0.005 and abs(b - given[6]) < 0.005
 end
 
 --- A label of ours whose words lift item colors as they are set
@@ -601,11 +624,6 @@ end
 --- and keep the game's colors. GetText and GetTextColor answer with what
 --- was given, so code that reads a label and sets it again never sees a
 --- changed color.
-local function Differs(a, b)
-    local ok, differs = pcall(function() return a ~= b end)
-    return ok and differs
-end
-
 function Glass.LiftLabel(label)
     if type(label) ~= "table" or rawget(label, "glassLift") then return label end
     local set, get = label.SetText, label.GetText
@@ -621,7 +639,7 @@ function Glass.LiftLabel(label)
             local now = get(self, ...)
             local given = rawget(self, "glassGiven")
             if given == nil then return now end
-            local ok, same = pcall(function() return now == Glass.LiftText(given) end)
+            local ok, same = pcall(IsLifted, now, given)
             if ok and same then return given end
             return now
         end
@@ -639,10 +657,7 @@ function Glass.LiftLabel(label)
                 local r, g, b, a = getColor(self, ...)
                 local given = rawget(self, "glassGivenColor")
                 if not given then return r, g, b, a end
-                local ok, same = pcall(function()
-                    return math.abs(r - given[4]) < 0.005 and math.abs(g - given[5]) < 0.005
-                        and math.abs(b - given[6]) < 0.005
-                end)
+                local ok, same = pcall(SameColor, r, g, b, given)
                 if ok and same then return given[1], given[2], given[3], a end
                 return r, g, b, a
             end
@@ -2438,7 +2453,12 @@ end
 --- pressed keeps its own face (bronze for the main one), faded to DIM.
 PaintPlate = function(texture, primary, p, pressed)
     if not texture then return end
-    texture.glassAsked = { primary, p, pressed }
+    local asked = rawget(texture, "glassAsked")
+    if not asked then
+        asked = {}
+        texture.glassAsked = asked
+    end
+    asked[1], asked[2], asked[3] = primary, p, pressed
     local off = Off(rawget(texture, "glassButton"))
     if off then primary, p, pressed = rawget(texture, "glassBronze") and true or false, 0, false end
     p = math.max(0, math.min(1, tonumber(p) or 0))
