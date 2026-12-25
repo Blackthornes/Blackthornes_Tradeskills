@@ -44,6 +44,7 @@ local CLAM, SPIDER, FISH = 1, 2, 3
 local COOKING = 185
 local prices = {}
 local knows = {}
+local favor
 local book = {}
 local function Dish(id, name, meat, skill, yellow, grey)
     book[id] = { recipeID = id, name = name, outputItemID = 100 + id, skill = skill, yellow = yellow, grey = grey,
@@ -67,7 +68,7 @@ function Road:Candidates()
     for _, id in ipairs({ 10, 20, 30 }) do
         if not self:IsSkipped(id) then
             list[#list + 1] = { record = book[id], known = knows[id] == true,
-                place = not knows[id] and { kind = "vendor", name = "Cook", price = 0 } or nil }
+                place = not knows[id] and { kind = "vendor", name = "Cook", price = 0, favor = favor } or nil }
         end
     end
     return list
@@ -169,6 +170,20 @@ knows[10] = true
 check("learned: its crafts are queued", #Queue:QueueLearned(), 1)
 check("and off the list to buy", #Queue:GetBuys(), 0)
 check("and still kept", (Look()), before)
+
+-- A queued recipe bought with Merchant's Favor, with too little left to buy
+-- it twice, is still one step to where its color changes.
+Fresh()
+knows[10] = nil
+favor = 100
+Road.FavorHave = function() return 150 end
+before, plan = Look()
+Road:QueueAll(plan)
+prices[FISH] = 10
+local _, favored = Look()
+check("bought with favor: the first step keeps its length",
+    favored.steps[favored.current].to, plan.steps[plan.current].to)
+favor = nil
 
 -- 4.
 Fresh()

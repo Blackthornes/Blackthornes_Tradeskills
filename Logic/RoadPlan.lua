@@ -1136,9 +1136,10 @@ function RoadPlan:Plan(opts)
             favorUsed = favorUsed + place.favor
         end
     end
+    local paid -- the recipe the step being walked buys: its favor is spent
     local function Usable(candidate, skill)
         local place = candidate.place
-        if place and place.favor and not candidate.known and not learned[candidate.record.recipeID]
+        if place and place.favor and candidate ~= paid and not candidate.known and not learned[candidate.record.recipeID]
             and place.favor > favorLeft then
             return false
         end
@@ -1264,6 +1265,7 @@ function RoadPlan:Plan(opts)
                 local buys = not done and not candidate.known and not learned[record.recipeID]
                     and candidate.place
                 if buys then Spend(buys) end
+                paid = buys and candidate or nil
                 local yellow, green, grey = RoadPlan.Edges(record)
                 local tier = RoadPlan.Band(record, p)
                 local orange = tier == "optimal"
