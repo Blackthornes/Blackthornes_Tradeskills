@@ -7,19 +7,14 @@ The art is generated rather than hand-drawn so it can be adjusted and rebuilt:
 change a number here, run `python tools/make_gold_art.py`, commit the result.
 Never edit the TGAs by hand.
 
-WoW loads addon textures as uncompressed 32-bit TGA with power-of-two sides,
-which is exactly what this writes. Edges are supersampled 4x4 per pixel.
+make_frame_art.py renders and writes the files.
 """
 
 import math
-import os
-import struct
+
+import make_frame_art as art
 
 SIZE = 32
-SAMPLES = 4
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRAME = os.path.join(ROOT, "Media", "Frame")
 
 # The gem: gold lit from the top left, a pale rim and a bright facet, the same
 # gold the rest of the UI is built from.
@@ -34,63 +29,7 @@ SPARK_ARMS = 15.0
 SPARK_WAIST = 2.2
 
 
-def write_tga(path, rows):
-    """`rows` runs bottom to top, each a list of (r, g, b, a) floats 0..1."""
-    pixels = []
-    for row in rows:
-        for r, g, b, a in row:
-            pixels.append(bytes((
-                int(round(max(0, min(1, b)) * 255)),
-                int(round(max(0, min(1, g)) * 255)),
-                int(round(max(0, min(1, r)) * 255)),
-                int(round(max(0, min(1, a)) * 255)),
-            )))
-    header = struct.pack(
-        "<BBBHHBHHHHBB",
-        0, 0, 2,
-        0, 0, 0,
-        0, 0,
-        SIZE, SIZE,
-        32,
-        8,
-    )
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as handle:
-        handle.write(header)
-        handle.write(b"".join(pixels))
-    print("wrote %s (%d bytes)" % (path, os.path.getsize(path)))
-
-
-def sample(shade):
-    """Average `shade(x, y)` over each pixel; y runs downwards from the top."""
-    rows = []
-    for row in range(SIZE - 1, -1, -1):
-        line = []
-        for column in range(SIZE):
-            total = [0.0, 0.0, 0.0, 0.0]
-            for sy in range(SAMPLES):
-                for sx in range(SAMPLES):
-                    x = column + (sx + 0.5) / SAMPLES - SIZE / 2.0
-                    y = row + (sy + 0.5) / SAMPLES - SIZE / 2.0
-                    r, g, b, a = shade(x, y)
-                    total[0] += r * a
-                    total[1] += g * a
-                    total[2] += b * a
-                    total[3] += a
-            count = SAMPLES * SAMPLES
-            alpha = total[3] / count
-            if alpha <= 0:
-                line.append((0, 0, 0, 0))
-            else:
-                line.append((total[0] / total[3], total[1] / total[3], total[2] / total[3], alpha))
-        rows.append(line)
-    return rows
-
-
-def mix(a, b, t):
-    return tuple(a[i] * (1 - t) + b[i] * t for i in range(3))
-
-
+# Both shapes are drawn round (0, 0), y running downwards.
 def gem(x, y):
     # A diamond: |x| + |y| under the radius.
     reach = abs(x) + abs(y)
@@ -100,10 +39,10 @@ def gem(x, y):
         return GEM_RIM + (1,)
     # Lit from the top left: the upper left facets bright, the lower right deep.
     light = 0.5 + 0.5 * (-(x + y) / GEM_RADIUS)
-    color = mix(GEM_DARK, GEM_LIGHT, max(0, min(1, light)))
+    color = art.mix(GEM_DARK, GEM_LIGHT, max(0, min(1, light)))
     # A small bright facet near the top.
     if abs(x + 3) + abs(y + 4) < 3.2:
-        color = mix(color, (1, 1, 1), 0.7)
+        color = art.mix(color, (1, 1, 1), 0.7)
     return color + (1,)
 
 
@@ -124,8 +63,9 @@ def sparkle(x, y):
 
 
 def main():
-    write_tga(os.path.join(FRAME, "GoldGem.tga"), sample(gem))
-    write_tga(os.path.join(FRAME, "GoldSparkle.tga"), sample(sparkle))
+    half = SIZE / 2
+    art.render("GoldGem", SIZE, SIZE, lambda x, y: gem(x - half, y - half))
+    art.render("GoldSparkle", SIZE, SIZE, lambda x, y: sparkle(x - half, y - half))
 
 
 if __name__ == "__main__":

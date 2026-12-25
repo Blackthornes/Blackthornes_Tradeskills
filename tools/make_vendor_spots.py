@@ -20,28 +20,13 @@ import re
 import sys
 from pathlib import Path
 
-from lupa import lua51
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from classic_maps import MARK, forever_spot  # noqa: E402
+from make_recipe_book import load_spawn_db, lua_string, lua_table  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PRICES = ROOT / "Data" / "VendorPrices.lua"
 OUT = ROOT / "Data" / "VendorSpots.lua"
-
-
-def load_quest_db(folder):
-    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute("pfDB = setmetatable({}, {__index = function(t, k) "
-                "local v = {} rawset(t, k, v) return v end})")
-    db = folder / "db"
-    for name in ["units.lua", "items.lua", "zones.lua", "enUS/units.lua", "enUS/zones.lua"]:
-        lua.execute((db / name).read_text(encoding="utf-8"))
-    return lua.eval("pfDB")
-
-
-def lua_table(t):
-    return {k: t[k] for k in t} if t is not None else {}
 
 
 def place(entry, zone_names):
@@ -54,15 +39,9 @@ def place(entry, zone_names):
     if not spots:
         return None
     zone = collections.Counter(s[3] for s in spots).most_common(1)[0][0]
-    for s in spots:
-        if s[3] == zone:
-            x, y = forever_spot(zone_names[zone], float(s[1]), float(s[2]))
-            return zone_names[zone], round(x, 1), round(y, 1)
-    return None
-
-
-def lua_string(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    s = next(s for s in spots if s[3] == zone)
+    x, y = forever_spot(zone_names[zone], float(s[1]), float(s[2]))
+    return zone_names[zone], round(x, 1), round(y, 1)
 
 
 def num(x):
@@ -74,7 +53,7 @@ def num(x):
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    quest_db = load_quest_db(Path(sys.argv[1]))
+    quest_db = load_spawn_db(Path(sys.argv[1]))
     wanted = sorted({int(m) for m in re.findall(r"^\s*\[(\d+)\] = \d+,", PRICES.read_text(encoding="utf-8"), re.M)})
 
     units, unit_names = quest_db["units"]["data"], quest_db["units"]["enUS"]

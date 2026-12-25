@@ -148,13 +148,26 @@ def keys(table):
     return list(table.keys()) if lua_type(table) == "table" else []
 
 
-def from_save(lua, path, key):
-    """One spots table (vendorSpots or trainerSpots) in one account save,
-    checked row by row."""
-    with open(path, encoding="utf-8") as f:
+def read_save(lua, path, errors="strict"):
+    """The account table in a save, or None with a word on why."""
+    with open(path, encoding="utf-8", errors=errors) as f:
         db, why = lua.eval(READ_SAVE)(f.read())
     if why:
         print(f"could not read {path}: {why}", file=sys.stderr)
+    return db
+
+
+def load_shipped(lua, path):
+    """What a shipped data file puts on its addon table."""
+    ns = lua.eval("{}")
+    lua.eval("function(path) return assert(loadfile(path)) end")(path)("Blackthornes_TS", ns)
+    return ns
+
+
+def from_save(lua, path, key):
+    """One spots table (vendorSpots or trainerSpots) in one account save,
+    checked row by row."""
+    db = read_save(lua, path)
     spots = db and db[key]
     found = {}
     for npc_id in keys(spots):
@@ -174,10 +187,7 @@ def shipped(lua, table):
     """What Data/ForeverVendorSpots.lua already holds in one table."""
     if not os.path.exists(OUTPUT):
         return {}
-    lua.execute("ns = {}")
-    chunk = lua.eval("function(path) return assert(loadfile(path)) end")(OUTPUT)
-    chunk("Blackthornes_TS", lua.eval("ns"))
-    data = lua.eval("ns." + table)
+    data = load_shipped(lua, OUTPUT)[table]
     found = {}
     for npc_id in keys(data):
         row = data[npc_id]

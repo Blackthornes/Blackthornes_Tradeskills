@@ -38,12 +38,7 @@ CONST_ASSIGN = re.compile(r"([A-Z][A-Z0-9_]{2,})[ \t]*(?:,[ \t]*[A-Za-z0-9_]+)*[
 LOCAL_ASSIGN = re.compile(r"local[ \t]+([A-Z][A-Z0-9_, \t]*?)[ \t]*=")
 
 # Methods attached dynamically rather than with `function X:Y()`.
-DYNAMIC = {
-    "SetText", "SetEnabledState", "ApplyBaseColor", "SetValue", "GetValue",
-    "SetOptions", "SetChecked", "GetChecked", "SetData", "GetData", "Refresh",
-    "SetProgress", "Select", "IsRunning", "GetProgress", "Start", "Cancel",
-    "UpdatePosition", "GetCharacterRecord", "UpdateRange", "FitContent",
-}
+DYNAMIC = {"SetText", "GetCharacterRecord"}
 
 # Widget methods: inside an OnDragStart or similar, `self` is the frame, not
 # the module, so these are not undefined module calls.
