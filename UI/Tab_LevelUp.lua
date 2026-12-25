@@ -1511,9 +1511,43 @@ local function LearnOptions()
     return { skills = LearnSkills(), search = state.search, anyWay = true }
 end
 
+-- The rows as last built, with the search and what else they were built from.
+-- Typing picks from them by name: each key valued a few hundred recipes again
+-- only to drop most of them.
+local learnTyped = {}
+
+--- Everything but the search that Learn next's rows are built from.
+local function LearnFrom()
+    local parts = { tostring(state.craftableOnly), tostring(ns.Prices and ns.Prices.changes),
+        tostring(ns.Inventory and ns.Inventory.changes), tostring(ns.Config and ns.Config.changes) }
+    local skills = {}
+    for line, skill in pairs(LearnSkills()) do skills[#skills + 1] = line .. "=" .. skill end
+    table.sort(skills)
+    parts[#parts + 1] = table.concat(skills, ",")
+    return table.concat(parts, "|")
+end
+
+--- The rows for what is typed now, picked from those last built, or nil when
+--- they must be built: something moved, or they were built for other letters.
+local function LearnTyped()
+    local search = (state.search or ""):lower()
+    local rows, had = learnTyped.rows, (learnTyped.search or ""):lower()
+    if not rows or not search:find(had, 1, true) or learnTyped.from ~= LearnFrom() then return nil end
+    if search == had then return rows end
+    local found = {}
+    for _, row in ipairs(rows) do
+        -- As LearnNext:RowOne reads the name.
+        if (row.record and row.record.name or ""):lower():find(search, 1, true) then
+            found[#found + 1] = row
+        end
+    end
+    return found
+end
+
 --- Keep the rows LearnNext built, less what Craftable Only hides, for the
 --- filters to pick from (`reuse` below).
-local function KeepLearnBuilt(rows)
+-- @param from  LearnFrom() as the build began; left out, it is read now
+local function KeepLearnBuilt(rows, from)
     if state.craftableOnly then
         local kept = {}
         for _, row in ipairs(rows) do
@@ -1522,6 +1556,7 @@ local function KeepLearnBuilt(rows)
         rows = kept
     end
     state.learnBuilt = rows
+    learnTyped.rows, learnTyped.search, learnTyped.from = rows, state.search, from or LearnFrom()
     return rows
 end
 
@@ -1626,6 +1661,7 @@ local function RankInSlices(reuseLearn)
         local ok, begun = pcall(ns.LearnNext.BeginRows, ns.LearnNext, LearnOptions())
         if ok and type(begun) == "table" then
             learn = begun
+            learn.from = LearnFrom()
             learn.after = #steps.items
             items = {}
             for index, recipeID in ipairs(steps.items) do items[index] = recipeID end
@@ -1663,7 +1699,7 @@ local function RankInSlices(reuseLearn)
             if learn then
                 local ok, built = false, nil
                 if not learn.failed then ok, built = pcall(ns.LearnNext.FinishRows, ns.LearnNext, learn) end
-                KeepLearnBuilt(ok and built or {})
+                KeepLearnBuilt(ok and built or {}, learn.from)
                 reuseLearn = true
             end
             Draw(ns.LevelUp:FinishRanked(steps), reuseLearn)
@@ -1805,7 +1841,10 @@ local function Build(container)
 
     local search = Widgets.CreateSearchBox(toolbar, L["Search recipes"], function(text)
         state.search = text or ""
-        Refresh()
+        -- Rows picked from those already built count as built (`reuse`).
+        local typed = state.learnBuilt and LearnShown() and LearnTyped() or nil
+        if typed then state.learnBuilt = typed end
+        Refresh(typed ~= nil)
     end)
     search:SetPoint("LEFT", profession, "RIGHT", 8, 0)
     search:SetWidth(Widgets.SEARCH_WIDTH)

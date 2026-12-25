@@ -58,5 +58,45 @@ check("an empty search shows everything",              #ns.UI._PricesList(""), 3
 
 ns.UI._PricesList("")
 
+-- Typing on: what the last letters ruled out is not asked for its name again.
+local COPPER, COD, ROBE, LATE = 1, 2, 3, 4
+local names = { [COPPER] = "Copper Bar", [COD] = "Cod", [ROBE] = "Robe" }
+local asked = 0
+ns.Disenchant = { KnownName = function(_, id) asked = asked + 1; return names[id] end }
+local tails = { [14] = " of the Bear" }
+local table1 = { [COPPER] = { market = 1 }, [COD] = { market = 2 }, [ROBE] = { market = 3, suffixes = "1|15:3:1::::-|" },
+    [LATE] = { market = 4 } }
+for id = 100, 199 do table1[id] = { market = id }; names[id] = "Linen " .. id end
+ns.Prices.GetTable = function() return table1 end
+ns.Prices.SuffixCount = function(_, id) return table1[id].suffixes and 1 or 0 end
+ns.Prices.SuffixTails = function() return tails end
+local List = ns.UI._PricesList
+check("one letter finds both",                         #List("co"), 2)
+asked = 0
+check("more letters narrow it",                        #List("cop"), 1)
+check("asking only what is left, and what has no name", asked, 3)
+check("fewer letters find both again",                 #List("co"), 2)
+check("other letters start over",                      #List("linen"), 100)
+List("cop")
+names[LATE] = "Copper Rod"
+check("a name that arrives late is found",             Found(List("copp"), LATE), true)
+List("of the")
+table1[ROBE].suffixes = "2|14:3:1::::-|15:3:1::::-|"
+check("a suffix priced since is found",                Found(List("of the b"), ROBE), true)
+table1[ROBE].suffixes = "1|114:3:1::::-|"
+check("suffix 114 is not suffix 14",                   Found(List("of the be"), ROBE), false)
+tails[114] = " of the Beast"
+check("a suffix whose name is learned since is found", Found(List("of the bea"), ROBE), true)
+table1[ROBE].suffixes = { [15] = {} }
+List("robe of the b")
+table1[ROBE].suffixes[14] = {}
+check("one added to unpacked rows is found",           Found(List("robe of the be"), ROBE), true)
+local other = { [COD] = { market = 2 } }
+List("copper")
+table1 = other
+names[COD] = "Copper Cod"
+check("another house's prices start over",             #List("copper c"), 1)
+List("")
+
 if failures > 0 then error(("%d price search check(s) failed"):format(failures)) end
 print("  price search: all checks passed")
