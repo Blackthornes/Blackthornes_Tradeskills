@@ -2847,12 +2847,15 @@ end
 local SLICE_MS = 4
 local spreadNext = false
 local ranking = nil
+-- Item names came while a ranking ran: rank once more when it is done.
+local namesCame = false
 -- Still on this tab's My Crafts view; set once the views are made.
 local StillShowing = function() return true end
 
 local function StopRanking()
     local worker = ranking
     ranking = nil
+    namesCame = false
     if worker then worker:Cancel() end
 end
 
@@ -2861,7 +2864,8 @@ local Draw
 local FitCards
 
 --- Rank across frames, then draw. False when it must be done at once.
-local function RankInSlices()
+local RankInSlices
+function RankInSlices()
     if not (Util and type(Util.NewWorker) == "function"
         and ns.Profit.BeginRanked and ns.Profit.RankOne and ns.Profit.FinishRanked) then
         return false
@@ -2892,12 +2896,14 @@ local function RankInSlices()
         end,
         onDone = function()
             if ranking ~= worker then return end
-            ranking = nil
+            local again = namesCame
+            ranking, namesCame = nil, false
             if not StillShowing() then return end
             -- Kept only when nothing moved while it was worked out.
             local ranked, near = ns.Profit:FinishRanked(steps)
             if from == RankedFrom() then Keep(from, ranked, near) else kept = nil end
             Draw(Narrow(ranked, near))
+            if again then RankInSlices() end
         end,
     })
     ranking = worker
@@ -3861,7 +3867,20 @@ local function BuildCrafts(container)
         redrawQueued = true
         C_Timer.After(0.2, function()
             redrawQueued = false
-            Refresh()
+            -- The colours at once, on the rows up. What a craft is worth
+            -- can hang on the item too, so the crafts are ranked again, a
+            -- few a frame: all of them in one frame, five times a second
+            -- while names came in, was a stall. One under way is let
+            -- finish first, or a stream of names would keep starting it over.
+            if ranking then
+                namesCame = true
+                widgets.list:Refresh()
+            else
+                -- Out of sight by now: drawn at once, ready for its return.
+                spreadNext = widgets.list:IsVisible() and true or false
+                if spreadNext then widgets.list:Refresh() end
+                Refresh()
+            end
         end)
     end)
 end
