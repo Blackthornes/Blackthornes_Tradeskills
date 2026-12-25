@@ -414,6 +414,30 @@ check("a new day clears the list", #SoldRows(), 0)
 check("no Sold Today line", UIx.soldHeading == nil or not UIx.soldHeading:IsShown(), true)
 today = "2026-11-11"
 
+-- 10. A sold row still playing its effect goes when the list is scrolled
+-- past it: it stayed where it was, over the other rows.
+settings.auctionTrackerEffects = "full"
+for k in pairs(live) do live[k] = nil end
+for i = 1, 11 do
+    live[i] = { auctionID = 500 + i, itemID = i == 1 and 818 or 2589, quantity = 1, unit = 10, ends = NOW + 3600 * i }
+end
+AT:OnRead()
+UIx.offset, UIx.seen = 0, nil
+UIx:Refresh(true)
+AT:Sold("Tigerseye", 818)
+do
+    local going = UIx.going["a:501"]
+    check("the sold row plays its effect", going and going.widget:IsShown(), true)
+    UIx.offset = 4
+    UIx:Layout(NOW)
+    check("scrolled past it: gone from sight", going and going.widget:IsShown(), false)
+    UIx.offset = 0
+    UIx:Layout(NOW)
+    check("scrolled back: there again", going and going.widget:IsShown(), true)
+end
+Motion:FinishAll()
+for _ = 1, 40 do Motion:Step(0.2) end
+
 -- Clock words.
 date = function(fmt, at)
     if fmt == "%I:%M %p" then return "02:14 PM" end

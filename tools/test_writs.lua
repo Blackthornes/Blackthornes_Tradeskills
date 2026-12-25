@@ -525,7 +525,7 @@ ns.Widgets = {
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
 
 local sent = {}
-ns.Scanner = { isAuctionHouseOpen = true }
+ns.Scanner = { isAuctionHouseOpen = true, SearchWouldCutShort = function() return false end }
 local tabs = {}
 ns.UI = Stub({
     RegisterTab = function(_, tab) tabs[tab.key] = tab end,

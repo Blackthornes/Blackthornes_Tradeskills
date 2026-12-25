@@ -333,6 +333,18 @@ check("letters the rows were not built for build them", built, 2)
 made.search.onChange("")
 tab.refresh()
 
+print("\nthe search box")
+-- Narrowed to clear a profession's long skill line, then every profession
+-- picked: the line is gone and the box has its room back.
+do
+  local width = 90
+  local set = made.search.SetWidth
+  made.search.SetWidth = function(_, w) width = w end
+  tab.refresh()
+  check("its room back with no profession picked", width > 90, true)
+  made.search.SetWidth = set
+end
+
 print("\nthe next session")
 config.levelUpHaveSkill, config.levelUpLearnFrom = true, "drop"
 made.lists, made.checkboxes, made.dropdowns = {}, {}, {}

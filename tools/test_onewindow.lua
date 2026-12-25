@@ -348,6 +348,29 @@ check("One Window off, Full Window: Tradeskills' own window", UI.window:IsShown(
     and Tabs.area == nil and UI.openedFor == "auction")
 UI:CloseWithShop("auction")
 check("it closes with the auction house", not UI.window:IsShown())
+-- Opened by itself, closed by the player and opened again by hand: it is
+-- the player's then, and stays when they leave.
+settings.openWithShops = true
+UI:OpenWithShop("merchant")
+check("One Window off: it opens at the vendor", UI.window:IsShown())
+UI:Hide()
+UI:Show()
+UI:CloseWithShop("merchant")
+check("closed and opened by hand: it stays on leaving", UI.window:IsShown())
+UI:Hide()
+SW.SetOn(true)
+UI:OpenWithShop("merchant")
+check("One Window on: it opens at the vendor", hub.frame:IsShown() and UI.window:IsShown())
+pcall(SW.Close)
+pcall(SW.Open, "tradeskills")
+UI:CloseWithShop("merchant")
+check("closed and opened by hand: the one window stays too", hub.frame:IsShown() and UI.window:IsShown())
+pcall(SW.Close)
+UI:OpenWithShop("merchant")
+UI:CloseWithShop("merchant")
+check("left alone, it still closes with the vendor", not UI.window:IsShown())
+SW.SetOn(false)
+settings.openWithShops = nil
 settings.windowAtAuction = "slim"
 UI:ArrivedAt("auction")
 check("One Window off, Slim Panel: it stays shut", not UI.window:IsShown())

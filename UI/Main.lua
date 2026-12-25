@@ -3261,6 +3261,11 @@ end
 --- Tradeskills goes back: called by the one window (host.leave).
 function TSTabs:Leave()
     if not self.area then return end
+    -- The one window itself closed, not turned to another addon: as in
+    -- TSTabs:Closed, what it was opened for is over.
+    local One = TSTabs.One()
+    local okOpen, isOpen = pcall(function() return One.IsOpen() end)
+    if okOpen and not isOpen then UI.openedFor = nil end
     self.leaving = true
     self.arriving, UI.drawHeld = nil, nil
     if TSShown(UI.window) then
@@ -3596,6 +3601,10 @@ end
 --- The window closed by itself (Escape, a click on its tab button): inside
 --- the one window, the one window closes with it.
 function TSTabs:Closed(frame)
+    -- Closed, not just out of sight with the whole screen (IsShown stays
+    -- true then): opened again by hand, it is the player's own and stays
+    -- when the game window it came up for goes (UI:CloseWithShop).
+    if not self.area and frame and frame.IsShown and not frame:IsShown() then UI.openedFor = nil end
     if not self.area or self.leaving then return end
     -- A window built for the first time hides itself before it is laid
     -- in, and that is no close: only one inside the area counts.

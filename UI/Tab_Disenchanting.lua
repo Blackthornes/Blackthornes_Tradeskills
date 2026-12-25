@@ -212,7 +212,7 @@ local function SearchAuctionHouse(entry)
         return
     end
 
-    if scanner.isScanning then
+    if scanner:SearchWouldCutShort() then
         ns.Print(L["A scan is running. Search again once it finishes."])
         return
     end
@@ -622,7 +622,8 @@ local function ShowRowTooltip(row, entry)
         GameTooltip:AddLine(L["None of your characters has Enchanting."], 0.85, 0.35, 0.35, true)
     end
 
-    if entry.stale then
+    -- Read now: the list is kept while its scan ages.
+    if ns.Prices:IsStale(entry.itemID) then
         GameTooltip:AddLine(L["Scanned a while ago, so it may have sold."], 0.91, 0.76, 0.35, true)
     end
 
@@ -1505,9 +1506,11 @@ local function UpdateDetail(entry)
     else
         note = L["These chances come from Classic's numbers. It's an average, so one disenchant can give more or less."]
     end
+    -- Read now, as the AGE column does.
+    local age = ns.Prices:GetAge(entry.itemID) or entry.age
     note = note .. L.Format(" The buy price is the cheapest listing when last scanned (%s).",
-        entry.age and Util.FormatAgeAgo(entry.age) or L["never"])
-    if entry.stale then note = note .. L[" That was a while ago, so it may have sold."] end
+        age and Util.FormatAgeAgo(age) or L["never"])
+    if ns.Prices:IsStale(entry.itemID) then note = note .. L[" That was a while ago, so it may have sold."] end
 
     -- The Salvager's chances are shown, and the cut and profit follow its
     -- value. They once stayed plain, which showed a big cut and a loss

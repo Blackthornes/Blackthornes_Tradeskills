@@ -19,8 +19,6 @@
 --      holds its words.
 --   4. The Sell line's switches stay inside the drawer and apart, and the
 --      counts beside or under them show whole, clear of the switches.
---   5. The drawer's files never measure with the label made before the
---      save was read.
 
 local rig = dofile(lfs_cwd .. "/tools/rig_drawer.lua")
 local noop, TextWidth, X, Y, Overlap = rig.noop, rig.TextWidth, rig.X, rig.Y, rig.Overlap
@@ -252,6 +250,13 @@ do
             width and math.abs(width - TextWidth(word, small)) <= 1,
             ("%s, drawn %s"):format(tostring(width), tostring(TextWidth(word, small))))
     end
+    -- The one the lists' columns are fitted with (Widgets.FitColumns): it
+    -- kept the Normal size it was first asked at, before the save was read.
+    local word = "Ready to Sell: 999"
+    local width = ns.Theme.MeasureText("small", word)
+    check("and so does Theme.MeasureText",
+        width and math.abs(width - TextWidth(word, small)) <= 1,
+        ("%s, drawn %s"):format(tostring(width), tostring(TextWidth(word, small))))
 end
 
 -- A name too long for its room at the small size but whole at the smaller
@@ -423,32 +428,4 @@ do
     panel.waitingLines = {}
     panel:UpdateWaitStrip()
     check("and again when it goes", not panel.waitShown and fitted == 2, tostring(fitted))
-end
-
---------------------------------------------------------------------------------
--- 5. The drawer's files measure at the size in use
---------------------------------------------------------------------------------
-
--- Theme.MeasureText keeps one label for each size, made the first time it
--- is asked, often before the save is read: at Larger text it goes on
--- measuring Normal's words. Every measure in the drawer and its tabs asks
--- Theme.MeasureNow first.
-print("")
-print("the drawer's files measure at the size in use")
-for _, path in ipairs({ "/UI/PostPanel.lua", "/UI/SnipeView.lua", "/UI/AuctionsView.lua",
-        "/UI/FavorsView.lua", "/UI/ShoppingListsView.lua", "/UI/SaleTotal.lua", "/UI/Main.lua" }) do
-    local file = assert(io.open(lfs_cwd .. path))
-    local number, stale = 0, {}
-    for line in file:lines() do
-        number = number + 1
-        local code = line:gsub("%-%-.*$", "")
-        if code:find("Theme.MeasureText", 1, true)
-            and not code:find("Theme.MeasureNow or Theme.MeasureText", 1, true)
-            and not code:find("if Theme.MeasureText then", 1, true)
-            and not code:find("(Theme.MeasureText and ", 1, true) then
-            stale[#stale + 1] = tostring(number)
-        end
-    end
-    file:close()
-    check(path .. " measures at the size in use", #stale == 0, "lines " .. table.concat(stale, ", "))
 end

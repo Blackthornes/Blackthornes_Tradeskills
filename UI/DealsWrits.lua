@@ -138,7 +138,7 @@ local function SearchBoth(row)
     if not row then return end
     local scanner = ns.Scanner
     if not row.writID or not ns.MerchantsFavor or not scanner or not scanner.isAuctionHouseOpen
-            or scanner.isScanning then
+            or scanner:SearchWouldCutShort() then
         return Search(row.writID, WRIT_UNSEEN)
     end
     local items, reagents = BothItems(row, state.buy)

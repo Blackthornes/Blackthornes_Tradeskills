@@ -394,9 +394,9 @@ end
 -- One unanchored label per size, for measuring text no label holds yet.
 local measures = {}
 
---- How wide `text` is at a label size, as the game draws it, or nil when it
---- cannot be measured. For widths worked out before any label holds the
---- text, such as a column fitted to its heading.
+--- How wide `text` is at a label size with the Text Size picked now, as the
+--- game draws it, or nil when it cannot be measured. For widths worked out
+--- before any label holds the text, such as a column fitted to its heading.
 function Theme.MeasureText(size, text)
     if type(text) ~= "string" or text == "" then return nil end
 
@@ -409,32 +409,8 @@ function Theme.MeasureText(size, text)
         measures[size] = label
     end
 
-    label:SetText(text)
-    local width = Theme.TextWidth(label)
-    return width and math.ceil(width) or nil
-end
-
--- One more unanchored label per size, its font set again before each
--- measure (Theme.MeasureNow).
-local measuresNow = {}
-
---- How wide `text` draws at a label size with the Text Size picked now, or
---- nil when it cannot be measured. MeasureText keeps the size its label was
---- first made at, which is Normal's when that was before the save was read
---- (UI/PostPanel.lua measures at load), so at Larger text it comes up short.
-function Theme.MeasureNow(size, text)
-    if type(text) ~= "string" or text == "" then return nil end
-
-    local label = measuresNow[size]
-    if not label then
-        if not UIParent then return nil end
-        label = Theme.CreateLabel(UIParent, size, "muted")
-        label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, -200)
-        label:SetAlpha(0)
-        measuresNow[size] = label
-    end
-
-    -- The font is set again only when the size or font in use changed.
+    -- Files measure as they load, before the save says the Text Size, so the
+    -- font is set again when the size or font in use changed.
     local want, font = Theme.sizes[size] or size, Theme.Font()
     if label.measureSize ~= want or label.measureFont ~= font then
         pcall(label.SetFont, label, font, want, "")
@@ -444,6 +420,9 @@ function Theme.MeasureNow(size, text)
     local width = Theme.TextWidth(label)
     return width and math.ceil(width) or nil
 end
+
+--- The same, by the name the drawer's files ask for.
+Theme.MeasureNow = Theme.MeasureText
 
 --- How wide a label's text is when drawn in full, or nil when it cannot be
 --- measured. A retail client can report only the part a fixed-width label

@@ -1394,6 +1394,7 @@ local function UpdateSkillLabel()
 
     if not skillLines then
         label:SetText("")
+        FitToolbar()
         return
     end
 

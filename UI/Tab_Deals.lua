@@ -152,7 +152,7 @@ local function SearchAuctionHouse(entry)
         return
     end
 
-    if scanner.isScanning then
+    if scanner:SearchWouldCutShort() then
         ns.Print(L["A scan is running. Search again once it finishes."])
         return
     end

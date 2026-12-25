@@ -229,6 +229,8 @@ end
 --- until a number goes in.
 function ListRulesUI:PickFloor(kind)
     if self.drawing or not self:List() then return end
+    -- The kind already picked, picked again: its number stays.
+    if kind == self.floorPick then return end
     self.floorPick = kind
     for _, field in ipairs(Rules().FLOORS) do
         if field ~= kind then Rules():Set(self.index, field, nil) end
