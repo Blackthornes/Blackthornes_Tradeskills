@@ -237,8 +237,12 @@ function Cost:RebuildOutputIndex()
     -- And for FindRecipeToMake, those without a cooldown.
     local anywhere, make = {}, {}
 
-    if ns.Recipes.GetAccountWide then
-        for recipeID, recipe in pairs(ns.Recipes:GetAccountWide(true)) do
+    -- Read in place where Recipes can: nothing here writes to a recipe.
+    local known = ns.Recipes.GetAccountKnown and ns.Recipes:GetAccountKnown(true)
+        or ns.Recipes.GetAccountWide and ns.Recipes:GetAccountWide(true)
+    if known then
+        for recipeID, entry in pairs(known) do
+            local recipe = entry.recipe or entry
             if recipe.outputItemID and not TakesItsOwnItem(recipe) then
                 anywhere[recipe.outputItemID] = recipeID
                 if not self:IsCooldownCraft(recipeID, recipe) or self:IsAlwaysSubCraft(recipeID) then

@@ -765,8 +765,15 @@ local function KnownIndex()
 
     known = { at = Now(), byRecipe = {}, byOutput = {} }
 
-    if ns.Recipes and ns.Recipes.GetAccountWide then
-        for recipeID, recipe in pairs(ns.Recipes:GetAccountWide(true)) do
+    local recipes = ns.Recipes
+    if recipes and recipes.GetAccountKnown then
+        for recipeID, entry in pairs(recipes:GetAccountKnown(true)) do
+            local made = entry.recipe.outputItemID
+            known.byRecipe[recipeID] = entry.knownBy
+            if made then known.byOutput[made] = entry.knownBy end
+        end
+    elseif recipes and recipes.GetAccountWide then
+        for recipeID, recipe in pairs(recipes:GetAccountWide(true)) do
             known.byRecipe[recipeID] = recipe.knownBy
             if recipe.outputItemID then known.byOutput[recipe.outputItemID] = recipe.knownBy end
         end
