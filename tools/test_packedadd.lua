@@ -137,5 +137,35 @@ end
 check("twenty readings unpack nothing", unpacked == 0)
 check("the newest twelve are kept", P.HistoryCount(realHistory(record.history)) == 12)
 
+print("\nhow stock moves")
+ns.Util.Clamp = function(v, low, high) return math.max(low, math.min(high, v)) end
+local prices = {}
+P.GetTable = function() return prices end
+local same, answers = true, 0
+unpacked = 0
+for i = 1, 1500 do
+    local flat, t = {}, now - Pick(100000, 900000)
+    for _ = 1, Pick(0, 12) do
+        t = t + Pick(1, 9) * Pick(-20, 4000)
+        flat[#flat + 1] = t
+        flat[#flat + 1] = Pick(0, 5000)
+        flat[#flat + 1] = Pick(1, 6) > 1 and Pick(0, 60) or false
+    end
+    prices[1] = { history = P.PackHistory(flat) }
+    prices[2] = { history = flat }
+    for _, ask in ipairs({ "GetSalesPerDay", "GetListingsGone", "GetUnitsSoldPerDay" }) do
+        local a, b = P[ask](P, 1), P[ask](P, 2)
+        same = same and a == b
+        if a then answers = answers + 1 end
+    end
+    if #flat > 0 then same = same and type(prices[1].history) == "string" end
+end
+check("the same packed or not", same)
+check("with plenty of answers", answers > 1000)
+check("and no item with a reading unpacked", unpacked <= 1500 * 3 / 10)
+prices[1] = { history = "100,5,6.5;9000,5,3" }
+prices[2] = { history = realHistory(prices[1].history) }
+check("a fraction is read the old way", P:GetSalesPerDay(1) ~= nil and P:GetSalesPerDay(1) == P:GetSalesPerDay(2))
+
 time = oldTime
 if failures > 0 then error(("%d packed add check(s) failed"):format(failures)) end

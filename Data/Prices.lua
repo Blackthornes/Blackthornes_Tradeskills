@@ -2269,9 +2269,41 @@ Prices.SALES_MIN_SPAN = SALES_MIN_SPAN
 -- nothing is answered for under SALES_MIN_SPAN of readings. Like GetLiquidity
 -- it under-reports, because a restock hides sales.
 -- @return nil when there is not enough time or stock to go on
+-- StockMovement's answer read straight from a packed history, or false when
+-- the string is not all whole numbers. Demand asks this for every item priced
+-- after each scan: unpacked, each one's table stayed in memory after.
+local function PackedMovement(text)
+    local at, want = nil, 1
+    local count, drops, stock, firstT, lastT, lastQ = 0, 0, 0, nil, nil, nil
+    for start, step, listed, stop in text:gmatch("()(%-?%d+),%-?%d*,(%-?%d*)()") do
+        if start ~= want then return false end
+        want = stop + 1
+        at = (at or 0) + step
+        local q = tonumber(listed)
+        if q and q > 0 and (not lastT or at - lastT >= SALES_GAP) then
+            if lastT then
+                if q < lastQ then drops = drops + (lastQ - q) end
+                stock = stock + lastQ
+            else
+                firstT = at
+            end
+            count, lastT, lastQ = count + 1, at, q
+        end
+    end
+    if want ~= #text + 2 then return false end
+
+    if count < 2 or lastT - firstT < SALES_MIN_SPAN or stock == 0 then return nil end
+    return drops, stock / (count - 1), (lastT - firstT) / 86400
+end
+
 --- The stock's movement over the kept readings: listings gone, the average
 -- stock, and the days the readings span. nil when there is too little to go on.
 local function StockMovement(record)
+    if type(record) == "table" and type(record.history) == "string" then
+        local drops, stock, days = PackedMovement(record.history)
+        if drops ~= false then return drops, stock, days end
+    end
+
     local history = Prices.History(record)
     if not history then return nil end
 
