@@ -145,7 +145,7 @@ ns.Widgets = setmetatable({
     made.lists[#made.lists + 1] = list
     return list
   end,
-  CreateSearchBox = function(parent) local box = Obj(parent) box.GetText = function() return "" end return box end,
+  CreateSearchBox = function(parent, _, onChange) local box = Obj(parent) box.onChange = onChange made.search = box box.GetText = function() return "" end return box end,
   RowItemID = function(data) return data.outputItemID end,
   FitColumns = function() end,
 }, { __index = function() return function(parent) return Obj(parent) end end })
@@ -316,6 +316,38 @@ empty.showAll:Click()
 check("Show All unticks Have Skill", config.levelUpHaveSkill, false)
 check("and sets Learn From back", config.levelUpLearnFrom, "trainerVendor")
 check("and the row out of reach shows again", Names(), "[LEARN NEXT], Bronze Warhammer")
+
+print("\ntyping")
+local five = { "Big Bronze Knife", "Heavy Bronze Mace", "Pearl Dagger", "Odd Charm", "Big Hammer" }
+ns.LearnNext.GetRows = function(_, opts)
+  built = built + 1
+  local rows, needle = {}, opts.search:lower()
+  for _, name in ipairs(five) do
+    if name:lower():find(needle, 1, true) then
+      rows[#rows + 1] = Row(name, "trainer", { trainer = true }, { record = { name = name } })
+    end
+  end
+  return rows
+end
+tab.refresh()
+built = 0
+made.search.onChange("b")
+check("a letter picks by name", Names(), "[LEARN NEXT], Big Bronze Knife, Heavy Bronze Mace, Big Hammer")
+made.search.onChange("BIG")
+check("more letters, any case", Names(), "[LEARN NEXT], Big Bronze Knife, Big Hammer")
+made.search.onChange("b")
+check("fewer again", Names(), "[LEARN NEXT], Big Bronze Knife, Heavy Bronze Mace, Big Hammer")
+made.search.onChange("")
+check("and none", #list.data, 6)
+check("nothing built again", built, 0)
+five[5] = "Big Axe"
+ns.Config.changes = 1
+made.search.onChange("big")
+check("built afresh once something moved", Names() .. built, "[LEARN NEXT], Big Bronze Knife, Big Axe1")
+made.search.onChange("bi")
+check("letters the rows were not built for build them", built, 2)
+made.search.onChange("")
+tab.refresh()
 
 print("\nthe next session")
 config.levelUpHaveSkill, config.levelUpLearnFrom = true, "drop"
