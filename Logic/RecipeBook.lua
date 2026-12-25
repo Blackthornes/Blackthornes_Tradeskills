@@ -246,18 +246,38 @@ end
 -- of 32 (a table's size doubles). Read a record by field, never with pairs.
 local RECORD = { __index = { starter = false, quantityMin = 1, quantityMax = 1 } }
 
---- Every recipe, the shipped book with what the game showed laid over it.
---
--- @return merged  { [recipeID] = record } in Data/Recipes.lua's shape plus
---   profession, skill, trainerCost, starter, recipeItems, seenInGame
--- @return aliases { [book recipe ID] = game recipe ID } where the game listed
---   a Classic recipe under an ID of its own
-function RecipeBook:GetAll()
-    if self.merged then return self.merged, self.aliases end
+-- The skill a recipe needs on Forever: the Forever client's own yellow and
+-- grey (Data/LearnSpots.lua, the skill to learn moved by as much as the
+-- yellow moved), then players' reports. What a trainer's window and the
+-- game's own recipe item tooltips say is laid over these (GetAll) and beats
+-- them. Classic's skill is kept as classicSkill: which trainer teaches it
+-- goes by that.
+local function ForeverSkill(record)
+    local forever = ns.LEARN_SPOTS and ns.LEARN_SPOTS.SKILLS
+        and ns.LEARN_SPOTS.SKILLS[record.bookID or record.recipeID]
+    if type(forever) == "table" then
+        record.skill = forever[1] or record.skill
+        record.yellow, record.grey = forever[2], forever[3]
+    end
+    -- By the English name: a window in another language renames the
+    -- recipe, and the fix missed it (a player's report, 2026-11-26:
+    -- Cured Thick Hide from 155 to 175).
+    local name = record.bookName or record.name
+    if not name then return end
+    name = name:lower()
+    if FOREVER_SKILLS[name] then record.skill = FOREVER_SKILLS[name] end
+    if FOREVER_ITEM_ONLY[name] then record.trainerCost = nil end
+    local cost = FOREVER_TRAINER_COSTS[name]
+    if cost and not record.trainerCost then
+        record.trainerCost = cost
+        record.starter = false
+    end
+end
 
+--- The shipped part of the book, begun: nothing saved or learned in play goes
+--- into it, so it can be laid out ahead of time (BuildSoon).
+local function BeginShipped()
     local book = Book()
-    local merged, aliases, byOutput, byName = {}, {}, {}, {}
-
     local itemsFor = {}
     for itemID, row in pairs(book.ITEMS) do
         local list = itemsFor[row[1]]
@@ -269,11 +289,17 @@ function RecipeBook:GetAll()
     -- Forever's own materials and item made, where its client differs from
     -- Classic (Data/LearnSpots.lua); a profession window's still win.
     local spots = ns.LEARN_SPOTS or {}
-    local foreverMaterials, foreverMade = spots.MATERIALS or {}, spots.MADE or {}
+    return { book = book, itemsFor = itemsFor, materials = spots.MATERIALS or {}, made = spots.MADE or {},
+        merged = {}, byOutput = {}, byName = {} }
+end
 
-    for recipeID, row in pairs(book.RECIPES) do
+--- Lay out up to `left` more of the shipped recipes.
+-- @return true once every one is in
+local function StepShipped(base, left)
+    local book = base.book
+    for recipeID, row in next, book.RECIPES, base.at do
         local reagents = {}
-        local materials = foreverMaterials[recipeID] or row[6] or {}
+        local materials = base.materials[recipeID] or row[6] or {}
         for i = 1, #materials - 1, 2 do
             reagents[#reagents + 1] = SharedReagent(materials[i], materials[i + 1])
         end
@@ -291,7 +317,7 @@ function RecipeBook:GetAll()
             profession = book.PROFESSIONS[row[1]],
             skill = row[2],
             classicSkill = row[2],
-            outputItemID = foreverMade[recipeID] or ((row[3] or 0) ~= 0 and row[3] or nil),
+            outputItemID = base.made[recipeID] or ((row[3] or 0) ~= 0 and row[3] or nil),
             reagents = reagents,
             yellow = row.y,
             grey = row.g,
@@ -302,7 +328,7 @@ function RecipeBook:GetAll()
         if most ~= 1 then record.quantityMax = most end
         if row.t then record.trainerCost = row.t end
         if row.s == 1 then record.starter = true end
-        if itemsFor[recipeID] then record.recipeItems = itemsFor[recipeID] end
+        if base.itemsFor[recipeID] then record.recipeItems = base.itemsFor[recipeID] end
         if row.f == 1 then record.forever = true end
         -- The camp station it needs, and the Runed Rod (as its mask),
         -- from Data/ForeverRecipes.lua; Road to 300 reads them.
@@ -311,16 +337,70 @@ function RecipeBook:GetAll()
         local rod = book.RODS and book.RODS[recipeID]
         if rod then record.rod = rod end
 
-        merged[recipeID] = record
+        ForeverSkill(record)
+
+        base.merged[recipeID] = record
         -- A recipe Forever added (Data/ForeverRecipes.lua) is kept under the
         -- game's own ID, so a window's recipe never has to be matched to it
         -- by what it makes or its name (Forever's First Aid Minor Healing
         -- Potion makes the same potion as Alchemy's).
         if not record.forever then
-            if record.outputItemID then byOutput[record.outputItemID] = record end
-            if record.name then byName[record.name:lower()] = record end
+            if record.outputItemID then base.byOutput[record.outputItemID] = record end
+            if record.name then base.byName[record.name:lower()] = record end
         end
+
+        base.at = recipeID
+        left = left - 1
+        if left <= 0 then return false end
     end
+    return true
+end
+
+-- How many recipes go in between two looks at the clock, what a frame may
+-- spend on them (ms), and how long after login it starts (seconds).
+RecipeBook.BUILD_STEP = 40
+RecipeBook.BUILD_MS = 2
+RecipeBook.BUILD_AFTER = 1
+
+--- Lay the book out over frames, for whatever asks for it later: the queue
+--- does a few seconds after login, and so does the first item hovered.
+--- GetAll finishes it at once when something asks sooner.
+function RecipeBook:BuildSoon()
+    if self.merged or self.base or not (Util and Util.NewWorker) then return end
+    local base = BeginShipped()
+    self.base = base
+    local count = 0
+    for _ in pairs(base.book.RECIPES) do count = count + 1 end
+    local steps = {}
+    for i = 1, math.ceil(count / RecipeBook.BUILD_STEP) + 1 do steps[i] = i end
+    local worker = Util.NewWorker({
+        budgetMs = RecipeBook.BUILD_MS,
+        doneAlone = true,
+        onItem = function(_, _, worker)
+            -- Asked for meanwhile, so already finished.
+            if self.base ~= base then worker:Cancel() return end
+            if not base.done then base.done = StepShipped(base, RecipeBook.BUILD_STEP) end
+        end,
+        onDone = function() if self.base == base then self:GetAll() end end,
+    })
+    worker:Start(steps)
+    return worker
+end
+
+--- Every recipe, the shipped book with what the game showed laid over it.
+--
+-- @return merged  { [recipeID] = record } in Data/Recipes.lua's shape plus
+--   profession, skill, trainerCost, starter, recipeItems, seenInGame
+-- @return aliases { [book recipe ID] = game recipe ID } where the game listed
+--   a Classic recipe under an ID of its own
+function RecipeBook:GetAll()
+    if self.merged then return self.merged, self.aliases end
+
+    local base = self.base or BeginShipped()
+    self.base = nil
+    if not base.done then StepShipped(base, math.huge) end
+    local book, merged, aliases = base.book, base.merged, {}
+    local byOutput, byName = base.byOutput, base.byName
 
     for recipeID, seen in pairs(SeenTable(false) or {}) do
         if type(seen) == "table" then
@@ -353,40 +433,11 @@ function RecipeBook:GetAll()
                 record.reagents = seen.reagents
             end
             record.seenInGame = true
+            -- The book's own have theirs already (StepShipped).
+            if not record.bookName then ForeverSkill(record) end
         end
     end
 
-    -- The skill each recipe needs on Forever: the Forever client's own
-    -- yellow and grey (Data/LearnSpots.lua, the skill to learn moved by as
-    -- much as the yellow moved), then players' reports, then what the game's
-    -- own recipe item tooltips say, which beats everything. Classic's skill
-    -- is kept as classicSkill: which trainer teaches it goes by that.
-    local foreverSkills = ns.LEARN_SPOTS and ns.LEARN_SPOTS.SKILLS or {}
-    for _, record in pairs(merged) do
-        local forever = foreverSkills[record.bookID or record.recipeID]
-        if type(forever) == "table" then
-            record.skill = forever[1] or record.skill
-            record.yellow, record.grey = forever[2], forever[3]
-        end
-    end
-    for _, record in pairs(merged) do
-        -- By the English name: a window in another language renames the
-        -- recipe, and the fix missed it (a player's report, 2026-11-26:
-        -- Cured Thick Hide from 155 to 175).
-        local name = record.bookName or record.name
-        local fixed = name and FOREVER_SKILLS[name:lower()]
-        if fixed then
-            record.skill = fixed
-        end
-        if name and FOREVER_ITEM_ONLY[name:lower()] then
-            record.trainerCost = nil
-        end
-        local cost = name and FOREVER_TRAINER_COSTS[name:lower()]
-        if cost and not record.trainerCost then
-            record.trainerCost = cost
-            record.starter = false
-        end
-    end
     -- What a trainer's own window showed (Logic/TrainerRecipes.lua, then
     -- the shipped Data/ForeverTrainerRecipes.lua): its price, and the skill
     -- it asks for, which is the game's own. A recipe Forever added has no
@@ -405,6 +456,7 @@ function RecipeBook:GetAll()
             end
         end
     end
+    local shownAs
     for itemID, learned in pairs(SkillTable(false) or {}) do
         if type(learned) == "table" and type(learned.skill) == "number" then
             local row = book.ITEMS[itemID]
@@ -412,12 +464,16 @@ function RecipeBook:GetAll()
             if not record and type(learned.teaches) == "string" then
                 record = byName[learned.teaches]
                 if not record then
-                    for _, candidate in pairs(merged) do
-                        if candidate.name and candidate.name:lower() == learned.teaches then
-                            record = candidate
-                            break
+                    -- By the names shown now, the first of each, read once
+                    -- however many items ask.
+                    if not shownAs then
+                        shownAs = {}
+                        for _, candidate in pairs(merged) do
+                            local name = candidate.name and candidate.name:lower()
+                            if name and not shownAs[name] then shownAs[name] = candidate end
                         end
                     end
+                    record = shownAs[learned.teaches]
                 end
             end
             if record and (not learned.profession or not record.profession
@@ -433,8 +489,15 @@ end
 
 function RecipeBook:Invalidate()
     self.merged = nil
+    self.base = nil
     self.known = nil
     self.madeBy = nil
+end
+
+--- Throw the kept book away and lay it out again over frames.
+function RecipeBook:RebuildSoon()
+    self.merged = nil
+    self:BuildSoon()
 end
 
 -- Sets of professions, one table for each set: nearly every item is made by
@@ -758,7 +821,7 @@ function RecipeBook:SweepSkills()
     local function Step()
         if AuctionHouseOpen() then
             self.sweeping = false
-            if self.rebuildAfterSweep then self.merged = nil end
+            if self.rebuildAfterSweep then self:RebuildSoon() end
             return
         end
         local last = math.min(index + SWEEP_BATCH - 1, #queue)
@@ -772,7 +835,7 @@ function RecipeBook:SweepSkills()
             return
         end
         self.sweeping = false
-        if self.rebuildAfterSweep then self.merged = nil end
+        if self.rebuildAfterSweep then self:RebuildSoon() end
         if changed and ns.UI and ns.UI.RefreshActiveTab then pcall(ns.UI.RefreshActiveTab, ns.UI) end
     end
     Step()
@@ -1393,6 +1456,9 @@ end
 --------------------------------------------------------------------------------
 
 function RecipeBook:OnEnable()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(RecipeBook.BUILD_AFTER, function() RecipeBook:BuildSoon() end)
+    end
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function() self:SweepSoon(15) end)
     ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() self:SweepSoon(2) end)
 

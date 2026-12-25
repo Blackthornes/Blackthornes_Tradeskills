@@ -385,6 +385,10 @@ npc.guid = nil
 check("nobody targeted, nothing kept", VP:LearnTrainer(), false)
 
 print("\nrecipes a trade camp sells for Merchant's Favor")
+-- All in one frame: a window read counts at once.
+local realGetTime = GetTime
+GetTime = function() return 7 end
+check("nobody sells it yet", #VP:RecipeSellers(190001), 0)
 local RECIPE = 190001
 npc.guid, npc.name, npc.faction = "Creature-0-1-2-3-7001-0000ABCD", "Camp Quartermaster", "Alliance"
 spot.map, spot.x, spot.y = 1453, 0.405, 0.6025
@@ -408,6 +412,8 @@ check("read again, no news", VP.version, before)
 VP:Learn({}, { [RECIPE] = { costs = { { name = "Merchant's Favor", amount = 30, currency = 3001 } },
   faction = "Azeroth Commerce Authority", standing = "Honored" } })
 check("a new price is news", VP.version > before, true)
+check("and is the one offered", VP:RecipeSellers(RECIPE)[1].costs[1].amount, 30)
+check("where it stands too", VP:SeenAt("camp quartermaster") ~= nil, true)
 playerSide = "Horde"
 check("not offered to the other side", #VP:RecipeSellers(RECIPE), 0)
 playerSide = "Alliance"
@@ -416,6 +422,7 @@ ns.FOREVER_VENDOR_SPOTS = { [7002] = { "Shipped Camp", 1453, 1, 2, "A", {},
 check("a shipped camp's recipe", VP:RecipeSellers(190002)[1] and VP:RecipeSellers(190002)[1].gold, 700)
 ns.FOREVER_VENDOR_SPOTS = nil
 npc.guid = nil
+GetTime = realGetTime
 
 print("\n/bts vendorpins")
 commands.vendorpins("on")

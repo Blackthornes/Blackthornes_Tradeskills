@@ -164,6 +164,17 @@ log.hours[halfPast] = { loot = { i = 77, o = 0 } }
 local todayAgain = GL:Bins("today", nil, nil, NOW)
 check("a half-hour bucket lands in its hour", todayAgain[4].sources.loot and todayAgain[4].sources.loot.i, 77)
 check("and counts in the day", GL:Totals(todayAgain).income, 10082)
+check("today's net alone is the same", GL:NetToday(NOW), GL:Totals(todayAgain).net)
+local midnight = GL.DayStart(NOW)
+log.hours[midnight - 3600] = { loot = { i = 9000, o = 0 } }
+log.hours[midnight + 24 * 3600] = { loot = { i = 9000, o = 0 } }
+log.hours.odd = { loot = { i = 9000, o = 0 } }
+log.hours[midnight] = { gone = { i = 9000, o = 0 }, loot = "odd", repairs = { o = 30 } }
+check("other days, odd hours and unknown sources stay out",
+    GL:NetToday(NOW), GL:Totals(GL:Bins("today", nil, nil, NOW)).net)
+check("and it is the day's net", GL:NetToday(NOW), 8005 + 77 - 30)
+log.hours[midnight - 3600], log.hours[midnight + 24 * 3600] = nil, nil
+log.hours.odd, log.hours[midnight] = nil, nil
 log.hours[halfPast] = nil
 
 local week = GL:Bins("week", nil, nil, NOW)

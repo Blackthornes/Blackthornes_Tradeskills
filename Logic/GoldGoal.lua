@@ -359,7 +359,12 @@ local function Net(period)
 end
 
 --- Gold made today, gold moved between your characters left out.
-function GoldGoal:Today() return Net("today") end
+function GoldGoal:Today()
+    local GoldLog = ns.GoldLog
+    if not (GoldLog and GoldLog.NetToday) then return nil end
+    local ok, net = pcall(GoldLog.NetToday, GoldLog)
+    return ok and net or nil
+end
 
 --- The last seven days the same way.
 function GoldGoal:Week() return Net("week") end
