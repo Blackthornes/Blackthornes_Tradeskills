@@ -71,7 +71,14 @@ check("with what each asks", pins:RecipeSellers(PLANS)[1].gold, 9)
 check("nobody sells an item no vendor has", #pins:RecipeSellers(OTHER), 0)
 check("a vendor of materials alone sells no recipe", Ids(pins:RecipeSellers(2320)), "")
 
+-- The save's own vendors are sorted out once a frame; these tests write
+-- straight to the save, so each write starts a frame. (A window read by the
+-- addon counts in the same frame: tools/test_vendorpins.lua.)
+local frame, realGetTime = 100, GetTime
+GetTime = function() return frame end
+
 -- The account's own record of vendor 13 no longer has the plans: it wins.
+frame = frame + 1
 ns.db.vendorSpots = {
     [13] = { name = "Goblin Seller", mapID = 1434, x = 31, y = 31, side = "", items = {}, at = 4000,
         recipes = { [PATTERN] = { gold = 650 } } },
@@ -83,6 +90,7 @@ check("with its own price", goblin and goblin.gold, 650)
 check("seen most lately goes first", pins:RecipeSellers(PATTERN)[1].npcID, 13)
 
 -- A vendor opened just now counts at once.
+frame = frame + 1
 ns.db.vendorSpots[30] = { name = "New Seller", mapID = 1453, x = 10, y = 10, side = "A", items = {}, at = 4900,
     recipes = { [OTHER] = { gold = 77 } } }
 check("a vendor just seen counts at once", Ids(pins:RecipeSellers(OTHER)), "30")
@@ -94,6 +102,7 @@ check("any case, the account's own spot over it", spot and spot.x, 31)
 spot = pins:SeenAt("Smith Trainer", nil, "trainer")
 check("a trainer's spot", spot and spot.x, 55)
 check("a trainer is not a vendor", pins:SeenAt("Smith Trainer"), nil)
+frame = frame + 1
 ns.db.trainerSpots = { [21] = { name = "Smith Trainer", mapID = 1453, x = 58, y = 59, side = "A", at = 4500 } }
 spot = pins:SeenAt("Smith Trainer", nil, "trainer")
 check("a trainer seen in game moves it", spot and spot.x, 58)
@@ -102,6 +111,21 @@ check("a name nobody has", pins:SeenAt("Nobody"), nil)
 --------------------------------------------------------------------------------
 print("2. no copy of every vendor to answer")
 --------------------------------------------------------------------------------
+
+do
+    local own, reads = ns.db.vendorSpots, 0
+    ns.db.vendorSpots = setmetatable({}, { __index = own })
+    local record = setmetatable({}, { __index = function(_, key)
+        if key == "recipes" then reads = reads + 1 return { [OTHER] = { gold = 5 } } end
+        return ({ name = "Counted", mapID = 1, x = 1, y = 1, side = "", at = 1 })[key]
+    end })
+    ns.db.vendorSpots[99] = record
+    frame = frame + 1
+    for _ = 1, 50 do pins:RecipeSellers(PATTERN) end
+    check("50 asks in a frame look through the save's vendors once", reads <= 2, true)
+    ns.db.vendorSpots = own
+    frame = frame + 1
+end
 
 local built = 0
 local known = pins.Known
@@ -157,4 +181,5 @@ for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 
 print("")
 print(("%d passed, %d failed"):format(passed, failed))
+GetTime = realGetTime
 assert(failed == 0, "Learn Next speed checks failed")

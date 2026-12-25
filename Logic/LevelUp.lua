@@ -422,15 +422,32 @@ function LevelUp:RankOne(steps, recipeID)
 
     if not keep then return end
 
-    local row = self:BuildRow(recipeID, recipe, materials)
+    -- What a row would be left out for whatever it costs is asked first, so
+    -- it is never priced: past the early levels most of what a character
+    -- knows is grey. How many can be made is still asked of each: the game's
+    -- count shows which materials a craft doesn't need, and that is kept
+    -- (Profit:GetCraftableCount).
+    -- A sub-craft gone grey is still made to go into others,
+    -- often the very one to stop making.
+    local grey = false
+    if not (opts.includeTrivial or opts.subCraftsOnly) then
+        local skillUp = ns.SkillUp and ns.SkillUp:GetForRecipe(recipeID, recipe) or nil
+        grey = skillUp ~= nil and skillUp.tier == "trivial"
+    end
+    if grey or opts.craftableOnly then
+        local count = ns.Profit:GetCraftableCount(recipeID)
+        if grey or count < 1 then return end
+    end
+
+    local row
+    if ns.Cost.Keeping then
+        row = ns.Cost:Keeping(steps, self.BuildRow, self, recipeID, recipe, materials)
+    else
+        row = self:BuildRow(recipeID, recipe, materials)
+    end
     if row then row.knownBy = knownBy[recipeID] end
 
     if row then
-        -- A sub-craft gone grey is still made to go into others,
-        -- often the very one to stop making.
-        local showGrey = opts.includeTrivial or opts.subCraftsOnly
-        if row.tier == "trivial" and not showGrey then row = nil end
-        if row and opts.craftableOnly and row.craftableNow < 1 then row = nil end
         if row and steps.purse and self:ShortOfGold(row, steps.purse) then row = nil end
     end
 

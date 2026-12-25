@@ -2349,8 +2349,14 @@ function Profit:RankOne(ranking, item)
     -- Hide Camp Crafts: left out before it is analysed, so it is gone from
     -- the rows, the count and Crafts That Pay alike.
     local camp = opts.hideCamp and Profit.NeedsCamp(recipeID)
-    local analysis = not dropped and not ignored and not camp
-        and self:Analyse(recipeID, nil, opts.method) or nil
+    local analysis = nil
+    if not dropped and not ignored and not camp then
+        if ns.Cost.Keeping then
+            analysis = ns.Cost:Keeping(ranking, self.Analyse, self, recipeID, nil, opts.method)
+        else
+            analysis = self:Analyse(recipeID, nil, opts.method)
+        end
+    end
 
     if analysis then
         local keep = true

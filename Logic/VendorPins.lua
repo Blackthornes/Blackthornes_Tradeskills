@@ -172,6 +172,13 @@ local function RecipesKey(recipes)
     return key
 end
 
+-- The account's own vendors (or trainers) by name in lower case, and by the
+-- recipe items they sell, in the order the save's table walks them. Learn
+-- Next asks hundreds of times in one frame and each ask walked them all, so
+-- they are sorted out once a frame (GetTime stands still within one), and
+-- again after a vendor window is read.
+local ownSorted = {}
+
 --- Kept from a vendor window: which items it sells for gold and where it
 --- stands. Only materials (reagents and trade goods, or what the shipped
 --- vendor prices know), so the save holds no gear or food lists, and the
@@ -230,13 +237,14 @@ function VendorPins:Learn(items, recipes)
     if not same then self.version = self.version + 1 end
 
     self:Trim(store)
+    ownSorted = {}
     return true
 end
 
 -- Road to 300 asks SeenAt for each step's trainer and vendors, and each ask
 -- built Known() whole (half of a 120 ms stall, 2026-12-02). The shipped
 -- spots are sorted by name once (`namesIndex`, kept while the shipped table
--- is the same table); the account's own are read fresh on every ask.
+-- is the same table); the account's own once a frame (OwnSorted).
 local namesIndex = {}
 
 local function ShippedNamed(kind)
@@ -260,6 +268,32 @@ local function ShippedNamed(kind)
     return byName
 end
 
+local function OwnSorted(own, kind)
+    local key = kind == "trainer" and "trainer" or "vendor"
+    local now = type(GetTime) == "function" and GetTime() or nil
+    local kept = ownSorted[key]
+    if kept and now and kept.at == now and kept.from == own then return kept end
+    local byName, byRecipe = {}, {}
+    for npcID, record in pairs(own) do
+        if type(record) == "table" then
+            if type(record.name) == "string" then
+                local name = record.name:lower()
+                local list = byName[name]
+                if not list then list = {}; byName[name] = list end
+                list[#list + 1] = npcID
+            end
+            for itemID in pairs(type(record.recipes) == "table" and record.recipes or {}) do
+                local list = byRecipe[itemID]
+                if not list then list = {}; byRecipe[itemID] = list end
+                list[#list + 1] = npcID
+            end
+        end
+    end
+    kept = { at = now, from = own, byName = byName, byRecipe = byRecipe }
+    ownSorted[key] = kept
+    return kept
+end
+
 --- The vendors (or, with kind "trainer", the trainers) named `lowerName`:
 --- { [npc ID] = record } in the shape Known() gives, the account's own
 --- record over the shipped one. Read only.
@@ -269,10 +303,8 @@ function VendorPins:NamedLike(lowerName, kind)
     for npcID, record in pairs(ShippedNamed(kind)[lowerName] or {}) do
         if type(own[npcID]) ~= "table" then found[npcID] = record end
     end
-    for npcID, record in pairs(own) do
-        if type(record) == "table" and type(record.name) == "string" and record.name:lower() == lowerName then
-            found[npcID] = record
-        end
+    for _, npcID in ipairs(OwnSorted(own, kind).byName[lowerName] or {}) do
+        found[npcID] = own[npcID]
     end
     return found
 end
@@ -304,8 +336,8 @@ end
 -- each time the view showed (a player's clip, 2026-12-02). The shipped spots
 -- never change in play, so which shipped vendors sell a recipe item is
 -- worked out once (`sellersIndex`, kept while the shipped table is the same
--- table). The account's own vendors are few (MOST_VENDORS) and are read
--- fresh on every ask, so a vendor just seen counts at once.
+-- table). The account's own are sorted out afresh each frame (OwnSorted), so
+-- a vendor just seen counts at once.
 local sellersIndex, sellersFrom
 
 local function ShippedSellers()
@@ -339,10 +371,8 @@ function VendorPins:RecipeVendors(itemID)
     for npcID, record in pairs(ShippedSellers()[itemID] or {}) do
         if type(own[npcID]) ~= "table" then found[npcID] = record end
     end
-    for npcID, record in pairs(own) do
-        if type(record) == "table" and type(record.recipes) == "table" and record.recipes[itemID] then
-            found[npcID] = record
-        end
+    for _, npcID in ipairs(OwnSorted(own).byRecipe[itemID] or {}) do
+        found[npcID] = own[npcID]
     end
     return found
 end
@@ -412,6 +442,7 @@ function VendorPins:LearnTrainer()
     store[npcID] = { name = name, mapID = mapID, x = x, y = y,
         side = self.Side(Plain(Read(_G.UnitFactionGroup, "npc"))), at = time() }
     self:Trim(store)
+    ownSorted = {}
     return true
 end
 
