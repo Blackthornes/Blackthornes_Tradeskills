@@ -94,6 +94,26 @@ check("and is named", who, "Ana")
 ns.db.characters.de = nil
 best = ns.Disenchant:GetBestEnchanter()
 check("an English record still counts", best, 100)
+check("so there is one", ns.Disenchant:AnyEnchanter(), true)
+ns.db.characters.old.professions[1].learned = false
+check("a dropped one is none", ns.Disenchant:AnyEnchanter(), ns.Disenchant:GetBestEnchanter() ~= nil)
+ns.db.characters.old.professions[1].learned = nil
+
+-- Butler asks who the characters are several times a draw: the same ones, in
+-- the same order, without the notes the Characters tab shows.
+ns.Characters = nil
+local noted = 0
+ns.Recipes.AddNotes = function() noted = noted + 1 end
+ns.Util.Count = function() return 7 end
+ns.L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, k) return k end })
+local whole, plain = ns.Recipes:GetCharacters(), ns.Recipes:GetCharacters(true)
+check("notes for the tab only", noted, #whole)
+check("as many characters", #plain, #whole)
+for i, entry in ipairs(whole) do
+  for _, key in ipairs({ "key", "name", "isCurrent", "linkedFrom", "professions" }) do
+    check(("character %d's %s"):format(i, key), plain[i][key], entry[key])
+  end
+end
 
 --------------------------------------------------------------------------------
 print("\nDisenchant by the client's name")

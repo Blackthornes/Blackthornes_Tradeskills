@@ -602,7 +602,11 @@ end
 --- still lacks for a sure point: { recipe, material, materialName, short,
 --- yield }, or nil. Never crafted gear.
 local function ForEnchanting(itemID, kept, quality, canDisenchant)
-    if quality ~= 2 or canDisenchant ~= true or next(kept.enchanting) == nil then return nil end
+    if quality ~= 2 or canDisenchant ~= true then return nil end
+    -- Costs every orange enchant, so only once a green asks (about half of a
+    -- fresh lookup, and most items are no green).
+    kept.enchanting = kept.enchanting or EnchantingShort(kept.selfSkill)
+    if next(kept.enchanting) == nil then return nil end
     local book = ns.RecipeBook
     if book and book.IsCrafted and book:IsCrafted(itemID) then return nil end
     local disenchant = ns.Disenchant
@@ -640,12 +644,10 @@ end
 
 local function Build()
     local selfKey = SelfKey()
-    local selfSkill = EnchantingSkill(Characters()[selfKey])
     return {
         need = OwnNeeds(selfKey),
         mail = MailTargets(),
-        selfSkill = selfSkill,
-        enchanting = EnchantingShort(selfSkill),
+        selfSkill = EnchantingSkill(Characters()[selfKey]),
         knows = KnowsDisenchant(),
         enchanters = Enchanters(selfKey),
         chosen = Chosen(),
@@ -687,8 +689,17 @@ end
 
 --- One unit's worth listed at a price, as the Sell list weighs it against
 --- a vendor (Profit:NetAfterRisk), else after the cut alone.
-local function Net(itemID, price)
+-- @param risk optional: kept for the one answer, so the cut and the deposits
+--   (Profit.RiskOf) are asked once for the usual price and today's
+local function Net(itemID, price, risk)
     local profit = ns.Profit
+    if risk and profit.RiskOf then
+        if risk.keep == nil then
+            local ok, keep, off = pcall(profit.RiskOf, itemID)
+            risk.keep, risk.off = ok and keep or 1, ok and off or 0
+        end
+        return price * risk.keep - risk.off
+    end
     if profit.NetAfterRisk then return profit:NetAfterRisk(itemID, price) end
     return profit:NetFromListing(itemID, price)
 end
@@ -703,7 +714,7 @@ local function PriceOf(itemID, link, which)
     return prices:GetValue(itemID, which)
 end
 
-local function Auction(itemID, quality, link)
+local function Auction(itemID, quality, link, risk)
     if quality == nil or quality == GREY then return nil end
     local util = ns.Util
     if util and util.IsBoundOnPickup and util.IsBoundOnPickup(itemID) == true then return nil end
@@ -711,13 +722,13 @@ local function Auction(itemID, quality, link)
     local price = PriceOf(itemID, link, "market")
     if not price or price <= 0 then return nil end
 
-    local net = Net(itemID, price)
+    local net = Net(itemID, price, risk)
     return math.max(0, math.floor(net + 0.5))
 end
 
 --- What one fetches at the cheapest listing that is not the player's, after
 --- the cut and the deposit, only while the scan is fresh.
-local function AuctionNow(itemID, auction, link)
+local function AuctionNow(itemID, auction, link, risk)
     if not auction then return nil end
     local prices = ns.Prices
     if not (prices and prices.GetScanValue and prices.IsStale) then return nil end
@@ -738,7 +749,7 @@ local function AuctionNow(itemID, auction, link)
         rival = PriceOf(itemID, link, "rival")
     end
     if not rival or rival <= 0 then return nil end
-    local net = Net(itemID, rival)
+    local net = Net(itemID, rival, risk)
     return math.max(0, math.floor(net + 0.5))
 end
 
@@ -749,6 +760,14 @@ local function BelowCost(itemID, auction)
     if not auction then return nil end
     local posting, cost, made = ns.Posting, ns.Cost, ns.CraftedCost
     if not (posting and posting.BelowCost and posting.GetPostPrice) then return nil end
+    -- With selling at a loss allowed and "Never below what I paid" off (both
+    -- as they come), neither guard below holds anything back, so the price
+    -- and the cost are not worked out to find that.
+    local config = ns.Config
+    if config and config.Get and config:Get("allowPostingAtALoss") == true
+        and config:Get("neverBelowCraftedCost") ~= true then
+        return nil
+    end
     local craft = cost and cost.FindAnyRecipeForItem and cost:FindAnyRecipeForItem(itemID)
     if not craft and not (made and made.Get and made:Get(itemID)) then return nil end
 
@@ -848,10 +867,11 @@ local function Answer(itemID, link)
     local disenchant, canDisenchant, enchanter = Breaking(itemID, kept, quality)
     local mail = kept.mail[itemID]
 
-    local auction = Auction(itemID, quality, link)
+    local risk = {}
+    local auction = Auction(itemID, quality, link, risk)
     return {
         auction = auction,
-        auctionNow = AuctionNow(itemID, auction, link),
+        auctionNow = AuctionNow(itemID, auction, link, risk),
         belowCost = BelowCost(itemID, auction),
         fast = Fast(itemID),
         disenchant = disenchant,
@@ -918,10 +938,11 @@ end
 
 --- What one craft of a recipe puts in the pocket, sold the best way: copper,
 --- or nil when it has no real price.
-local function CraftNet(recipeID)
+-- @param cost  the recipe's costing, when it is the one Analyse would make
+local function CraftNet(recipeID, cost)
     local profit = ns.Profit
     if not (profit and profit.Analyse) then return nil end
-    local ok, analysis = pcall(profit.Analyse, profit, recipeID, SelfKey(), "best")
+    local ok, analysis = pcall(profit.Analyse, profit, recipeID, SelfKey(), "best", nil, { cost = cost })
     if not ok or type(analysis) ~= "table" or not analysis.priceable then return nil end
     local way = analysis.ways and analysis.via and analysis.ways[analysis.via]
     if type(way) ~= "table" or not way.revenue then return nil end
@@ -934,8 +955,19 @@ local function CraftNet(recipeID)
     return net
 end
 
+--- The materials' unit costs a run of Weigh calls shares: Butler asks about
+--- every bag item in one go, and the same cloth is in dozens of crafts. Only
+--- for that one frame, and only while no price or setting changes in it.
+local function Units(kept)
+    local now, prices, settings = Now(), ns.Prices and ns.Prices.changes, ns.Config and ns.Config.changes
+    if not kept.units or kept.unitsAt ~= now or kept.unitsPrices ~= prices or kept.unitsSettings ~= settings then
+        kept.units, kept.unitsAt, kept.unitsPrices, kept.unitsSettings = {}, now, prices, settings
+    end
+    return kept.units
+end
+
 --- One recipe weighed for one item, or nil.
-local function Weigh(itemID, recipeID, carried)
+local function Weigh(itemID, recipeID, carried, units)
     local recipe = ns.Recipes:Get(recipeID)
     if not recipe then return nil end
     local per = 0
@@ -946,11 +978,15 @@ local function Weigh(itemID, recipeID, carried)
     local crafts = math.floor(carried / per)
     if crafts < 1 then return nil end
 
-    local net = CraftNet(recipeID)
-    if not net then return nil end
-
-    local okCost, cost = pcall(ns.Cost.GetCraftCost, ns.Cost, recipeID, nil, nil, { valueOwned = true })
+    -- Costed once: with "Charge for Own Materials" on, as it comes, this is
+    -- the costing the profit is worked out from too.
+    local okCost, cost = pcall(ns.Cost.GetCraftCost, ns.Cost, recipeID, nil, nil,
+        { valueOwned = true, units = units })
     if not okCost or type(cost) ~= "table" or not cost.priceable then return nil end
+
+    local charged = ns.Config and ns.Config.Get and ns.Config:Get("valueOwnedMaterials")
+    local net = CraftNet(recipeID, charged and cost or nil)
+    if not net then return nil end
 
     local others, needs, uses = 0, {}, {}
     for _, line in ipairs(cost.reagents or {}) do
@@ -1012,7 +1048,7 @@ function Butler:CraftFor(item, carried)
                 local key = recipeID .. ":" .. itemID .. ":" .. have
                 local weighed = kept.crafts[key]
                 if weighed == nil then
-                    weighed = Weigh(itemID, recipeID, have) or false
+                    weighed = Weigh(itemID, recipeID, have, Units(kept)) or false
                     kept.crafts[key] = weighed
                 end
                 if weighed and (not best or weighed.perItem > best.perItem) then best = weighed end
@@ -1045,7 +1081,7 @@ function Butler:MakersOf(item)
         local records = Characters()
         local byRecipe, best = {}, nil
         local who = ns.Characters
-        for _, character in ipairs(recipes:GetCharacters()) do
+        for _, character in ipairs(recipes:GetCharacters(true)) do
             local record = records[character.key]
             if type(record) == "table" and not character.linkedFrom and type(record.recipes) == "table"
                 and not (who and who.InReach and not who:InReach(character.key)) then
@@ -1206,7 +1242,7 @@ local function Holdings()
     if not (recipes and recipes.GetCharacters) then return list end
     local listed, listedAt = Listed()
 
-    for _, character in ipairs(recipes:GetCharacters()) do
+    for _, character in ipairs(recipes:GetCharacters(true)) do
         local record = records[character.key]
         if type(record) == "table" then
             local entry = {
@@ -1521,28 +1557,45 @@ local function KnownSide(records, a, b)
 end
 Butler.KnownSide = KnownSide
 
-local function Holder(records, crafterKey, itemID, Playing, selfKey, Held)
-    local bestKey, bestCount = nil, 0
+--- Who could mail a crafter anything: { { key, record, own } } (own: an old
+--- record of the crafter itself), and `mine`, true when the character playing
+--- could. It says nothing of any item, so one look at the queue works it out
+--- once per crafter.
+local function Senders(records, crafterKey, Playing, selfKey)
     local queue = ns.Queue
-    Held = Held or function() return 0 end
+    local list = {}
     for key, record in pairs(records) do
         if key ~= crafterKey and type(record) == "table" and not record.linkedFrom and not Playing(key)
             and not Butler.Stale(record) and KnownSide(records, key, crafterKey)
             and not (queue and queue.CanMail and not queue:CanMail(key, crafterKey)) then
-            local count = 0
-            if type(record.inventory) == "table" then count = count + (tonumber(record.inventory[itemID]) or 0) end
-            if type(record.bank) == "table" then count = count + (tonumber(record.bank[itemID]) or 0) end
-            -- An old record of the crafter itself is the crafter's own.
-            if not SameCharacter(records, key, crafterKey) then count = math.max(0, count - Held(key, itemID)) end
-            if count > bestCount or (count == bestCount and count > 0 and tostring(key) < tostring(bestKey)) then
-                bestKey, bestCount = key, count
-            end
+            list[#list + 1] = { key = key, record = record, own = SameCharacter(records, key, crafterKey) }
+        end
+    end
+    list.mine = selfKey and not Playing(crafterKey) and KnownSide(records, selfKey, crafterKey)
+        and not (queue and queue.CanMail and not queue:CanMail(selfKey, crafterKey))
+    return list
+end
+
+-- `kept` (optional): a table one caller hands to every call it makes, for
+-- each crafter's Senders.
+local function Holder(records, crafterKey, itemID, Playing, selfKey, Held, kept)
+    local bestKey, bestCount = nil, 0
+    Held = Held or function() return 0 end
+    local senders = kept and kept[crafterKey] or Senders(records, crafterKey, Playing, selfKey)
+    if kept then kept[crafterKey] = senders end
+    for _, sender in ipairs(senders) do
+        local key, record = sender.key, sender.record
+        local count = 0
+        if type(record.inventory) == "table" then count = count + (tonumber(record.inventory[itemID]) or 0) end
+        if type(record.bank) == "table" then count = count + (tonumber(record.bank[itemID]) or 0) end
+        -- An old record of the crafter itself is the crafter's own.
+        if not sender.own then count = math.max(0, count - Held(key, itemID)) end
+        if count > bestCount or (count == bestCount and count > 0 and tostring(key) < tostring(bestKey)) then
+            bestKey, bestCount = key, count
         end
     end
     local inventory = ns.Inventory
-    if selfKey and not Playing(crafterKey) and inventory and inventory.GetBagCount
-        and KnownSide(records, selfKey, crafterKey)
-        and not (queue and queue.CanMail and not queue:CanMail(selfKey, crafterKey)) then
+    if senders.mine and inventory and inventory.GetBagCount then
         local bags = inventory:GetBagCount(itemID) or 0
         local bank = inventory.GetBankCount and inventory:GetBankCount(itemID) or 0
         -- What it keeps on this character is never mailed away for a craft.
@@ -1598,9 +1651,18 @@ local function Jobs()
 
     local records = Characters()
     local byKey = {}
+    -- Asked for every record and craft over and over, and nothing in here
+    -- changes a record: each answer is kept until this look is done.
+    local playingKeys = {}
     local function Playing(characterKey)
-        return characterKey == selfKey
-            or (mail and mail.IsPlaying and mail:IsPlaying(characterKey) == true)
+        if characterKey == nil then return false end
+        local playing = playingKeys[characterKey]
+        if playing == nil then
+            playing = characterKey == selfKey
+                or (mail and mail.IsPlaying and mail:IsPlaying(characterKey) == true) or false
+            playingKeys[characterKey] = playing
+        end
+        return playing
     end
 
     -- A character's entry, made the first time it has a step. The character
@@ -1700,7 +1762,7 @@ local function Jobs()
         local sent = given[characterKey] and given[characterKey][itemID] or 0
         return own + sent
     end
-    local blocked, counted = {}, {}
+    local blocked, counted, senders = {}, {}, {}
     for _, job in pairs(byKey) do
         if not counted[job] then
             counted[job] = true
@@ -1717,7 +1779,7 @@ local function Jobs()
         local job, step = item.job, item.step
         local still = {}
         for _, need in ipairs(step.missing) do
-            local holderKey, holderCount, inBags = Holder(records, job.key, need.itemID, Playing, selfKey, Held)
+            local holderKey, holderCount, inBags = Holder(records, job.key, need.itemID, Playing, selfKey, Held, senders)
             if holderKey and SameCharacter(records, holderKey, job.key) then
                 need.count = need.count - holderCount
                 if need.count > 0 then still[#still + 1] = need end
@@ -1882,21 +1944,31 @@ local function Jobs()
     -- craft it makes or asked for, or a craft it still owes? A line with
     -- only a mailbox visit or a cooldown has neither, and the row did
     -- nothing there (2026-12-04).
+    -- Who has something to clear, gathered in one walk for every line: many
+    -- crafts are one character's, so few keys are left to compare.
+    local clears
     local function CanClear(key)
-        for _, entry in ipairs(queue:GetAll()) do
-            if type(entry) == "table" and not entry.isDependency
-                and (not queue.InReach or queue:InReach(entry))
-                and (SameCharacter(records, queue:GetCrafter(entry), key)
-                    or SameCharacter(records, entry.owner, key)) then
-                return true
-            end
-        end
-        if mail and mail.GetOwedBy then
-            for characterKey in pairs(records) do
-                if SameCharacter(records, characterKey, key) and next(mail:GetOwedBy(characterKey)) ~= nil then
-                    return true
+        if not clears then
+            clears = {}
+            for _, entry in ipairs(queue:GetAll()) do
+                if type(entry) == "table" and not entry.isDependency
+                    and (not queue.InReach or queue:InReach(entry)) then
+                    local crafter = queue:GetCrafter(entry)
+                    if crafter ~= nil then clears[crafter] = true end
+                    if entry.owner ~= nil then clears[entry.owner] = true end
                 end
             end
+            if mail and mail.GetOwedBy then
+                for characterKey in pairs(records) do
+                    if not clears[characterKey] and next(mail:GetOwedBy(characterKey)) ~= nil then
+                        clears[characterKey] = true
+                    end
+                end
+            end
+        end
+        if clears[key] then return true end
+        for characterKey in pairs(clears) do
+            if SameCharacter(records, characterKey, key) then return true end
         end
         return false
     end
