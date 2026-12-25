@@ -10,99 +10,9 @@
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Item", "UIParent" })
 
-local function noop() end
-
-CreateFrame = function()
-    return setmetatable({}, { __index = function(_, k)
-        if type(k) == "string" and k:match("^%u") then return noop end
-    end })
-end
-GetTime = function() return 1000 end
-time = function() return 100000 end
-
-local BELT, LINEN, RECIPE, DUST, ESSENCE = 5000, 2589, 300, 10940, 10938
-
--- What a vendor pays is the eleventh return: 80c for the belt.
-C_Item = { GetItemInfo = function(itemID)
-    return "item " .. itemID, "link", 1, 1, 1, "", "", 1, "", "", itemID == BELT and 80 or 1
-end }
-
-local recipe = { recipeID = RECIPE, name = "Linen Belt", outputItemID = BELT,
-    quantityMin = 1, quantityMax = 1, reagents = { { itemID = LINEN, quantity = 7 } } }
-
--- Two listings to sell: the first runs out and keeps its deposit, so one
--- deposit counts. A sale hands the deposit back (see the end).
-local settings = { undercutCopper = 1, auctionCut = 0.05, expectedRelists = 2, minProfit = 0,
-    staleAfterSeconds = 48 * 3600, valueOwnedMaterials = true, unscannedMarkupPercent = 50,
-    priceUnscannedCrafts = true }
-
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterEvent = noop
-local commands, printed = {}, {}
-ns.RegisterCommand = function(name, _, fn) commands[name] = fn end
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw = function(text) printed[#printed + 1] = text end
-ns.Debug, ns.Warn = noop, noop
-
-local priceTable = {}
-ns.Config = {
-    Get = function(_, key) return settings[key] end,
-    GetCharacterKey = function() return "Me" end,
-    GetPriceTable = function() return priceTable end,
-}
-ns.Recipes = {
-    GetAll = function() return { [RECIPE] = recipe } end,
-    Get = function() return recipe end,
-    GetAny = function() return recipe, "Me" end,
-    GetAccountWide = function() return { [RECIPE] = recipe } end,
-    GetCharacterName = function() return "Me" end,
-    IsDropped = function() return false end,
-    Find = function() return { recipe } end,
-    GetDisplayLink = function() return "[Linen Belt]" end,
-}
-ns.Inventory = {
-    GetBagCount = function() return 0 end, GetCharacterBagCount = function() return 0 end,
-    GetBankCount = function() return 0 end, GetOwnedCount = function() return 0 end,
-    GetAltTotal = function() return 0 end,
-}
-ns.Vendor = { GetUnitPrice = function() return nil end }
-ns.Scanner = { GetCommodityStatus = function() return true end }
-ns.Auctions = { GetRoom = function() return nil, 0, 0, 0, 0, 0 end }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Cost.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-
--- A deposit of 3c a belt is known from the last listing, but a listing on
--- Forever never pays less than 1s, so the 1s is what is held and lost.
--- These checks set a 1s least deposit (Forever's rule from 2026-11-06 to
--- 2026-11-10) to test the floor; the 1c rule now is in test_mindeposit.lua.
-ns.Posting = { MIN_DEPOSIT = 100, GetCachedUnitDeposit = function() return 3 end }
-
-local Profit = ns.Profit
-
--- The belt disenchants to 2s of materials on average, and
--- needs Enchanting 50. Who can disenchant is set per check below.
-local enchanterSkill
-local disenchantable = true
-ns.Disenchant = {
-    IsDisenchantable = function() return disenchantable end,
-    GetValue = function()
-        if disenchantable then
-            -- As Disenchant:GetValue hands them back since the value became
-            -- an average: every outcome counted, the usual one marked likely.
-            return 200, nil, { outcomes = {
-                { itemID = DUST, counted = true, likely = true },
-                { itemID = ESSENCE, counted = true, likely = false },
-            } }
-        end
-    end,
-    GetBestEnchanter = function() return enchanterSkill, enchanterSkill and "Ana" or nil end,
-    GetItemFacts = function() return { skill = 50 } end,
-}
+local rig = dofile(lfs_cwd .. "/tools/rig_profit_ways.lua")
+local noop, BELT, LINEN, RECIPE, DUST = rig.noop, rig.BELT, rig.LINEN, rig.RECIPE, rig.DUST
+local settings, ns, Profit = rig.settings, rig.ns, rig.Profit
 
 local check = Suite.Same
 
@@ -132,7 +42,7 @@ print("")
 print("the parts add up to the profit, each way")
 
 for _, method in ipairs({ "auction", "vendor", "disenchant" }) do
-    enchanterSkill = 75
+    rig.enchanterSkill = 75
     local a = Profit:Analyse(RECIPE, nil, method)
     local sum = Profit:Sum(a)
     check(method .. ": the lines add up to the profit", Adds(sum), Round(a.profit))
@@ -171,7 +81,7 @@ print("")
 print("the Queue and the craft pane count as the Profit tab does")
 
 settings.profitBy = "best"
-enchanterSkill = 75
+rig.enchanterSkill = 75
 check("Best is counted as Best", Profit:CountedMethod(), "best")
 check("so the Queue's profit is the Profit tab's", Profit:Counted(RECIPE).profit,
     Profit:Analyse(RECIPE, nil, Profit:GetMethod()).profit)
@@ -184,14 +94,14 @@ settings.profitBy = nil
 -- be disenchanted showed "cannot be disenchanted" in the craft queue in
 -- place of its profit. The Queue and the pane count such a craft by its sale.
 settings.profitBy = "disenchant"
-disenchantable = false
+rig.disenchantable = false
 local noDE = Profit:Counted(RECIPE)
 check("DE picked, a craft DE can't price still has a profit", noDE.priceable, true)
 check("counted the best other way", noDE.via, "vendor")
 check("with no DE reason", noDE.reason, nil)
 check("the Profit tab still ranks it by DE alone",
     Profit:Analyse(RECIPE, nil, "disenchant").reason, "cannot be disenchanted")
-disenchantable = true
+rig.disenchantable = true
 check("one that disenchants counts by DE", Profit:Counted(RECIPE).via, "disenchant")
 settings.profitBy = nil
 

@@ -7,35 +7,11 @@
 -- the queue and the shopping list asked for its materials (a player's
 -- report, 2026-12-04, Shadow Oil at 2 a craft).
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
+local rig = dofile(lfs_cwd .. "/tools/rig_craft_yield.lua")
+local ns, printed, savedGetTime, settle = rig.ns, rig.printed, rig.savedGetTime, rig.settle
+local bags, Queue, Crafting, quantity = rig.bags, rig.Queue, rig.Crafting, rig.quantity
 ns.RegisterEvent = function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
 ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
-ns.Util = {}
-
-time = time or os.time
-local clock = 100
-local savedGetTime = GetTime
-GetTime = function() return clock end
-
--- Lines wait for the batch to end (2026-12-04): timers run by settle().
-local timers = {}
-C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
-    NewTicker = function() return { Cancel = function() end } end }
-ns.Util.HasFunction = function() return false end
-UnitCastingInfo = function() return nil end
-local function settle()
-    for _ = 1, 20 do
-        if #timers == 0 then return end
-        clock = clock + 5
-        local run = timers
-        timers = {}
-        for _, fn in ipairs(run) do fn() end
-    end
-end
 
 ns.Config = { Get = function() return nil end }
 
@@ -47,34 +23,19 @@ ns.Recipes = {
     GetAny = function(_, id) return recipes[id] end,
     GetDisplayLink = function(_, id) return "recipe" .. tostring(id) end,
 }
-
-local bags = {}
 ns.Inventory = {
     GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
     GetOwnedCount = function(_, itemID) return bags[itemID] or 0 end,
 }
-ns.Cost = { GetCraftCost = function() return nil end, FindRecipeForItem = function() return nil end }
-
-ns.db = { queue = {} }
-
-assert(loadfile(lfs_cwd .. "/Logic/Queue.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Crafting.lua"))("Blackthornes_TS", ns)
-
-local Queue, Crafting = ns.Queue, ns.Crafting
 
 local check = Suite.Check
-
-local function quantity(id)
-    local _, entry = Queue:Find(id)
-    return entry and entry.quantity
-end
 
 local function craft(id, output, ...)
     Crafting:OnCastSucceeded("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", id)
     for _, add in ipairs({ ... }) do
         bags[output] = (bags[output] or 0) + add
         Crafting:OnBagUpdate()
-        clock = clock + 1
+        rig.clock = rig.clock + 1
     end
 end
 
@@ -104,7 +65,7 @@ ns.db.queue = { { recipeID = 3449, quantity = 3 } }
 Crafting:RememberOutputs()
 craft(3449, 3824, 1)
 check("half a craft does not count", quantity(3449) == 3)
-clock = clock + 11
+rig.clock = rig.clock + 11
 bags[3824] = bags[3824] + 1
 Crafting:OnBagUpdate()
 check("one bought after the cast went stale is not a craft", quantity(3449) == 3)

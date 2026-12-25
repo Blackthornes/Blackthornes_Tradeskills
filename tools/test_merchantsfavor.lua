@@ -20,35 +20,12 @@
 --     bundle you can buy, adds crates needing the same, and takes off what
 --     you have after the queue's share.
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-local handlers = {}
-ns.RegisterEvent = function(_, event, fn) handlers[event] = handlers[event] or {}; table.insert(handlers[event], fn) end
-local function Fire(event, ...)
-    for _, fn in ipairs(handlers[event] or {}) do fn(nil, event, ...) end
-end
+local rig = dofile(lfs_cwd .. "/tools/rig_deals_tab.lua")
+local ns, Fire, Flush, asked, config = rig.ns, rig.Fire, rig.Flush, rig.asked, rig.config
+local noneListed, Row = rig.noneListed, rig.Row
 
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end
-
--- Put back at the end: every suite shares one Lua runtime.
-local saved = { C_Item = C_Item, GetTime = GetTime, CreateFrame = CreateFrame, GameTooltip = GameTooltip,
-                C_Timer = C_Timer, C_CurrencyInfo = C_CurrencyInfo, GetMoney = GetMoney }
-
-local clock = 100
-GetTime = function() return clock end
+Suite.Keep({ "C_Item", "CreateFrame", "GameTooltip", "C_CurrencyInfo", "GetMoney" })
 time = time or os.time
-
-local later = {}
-C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
-local function Flush()
-    local run = later
-    later = {}
-    for _, fn in ipairs(run) do fn() end
-end
 
 local LINEN, LEATHER, PEACEBLOOM, SILVERLEAF = 2589, 2318, 2447, 765
 local TEXTILES, HERBS, SEALED, SOMETHING = 248684, 248690, 249000, 248600
@@ -64,8 +41,6 @@ local items = {
     [PEACEBLOOM] = { "Peacebloom", 20 },
     [SILVERLEAF] = { "Silverleaf", 20 },
 }
-
-local asked = {}
 C_Item = {
     GetItemInfo = function(itemID)
         local item = items[itemID]
@@ -74,8 +49,6 @@ C_Item = {
     end,
     RequestLoadItemDataByID = function(itemID) asked[itemID] = true end,
 }
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
 
 -- Copper for one, the cheapest listing.
 local prices = {
@@ -86,14 +59,10 @@ local prices = {
     [PEACEBLOOM] = 10,
     [SILVERLEAF] = 5,
 }
-
-local config = {}
 ns.Config = {
     Get = function(_, key) return config[key] end,
     Set = function(_, key, value) config[key] = value end,
 }
--- Items whose record says none are listed now.
-local noneListed = {}
 ns.Prices = {
     GetValue = function(_, itemID) return prices[itemID] end,
     ListedNow = function(_, itemID)
@@ -125,26 +94,12 @@ ns.Cost = {
 }
 ns.Vendor = { IsLimited = function(_, itemID) return shops[itemID] ~= nil and shops[itemID][2] == true end }
 
-local bags = {}
-ns.Inventory = {
-    GetBagCounts = function() return bags end,
-    GetBagCount = function(_, itemID) return bags[itemID] or 0 end,
-}
-
-ns.db = {}
-
 assert(loadfile(lfs_cwd .. "/Data/WaylaidCrates.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/MerchantsFavor.lua"))("Blackthornes_TS", ns)
 
 local MerchantsFavor = ns.MerchantsFavor
 
 local check = Suite.Check
-
-local function Row(rows, key)
-    for _, row in ipairs(rows) do
-        if row.key == key then return row end
-    end
-end
 
 local function Crate(key)
     for _, crate in ipairs(ns.WAYLAID_CRATES) do
@@ -323,23 +278,23 @@ C_CurrencyInfo = {
     end,
 }
 
-bags = { [HERBS] = 2, [SOMETHING] = 1, [LINEN] = 40 }
+rig.bags = { [HERBS] = 2, [SOMETHING] = 1, [LINEN] = 40 }
 MerchantsFavor:OnEnable()
 check("the bags are looked at once to start", MerchantsFavor.held[HERBS] == 2 and MerchantsFavor.held[LINEN] == nil)
 
 -- Filling: one crate goes, a sealed one comes.
-bags = { [HERBS] = 1, [SEALED] = 1 }
+rig.bags = { [HERBS] = 1, [SEALED] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 check("filling a crate says which sealed crate it is", ns.db.merchantsFavor.links["apprentice-herbs"] == SEALED)
 
 -- Handing it in: the favor, then the money, then the bags.
-clock = 200
+rig.clock = 200
 Fire("CURRENCY_DISPLAY_UPDATE", 3001, 5, 5)
 Fire("CURRENCY_DISPLAY_UPDATE", 1792, 10, 10)
 money = 1250
 Fire("PLAYER_MONEY")
-clock = 201
-bags = { [HERBS] = 1 }
+rig.clock = 201
+rig.bags = { [HERBS] = 1 }
 Fire("BAG_UPDATE_DELAYED")
 Flush()
 
@@ -351,10 +306,10 @@ herbs = Row(MerchantsFavor:GetRows({}), "apprentice-herbs")
 check("the crate now says it was seen paid", herbs.source == "learned" and herbs.turnIns == 1)
 
 -- A turn-in the perk doubled.
-bags = { [SEALED] = 1 }
+rig.bags = { [SEALED] = 1 }
 Fire("BAG_UPDATE_DELAYED")
-clock = 300
-bags = {}
+rig.clock = 300
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
 Fire("CURRENCY_DISPLAY_UPDATE", 3001, 15, 10)
 money = 1500
@@ -363,12 +318,12 @@ Flush()
 check("a doubled turn-in is counted, the smaller favor kept", learned.favor == 5 and learned.turnIns == 2)
 
 -- A sealed crate thrown away, with no favor coming in.
-bags = { [SEALED] = 1 }
+rig.bags = { [SEALED] = 1 }
 Fire("BAG_UPDATE_DELAYED")
-clock = 400
-bags = {}
+rig.clock = 400
+rig.bags = {}
 Fire("BAG_UPDATE_DELAYED")
-clock = 420
+rig.clock = 420
 Flush()
 Fire("CURRENCY_DISPLAY_UPDATE", 3001, 20, 5)
 Flush()
@@ -415,7 +370,7 @@ print("\nthe crate list on the auction house's Buy tab")
 -- Two Apprentice Textiles and one Apprentice Herbs in the bags, 23 Linen
 -- Cloth with them, and the craft queue wanting 3 of the linen.
 local keptHeld = MerchantsFavor.held
-bags = { [TEXTILES] = 2, [HERBS] = 1, [LINEN] = 23 }
+rig.bags = { [TEXTILES] = 2, [HERBS] = 1, [LINEN] = 23 }
 MerchantsFavor.held = nil
 MerchantsFavor:OnBags()
 local queueLines = { { itemID = LINEN, needed = 3 } }
@@ -440,12 +395,12 @@ crateLines = MerchantsFavor:CrateShoppingLines(queueLines)
 check("a craft that makes it cheaper does not change the list", CrateLine(LINEN).unitCost == 30)
 makes[LINEN] = nil
 
-bags[LINEN], bags[SILVERLEAF] = 83, 20
+rig.bags[LINEN], rig.bags[SILVERLEAF] = 83, 20
 crateLines = MerchantsFavor:CrateShoppingLines(queueLines)
 check("with enough on hand nothing is short", CrateLine(LINEN).shortfall == 0
     and CrateLine(SILVERLEAF).shortfall == 0 and CrateLine(LINEN).estimatedCost == nil)
 
-bags = {}
+rig.bags = {}
 MerchantsFavor:OnBags()
 crateLines, crateCount = MerchantsFavor:CrateShoppingLines(queueLines)
 check("no crates, no list", #crateLines == 0 and crateCount == 0)
@@ -453,7 +408,7 @@ MerchantsFavor.held = keptHeld
 
 print("\nthe view on the Deals tab")
 
-bags = { [HERBS] = 1 }
+rig.bags = { [HERBS] = 1 }
 
 local function Stub(fields)
     local frame = fields or {}
@@ -641,7 +596,7 @@ check("the bundle button searches for its material", sent[#sent] == SILVERLEAF)
 list.opts.onClick(Row(list.data, "apprentice-herbs"), 1, "RightButton")
 check("right-click searches for the crate and its cheapest bundle", many and many.ids[1] == HERBS
     and many.counts[HERBS] == 1 and many.counts[SILVERLEAF] == 20)
-check("and says so in chat", printed[#printed]:find("^Searching the auction house for") ~= nil)
+check("and says so in chat", rig.printed[#rig.printed]:find("^Searching the auction house for") ~= nil)
 
 local buyBox = numberBoxes[#numberBoxes]
 buyBox.opts.onChange(2)
@@ -675,14 +630,14 @@ check("Search Both looks for what makes the bundle", many and many.ids[1] == TEX
     and many.counts[SCRAPS] == 60 and not many.counts[LEATHER])
 buttons["Queue Craft"].onClick()
 check("Queue Craft queues the crafts for the bundle", queued[LEATHER_RECIPE] == 20
-    and printed[#printed] == "Added 20 Light Leather to your craft queue.")
+    and rig.printed[#rig.printed] == "Added 20 Light Leather to your craft queue.")
 makes[LEATHER] = nil
 searched("")
 
 list.opts.onClick(Row(list.data, "artisan-ore"), 1, "LeftButton")
-printed = {}
+rig.printed = {}
 buttons["Search Crate"].onClick()
-check("a crate never seen says to type its name", #printed == 1 and printed[1]:find("type its name") ~= nil)
+check("a crate never seen says to type its name", #rig.printed == 1 and rig.printed[1]:find("type its name") ~= nil)
 
 check("the over-a-stack box is gone", checkboxes["Skip bundles over a stack"] == nil)
 check("and the linen counts", Row(list.data, "apprentice-textiles").best.itemID == LINEN)
@@ -711,7 +666,3 @@ check("it opens on Merchant's Favor", #lists == 2
 check("the flips' menus stay hidden", dropdowns[1].shown == false)
 ns.UI.DealsSetView("flips")
 check("asking for the flips still shows the favor", dropdowns[1].shown == false and #lists == 2)
-
-for _, key in ipairs({ "C_Item", "GetTime", "CreateFrame", "GameTooltip", "C_Timer", "C_CurrencyInfo", "GetMoney" }) do
-    _G[key] = saved[key]
-end

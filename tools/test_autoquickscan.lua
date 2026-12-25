@@ -5,12 +5,8 @@
 -- minutes old: never in a fight, never while the quick scan is cooling down,
 -- and never page by page when it does not answer.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() return true end
-local printed = {}
-ns.Print = function(msg) printed[#printed + 1] = msg end
+local rig = dofile(lfs_cwd .. "/tools/rig_quick_scan.lua")
+local ns, settings, sendNext, SWORD, AXE = rig.ns, rig.settings, rig.sendNext, rig.SWORD, rig.AXE
 ns.PrintRaw, ns.Debug = function() end, function() end
 ns.Warn = function() end
 
@@ -25,66 +21,13 @@ ns.Util = {
     WhenAuctionReady = function(action) action() end,
 }
 
-local settings = {}
-local priceTable = {}
-ns.Config = {
-    Get = function(_, k) return settings[k] end,
-    GetPriceTable = function() return priceTable end,
-    GetRealmKey = function() return "TestRealm" end,
-}
-ns.Compat = { Get = function() return { auction = { hasReplicate = true, hasBrowseQuery = true } } end }
-ns.db = {}
-
--- A queue that holds requests until the test says the budget lets one go,
--- which is what the real one does eight times in any fifteen seconds.
-local queue = {}
-ns.AHQueue = {
-    PRIORITY = { urgent = 10, normal = 50, scan = 90 },
-    Request = function(_, req) queue[#queue + 1] = req return true end,
-    Cancel = function(_, key)
-        for i = #queue, 1, -1 do if queue[i].key == key then table.remove(queue, i) end end
-    end,
-}
-local function sendNext()
-    local req = table.remove(queue, 1)
-    assert(req, "nothing was waiting to be sent")
-    return req.send()
-end
-
 time = os.time
-GetTime = function() return 1000 end
-
--- Timers are kept so the test can run one out. A cancelled one never fires.
-local timers = {}
-C_Timer = {
-    NewTimer = function(seconds, fn)
-        local t = { seconds = seconds, fn = fn }
-        t.Cancel = function() t.cancelled = true end
-        timers[#timers + 1] = t
-        return t
-    end,
-    After = function() end,
-}
 local function live()
     local out = {}
-    for _, t in ipairs(timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
+    for _, t in ipairs(rig.timers) do if not t.cancelled and not t.fired then out[#out + 1] = t end end
     return out
 end
 local function fire(t) t.fired = true t.fn() end
-
-Enum = { ItemCommodityStatus = { Commodity = 2 }, BagIndex = {} }
-UnitName = function() return "Tester" end
-GetRealmName = function() return "TestRealm" end
-
-local browseResults, full = {}, false
-local replicateSent = 0
-C_AuctionHouse = {
-    GetBrowseResults = function() return browseResults end,
-    HasFullBrowseResults = function() return full end,
-    RequestMoreBrowseResults = function() return true end,
-    SendBrowseQuery = function() return true end,
-    ReplicateItems = function() replicateSent = replicateSent + 1 end,
-}
 
 -- hooksecurefunc on a table: run the hook after the original. Put back
 -- after OnEnable, since the suites share one Lua.
@@ -113,20 +56,9 @@ end
 ns.Util.UnitPriceFromStack = function(_, total) return total end
 Scanner.IsCommodity = function() return false end
 
-local SWORD, AXE = 9999, 9998
-local rows = { { 1, 5000, SWORD }, { 1, 7000, AXE } }
-local replicateCount = 0
-C_AuctionHouse.GetNumReplicateItems = function() return replicateCount end
-C_AuctionHouse.GetReplicateItemInfo = function(index)
-    local row = rows[index + 1]
-    if not row then return nil end
-    return "x", 0, row[1], 1, true, 1, "", 0, 0, row[2], 0, false, nil,
-        "Rival", "Rival-TestRealm", 0, row[3], true
-end
-
 local check = Suite.Check
 local function said(text)
-    for _, line in ipairs(printed) do if line:find(text, 1, true) then return true end end
+    for _, line in ipairs(rig.printed) do if line:find(text, 1, true) then return true end end
     return false
 end
 
@@ -143,11 +75,11 @@ InCombatLockdown = function() return fighting end
 settings.autoScan = true
 
 local function reset()
-    timers, queue, printed = {}, {}, {}
+    rig.timers, rig.queue, rig.printed = {}, {}, {}
     Scanner.isScanning, Scanner.scanQueued, Scanner.browseQueued = false, false, false
     Scanner.isBrowsing, Scanner.awaitingReplicate, Scanner.quickOnly = false, false, false
     ns.db.lastReplicateRequest, ns.db.lastReplicateByOther = nil, nil
-    replicateCount = 0
+    rig.replicateCount = 0
     Scanner:AUCTION_HOUSE_SHOW()
 end
 
@@ -156,32 +88,32 @@ print("\nthe auto scan's quick scan")
 reset()
 count, lastScan = 50, time() - 5 * 60
 Scanner:ConsiderAutoScan()
-check("a scan five minutes ago: nothing starts", #queue == 0 and not Scanner.scanQueued)
+check("a scan five minutes ago: nothing starts", #rig.queue == 0 and not Scanner.scanQueued)
 
 reset()
 count, lastScan = 50, time() - 20 * 60
-local before = replicateSent
+local before = rig.replicateSent
 Scanner:ConsiderAutoScan()
-check("twenty minutes ago: a quick scan waits its turn", #queue == 1 and Scanner.quickOnly == true)
-check("and nothing is said in chat", #printed == 0)
+check("twenty minutes ago: a quick scan waits its turn", #rig.queue == 1 and Scanner.quickOnly == true)
+check("and nothing is said in chat", #rig.printed == 0)
 sendNext()
-check("it is sent", replicateSent == before + 1)
-replicateCount = #rows
+check("it is sent", rig.replicateSent == before + 1)
+rig.replicateCount = #rig.rows
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("and read", Prices:Get(SWORD) ~= nil and not Scanner.isScanning)
-check("still quiet", #printed == 0)
+check("still quiet", #rig.printed == 0)
 
 -- Once a visit, whatever happened.
-local queued = #queue
+local queued = #rig.queue
 Scanner:ConsiderAutoScan()
-check("not again on the same visit", #queue == queued and not Scanner.scanQueued)
+check("not again on the same visit", #rig.queue == queued and not Scanner.scanQueued)
 
 -- The quick scan cooling down: nothing, and no page-by-page sweep.
 reset()
 ns.db.lastReplicateRequest = time() - 60
 Scanner:ConsiderAutoScan()
-check("cooling down: nothing starts", #queue == 0 and not Scanner.browseQueued)
-check("nothing said", #printed == 0)
+check("cooling down: nothing starts", #rig.queue == 0 and not Scanner.browseQueued)
+check("nothing said", #rig.printed == 0)
 
 -- No answer: it stands down quietly, still listening for a late one.
 reset()
@@ -192,9 +124,9 @@ check("it waits for an answer", #waits == 1)
 fire(waits[1])
 check("no answer: no page-by-page sweep", not Scanner.isBrowsing and not Scanner.browseQueued)
 check("the scan ends", not Scanner.isScanning)
-check("nothing said", #printed == 0)
+check("nothing said", #rig.printed == 0)
 check("a late answer is still listened for", Scanner.awaitingReplicate == true)
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("and read when it comes", not Scanner.awaitingReplicate and not Scanner.isScanning)
 
@@ -202,9 +134,9 @@ check("and read when it comes", not Scanner.awaitingReplicate and not Scanner.is
 reset()
 Scanner:ConsiderAutoScan()
 sendNext()
-replicateCount = 0
+rig.replicateCount = 0
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
-check("an empty answer: no sweep", not Scanner.isBrowsing and not Scanner.browseQueued and #printed == 0)
+check("an empty answer: no sweep", not Scanner.isBrowsing and not Scanner.browseQueued and #rig.printed == 0)
 
 -- An empty answer is not the end: the game can send the event with no rows
 -- before the real ones. Taking it for the answer ended the auto scan a few
@@ -212,12 +144,12 @@ check("an empty answer: no sweep", not Scanner.isBrowsing and not Scanner.browse
 -- the quick scan used up for fifteen minutes (a player's report, 2026-12-02).
 check("an empty answer: still listening", Scanner.awaitingReplicate == true)
 check("and still waiting its wait out", Scanner.isScanning == true and #live() == 1)
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 ns.db.lastReplicateAnswered = nil
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("the real rows after it are read", not Scanner.awaitingReplicate and not Scanner.isScanning
     and ns.db.lastReplicateAnswered ~= nil)
-check("quietly", #printed == 0)
+check("quietly", #rig.printed == 0)
 check("and the wait is put away", #live() == 0)
 
 -- Empty, and nothing after it: the wait runs out and it stands down quietly,
@@ -225,10 +157,10 @@ check("and the wait is put away", #live() == 0)
 reset()
 Scanner:ConsiderAutoScan()
 sendNext()
-replicateCount = 0
+rig.replicateCount = 0
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 fire(live()[1])
-check("empty then silence: the scan ends quietly", not Scanner.isScanning and #printed == 0
+check("empty then silence: the scan ends quietly", not Scanner.isScanning and #rig.printed == 0
     and not Scanner.browseQueued)
 check("still listening for real rows", Scanner.awaitingReplicate == true)
 
@@ -238,12 +170,12 @@ reset()
 count, lastScan = 50, time() - 20 * 60
 Scanner:StartFullScan()
 sendNext()
-replicateCount = 0
+rig.replicateCount = 0
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("the Scan button's empty answer: page by page", Scanner.browseQueued == true
     and said("came back empty"))
 check("still listening behind it", Scanner.awaitingReplicate == true)
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("real rows take over from the sweep", said("answered after all")
     and not Scanner.browseQueued and not Scanner.awaitingReplicate)
@@ -252,14 +184,14 @@ check("real rows take over from the sweep", said("answered after all")
 reset()
 fighting = true
 Scanner:ConsiderAutoScan()
-check("in a fight: nothing starts", #queue == 0)
+check("in a fight: nothing starts", #rig.queue == 0)
 fighting = false
 
 -- Turned off: nothing.
 reset()
 settings.autoScan = false
 Scanner:ConsiderAutoScan()
-check("Auto Scan off: nothing", #queue == 0)
+check("Auto Scan off: nothing", #rig.queue == 0)
 settings.autoScan = true
 
 -- No prices at all: the full scan as before, page by page if it must.
@@ -293,7 +225,7 @@ C_AuctionHouse.MakeItemKey = function(itemID) return { itemID = itemID } end
 C_AuctionHouse.SearchForItemKeys = function(keys) keysSent = keys end
 local function listSearch() return Lists:SearchMany({ SWORD, AXE }, nil, 1) end
 local function lastQueued(key)
-    for i = #queue, 1, -1 do if queue[i].key == key then return queue[i] end end
+    for i = #rig.queue, 1, -1 do if rig.queue[i].key == key then return rig.queue[i] end end
 end
 
 reset()
@@ -306,7 +238,7 @@ check("Search All is not refused", ok == true and why == nil)
 keysSent = nil
 local search = lastQueued("ui-search")
 check("its search goes out", search ~= nil and search.send() == true and keysSent and #keysSent == 2)
-replicateCount = #rows
+rig.replicateCount = #rig.rows
 Scanner:REPLICATE_ITEM_LIST_UPDATE()
 check("the quick scan still reads its rows", Prices:Get(AXE) ~= nil and not Scanner.isScanning)
 

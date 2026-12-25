@@ -19,11 +19,9 @@ Suite.Keep({ "GetMoney", "time", "date", "GetTime", "GetInboxNumItems", "GetInbo
 
 local function noop() end
 
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
+local rig = dofile(lfs_cwd .. "/tools/rig_mail_haul.lua")
+local ns, record = rig.ns, rig.record
 ns.RegisterCommand = noop
-ns.RegisterEvent = function() return true end
 ns.Debug, ns.Warn = noop, noop
 
 local printed = {}
@@ -38,45 +36,31 @@ GetTime = function() return now end
 local purse = 1000000
 GetMoney = function() return purse end
 
---------------------------------------------------------------------------------
--- A mailbox
---------------------------------------------------------------------------------
-
-local inbox = {}
-
-ATTACHMENTS_MAX_RECEIVE = 16
-
-GetInboxNumItems = function() return #inbox end
-
 GetInboxHeaderInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail then return nil end
     return nil, nil, mail.sender, mail.subject, mail.money or 0, mail.cod or 0,
         mail.daysLeft or 27.5, #(mail.items or {})
 end
 
 GetInboxItem = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item then return nil end
     return "Some Item", item.itemID, 133633, item.count, 1, true
 end
 
 GetInboxItemLink = function(index, slot)
-    local item = inbox[index] and inbox[index].items and inbox[index].items[slot]
+    local item = rig.inbox[index] and rig.inbox[index].items and rig.inbox[index].items[slot]
     if not item then return nil end
     return ("|cffffffff|Hitem:%d::::::::::|h[Some Item]|h|r"):format(item.itemID)
 end
 
 GetInboxInvoiceInfo = function(index)
-    local mail = inbox[index]
+    local mail = rig.inbox[index]
     if not mail or not mail.invoice then return nil end
     local i = mail.invoice
     return "seller", i.itemName, "Buyer", i.bid, i.bid, 0, 0, 0
 end
-
-AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
-AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
-AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
 AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
 AUCTION_OUTBID_MAIL_SUBJECT = "Outbid on %s"
 
@@ -85,7 +69,7 @@ AUCTION_OUTBID_MAIL_SUBJECT = "Outbid on %s"
 local sentBack = {}
 ReturnInboxItem = function(index) sentBack[#sentBack + 1] = index end
 InboxItemCanDelete = function(index)
-    return inbox[index] ~= nil and inbox[index].sender == "Auction House"
+    return rig.inbox[index] ~= nil and rig.inbox[index].sender == "Auction House"
 end
 
 -- Watching without replacing: the game's hooksecurefunc, as far as this goes.
@@ -174,9 +158,6 @@ MailFrame = nil
 --------------------------------------------------------------------------------
 
 local settings = { mailReport = true }
-local record = {}
-
-ns.db = { mailLedger = {} }
 ns.Config = {
     Get = function(_, key) return settings[key] end,
     GetRealmKey = function() return "Testrealm-Alliance" end,
@@ -217,13 +198,13 @@ end
 --- What the game does after Return: the mail goes when the server answers.
 local function SendBack(index)
     ReturnInboxItem(index)
-    table.remove(inbox, index)
+    table.remove(rig.inbox, index)
     Mail:Read()
 end
 
 local function Take(index, gold)
     purse = purse + (gold or 0)
-    table.remove(inbox, index)
+    table.remove(rig.inbox, index)
     Mail:Read()
 end
 
@@ -240,7 +221,7 @@ print("a letter sent back with Return is not mail collected")
 check("Return is watched",                             MailHaul.watchingReturns, true)
 
 local historyBefore = #MailHaul:GetHistory()
-inbox = {
+rig.inbox = {
     Sold("Linen Bag", 5000),
     { sender = "Guildmate", subject = "for the raid", money = 1000000 },
 }
@@ -253,14 +234,14 @@ check("walking away makes no haul",                    Close(), nil)
 check("and saves nothing",                             #MailHaul:GetHistory(), historyBefore)
 
 -- A parcel asking for payment, sent back rather than paid for.
-inbox = { { sender = "Trader", subject = "cloth", cod = 5000, items = { { itemID = CLOTH, count = 20 } } } }
+rig.inbox = { { sender = "Trader", subject = "cloth", cod = 5000, items = { { itemID = CLOTH, count = 20 } } } }
 Open()
 SendBack(1)
 check("its items are not counted",                     MailHaul.visit.items.other, nil)
 check("so walking away makes no haul either",          Close(), nil)
 
 -- One letter taken, another sent back, in the same visit.
-inbox = {
+rig.inbox = {
     { sender = "Alt", subject = "gold", money = 20000 },
     { sender = "Guildmate", subject = "for the raid", money = 1000000 },
 }
@@ -277,7 +258,7 @@ print("what is not known to be going back is left alone")
 --------------------------------------------------------------------------------
 
 -- Auction house mail cannot be sent back, so a call for it changes nothing.
-inbox = { Sold("Linen Bag", 7000) }
+rig.inbox = { Sold("Linen Bag", 7000) }
 Open()
 ReturnInboxItem(1)
 Take(1, 7000)
@@ -285,9 +266,9 @@ check("a sale is still collected",                     MailHaul.visit.total, 700
 Close()
 
 -- A list that has changed since the last reading, or an index with no mail.
-inbox = { { sender = "Alt", subject = "gold", money = 3000 } }
+rig.inbox = { { sender = "Alt", subject = "gold", money = 3000 } }
 Open()
-table.insert(inbox, 1, { sender = "Other", subject = "new", money = 500 })
+table.insert(rig.inbox, 1, { sender = "Other", subject = "new", money = 500 })
 ReturnInboxItem(2)
 ReturnInboxItem(9)
 Mail:Read()
@@ -296,9 +277,9 @@ check("the letter taken still counts",                 MailHaul.visit.total, 300
 Close()
 
 -- The purse is the truth even when nothing watched the letter go.
-inbox = { { sender = "Guildmate", subject = "for the raid", money = 50000 } }
+rig.inbox = { { sender = "Guildmate", subject = "for the raid", money = 50000 } }
 Open()
-table.remove(inbox, 1)
+table.remove(rig.inbox, 1)
 Mail:Read()
 check("gold that never reached the purse is not counted", MailHaul.visit.total, 0)
 Close()
@@ -311,7 +292,7 @@ print("a stack's sale finds its item")
 local ledger = Mail:GetLedger()
 ledger.entries[#ledger.entries + 1] = { t = 1, kind = "sold", name = "Linen Cloth", itemID = CLOTH, net = 1 }
 
-inbox = { Sold("Linen Cloth (20)", 900) }
+rig.inbox = { Sold("Linen Cloth (20)", 900) }
 Open()
 Take(1, 900)
 local stack = Close()

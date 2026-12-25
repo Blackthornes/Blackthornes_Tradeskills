@@ -5,53 +5,8 @@
 -- List Anyway, the box shows the whole stack and the tooltip says so. The
 -- click asks for that one listing anyway. A plain click, List Next and a
 -- Butler Says Wait row are as before.
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.Debug, ns.Warn = function() end, function() end
-local printed = {}
-ns.Print = function(text) printed[#printed + 1] = text end
-ns.RegisterEvent = function() return true end
-
-local function Stub(fields)
-    local frame = fields or {}
-    frame.GetParent = frame.GetParent or function() return Stub() end
-    frame.IsVisible = frame.IsVisible or function() return true end
-    return setmetatable(frame, { __index = function(self, key)
-        local noop = function() end
-        rawset(self, key, noop)
-        return noop
-    end })
-end
-
--- A button that remembers its label, whether it shows and is enabled, and
--- runs its click.
-local function Button(text, onClick)
-    return Stub({
-        text = text, shown = true, enabled = true, onClick = onClick,
-        label = Stub(),
-        SetText = function(self, value) self.text = value end,
-        Show = function(self) self.shown = true end,
-        Hide = function(self) self.shown = false end,
-        SetShown = function(self, on) self.shown = on and true or false end,
-        IsShown = function(self) return self.shown end,
-        SetEnabledState = function(self, on) self.enabled = on and true or false end,
-        Click = function(self) self.onClick() end,
-    })
-end
-
-local function Shower()
-    return Stub({
-        shown = true,
-        Show = function(self) self.shown = true end,
-        Hide = function(self) self.shown = false end,
-        SetShown = function(self, on) self.shown = on and true or false end,
-        IsShown = function(self) return self.shown end,
-    })
-end
-
-CreateFrame = function() return Stub() end
-C_Timer = { After = function() end, NewTicker = function() return Stub() end }
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_panel.lua")
+local ns, Stub, Button, Shower, settings = rig.ns, rig.Stub, rig.Button, rig.Shower, rig.settings
 
 ns.Theme = {
     CreateLabel = function() return Stub({ SetText = function() end }) end,
@@ -74,9 +29,6 @@ ns.Util = {
     GetItemName = function(_, fallback) return fallback end,
 }
 ns.COLORS = { profit = "ff4fd18b", warn = "ffffaa00", accent = "ffffd100", loss = "ffff0000" }
-
-local settings = {}
-ns.Config = { Get = function(_, key) return settings[key] end, Set = function(_, k, v) settings[k] = v end }
 ns.SisterKeeps = { CraftFirst = function() return settings.sellHoldsCraftFirst == true end }
 
 local shift = false

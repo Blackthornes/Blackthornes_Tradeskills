@@ -16,83 +16,8 @@
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "GetTime", "time", "C_Timer", "C_Item", "C_AuctionHouse" })
 
-local function noop() end
-
-local function Blank()
-    return setmetatable({}, { __index = function(_, k)
-        if type(k) == "string" and k:match("^%u") then return noop end
-    end })
-end
-
-CreateFrame = function() return Blank() end
-GetTime = function() return 1000 end
-time = function() return 100000 end
-C_Timer = {
-    After = noop,
-    NewTimer = function() return { Cancel = noop } end,
-    NewTicker = function() return { Cancel = noop } end,
-}
-
-local ns = {}
-ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = noop
-ns.RegisterEvent = function() return true end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
-
--- Prices are kept per realm and faction.
-local realm = "TestRealm-Alliance"
-local priceTables = {}
-ns.db = { commodity = {} }
-ns.Config = {
-    Get = function() return nil end,
-    GetRealmKey = function() return realm end,
-    GetPriceTable = function()
-        priceTables[realm] = priceTables[realm] or {}
-        return priceTables[realm]
-    end,
-}
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Prices.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Data/Scanner.lua"))("Blackthornes_TS", ns)
-
-local Prices, Scanner = ns.Prices, ns.Scanner
-
--- A worker that runs only when stepped, as the frame worker does.
-local workers = {}
-ns.Util.NewWorker = function(opts)
-    local worker = { index = 0, running = false }
-    function worker:Start(items)
-        self.items, self.index, self.running = items, 0, true
-        workers[#workers + 1] = self
-        return self
-    end
-    function worker:IsRunning() return self.running end
-    function worker:GetProgress() return #self.items == 0 and 1 or self.index / #self.items end
-    function worker:Step(count)
-        while self.running and count > 0 and self.index < #self.items do
-            self.index = self.index + 1
-            opts.onItem(self.items[self.index], self.index, self)
-            count = count - 1
-        end
-        if self.running and self.index >= #self.items then
-            self.running = false
-            if opts.onDone then opts.onDone(self) end
-        end
-    end
-    function worker:Cancel()
-        if not self.running then return end
-        self.running = false
-        if opts.onCancel then opts.onCancel(self) end
-    end
-    return worker
-end
-
-local finished = {}
-ns.UI = { OnScanComplete = function(_, result) finished[#finished + 1] = result or false end }
-local noted
-ns.Posting = { NoteScanned = function(_, items, whole) noted = { items = items, whole = whole } end }
+local rig = dofile(lfs_cwd .. "/tools/rig_scan_commit.lua")
+local priceTables, Prices, Scanner, Count = rig.priceTables, rig.Prices, rig.Scanner, rig.Count
 
 local function Sweep(count)
     local results = {}
@@ -103,16 +28,10 @@ local function Sweep(count)
 end
 
 local function Begin(count, opts)
-    workers, finished, noted = {}, {}, nil
+    rig.workers, rig.finished, rig.noted = {}, {}, nil
     Scanner.isScanning, Scanner.isBrowsing = true, true
     Scanner.scanStartedWall = time()
     Scanner:CommitBrowseResults(Sweep(count), opts or { ended = true })
-end
-
-local function Count(table_)
-    local n = 0
-    for _ in pairs(table_) do n = n + 1 end
-    return n
 end
 
 local check = Suite.Check
@@ -121,45 +40,45 @@ print("")
 print("a short sweep, at once")
 
 Begin(Scanner.COMMIT_AT_ONCE)
-check("no pass of the worker is started", #workers == 0)
+check("no pass of the worker is started", #rig.workers == 0)
 check("every item has a price", Count(Prices:GetTable()) == Scanner.COMMIT_AT_ONCE)
-check("the scan is over and told once", Scanner.isScanning == false and #finished == 1)
+check("the scan is over and told once", Scanner.isScanning == false and #rig.finished == 1)
 
 print("")
 print("a long sweep, a few items a frame")
 
 local LONG = Scanner.COMMIT_AT_ONCE + 150
-realm = "LongRealm-Alliance"
+rig.realm = "LongRealm-Alliance"
 Begin(LONG)
-check("one pass of the worker is started", #workers == 1 and workers[1]:IsRunning())
+check("one pass of the worker is started", #rig.workers == 1 and rig.workers[1]:IsRunning())
 check("no price is written in that frame", Count(Prices:GetTable()) == 0)
 check("the scan still counts as running", Scanner.isScanning == true and Scanner.isBrowsing == false)
-check("nothing is told it finished yet", #finished == 0 and noted == nil)
+check("nothing is told it finished yet", #rig.finished == 0 and rig.noted == nil)
 check("no full scan is stamped yet", Prices:GetLastFullScan() == nil)
 
-workers[1]:Step(40)
+rig.workers[1]:Step(40)
 check("forty items are written after a step of forty", Count(Prices:GetTable()) == 40)
-check("and it is still running", Scanner.isScanning == true and #finished == 0)
+check("and it is still running", Scanner.isScanning == true and #rig.finished == 0)
 
-workers[1]:Step(LONG)
+rig.workers[1]:Step(LONG)
 check("stepped to the end, every item has a price", Count(Prices:GetTable()) == LONG)
 check("the scan is over", Scanner.isScanning == false and Scanner.committing == nil)
 check("the full scan is stamped", Prices:GetLastFullScan() == time())
-check("the finish is told once, with the count", #finished == 1 and finished[1].items == LONG)
-check("every item is marked as just scanned", noted ~= nil and noted.items[50001] == true)
+check("the finish is told once, with the count", #rig.finished == 1 and rig.finished[1].items == LONG)
+check("every item is marked as just scanned", rig.noted ~= nil and rig.noted.items[50001] == true)
 
 print("")
 print("the same prices as all at once")
 
-local stepped = priceTables[realm]
-realm = "OnceRealm-Alliance"
+local stepped = priceTables[rig.realm]
+rig.realm = "OnceRealm-Alliance"
 local limit = Scanner.COMMIT_AT_ONCE
 Scanner.COMMIT_AT_ONCE = LONG
 Begin(LONG)
 Scanner.COMMIT_AT_ONCE = limit
-check("written at once", #workers == 0 and Count(Prices:GetTable()) == LONG)
+check("written at once", #rig.workers == 0 and Count(Prices:GetTable()) == LONG)
 local same = true
-for itemID, record in pairs(priceTables[realm]) do
+for itemID, record in pairs(priceTables[rig.realm]) do
     local other = stepped[itemID]
     for _, field in ipairs({ "market", "min", "rivalMin", "ownMin", "quantity", "seen", "scans" }) do
         if not other or other[field] ~= record[field] then same = false end
@@ -170,13 +89,13 @@ check("every item's price is the same both ways", same)
 print("")
 print("stopped partway")
 
-realm = "StopRealm-Alliance"
+rig.realm = "StopRealm-Alliance"
 Begin(LONG)
-workers[1]:Step(10)
+rig.workers[1]:Step(10)
 check("ten items written when it stops", Count(Prices:GetTable()) == 10)
 Scanner:CancelScan()
 check("the rest is written at once", Count(Prices:GetTable()) == LONG)
-check("the finish is told once", #finished == 1 and finished[1].items == LONG)
+check("the finish is told once", #rig.finished == 1 and rig.finished[1].items == LONG)
 check("the scan is over", Scanner.isScanning == false and Scanner.committing == nil)
-workers[1]:Step(10)
-check("the stopped pass writes nothing more", #finished == 1)
+rig.workers[1]:Step(10)
+check("the stopped pass writes nothing more", #rig.finished == 1)

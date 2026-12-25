@@ -6,29 +6,14 @@
 -- sold, and the whole item dropped off. The free copies should show, count
 -- without the bound one, and list from a free slot.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
-local reserved = {}
-local recipes = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_posting.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 local vendorPaid = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -61,29 +46,10 @@ C_Item = {
 -- item as postable, as the client does when it can't tell them apart.
 C_AuctionHouse = {
     IsSellItemValid = function(location)
-        local entry = bags[location.bag] and bags[location.bag][location.slot]
+        local entry = rig.bags[location.bag] and rig.bags[location.bag][location.slot]
         return entry ~= nil and not entry.isBound
     end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 ns.Config = {
     Get = function(_, k)
         if k == "undercutCopper" then return 1 end
@@ -95,53 +61,9 @@ ns.Config = {
     GetPriceTable = function() return {} end,
 }
 
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
-ns.Recipes = { GetAccountWide = function() return recipes end }
-
-ns.Queue = {
-    GetShoppingList = function()
-        local list = {}
-        for itemID in pairs(reserved) do list[#list + 1] = { itemID = itemID } end
-        return list
-    end,
-}
+ns.Recipes = { GetAccountWide = function() return rig.recipes end }
 
 ns.Vendor = { GetPaid = function(_, id) return vendorPaid[id] end }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 --------------------------------------------------------------------------------
 
@@ -149,15 +71,9 @@ local check = Suite.Same
 
 local BAG, CLOTH = 254035, 4338
 
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
-
-prices = { [BAG] = { market = 25999 }, [CLOTH] = { market = 40 } }
-commodities = { [BAG] = false, [CLOTH] = true }
-bags = {
+rig.prices = { [BAG] = { market = 25999 }, [CLOTH] = { market = 40 } }
+rig.commodities = { [BAG] = false, [CLOTH] = true }
+rig.bags = {
     [0] = {
         { itemID = BAG, stackCount = 1, quality = 1, isBound = true },
         { itemID = CLOTH, stackCount = 20, quality = 1 },
@@ -182,7 +98,7 @@ do
 end
 
 do
-    bags[1] = {}
+    rig.bags[1] = {}
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true, showNoted = true })
     check("only the bound one left: it stays off", LineFor(lines, BAG), nil)
 end

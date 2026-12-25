@@ -12,26 +12,16 @@
 --   * an item sitting in a locked slot cannot be listed from, so it is not
 --     offered as though it could.
 
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_bags.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 local bindTypes = {}
 local reserved = {}
 local recipes = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -58,25 +48,6 @@ C_Item = {
     end,
     RequestLoadItemDataByID = function() end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 ns.Config = {
     Get = function(_, k)
         if k == "undercutCopper" then return 1 end
@@ -84,34 +55,6 @@ ns.Config = {
         if k == "postDuration" then return 2 end
         if k == "allowPostingAtALoss" then return false end
         return nil
-    end,
-}
-
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
     end,
 }
 
@@ -124,15 +67,6 @@ ns.Queue = {
         return list
     end,
 }
-
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 -- The Sell list asks for the cost alone (Profit:UnitCostForSale).
 ns.Profit.UnitCostForSale = function(_, recipeID)
@@ -151,21 +85,15 @@ local function Everything()
     return Posting:GetPostable({ includeAll = true, includeUnpriced = true })
 end
 
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
-
 local function Reset()
     Posting.chosenQuantity = {}
 
-    commodities = { [CRAFTED] = true, [UNPRICED] = true, [NEEDED] = true }
+    rig.commodities = { [CRAFTED] = true, [UNPRICED] = true, [NEEDED] = true }
     bindTypes = { [SOULBOUND] = 1 }
     reserved = { [NEEDED] = true }
     recipes = { [11] = { recipeID = 11, outputItemID = CRAFTED } }
 
-    prices = {
+    rig.prices = {
         [CRAFTED]   = { market = 40 },
         [BOUGHT]    = { market = 5000 },
         [NEEDED]    = { market = 70 },
@@ -174,7 +102,7 @@ local function Reset()
         -- UNPRICED deliberately absent: nothing has ever seen one sell.
     }
 
-    bags = {
+    rig.bags = {
         [0] = {
             { itemID = CRAFTED,   stackCount = 20 },
             { itemID = BOUGHT,    stackCount = 1 },
@@ -301,7 +229,7 @@ do
     -- listing that cannot be made.
     check("a locked slot is not offered",         LineFor(Everything(), LOCKED), nil)
 
-    bags[0][6].isLocked = false
+    rig.bags[0][6].isLocked = false
     check("and is once the slot settles",         LineFor(Everything(), LOCKED) ~= nil, true)
 end
 
@@ -314,9 +242,9 @@ do
     -- Unpriced rows are all worth the same nothing, and table.sort is not
     -- stable. The list rebuilds itself once a second at the auction house, so
     -- an order that is merely arbitrary has to be the same arbitrary order.
-    bags[0][#bags[0] + 1] = { itemID = 1111, stackCount = 1 }
-    bags[0][#bags[0] + 1] = { itemID = 2222, stackCount = 1 }
-    bags[0][#bags[0] + 1] = { itemID = 3333, stackCount = 1 }
+    rig.bags[0][#rig.bags[0] + 1] = { itemID = 1111, stackCount = 1 }
+    rig.bags[0][#rig.bags[0] + 1] = { itemID = 2222, stackCount = 1 }
+    rig.bags[0][#rig.bags[0] + 1] = { itemID = 3333, stackCount = 1 }
 
     local function Order()
         local ids = {}
@@ -411,10 +339,10 @@ do
     check("and still does while the game is busy", LineFor(Sell(), CRAFTED) ~= nil, true)
     check("with the count it had",                LineFor(Sell(), CRAFTED) and LineFor(Sell(), CRAFTED).count, 20)
     check("listing takes the game's word",        Posting:GetSellInfo(CRAFTED), false)
-    bags[0][1].stackCount = 10
+    rig.bags[0][1].stackCount = 10
     check("once the bags change, the game's word", LineFor(Sell(), CRAFTED), nil)
     busy = false
-    bags[0][1].stackCount = 20
+    rig.bags[0][1].stackCount = 20
     Posting:ForgetSellInfo()
     busy = true
     check("nothing seen this visit, nothing kept", LineFor(Sell(), CRAFTED), nil)

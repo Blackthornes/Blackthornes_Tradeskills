@@ -4,25 +4,15 @@
 --   * it stays on the drawer, but List Next and the summary pass it over;
 --   * Sell Anyway tells Butler, and the row lists again;
 --   * no Butler, or a Butler that raises, changes nothing.
-local ns = {}
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_bags.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 local reserved = {}
 local recipes = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -46,25 +36,6 @@ C_Item = {
             0                               -- bindType
     end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 sisterKeepsOn = true
 altUpgradesOn = true
 ns.Config = {
@@ -82,32 +53,6 @@ ns.Config = {
 }
 playerKey = "Player-1-ME"
 
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
 ns.Recipes = {
     GetAccountWide = function() return recipes end,
 }
@@ -120,27 +65,12 @@ ns.Queue = {
         return list
     end,
 }
-
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 local check = Suite.Same
 
 local WAITS, LOSS, PLAIN = 2589, 7955, 2770
-
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
 
 local soldAnyway
 local function Butler()
@@ -166,9 +96,9 @@ local function Reset()
     Posting.chosenQuantity = {}
     ns.SisterKeeps:Forget()
     sisterKeepsOn = true
-    commodities = { [WAITS] = true, [LOSS] = true, [PLAIN] = true }
-    prices = { [WAITS] = { market = 1000 }, [LOSS] = { market = 1000 }, [PLAIN] = { market = 1000 } }
-    bags = { [0] = {
+    rig.commodities = { [WAITS] = true, [LOSS] = true, [PLAIN] = true }
+    rig.prices = { [WAITS] = { market = 1000 }, [LOSS] = { market = 1000 }, [PLAIN] = { market = 1000 } }
+    rig.bags = { [0] = {
         { itemID = WAITS, stackCount = 5 },
         { itemID = LOSS, stackCount = 2 },
         { itemID = PLAIN, stackCount = 7 },

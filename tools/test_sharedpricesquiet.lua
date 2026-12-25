@@ -16,98 +16,11 @@
 --      counted the same way (tools/test_linkprices.lua acts those out).
 --   5. The price every list reads is the same as before the change.
 
-local saved = {}
-for _, name in ipairs({ "time", "GetTime", "UnitName", "C_ChatInfo", "C_Timer", "InCombatLockdown",
-                        "IsInGuild", "SendAddonMessage", "ERR_CHAT_PLAYER_NOT_FOUND_S", "GetChannelName",
-                        "JoinTemporaryChannel", "JoinChannelByName", "LeaveChannelByName",
-                        "ChatFrame_AddMessageEventFilter", "UnitFactionGroup", "GetChannelList",
-                        "EnumerateServerChannels", "IsInInstance" }) do
-    saved[name] = _G[name]
-end
+local rig = dofile(lfs_cwd .. "/tools/rig_sharing.lua")
+local NewClient, Scan = rig.NewClient, rig.Scan
+Suite.Keep({ "GetChannelList", "EnumerateServerChannels", "IsInInstance" })
 
 local check = Suite.Same
-
-local clock, uptime = 1790000000, 1000
-time = function() return clock end
-GetTime = function() return uptime end
-C_Timer = {
-    NewTicker = function() return { Cancel = function() end } end,
-    After = function() end,
-}
-local fighting = false
-InCombatLockdown = function() return fighting end
-IsInGuild = function() return true end
-ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
-SendAddonMessage = nil
-UnitFactionGroup = function() return "Alliance" end
-
---------------------------------------------------------------------------------
--- Clients and the channel
---------------------------------------------------------------------------------
-
-local network = {}       -- messages on their way: { from, text, channel, target }
-local current            -- the client whose code is running
-local filters = 0
-
-C_ChatInfo = {
-    RegisterAddonMessagePrefix = function() return true end,
-    SendAddonMessage = function(prefix, text, channel, target)
-        assert(#text <= 255, "a message over 255 bytes went out")
-        network[#network + 1] = { from = current.name, text = text, channel = channel, target = target }
-        return 0
-    end,
-}
-UnitName = function() return current.name end
-GetChannelName = function(name)
-    local id = current.channels[tostring(name):lower()]
-    if id then return id, name end
-    return 0, nil
-end
-JoinTemporaryChannel = function(name) current.channels[name:lower()] = 4 end
-JoinChannelByName = JoinTemporaryChannel
-LeaveChannelByName = function(name) current.channels[name:lower()] = nil end
-ChatFrame_AddMessageEventFilter = function() filters = filters + 1 end
-
-local function NewClient(name, realmKey)
-    local ns = {}
-    ns.VERSION = "1.0"
-    ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-    ns.Util = {
-        Comma = function(n) return tostring(n) end,
-        FormatAgeAgo = function() return "just now" end,
-    }
-    ns.NewModule = function(module) local m = {}; ns[module] = m; return m end
-    ns.RegisterCommand = function() end
-    ns.RegisterEvent = function() end
-    ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-    local settings = { linkNames = "", guildPrices = false }
-    local priceTable = {}
-    ns.db = { characters = {}, postedAuctions = {}, priceHistory = {} }
-    ns.Config = {
-        Get = function(_, key) return settings[key] end,
-        Set = function(_, key, value) settings[key] = value end,
-        GetRealmKey = function() return realmKey end,
-        GetCharacterKey = function() return "Player-1-" .. name end,
-        GetPriceTable = function() return priceTable end,
-        ReadSurname = function() return nil end,
-    }
-    ns.Recipes = { ForgetCharacter = function() return true end }
-
-    local client = { name = name, ns = ns, settings = settings, channels = {} }
-    current = client
-    for _, file in ipairs({ "Core/Serialize.lua", "Core/Comm.lua", "Data/Prices.lua",
-                            "Data/PriceHistory.lua", "Logic/AccountLink.lua", "Logic/GuildPrices.lua",
-                            "Logic/RealmPrices.lua" }) do
-        assert(loadfile(lfs_cwd .. "/" .. file))("Blackthornes_TS", ns)
-    end
-
-    ns.Comm:OnEnable()
-    ns.AccountLink:OnEnable()
-    ns.GuildPrices:OnEnable()
-    ns.RealmPrices:OnEnable()
-    return client
-end
 
 local clients = {}
 local sentToChannel = 0
@@ -116,18 +29,18 @@ local sentToChannel = 0
 --- reaches everyone in the channel, the sender too, as the probe saw.
 local function Run(rounds)
     for _ = 1, rounds or 600 do
-        uptime = uptime + 3
+        rig.uptime = rig.uptime + 3
         local busy = false
         for _, client in ipairs(clients) do
-            current = client
+            rig.current = client
             client.ns.RealmPrices:Drip()
             client.ns.Comm:Pump()
             if client.ns.Comm:Pending() > 0 or (client.ns.RealmPrices.outbox and #client.ns.RealmPrices.outbox > 0) then
                 busy = true
             end
         end
-        local batch = network
-        network = {}
+        local batch = rig.network
+        rig.network = {}
         for _, message in ipairs(batch) do
             if message.channel == "CHANNEL" then sentToChannel = sentToChannel + 1 end
             for _, client in ipairs(clients) do
@@ -136,7 +49,7 @@ local function Run(rounds)
                     if message.channel == "CHANNEL" and tostring(id) == message.target then shown = channelName end
                 end
                 if shown then
-                    current = client
+                    rig.current = client
                     client.ns.Comm:CHAT_MSG_ADDON("CHAT_MSG_ADDON", "BTSshare", message.text, "CHANNEL",
                         message.from .. "-Realm", "4. " .. shown, 0, 4, shown)
                 end
@@ -146,22 +59,13 @@ local function Run(rounds)
     end
 end
 
-local function Scan(client, prices, at)
-    current = client
-    local table = client.ns.Prices:GetTable()
-    for itemID, price in pairs(prices) do
-        table[itemID] = { market = price, min = price - 10, rivalMin = price - 10, seen = at, scans = 1, history = {} }
-    end
-    client.ns.db.lastFullScanByRealm = { ["Forever-Alliance"] = at }
-end
-
 --------------------------------------------------------------------------------
 
 local ana = NewClient("Ana", "Forever-Alliance")
 local bob = NewClient("Bob", "Forever-Alliance")
 clients = { ana, bob }
 for _, client in ipairs(clients) do
-    current = client
+    rig.current = client
     client.ns.RealmPrices:Join()
 end
 
@@ -173,21 +77,21 @@ print("\nthe realm's prices")
 
 -- Ana scanned a minute ago. Bob scanned Linen himself just now, and has
 -- never seen Silk.
-Scan(ana, { [LINEN] = 1200, [SILK] = 5000 }, clock - 60)
-Scan(bob, { [LINEN] = 1000 }, clock - 30)
+Scan(ana, { [LINEN] = 1200, [SILK] = 5000 }, rig.clock - 60)
+Scan(bob, { [LINEN] = 1000 }, rig.clock - 30)
 
 local function Changes() return bob.ns.Prices.changes or 0 end
 
-current = bob
+rig.current = bob
 local before = Changes()
 check("Bob's own Linen price", bob.ns.Prices:GetValue(LINEN), 1000)
 check("Bob has no Silk price", bob.ns.Prices:GetValue(SILK), nil)
 
-current = ana
+rig.current = ana
 check("Ana shares her scan", (ana.ns.RealmPrices:Share()), true)
 Run()
 
-current = bob
+rig.current = bob
 check("Bob took both prices", bob.ns.RealmPrices:Count(), 2)
 check("Linen still reads Bob's own price", bob.ns.Prices:GetValue(LINEN), 1000)
 check("Silk reads the realm's", bob.ns.Prices:GetValue(SILK), 5000)
@@ -198,7 +102,7 @@ check("and not Linen", touched and touched[LINEN], nil)
 
 -- The same prices again, from the same scan: nothing new to show.
 before = Changes()
-local head = "Z" .. bob.ns.Comm.ToBase36(clock - 60) .. ":"
+local head = "Z" .. bob.ns.Comm.ToBase36(rig.clock - 60) .. ":"
 local body = bob.ns.Comm.ToBase36(LINEN) .. "," .. bob.ns.Comm.ToBase36(1200) .. "," .. bob.ns.Comm.ToBase36(1190) .. ";"
     .. bob.ns.Comm.ToBase36(SILK) .. "," .. bob.ns.Comm.ToBase36(5000) .. "," .. bob.ns.Comm.ToBase36(4990) .. ";"
 local channel = next(bob.channels)
@@ -214,7 +118,7 @@ for itemID = 30001, 30020 do
     own[itemID] = 700
     text[#text + 1] = bob.ns.Comm.ToBase36(itemID) .. "," .. bob.ns.Comm.ToBase36(900) .. ";"
 end
-Scan(bob, own, clock - 30)
+Scan(bob, own, rig.clock - 30)
 before = Changes()
 bob.ns.Comm:CHAT_MSG_ADDON("CHAT_MSG_ADDON", "BTSshare", head .. table.concat(text), "CHANNEL", "Ana-Realm",
     "4. " .. channel, 0, 4, channel)
@@ -228,7 +132,7 @@ print("\nthe guild's prices")
 
 bob.settings.guildPrices = true
 before = Changes()
-local guildHead = bob.ns.Comm.ToBase36(clock - 60) .. ":"
+local guildHead = bob.ns.Comm.ToBase36(rig.clock - 60) .. ":"
 bob.ns.GuildPrices:OnPrices("Ana-Realm", guildHead
     .. bob.ns.Comm.ToBase36(LINEN) .. "," .. bob.ns.Comm.ToBase36(1100) .. ";", "GUILD")
 check("a guild price older than Bob's own scan: no change counted", Changes() - before, 0)
@@ -240,5 +144,3 @@ check("a guild price that fills a gap", bob.ns.Prices:GetValue(WOOL), 3000)
 check("counts one change", Changes() - before, 1)
 touched = bob.ns.Prices:TouchedSince(before)
 check("which names Wool", touched and touched[WOOL], true)
-
-for name, value in pairs(saved) do _G[name] = value end

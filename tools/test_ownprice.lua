@@ -6,106 +6,35 @@
 -- session, the guard against a fifth of market stands aside for it, the vendor
 -- floor does not, and nothing saved changes unless asked.
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
+local rig = dofile(lfs_cwd .. "/tools/rig_bags.lua")
+local ns, Posting = rig.ns, rig.Posting
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount }
-local bags = {}
-local commodities = {}
-local prices = {}
-
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return { itemID = entry.itemID, stackCount = entry.stackCount, isLocked = false }
     end,
 }
 
--- MakeLocation only needs something that answers IsValid.
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
--- Core/Util.lua builds a worker frame at load time. Nothing here drives it.
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
-ns.Config = {
-    Get = function(_, k)
-        if k == "undercutCopper" then return 1 end
-        if k == "staleAfterSeconds" then return 48 * 3600 end
-        if k == "postDuration" then return 2 end
-        return nil
-    end,
-    GetPriceTable = function() return {} end,
-}
 
 ns.Scanner = {
     isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
+    IsCommodity = function(_, itemID) return rig.commodities[itemID] == true end,
 }
 
 ns.Prices = {
     GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
+        local entry = rig.prices[itemID]
         return entry and entry[key] or nil
     end,
     GetScanValue = function(_, itemID, key) return ns.Prices:GetValue(itemID, key) end,
-    GetTable = function() return prices end,
+    GetTable = function() return rig.prices end,
     LowestListed = function(record) return record.rivalMin end,
 }
-
-ns.Inventory = {
-    -- The containers the character carries, reagent bag last. Posting walks
-    -- whatever this returns rather than keeping a range of its own, which is
-    -- how a reagent bag came to be invisible to the sell list.
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
-ns.Recipes = { GetAccountWide = function() return {} end }
-ns.Queue = { GetShoppingList = function() return {} end }
-
--- Nothing here is craftable, so the profit side stays out of the way and the
--- prices are whatever the price table says.
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 local vendor = {}
 ns.Util.GetVendorSellPrice = function(itemID) return vendor[itemID] end
@@ -123,11 +52,11 @@ local CLOTH, SWORD = 4306, 7955
 local function Reset()
     Posting.chosenQuantity = {}
     Posting.chosenPrice = {}
-    commodities = { [CLOTH] = true }
+    rig.commodities = { [CLOTH] = true }
     -- 7s 21c each: the player's example.
-    prices = { [CLOTH] = { market = 721 }, [SWORD] = { market = 50000 } }
+    rig.prices = { [CLOTH] = { market = 721 }, [SWORD] = { market = 50000 } }
     vendor = { [CLOTH] = 100, [SWORD] = 500 }
-    bags = {
+    rig.bags = {
         [0] = {
             { itemID = CLOTH, stackCount = 6 },
             { itemID = SWORD, stackCount = 1 },
@@ -192,14 +121,14 @@ check("the same 20s is refused when not typed", Posting:RefusesEarly(SWORD, 2000
 
 -- A scan that only saw far dearer listings keeps market high; others listing
 -- near the price in a recent scan lower the floor to a fifth of theirs.
-prices[SWORD].rivalMin, prices[SWORD].seen = 5500, time() - 300
+rig.prices[SWORD].rivalMin, rig.prices[SWORD].seen = 5500, time() - 300
 check("a recent cheap listing lowers the floor", Posting:GetPriceFloor(SWORD), 1100)
 check("so 55s goes through", Posting:RefusesEarly(SWORD, 5500), false)
 check("a 1c slip is still refused", Posting:RefusesEarly(SWORD, 1), true)
-prices[SWORD].seen = time() - 3 * 86400
+rig.prices[SWORD].seen = time() - 3 * 86400
 check("an old scan's listing does not count", Posting:GetPriceFloor(SWORD), 10000)
-prices[SWORD].rivalMin = 90000
-prices[SWORD].seen = time() - 300
+rig.prices[SWORD].rivalMin = 90000
+rig.prices[SWORD].seen = time() - 300
 check("a dearer listing never raises it", Posting:GetPriceFloor(SWORD), 10000)
 Reset()
 

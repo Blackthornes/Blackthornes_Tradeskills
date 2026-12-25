@@ -22,32 +22,14 @@
 --   5. The drawer's files never measure with the label made before the
 --      save was read.
 
-local function noop() end
+local rig = dofile(lfs_cwd .. "/tools/rig_drawer.lua")
+local noop, TextWidth, X, Y, Overlap = rig.noop, rig.TextWidth, rig.X, rig.Y, rig.Overlap
+local Load = rig.Load
 
 -- Tests share one Lua state, so every global replaced here is put back,
 -- including the ones that were not set at all.
 Suite.Keep({ "CreateFrame", "UIParent", "GameTooltip", "C_Timer", "GetTime", "time",
     "CreateColor", "GetLocale", "STANDARD_TEXT_FONT" })
-
---------------------------------------------------------------------------------
--- A small layout engine: frames keep their anchors and sizes, and Rect works
--- out where they land the way the game does.
---------------------------------------------------------------------------------
-
--- How wide words draw: Chinese about a full size a character, the rest a
--- little over half. Colour codes take no room; a picture is about a size.
-local function TextWidth(text, size)
-    text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    local pictures = 0
-    text = text:gsub("|T.-|t", function() pictures = pictures + 1 return "" end)
-    local width = pictures * size
-    for char in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        width = width + ((#char >= 3) and size or size * 0.56)
-    end
-    return width
-end
-
-local Rect
 local function Frame(kind, parent)
     local frame = { kind = kind or "frame", parent = parent, points = {}, shown = true,
         scripts = {}, size = 11 }
@@ -77,10 +59,10 @@ local function Frame(kind, parent)
     frame.SetWidth = function(self, w) self.width = w end
     frame.SetHeight = function(self, h) self.height = h end
     frame.SetSize = function(self, w, h) self.width, self.height = w, h end
-    frame.GetWidth = function(self) local l, r = Rect(self); return r - l end
-    frame.GetHeight = function(self) local _, _, t, b = Rect(self); return t - b end
+    frame.GetWidth = function(self) local l, r = rig.Rect(self); return r - l end
+    frame.GetHeight = function(self) local _, _, t, b = rig.Rect(self); return t - b end
     frame.Room = function(self)
-        local l, r = Rect(self)
+        local l, r = rig.Rect(self)
         return r - l
     end
     frame.GetStringWidth = function(self)
@@ -111,22 +93,13 @@ local function Frame(kind, parent)
     end })
 end
 
-local function X(rect, point)
-    if point:find("LEFT") then return rect[1] elseif point:find("RIGHT") then return rect[2] end
-    return (rect[1] + rect[2]) / 2
-end
-local function Y(rect, point)
-    if point:find("TOP") then return rect[3] elseif point:find("BOTTOM") then return rect[4] end
-    return (rect[3] + rect[4]) / 2
-end
-
 -- left, right, top, bottom; up is plus, as in the game. One edge and the
 -- other axis's side point: the edge and the frame's own size win.
-function Rect(frame)
+function rig.Rect(frame)
     if frame.fixed then return unpack(frame.fixed) end
     local left, right, cx, top, bottom, cy
     for point, a in pairs(frame.points) do
-        local rel = { Rect(a.rel) }
+        local rel = { rig.Rect(a.rel) }
         local x, y = X(rel, a.relPoint) + a.x, Y(rel, a.relPoint) + a.y
         if point:find("LEFT") then left = x elseif point:find("RIGHT") then right = x
         elseif point == "TOP" or point == "BOTTOM" or point == "CENTER" then cx = x end
@@ -157,7 +130,7 @@ end
 --- label), as many lines as they wrap to, placed in the label's box by its
 --- justify; a label set to the middle has its lines in the box's middle.
 local function Words(label)
-    local l, r, t, b = Rect(label)
+    local l, r, t, b = rig.Rect(label)
     local full = TextWidth(label.text, label.size)
     local room = r - l
     local lines = 1
@@ -172,15 +145,11 @@ end
 --- their lines fit the height they are given.
 local function CutShort(label)
     local full = TextWidth(label.text, label.size)
-    local l, r, t, b = Rect(label)
+    local l, r, t, b = rig.Rect(label)
     local room = r - l
     if full <= room + 0.5 then return false end
     if not label.wrap then return true end
     return (t - b) < math.ceil(full / room) * (label.size + 2) - 0.5
-end
-
-local function Overlap(a, b)
-    return a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5
 end
 
 local function Grow(box, dx, dy) return { box[1] - dx, box[2] + dx, box[3] + dy, box[4] - dy } end
@@ -204,8 +173,6 @@ local function LocaleWords(code)
     end
     return setmetatable(words, { __index = function(_, key) return (key:gsub("##.*$", "")) end })
 end
-
-local function Load(ns, path) assert(loadfile(lfs_cwd .. path))("Blackthornes_TS", ns) end
 
 --- A fresh game with Theme and the drawer loaded in one language, the files
 --- loaded before the save says which Text Size to draw at (as in the game),
@@ -338,8 +305,8 @@ for _, code in ipairs(CODES) do
             row.detail:SetText("1 @ 2g 09s 80c")
             row.height = math.max(rowHeight, (row.name.rowNeed or 0) + 4)
             local field = row.detail:GetParent()
-            local nameBox, fieldBox = Words(row.name), { Rect(field) }
-            local _, _, rowTop, rowBottom = Rect(row)
+            local nameBox, fieldBox = Words(row.name), { rig.Rect(field) }
+            local _, _, rowTop, rowBottom = rig.Rect(row)
             check(where .. ": the price box sits under the name " .. name,
                 not Overlap(nameBox, fieldBox),
                 ("name ends %.1f down, box starts %.1f down"):format(rowTop - nameBox[4], rowTop - fieldBox[3]))
@@ -419,20 +386,20 @@ for _, code in ipairs(CODES) do
 
         local parts = { panel.hideLosses, panel.overcutBox, panel.craftedOnlyBox, hidden }
         for i, part in ipairs(parts) do
-            local box = { Rect(part) }
+            local box = { rig.Rect(part) }
             check(where .. ": inside the drawer: " .. tostring(part.text or "Hidden"),
                 box[1] >= 14 - 0.5 and box[2] <= width - 14 + 0.5,
                 ("%.1f to %.1f of %d"):format(box[1], box[2], width))
             for j = i + 1, #parts do
                 check(where .. ": apart: " .. tostring(part.text or "Hidden") .. " and " .. tostring(parts[j].text or "Hidden"),
-                    not Overlap(box, { Rect(parts[j]) }))
+                    not Overlap(box, { rig.Rect(parts[j]) }))
             end
         end
         local words = Words(summary)
         check(where .. ": the counts show whole", not CutShort(summary))
         for _, part in ipairs(parts) do
             check(where .. ": the counts stay clear of " .. tostring(part.text or "Hidden"),
-                not Overlap(Grow(words, 8, 6), { Rect(part) }))
+                not Overlap(Grow(words, 8, 6), { rig.Rect(part) }))
         end
     end
 end

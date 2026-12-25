@@ -8,24 +8,12 @@
 -- counts them all. A different item no longer waits either (2026-10-13):
 -- it is told apart by its item ID (tools/test_postmany_items.lua).
 
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
+local rig = dofile(lfs_cwd .. "/tools/rig_bags.lua")
+local ns, Posting = rig.ns, rig.Posting
 local said = {}
 ns.Print = function(text) said[#said + 1] = text end
 ns.Warn = ns.Print
 ns.PrintRaw, ns.Debug = function() end, function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount }
-local bags = {}
-local commodities = {}
-local prices = {}
 
 maxStacks = {}
 C_Item = {
@@ -36,85 +24,32 @@ C_Item = {
 
 C_Container = {
     GetContainerItemLink = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         return entry and entry.link or nil
     end,
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return { itemID = entry.itemID, stackCount = entry.stackCount, isLocked = false, hyperlink = entry.link }
     end,
 }
 
--- MakeLocation only needs something that answers IsValid.
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
--- Core/Util.lua builds a worker frame at load time. Nothing here drives it.
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
 local clock = 100
 GetTime = function() return clock end
-time = time or os.time
-
-ns.db = {}
-ns.Config = {
-    Get = function(_, k)
-        if k == "undercutCopper" then return 1 end
-        if k == "staleAfterSeconds" then return 48 * 3600 end
-        if k == "postDuration" then return 2 end
-        return nil
-    end,
-    GetPriceTable = function() return {} end,
-}
 
 ns.Scanner = {
     isAuctionHouseOpen = true,
     isScanning = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
+    IsCommodity = function(_, itemID) return rig.commodities[itemID] == true end,
 }
 
 ns.Prices = {
     GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
+        local entry = rig.prices[itemID]
         return entry and entry[key] or nil
     end,
 }
-
-ns.Inventory = {
-    -- The containers the character carries, reagent bag last. Posting walks
-    -- whatever this returns rather than keeping a range of its own, which is
-    -- how a reagent bag came to be invisible to the sell list.
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
-ns.Recipes = { GetAccountWide = function() return {} end }
-ns.Queue = { GetShoppingList = function() return {} end }
-
--- Nothing here is craftable, so the profit side stays out of the way and the
--- prices are whatever the price table says.
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
 
 -- The auction house: what was sent, what a refusal looks like, and the
 -- owned-auction reading the check is measured against.
@@ -161,12 +96,6 @@ ns.AHQueue = {
     Yield = function() end,
 }
 
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
-
 local check = Suite.Same
 
 local function Said(pattern)
@@ -182,8 +111,8 @@ local function Reset()
     Posting.pending = nil
     Posting.manyRefused = { [OIL] = true }
     maxStacks = { [OIL] = 1, [POTION] = 5 }
-    prices = { [OIL] = { market = 30000 }, [POTION] = { market = 1000 } }
-    bags = {
+    rig.prices = { [OIL] = { market = 30000 }, [POTION] = { market = 1000 } }
+    rig.bags = {
         [0] = {
             { itemID = OIL, stackCount = 1 },
             { itemID = OIL, stackCount = 1 },

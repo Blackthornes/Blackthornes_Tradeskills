@@ -13,29 +13,14 @@
 --     (KeepHere:Effective), and "Keep Level Up Materials:" holds what a
 --     craft still leveling uses (a player kept 20 water and leveling
 --     essences in Butler, and the Sell list offered both, 2026-11-30).
-local ns = {}
-ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
-ns.RegisterEvent = function() end
-ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_posting.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 local bindTypes = {}
-local reserved = {}
-local recipes = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -59,25 +44,6 @@ C_Item = {
     end,
     RequestLoadItemDataByID = function() end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 sisterKeepsOn = true
 altUpgradesOn = true
 ns.Config = {
@@ -96,70 +62,19 @@ ns.Config = {
 }
 playerKey = "Player-1-ME"
 
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
-    end,
-}
-
 ns.Recipes = {
-    GetAccountWide = function() return recipes end,
+    GetAccountWide = function() return rig.recipes end,
     GetCharacterName = function(_, key) return key == "Player-1-ALT" and "Ana Stormwood" or "?" end,
 }
 ns.FarmerGoals = { ItemName = function(itemID) return ("item%d"):format(itemID) end }
-
-ns.Queue = {
-    GetShoppingList = function()
-        local list = {}
-        for itemID in pairs(reserved) do list[#list + 1] = { itemID = itemID } end
-        return list
-    end,
-}
-
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 local check = Suite.Same
 
 local GOAL, UPGRADE, ALTGEAR, FOOD, KEEP, SET, QUEST, CLAM, PLAIN =
     2589, 7955, 7956, 4536, 3466, 6948, 4306, 7973, 2770
 local MAILHERE, MAILAWAY = 4655, 5503
-
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
 
 local function Sisters()
     BlackthornesFarmer = {
@@ -196,12 +111,12 @@ local function Reset()
     ns.SisterKeeps:Forget()
     sisterKeepsOn = true
     altUpgradesOn = true
-    commodities = { [GOAL] = true, [FOOD] = true, [KEEP] = true, [QUEST] = true, [CLAM] = true, [PLAIN] = true }
-    prices = {}
+    rig.commodities = { [GOAL] = true, [FOOD] = true, [KEEP] = true, [QUEST] = true, [CLAM] = true, [PLAIN] = true }
+    rig.prices = {}
     for _, id in ipairs({ GOAL, UPGRADE, ALTGEAR, FOOD, KEEP, SET, QUEST, CLAM, PLAIN }) do
-        prices[id] = { market = 1000 }
+        rig.prices[id] = { market = 1000 }
     end
-    bags = { [0] = {
+    rig.bags = { [0] = {
         { itemID = GOAL, stackCount = 20 },
         { itemID = UPGRADE, stackCount = 1 },
         { itemID = ALTGEAR, stackCount = 1 },
@@ -270,7 +185,7 @@ end
 
 print("\nfive copies of an upgrade: one is held, four sell")
 Reset()
-for _ = 1, 4 do table.insert(bags[0], { itemID = UPGRADE, stackCount = 1 }) end
+for _ = 1, 4 do table.insert(rig.bags[0], { itemID = UPGRADE, stackCount = 1 }) end
 do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     local line = LineFor(lines, UPGRADE)
@@ -281,7 +196,7 @@ end
 
 print("\na clam worth less opened sells")
 Reset()
-prices[CLAM] = { market = 9000 }
+rig.prices[CLAM] = { market = 9000 }
 check("listed", LineFor(Posting:GetPostable({ includeAll = true }), CLAM) ~= nil, true)
 
 print("\nunticked, only what Butler keeps is held")
@@ -298,11 +213,11 @@ for _, on in ipairs({ true, false }) do
     Reset()
     sisterKeepsOn = on
     local AMMO, BACK, HERE = 3030, 2592, 2318
-    commodities[AMMO], commodities[BACK], commodities[HERE] = true, true, true
-    prices[AMMO], prices[BACK], prices[HERE] = { market = 1000 }, { market = 1000 }, { market = 1000 }
-    table.insert(bags[0], { itemID = AMMO, stackCount = 200 })
-    table.insert(bags[0], { itemID = BACK, stackCount = 6 })
-    table.insert(bags[0], { itemID = HERE, stackCount = 20 })
+    rig.commodities[AMMO], rig.commodities[BACK], rig.commodities[HERE] = true, true, true
+    rig.prices[AMMO], rig.prices[BACK], rig.prices[HERE] = { market = 1000 }, { market = 1000 }, { market = 1000 }
+    table.insert(rig.bags[0], { itemID = AMMO, stackCount = 200 })
+    table.insert(rig.bags[0], { itemID = BACK, stackCount = 6 })
+    table.insert(rig.bags[0], { itemID = HERE, stackCount = 20 })
     BlackthornesButler.Ammo = { Keeps = function(_, id) if id == AMMO then return "Ammo for your bow" end end }
     BlackthornesButler.Learning = { Get = function(_, id) if id == BACK then return "keep" end end }
     BlackthornesButler.KeepHere = {
@@ -328,11 +243,11 @@ for _, on in ipairs({ true, false }) do
     sisterKeepsOn = on
     local WATER, ESSENCE, SOLD = 1205, 11175, 10940
     for _, id in ipairs({ WATER, ESSENCE, SOLD }) do
-        commodities[id], prices[id] = true, { market = 1000 }
+        rig.commodities[id], rig.prices[id] = true, { market = 1000 }
     end
-    table.insert(bags[0], { itemID = WATER, stackCount = 20 })
-    table.insert(bags[0], { itemID = ESSENCE, stackCount = 2 })
-    table.insert(bags[0], { itemID = SOLD, stackCount = 5 })
+    table.insert(rig.bags[0], { itemID = WATER, stackCount = 20 })
+    table.insert(rig.bags[0], { itemID = ESSENCE, stackCount = 2 })
+    table.insert(rig.bags[0], { itemID = SOLD, stackCount = 5 })
     local levelUpOn = true
     BlackthornesButler.KeepHere = {
         Count = function() return nil end,
@@ -369,10 +284,10 @@ print("\nAlways mail to the character playing sells here")
 for _, on in ipairs({ true, false }) do
     Reset()
     sisterKeepsOn = on
-    commodities[MAILHERE], commodities[MAILAWAY] = true, true
-    prices[MAILHERE], prices[MAILAWAY] = { market = 1000 }, { market = 1000 }
-    table.insert(bags[0], { itemID = MAILHERE, stackCount = 8 })
-    table.insert(bags[0], { itemID = MAILAWAY, stackCount = 8 })
+    rig.commodities[MAILHERE], rig.commodities[MAILAWAY] = true, true
+    rig.prices[MAILHERE], rig.prices[MAILAWAY] = { market = 1000 }, { market = 1000 }
+    table.insert(rig.bags[0], { itemID = MAILHERE, stackCount = 8 })
+    table.insert(rig.bags[0], { itemID = MAILAWAY, stackCount = 8 })
     local label = on and " (ticked)" or " (unticked)"
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     check("mailed to you, it sells" .. label, LineFor(lines, MAILHERE) and LineFor(lines, MAILHERE).held, nil)
@@ -382,8 +297,8 @@ for _, on in ipairs({ true, false }) do
 end
 Reset()
 BlackthornesButler.Verdicts.IsMe = nil
-commodities[MAILHERE], prices[MAILHERE] = true, { market = 1000 }
-table.insert(bags[0], { itemID = MAILHERE, stackCount = 8 })
+rig.commodities[MAILHERE], rig.prices[MAILHERE] = true, { market = 1000 }
+table.insert(rig.bags[0], { itemID = MAILHERE, stackCount = 8 })
 check("an older Butler that can't say still holds it",
     LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), MAILHERE).held, "On your Always mail list")
 
@@ -394,8 +309,8 @@ do
         Reset()
         ns.db.keepOnCharacter = nil
         playerKey = "Player-1-ME"
-        commodities[HERE], prices[HERE] = true, { market = 1000 }
-        table.insert(bags[0], { itemID = HERE, stackCount = stack or 20 })
+        rig.commodities[HERE], rig.prices[HERE] = true, { market = 1000 }
+        table.insert(rig.bags[0], { itemID = HERE, stackCount = stack or 20 })
     end
     local function Line() return LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), HERE) end
 
@@ -631,7 +546,7 @@ do
         "In your Tank equipment set")
 end
 Reset()
-bags[0][#bags[0] + 1] = { itemID = SET, stackCount = 1 }
+rig.bags[0][#rig.bags[0] + 1] = { itemID = SET, stackCount = 1 }
 do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     check("a third copy, beyond both sets, can go", LineFor(lines, SET).count, 1)
@@ -669,7 +584,7 @@ for _, on in ipairs({ true, false }) do
     local butler = BlackthornesButler
     Reset()
     sisterKeepsOn, altUpgradesOn, BlackthornesButler = on, nil, butler
-    for _ = 1, 2 do table.insert(bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
+    for _ = 1, 2 do table.insert(rig.bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
     local line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
     check("two spare copies still sell" .. label, line and line.count, 2)
     check("one waits" .. label, line and line.kept, 1)
@@ -677,7 +592,7 @@ for _, on in ipairs({ true, false }) do
     local suffix = ns.Util.LinkSuffix
     ns.Util.LinkSuffix = function() return 12 end
     ns.SisterKeeps:Forget()
-    for _, entry in ipairs(bags[0]) do if entry.itemID == ALTGEAR then entry.link = "item:" .. ALTGEAR end end
+    for _, entry in ipairs(rig.bags[0]) do if entry.itemID == ALTGEAR then entry.link = "item:" .. ALTGEAR end end
     line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
     check("copies in versions all wait, so the held one can't go" .. label, line and line.held,
         "Kept until Ana Stormwood is level 20")
@@ -710,7 +625,7 @@ for _, on in ipairs({ true, false }) do
         LineFor(Posting:GetPostable({ includeAll = true }), ALTGEAR), nil)
     Reset()
     sisterKeepsOn, altUpgradesOn, BlackthornesButler = on, nil, butler
-    for _ = 1, 2 do table.insert(bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
+    for _ = 1, 2 do table.insert(rig.bags[0], { itemID = ALTGEAR, stackCount = 1 }) end
     local line = LineFor(Posting:GetPostable({ includeAll = true, showHeld = true }), ALTGEAR)
     check("two the player had still list" .. label, line and line.count, 2)
     check("one goes to a vendor" .. label, line and line.kept, 1)

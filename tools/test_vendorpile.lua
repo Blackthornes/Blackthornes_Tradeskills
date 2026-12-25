@@ -2,21 +2,11 @@
 -- is left off the Sell list and counted for the vendor, not shown as a loss.
 -- A price the player typed this session still lists.
 
-local ns = {}
+local rig = dofile(lfs_cwd .. "/tools/rig_sell_bags.lua")
+local ns, Posting, LineFor = rig.ns, rig.Posting, rig.LineFor
 ns.COLORS = setmetatable({}, {__index = function() return "ffffffff" end})
-ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
-ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
---------------------------------------------------------------------------------
--- A player with bags
---------------------------------------------------------------------------------
-
--- bags[bag][slot] = { itemID, stackCount, isLocked }
-local bags = {}
-local commodities = {}
-local prices = {}
 local bindTypes = {}
 local reserved = {}
 local recipes = {}
@@ -24,9 +14,9 @@ local qualities = {}
 local vendorPaid = {}
 
 C_Container = {
-    GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+    GetContainerNumSlots = function(bag) return rig.bags[bag] and #rig.bags[bag] or 0 end,
     GetContainerItemInfo = function(bag, slot)
-        local entry = bags[bag] and bags[bag][slot]
+        local entry = rig.bags[bag] and rig.bags[bag][slot]
         if not entry then return nil end
         return {
             itemID = entry.itemID,
@@ -54,25 +44,6 @@ C_Item = {
     end,
     RequestLoadItemDataByID = function() end,
 }
-
-ItemLocation = {
-    CreateFromBagAndSlot = function(_, bag, slot)
-        return { bag = bag, slot = slot, IsValid = function() return true end }
-    end,
-}
-
-CreateFrame = function()
-    local frame = {}
-    for _, name in ipairs({ "SetScript", "Show", "Hide", "SetPoint", "SetSize" }) do
-        frame[name] = function() end
-    end
-    return frame
-end
-
-GetTime = function() return os.clock() end
-time = time or os.time
-
-ns.db = {}
 ns.Config = {
     Get = function(_, k)
         if k == "undercutCopper" then return 1 end
@@ -80,34 +51,6 @@ ns.Config = {
         if k == "postDuration" then return 2 end
         if k == "allowPostingAtALoss" then return false end
         return nil
-    end,
-}
-
-ns.Scanner = {
-    isAuctionHouseOpen = false,
-    IsCommodity = function(_, itemID) return commodities[itemID] == true end,
-}
-
-ns.Prices = {
-    GetValue = function(_, itemID, key)
-        local entry = prices[itemID]
-        return entry and entry[key] or nil
-    end,
-}
-
-ns.Inventory = {
-    GetCarriedBags = function() return { 0, 1, 2, 3, 4, 5 } end,
-
-    -- Locked slots still hold stock: the count is what is there, and whether
-    -- any of it can be listed right now is a separate question.
-    GetBagCount = function(_, itemID)
-        local total = 0
-        for _, slots in pairs(bags) do
-            for _, entry in ipairs(slots) do
-                if entry.itemID == itemID then total = total + entry.stackCount end
-            end
-        end
-        return total
     end,
 }
 
@@ -119,14 +62,6 @@ ns.Queue = {
 }
 
 ns.Vendor = { GetPaid = function(_, id) return vendorPaid[id] end }
-ns.Cost = { FindRecipeForItem = function() return nil end }
-ns.Cost.FindAnyRecipeForItem = ns.Cost.FindRecipeForItem
-
-assert(loadfile(lfs_cwd .. "/Core/Util.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Profit.lua"))("Blackthornes_TS", ns)
-assert(loadfile(lfs_cwd .. "/Logic/Posting.lua"))("Blackthornes_TS", ns)
-
-local Posting = ns.Posting
 
 --------------------------------------------------------------------------------
 
@@ -134,19 +69,13 @@ local check = Suite.Same
 
 local SCRAPS, LEATHER, TYPED = 2934, 2318, 2589
 
-local function LineFor(lines, itemID)
-    for _, line in ipairs(lines) do
-        if line.itemID == itemID then return line end
-    end
-end
-
 -- Scraps: 12c at auction is 11.4c after the cut, a vendor pays 15c.
 -- Leather: 45c at auction, a vendor pays 10c. Typed: vendor pays more, but
 -- the player set a price this session.
-prices = { [SCRAPS] = { market = 13 }, [LEATHER] = { market = 46 }, [TYPED] = { market = 13 } }
-commodities = { [SCRAPS] = true, [LEATHER] = true, [TYPED] = true }
+rig.prices = { [SCRAPS] = { market = 13 }, [LEATHER] = { market = 46 }, [TYPED] = { market = 13 } }
+rig.commodities = { [SCRAPS] = true, [LEATHER] = true, [TYPED] = true }
 vendorPaid = { [SCRAPS] = 15, [LEATHER] = 10, [TYPED] = 15 }
-bags = {
+rig.bags = {
     [0] = {
         { itemID = SCRAPS, stackCount = 13, quality = 1 },
         { itemID = LEATHER, stackCount = 9, quality = 1 },
@@ -251,10 +180,10 @@ end
 -- 1s 33c, and Butler said to wait for a better price. It waits instead.
 do
     local WOOL = 2592
-    prices[WOOL] = { market = 133, rival = 35 }
-    commodities[WOOL] = true
+    rig.prices[WOOL] = { market = 133, rival = 35 }
+    rig.commodities[WOOL] = true
     vendorPaid[WOOL] = 33
-    bags[0][#bags[0] + 1] = { itemID = WOOL, stackCount = 29, quality = 1 }
+    rig.bags[0][#rig.bags[0] + 1] = { itemID = WOOL, stackCount = 29, quality = 1 }
     local lines, toVendor = Posting:GetPostable({ includeAll = true, showHeld = true })
     local line = LineFor(lines, WOOL)
     check("wool is not sent to the vendor", toVendor, 1)
@@ -271,8 +200,8 @@ do
         (Posting:GetNextPostable({ includeAll = true }, lines) or {}).itemID ~= WOOL, true)
     check("a usual price over the vendor pays more", Posting.UsuallyPaysMore(WOOL, 33), true)
     check("a usual price under it does not", Posting.UsuallyPaysMore(SCRAPS, 15), false)
-    bags[0][#bags[0]] = nil
-    prices[WOOL] = nil
+    rig.bags[0][#rig.bags[0]] = nil
+    rig.prices[WOOL] = nil
 end
 
 -- A player asked (2026-11-28): "Vendor Price For:" picks the colors the
@@ -281,12 +210,12 @@ end
 -- Green is unticked. Grey has no box. The vendor floor follows it too.
 do
     local BELT = 15520
-    prices[BELT] = { market = 20 }
+    rig.prices[BELT] = { market = 20 }
     vendorPaid[BELT] = 40
     qualities[BELT] = 2
     -- Priced like the rows above: this fake auction house prices stacks.
-    commodities[BELT] = true
-    bags[0][#bags[0] + 1] = { itemID = BELT, stackCount = 1, quality = 2 }
+    rig.commodities[BELT] = true
+    rig.bags[0][#rig.bags[0] + 1] = { itemID = BELT, stackCount = 1, quality = 2 }
     local oldGet = ns.Config.Get
     local picked = nil
     ns.Config.Get = function(self, k)
@@ -328,6 +257,6 @@ do
     check("legendary follows Purple", Posting.VendorPriceFor(BELT), true)
 
     ns.Config.Get = oldGet
-    bags[0][#bags[0]] = nil
-    prices[BELT], vendorPaid[BELT], qualities[BELT], commodities[BELT] = nil, nil, nil, nil
+    rig.bags[0][#rig.bags[0]] = nil
+    rig.prices[BELT], vendorPaid[BELT], qualities[BELT], rig.commodities[BELT] = nil, nil, nil, nil
 end

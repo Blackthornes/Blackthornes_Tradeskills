@@ -13,107 +13,11 @@
 --   4. Turned off in the frames between, nothing is sent.
 --   5. With no worker to be had, it is shared at once, as before.
 
-local saved = {}
-for _, name in ipairs({ "time", "GetTime", "UnitName", "C_ChatInfo", "C_Timer", "InCombatLockdown",
-                        "IsInGuild", "SendAddonMessage", "ERR_CHAT_PLAYER_NOT_FOUND_S", "GetChannelName",
-                        "JoinTemporaryChannel", "JoinChannelByName", "LeaveChannelByName",
-                        "ChatFrame_AddMessageEventFilter", "UnitFactionGroup", "GetChannelList",
-                        "EnumerateServerChannels", "IsInInstance" }) do
-    saved[name] = _G[name]
-end
+local rig = dofile(lfs_cwd .. "/tools/rig_sharing.lua")
+local NewClient, Scan = rig.NewClient, rig.Scan
+Suite.Keep({ "GetChannelList", "EnumerateServerChannels", "IsInInstance" })
 
 local check = Suite.Same
-
-local clock, uptime = 1790000000, 1000
-time = function() return clock end
-GetTime = function() return uptime end
-C_Timer = {
-    NewTicker = function() return { Cancel = function() end } end,
-    After = function() end,
-}
-local fighting = false
-InCombatLockdown = function() return fighting end
-IsInGuild = function() return true end
-ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
-SendAddonMessage = nil
-UnitFactionGroup = function() return "Alliance" end
-
---------------------------------------------------------------------------------
--- Clients and the channel
---------------------------------------------------------------------------------
-
-local network = {}       -- messages on their way: { from, text, channel, target }
-local current            -- the client whose code is running
-local filters = 0
-
-C_ChatInfo = {
-    RegisterAddonMessagePrefix = function() return true end,
-    SendAddonMessage = function(prefix, text, channel, target)
-        assert(#text <= 255, "a message over 255 bytes went out")
-        network[#network + 1] = { from = current.name, text = text, channel = channel, target = target }
-        return 0
-    end,
-}
-UnitName = function() return current.name end
-GetChannelName = function(name)
-    local id = current.channels[tostring(name):lower()]
-    if id then return id, name end
-    return 0, nil
-end
-JoinTemporaryChannel = function(name) current.channels[name:lower()] = 4 end
-JoinChannelByName = JoinTemporaryChannel
-LeaveChannelByName = function(name) current.channels[name:lower()] = nil end
-ChatFrame_AddMessageEventFilter = function() filters = filters + 1 end
-
-local function NewClient(name, realmKey)
-    local ns = {}
-    ns.VERSION = "1.0"
-    ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-    ns.Util = {
-        Comma = function(n) return tostring(n) end,
-        FormatAgeAgo = function() return "just now" end,
-    }
-    ns.NewModule = function(module) local m = {}; ns[module] = m; return m end
-    ns.RegisterCommand = function() end
-    ns.RegisterEvent = function() end
-    ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
-
-    local settings = { linkNames = "", guildPrices = false }
-    local priceTable = {}
-    ns.db = { characters = {}, postedAuctions = {}, priceHistory = {} }
-    ns.Config = {
-        Get = function(_, key) return settings[key] end,
-        Set = function(_, key, value) settings[key] = value end,
-        GetRealmKey = function() return realmKey end,
-        GetCharacterKey = function() return "Player-1-" .. name end,
-        GetPriceTable = function() return priceTable end,
-        ReadSurname = function() return nil end,
-    }
-    ns.Recipes = { ForgetCharacter = function() return true end }
-
-    local client = { name = name, ns = ns, settings = settings, channels = {} }
-    current = client
-    for _, file in ipairs({ "Core/Serialize.lua", "Core/Comm.lua", "Data/Prices.lua",
-                            "Data/PriceHistory.lua", "Logic/AccountLink.lua", "Logic/GuildPrices.lua",
-                            "Logic/RealmPrices.lua" }) do
-        assert(loadfile(lfs_cwd .. "/" .. file))("Blackthornes_TS", ns)
-    end
-
-    ns.Comm:OnEnable()
-    ns.AccountLink:OnEnable()
-    ns.GuildPrices:OnEnable()
-    ns.RealmPrices:OnEnable()
-    return client
-end
-
-local function Scan(client, prices, at)
-    current = client
-    local table = client.ns.Prices:GetTable()
-    for itemID, price in pairs(prices) do
-        table[itemID] = { market = price, min = price - 10, rivalMin = price - 10, seen = at, scans = 1, history = {} }
-    end
-    client.ns.db.lastFullScanByRealm = { ["Forever-Alliance"] = at }
-end
 
 --------------------------------------------------------------------------------
 
@@ -155,17 +59,17 @@ local ana = NewClient("Ana", "Forever-Alliance")
 local bob = NewClient("Bob", "Forever-Alliance")
 local clients = { ana, bob }
 for _, client in ipairs(clients) do
-    current = client
+    rig.current = client
     client.ns.RealmPrices:Join()
-    Scan(client, prices, clock - 60)
+    Scan(client, prices, rig.clock - 60)
 end
 
 -- Bob shares the old way, all at once: what Ana's must come to.
-current = bob
+rig.current = bob
 check("shared at once", (bob.ns.RealmPrices:Share()), true)
 local wanted = bob.ns.RealmPrices.outbox
 
-current = ana
+rig.current = ana
 ana.ns.Util.NewWorker = FakeWorker
 local Realm = ana.ns.RealmPrices
 check("the look starts a share", (Realm:ShareSoon()), true)
@@ -192,10 +96,10 @@ check("the next look says so", select(2, Realm:ShareSoon()), "still sending")
 
 -- Turned off while the messages are being made.
 local carl = NewClient("Carl", "Forever-Alliance")
-current = carl
+rig.current = carl
 carl.ns.Util.NewWorker = FakeWorker
 carl.ns.RealmPrices:Join()
-Scan(carl, prices, clock - 60)
+Scan(carl, prices, rig.clock - 60)
 jobs = {}
 check("another share starts", (carl.ns.RealmPrices:ShareSoon()), true)
 jobs[1]:Frame()
@@ -207,9 +111,9 @@ check("and nothing written down", carl.ns.RealmPrices:LastSent(), nil)
 
 -- No worker: at once.
 local dora = NewClient("Dora", "Forever-Alliance")
-current = dora
+rig.current = dora
 dora.ns.RealmPrices:Join()
-Scan(dora, prices, clock - 60)
+Scan(dora, prices, rig.clock - 60)
 check("with no worker it is shared at once", (dora.ns.RealmPrices:ShareSoon()), true)
 check("the same number of messages", dora.ns.RealmPrices.outbox and #dora.ns.RealmPrices.outbox, #wanted)
 
@@ -226,17 +130,17 @@ end
 local eve = NewClient("Eve", "Forever-Alliance")
 local finn = NewClient("Finn", "Forever-Alliance")
 for _, client in ipairs({ eve, finn }) do
-    current = client
+    rig.current = client
     client.settings.guildPrices = true
     client.settings.realmPrices = false
-    Scan(client, prices, clock - 60)
+    Scan(client, prices, rig.clock - 60)
 end
 
-current = finn
+rig.current = finn
 check("shared with the guild at once", (finn.ns.GuildPrices:Share()), true)
 local guildWanted = Queued(finn)
 
-current = eve
+rig.current = eve
 eve.ns.Util.NewWorker = FakeWorker
 jobs = {}
 check("the look starts a guild share", (eve.ns.GuildPrices:ShareSoon()), true)
@@ -245,5 +149,3 @@ Finish(jobs[1])
 check("then the same messages, byte for byte", Queued(eve) == guildWanted and guildWanted ~= "", true)
 check("written down as sent", eve.ns.GuildPrices:LastSent() ~= nil, true)
 check("the next look sends nothing more", select(2, eve.ns.GuildPrices:ShareSoon()), "already shared")
-
-for name, value in pairs(saved) do _G[name] = value end
