@@ -622,7 +622,9 @@ local function IsCharacterPlaying(typed)
     -- A realm that is not this one is somebody else of the same name.
     local here = ClientString(GetRealmName) or record.realm
     if realm and type(here) == "string" then
-        return realm:gsub("%s", ""):lower() == here:gsub("%s", ""):lower()
+        -- One realm can carry another "Realm N" on each account (RealmKey).
+        return SameRealm(realm, here)
+            or realm:gsub("%s", ""):lower() == here:gsub("%s", ""):lower()
     end
     return true
 end

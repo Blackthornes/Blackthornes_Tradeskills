@@ -126,3 +126,38 @@ check("and a marked price as seen", Vendor:GetUnitPrice(VIAL), 18)
 check("no Legacy file: full price", (function()
     local keep = ns.Legacy; ns.Legacy = nil
     local p = Vendor:GetUnitPrice(DYE); ns.Legacy = keep; return p end)(), 25)
+
+print("")
+print("a recipe's price, seen at its vendor")
+Suite.Keep({ "UnitGUID", "UnitName", "UnitFactionGroup", "C_Map", "C_Item", "GetTime" })
+Legacy.configID = 42
+barterRank = 2
+Legacy:Changed()
+local PATTERN, SHIPPED = 2406, 2407
+ns.db = {}
+ns.Config = { Get = noop, GetCharacterKey = function() return "me" end }
+ns.Util.FormatMoney = tostring
+ns.Recipes = { EnglishProfessionName = function(name) return name end }
+ns.RECIPE_BOOK = { PROFESSIONS = { [165] = "Leatherworking" }, RECIPES = {
+    [10] = { 165, 90, 101, 1, 1, { 2318, 7 }, "Boots" }, [11] = { 165, 90, 102, 1, 1, { 2318, 7 }, "Cloak" } },
+    ITEMS = { [PATTERN] = { 10, 0 }, [SHIPPED] = { 11, 0 } } }
+ns.FOREVER_VENDOR_SPOTS = {
+    [900] = { "Far Seller", 1429, 50, 50, "", {}, { [SHIPPED] = { gold = 1000 } } } }
+GetTime = function() return 5000 end
+UnitGUID = function() return "Creature-0-1-2-3-101-0000ABCD" end
+UnitName = function() return "Pattern Seller" end
+UnitFactionGroup = function() return "Alliance" end
+C_Map = { GetBestMapForUnit = function() return 1453 end,
+    GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end }
+C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 9 end }
+assert(loadfile(lfs_cwd .. "/Logic/VendorPins.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/Logic/RecipeBook.lua"))("Blackthornes_TS", ns)
+local offer = Vendor.RecipeOffer(1, { price = 900 }, PATTERN)
+check("the offer keeps the 10% it was seen at", offer.off and math.abs(offer.off - 0.1) < 1e-9, true)
+check("the vendor is learned", ns.VendorPins:Learn({}, { [PATTERN] = offer }), true)
+local Book = ns.RecipeBook
+check("900 seen at 10% off costs 900, not cut twice", (Book:GetRecipePrice(Book:Get(10), PATTERN)), 900)
+check("a shipped full price is cut once", (Book:GetRecipePrice(Book:Get(11), SHIPPED)), 900)
+barterRank = 0
+Legacy:Changed()
+check("with no perk the one seen is 1000", (Book:GetRecipePrice(Book:Get(10), PATTERN)), 1000)

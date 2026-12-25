@@ -1092,8 +1092,9 @@ Where vendors stand: `Data/VendorSpots.lua` (`ns.VENDOR_SPOTS`, Classic's
 vendors of the items in `Data/VendorPrices.lua` that never run out, by
 `tools/make_vendor_spots.py <quest database>`, never by hand), and every
 vendor the player opens (`VendorPins:Learn` from `Vendor:Scan`: NPC ID,
-map and spot, side, and its materials with whether they run out), kept
-account wide in `vendorSpots[npcID]` (never rename it; at most
+map and spot, side, its materials with whether they run out, and its
+recipes, whose `off` is the Bartering discount `gold` was seen with, never
+rename), kept account wide in `vendorSpots[npcID]` (never rename it; at most
 `MOST_VENDORS`). A learned vendor takes its shipped place; one whose stock
 runs out is pinned only while the auction house has none. Butler's Buy
 from a vendor row still does the buying. "Vendor Map Pins:" under AT
@@ -4083,6 +4084,18 @@ Settings: Tooltips page, "Used In Recipes:" Off / Shift / Always
 (`tooltipUsedIn`, on; `tooltipUsedInShift`, off; never rename), in "All
 Lines". Tested in `tools/test_usedin.lua`.
 
+## Sales in a full mailbox (2026-12-25)
+
+The box shows the newest 50 mails and the server holds the rest, so a new
+mail pushes the oldest out of sight. `Mail:Reconcile` read that one as gone
+and wrote its sale down again when it came back. `ledger.boxBy[who]` (never
+rename) is the box as last read in full: `count`, `ends[fingerprint]` (when
+each mail runs out) and `out[fingerprint]` (the same for the ones pushed
+out). `PushedOut` tells a mail pushed out from one taken by when it runs
+out, and by the box being as full as it was. While a look-alike mail is
+still loading, a reading never lowers what was seen by more than the mails
+loading. Tested in `tools/test_mailfullbox.lua`.
+
 ## How many Mailbox visits are kept (2026-11-20)
 
 A player found Mailbox visits stopped at 100, two days back. It kept the
@@ -5481,7 +5494,7 @@ event handler and the big jobs; ask for it before guessing at a hitch.
   save replaces it. The sellers file is made outside the repo and never
   committed.
 - `tools/make_learn_spots.py --refresh <client tables>` lays a newer
-  build's yellow, grey, materials and items made over `Data/LearnSpots.lua`
+  build's yellow, grey and items made over `Data/LearnSpots.lua`
   and keeps its trainers and vendors, so a game patch needs no Classic
   sources. It reproduces the shipped file byte for byte on the build it was
   made from. Run it with `make_forever_recipes.py` on every table re-pull.

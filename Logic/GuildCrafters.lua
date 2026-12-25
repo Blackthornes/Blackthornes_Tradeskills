@@ -97,6 +97,9 @@ function GuildCrafters:Hello(first)
 end
 
 function GuildCrafters:SendList(target, now)
+    -- Asked again here: an answer waits a few seconds (OnHello), and sharing
+    -- can be turned off or the guild left in between.
+    if not self:IsOn() or not InGuild() then return false end
     now = now or Now()
     local key = Comm.NameKey(target)
     if not key then return false end

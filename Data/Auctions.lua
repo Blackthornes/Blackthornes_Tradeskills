@@ -75,8 +75,11 @@ end
 
 --- The auction house open now ("home" or "neutral"). Read from the
 --- auctioneer once a visit and kept until the house closes.
+--- With no auction house open it is home: any goblin talked to in town
+--- answers to no side too, and is no auctioneer.
 function Auctions:CurrentHouse()
     if self.house then return self.house end
+    if ns.Scanner and ns.Scanner.isAuctionHouseOpen == false then return "home" end
     local kind, read = ReadHouse()
     if read then self.house = kind end
     return kind

@@ -1645,6 +1645,55 @@ local function Limited(itemID)
     return ok and limited == true
 end
 
+--- Share what each character holds out among its queued crafts, and write
+--- `ready` and `missing` on each craft's step. One pile of a material feeds
+--- one craft: two crafts that each need all of it were both called ready.
+--- The crafts that can be made whole come first, in the queue's order, then
+--- the short ones take what is left.
+-- @param planned  { { job, step, needs = { { itemID, count } } }, ... }
+local function ShareOut(planned)
+    local queue, left = ns.Queue, {}
+    local function Left(job, itemID)
+        local pile = left[job]
+        if not pile then pile = {} left[job] = pile end
+        if pile[itemID] == nil then pile[itemID] = queue:HeldBy(job.key, itemID) or 0 end
+        return pile[itemID]
+    end
+
+    for _, plan in ipairs(planned) do
+        local job, whole, asked = plan.job, true, {}
+        for _, need in ipairs(plan.needs) do
+            asked[need.itemID] = (asked[need.itemID] or 0) + need.count
+            if asked[need.itemID] > Left(job, need.itemID) then whole = false break end
+        end
+        if whole then
+            for itemID, count in pairs(asked) do left[job][itemID] = left[job][itemID] - count end
+            plan.step.ready, plan.step.missing = true, {}
+        end
+    end
+
+    for _, plan in ipairs(planned) do
+        if not plan.step.ready then
+            local missing = {}
+            for _, need in ipairs(plan.needs) do
+                local itemID = need.itemID
+                local have = Left(plan.job, itemID)
+                left[plan.job][itemID] = math.max(0, have - need.count)
+                if need.count > have then
+                    -- `vendor`: copper for one when a vendor sells it, so
+                    -- Butler lists it under Buy from a vendor (the owner,
+                    -- 2026-10-13).
+                    -- Not a shop with limited stock: it sells a few
+                    -- now and then, so that goes under Buy or gather.
+                    missing[#missing + 1] = { itemID = itemID, count = need.count - have,
+                        vendor = not Limited(itemID) and VendorPrice(itemID) or nil }
+                end
+            end
+            plan.step.ready, plan.step.missing = #missing == 0, missing
+        end
+    end
+end
+
 local function Jobs()
     local list = {}
     local queue, mail = ns.Queue, ns.QueueMail
@@ -1693,6 +1742,7 @@ local function Jobs()
         return job
     end
 
+    local planned = {}
     for _, entry in ipairs(queue:GetAll()) do
         local recipe = type(entry) == "table" and ns.Recipes:GetAny(entry.recipeID)
         local crafts = type(entry) == "table" and tonumber(entry.quantity) or 0
@@ -1706,21 +1756,12 @@ local function Jobs()
                         forNames[#forNames + 1] = FullName(characterKey)
                     end
                 end
-                local missing = {}
+                local needs = {}
                 job.wants = job.wants or {}
                 for _, reagent in ipairs(recipe.reagents or {}) do
                     local want = (reagent.quantity or 0) * crafts
                     job.wants[reagent.itemID] = (job.wants[reagent.itemID] or 0) + want
-                    local held = queue:HeldBy(job.key, reagent.itemID) or 0
-                    if want > held then
-                        -- `vendor`: copper for one when a vendor sells it, so
-                        -- Butler lists it under Buy from a vendor (the owner,
-                        -- 2026-10-13).
-                        -- Not a shop with limited stock: it sells a few
-                        -- now and then, so that goes under Buy or gather.
-                        missing[#missing + 1] = { itemID = reagent.itemID, count = want - held,
-                            vendor = not Limited(reagent.itemID) and VendorPrice(reagent.itemID) or nil }
-                    end
+                    needs[#needs + 1] = { itemID = reagent.itemID, count = want }
                 end
                 -- Bag slots making it frees, for the character playing only
                 -- (the bags are read live), while "Craft what frees bag
@@ -1741,12 +1782,12 @@ local function Jobs()
                     crafts = crafts,
                     count = crafts * math.max(1, recipe.quantityMin or 1),
                     forNames = forNames,
-                    ready = #missing == 0,
-                    missing = missing,
                 }
+                planned[#planned + 1] = { job = job, step = job.steps[#job.steps], needs = needs }
             end
         end
     end
+    ShareOut(planned)
 
     -- A craft held up for materials another character has: that character
     -- mails them over first, so its line can come first in Butler (the

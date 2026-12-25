@@ -12,9 +12,8 @@ two Classic sources and the Forever client's game tables exported as CSV:
   quest database        the same folder as make_recipe_book.py: where each
                         trainer and vendor stands
   client tables         a folder with the Forever client's SkillLineAbility,
-                        SpellReagents and SpellEffect tables as CSV: when each
-                        recipe turns yellow and grey, what it takes and what
-                        it makes on Forever
+                        and SpellEffect tables as CSV: when each recipe turns
+                        yellow and grey and what it makes on Forever
 
 What it writes, all keyed the way Data/RecipeBook.lua is:
 
@@ -30,17 +29,17 @@ What it writes, all keyed the way Data/RecipeBook.lua is:
             so an Apprentice is never sent to for an Expert's recipe.
   VENDORS   ["name|zone"] = { x, y } for every vendor Data/RecipeBook.lua
             names, so Show the way can pin them.
-  MATERIALS [recipe ID] = { material, count, ... } where Forever's client
-            asks for other materials than Classic did (enchants that take
-            fewer dusts, and the like); only those, to keep it small.
   MADE      [recipe ID] = item, where Forever's recipe makes another item.
+
+What a recipe takes on Forever is not here: Data/ForeverRecipes.lua
+(tools/make_forever_recipes.py) lays it over the book.
 
 After a game patch, with only the newer client tables at hand:
 
     python tools/make_learn_spots.py --refresh <client tables>
 
-lays the newer yellow, grey, materials and items made over the shipped file
-and keeps its trainers and vendors. The skill to learn moves by as much as
+lays the newer yellow, grey and items made over the shipped file and
+keeps its trainers and vendors. The skill to learn moves by as much as
 the yellow moved since the last run.
 
 Recipes only Forever's client lists are left out: nothing says where they
@@ -121,30 +120,6 @@ def forever_skills(client, recipes, learn_at):
     return skills
 
 
-def forever_materials(client, recipes):
-    """[recipe ID] = [(material, count), ...] where the client's differ from the book's."""
-    forever_mats = {}
-    with open(client / "SpellReagents.csv", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            spellID = int(row["SpellID"])
-            if spellID not in recipes:
-                continue
-            mats = []
-            for i in range(8):
-                item, count = int(row[f"Reagent_{i}"] or 0), int(row[f"ReagentCount_{i}"] or 0)
-                if item > 0 and count > 0:
-                    mats.append((item, count))
-            if mats:
-                forever_mats[spellID] = mats
-    materials = {}
-    for spellID, mats in forever_mats.items():
-        old = recipes[spellID][6]
-        book = [(old[i], old[i + 1]) for i in range(1, len(old), 2)]
-        if sorted(book) != sorted(mats):
-            materials[spellID] = mats
-    return materials
-
-
 def forever_made(client, recipes):
     """[recipe ID] = item, where the client's recipe makes another item than the book's."""
     made = {}
@@ -167,15 +142,6 @@ def skills_lines(skills):
     return out + ["}"]
 
 
-def materials_lines(materials):
-    out = ["-- [recipe ID] = { material, count, ... } where Forever's differ from the book.",
-           "Spots.MATERIALS = {"]
-    for spellID in sorted(materials):
-        mats = ", ".join(f"{i}, {c}" for i, c in materials[spellID])
-        out.append(f"    [{spellID}] = {{ {mats} }},")
-    return out + ["}"]
-
-
 def made_lines(made):
     out = ["-- [recipe ID] = the item Forever's recipe makes, where it differs.", "Spots.MADE = {"]
     for spellID in sorted(made):
@@ -194,7 +160,7 @@ def replace_block(text, name, lines):
 
 
 def refresh(client, path=Path("Data/LearnSpots.lua")):
-    """Lays a newer build's yellow, grey, materials and items made over the
+    """Lays a newer build's yellow, grey and items made over the
     shipped Data/LearnSpots.lua, keeping its trainers and vendors as they
     are (those come from the Classic sources, which do not change). The
     skill to learn moves by as much as the yellow moved since the last run."""
@@ -213,15 +179,13 @@ def refresh(client, path=Path("Data/LearnSpots.lua")):
         return max(1, min(yellow, book_skill))
 
     skills = forever_skills(client, recipes, learn_at)
-    materials = forever_materials(client, recipes)
     made = forever_made(client, recipes)
     text = replace_block(text, "SKILLS", skills_lines(skills))
-    text = replace_block(text, "MATERIALS", materials_lines(materials))
     text = replace_block(text, "MADE", made_lines(made))
     path.write_text(text, encoding="utf-8", newline="\n")
     moved = sum(1 for s, v in skills.items() if old.get(s) != v)
     print(f"{len(skills)} recipe skills ({moved} changed), "
-          f"{len(materials)} recipes with other materials, {len(made)} making another item")
+          f"{len(made)} making another item")
 
 
 def main():
@@ -254,7 +218,6 @@ def main():
 
     skills = forever_skills(client, recipes, lambda spellID, book_skill, yellow:
                             shifted(book_skill, classic_yellow.get(spellID), yellow))
-    materials = forever_materials(client, recipes)
     made = forever_made(client, recipes)
 
     # Who trains each profession, and the highest Classic skill they teach.
@@ -313,11 +276,11 @@ def main():
     out = []
     w = out.append
     w("-- Blackthornes Tradeskills -- Data/LearnSpots.lua")
-    w("-- Where a recipe is learned, and the skill and materials Forever asks for it,")
+    w("-- Where a recipe is learned, and the skill Forever asks for it,")
     w("-- for the recipe book and Learn next (Logic/RecipeBook.lua, Logic/LearnNext.lua).")
     w("--")
     w("-- Generated by tools/make_learn_spots.py, never typed by hand. Spots are")
-    w("-- Classic's; the skills and materials are Forever's own.")
+    w("-- Classic's; the skills are Forever's own.")
     w("")
     w(MARK)
     w("")
@@ -338,8 +301,6 @@ def main():
         w("    },")
     w("}")
     w("")
-    out.extend(materials_lines(materials))
-    w("")
     out.extend(made_lines(made))
     w("")
     w('-- ["vendor|zone"] = { x, y } for the vendors Data/RecipeBook.lua names.')
@@ -355,7 +316,7 @@ def main():
     print(f"{len(skills)} recipe skills ({moved} moved from Classic), "
           f"{sum(len(t) for t in trainers.values())} trainer rows, "
           f"{len(vendors)} of {len(wanted)} vendors placed, "
-          f"{len(materials)} recipes with other materials, {len(made)} making another item")
+          f"{len(made)} making another item")
 
 
 if __name__ == "__main__":

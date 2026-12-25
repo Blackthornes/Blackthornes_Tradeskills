@@ -69,6 +69,15 @@ function Vendor:Discounted(price)
     return Round(price * (1 - off))
 end
 
+--- A price seen at a merchant while `was` was taken off it, with today's
+--- discount instead. As seen when either is not known.
+function Vendor:SeenPrice(price, was)
+    if type(was) ~= "number" or was < 0 or was >= 1 or type(price) ~= "number" then return price end
+    local now, known = self:Discount()
+    if not known or now == was then return price end
+    return Round(price * (1 - now) / (1 - was))
+end
+
 --- Copper for one unit, or nil if no vendor sells it.
 function Vendor:GetUnitPrice(itemID)
     local record = self:GetTable()[itemID]
@@ -80,13 +89,7 @@ function Vendor:GetUnitPrice(itemID)
     -- gold, so they have no meaningful cash price.
     if record.extendedCost then return nil end
 
-    local was = record.off
-    if type(was) ~= "number" or was < 0 or was >= 1 or type(record.price) ~= "number" then
-        return record.price
-    end
-    local now, known = self:Discount()
-    if not known or now == was then return record.price end
-    return Round(record.price * (1 - now) / (1 - was))
+    return self:SeenPrice(record.price, record.off)
 end
 
 function Vendor:IsLimited(itemID)
@@ -481,7 +484,8 @@ local function OtherCosts(index)
 end
 
 --- A recipe a merchant sells, whatever it costs, for where recipes are
---- learned (VendorPins:Learn): { gold, costs, faction, standing } or nil.
+--- learned (VendorPins:Learn): { gold, off, costs, faction, standing } or
+--- nil. `off` is the Bartering discount the gold already has (never rename).
 function Vendor.RecipeOffer(index, info, itemID)
     if not (itemID and type(_G.C_Item) == "table" and type(_G.C_Item.GetItemInfoInstant) == "function") then
         return nil
@@ -489,6 +493,10 @@ function Vendor.RecipeOffer(index, info, itemID)
     local ok, _, _, _, _, _, classID = pcall(_G.C_Item.GetItemInfoInstant, itemID)
     if not ok or classID ~= CLASS_RECIPE then return nil end
     local offer = { gold = (info and tonumber(info.price) or 0) > 0 and info.price or nil }
+    if offer.gold then
+        local off, known = Vendor:Discount()
+        if known then offer.off = off end
+    end
     if info and info.hasExtendedCost then offer.costs = OtherCosts(index) end
     if offer.costs and #offer.costs == 0 then offer.costs = nil end
     offer.faction, offer.standing = ReputationNeeded(index)

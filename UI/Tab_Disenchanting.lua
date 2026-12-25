@@ -530,10 +530,10 @@ local function ShowBagTooltip(entry)
         GameTooltip:AddLine(" ")
         if entry.beatsSale then
             GameTooltip:AddLine(L.Format("Disenchanting it is worth %s more than selling it.",
-                Util.FormatMoney(entry.value - entry.sells, { noColor = true })), 0.35, 0.85, 0.45, true)
+                Util.FormatMoney(entry.gain, { noColor = true })), 0.35, 0.85, 0.45, true)
         else
             GameTooltip:AddLine(L.Format("Selling it is worth %s more than disenchanting it.",
-                Util.FormatMoney(entry.sells - entry.value, { noColor = true })), 0.7, 0.7, 0.7, true)
+                Util.FormatMoney(-entry.gain, { noColor = true })), 0.7, 0.7, 0.7, true)
         end
     end
 
@@ -1259,7 +1259,7 @@ local function UpdateBagDetail(entry)
     local salvagerView = DrawView(detail, entry, breakdown)
 
     local lines = detail.lines
-    local gap = entry.value and entry.sells and (entry.value - entry.sells) or nil
+    local gap = entry.value and entry.sells and entry.gain or nil
     local function More(amount)
         return ("  |c%s+%s|r"):format(Theme.Hex("profit"),
             Util.FormatMoney(amount, { noColor = true, short = true }))

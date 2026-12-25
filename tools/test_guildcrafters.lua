@@ -248,4 +248,31 @@ ana.ns.GuildCrafters:SetOn(false)
 check("off forgets everyone", Names(ana, 3914), "")
 check("off: held is empty", next(ana.ns.GuildCrafters.held), nil)
 
+print("\nan answer still waiting when sharing stops")
+
+-- A hello is answered a few seconds later: turned off, or out of the guild
+-- by then, the recipes stay home.
+do
+    local held
+    C_Timer.After = function(_, fn) held = fn end
+    local crafters = cara.ns.GuildCrafters
+    clock = clock + 26 * 60
+    current = cara
+    crafters:OnHello("Eli Stone", "abc:1", "GUILD")
+    check("the answer waits", held ~= nil, true)
+    local lists, realSend = 0, cara.ns.Comm.SendTable
+    cara.ns.Comm.SendTable = function() lists = lists + 1 return true end
+    cara.settings.guildCrafters = false
+    held()
+    check("turned off: nothing goes out", lists, 0)
+    cara.settings.guildCrafters = true
+    IsInGuild = function() return false end
+    held()
+    check("out of the guild: nothing goes out", lists, 0)
+    IsInGuild = function() return true end
+    held()
+    check("still sharing: it does", lists, 1)
+    cara.ns.Comm.SendTable = realSend
+end
+
 for name, value in pairs(saved) do _G[name] = value end

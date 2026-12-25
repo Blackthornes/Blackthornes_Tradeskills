@@ -826,8 +826,17 @@ function Crafting:OnCastSucceeded(_, unit, _, spellID)
             local recipe = ns.Recipes:GetAny(entry.recipeID)
             if recipe and not recipe.outputItemID then
                 local left = entry.quantity - 1
-                Crafting:Landing(function() ns.Queue:SetQuantity(entry.recipeID, left) end)
+                Crafting:Landing(function()
+                    -- A finished craft, not the queue emptied by hand, so
+                    -- OnQueueChanged must not drop the count.
+                    Crafting.walking = true
+                    local set, err = pcall(ns.Queue.SetQuantity, ns.Queue, entry.recipeID, left)
+                    Crafting.walking = false
+                    if not set then error(err, 0) end
+                    Crafting:RememberOutputs()
+                end)
                 Crafting:NoteMade(entry.recipeID, 1, left)
+                Crafting:NoteQueueMade(1)
             end
             return
         end

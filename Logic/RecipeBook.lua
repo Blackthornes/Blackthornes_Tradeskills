@@ -237,6 +237,7 @@ function RecipeBook:NoteSeen(recipeID, data)
     -- recipe a window lists left megabytes behind for the game to clear.
     if not self:PatchSeen(recipeID, seen[recipeID]) then
         self.merged = nil
+        self.madeBy = nil
     end
 end
 
@@ -310,10 +311,11 @@ local function BeginShipped()
     end
     for _, list in pairs(itemsFor) do table.sort(list) end
 
-    -- Forever's own materials and item made, where its client differs from
-    -- Classic (Data/LearnSpots.lua); a profession window's still win.
+    -- The item Forever's recipe makes, where its client differs from
+    -- Classic (Data/LearnSpots.lua); a profession window's still wins. Its
+    -- materials are in the book already (Data/ForeverRecipes.lua).
     local spots = ns.LEARN_SPOTS or {}
-    return { book = book, itemsFor = itemsFor, materials = spots.MATERIALS or {}, made = spots.MADE or {},
+    return { book = book, itemsFor = itemsFor, made = spots.MADE or {},
         merged = {}, byOutput = {}, byName = {} }
 end
 
@@ -323,7 +325,7 @@ local function StepShipped(base, left)
     local book = base.book
     for recipeID, row in next, book.RECIPES, base.at do
         local reagents = {}
-        local materials = base.materials[recipeID] or row[6] or {}
+        local materials = row[6] or {}
         for i = 1, #materials - 1, 2 do
             reagents[#reagents + 1] = SharedReagent(materials[i], materials[i + 1])
         end
@@ -522,6 +524,7 @@ end
 --- Throw the kept book away and lay it out again over frames.
 function RecipeBook:RebuildSoon()
     self.merged = nil
+    self.madeBy = nil
     self:BuildSoon()
 end
 
@@ -1126,7 +1129,14 @@ function RecipeBook:GetRecipePrice(record, extraItemID)
             Offer(Barter(row[2]), "vendor", itemID)
         end
         for _, seller in ipairs(SellersOf(itemID)) do
-            Offer(Barter(seller.gold), "vendor", itemID)
+            -- Seen in the player's own window it has the discount already.
+            local gold = seller.gold
+            if seller.shipped then
+                gold = Barter(gold)
+            elseif ns.Vendor and ns.Vendor.SeenPrice then
+                gold = ns.Vendor:SeenPrice(gold, seller.off)
+            end
+            Offer(gold, "vendor", itemID)
         end
         Offer(ns.Prices and ns.Prices:GetValue(itemID, "lowest"), "auction", itemID)
     end

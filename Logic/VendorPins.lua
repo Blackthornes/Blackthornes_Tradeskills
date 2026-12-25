@@ -138,7 +138,7 @@ local function PlayerSpot()
 end
 
 --- The recipes a vendor window offers, cleaned for the save:
---- { [itemID] = { gold, costs = { { name, amount, currency, item } },
+--- { [itemID] = { gold, off, costs = { { name, amount, currency, item } },
 ---   faction, standing } }, and a key that says whether they changed.
 local function CleanRecipes(recipes)
     local kept, count, keys = {}, 0, {}
@@ -146,7 +146,7 @@ local function CleanRecipes(recipes)
     for itemID, offer in pairs(recipes) do
         if count >= VendorPins.MOST_RECIPES then break end
         if type(itemID) == "number" and type(offer) == "table" then
-            local row = { gold = Number(offer.gold), faction = Plain(offer.faction),
+            local row = { gold = Number(offer.gold), off = Number(offer.off), faction = Plain(offer.faction),
                 standing = Plain(offer.standing) }
             local key = { itemID, row.gold or 0, row.faction or "", row.standing or "" }
             for _, cost in ipairs(type(offer.costs) == "table" and offer.costs or {}) do
@@ -377,13 +377,15 @@ function VendorPins:RecipeVendors(itemID)
 end
 
 --- The vendors the game showed selling a recipe item, of the player's side
---- (or neither): { { npcID, name, mapID, x, y, side, gold, costs, faction,
---- standing } }, the newest seen first. Read only.
+--- (or neither): { { npcID, name, mapID, x, y, side, gold, off, shipped,
+--- costs, faction, standing } }, the newest seen first. `off` is the discount
+--- the gold already has; `shipped` gold is full price. Read only.
 function VendorPins:RecipeSellers(itemID)
     local sellers = {}
     if not itemID then return sellers end
     local mine = self.Side(Plain(Read(_G.UnitFactionGroup, "player")))
     if mine == "" then mine = nil end
+    local own = self:Store()
     for npcID, record in pairs(self:RecipeVendors(itemID)) do
         local offer = type(record) == "table" and type(record.recipes) == "table" and record.recipes[itemID]
         local side = record and record.side
@@ -391,7 +393,8 @@ function VendorPins:RecipeSellers(itemID)
             and (side == nil or side == "" or mine == nil or side == mine) then
             sellers[#sellers + 1] = {
                 npcID = npcID, name = record.name, mapID = record.mapID, x = record.x, y = record.y,
-                side = side, at = record.at or 0, gold = offer.gold, costs = offer.costs,
+                side = side, at = record.at or 0, gold = offer.gold,
+                off = offer.off, shipped = own[npcID] ~= record or nil, costs = offer.costs,
                 faction = offer.faction, standing = offer.standing,
             }
         end

@@ -336,7 +336,7 @@ function Mail:Read()
     self.lastComplete = complete
 
     self.newSales = nil
-    self:Reconcile(mails, complete)
+    self:Reconcile(mails, complete, more)
     if self.newSales and ns.SaleAlarm and ns.SaleAlarm.RestockFromMail then
         pcall(ns.SaleAlarm.RestockFromMail, ns.SaleAlarm, self.newSales)
     end
@@ -492,6 +492,12 @@ end
 -- The ledger
 --------------------------------------------------------------------------------
 
+--- The part of it that reads the same before the attachments have loaded.
+local function Prefix(mail)
+    return table.concat({ tostring(mail.sender or "?"), tostring(mail.subject or "?"),
+        tostring(mail.cod or 0) }, "|")
+end
+
 --- A stable identity for one mail.
 --
 -- Mail has no id, and indices shuffle as mail is taken, so identity has to be
@@ -504,11 +510,7 @@ end
 -- after, and the ledger wrote the sale down twice. Identity has to be the
 -- things about a mail that cannot change while it sits in the box.
 local function Fingerprint(mail)
-    local parts = {
-        tostring(mail.sender or "?"),
-        tostring(mail.subject or "?"),
-        tostring(mail.cod or 0),
-    }
+    local parts = { Prefix(mail) }
 
     -- Attachments in a fixed order, so the same mail fingerprints the same way
     -- however the client happens to hand back its slots.
@@ -957,10 +959,108 @@ function Mail:TrimLedger(ledger, now)
 end
 
 
-function Mail:Reconcile(mails, complete)
+-- Two readings of when one mail runs out can differ by this many seconds.
+local SAME_MAIL = 120
+
+--- The times in `list` with no partner in `against`, the closest paired
+--- first. `against` may be nil.
+-- @return the times left over, and the places in `against` that were used
+local function Unmatched(list, against)
+    local pairsFound = {}
+    for i, a in ipairs(list) do
+        for j, b in ipairs(against or {}) do
+            local apart = math.abs(a - b)
+            if apart <= SAME_MAIL then pairsFound[#pairsFound + 1] = { i, j, apart } end
+        end
+    end
+    table.sort(pairsFound, function(x, y)
+        if x[3] ~= y[3] then return x[3] < y[3] end
+        if x[1] ~= y[1] then return x[1] < y[1] end
+        return x[2] < y[2]
+    end)
+    local mine, theirs, over = {}, {}, {}
+    for _, pair in ipairs(pairsFound) do
+        if not mine[pair[1]] and not theirs[pair[2]] then
+            mine[pair[1]], theirs[pair[2]] = true, true
+        end
+    end
+    for i, a in ipairs(list) do if not mine[i] then over[#over + 1] = a end end
+    return over, theirs
+end
+
+--- When a mail runs out, as a clock time, or nil when the game doesn't say.
+local function RunsOut(mail)
+    local left = tonumber(mail.daysLeft)
+    return left and math.floor(time() + left * 86400 + 0.5) or nil
+end
+
+--- Mails written down before that a newer one pushed out of the box.
+--
+-- The box shows the newest 50 mails and the server holds the rest. With it
+-- full, a new mail pushes the oldest out of sight, and that one comes back
+-- when mail is taken. It read as gone, then as new, and was written down
+-- twice. A mail that is taken is gone for good though, so the two have to be
+-- told apart: a pushed out one runs out before everything still shown, and
+-- the box is as full as it was.
+--
+-- `ledger.boxBy[who]` (never rename) is the box as last read in full:
+-- `count` mails, `ends[fingerprint]` when each runs out, and
+-- `out[fingerprint]` the same for the ones pushed out.
+-- @return how many of each fingerprint came back, and how many were pushed
+--   out just now
+local function PushedOut(ledger, who, mails, complete, more)
+    ledger.boxBy = ledger.boxBy or {}
+    local box = ledger.boxBy[who]
+    if not box then return {}, {} end
+
+    local ends, oldest = {}, nil
+    for _, mail in ipairs(mails) do
+        local at = not mail.pending and RunsOut(mail)
+        if at then
+            local key = Fingerprint(mail)
+            ends[key] = ends[key] or {}
+            table.insert(ends[key], at)
+            if not oldest or at < oldest then oldest = at end
+        end
+    end
+
+    local back, pushed = {}, {}
+    for key, out in pairs(box.out) do
+        if ends[key] then
+            local arrived = Unmatched(ends[key], box.ends[key])
+            local new, used = Unmatched(arrived, out)
+            if #new < #arrived then
+                back[key] = #arrived - #new
+                local still = {}
+                for i, at in ipairs(out) do if not used[i] then still[#still + 1] = at end end
+                box.out[key] = #still > 0 and still or nil
+            end
+        end
+    end
+
+    if complete and not more then
+        box.out = {}
+    elseif complete and oldest and #mails >= box.count then
+        for key, before in pairs(box.ends) do
+            for _, at in ipairs((Unmatched(before, ends[key]))) do
+                if at <= oldest and at > time() then
+                    box.out[key] = box.out[key] or {}
+                    table.insert(box.out[key], at)
+                    pushed[key] = (pushed[key] or 0) + 1
+                end
+            end
+        end
+    end
+    return back, pushed
+end
+
+function Mail:Reconcile(mails, complete, more)
     local ledger = self:GetLedger()
     local who = ns.Config:GetCharacterKey()
     local seen, firstReading = SeenFor(ledger, who)
+    -- One that came back was written down before it left the box.
+    local back, pushed = PushedOut(ledger, who, mails, complete, more)
+    for key, count in pairs(back) do seen[key] = (seen[key] or 0) + count end
     local used = {}
     -- Only entries from earlier visits: two identical sales in this reading
     -- are two sales.
@@ -984,7 +1084,17 @@ function Mail:Reconcile(mails, complete)
     end
     local gone = {}
     for key, count in pairs(seen) do
-        if count > (inBox[key] or 0) then gone[key] = count - (inBox[key] or 0) end
+        local missing = count - (inBox[key] or 0) - (pushed[key] or 0)
+        if missing > 0 then gone[key] = missing end
+    end
+    -- Mails still loading, by sender and subject: any mail missing from this
+    -- reading may be one of them.
+    local loading = {}
+    for _, mail in ipairs(mails) do
+        if mail.pending then
+            local start = Prefix(mail)
+            loading[start] = (loading[start] or 0) + 1
+        end
     end
     -- How many of each old fingerprint turned out to be a shrunk mail.
     local shrunk = {}
@@ -1108,9 +1218,29 @@ function Mail:Reconcile(mails, complete)
 
     -- Whatever is in the box now is what has been seen. Taking a mail drops the
     -- count back, so an identical one arriving later reads as new rather than
-    -- as one already recorded.
+    -- as one already recorded. Not for a mail that may only be loading: let
+    -- go here, the next full reading wrote it down again.
     for key, count in pairs(present) do
-        seen[key] = count
+        local start = key:match("^(.*)|[^|]*$")
+        seen[key] = math.max(count, math.min(seen[key] or 0, count + (loading[start] or 0)))
+    end
+
+    -- The box as it stands, for telling a mail pushed out of it from one
+    -- taken (PushedOut). Only the mails written down or passed over.
+    if complete then
+        local ends, counted = {}, {}
+        for _, mail in ipairs(walk) do
+            local key = not mail.pending and Fingerprint(mail)
+            local at = key and RunsOut(mail)
+            if at and (counted[key] or 0) < (present[key] or 0) then
+                counted[key] = (counted[key] or 0) + 1
+                ends[key] = ends[key] or {}
+                table.insert(ends[key], at)
+            end
+        end
+        local box = ledger.boxBy[who]
+        local out = box and box.out or {}
+        ledger.boxBy[who] = #mails > 0 and { count = #mails, ends = ends, out = out } or nil
     end
 
     -- A mail that shrank lives on under its new fingerprint, so its old one

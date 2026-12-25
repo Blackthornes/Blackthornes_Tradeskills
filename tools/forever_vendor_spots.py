@@ -95,6 +95,10 @@ def clean_recipes(table):
         if item is None or lua_type(offer) != "table":
             continue
         gold = whole(offer["gold"], 1) if offer["gold"] is not None else None
+        # Seen with a Bartering discount (`off`): shipped at full price.
+        off = offer["off"]
+        if gold and isinstance(off, (int, float)) and 0 < off < 1:
+            gold = whole(int(gold / (1 - off) + 0.5), 1)
         costs = []
         for i in range(1, MOST_COSTS + 1):
             cost = offer["costs"][i] if lua_type(offer["costs"]) == "table" else None

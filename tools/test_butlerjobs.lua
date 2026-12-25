@@ -413,6 +413,44 @@ ns.db.characters[EVE] = nil
 owed = { [WITHER] = { [CY] = { [2319] = 5 } } }
 check("crafts owed to the other side are never mailed", (mailed(WITHER, 2319)), 0)
 
+print("\none pile of a material feeds one craft")
+do
+  local keptQueue, keptHeld = queue, held
+  queue = {
+    { recipeID = 10, quantity = 20, crafter = ANA },
+    { recipeID = 13, quantity = 20, crafter = ANA },
+  }
+  recipes[13] = { name = "Leather Strap", outputItemID = 77, quantityMin = 1,
+    reagents = { { itemID = 2318, quantity = 4 } } }
+  held = { [ANA] = { [2318] = 80 } }
+  local function Crafts()
+    local list = {}
+    for _, step in ipairs(Butler:Jobs()[1].steps) do
+      if step.kind == "craft" then list[step.recipeID] = step end
+    end
+    return list
+  end
+  local list = Crafts()
+  check("the first has its 80", list[10].ready, true)
+  check("the second, that needs the same 80, does not", list[13].ready, false)
+  check("and is short all of it", list[13].missing[1] and list[13].missing[1].count, 80)
+
+  held[ANA][2318] = 100
+  check("what is left goes to the second", Crafts()[13].missing[1].count, 60)
+
+  -- A craft too short to make leaves the pile to one that can be made.
+  queue[1].quantity = 50
+  held[ANA][2318] = 80
+  list = Crafts()
+  check("the one that can be made is ready", list[13].ready, true)
+  check("the big one is short the lot", list[10].missing[1].count, 200)
+  held[ANA][2318] = 160
+  queue[1].quantity = 20
+  list = Crafts()
+  check("enough for both: both ready", list[10].ready and list[13].ready, true)
+  queue, held = keptQueue, keptHeld
+end
+
 setQueue(savedQueue)
 held, owed = savedHeld, savedOwed
 ns.QueueMail.GetDeliveries = savedDeliveries

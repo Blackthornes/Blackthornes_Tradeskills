@@ -33,7 +33,7 @@ for recipeID, row in pairs(Raw.RECIPES) do
   local r = merged[recipeID]
   recipes = recipes + 1
   local least = row[4] or 1
-  local mats = Spots.MATERIALS[recipeID] or row[6]
+  local mats = row[6]
   local same = r and r.recipeID == recipeID and r.bookID == recipeID
     and r.name == row[7] and r.bookName == row[7]
     and r.skillLineID == row[1] and r.profession == Raw.PROFESSIONS[row[1]]

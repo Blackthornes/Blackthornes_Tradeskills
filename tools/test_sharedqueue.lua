@@ -421,6 +421,10 @@ local realUnitName, realRealm = UnitName, GetRealmName
 UnitName, GetRealmName = function() return "Bob" end, function() return "Forever" end
 check("a name typed as the character playing is it", QueueMail:IsPlayingName("Bob Wither"))
 check("another Bob is not", not QueueMail:IsPlayingName("Bob Stone"))
+GetRealmName = function() return "Forever Realm 3" end
+check("a realm's number differs between accounts, still the one playing",
+    QueueMail:IsPlayingName("Bob Wither-ForeverRealm7"))
+check("another realm is not", not QueueMail:IsPlayingName("Bob Wither-Dragonspine"))
 UnitName, GetRealmName = realUnitName, realRealm
 
 print("\nthe bolts mailed to Bob, before and after his mailbox")

@@ -1039,6 +1039,15 @@ local function Beats(value, alternative)
     return value > alternative
 end
 
+--- What a disenchant is worth to set against the sale: the materials lose
+--- the auction cut when they are sold. An auction sale loses the same cut, so
+--- against one the full value is fair; a vendor pays in full.
+local function AgainstSale(value, sellsAt)
+    if not value or sellsAt ~= "vendor" then return value end
+    local cut = ns.Config and ns.Config:Get("auctionCut") or 0.05
+    return math.floor(value * (1 - cut) + 0.5)
+end
+
 --- Every craft this character knows that makes something disenchantable.
 --
 -- Soulbound crafts are included on purpose: they cannot be sold, which is why
@@ -1104,7 +1113,7 @@ function Disenchant:GetCraftRows(opts)
             -- into pays for its materials (a player's report, 2026-10-02). A
             -- soulbound craft beat its vendor price and showed as a win while
             -- every one made lost money against what went into it.
-            local beatsSale = Beats(value, sells)
+            local beatsSale = Beats(AgainstSale(value, sellsAt), sells)
             local losesToMaterials = beatsSale and gain ~= nil and gain <= 0
 
             local row = {
@@ -1254,6 +1263,7 @@ function Disenchant:GetBagRows(opts)
                 sells, sellsAt = vendor, "vendor"
             end
 
+            local fair = AgainstSale(value, sells and sellsAt)
             local row = {
                 kind = "bag",
                 itemID = itemID,
@@ -1265,17 +1275,18 @@ function Disenchant:GetBagRows(opts)
                 sells = sells,
                 sellsAt = sells and sellsAt or nil,
                 soulbound = bound,
-                gain = (value and sells) and (value - sells) or value,
-                beatsSale = Beats(value, sells),
+                gain = (fair and sells) and (fair - sells) or value,
+                beatsSale = Beats(fair, sells),
                 link = link,
             }
             -- Priced by the Salvager: the plain figures stay for the
             -- detail's Plain view.
             if plain then
                 row.bySalvager = true
+                local plainFair = AgainstSale(plain.value, sells and sellsAt)
                 row.plain = { value = plain.value, partial = plain.partial,
-                    gain = sells and (plain.value - sells) or plain.value,
-                    beatsSale = Beats(plain.value, sells) }
+                    gain = sells and (plainFair - sells) or plain.value,
+                    beatsSale = Beats(plainFair, sells) }
             end
 
             -- Bought on the auction house to disenchant: no more than carried.

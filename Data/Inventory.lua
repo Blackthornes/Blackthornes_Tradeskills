@@ -359,14 +359,11 @@ function Inventory:SnapshotBank()
 
     local counts, free = {}, {}
 
-    local containers = { BANK_CONTAINER, REAGENT_BANK }
-    for bag = FIRST_BANK_BAG, LAST_BANK_BAG do
-        containers[#containers + 1] = bag
-    end
-
     local sawAnything = false
 
-    for _, bag in ipairs(containers) do
+    -- Only what the open bank shows (GetBankBags): bag -1 still answers on
+    -- a bank with tabs, with items the player can never take out.
+    for _, bag in ipairs(self:GetBankBags()) do
         local slotsOk, slots = pcall(C_Container.GetContainerNumSlots, bag)
 
         if slotsOk and slots and slots > 0 then
