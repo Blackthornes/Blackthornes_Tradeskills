@@ -1050,6 +1050,16 @@ specialty recipes, no cooldown crafts, no "Get everything" row. Tested in
   station and rod lists. Tested in `tools/test_roadfilters.lua` and
   `tools/test_forever_recipes.py`.
 
+A rank's book can be cheaper at the auction house (the owner said build it,
+2026-12-25): the Expert books for Cooking, First Aid and Fishing.
+`RoadPlan.BookAtAuction(rank)` gives the cheapest listing that is not the
+player's own while it is under the vendor's price and the scan is no older
+than `staleAfterSeconds`; the step then has `auction = true` and that price
+as its cost, says to buy it there, and has no Take Me There. Otherwise, and
+with Pick By at No Auction House, the step stays at the vendor. "Vendor
+Items at Auction:" is about materials and does not change this. The price
+is part of the plan's key. Tested in `tools/test_roadto300.lua`.
+
 ## Welcome card
 
 The owner said build it (2026-10-20, from the same mockup): the first

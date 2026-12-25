@@ -826,6 +826,83 @@ check("says how many you have", Road.Texts(paced.steps[6], "Fishing", 15, 356).t
 check("never a spot it doesn't know", Road:PlaceFor(westfall, 356), nil)
 
 do
+print("\na rank's book listed for less than its vendor charges")
+-- A player's report (2026-12-25): the road sent them across the world for
+-- the Expert Cookbook while the auction house had it for less.
+local listed, stale = {}, false
+ns.Prices.Get = function(_, id) return listed[id] end
+ns.Prices.IsStale = function() return stale end
+local function Book(line)
+  local plan
+  if line == Road.FISHING then
+    plan = Road.FishPlan({ skill = 125, max = 150, level = 30, side = "A", race = "Human", farmer = false, owned = {} })
+  else
+    plan = Road:Plan({ line = line, skill = 125, max = 150, level = 31, candidates = {} })
+  end
+  for _, step in ipairs(plan.steps) do
+    if step.how and step.how.kind == "book" then return step, plan.total end
+  end
+end
+for _, case in ipairs({
+  { 185, "Cooking", 16072, "Buy item 16072 at the auction house. It's cheaper there." },
+  { 129, "First Aid", 16084, "Buy item 16084 at the auction house. It's cheaper there." },
+  { 356, "Fishing", 16083, "Buy it at the auction house. It's cheaper there. Read it to learn Expert Fishing." },
+}) do
+  local line, name, item, words = case[1], case[2], case[3], case[4]
+  local hadLabel = ns.Util.GetItemLabel
+  ns.Util.GetItemLabel = function(id) return "Book " .. id end
+  words = words:gsub("item (%d)", "Book %1")
+  listed, stale = {}, false
+  local atVendor, vendorTotal = Book(line)
+  local vendorWords = Road.Texts(atVendor, name, 31, line).lines[1]
+  check(name .. ": none listed, the vendor", Road:PlaceFor(atVendor, line) ~= nil, true)
+  check(name .. ": the vendor's price", atVendor.cost, 10000)
+  local function AtVendor(why)
+    local step, total = Book(line)
+    check(name .. ": " .. why, Road.Texts(step, name, 31, line).lines[1], vendorWords)
+    check(name .. ": " .. why .. ", the total too", total, vendorTotal)
+  end
+  listed[item] = { rivalMin = 6000, min = 6000, quantity = 1 }
+  local step, total = Book(line)
+  check(name .. ": says to buy it there", Road.Texts(step, name, 31, line).lines[1], words)
+  check(name .. ": at that price", step.cost, 6000)
+  check(name .. ": in the road's total", vendorTotal - total, 4000)
+  check(name .. ": no way to the far vendor", Road:PlaceFor(step, line), nil)
+  listed[item] = { min = 6000, quantity = 1 }
+  check(name .. ": a scan with no owners counts", Book(line).cost, 6000)
+  stale = true
+  AtVendor("an old scan")
+  stale = false
+  listed[item] = { rivalMin = 10000, min = 10000, quantity = 1 }
+  AtVendor("the same price")
+  listed[item] = { rivalMin = 15000, min = 15000, quantity = 1 }
+  AtVendor("dearer")
+  listed[item] = { ownMin = 6000, min = 6000, quantity = 1 }
+  AtVendor("only your own listing")
+  listed[item] = { market = 6000, quantity = 0 }
+  AtVendor("sold out")
+  listed[item] = { rivalMin = 6000, min = 6000, quantity = 1 }
+  settings.roadPickBy = "noah"
+  AtVendor("Pick By: No Auction House")
+  settings.roadPickBy = nil
+  ns.Util.GetItemLabel = hadLabel
+end
+-- The kept plan follows the listing, with no new full scan.
+local cook = { line = 185, skill = 125, max = 150, name = "Cooking" }
+local function Kept()
+  for _, step in ipairs(Road:Get(cook).steps) do
+    if step.how and step.how.kind == "book" and not step.done then return step.cost end
+  end
+end
+listed = { [16072] = { rivalMin = 6000, min = 6000, quantity = 1 } }
+check("the kept plan has the listing", Kept(), 6000)
+stale = true
+check("and drops it once the scan is old", Kept(), 10000)
+ns.Prices.Get, ns.Prices.IsStale = nil, nil
+Road:Forget()
+end
+
+do
 print("\nfishing: the far zones")
 -- Dustwallow Marsh by Nat Pagle from 150 to 225, then Tanaris to 300,
 -- where every guide fishes (the owner said build it, 2026-12-01).
