@@ -71,7 +71,7 @@ local L = ns.L or setmetatable({ Format = string.format }, { __index = function(
 
 local Travel = ns.NewModule("Travel")
 
-Travel.FILE_VERSION = 11
+Travel.FILE_VERSION = 12
 
 -- Rough speeds and waits, yards a second and seconds.
 Travel.WALK_SPEED = 8
@@ -163,9 +163,45 @@ Travel.ZONE_HOP = 1000
 -- The map type the client gives a continent.
 local CONTINENT = 2
 
-local DATA = ns.TRAVEL_DATA or { flights = {}, paths = {}, docks = {}, rides = {}, teleports = {} }
+local shared = _G.BlackthornesTravel
+if type(shared) ~= "table" then
+    shared = { copies = {} }
+    _G.BlackthornesTravel = shared
+end
+
+--- The same values all the way down?
+local function Same(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for key, value in pairs(a) do
+        if not Same(value, b[key]) then return false end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then return false end
+    end
+    return true
+end
+
+--- Every Blackthornes addon ships the same travel tables, so the ones that
+--- hold the same values keep one between them: the first loaded. An addon
+--- of another version, with other values, keeps its own. Read these tables,
+--- never write to them.
+local function OneCopy(key)
+    local own = ns[key]
+    if type(own) ~= "table" then return own end
+    if type(shared.data) ~= "table" then shared.data = {} end
+    local first = shared.data[key]
+    if first == nil then
+        shared.data[key] = own
+    elseif Same(first, own) then
+        ns[key] = first
+    end
+    return ns[key]
+end
+
+local DATA = OneCopy("TRAVEL_DATA") or { flights = {}, paths = {}, docks = {}, rides = {}, teleports = {} }
 Travel.DATA = DATA
-local ZONES = ns.TRAVEL_ZONES or { maps = {}, borders = {}, inside = {}, aliases = {} }
+local ZONES = OneCopy("TRAVEL_ZONES") or { maps = {}, borders = {}, inside = {}, aliases = {} }
 Travel.ZONES = ZONES
 
 --------------------------------------------------------------------------------
@@ -352,11 +388,6 @@ Travel.Defaults = Defaults
 -- Every copy, for what the others learned
 --------------------------------------------------------------------------------
 
-local shared = _G.BlackthornesTravel
-if type(shared) ~= "table" then
-    shared = { copies = {} }
-    _G.BlackthornesTravel = shared
-end
 shared.copies = type(shared.copies) == "table" and shared.copies or {}
 shared.copies[addonName or "?"] = { version = Travel.FILE_VERSION, module = Travel }
 
@@ -956,7 +987,7 @@ Travel.PATH_JOIN = 1.5
 Travel.PATH_LEAD = 40
 Travel.PATH_LOOK = 5
 
-local PATHS = ns.TRAVEL_PATHS or {}
+local PATHS = OneCopy("TRAVEL_PATHS") or {}
 Travel.PATHS = PATHS
 
 --- Whether this copy is the one that keeps paths: the newest file, and of
