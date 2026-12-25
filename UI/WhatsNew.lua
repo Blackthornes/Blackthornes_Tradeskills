@@ -65,7 +65,7 @@ if type(Format) ~= "function" then Format = string.format end
 
 -- Raised when this file changes in a way an older copy cannot draw: the
 -- newest copy loaded builds the window.
-WhatsNew.FILE_VERSION = 8
+WhatsNew.FILE_VERSION = 9
 
 -- Seconds after login, so the window comes up once the game has settled.
 WhatsNew.DELAY = 5
@@ -405,9 +405,11 @@ end
 --- A text size in points, Text size setting included.
 local function Size(key) return ns.Theme.sizes[key] end
 
+--- The player's Font: pick. Theme works FONT out when asked, so a rawget
+--- never finds it.
 local function FontPath()
     local Theme = ns.Theme
-    local path = Theme and rawget(Theme, "FONT")
+    local path = Theme and Theme.FONT
     if type(path) == "string" then return path end
     local ok, found = pcall(function() return (GameFontNormal:GetFont()) end)
     return ok and found or [[Fonts\FRIZQT__.TTF]]

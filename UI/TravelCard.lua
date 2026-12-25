@@ -340,7 +340,9 @@ function TravelCard:RestorePlace()
     local sw = ns.SharedWindow
     local placed = sw and sw.ShelfPlace and sw.ShelfPlace(frame, "travel.shared", {
         shelf = "right",
+        -- Under the arrow or a panel it takes no room on the shelf.
         free = function()
+            if TravelCard.hung then return false end
             local saved = DB()
             return not (saved and tonumber(saved.travelCardX) and tonumber(saved.travelCardY))
         end,
@@ -378,6 +380,7 @@ function TravelCard:Hang()
         if ok and tonumber(wide) and wide > 100 then width = wide end
     end
     if where == self.where and anchor == self.anchor and width == self.width then return end
+    local was = self.where
     self.where, self.anchor, self.width = where, anchor, width
     self.hung = where ~= "free" and where or nil
     frame:SetWidth(width)
@@ -397,6 +400,12 @@ function TravelCard:Hang()
     end
     if self.close then self.close:SetShown(where ~= "panel") end
     self:Fit()
+    -- It left the shelf or came back while showing, which the shelf can't
+    -- hear: the pieces under it are laid again.
+    local sw = ns.SharedWindow
+    if was and (was == "free") ~= (where == "free") and sw and sw.ShelfChanged then
+        sw.ShelfChanged("travel.shared")
+    end
 end
 
 --- What the second line says when the arrow gives nothing.

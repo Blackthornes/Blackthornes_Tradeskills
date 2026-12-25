@@ -53,7 +53,7 @@ local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 9
+local FILE_VERSION = 10
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -614,7 +614,9 @@ local function BuildVisual(kit)
     -- Colors belong to Gold Frame: the row shows only while it is picked.
     -- It is the page's last row, so nothing below it moves.
     if hasGlass then
-        kit:OnSync(function() colorsRow:SetShown(Wanted() == "titanforged") end)
+        local function Shows() return Wanted() == "titanforged" end
+        kit.rows[#kit.rows].shows = Shows
+        kit:OnSync(function() colorsRow:SetShown(Shows()) end)
     end
     return style
 end
@@ -1326,6 +1328,7 @@ local function Plain(text)
 end
 
 --- The rows whose name has the words typed: { addon, page, where, label }.
+--- A row its page hides now (`shows` on the kit's row) is left out.
 function Window:Find(text)
     local found = {}
     local wanted = Plain(text):gsub("^%s+", ""):gsub("%s+$", "")
@@ -1333,7 +1336,7 @@ function Window:Find(text)
     for _, page in ipairs(self:AllPages()) do
         for _, row in ipairs(page.content.kit.rows) do
             local words = Plain(row.label) .. " " .. Plain(row.section)
-            if words:find(wanted, 1, true) then
+            if words:find(wanted, 1, true) and (not row.shows or row.shows()) then
                 found[#found + 1] = {
                     addon = page.addon, page = page.page, label = row.label, row = row,
                     where = (page.content.kit.where or "") .. ", " .. tostring(page.text or ""),
@@ -1344,8 +1347,33 @@ function Window:Find(text)
     return found
 end
 
+-- Room above the first result.
+local RESULTS_TOP = 6
+
+--- One more row for the results list. Its place never changes, so a search
+--- only sets its words and `hit`, the setting a click opens.
+function Window:ResultRow(results)
+    local row = results.kit:Row("", nil)
+    row.where = ns.Theme.CreateLabel(row, "small", "muted")
+    row.where:SetPoint("RIGHT", row, "RIGHT", -CONTROL_PAD, 0)
+    row:SetScript("OnMouseUp", function()
+        local hit = row.hit
+        if not hit then return end
+        if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
+        if self.find and self.find.ClearFocus then pcall(self.find.ClearFocus, self.find) end
+        self.addon = hit.addon
+        PaintItems(self.addonItems, hit.addon)
+        self:FillPages()
+        self:PickPage(hit.page)
+        self.scroll:To(hit.row.top - ROW_HEIGHT)
+    end)
+    results.rows[#results.rows + 1] = row
+    return row
+end
+
 --- The results list in the right column, one row a setting; a click opens
---- its page with the row in view.
+--- its page with the row in view. The rows are made once and used again:
+--- the game never frees a frame, and this runs on every letter typed.
 function Window:Search(text)
     if not self.frame then return end
     local found = self:Find(text)
@@ -1364,34 +1392,25 @@ function Window:Search(text)
         results:SetPoint("TOPLEFT", self.scroll.child, "TOPLEFT", 0, 0)
         results:SetWidth(self.rowsWidth)
         results.rows = {}
+        results.kit = OneSettings.NewKit(results, self.rowsWidth)
+        results.kit:Space(RESULTS_TOP)
         self.results = results
     end
     results:Show()
-    local kit = OneSettings.NewKit(results, self.rowsWidth)
-    for _, old in ipairs(results.rows) do old:Hide() end
-    results.rows = {}
-    kit:Space(6)
-    if #found == 0 then
-        kit:Row(L["Nothing found."], nil)
+    local count = math.max(1, #found)
+    for index = 1, count do
+        local row = results.rows[index] or self:ResultRow(results)
+        local hit = found[index]
+        row.hit = hit or false
+        row.labelText = hit and hit.label or L["Nothing found."]
+        row.label:SetText(row.labelText)
+        row.where:SetText(hit and hit.where or "")
+        row:Show()
     end
-    for _, hit in ipairs(found) do
-        local row = kit:Row(hit.label, nil)
-        local where = ns.Theme.CreateLabel(row, "small", "muted")
-        where:SetPoint("RIGHT", row, "RIGHT", -CONTROL_PAD, 0)
-        where:SetText(hit.where)
-        row:SetScript("OnMouseUp", function()
-            if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
-            if self.find and self.find.ClearFocus then pcall(self.find.ClearFocus, self.find) end
-            self.addon = hit.addon
-            PaintItems(self.addonItems, hit.addon)
-            self:FillPages()
-            self:PickPage(hit.page)
-            self.scroll:To(hit.row.top - ROW_HEIGHT)
-        end)
-    end
-    for _, entry in ipairs(kit.rows) do results.rows[#results.rows + 1] = entry.frame end
-    results:SetHeight(math.max(1, kit.y))
-    self.scroll:SetHeight(kit.y)
+    for index = count + 1, #results.rows do results.rows[index]:Hide() end
+    local height = RESULTS_TOP + count * ROW_HEIGHT
+    results:SetHeight(height)
+    self.scroll:SetHeight(height)
     return found
 end
 
