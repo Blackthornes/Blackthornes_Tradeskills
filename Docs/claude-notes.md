@@ -1055,7 +1055,9 @@ A rank's book can be cheaper at the auction house (the owner said build it,
 `RoadPlan.BookAtAuction(rank)` gives the cheapest listing that is not the
 player's own while it is under the vendor's price and the scan is no older
 than `staleAfterSeconds`; the step then has `auction = true` and that price
-as its cost, says to buy it there, and has no Take Me There. Otherwise, and
+as its cost, says to buy it there, and has no Take Me There. A book already
+held, just bought and in the mail too (`AHBuys.OwnedWithBuys`), sets
+`held`: read it, at no cost. Otherwise, and
 with Pick By at No Auction House, the step stays at the vendor. "Vendor
 Items at Auction:" is about materials and does not change this. The price
 is part of the plan's key. Tested in `tools/test_roadto300.lua`.

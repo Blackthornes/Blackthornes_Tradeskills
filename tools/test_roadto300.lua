@@ -885,6 +885,20 @@ for _, case in ipairs({
   settings.roadPickBy = "noah"
   AtVendor("Pick By: No Auction House")
   settings.roadPickBy = nil
+  -- Bought: whatever is listed now, the book is only left to read.
+  local hadBuys = ns.AHBuys
+  ns.AHBuys = { OwnedWithBuys = function(id) return id == item and 1 or 0 end }
+  for _, record in ipairs({ { rivalMin = 6000, min = 6000, quantity = 1 }, { quantity = 0 } }) do
+    listed[item] = record
+    local held, heldTotal = Book(line)
+    local heldWords = Road.Texts(held, name, 31, line)
+    check(name .. ": bought, the title", heldWords.title, "Learn Expert " .. name)
+    check(name .. ": bought, read it", heldWords.lines[1], "You have the book. Read it to learn Expert " .. name .. ".")
+    check(name .. ": bought, no cost", held.cost, 0)
+    check(name .. ": bought, off the total", vendorTotal - heldTotal, 10000)
+    check(name .. ": bought, no way to a vendor", Road:PlaceFor(held, line), nil)
+  end
+  ns.AHBuys = hadBuys
   ns.Util.GetItemLabel = hadLabel
 end
 -- The kept plan follows the listing, with no new full scan.
@@ -898,6 +912,9 @@ listed = { [16072] = { rivalMin = 6000, min = 6000, quantity = 1 } }
 check("the kept plan has the listing", Kept(), 6000)
 stale = true
 check("and drops it once the scan is old", Kept(), 10000)
+ns.AHBuys = { OwnedWithBuys = function() return 1 end }
+check("and follows the book once it is bought", Kept(), 0)
+ns.AHBuys = nil
 ns.Prices.Get, ns.Prices.IsStale = nil, nil
 Road:Forget()
 end

@@ -113,8 +113,8 @@ RoadPlan.RANKS = {
 --- listed there for less than its vendor charges (the owner said build it,
 --- 2026-12-25). nil keeps the step at the vendor: nothing listed, a scan
 --- too old to trust (Prices:IsStale), the same price or more, or Pick By at
---- No Auction House. Only what your own scan saw listed counts, never the
---- player's own listing or a lone low one, as at a merchant
+--- No Auction House. Only what a scan read counts, never the player's own
+--- listing or a lone low one the scan could tell apart, as at a merchant
 --- (CheaperAtAuction in Data/Vendor.lua).
 function RoadPlan.BookAtAuction(rank)
     local how, vendor = rank and rank.how, rank and rank[3]
@@ -132,18 +132,33 @@ function RoadPlan.BookAtAuction(rank)
     return nil
 end
 
+-- Is the rank's book in the bags, bank or mail, one just bought too?
+local function HasBook(rank)
+    local how, buys = rank and rank.how, ns.AHBuys
+    if not (how and how.kind == "book" and buys and buys.OwnedWithBuys) then return false end
+    local ok, count = pcall(buys.OwnedWithBuys, how.item)
+    return ok and (tonumber(count) or 0) > 0
+end
+
 -- A rank step still to do buys its book where it is cheaper: `auction` is
--- set and the step's cost is the listing's.
+-- set and the step's cost is the listing's. A book already bought (`held`)
+-- is only left to read.
 local function PriceBook(step)
-    local price = not step.done and RoadPlan.BookAtAuction(step.rank)
+    if step.done then return step end
+    if HasBook(step.rank) then
+        step.held, step.cost = true, 0
+        return step
+    end
+    local price = RoadPlan.BookAtAuction(step.rank)
     if price then step.auction, step.cost = true, price end
     return step
 end
 
--- The part of the plan's key for the profession's book: its price at the
--- auction house while that is the place to buy it.
+-- The part of the plan's key for the profession's book: held, or its price
+-- at the auction house while that is the place to buy it.
 local function BookKey(line)
     for _, rank in ipairs(RoadPlan.RANKS[line] or {}) do
+        if HasBook(rank) then return "held" end
         local price = RoadPlan.BookAtAuction(rank)
         if price then return tostring(price) end
     end
@@ -1798,8 +1813,8 @@ function RoadPlan:PlaceFor(step, line)
     if not step then return nil end
     -- A zone to fish: only your own best spot there, never a made up one.
     if step.kind == "fish" then return step.best and step.best.place or nil end
-    -- A book to buy at the auction house: the vendor is not the way.
-    if step.auction then return nil end
+    -- A book to buy at the auction house, or bought: the vendor is not the way.
+    if step.auction or step.held then return nil end
     if step.kind == "trainer" and step.how then
         local now = RoadPlan.HowNow(step.how)
         return now and now.place
@@ -2151,6 +2166,8 @@ function RoadPlan.FishTexts(step, professionName, level, current)
         texts.title = L.Format("Train Apprentice %s", professionName)
     elseif index == 2 then
         texts.title = L.Format("Train Journeyman %s", professionName)
+    elseif index == 3 and step.held then
+        texts.title = L.Format("Learn Expert %s", professionName)
     elseif index == 3 then
         texts.title = L.Format("Buy %s", RoadPlan.ItemName(step.how.item, step.how.title))
     else
@@ -2166,6 +2183,8 @@ function RoadPlan.FishTexts(step, professionName, level, current)
         if place and place.zone then
             texts.lines[1] = L.Format("%s trainer in %s", professionName, ns.LearnNext.ZoneName(place))
         end
+    elseif step.held then
+        texts.lines[1] = L.Format("You have the book. Read it to learn Expert %s.", professionName)
     elseif index == 3 and step.auction then
         texts.lines[1] = L.Format("Buy it at the auction house. It's cheaper there. Read it to learn Expert %s.",
             professionName)
@@ -2259,7 +2278,9 @@ function RoadPlan.Texts(step, professionName, level, line)
             texts.range = L.Format("at %d, raises your cap to %d", step.at, step.cap)
         end
         local now = step.how and not step.done and RoadPlan.HowNow(step.how)
-        if step.auction then
+        if step.held then
+            texts.lines = { L.Format("You have the book. Read it to learn Expert %s.", professionName) }
+        elseif step.auction then
             texts.lines = { L.Format("Buy %s at the auction house. It's cheaper there.",
                 ItemName(step.how.item, step.how.title)) }
         elseif now and now.kind == "book" then
