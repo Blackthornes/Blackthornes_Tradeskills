@@ -985,7 +985,7 @@ end
 --           known
 --   newest  when the newest mail seen so far runs out
 --   most    the most mails the box has listed
---   total   the last reading's total
+--   at      when the list last read came in
 --   spare   by fingerprint, how many that came back were not counted again,
 --           less the mails passed over as an old look-alike that had just
 --           been taken. Above 0, the next such mail is written down. Below
@@ -1077,21 +1077,24 @@ local function OutOfSight(box, mails, ends, total)
     return now, {}, pushed
 end
 
--- The days left as last read this session, by character: { [daysLeft] = true }.
-local lastLeft = {}
+-- What was last read this session, by character:
+-- { count, total, left = { [daysLeft] = true } }.
+local lastRead = {}
 
 --- Is this a new list from the server? If the client keeps the days left as
 --- the server sent them, an old list read again gives the very same numbers,
---- and its mails seem to run out later than they do.
-local function NewList(who, mails)
-    local before, now, new = lastLeft[who], {}, false
+--- and its mails would seem to run out later than they do.
+local function NewList(who, mails, total)
+    local before, left = lastRead[who], {}
+    -- Only a new list can hold more than before.
+    local new = before ~= nil and (#mails > before.count or (total or 0) > before.total)
     for _, mail in ipairs(mails) do
         if mail.daysLeft then
-            now[mail.daysLeft] = true
-            if not (before and before[mail.daysLeft]) then new = true end
+            left[mail.daysLeft] = true
+            if not (before and before.left[mail.daysLeft]) then new = true end
         end
     end
-    if new or not before then lastLeft[who] = now end
+    lastRead[who] = { count = #mails, total = total or 0, left = left }
     return new
 end
 
@@ -1130,14 +1133,15 @@ local function SettleBox(ledger, who, mails, total, seen)
     local box = ledger.boxBy[who] or { most = 0, spare = {} }
     ledger.boxBy[who] = box
 
-    local ends = {}
+    local newList, ends = NewList(who, mails, total), {}
+    if newList or not box.at then box.at = time() end
     for index, mail in ipairs(mails) do
         local left = tonumber(mail.daysLeft)
-        ends[index] = left and math.floor(time() + left * 86400 + 0.5) or nil
+        ends[index] = left and math.floor(box.at + left * 86400 + 0.5) or nil
     end
 
     local hidden, back, pushed = OutOfSight(box, mails, ends, total)
-    local newList, spare, loading = NewList(who, mails), box.spare, {}
+    local spare, loading = box.spare, {}
 
     -- One pushed out is not in the box, so a new look-alike is a new sale.
     for _, key in ipairs(pushed) do
@@ -1207,16 +1211,11 @@ local function KeepBox(settled, mails, total, noted)
         end
     end
 
-    local before = box.shown
-    local same = before and #before == count and box.total == total
-    box.total = total
     if hidden then box.most = math.max(box.most, count) end
     box.hidden, box.shown = hidden, {}
     for index, mail in ipairs(mails) do
         local key = noted[mail] or settled.back[mail] or false
-        local at = ends[index]
-        if same and before[index].key == key then at = before[index].ends or at end
-        box.shown[index] = { key = key, ends = at }
+        box.shown[index] = { key = key, ends = ends[index] }
     end
 end
 
