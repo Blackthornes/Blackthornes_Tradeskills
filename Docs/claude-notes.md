@@ -856,6 +856,22 @@ map). Sources agree Expert is 125 (level 20) and Artisan 200 (level 35); a
 player said Expert Leatherworking needed 150, most likely because the
 Arathi trainer was the wrong one. Tested in `tools/test_learnnext.lua`.
 
+The road stays on what it queued (a player's report, 2026-12-25: after
+Queue To 300 and the shopping, a price moved and the road asked for other
+recipes). Queue Step and Queue To keep the stretch of skill each craft is
+for on its queue entry, or on its `queueBuys` lines while the recipe is
+still to learn: `roadSpans` = `{ { by (GUID), line, pick, from, to } }`
+(never rename it). `RoadPlan:Plan` takes them as `opts.kept`
+(`RoadPlan.Kept`, `Queue:RoadKept`) and stays on each craft over its
+stretch while crafts are left, whatever prices do; past that the cheapest
+wins as before. Taking the craft off the queue lets it go. So does Skip
+This Recipe, and a Pick By other than the one it was queued with. Queue To
+starts its stretches afresh (`Queue:ForgetRoad`). `Queue:QueueLearned`
+hands them from the buy lines to the queued craft. An alt's road
+(`AltLevelUp`) reads that alt's. Crafts queued before this carry no
+stretch until Queue To is pressed again. Tested in
+`tools/test_roadkeeps.lua`.
+
 ### Trainer recipes from the trainer's window (2026-11-19)
 
 A player's report: Road to 300 never offered Forever's new trainer recipes

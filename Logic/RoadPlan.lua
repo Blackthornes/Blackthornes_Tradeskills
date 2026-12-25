@@ -29,6 +29,9 @@
 -- Since 2026-11-26 also "fewest" (fewest materials a point) and "noah" (no
 -- auction house), and Stop At (`roadStopAt`): the road ends at 150, 225 or
 -- 300. Skips are kept per character (`roadSkippedBy`).
+--
+-- Once steps are queued the road stays on them (2026-12-25), so a price
+-- that moves never wastes what was bought: Queue:RoadKept.
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -1058,6 +1061,8 @@ end
 -- @param opts.pickBy      "lowest" (the default) or "real"
 -- @param opts.valueOwned  false: what is owned is free when picking; nil reads
 --                         Charge for Own Materials
+-- @param opts.kept        what this road already queued (Queue:RoadKept):
+--                         it stays on those crafts, whatever prices do
 -- @return { steps, current, total, saved, back, stuck, skill, max, pickBy }
 function RoadPlan:Plan(opts)
     if opts.line == RoadPlan.FISHING then return RoadPlan.FishPlan(opts) end
@@ -1131,9 +1136,10 @@ function RoadPlan:Plan(opts)
             favorUsed = favorUsed + place.favor
         end
     end
+    local paid -- the recipe the step being walked buys: its favor is spent
     local function Usable(candidate, skill)
         local place = candidate.place
-        if place and place.favor and not candidate.known and not learned[candidate.record.recipeID]
+        if place and place.favor and candidate ~= paid and not candidate.known and not learned[candidate.record.recipeID]
             and place.favor > favorLeft then
             return false
         end
@@ -1165,6 +1171,28 @@ function RoadPlan:Plan(opts)
         for _, reagent in ipairs(candidate.price and candidate.price.reagents or {}) do
             spareLeft[reagent.itemID] = Spare(reagent.itemID) - (reagent.quantity or 1) * crafts
         end
+    end
+
+    -- What this road already queued: its materials may be bought, so the
+    -- road stays on each craft over the stretch it was queued for, while
+    -- crafts are left (a player's report, 2026-12-25).
+    local queuedLeft, queued = {}, {}
+    for _, candidate in ipairs(candidates) do
+        local have = opts.kept and opts.kept[candidate.record.recipeID]
+        if have then
+            queuedLeft[candidate] = have.crafts
+            queued[#queued + 1] = candidate
+        end
+    end
+    local function Queued(skill)
+        if #queued == 0 then return nil end
+        return (Best(queued, skill, learned, pick, spare, function(candidate)
+            if queuedLeft[candidate] <= 0 or not Usable(candidate, skill) then return false end
+            for _, span in ipairs(opts.kept[candidate.record.recipeID].spans) do
+                if skill >= span.from and skill < span.to then return true end
+            end
+            return false
+        end))
     end
 
     -- The cap a rank set raises it to, the first rank still to train.
@@ -1200,7 +1228,7 @@ function RoadPlan:Plan(opts)
 
                 local sp = not done and spare or nil
                 local usable = not done and Usable or nil
-                local candidate = Best(candidates, p, learned, pick, sp, usable)
+                local candidate = not done and Queued(p) or Best(candidates, p, learned, pick, sp, usable)
                 if not candidate then
                     if not done then stuck = p end
                     break
@@ -1237,6 +1265,7 @@ function RoadPlan:Plan(opts)
                 local buys = not done and not candidate.known and not learned[record.recipeID]
                     and candidate.place
                 if buys then Spend(buys) end
+                paid = buys and candidate or nil
                 local yellow, green, grey = RoadPlan.Edges(record)
                 local tier = RoadPlan.Band(record, p)
                 local orange = tier == "optimal"
@@ -1248,11 +1277,20 @@ function RoadPlan:Plan(opts)
                     local these = 1 / RoadPlan.Chance(record, q)
                     crafts = crafts + these
                     if sp then UseUp(candidate, these) end
+                    if not done and queuedLeft[candidate] then
+                        queuedLeft[candidate] = queuedLeft[candidate] - these
+                    end
                     q = q + 1
-                    local other, otherCost = Best(candidates, q, learned, pick, sp, usable)
-                    local mine = PointCost(candidate, q, learned, pick, sp)
-                    local switch = other and other ~= candidate and otherCost and mine
-                        and otherCost < mine * RoadPlan.SWITCH
+                    local stay = not done and Queued(q)
+                    local switch
+                    if stay then
+                        switch = stay ~= candidate
+                    else
+                        local other, otherCost = Best(candidates, q, learned, pick, sp, usable)
+                        local mine = PointCost(candidate, q, learned, pick, sp)
+                        switch = other and other ~= candidate and otherCost and mine
+                            and otherCost < mine * RoadPlan.SWITCH
+                    end
                 until q >= limit or switch
 
                 local step = {
@@ -1477,6 +1515,14 @@ function RoadPlan.Level()
     return ok and level or 0
 end
 
+--- What a character's road queued, picked by today's Pick By, or nil.
+function RoadPlan.Kept(line, who)
+    local queue = ns.Queue
+    if not (who and queue and queue.RoadKept) then return nil end
+    local ok, kept = pcall(queue.RoadKept, queue, line, who, RoadPlan.PickBy())
+    return ok and kept or nil
+end
+
 local function Key(profession, level)
     local db = ns.db and ns.db.characters
     local me = ns.Config and ns.Config:GetCharacterKey()
@@ -1526,7 +1572,7 @@ function RoadPlan:Get(profession, onReady)
         local plan = self:Plan({
             line = profession.line, skill = profession.skill, max = profession.max,
             level = level, candidates = candidates, pickBy = RoadPlan.PickBy(),
-            stop = RoadPlan.StopAt(),
+            stop = RoadPlan.StopAt(), kept = RoadPlan.Kept(profession.line, Me()),
         })
         plan.professionName = profession.name
         kept[profession.line] = { key = key, plan = plan }
@@ -1590,17 +1636,20 @@ function RoadPlan:QueueStep(step, plan)
     if plan and queue.SetRoadBuys then
         pcall(queue.SetRoadBuys, queue, plan.line, {}, plan.professionName)
     end
+    -- The stretch it is for, so the road stays on it once it is queued.
+    local span = plan and { by = Me(), line = plan.line, pick = plan.pickBy, from = step.from, to = step.to }
     if not RoadPlan.StillToLearn(step) and queue.Ensure then
         local ok, done = pcall(queue.Ensure, queue, step.recipeID, step.queueCrafts or step.crafts)
         if ok and done and queue.MarkRoadStep then
-            pcall(queue.MarkRoadStep, queue, step.recipeID, plan and plan.line)
+            pcall(queue.MarkRoadStep, queue, step.recipeID, plan and plan.line, span)
         end
         return ok and done and true or false
     end
     if not queue.EnsureBuy then return false end
     -- With the crafts kept on each line, so they go in the queue by
     -- themselves once the recipe is learned (Queue:QueueLearned).
-    local forRecipe = { recipeID = step.recipeID, name = step.name, crafts = step.queueCrafts or step.crafts }
+    local forRecipe = { recipeID = step.recipeID, name = step.name, crafts = step.queueCrafts or step.crafts,
+        span = span }
     local any = false
     for _, need in ipairs(step.queueNeeds or step.needs or {}) do
         if need.count > 0 then
@@ -1615,8 +1664,11 @@ end
 -- @return how many steps went on
 function RoadPlan:QueueAll(plan)
     local count = 0
+    if plan and ns.Queue and ns.Queue.ForgetRoad then
+        pcall(ns.Queue.ForgetRoad, ns.Queue, plan.line, Me(), plan.pickBy)
+    end
     for _, step in ipairs(plan and plan.steps or {}) do
-        if not step.done and step.kind == "craft" and self:QueueStep(step) then count = count + 1 end
+        if not step.done and step.kind == "craft" and self:QueueStep(step, plan) then count = count + 1 end
     end
     -- Every step is queued now, so the queue counts all their vials, and
     -- no line for this road is left from before.

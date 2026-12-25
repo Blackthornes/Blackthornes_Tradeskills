@@ -193,7 +193,7 @@ local function Walk(task)
     local ok, plan = pcall(road.Plan, road, {
         line = task.line, skill = task.skill, max = task.max, level = tonumber(task.alt.record.level) or 0,
         candidates = task.candidates, owned = owned, pickBy = road.PickBy(), stop = road.TARGET,
-        valueOwned = true,
+        valueOwned = true, kept = road.Kept and road.Kept(task.line, task.alt.key),
     })
     local needs = {}
     if not ok or type(plan) ~= "table" then return needs end
