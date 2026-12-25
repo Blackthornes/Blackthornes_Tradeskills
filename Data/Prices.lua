@@ -1000,6 +1000,13 @@ function Prices:NoteBought(itemID, unitPrice, quantity, askedAt)
     if record.ignoredLow and (not cheapest or record.ignoredLow < cheapest) then cheapest = record.ignoredLow end
     if not cheapest then return false end
     if paid and paid < cheapest - 1 then return false end
+    -- Bought from one suffix's listings: the cheaper ones on record are of
+    -- other suffixes and still there, only one fewer is listed.
+    if paid and paid > cheapest + 1 and (self.suffixLookAt[itemID] or 0) >= (record.seen or 0) then
+        record.quantity = math.max(0, (tonumber(record.quantity) or 0) - quantity)
+        self:Touch(itemID)
+        return true
+    end
     local unitPrice = paid or cheapest
 
     local left = quantity
@@ -2196,6 +2203,8 @@ function Prices:RecordSuffixLook(itemID, suffix, listings, scannedAt, partial)
         self.suffixLookAt[itemID] = scannedAt
         self:CommitSuffixes(itemID, { [suffix] = listings }, scannedAt)
     else
+        -- Never seen before: kept as none listed, not as never looked at.
+        if not self:GetTable()[itemID] then self:RecordEmpty(itemID, scannedAt) end
         self:RecordSuffixEmpty(itemID, suffix, scannedAt)
     end
 

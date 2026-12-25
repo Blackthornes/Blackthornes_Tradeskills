@@ -304,6 +304,19 @@ do
     Prices:NoteBought(LEAD_BAND, 3000, 1, asked)
     check("the ones left, read before the buy was confirmed, stay", Prices:Get(LEAD_BAND).rivalMin == 3000)
 
+    -- A dear Wolf bought: the cheaper Bears are still up.
+    Scanned(40000)
+    Rows(2, 40000)
+    Look(false)
+    Prices:NoteBought(LEAD_BAND, 40000, 1, wall)
+    check("buying a dear one leaves the cheaper suffixes", Prices:Get(LEAD_BAND).rivalMin == 5000
+        and Prices:Get(LEAD_BAND).quantity == 49)
+    priceTable[LEAD_BAND] = nil
+    Rows(0)
+    Look(true)
+    check("never scanned and none found: none listed", Prices:Get(LEAD_BAND).quantity == 0
+        and Prices:Get(LEAD_BAND).market == nil)
+
     -- An old look's cheapest is someone else's, never called yours.
     Scanned(40000)
     wall = wall + 5 * 86400
