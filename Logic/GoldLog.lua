@@ -708,6 +708,26 @@ function GoldLog:Totals(bins)
     return totals
 end
 
+--- Today's net alone: Totals(Bins("today")).net, added up without making
+--- the hour bars. The gold bar asks each time your gold moves. Keep it in
+--- step with Bins and Totals.
+function GoldLog:NetToday(now)
+    local midnight = GoldLog.DayStart(now or time())
+    local net = 0
+    for key, bucket in pairs(self:GetLog().hours) do
+        local index = type(key) == "number" and math.floor((key - midnight) / HOUR)
+        if index and index >= 0 and index < 24 and type(bucket) == "table" then
+            for source, line in pairs(bucket) do
+                local info = SOURCE_BY_KEY[source]
+                if info and not info.moved and type(line) == "table" then
+                    net = net + (tonumber(line.i) or 0) - (tonumber(line.o) or 0)
+                end
+            end
+        end
+    end
+    return net
+end
+
 --- Days with anything written down, newest first, as YYYYMMDD.
 function GoldLog:Days()
     local days = {}
