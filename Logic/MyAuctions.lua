@@ -75,7 +75,7 @@ function MyAuctions:Judge(itemID, unit, link)
 
     local suffix = link and ns.Util and ns.Util.LinkSuffix and ns.Util.LinkSuffix(link)
     local record = suffix and Prices.GetTable and Prices:GetTable()[itemID]
-    if suffix and type(record) == "table" and type(record.suffixes) == "table" and Prices.GetSuffixEntry then
+    if suffix and type(record) == "table" and record.suffixes and Prices.GetSuffixEntry then
         if not unit then return "unknown" end
         local entry = Prices:GetSuffixEntry(itemID, suffix)
         local seen = entry and tonumber(entry.seen)

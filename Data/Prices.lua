@@ -289,7 +289,10 @@ function Prices:PackAll()
             if type(record) == "table" then
                 if Prices.PackRecord(record) then packed = packed + 1 end
                 if Prices.PackTrendRecord(record) then trends = trends + 1 end
-                if type(record.suffixes) == "table" then
+                if type(record.suffixes) == "string" then
+                    -- Packed for play: the save keeps the rows as tables.
+                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+                elseif type(record.suffixes) == "table" then
                     for _, entry in pairs(record.suffixes) do
                         if Prices.PackRecord(entry) then packed = packed + 1 end
                     end
@@ -1252,20 +1255,29 @@ function Prices:OnSale()
     if not last then return out, nil end
     local keep = ns.Config and ns.Config.Get and ns.Config:Get("staleAfterSeconds") or 172800
     local oldest = time() - keep
+    -- Each suffix's bonus, read once: asked for one suffix at a time
+    -- (SuffixLink), every bonus was walked for every roll.
+    local bonusOf = {}
+    local words = type(ns.db) == "table" and ns.db.suffixWords
+    local bonuses = type(words) == "table" and words.bonuses
+    for bonus, suffix in pairs(type(bonuses) == "table" and bonuses or {}) do
+        if bonusOf[suffix] == nil then bonusOf[suffix] = bonus end
+    end
     for itemID, record in pairs(self:GetTable()) do
         if type(itemID) == "number" and type(record) == "table" and (tonumber(record.seen) or 0) >= oldest
             and (tonumber(record.quantity) or 0) > 0 then
             local price = Prices.LowestListed(record) or record.ignoredLow
             if price then
                 local entry = { price = price, count = record.quantity, seen = record.seen }
-                if type(record.suffixes) == "table" then
-                    for suffix, roll in pairs(record.suffixes) do
-                        local cost = type(roll) == "table" and (tonumber(roll.min) or tonumber(roll.rival))
-                        if cost and (tonumber(roll.seen) or 0) >= oldest and (tonumber(roll.quantity) or 1) > 0 then
-                            local link = Prices.SuffixLink(itemID, suffix)
-                            if link then
+                if record.suffixes then
+                    for suffix, seen, min, rival, quantity in Prices.EachSuffixPrice(record) do
+                        local cost = tonumber(min) or tonumber(rival)
+                        if cost and (tonumber(seen) or 0) >= oldest and (tonumber(quantity) or 1) > 0 then
+                            local bonus = bonusOf[tonumber(suffix)]
+                            if bonus then
+                                local link = ("item:%d::::::::::::1:%d"):format(itemID, bonus)
                                 entry.rolls = entry.rolls or {}
-                                entry.rolls[#entry.rolls + 1] = { link = link, price = cost, count = roll.quantity }
+                                entry.rolls[#entry.rolls + 1] = { link = link, price = cost, count = quantity }
                             end
                         end
                     end
@@ -1601,6 +1613,241 @@ function Prices.SuffixOf(link)
     return Util.LinkSuffix(link)
 end
 
+--------------------------------------------------------------------------------
+-- Suffix rows packed while playing (2026-12-25, less memory)
+--
+-- One item can keep forty suffix rows, each a table of its own, and on a big
+-- save they were nearly half of what the whole save takes in memory. Few are
+-- ever looked at in one sitting. So a while after login each item's rows are
+-- put into one string on `record.suffixes`, a few items a frame, and an item
+-- that gets a new reading is a table again until it has been quiet a while.
+-- At logout every one is a table again (PackAll): the save keeps its shape.
+--
+-- Never read `record.suffixes` as a table. GetSuffixEntry, GetSuffixValue,
+-- SuffixCount, SuffixRows and EachSuffix answer from the string without
+-- unpacking it; SuffixTable gives every row, to read only; LooseSuffixes
+-- makes it a table again, to write to.
+--
+-- The string: how many rows, then the rows, the longest unseen first:
+--   "2|14310:market:seen:min:rival:quantity:odd:readings|14311:...|"
+-- An empty field is a missing value; odd is "u" or "d" (up or down) and its
+-- count; "-" is no readings kept at all. Rows holding anything else are left as they are, and a string is
+-- kept only when it reads back exactly the same.
+--------------------------------------------------------------------------------
+
+-- Seconds after login, and after a new reading, before rows are packed, and
+-- how much of a frame that may take.
+Prices.SUFFIX_PACK_FIRST = 90
+Prices.SUFFIX_PACK_AGAIN = 120
+Prices.SUFFIX_PACK_MS = 1
+
+local ROW = "^(%-?%d+):(%d+):(%d+):(%d*):(%d*):(%d*):([^:]*):([^|]*)|()"
+
+-- A whole number the string keeps exactly, or nil (allowed with `empty`).
+local function Whole(v, empty)
+    if v == nil then return empty end
+    return type(v) == "number" and v >= 0 and v < 1e14 and v % 1 == 0
+end
+
+local ROW_FIELDS = { market = true, seen = true, min = true, rival = true, quantity = true, odd = true,
+    history = true }
+
+local function Packable(suffix, entry)
+    if type(suffix) ~= "number" or not Whole(math.abs(suffix)) or type(entry) ~= "table" then return false end
+    for field in pairs(entry) do
+        if not ROW_FIELDS[field] then return false end
+    end
+    if not (Whole(entry.market) and Whole(entry.seen) and Whole(entry.min, true) and Whole(entry.rival, true)
+        and Whole(entry.quantity, true)) then return false end
+    local odd = entry.odd
+    if odd ~= nil then
+        if type(odd) ~= "table" or type(odd.up) ~= "boolean" or not Whole(odd.n) then return false end
+        for field in pairs(odd) do
+            if field ~= "up" and field ~= "n" then return false end
+        end
+    end
+    Prices.PackRecord(entry)
+    local history = entry.history
+    return history == nil or (type(history) == "string" and not history:find("[|:]") and history ~= "-")
+end
+
+local function RowEntry(market, seen, min, rival, quantity, odd, history)
+    return {
+        market = tonumber(market), seen = tonumber(seen), min = tonumber(min), rival = tonumber(rival),
+        quantity = tonumber(quantity),
+        odd = odd ~= "" and { up = odd:byte() == 117, n = tonumber(odd:sub(2)) } or nil,
+        history = history ~= "-" and history or nil,
+    }
+end
+
+-- One suffix's row out of the string, its values still text: suffix, market,
+-- seen, min, rival, quantity, odd, readings. Nil when it isn't there.
+local function PackedRow(text, suffix)
+    local at = text:find(("|%d:"):format(suffix), 1, true)
+    if at then return text:match(ROW, at + 1) end
+end
+
+--- Packed suffix rows as a new table.
+function Prices.UnpackSuffixes(text)
+    local rows = {}
+    if type(text) ~= "string" then return rows end
+    local at = (text:find("|", 1, true) or #text) + 1
+    while true do
+        local suffix, market, seen, min, rival, quantity, odd, history, after = text:match(ROW, at)
+        if not suffix then return rows end
+        rows[tonumber(suffix)] = RowEntry(market, seen, min, rival, quantity, odd, history)
+        at = after
+    end
+end
+
+local function SameRow(a, b)
+    if type(a) ~= "table" or a.market ~= b.market or a.seen ~= b.seen or a.min ~= b.min
+        or a.rival ~= b.rival or a.quantity ~= b.quantity or a.history ~= b.history then return false end
+    if a.odd == nil or b.odd == nil then return a.odd == b.odd end
+    return a.odd.up == b.odd.up and a.odd.n == b.odd.n
+end
+
+--- One item's suffix rows into one string, in place. True when they were
+--- packed; rows that would not read back the same are left as they are.
+function Prices.PackSuffixes(record)
+    local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) ~= "table" then return false end
+    local order = {}
+    for suffix, entry in pairs(suffixes) do
+        if not Packable(suffix, entry) then return false end
+        order[#order + 1] = suffix
+    end
+    if #order == 0 then return false end
+    table.sort(order, function(a, b)
+        local seenA, seenB = suffixes[a].seen, suffixes[b].seen
+        if seenA ~= seenB then return seenA < seenB end
+        return a < b
+    end)
+
+    local parts = { #order .. "|" }
+    for _, suffix in ipairs(order) do
+        local entry = suffixes[suffix]
+        local odd = entry.odd
+        parts[#parts + 1] = table.concat({ suffix, entry.market, entry.seen, entry.min or "", entry.rival or "",
+            entry.quantity or "", odd and ((odd.up and "u" or "d") .. odd.n) or "", entry.history or "-" }, ":")
+    end
+    local text = parts[1] .. table.concat(parts, "|", 2) .. "|"
+
+    local back, count = Prices.UnpackSuffixes(text), 0
+    for suffix, entry in pairs(back) do
+        count = count + 1
+        if not SameRow(suffixes[suffix], entry) then return false end
+    end
+    if count ~= #order then return false end
+    record.suffixes = text
+    return true
+end
+
+--- Every suffix row of a record, to read only: packed ones come as a copy.
+--- Nil when it keeps none.
+function Prices.SuffixTable(record)
+    local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then return Prices.UnpackSuffixes(suffixes) end
+    return type(suffixes) == "table" and suffixes or nil
+end
+
+--- for suffix in Prices.EachSuffix(record.suffixes): the suffixes alone.
+function Prices.EachSuffix(suffixes)
+    if type(suffixes) ~= "string" then return pairs(suffixes) end
+    local at = (suffixes:find("|", 1, true) or #suffixes) + 1
+    return function()
+        local suffix, after = suffixes:match("^(%-?%d+)[^|]*|()", at)
+        at = after
+        return tonumber(suffix)
+    end
+end
+
+--- for suffix, seen, min, rival, quantity in Prices.EachSuffixPrice(record):
+--- each row's price in its last reading, with no copy made of the rows.
+function Prices.EachSuffixPrice(record)
+    local suffixes = record.suffixes
+    if type(suffixes) == "string" then
+        local at = (suffixes:find("|", 1, true) or #suffixes) + 1
+        return function()
+            local suffix, seen, min, rival, quantity, after = suffixes:match(
+                "^(%-?%d+):%d+:(%d+):(%d*):(%d*):(%d*)[^|]*|()", at)
+            if not suffix then return nil end
+            at = after
+            return tonumber(suffix), tonumber(seen), tonumber(min), tonumber(rival), tonumber(quantity)
+        end
+    end
+    if type(suffixes) ~= "table" then suffixes = {} end
+    local suffix, row
+    return function()
+        repeat
+            suffix, row = next(suffixes, suffix)
+        until type(row) == "table" or suffix == nil
+        if suffix ~= nil then return suffix, row.seen, row.min, row.rival, row.quantity end
+    end
+end
+
+-- Records whose suffix rows are tables and wait to be packed.
+local loose = setmetatable({}, { __mode = "k" })
+local packWorker, packWaiting, packListed
+
+--- A record's suffix rows as the table kept on it, to write to, or nil when
+--- it keeps none. They are packed again after a while.
+function Prices.LooseSuffixes(record)
+    if type(record.suffixes) == "string" then record.suffixes = Prices.UnpackSuffixes(record.suffixes) end
+    if type(record.suffixes) ~= "table" then return nil end
+    loose[record] = true
+    Prices:PackSuffixesSoon()
+    return record.suffixes
+end
+
+-- Never beside a scan or in a fight.
+local function PackMustWait()
+    local scanner = ns.Scanner
+    if scanner and (scanner.isScanning or scanner.isReading) then return true end
+    return type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown() and true or false
+end
+
+local function PackOne(record)
+    if PackMustWait() then
+        packWorker:Cancel()
+        Prices:PackSuffixesSoon()
+        return
+    end
+    loose[record] = nil
+    Prices.PackSuffixes(record)
+end
+
+local function PackLoose()
+    packWaiting = nil
+    if PackMustWait() or (packWorker and packWorker:IsRunning()) then return Prices:PackSuffixesSoon() end
+    if not packListed then
+        -- The first time: everything the save came with.
+        packListed = true
+        for _, prices in Prices.EachPriceTable(true) do
+            for _, record in pairs(prices) do
+                if type(record) == "table" and type(record.suffixes) == "table" then loose[record] = true end
+            end
+        end
+    end
+    local list = {}
+    for record in pairs(loose) do list[#list + 1] = record end
+    if #list == 0 then return end
+    packWorker = packWorker or Util.NewWorker({ onItem = PackOne, budgetMs = Prices.SUFFIX_PACK_MS,
+        onDone = function(worker) worker.items = {} end,
+        onCancel = function(worker) worker.items = {} end })
+    packWorker:Start(list)
+end
+
+--- Pack what waits, `delay` seconds from now. One wait at a time.
+function Prices:PackSuffixesSoon(delay)
+    if packWaiting or not (Util.NewWorker and type(C_Timer) == "table" and C_Timer.After) then return end
+    packWaiting = true
+    -- Never at once, under the caller that is writing the rows.
+    local waited = false
+    C_Timer.After(delay or Prices.SUFFIX_PACK_AGAIN, function() if waited then PackLoose() end end)
+    waited = true
+end
+
 --- Keep one suffix's reading. Only beside a price the item already has.
 -- `rival` is the cheapest listing not yours, nil when every one is yours.
 function Prices:RecordSuffix(itemID, suffix, marketValue, minBuyout, rival, quantity, scannedAt)
@@ -1614,11 +1861,8 @@ function Prices:RecordSuffix(itemID, suffix, marketValue, minBuyout, rival, quan
     if not Prices.IsCredible(minBuyout) then minBuyout = nil end
     if not Prices.IsCredible(rival) then rival = nil end
 
-    local suffixes = record.suffixes
-    if type(suffixes) ~= "table" then
-        suffixes = {}
-        record.suffixes = suffixes
-    end
+    if type(record.suffixes) ~= "string" and type(record.suffixes) ~= "table" then record.suffixes = {} end
+    local suffixes = Prices.LooseSuffixes(record)
 
     local entry = suffixes[suffix]
     if type(entry) ~= "table" then
@@ -1674,6 +1918,13 @@ function Prices:GetSuffixValue(itemID, suffix, which)
     if not (itemID and suffix and suffix ~= 0) then return nil end
     local record = self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then
+        local _, market, seen, min, rival = PackedRow(suffixes, suffix)
+        if not market or tonumber(seen) < time() - Prices.SUFFIX_KEEP then return nil end
+        if which == "rival" then return tonumber(rival) end
+        if which == "min" or which == "lowest" then return tonumber(min) or tonumber(market) end
+        return tonumber(market)
+    end
     local entry = type(suffixes) == "table" and suffixes[suffix]
     if type(entry) ~= "table" then return nil end
     if (tonumber(entry.seen) or 0) < time() - Prices.SUFFIX_KEEP then return nil end
@@ -1683,12 +1934,17 @@ function Prices:GetSuffixValue(itemID, suffix, which)
     return entry.market or entry.min
 end
 
---- One suffix's saved reading, recent or not, or nil.
+--- One suffix's saved reading, recent or not, or nil. To read only: it may
+--- be a copy.
 function Prices:GetSuffixEntry(itemID, suffix)
     suffix = tonumber(suffix)
     if not (itemID and suffix and suffix ~= 0) then return nil end
     local record = self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
+    if type(suffixes) == "string" then
+        local _, market, seen, min, rival, quantity, odd, history = PackedRow(suffixes, suffix)
+        return market and RowEntry(market, seen, min, rival, quantity, odd, history) or nil
+    end
     local entry = type(suffixes) == "table" and suffixes[suffix]
     return type(entry) == "table" and entry or nil
 end
@@ -1832,7 +2088,7 @@ function Prices.ResolveSuffix(link)
     local tail = TailOf(base, full)
     if tail then
         local record = Prices:GetTable()[itemID]
-        local kept = type(record) == "table" and type(record.suffixes) == "table" and record.suffixes or nil
+        local kept = Prices.SuffixTable(record)
         local match
         for suffix, known in pairs(Tails(words)) do
             if known == tail and (match == nil or (kept and kept[suffix])) then match = suffix end
@@ -1898,8 +2154,8 @@ end
 function Prices:SuffixRows(itemID)
     local rows = {}
     local record = itemID and self:GetTable()[itemID]
-    local suffixes = type(record) == "table" and record.suffixes
-    if type(suffixes) ~= "table" then return rows end
+    local suffixes = Prices.SuffixTable(record)
+    if not suffixes then return rows end
     local oldest = time() - Prices.SUFFIX_KEEP
     for suffix, entry in pairs(suffixes) do
         if type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0) >= oldest then
@@ -1922,8 +2178,21 @@ end
 function Prices:SuffixCount(itemID)
     local record = itemID and self:GetTable()[itemID]
     local suffixes = type(record) == "table" and record.suffixes
-    if type(suffixes) ~= "table" then return 0 end
     local oldest, count, first = time() - Prices.SUFFIX_KEEP, 0, nil
+    if type(suffixes) == "string" then
+        -- The longest unseen come first: only the too old ones are read.
+        local many, at = suffixes:match("^(%d+)|()")
+        count = tonumber(many) or 0
+        while count > 0 do
+            local seen, after = suffixes:match("^%-?%d+:%d+:(%d+)[^|]*|()", at)
+            first = tonumber(seen)
+            if not first then return 0 end
+            if first >= oldest then return count, first + Prices.SUFFIX_KEEP end
+            count, at = count - 1, after
+        end
+        return 0
+    end
+    if type(suffixes) ~= "table" then return 0 end
     for _, entry in pairs(suffixes) do
         local seen = type(entry) == "table" and tonumber(entry.market) and (tonumber(entry.seen) or 0)
         if seen and seen >= oldest then
@@ -1957,7 +2226,7 @@ function Prices:GetLinkValue(link, which)
         -- suffix's rival is never this one's, so once the item keeps suffix
         -- prices the item's own rival does not stand in.
         local record = self:GetTable()[itemID]
-        if type(record) == "table" and type(record.suffixes) == "table" then
+        if type(record) == "table" and record.suffixes then
             local entry = self:GetSuffixEntry(itemID, suffix)
             local fresh = ns.Config and ns.Config:Get("staleAfterSeconds") or (48 * 3600)
             if entry and (tonumber(entry.seen) or 0) >= time() - fresh then
@@ -2002,7 +2271,8 @@ function Prices:GetSuffixRival(link)
     local suffix = Prices.SuffixOf(link)
     if not suffix then
         local record = self:GetTable()[itemID]
-        local keeps = type(record) == "table" and type(record.suffixes) == "table" and next(record.suffixes) ~= nil
+        local keeps = type(record) == "table" and (type(record.suffixes) == "string"
+            or type(record.suffixes) == "table" and next(record.suffixes) ~= nil)
         local bonuses = Util.LinkBonuses and Util.LinkBonuses(link) or {}
         return nil, keeps and #bonuses > 0
     end
@@ -2902,6 +3172,10 @@ function Prices:Scrub()
                         cleared = cleared + 1
                     end
                 end
+                -- Never packed in a save, but one that is gets the same look.
+                if type(record.suffixes) == "string" then
+                    record.suffixes = Prices.UnpackSuffixes(record.suffixes)
+                end
                 if type(record.suffixes) == "table" then
                     for suffix, entry in pairs(record.suffixes) do
                         if type(entry) ~= "table" or not Prices.IsCredible(entry.market) then
@@ -2972,6 +3246,7 @@ function Prices:OnEnable()
     self:Prune()
     self:FlattenSoon()
     self:WaitForHours()
+    self:PackSuffixesSoon(Prices.SUFFIX_PACK_FIRST)
     -- Last thing before the game writes the save: the short form.
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function()
         pcall(Prices.PackAll, Prices)

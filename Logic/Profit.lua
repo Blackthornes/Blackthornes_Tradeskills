@@ -2043,7 +2043,9 @@ function Profit:RollRange(analysis)
 
     local okTable, all = pcall(prices.GetTable, prices)
     local record = okTable and type(all) == "table" and all[itemID] or nil
+    -- They may be packed into one string (Prices.SuffixTable).
     local suffixes = type(record) == "table" and record.suffixes or nil
+    if type(suffixes) == "string" then suffixes = prices.SuffixTable(record) end
     if type(suffixes) ~= "table" then return nil end
 
     local oldest = time() - (prices.SUFFIX_KEEP or 0)
