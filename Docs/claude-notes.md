@@ -4096,6 +4096,17 @@ Settings: Tooltips page, "Used In Recipes:" Off / Shift / Always
 (`tooltipUsedIn`, on; `tooltipUsedInShift`, off; never rename), in "All
 Lines". Tested in `tools/test_usedin.lua`.
 
+## Sales in a full mailbox (2026-12-25)
+
+The box shows the newest 50 mails and the server holds the rest, so a new
+mail pushes the oldest out of sight. `Mail:Reconcile` read that one as gone
+and wrote its sale down again when it came back. `ledger.boxBy[who]` (never
+rename) is the box as last read in full: `ends[fingerprint]` (when
+each mail runs out), `places[fingerprint]` (where it stood) and
+`out[fingerprint]` (when the ones pushed out run out). `PushedOut` tells a
+mail pushed out from one taken by nothing below it still showing. A return with a stack taken has a new
+fingerprint and is not pushed out. Tested in `tools/test_mailfullbox.lua`.
+
 ## How many Mailbox visits are kept (2026-11-20)
 
 A player found Mailbox visits stopped at 100, two days back. It kept the
