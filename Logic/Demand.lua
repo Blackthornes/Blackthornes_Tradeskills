@@ -49,36 +49,45 @@ local LEVELS = {
 -- Your own sales, by item
 --------------------------------------------------------------------------------
 
-local ownCache, ownKey
+local ownCache, ownCount, ownLast, ownCutoff
 local weekCache, weekKey
 
 --- The ledger folded per item, worked out again only when the ledger changes.
 -- The Profit tab asks once per row, and each fold walks the whole ledger.
 local function OwnByItem()
-    if not (ns.Mail and ns.Mail.GetItems) then return {} end
+    local mail = ns.Mail
+    if not (mail and (mail.SoldAndExpired or mail.GetItems)) then return {} end
 
-    local entries = ns.Mail:GetLedger().entries
-    local last = entries[#entries]
-    local key = ("%d:%s:%s"):format(#entries, tostring(last and last.t),
-        tostring(ns.Mail.LedgerCutoff and ns.Mail:LedgerCutoff() or ""))
+    -- Asked for every deposit and price in a list, so what the fold was made
+    -- from is compared as it is, with no text built.
+    local entries = mail:GetLedger().entries
+    local count = #entries
+    local last = entries[count]
+    local lastAt = last and last.t
+    local cutoff = mail.LedgerCutoff and mail:LedgerCutoff() or nil
 
-    if ownCache and ownKey == key then return ownCache end
+    if ownCache and ownCount == count and ownLast == lastAt and ownCutoff == cutoff then return ownCache end
 
     local byItem = {}
-    local ok, items = pcall(ns.Mail.GetItems, ns.Mail)
-    if ok and type(items) == "table" then
-        for _, item in ipairs(items) do
-            if item.itemID then byItem[item.itemID] = item end
+    if mail.SoldAndExpired then
+        local ok, items = pcall(mail.SoldAndExpired, mail)
+        if ok and type(items) == "table" then byItem = items end
+    else
+        local ok, items = pcall(mail.GetItems, mail)
+        if ok and type(items) == "table" then
+            for _, item in ipairs(items) do
+                if item.itemID then byItem[item.itemID] = item end
+            end
         end
     end
 
-    ownCache, ownKey = byItem, key
+    ownCache, ownCount, ownLast, ownCutoff = byItem, count, lastAt, cutoff
     return byItem
 end
 
 --- Forget the cached fold. Tests call it; the cache key catches real changes.
 function Demand:Forget()
-    ownCache, ownKey = nil, nil
+    ownCache, ownCount, ownLast, ownCutoff = nil, nil, nil, nil
     weekCache, weekKey = nil, nil
 end
 
