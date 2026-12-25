@@ -50,7 +50,7 @@ local ADDON, ns = ...
 local SharedWindow = {}
 ns.SharedWindow = SharedWindow
 
-local FILE_VERSION = 21
+local FILE_VERSION = 22
 SharedWindow.FILE_VERSION = FILE_VERSION
 
 local PLATE = "Blackthornes"
@@ -1691,17 +1691,22 @@ end
 
 --- Something on a shelf came, went or changed height: lay again every
 --- piece after it that sits in its first spot. Put off a moment so a burst
---- lays once, and never in a fight.
+--- lays once, and never in a fight. When a second piece changes in that
+--- moment, every shelf is laid again: it may stand on the other one.
 function SharedWindow.ShelfChanged(key)
-    if shelves.pending then return end
-    shelves.pending = true
+    if shelves.pending then
+        if shelves.pending ~= key then shelves.layAll = true end
+        return
+    end
+    shelves.pending = key or true
     local function Lay()
-        shelves.pending = nil
+        local all = shelves.layAll
+        shelves.pending, shelves.layAll = nil, nil
         if InFight() then
             shelves.afterFight = true
             return
         end
-        SharedWindow.ShelfLay(key)
+        SharedWindow.ShelfLay(not all and key or nil)
     end
     if C_Timer and C_Timer.After then C_Timer.After(0, Lay) else Lay() end
 end

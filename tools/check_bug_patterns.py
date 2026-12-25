@@ -170,6 +170,14 @@ PATTERNS = [
         "good": "GameTooltip:SetText(L[\"Drag to change the size.\"], 1, 1, 1, 1, true)",
     },
     {
+        "id": "rawget-theme-font",
+        "why": "Theme works FONT out when asked, so rawget never finds it and the window ignores the player's Font pick.",
+        "found": "the What's New window kept the game's font (2026-12-25)",
+        "regex": r"\brawget\(\s*(?:ns\.)?Theme\s*,\s*[\"']FONT[\"']",
+        "bad": 'local path = Theme and rawget(Theme, "FONT")',
+        "good": "local path = Theme and Theme.FONT",
+    },
+    {
         "id": "gear-set-locations",
         "why": "Asking where gear set pieces are closed the whole game on a Mac, and a pcall can't catch that.",
         "found": "Butler and Tradeskills Mac crash fix (gear set pieces)",
