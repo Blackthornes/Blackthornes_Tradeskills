@@ -1,4 +1,5 @@
--- Suffix rows packed while playing (2026-12-25, less memory).
+-- Suffix rows, histories and trends packed while playing (2026-12-25, less
+-- memory).
 --
 -- What must hold:
 --   1. Packed rows answer every question as the tables did, stay packed
@@ -8,7 +9,9 @@
 --   3. Rows holding anything the string can't carry are left alone.
 --   4. The logout pass gives the save exactly the tables it had; a string
 --      that reached a save reads at the next login.
---   5. Packing waits well after login, runs a few items a frame, and never
+--   5. A reading put on a packed history or trend leaves the text the table
+--      would pack to.
+--   6. Packing waits well after login, runs a few items a frame, and never
 --      beside a scan or in a fight.
 
 local now = 1790000000
@@ -259,6 +262,48 @@ check("a stand-in suffix with an empty history", packed.Prices.PackSuffixes(reco
 packed.Prices.LooseSuffixes(record)
 check("comes back the same", Text(record), was)
 
+print("\na reading put on the packed text")
+do
+    -- The same readings by the text and by the table must leave one text.
+    local P = packed.Prices
+    math.randomseed(11)
+    local texts, wrong, tables = 0, 0, 0
+    for round = 1, 400 do
+        local at = now - math.random(0, 40) * DAY
+        local text, list = {}, {}
+        for step = 1, math.random(1, 20) do
+            at = at + math.random(0, 3) * (round % 3 == 0 and HOUR or DAY)
+            local when = round % 50 == 0 and step % 5 == 0 and at - 9 * DAY or at
+            local price = math.random(1, 9) > 1 and math.random(1, 90000) or nil
+            if round % 40 == 0 then price = (price or 1) + 0.5 end
+            local count = math.random(1, 9) > 1 and math.random(0, 90) or nil
+            local most = round % 2 == 0 and 8 or nil
+            P.AddReading(text, when, price, count, most)
+            P.AddReading(list, when, price, count, most)
+            if type(text.history) == "string" then texts = texts + 1 else tables = tables + 1 end
+            text.market, list.market = price, price
+            P.NoteTrend(text, when)
+            P.NoteTrend(list, when)
+            P.PackRecord(text); P.PackTrendRecord(text)
+            P.History(list); P.Trend(list)
+            local same = { history = list.history, trend = list.trend }
+            P.PackRecord(same); P.PackTrendRecord(same)
+            if Text(text.history) ~= Text(same.history) or Text(text.trend) ~= Text(same.trend) then
+                wrong = wrong + 1
+            end
+        end
+    end
+    check("every text is the one the table packs to", wrong, 0)
+    check("most never became a table", texts > 3 * tables, true)
+    local record = { trend = "20000,5;1,7", market = 9 }
+    P.NoteTrend(record, 20001 * DAY)
+    check("today's value takes the place of today's", record.trend, "20000,5;1,9")
+    P.NoteTrend(record, 19990 * DAY)
+    check("an earlier day changes nothing", record.trend, "20000,5;1,9")
+    P.NoteTrend(record, 20030 * DAY)
+    check("days past the thirty go", record.trend, "20001,9;29,9")
+end
+
 print("\nwhen it packs")
 clock, timers = 0, {}
 C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = clock + delay, fn = fn } end
@@ -300,6 +345,23 @@ Wait(200)
 check("and is the only one packed again", #workers[1].items, 1)
 workers[1]:Step(2)
 check("packed again", CountPacked(game), ITEMS)
+
+print("\na scan's readings are packed again too")
+local record8 = game.db.prices[KEY][8006]
+local before = { game.Prices.HistoryCount(record8.history), game.Prices:GetSalesPerDay(8006) }
+check("a history read is a table", type(record8.history), "table")
+check("the other was never read", type(game.db.prices[KEY][8007].history), "string")
+game.Prices:Record(8006, 520, 510, 3, now, 510)
+game.Prices:RecordEmpty(8007, now)
+check("the reading is there", game.Prices.HistoryCount(record8.history), before[1] + 1)
+Wait(200)
+check("both wait to be packed", #workers[1].items, 2)
+workers[1]:Step(3)
+check("history packed again", type(record8.history), "string")
+check("trend packed again", type(record8.trend), "string")
+check("the sold out one's too", type(game.db.prices[KEY][8007].history), "string")
+check("the readings are all there", game.Prices.HistoryCount(record8.history), before[1] + 1)
+check("the trend is there", #game.Prices.Trend(record8), 2)
 game.events.PLAYER_LOGOUT()
 check("logout leaves none packed", CountPacked(game), 0)
 

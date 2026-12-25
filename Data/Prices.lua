@@ -373,8 +373,42 @@ function Prices.FlattenHistory(record)
     return true
 end
 
+-- A missing value, or a whole number that text keeps exactly.
+local function Plain(v)
+    return not v or (type(v) == "number" and v >= 0 and v < 1e14 and v % 1 == 0)
+end
+
+-- A packed history with a reading put on its end and the oldest left out
+-- past `most`, the text PackHistory would make of it. A full scan adds one
+-- to every item and suffix, and unpacked them all to do it. Nil for
+-- anything but whole numbers in the order of their times: AddReading then
+-- goes by the table.
+local function AppendPacked(text, t, m, q, most)
+    if not (t and Plain(t) and Plain(m) and Plain(q)) then return nil end
+    if text == "" or text:find("[^%d,;]") or text:find("^,") or text:find(";,", 1, true) then return nil end
+    local count, last = 0, 0
+    for step in text:gmatch("(%d+),%d*,%d*") do
+        count = count + 1
+        last = last + step
+    end
+    if t < last then return nil end
+    for _ = 1, count + 1 - most do
+        local first, second, rest = text:match("^(%d+),%d*,%d*;(%d+)(.*)$")
+        if not first then return nil end
+        text = (first + second) .. rest
+    end
+    return text .. ";" .. (t - last) .. "," .. (m or "") .. "," .. (q or "")
+end
+
 --- Adds a reading at the end and keeps the newest MAX_HISTORY (or `most`).
 function Prices.AddReading(record, t, m, q, most)
+    if type(record.history) == "string" then
+        local text = AppendPacked(record.history, t, m, q, tonumber(most) or MAX_HISTORY)
+        if text then
+            record.history = text
+            return
+        end
+    end
     Prices.History(record)
     if type(record.history) ~= "table" then record.history = {} end
     Prices.FlattenHistory(record)
@@ -770,6 +804,7 @@ function Prices:Record(itemID, marketValue, minBuyout, quantity, scannedAt, riva
     Prices.NoteTrend(record, scannedAt)
 
     Prices.AddReading(record, scannedAt, record.market, counted)
+    Prices.PackLater(record)
 
     -- The graph and the Stats tab keep your side's house only: a goblin
     -- house's readings stay in its own record.
@@ -833,6 +868,7 @@ function Prices:RecordEmpty(itemID, scannedAt)
     Prices.NoteDaily(record, scannedAt, 0)
 
     Prices.AddReading(record, scannedAt, record.market, 0)
+    Prices.PackLater(record)
 
     -- Sold out counts on the volume bars: none listed this hour.
     if ns.PriceHistory and not Prices:AtNeutralHouse() then ns.PriceHistory:NoteListed(itemID, 0, scannedAt) end
@@ -1614,7 +1650,7 @@ function Prices.SuffixOf(link)
 end
 
 --------------------------------------------------------------------------------
--- Suffix rows packed while playing (2026-12-25, less memory)
+-- Prices packed while playing (2026-12-25, less memory)
 --
 -- One item can keep forty suffix rows, each a table of its own, and on a big
 -- save they were nearly half of what the whole save takes in memory. Few are
@@ -1622,6 +1658,7 @@ end
 -- put into one string on `record.suffixes`, a few items a frame, and an item
 -- that gets a new reading is a table again until it has been quiet a while.
 -- At logout every one is a table again (PackAll): the save keeps its shape.
+-- An item's own history and trend go back to their packed form with them.
 --
 -- Never read `record.suffixes` as a table. GetSuffixEntry, GetSuffixValue,
 -- SuffixCount, SuffixRows and EachSuffix answer from the string without
@@ -1700,11 +1737,20 @@ function Prices.UnpackSuffixes(text)
     end
 end
 
-local function SameRow(a, b)
-    if type(a) ~= "table" or a.market ~= b.market or a.seen ~= b.seen or a.min ~= b.min
-        or a.rival ~= b.rival or a.quantity ~= b.quantity or a.history ~= b.history then return false end
-    if a.odd == nil or b.odd == nil then return a.odd == b.odd end
-    return a.odd.up == b.odd.up and a.odd.n == b.odd.n
+-- The string reads back as exactly these rows, `count` of them.
+local function ReadsBack(text, suffixes, count)
+    local at = (text:find("|", 1, true) or #text) + 1
+    for _ = 1, count do
+        local suffix, market, seen, min, rival, quantity, odd, history, after = text:match(ROW, at)
+        local row = suffix and suffixes[tonumber(suffix)]
+        if not row or tonumber(market) ~= row.market or tonumber(seen) ~= row.seen
+            or tonumber(min) ~= row.min or tonumber(rival) ~= row.rival or tonumber(quantity) ~= row.quantity
+            or (history ~= "-" and history or nil) ~= row.history then return false end
+        local kept = row.odd
+        if odd ~= (kept and (kept.up and "u" or "d") .. kept.n or "") then return false end
+        at = after
+    end
+    return at == #text + 1
 end
 
 --- One item's suffix rows into one string, in place. True when they were
@@ -1728,17 +1774,13 @@ function Prices.PackSuffixes(record)
     for _, suffix in ipairs(order) do
         local entry = suffixes[suffix]
         local odd = entry.odd
-        parts[#parts + 1] = table.concat({ suffix, entry.market, entry.seen, entry.min or "", entry.rival or "",
-            entry.quantity or "", odd and ((odd.up and "u" or "d") .. odd.n) or "", entry.history or "-" }, ":")
+        parts[#parts + 1] = suffix .. ":" .. entry.market .. ":" .. entry.seen .. ":" .. (entry.min or "") .. ":"
+            .. (entry.rival or "") .. ":" .. (entry.quantity or "") .. ":"
+            .. (odd and (odd.up and "u" or "d") .. odd.n or "") .. ":" .. (entry.history or "-")
     end
     local text = parts[1] .. table.concat(parts, "|", 2) .. "|"
 
-    local back, count = Prices.UnpackSuffixes(text), 0
-    for suffix, entry in pairs(back) do
-        count = count + 1
-        if not SameRow(suffixes[suffix], entry) then return false end
-    end
-    if count ~= #order then return false end
+    if not ReadsBack(text, suffixes, #order) then return false end
     record.suffixes = text
     return true
 end
@@ -1786,7 +1828,7 @@ function Prices.EachSuffixPrice(record)
     end
 end
 
--- Records whose suffix rows are tables and wait to be packed.
+-- Records waiting to be packed: written to since, or not packed yet.
 local loose = setmetatable({}, { __mode = "k" })
 local packWorker, packWaiting, packListed
 
@@ -1795,9 +1837,16 @@ local packWorker, packWaiting, packListed
 function Prices.LooseSuffixes(record)
     if type(record.suffixes) == "string" then record.suffixes = Prices.UnpackSuffixes(record.suffixes) end
     if type(record.suffixes) ~= "table" then return nil end
-    loose[record] = true
-    Prices:PackSuffixesSoon()
+    Prices.PackLater(record)
     return record.suffixes
+end
+
+--- A record got a new reading: its suffix rows, history and trend, tables
+--- while they are written to, are packed again after a while. A full scan
+--- used to leave every item's as tables for the rest of the session.
+function Prices.PackLater(record)
+    loose[record] = true
+    if not packWaiting then Prices:PackSuffixesSoon() end
 end
 
 -- Never beside a scan or in a fight.
@@ -1815,6 +1864,8 @@ local function PackOne(record)
     end
     loose[record] = nil
     Prices.PackSuffixes(record)
+    Prices.PackRecord(record)
+    Prices.PackTrendRecord(record)
 end
 
 local function PackLoose()
@@ -1833,7 +1884,11 @@ local function PackLoose()
     for record in pairs(loose) do list[#list + 1] = record end
     if #list == 0 then return end
     packWorker = packWorker or Util.NewWorker({ onItem = PackOne, budgetMs = Prices.SUFFIX_PACK_MS,
-        onDone = function(worker) worker.items = {} end,
+        onDone = function(worker)
+            worker.items = {}
+            -- A table keeps the room a whole scan's records took.
+            if next(loose) == nil then loose = setmetatable({}, { __mode = "k" }) end
+        end,
         onCancel = function(worker) worker.items = {} end })
     packWorker:Start(list)
 end
@@ -2717,8 +2772,39 @@ function Prices.PackTrendRecord(record)
     return true
 end
 
+-- A packed trend with today's market value put on its end (or in place of
+-- the one today already has) and days before `oldest` left out: the text
+-- PackTrend would make of it. Nil for anything but whole numbers.
+local function NotePacked(text, today, market, oldest)
+    if not Plain(market) or text:find("[^%d,;]") or not text:find("^%d+,%d.*%d$")
+        or text:find(";,", 1, true) or text:find(",;", 1, true) then return nil end
+    local last = 0
+    for step in text:gmatch("(%d+),%d+") do last = last + step end
+    if last > today then return text end
+    if last == today then
+        text = text:match("^(.*,)%d+$") .. market
+    else
+        text = text .. ";" .. (today - last) .. "," .. market
+    end
+    while tonumber(text:match("^%d+")) < oldest do
+        local first, second, rest = text:match("^(%d+),%d+;(%d+)(.*)$")
+        if not first then return nil end
+        text = (first + second) .. rest
+    end
+    return text
+end
+
 function Prices.NoteTrend(record, at)
     if type(record) ~= "table" or type(at) ~= "number" or type(record.market) ~= "number" then return end
+
+    if type(record.trend) == "string" then
+        local day = math.floor(at / DAY)
+        local text = NotePacked(record.trend, day, record.market, day - Prices.TREND_KEEP + 1)
+        if text then
+            record.trend = text
+            return
+        end
+    end
 
     local list = Prices.Trend(record)
     if type(list) ~= "table" then
