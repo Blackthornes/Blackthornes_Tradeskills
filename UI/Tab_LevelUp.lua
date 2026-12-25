@@ -9,11 +9,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -345,13 +341,7 @@ local function CreateRow(row)
     row.heading = Theme.CreateLabel(row, "tiny", "accent")
     row.heading:SetPoint("LEFT", 8, 0)
     row.heading:SetText(L["Learn Next"])
-    row.headingNote = Theme.CreateLabel(row, "tiny", "muted")
-    row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
-    row.headingNote:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    row.headingNote:SetWordWrap(true)
-    row.headingNote:SetText(L["recipes you don't know yet that raise your skill now, cheapest way up first"])
     row.heading:Hide()
-    row.headingNote:Hide()
 
     -- The recipe wishlist (2026-11-17): a star at the left of each recipe
     -- to learn, and "Wishlist First" on the LEARN NEXT line. Both only
@@ -443,11 +433,6 @@ local function MakeHeadingFilters(row)
     end, state.hideBound)
     hideBound:SetPoint("RIGHT", haveSkill, "LEFT", -12, 0)
     row.hideBound = hideBound
-
-    -- The note wraps in what is left of the line.
-    row.headingNote:ClearAllPoints()
-    row.headingNote:SetPoint("LEFT", row.heading, "RIGHT", 12, 0)
-    row.headingNote:SetPoint("RIGHT", hideBound, "LEFT", -12, 0)
 end
 
 --- The line under LEARN NEXT when the filters leave nothing: words and
@@ -496,8 +481,6 @@ local function ShowHeadingRow(row, heading, empty)
             row.learnFrom:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         end
     end
-    -- The note sits on the heading's hover (2026-12-04).
-    row.headingNote:Hide()
     for _, part in ipairs({ row.haveSkill, row.hideBound, row.learnFrom, row.learnFromLabel }) do
         if part then part:SetShown(heading) end
     end
@@ -852,17 +835,7 @@ UpdateCraftButton = function()
     end
 end
 
---- Widen a fixed-width button to its label when the label is longer (a
---- German one is): never narrower than it was made, never "...".
-local function GrowToFit(button)
-    local label = rawget(button, "label")
-    if type(label) ~= "table" or not Theme.TextWidth then return end
-    local text = Theme.TextWidth(label)
-    local ok, width = pcall(button.GetWidth, button)
-    if type(text) == "number" and ok and type(width) == "number" and text + 12 > width then
-        button:SetWidth(math.ceil(text + 12))
-    end
-end
+local GrowToFit = Widgets.GrowToFit
 
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
@@ -965,17 +938,7 @@ local function BuildDetail(parent)
     Hover(disenchantLabel, detail.wayValues.disenchant, function()
         return (L["likely"]:gsub("^%l", string.upper))
     end)
-    local leadHover = CreateFrame("Frame", nil, detail)
-    leadHover:SetPoint("TOPLEFT", detail.subtitle, "TOPLEFT", 0, 2)
-    leadHover:SetPoint("BOTTOMRIGHT", detail.subtitle, "BOTTOMRIGHT", 0, -2)
-    leadHover:EnableMouse(true)
-    leadHover:SetScript("OnEnter", function(self)
-        if not detail.leadNote then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(detail.leadNote, 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    leadHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Hover(detail.subtitle, detail.subtitle, function() return detail.leadNote end)
 
     -- What the Craft button will do, or why it cannot. A craft's progress bar
     -- takes this line's place while it casts. Wrapped, growing upwards into
@@ -1142,9 +1105,7 @@ end
 
 --- Words in the muted grey, inline.
 local function Muted(text)
-    local r, g, b = Theme.Unpack("muted")
-    if type(r) ~= "number" then return text end
-    return ("|cff%02x%02x%02x%s|r"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5, text)
+    return ("|c%s%s|r"):format(Theme.Hex("muted"), text)
 end
 
 --- The line under the title: big for the lead (Real Cost), small for a

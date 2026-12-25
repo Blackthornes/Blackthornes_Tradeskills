@@ -37,19 +37,13 @@ local MAX_ROWS = 5
 -- Building
 --------------------------------------------------------------------------------
 
--- The plain name in its rarity colour: a link's brackets read as clutter
--- in a line of several items.
-local function ItemName(itemID)
-    return Util.ColoredItemName(itemID)
-end
-
 --- The items line, longest wording first, so the row can take the first
 --- that fits: every item, then the first and a count, then a count.
 local function ItemTexts(items)
     local parts = {}
     local total = 0
     for index, item in ipairs(items) do
-        parts[index] = ("%d %s"):format(item.count, ItemName(item.itemID))
+        parts[index] = ("%d %s"):format(item.count, Util.ColoredItemName(item.itemID))
         total = total + item.count
     end
 
@@ -216,14 +210,7 @@ end
 -- Placing
 --------------------------------------------------------------------------------
 
-function QueueMailPanel.MailboxOpen()
-    local mailFrame = _G.MailFrame
-    if mailFrame and mailFrame.IsShown then
-        local ok, shown = pcall(mailFrame.IsShown, mailFrame)
-        if ok then return shown and true or false end
-    end
-    return ns.Mail and ns.Mail.isOpen == true
-end
+QueueMailPanel.MailboxOpen = ns.MailReport.MailboxOpen
 
 local function Shown(frame)
     if not (frame and frame.IsShown) then return false end
@@ -389,7 +376,6 @@ function QueueMailPanel:Draw()
                 and L.Format("Takes as much as fits, keeping %d slots free. About 1 of %d batches. Craft, then take the next.",
                     batch.spare, math.min(batch.batches, 999))
                 or L["Takes the queue's materials from your mail. Never COD mail."]
-            row.send:SetEnabledState(not batch.noRoom and not ns.QueueMail.filling and not ns.QueueMail.taking)
         elseif delivery.disenchant then
             Theme.FitText(row.name, { L.Format("%s, disenchanter", delivery.name), L.Format("%s, disenchanter", short), short },
                 room - BUTTON_WIDTH - 8)
@@ -405,12 +391,12 @@ function QueueMailPanel:Draw()
         if delivery.crafts then
             Theme.FitText(row.send.label, { L.Format("Send crafts to %s", short), L.Format("Send to %s", short), L["Send"] }, BUTTON_WIDTH - 8)
             row.send.tooltipText = L.Format("Fills in a mail to %s with the crafts their queue needs. You press Send.", short)
-            row.send:SetEnabledState(not ns.QueueMail.filling and not ns.QueueMail.taking)
         elseif not delivery.take then
             Theme.FitText(row.send.label, { L.Format("Send to %s", short), L["Send"] }, BUTTON_WIDTH - 8)
             row.send.tooltipText = L["Fills in the mail. You press Send."]
-            row.send:SetEnabledState(not ns.QueueMail.filling and not ns.QueueMail.taking)
         end
+        row.send:SetEnabledState(not (delivery.take and delivery.batch.noRoom)
+            and not ns.QueueMail.filling and not ns.QueueMail.taking)
         row:Show()
     end
 

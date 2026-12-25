@@ -12,11 +12,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 local function HeadingWord(text)
     local fn = ns.Util and ns.Util.Heading
     if fn then return fn(text) end

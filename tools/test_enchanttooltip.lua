@@ -16,6 +16,7 @@ ns.Util = {
   FormatMoney = function(copper) return ("<%d>"):format(copper) end,
   GetItemLabel = function(itemID) return ("item %d"):format(itemID) end,
   Uncolored = function(text) return text end,
+  ColoredItemName = function(id) return C_Item.GetItemInfo(id) or ("item %d"):format(id) end,
 }
 
 local SOUL_DUST, MYSTIC = 11083, 11134

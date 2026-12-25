@@ -127,6 +127,8 @@ function Disenchanter:CreateOverlay()
         "SecureActionButtonTemplate")
     overlay:Hide()
     overlay:EnableMouse(true)
+    overlay:RegisterForClicks(CLICK_DIRECTION)
+    overlay:SetAttribute("useOnKeyDown", false)
 
     -- Drawn like the button under it, a primary one with a gold edge, so a
     -- misplaced one can be seen. It used a grey edge, so Disenchant lost its
@@ -279,12 +281,6 @@ function Disenchanter:Arm(anchor, itemID, bag, slot)
     overlay:SetAttribute("spell", DISENCHANT_SPELL)
     overlay:SetAttribute("target-bag", bag)
     overlay:SetAttribute("target-slot", slot)
-
-    if self.direction ~= CLICK_DIRECTION then
-        overlay:RegisterForClicks(CLICK_DIRECTION)
-        overlay:SetAttribute("useOnKeyDown", false)
-        self.direction = CLICK_DIRECTION
-    end
 
     self.itemID = itemID
     -- The button underneath says what it does (Disenchant next names the

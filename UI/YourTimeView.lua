@@ -9,11 +9,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -124,12 +120,7 @@ local function UpdateRow(row, entry)
 
     -- The name in the item's rarity colour, as on My crafts; plain until
     -- the client has the item, then the redraw above colours it.
-    local ok, r, g, b = pcall(Util.GetItemQualityColor, entry.outputItemID)
-    if ok and r then
-        row.name:SetTextColor(r, g, b)
-    else
-        row.name:SetTextColor(Theme.Unpack("text"))
-    end
+    Theme.SetItemNameColor(row.name, entry.outputItemID)
 
     local cells = row.cells
     SetHour(cells.farmCraft, entry.farmCraft, entry.best == "craft")

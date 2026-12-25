@@ -164,8 +164,7 @@ end
 function WishlistCard.RightText(entry)
     if entry.short then return L.Format("Learn at %d", entry.short), "warn" end
     if entry.price and entry.price > 0 then
-        return ns.Util and ns.Util.FormatMoney and ns.Util.FormatMoney(entry.price, { short = true })
-            or tostring(entry.price), "text"
+        return ns.Util.FormatMoney(entry.price, { short = true }), "text"
     end
     return "", "text"
 end

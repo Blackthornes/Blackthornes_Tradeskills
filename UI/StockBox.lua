@@ -84,13 +84,7 @@ end
 
 --- The box's title line, the item's name in its rarity colour.
 function StockBox.Title(itemID, label)
-    local name = label or Util.GetItemLabel(itemID) or ("#" .. tostring(itemID))
-    local r, g, b = Util.GetItemQualityColor(itemID)
-    if r and type(name) == "string" and not name:find("|c") then
-        name = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5),
-            math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
-    end
-    return L.Format("Keep in stock: %s", name)
+    return L.Format("Keep in stock: %s", Util.ColorItemName(itemID, label or Util.GetItemLabel(itemID)))
 end
 
 --- Write a number for the item, or nil (and 0) for the usual one again:

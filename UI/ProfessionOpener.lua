@@ -176,6 +176,8 @@ function Opener:CreateOverlay()
         "SecureActionButtonTemplate")
     overlay:Hide()
     overlay:EnableMouse(true)
+    overlay:RegisterForClicks(CLICK_DIRECTION)
+    overlay:SetAttribute("useOnKeyDown", false)
 
     -- Drawn as a real button rather than left invisible. When it sits where it
     -- should it looks exactly like the craft button under it; when it does
@@ -329,12 +331,6 @@ function Opener:Arm(anchor, profession, recipeID)
             overlay:SetAttribute("macrotext", nil)
             overlay:SetAttribute("spell", profession.spell)
         end
-    end
-
-    if self.direction ~= CLICK_DIRECTION then
-        overlay:RegisterForClicks(CLICK_DIRECTION)
-        overlay:SetAttribute("useOnKeyDown", false)
-        self.direction = CLICK_DIRECTION
     end
 
     self.armed = profession
@@ -509,10 +505,9 @@ end
 local function Describe()
     local armed = Opener.armed
     if armed then
-        ns.Print(("Open button: set to cast '%s' for %s, %s, clicks on %s.")
+        ns.Print(("Open button: set to cast '%s' for %s, %s, clicks on key up.")
             :format(armed.spell, armed.name,
-                Opener:IsArmed() and "showing" or "hidden",
-                Opener.direction == "AnyDown" and "key down" or "key up"))
+                Opener:IsArmed() and "showing" or "hidden"))
     elseif Opener.wanted and InCombat() then
         ns.Print("Open button: waiting for combat to end.")
     else

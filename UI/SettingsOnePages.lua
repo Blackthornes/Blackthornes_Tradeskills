@@ -2,8 +2,8 @@
 -- (UI/OneSettings.lua, step 3 of the build the owner said yes to,
 -- 2026-12-04). Words from the Tradeskills word table. Every row writes the
 -- saved key the old Settings tab writes; no key was renamed, and two rows
--- that became one choice write only the key that changes. The old tab
--- stays until step 5. Tab_Settings.lua joins with `pages = UI.ONE_PAGES`.
+-- that became one choice write only the key that changes.
+-- Tab_Settings.lua joins with `pages = UI.ONE_PAGES`.
 
 local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
@@ -244,11 +244,7 @@ end
 
 --- A name in its item's colour.
 local function Colored(name, itemID)
-    local r, g, b
-    if itemID and Util.GetItemQualityColor then r, g, b = Util.GetItemQualityColor(itemID) end
-    if not r then return name end
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), name)
+    return itemID and Util.ColorItemName(itemID, name) or name
 end
 
 local function Money(copper)
@@ -535,13 +531,12 @@ local function KeepOnHandList(kit)
     local heading = CreateFrame("Frame", nil, kit.content)
     heading:SetPoint("TOPLEFT", kit.content, "TOPLEFT", 0, -kit.y)
     heading:SetSize(kit.width, 20)
-    local function Column(text, right, width, justify)
+    local function Column(text, right, width)
         local label = Theme.CreateLabel(heading, "small", "heading")
         label:SetPoint("RIGHT", heading, "RIGHT", -right, 0)
-        if width then label:SetWidth(width) end
-        label:SetJustifyH(justify or "CENTER")
+        label:SetWidth(width)
+        label:SetJustifyH("CENTER")
         label:SetText(text)
-        return label
     end
     local item = Theme.CreateLabel(heading, "small", "heading")
     item:SetPoint("LEFT", heading, "LEFT", 14, 0)
@@ -677,12 +672,7 @@ function OnePage.queue(kit)
     end)
     kit:Switch(L["Alts Make Sub-Crafts:"], L["The mailbox lists what to send."], OffKey("queueAltCrafting"), function(on)
         Put("queueAltCrafting", on)
-        if ns.Cost and ns.Cost.Changed then
-            ns.Cost:Changed()
-        else
-            ns.Queue:RebuildDependencies()
-            ns.Queue:Notify()
-        end
+        ns.Cost:Changed()
     end)
     kit:Switch(L["Suggest Other Characters:"], L["Points out materials an alt can make for less."],
         OnKey("suggestOtherCharacters"), Writes("suggestOtherCharacters", Redraw))

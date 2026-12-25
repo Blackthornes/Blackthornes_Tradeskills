@@ -78,6 +78,7 @@ local function Load(path)
 end
 Load("Logic/CraftProfit.lua")
 Load("UI/RecipeValue.lua")
+Load("UI/EnchantWindow.lua")
 Load("UI/CraftProfitCard.lua")
 local CP, RV, Card = ns.CraftProfit, ns.RecipeValue, ns.CraftProfitCard
 

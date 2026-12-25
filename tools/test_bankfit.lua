@@ -105,6 +105,7 @@ local handlers = {}
 ns.RegisterEvent = function(_, event, fn) handlers[event] = fn; return true end
 
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     FONT = "font",
     sizes = SIZES,
     Unpack = function(key) return key end,

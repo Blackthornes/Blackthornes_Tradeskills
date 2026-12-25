@@ -475,6 +475,7 @@ do
     ns.RegisterCommand, ns.RegisterEvent = noop, noop
     ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop, noop
     ns.Theme = setmetatable({
+        Hex = function() return "ffffffff" end,
         FONT = "font",
         sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
         Unpack = function() return 1, 1, 1, 1 end,

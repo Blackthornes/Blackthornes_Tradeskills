@@ -14,11 +14,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -350,10 +346,6 @@ local function Refresh()
             or L["%d materials with no price data, so the real total is higher"],
             summary.unknown.count)
         or "")
-
-    -- Vendor prices ship with the addon now (Data/VendorPrices.lua), so there
-    -- is no longer a "visit a vendor first" note to show.
-    widgets.vendorNote:SetText("")
 end
 
 --------------------------------------------------------------------------------
@@ -498,10 +490,6 @@ local function Build(container)
 
     widgets.unknownLabel = Theme.CreateLabel(container, "tiny", "warn")
     widgets.unknownLabel:SetPoint("BOTTOMLEFT", 10, 8)
-
-    widgets.vendorNote = Theme.CreateLabel(container, "tiny", "dim")
-    widgets.vendorNote:SetPoint("BOTTOMLEFT", 430, 22)
-    widgets.vendorNote:SetPoint("BOTTOMRIGHT", -10, 22)
 
     -- A name drawn before the client had its item gets its rarity colour when
     -- the item arrives: the rows on screen again, once for a burst, only

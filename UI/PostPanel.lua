@@ -18,11 +18,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local PostPanel = ns.NewModule("PostPanel")
 
@@ -437,13 +433,6 @@ local function CreateRow(row)
     row.note = Theme.CreateLabel(row, "tiny", "muted")
     if row.note.SetJustifyH then row.note:SetJustifyH("LEFT") end
     row.note:Hide()
-
-    -- The price trend and how long what's listed takes to sell, on a line
-    -- of its own under the price (PostPanel.OutlookText).
-    row.outlook = Theme.CreateLabel(row, "tiny", "muted")
-    if row.outlook.SetJustifyH then row.outlook:SetJustifyH("LEFT") end
-    pcall(row.outlook.SetWordWrap, row.outlook, false)
-    row.outlook:Hide()
 end
 
 --- What one of this item is worth disenchanted, for an enchanter.
@@ -556,7 +545,7 @@ local function RowNote(line, state)
         return L["Did not go up. Click List to try again."], "warn", true
     end
     if state == "checked" and line.unitPrice and not line.noted and not line.held
-            and not (line.butlerWait and not line.held) then
+            and not line.butlerWait then
         return L["Price checked"], "profit", false
     end
     return nil
@@ -665,8 +654,6 @@ function PostPanel.OutlookText(itemID)
     return table.concat(parts, "   ")
 end
 
-local OUTLOOK_LINE = 11
-
 --- The trend as a small arrow and its percent ("▲ 12%"), for the end of
 --- the price line; nil when steady or not known. The words are on the hover.
 function PostPanel.TrendShort(itemID)
@@ -683,38 +670,6 @@ function PostPanel.TrendShort(itemID)
     return ("|c%s%s%d%%|r"):format(ns.COLORS[key], mark, math.floor(math.abs(trend) * 100 + 0.5))
 end
 
---- Put the outlook line under the price line (and under a tall note), and
---- grow the row to hold it. `need` as for PlaceDetail.
-local function LayOutlook(row, line, need)
-    local label = rawget(row, "outlook")
-    if not label then return end
-    -- The words now sit on the row's hover; the arrow and percent end the
-    -- price line (PostPanel.TrendShort).
-    local text = nil
-    if not text then
-        label:Hide()
-        return
-    end
-    local inset = rawget(row, "textInset") or TEXT_INSET
-    local top = need and (4 + need + 2) or 18
-    local y = top + 13
-    local note = rawget(row, "note")
-    if rawget(row, "noteTall") and note then
-        local ok, height = pcall(note.GetHeight, note)
-        y = top + 15 + ((ok and type(height) == "number") and height or NOTE_LINE) + 1
-    end
-    label:SetText(text)
-    label:ClearAllPoints()
-    label:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -y)
-    label:SetPoint("TOPRIGHT", row, "TOPRIGHT", -inset, -y)
-    label:Show()
-    local okText, shown = pcall(row.name.GetText, row.name)
-    row.name.rowNeed = y + OUTLOOK_LINE
-    row.name.rowNeedText = okText and shown or line.label
-end
-
-PostPanel._LayOutlook = LayOutlook
-
 --- The row's tag: its list's name, or "Own price", and what each means.
 local function ListTag(line)
     if not line.listName then return nil end
@@ -723,8 +678,6 @@ local function ListTag(line)
     end
     return line.listName, "list", L.Format("Following your %s list.", line.listName)
 end
-
-PostPanel._ListTag = ListTag
 
 --- "Deposit: 21c": the label muted, the coins in their colours.
 --- nil when the deposit is not known.
@@ -813,7 +766,6 @@ function UpdateRow(row, line)
     -- After the name's own need is set: a tall note adds to it.
     local aside = LayState(row, line, state, need)
     if aside then PlaceDetail(row, need, aside) end
-    LayOutlook(row, line, need)
     Theme.SetItemIcon(row.icon, line.itemID)
 
     local maxQuantity = line.maxQuantity or line.count or 1
@@ -1538,11 +1490,8 @@ function PostPanel:Build()
 
     local sellWaiting = Widgets.CreateButton(waitStrip, L["Sell All Waiting"], function()
         PostPanel:SellAllWaiting()
-    end, { height = 20 })
-    if sellWaiting.label and Theme.TextWidth then
-        local width = Theme.TextWidth(sellWaiting.label)
-        sellWaiting:SetWidth(math.max(90, math.ceil((width or 80) + 16)))
-    end
+    end, { width = 90, height = 20 })
+    Widgets.GrowToFit(sellWaiting, 16)
     sellWaiting:SetPoint("RIGHT", waitStrip, "RIGHT", 0, 0)
     sellWaiting:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1703,11 +1652,8 @@ function PostPanel:Build()
     -- Shows on Sell while a row is picked, in the foot note's place.
     local history = Widgets.CreateButton(body, L["Price History"], function()
         PostPanel:OpenPriceHistory()
-    end, { height = 22 })
-    if history.label and Theme.TextWidth then
-        local width = Theme.TextWidth(history.label)
-        history:SetWidth(math.max(80, math.ceil((width or 70) + 20)))
-    end
+    end, { width = 80, height = 22 })
+    Widgets.GrowToFit(history, 20)
     history:SetPoint("LEFT", duration, "RIGHT", 8, 0)
     history:Hide()
     self.priceHistory = history
@@ -1723,12 +1669,13 @@ end
 
 --- Put the Scan strip in the header. The strip is UI/Main.lua's (it carries
 --- the scan's status and the two buttons); this is where it goes.
-function PostPanel:PlaceBar()
+--- `width`: the drawer's, unless given.
+function PostPanel:PlaceBar(width)
     local bar = self.header
     if not (bar and self.frame) then return end
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", self.frame, "TOPLEFT", EDGE_PAD, -HEADER_TOP)
-    bar:SetWidth(self:Width() - 2 * EDGE_PAD)
+    bar:SetWidth((width or self:Width()) - 2 * EDGE_PAD)
     bar:Show()
 end
 
@@ -1757,13 +1704,7 @@ function PostPanel:IntoOne(container)
 
     local width = container:GetWidth()
     if not width or width < PANEL_WIDTH then width = PANEL_WIDTH end
-    local bar = self.header
-    if bar then
-        bar:ClearAllPoints()
-        bar:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE_PAD, -HEADER_TOP)
-        bar:SetWidth(width - 2 * EDGE_PAD)
-        bar:Show()
-    end
+    self:PlaceBar(width)
     if self.switch and self.switch.SetRoom then self.switch:SetRoom(width - 28) end
 
     frame:Show()
@@ -1940,22 +1881,21 @@ function PostPanel.IsWaiting(line)
     return line ~= nil and (line.butlerWait ~= nil or line.waiting == true)
 end
 
---- The lines that wait, Butler's and Tradeskills' own.
-function PostPanel.WaitingLines(lines)
+--- The lines `test` says yes to.
+local function Keep(lines, test)
     local kept = {}
     for _, line in ipairs(lines or {}) do
-        if PostPanel.IsWaiting(line) then kept[#kept + 1] = line end
+        if test(line) then kept[#kept + 1] = line end
     end
     return kept
 end
 
+--- The lines that wait, Butler's and Tradeskills' own.
+function PostPanel.WaitingLines(lines) return Keep(lines, PostPanel.IsWaiting) end
+
 --- The lines left once every waiting one is taken out.
 function PostPanel.WithoutWaiting(lines)
-    local kept = {}
-    for _, line in ipairs(lines or {}) do
-        if not PostPanel.IsWaiting(line) then kept[#kept + 1] = line end
-    end
-    return kept
+    return Keep(lines, function(line) return not PostPanel.IsWaiting(line) end)
 end
 
 --- Sell All Waiting: tell Butler to let every waiting item go to the
@@ -2105,14 +2045,11 @@ function PostPanel.IsQueued(craft)
 end
 
 local function CraftName(craft)
-    local name = craft.itemID and Util.GetItemName and Util.GetItemName(craft.itemID, craft.name) or craft.name
-    return type(name) == "string" and name or ""
+    return craft.itemID and Util.GetItemName(craft.itemID, craft.name) or craft.name or ""
 end
 
 local function ItemName(line)
-    local name = Util.GetItemName and Util.GetItemName(line.itemID) or nil
-    if type(name) ~= "string" or name == "" then name = line.label end
-    return type(name) == "string" and name or ""
+    return Util.GetItemName(line.itemID, line.label)
 end
 
 --- Ask the queue for `crafts` of a recipe, through the call Butler's Queue
@@ -2340,17 +2277,7 @@ function PostPanel:RefreshListAllTip()
     if onEnter then pcall(onEnter, button) end
 end
 
-local function Money(copper)
-    return Util.FormatMoney(copper)
-end
-
-local function ItemIcon(itemID)
-    local ok, icon = pcall(function()
-        if C_Item and C_Item.GetItemIconByID then return C_Item.GetItemIconByID(itemID) end
-        return GetItemIcon and GetItemIcon(itemID)
-    end)
-    return ok and icon or nil
-end
+local Money = Util.FormatMoney
 
 --- List Next's hover: what the next click does. Returns true when drawn.
 function PostPanel.ListNextTooltip(_, tooltip, wait)
@@ -2376,7 +2303,7 @@ function PostPanel.ListNextTooltip(_, tooltip, wait)
     end
 
     Head(L["Next to list"])
-    local icon = ItemIcon(line.itemID)
+    local icon = Util.GetItemIcon(line.itemID)
     local name = line.label or Util.GetItemLabel(line.itemID)
     tooltip:AddLine((icon and ("|T%s:20:20|t "):format(icon) or "") .. tostring(name))
 
@@ -2489,14 +2416,8 @@ end
 -- Windows worth checking even if the game's panel slots cannot be read.
 local SIDE_FRAME_NAMES = { "CharacterFrame" }
 
---- A frame edge in the panel's own coordinates (UIParent's), or nil.
---
--- Blizzard shrinks some windows to fit the screen, and an edge read off a
--- scaled frame is in that frame's units, not ours.
-local function Edge(frame, method)
-    local ok, value = pcall(frame[method], frame)
-    if not ok or type(value) ~= "number" then return nil end
-
+--- A size in a frame's own units, turned into the panel's (UIParent's).
+local function ToPanel(frame, value)
     local parent = _G.UIParent
     if frame == parent or type(frame.GetEffectiveScale) ~= "function"
         or type(parent) ~= "table" or type(parent.GetEffectiveScale) ~= "function" then
@@ -2514,6 +2435,17 @@ local function Edge(frame, method)
     return value
 end
 
+--- A frame edge in the panel's own coordinates (UIParent's), or nil.
+--
+-- Blizzard shrinks some windows to fit the screen, and an edge read off a
+-- scaled frame is in that frame's units, not ours.
+local function Edge(frame, method)
+    local ok, value = pcall(frame[method], frame)
+    if not ok or type(value) ~= "number" then return nil end
+
+    return ToPanel(frame, value)
+end
+
 --- How far a window's own buttons stick out past its right edge, in the
 -- panel's coordinates.
 --
@@ -2529,20 +2461,7 @@ local function Overhang(frame)
     local ok, overhang = pcall(panel.RightOverhang, panel, frame)
     if not ok or type(overhang) ~= "number" or overhang <= 0 then return 0 end
 
-    -- Measured in the window's own units, which a scaled window does not
-    -- share with the panel.
-    local parent = _G.UIParent
-    if type(frame.GetEffectiveScale) == "function" and type(parent) == "table"
-        and type(parent.GetEffectiveScale) == "function" then
-        local okFrame, frameScale = pcall(frame.GetEffectiveScale, frame)
-        local okParent, parentScale = pcall(parent.GetEffectiveScale, parent)
-        if okFrame and okParent and type(frameScale) == "number"
-            and type(parentScale) == "number" and parentScale > 0 then
-            overhang = overhang * frameScale / parentScale
-        end
-    end
-
-    return overhang
+    return ToPanel(frame, overhang)
 end
 
 local function IsShownFrame(frame)
@@ -2675,13 +2594,6 @@ function PostPanel:SaveSpot()
     }
     self.dockedTo = nil
     self:Redock()
-end
-
---- Forget the dragged spot: the drawer goes back beside the auction house.
-function PostPanel:ResetSpot()
-    if ns.db then ns.db.postPanelSpot = nil end
-    self.dockedTo = nil
-    if self.frame and self.attached and not self.inOne then self:Redock() end
 end
 
 --- Let the drawer be dragged by itself and its header. Never in a fight.
@@ -2921,11 +2833,7 @@ end
 
 --- The lines whose item one of your characters' recipes makes.
 function PostPanel.CraftedLines(lines)
-    local kept = {}
-    for _, line in ipairs(lines or {}) do
-        if line.isCrafted then kept[#kept + 1] = line end
-    end
-    return kept
+    return Keep(lines, function(line) return line.isCrafted end)
 end
 
 function PostPanel:HidingLosses()
@@ -2934,15 +2842,8 @@ end
 
 --- The lines left once those at a loss are taken out, and how many went.
 function PostPanel.WithoutLosses(lines)
-    local kept, hidden = {}, 0
-    for _, line in ipairs(lines) do
-        if line.atALoss then
-            hidden = hidden + 1
-        else
-            kept[#kept + 1] = line
-        end
-    end
-    return kept, hidden
+    local kept = Keep(lines, function(line) return not line.atALoss end)
+    return kept, #lines - #kept
 end
 
 --- Switch between the sell list and the shopping list.
@@ -2987,7 +2888,6 @@ end
 
 -- Search all, one at a time on a client that takes one item a search:
 -- { ids, counts, pos }, the button reading "Next 2/5" until the last.
-PostPanel.searchStep = nil
 
 --- Search the auction house for everything on the Buy list it sells: all at
 --- once where the game allows it (ShoppingLists:SearchMany, with each
@@ -3041,10 +2941,6 @@ function PostPanel:UpdateSearchAll(lines)
     button:SetWidth(PostPanel.ListNextWidth(label))
     button.tooltipText = L["Searches the auction house for everything on this list. Pick one and how many you need fills in."]
 end
-
--- Clicking the row searched already, but nothing said so. A button is
--- clearer to someone new. The same size as the sell list's List
--- (BUTTON_WIDTH, measured by LayMetrics).
 
 --- The craft pane's shopping row, with a Search button at its right end and
 --- the counts moved over to make room for it.
@@ -3336,12 +3232,8 @@ function PostPanel.UpdateGroupedRow(row, line)
     local parts = rawget(row, "groupParts")
     if not PostPanel.grouped or type(line) ~= "table" then
         if parts then
-            ShowParts(row, parts, "plain")
+            ShowParts(row, parts, "line")
             parts.cost:Hide()
-            row.icon:Show()
-            row.count:Show()
-            row.tag:Show()
-            row.name:Show()
             row.name:SetPoint("TOPRIGHT", row.count, "TOPLEFT", -4, 0)
         end
         return false
@@ -3831,54 +3723,25 @@ function PostPanel:Refresh()
         self.footNote:SetShown(self.view ~= "lists" and self.view ~= "auctions" and self.view ~= "favors" and self.view ~= "snipe")
     end
 
-    if self.view == "snipe" then
+    if self.view ~= "sell" and self.view ~= "buy" then
         if self.listAll then self.listAll:Hide() end
         if self.queueAll then self.queueAll:Hide() end
         self.list:Hide()
         self.shoppingList:Hide()
         self.empty:Hide()
-        if Snipe then
-            Snipe:Refresh()
-            self:SetSummary(Snipe:Summary())
-            self:SetTitle(Snipe:Title())
-        end
-        return
     end
 
-    if self.view == "favors" then
-        if self.listAll then self.listAll:Hide() end
-        if self.queueAll then self.queueAll:Hide() end
-        self.list:Hide()
-        self.shoppingList:Hide()
-        self.empty:Hide()
-        if Favors then
-            Favors:Refresh()
-            self:SetSummary(Favors:Summary())
-            self:SetTitle(Favors:Title())
-        end
+    local held = self.view == "snipe" and Snipe or self.view == "favors" and Favors
+        or self.view == "auctions" and Auctions
+    if held then
+        held:Refresh()
+        self:SetSummary(held:Summary())
+        self:SetTitle(held:Title())
         return
     end
-
-    if self.view == "auctions" then
-        if self.listAll then self.listAll:Hide() end
-        if self.queueAll then self.queueAll:Hide() end
-        self.list:Hide()
-        self.shoppingList:Hide()
-        self.empty:Hide()
-        if Auctions then
-            Auctions:Refresh()
-            self:SetSummary(Auctions:Summary())
-            self:SetTitle(Auctions:Title())
-        end
-        return
-    end
+    if self.view == "snipe" or self.view == "favors" or self.view == "auctions" then return end
 
     if self.view == "lists" then
-        if self.listAll then self.listAll:Hide() end
-        if self.queueAll then self.queueAll:Hide() end
-        self.list:Hide()
-        self.shoppingList:Hide()
-        self.empty:Hide()
         self:SetTitle(L["Shopping lists"])
         if View then
             self:SetSummary(View:Summary())

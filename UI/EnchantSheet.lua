@@ -49,19 +49,8 @@ end
 
 local function Logic() return ns.EnchantWindow end
 
-local function Visible(frame)
-    if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then return false end
-    local ok, shown = pcall(frame.IsVisible, frame)
-    return ok and shown and true or false
-end
-
-local function ItemIDOf(link)
-    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
-end
-
-local function NameOf(link)
-    return type(link) == "string" and link:match("|h%[(.-)%]|h") or link
-end
+local Strip = ns.EnchantWindowUI
+local Visible, ItemIDOf, NameOf = Strip.Shown, Strip.ItemIDOf, Strip.NameOf
 
 --------------------------------------------------------------------------------
 -- When it shows (pure parts first)

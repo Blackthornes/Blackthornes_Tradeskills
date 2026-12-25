@@ -28,11 +28,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -356,13 +352,6 @@ local function SummaryBlock(detail)
     return summary
 end
 
---- A color code from a Theme key, for two colors on one label.
-local function Hex(key)
-    local r, g, b = Theme.Unpack(key)
-    if type(r) ~= "number" then return "ffffffff" end
-    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-end
-
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
     detail:SetWidth(DETAIL_WIDTH)
@@ -404,40 +393,13 @@ local function BuildDetail(parent)
     detail.heading = heading
 
     -- A flip to a vendor or back onto the auction house: the sums under the
-    -- heading, a bar for how much of the sale is profit, then the words.
+    -- heading.
     local flip = SummaryBlock(detail)
     flip:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
     flip:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
     flip:SetHeight(SUMMARY_LINES * 17)
 
-    flip.bar = Theme.CreateBar(detail, DETAIL_WIDTH - 24, 3)
-    flip.bar:SetPoint("TOPLEFT", flip, "TOPLEFT", 0, -54)
-
-    -- The verdict and note are kept for their words but no longer drawn:
-    -- the rows say it, and the note is on the profit's hover.
-    flip.verdict = Theme.CreateLabel(detail, "small", "profit")
-    flip.verdict:SetPoint("TOPLEFT", flip, "BOTTOMLEFT", 0, -6)
-    flip.verdict:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    flip.verdict:SetWordWrap(true)
-
-    -- Under the verdict, as tall as its words. A box of fixed height pinned
-    -- to the bottom had room for five lines, and the warning that the scan
-    -- is old made six, so the warning itself was the line cut off.
-    flip.note = Theme.CreateLabel(detail, "tiny", "dim")
-    flip.note:SetPoint("TOPLEFT", flip.verdict, "BOTTOMLEFT", 0, -10)
-    flip.note:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    flip.note:SetWordWrap(true)
-    flip.note:SetJustifyV("TOP")
     detail.flip = flip
-
-    -- On the search button's hover, right before the player spends.
-    local risk = Theme.CreateLabel(detail, "tiny", "warn")
-    risk:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    risk:SetWordWrap(true)
-    risk:SetJustifyV("TOP")
-    risk:SetText(L["Flipping is risky: prices can drop before you sell. Only spend what you can afford to lose."])
-    risk:Hide()
-    detail.risk = risk
 
     local searchButton = Widgets.CreateButton(detail, L["Search the Auction House"], function()
         SearchAuctionHouse(state.selected)
@@ -471,7 +433,7 @@ end
 --- Profit Each, big by the name.
 local function SetLead(detail, gain)
     detail.subtitle:SetText(("+%s  |c%s%s|r"):format(Util.FormatMoney(gain, { short = true }),
-        Hex("muted"), L["Profit Each"]))
+        Theme.Hex("muted"), L["Profit Each"]))
     detail.subtitle:SetTextColor(Theme.Unpack("profit"))
 end
 
@@ -488,14 +450,6 @@ local function SetScanned(line, entry)
     local stale = ns.Prices:IsStale(entry.itemID)
     SetLine(line, L["Scanned:"], age and Util.FormatAgeAgo(age) or L["never"], stale and "warn" or "text",
         stale and L["That was a while ago, so it may have sold."] or nil)
-end
-
---- Hide what the rows now say: the bar, the verdict and the note.
-local function HideWords(block)
-    block.bar:Set(nil)
-    block.verdict:SetText("")
-    block.verdict:Hide()
-    block.note:Hide()
 end
 
 --- The detail panel for a row bought to list again.
@@ -518,7 +472,6 @@ local function UpdateResaleDetail(detail, entry)
         Demand.Color and Demand:Color(entry.demand) or "text",
         describe and Util.Sentences(describe) or nil)
     SetScanned(lines[7], entry)
-    HideWords(block)
 
     local cut = math.floor((ns.Config:Get("auctionCut") or 0.05) * 100 + 0.5)
     local parts = {}
@@ -534,9 +487,7 @@ local function UpdateResaleDetail(detail, entry)
     end
     parts[#parts + 1] = L["Your gold is tied up until it sells."]
     parts[#parts + 1] = OthersText(entry)
-    block.verdict:SetText(parts[1])
     detail.profitNote = table.concat(parts, " ")
-    block.note:SetText(detail.profitNote)
 end
 
 --- The detail panel for a row bought to sell to a vendor.
@@ -558,14 +509,11 @@ local function UpdateVendorDetail(detail, entry)
     SetScanned(lines[5], entry)
     SetLine(lines[6], nil)
     SetLine(lines[7], nil)
-    HideWords(block)
 
     local parts = { L.Format("Buy it, sell it to any vendor, and keep about %s each. No auction house cut.",
         Plain(entry.gain)) }
     parts[#parts + 1] = OthersText(entry)
-    block.verdict:SetText(parts[1])
     detail.profitNote = table.concat(parts, " ")
-    block.note:SetText(detail.profitNote)
 end
 
 local function UpdateDetail(entry)
@@ -575,27 +523,11 @@ local function UpdateDetail(entry)
 
     detail.empty:SetShown(not shown)
 
-    local risk = detail.risk
-    risk:ClearAllPoints()
-    risk:SetPoint("RIGHT", detail, "RIGHT", -12, 0)
-    if shown then
-        risk:SetPoint("TOPLEFT", flip, "BOTTOMLEFT", 0, -10)
-    else
-        risk:SetPoint("TOPLEFT", detail.empty, "BOTTOMLEFT", 0, -12)
-    end
-
     for _, part in ipairs({ detail.icon, detail.title, detail.subtitle, detail.heading,
             detail.searchButton, flip }) do
         part:SetShown(shown)
     end
-    flip.verdict:Hide()
-    flip.note:Hide()
-
-    if not shown then
-        -- Theme.CreateBar's plain table, not a frame: Set(nil) hides it.
-        flip.bar:Set(nil)
-        return
-    end
+    if not shown then return end
 
     detail.title:SetText(entry.name or L.Format("item %s", tostring(entry.itemID)))
     Theme.SetItemNameColor(detail.title, entry.itemID, "accent", KnownQuality(entry))
@@ -829,12 +761,10 @@ local function Refresh()
     SetDealsCount(rows)
 
     local fresh
-    if state.selected then
-        for _, row in ipairs(rows) do
-            if SameRow(row, state.selected) then
-                fresh = row
-                break
-            end
+    for _, row in ipairs(rows) do
+        if SameRow(row, state.selected) then
+            fresh = row
+            break
         end
     end
 
@@ -1069,16 +999,10 @@ local function Build(container)
     countLabel:SetPoint("BOTTOMLEFT", 8, 8)
     widgets.countLabel = countLabel
 
-    local hint = Theme.CreateLabel(flipsView, "tiny", "dim", "RIGHT")
-    hint:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -DETAIL_WIDTH - 16, 8)
-    -- What a click does is on each row's hover now; the footer is the count.
-    hint:SetText("")
-    widgets.hint = hint
-
     -- The count line grows a long "not checked yet" note while items load,
-    -- and ran under this hint. It stops short of it now, and SetDealsCount
-    -- picks a wording that fits.
-    countLabel:SetPoint("RIGHT", hint, "LEFT", -12, 0)
+    -- so it stops short of the details, and SetDealsCount picks a wording
+    -- that fits.
+    countLabel:SetPoint("RIGHT", container, "RIGHT", -DETAIL_WIDTH - 28, 0)
     countLabel:SetJustifyH("LEFT")
     countLabel:SetWordWrap(false)
 

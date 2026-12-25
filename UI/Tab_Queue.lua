@@ -9,11 +9,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 --- A craft's profit as the Profit tab counts it (Profit:Counted).
 local function CountedProfit(recipeID)
@@ -28,9 +24,6 @@ local Util = ns.Util
 local UI = ns.UI
 
 local ROW_HEIGHT = 24
--- Wider since 2026-10-05, with the window: the headings sat tight against
--- each other and long material names were cut short. The craft list keeps
--- the width it had, because the window grew by the same amount.
 local MATERIALS_WIDTH = 420
 
 -- Columns for the materials panel, laid out from the right edge inward. The
@@ -48,9 +41,7 @@ local MATERIAL_COLUMNS = {
 -- Any of them can be hidden, never the material's name (UI/Columns.lua).
 ns.Columns:Register("queue", L["Queue: materials"], MATERIAL_COLUMNS)
 
--- The queued amount is a box you can type in (asked 2026-10-05: taking 100
--- off meant 100 clicks on -). Wide enough for four digits; the label it
--- replaced was 22 wide and lost the last digit of 100.
+-- The queued amount is a box you can type in, wide enough for four digits.
 local QUANTITY_WIDTH = 42
 
 -- The row's AH / DE / Vendor button (2026-10-07). Wide enough for
@@ -493,14 +484,7 @@ end
 local awaitingItemData = false
 
 local function ApplyNameColor(row, itemID)
-    local r, g, b = Util.GetItemQualityColor(itemID)
-    if r then
-        row.name:SetTextColor(r, g, b)
-        return
-    end
-
-    row.name:SetTextColor(Theme.Unpack("text"))
-    if itemID then awaitingItemData = true end
+    if not Theme.SetItemNameColor(row.name, itemID) and itemID then awaitingItemData = true end
 end
 
 -- A material's name: its rarity colour, or the colour that says something
@@ -539,10 +523,7 @@ local function UpdateCraftRow(row, entry)
     -- and the warning's second sentence, are on the row's hover.
     local who = ns.Queue.DescribeWho and ns.Queue:DescribeWho(entry) or {}
     local notes = {}
-    for _, text in ipairs(who) do
-        notes[#notes + 1] = (text:gsub("^%l", string.upper))
-        break
-    end
+    if who[1] then notes[1] = (who[1]:gsub("^%l", string.upper)) end
 
     local held = ns.Queue.Held and ns.Queue:Held(entry)
     local tool = not held and ns.Crafting.ToolMissing and ns.Crafting:ToolMissing(entry.recipeID)
@@ -674,11 +655,11 @@ end
 -- Material rows
 --------------------------------------------------------------------------------
 
---- The shown columns from the AH button inward; the name has the rest.
 -- The x on a line put there to buy (Queue:EnsureBuy), between the name and
 -- the columns.
 local REMOVE_WIDTH = 16
 
+--- The shown columns from the AH button inward; the name has the rest.
 local function PlaceMaterialRow(row)
     local offset = ns.Columns:Place("queue", MATERIAL_COLUMNS, row.cells, { start = -36, gap = 8 })
     row.remove:ClearAllPoints()
@@ -764,9 +745,6 @@ local function UpdateMaterialRow(row, line)
         cells.cost:SetTextColor(Theme.Unpack(line.overpaid and "warn"
             or line.fromVendor and "accent" or "muted"))
 
-        -- Green: another of your characters can make it for less.
-        ApplyMaterialColor(row, line.itemID, nameColour)
-
         -- Buying a vendor reagent off the auction house is a mistake, so do
         -- not offer the search for it, unless the vendor's stock is limited.
         row.search:SetShown(not line.fromVendor or line.vendorLimited == true)
@@ -775,17 +753,15 @@ local function UpdateMaterialRow(row, line)
         -- it came to well over it.
         Theme.SetMoneyText(cells.cost, line.paid, { short = true })
         cells.cost:SetTextColor(Theme.Unpack(line.overpaid and "warn" or "muted"))
-
-        ApplyMaterialColor(row, line.itemID, nameColour)
         row.search:Hide()
     else
         cells.cost:SetText(line.needsBankTrip and L["in bank"]
             or line.needsMailTrip and L["in mail"] or "")
         cells.cost:SetTextColor(Theme.Unpack("warn"))
-
-        ApplyMaterialColor(row, line.itemID, nameColour)
         row.search:Hide()
     end
+    -- Green: another of your characters can make it for less.
+    ApplyMaterialColor(row, line.itemID, nameColour)
 end
 
 --- What was paid on the auction house today against the estimate, for a

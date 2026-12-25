@@ -13,11 +13,7 @@ local MARK_ART = ([[Interface\AddOns\%s\Media\Frame\]]):format(tostring((...) or
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util and ns.Util.Titled or function(text) return text end
 
 local Widgets = {}
 ns.Widgets = Widgets
@@ -472,17 +468,14 @@ function Widgets.CreateButton(parent, text, onClick, opts)
 
         -- A button showing a countdown or "wait" says what it is waiting
         -- for first, since the label alone cannot.
-        if self.waitingLabel == true and type(self.waitTip) == "string" then
-            local wait = L.Format("|c%sWaiting: %s.|r", ns.COLORS.warn, self.waitTip)
-            text = text and (wait .. "\n\n" .. text) or wait
-        end
+        local wait = self.waitingLabel == true and type(self.waitTip) == "string"
+            and L.Format("|c%sWaiting: %s.|r", ns.COLORS.warn, self.waitTip) or nil
+        if wait then text = text and (wait .. "\n\n" .. text) or wait end
 
         -- A button can draw its own tooltip (List Next's preview); the
         -- wait line still goes first.
         if type(rawget(self, "tooltipFunc")) == "function" then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            local wait = self.waitingLabel == true and type(self.waitTip) == "string"
-                and L.Format("|c%sWaiting: %s.|r", ns.COLORS.warn, self.waitTip) or nil
             local ok, drawn = pcall(self.tooltipFunc, self, GameTooltip, wait)
             if ok and drawn then
                 GameTooltip:Show()
@@ -2014,6 +2007,19 @@ end
 local TAB_PAD = 20
 local TAB_MIN = 56
 
+--- Widen a fixed-width button to its label when the label is longer (a
+--- German one is): never narrower than it was made, never "...". `pad` is
+--- the room the label needs round it (12).
+function Widgets.GrowToFit(button, pad)
+    local label = rawget(button, "label")
+    if type(label) ~= "table" or not Theme.TextWidth then return end
+    local text = Theme.TextWidth(label)
+    local ok, width = pcall(button.GetWidth, button)
+    if type(text) == "number" and ok and type(width) == "number" and text + (pad or 12) > width then
+        button:SetWidth(math.ceil(text + (pad or 12)))
+    end
+end
+
 --- Widths for tabs sized to their names: each name measured with room either
 --- side, and what is left of `room` shared out, a little each, so a strip of
 --- a few tabs does not stretch them wide. Nil when a name cannot be measured,
@@ -2537,6 +2543,10 @@ function Widgets.FitColumns(columns, texts)
     for _, column in ipairs(columns) do
         column.baseWidth = column.baseWidth or column.width
         local need = column.baseWidth or 0
+        if column.money then
+            local width = measure("small", column.sample or Widgets.MONEY_SAMPLE)
+            if type(width) == "number" then need = width + 2 end
+        end
 
         local headings = texts and texts(column) or column.label
         if type(headings) ~= "table" then headings = { headings } end
@@ -2544,17 +2554,6 @@ function Widgets.FitColumns(columns, texts)
         for _, text in ipairs(headings) do
             local width = measure("tiny", text)
             if type(width) == "number" then need = math.max(need, width + room) end
-        end
-
-        if column.money then
-            local width = measure("small", column.sample or Widgets.MONEY_SAMPLE)
-            if type(width) == "number" then
-                need = width + 2
-                for _, text in ipairs(headings) do
-                    local heading = measure("tiny", text)
-                    if type(heading) == "number" then need = math.max(need, heading + room) end
-                end
-            end
         end
 
         column.width = need
@@ -2890,15 +2889,19 @@ function Widgets.RowItemID(data, searchItem)
     end
 end
 
+--- An item's link from its number, or nil while the game has not loaded it.
+local function ItemLink(itemID)
+    if not (itemID and ns.Util and ns.Util.HasFunction("C_Item.GetItemInfo")) then return nil end
+    local ok, _, link = pcall(C_Item.GetItemInfo, itemID)
+    return ok and type(link) == "string" and link or nil
+end
+
 --- Put an item's link in the chat box being typed in, as a shift-click on
 --- the bags does. Nothing when no chat box is open.
 -- @return true when the link went in
 function Widgets.LinkToChat(itemID, link)
-    if type(link) ~= "string" and itemID and ns.Util and ns.Util.HasFunction("C_Item.GetItemInfo") then
-        local ok, _, itemLink = pcall(C_Item.GetItemInfo, itemID)
-        if ok then link = itemLink end
-    end
-    if type(link) ~= "string" then return false end
+    if type(link) ~= "string" then link = ItemLink(itemID) end
+    if not link then return false end
 
     local util = _G.ChatFrameUtil
     local insert = (type(util) == "table" and type(util.InsertLink) == "function" and util.InsertLink)
@@ -2941,12 +2944,7 @@ function Widgets.ItemTryOn(itemID, link)
     if not ModifiedClick("DRESSUP", "IsControlKeyDown") then return false end
     itemID = tonumber(itemID)
     if type(link) ~= "string" or not link:find("item:", 1, true) then
-        link = nil
-        if itemID and ns.Util and ns.Util.HasFunction("C_Item.GetItemInfo") then
-            local ok, _, found = pcall(C_Item.GetItemInfo, itemID)
-            if ok and type(found) == "string" then link = found end
-        end
-        link = link or (itemID and ("item:" .. itemID))
+        link = ItemLink(itemID) or (itemID and ("item:" .. itemID))
     end
     if not link then return false end
 

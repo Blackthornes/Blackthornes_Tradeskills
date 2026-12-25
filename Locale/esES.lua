@@ -3461,7 +3461,6 @@ L["This is far under what it usually sells for."] = "Esto está muy por debajo d
 
 -- Snipe tab (strings await the owner's yes)
 L["% of worth"] = "% del valor"
-L["%d finds"] = "%d hallazgos"
 L["%d%% under"] = "%d%% por debajo"
 L["Asking..."] = "Preguntando..."
 L["Asking"] = "Preguntando"

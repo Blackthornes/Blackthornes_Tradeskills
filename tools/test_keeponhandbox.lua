@@ -77,6 +77,7 @@ ns.KeepOnHand = { MOST = 999,
     Get = function(_, id) return keeps[id] end,
     Set = function(_, id, value) keeps[id] = value end }
 
+assert(loadfile(lfs_cwd .. "/UI/EnchantWindow.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/KeepOnHandBox.lua"))("Blackthornes_TS", ns)
 local Box = ns.KeepOnHandBox
 Box:OnEnable()

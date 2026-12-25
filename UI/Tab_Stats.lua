@@ -1,10 +1,9 @@
 -- Blackthornes Tradeskills -- UI/Tab_Stats.lua
 -- One item at a time, in charts.
 --
--- The owner asked (2026-10-14) for a Stats tab like Farmer's, to look at
--- one item and see everything known about it drawn out. The numbers come
--- from Logic/ItemStats.lua; this only draws them, from plain colour
--- textures like the price graph and the Sales tab's chart.
+-- Everything known about one item, drawn out. The numbers come from
+-- Logic/ItemStats.lua; this only draws them, from plain colour textures
+-- like the price graph and the Sales tab's chart.
 --
 -- Left, the items worth looking at: what you craft, what you starred and
 -- what you sold, searchable across every priced item. Right, the item's
@@ -95,21 +94,10 @@ end
 -- The list
 --------------------------------------------------------------------------------
 
+local LedgerEntries = ns.ItemStats.LedgerEntries
+
 --- itemID -> saved name for what you craft, starred and sold. Read from
 --- saved data only.
---- This realm's ledger entries, with the other account's shared sales
---- when Share Sales is on (Mail:Entries), else the ledger alone.
-local function LedgerEntries()
-    local mail = ns.Mail
-    if not mail then return {} end
-    if mail.Entries then
-        local ok, entries = pcall(mail.Entries, mail)
-        if ok and type(entries) == "table" then return entries end
-    end
-    local ok, ledger = pcall(function() return mail:GetLedger() end)
-    return ok and type(ledger) == "table" and type(ledger.entries) == "table" and ledger.entries or {}
-end
-
 local function Candidates()
     local names, picked = {}, {}
 
@@ -952,10 +940,9 @@ function StatsUI.MarketLines(stats)
     return lines
 end
 
--- The header (2026-12-04): Worth Now leads, big beside the name with the
--- week's change as an arrow and a percent. The other three sit on one line
--- as Label: Value, and the small grey lines that sat under each moved to
--- its hover.
+-- The header: Worth Now leads, big beside the name with the week's change
+-- as an arrow and a percent. The other three sit on one line as Label:
+-- Value, with their notes on the hover.
 
 --- A hover line starts with a capital letter.
 local function Capital(text)
@@ -1438,9 +1425,7 @@ end
 
 --- True while the Prices tab shows its Stats view.
 function StatsUI.Showing()
-    local Prices = ns.PricesUI
-    if Prices and Prices.ShowingStats then return Prices:ShowingStats() end
-    return UI.activeTab == "stats"
+    return ns.PricesUI:ShowingStats()
 end
 
 --- Pick an item for the charts, when one is given (the Details view's
@@ -1449,10 +1434,7 @@ function StatsUI:Pick(itemID, suffix)
     suffix = tonumber(suffix)
     if suffix == 0 then suffix = nil end
     if not itemID or (itemID == state.selected and suffix == state.suffix) then return end
-    state.selected = itemID
-    state.suffix = suffix
-    state.key = nil
-    if widgets.list then Select(itemID, suffix) end
+    Select(itemID, suffix)
 end
 
 --- For the tests: the item and suffix picked.
@@ -1496,8 +1478,7 @@ ns.RegisterCommand("stats", L["open an item's charts, the one you name or link"]
     StatsUI:ShowItem(itemID)
 end)
 
--- Its own tab until 2026-10-29; now the Prices tab's Stats view
--- (UI/Tab_Prices.lua builds it).
+-- The Prices tab's Stats view (UI/Tab_Prices.lua builds it).
 StatsUI.view = {
     key = "stats",
     build = Build,

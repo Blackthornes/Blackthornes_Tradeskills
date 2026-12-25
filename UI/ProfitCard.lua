@@ -238,10 +238,8 @@ function ProfitCard:ShowRecipe(recipeID, anchor, method)
     local analysis
     if method ~= nil then
         analysis = ns.Profit:Analyse(recipeID, nil, method)
-    elseif ns.Profit.Counted then
-        analysis = ns.Profit:Counted(recipeID)
     else
-        analysis = ns.Profit:Analyse(recipeID)
+        analysis = ns.Profit:Counted(recipeID)
     end
     return self:Show(analysis, anchor)
 end

@@ -50,6 +50,7 @@ CreateFrame = function() return Stub() end
 C_Timer = { After = function() end, NewTicker = function() return Stub() end }
 
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     FONT = "font",
@@ -96,6 +97,7 @@ ns.Widgets = {
 }
 -- Toolbars use switches since 2026-12-04; the fake answers both.
 ns.Widgets.CreateSwitch = rawget(ns.Widgets, "CreateSwitch") or ns.Widgets.CreateCheckbox
+ns.Widgets.GrowToFit = function() end
 
 --------------------------------------------------------------------------------
 -- What the client knows about each item

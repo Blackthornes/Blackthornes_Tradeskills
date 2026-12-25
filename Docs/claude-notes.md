@@ -2747,7 +2747,7 @@ wins with `SisterKeeps`; Keep Listed against `Auctions:GetOwnPostedCount`,
 "Waiting, already N up"), `Posting:DurationFor` (Post For) and
 `BuyQuantity:Fill` (Most I'll Pay fills the box only with units at or
 under it, `BuyQuantity.UnitsUpTo`). The Sell list tags a row with its list
-or "Own price" (`PostPanel._ListTag`). Tested in `tools/test_listrules.lua`.
+or "Own price". Tested in `tools/test_listrules.lua`.
 
 
 ## Buy Sets

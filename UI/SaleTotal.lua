@@ -73,14 +73,6 @@ function SaleTotal.Confirming()
     return ok and type(list) == "table" and #list > 0
 end
 
---- Whole gold, "1,234".
-function SaleTotal.Gold(copper)
-    local gold = math.floor((tonumber(copper) or 0) / COPPER_PER_GOLD + 0.5)
-    local Util = ns.Util
-    if Util and Util.Comma then return Util.Comma(gold) end
-    return tostring(gold)
-end
-
 --- Money as the counter shows it: gold with its coins in their colours,
 --- silver and copper only while it is under 100g, and "0g" for nothing.
 function SaleTotal.MoneyText(copper)
@@ -221,7 +213,7 @@ function SaleTotal:NeedWidth()
         local width = Theme.TextWidth and Theme.TextWidth(text)
         if type(width) == "number" and math.ceil(width) + 2 > widest then widest = math.ceil(width) + 2 end
     end
-    if self.label then Take(self.label) end
+    Take(self.label)
     if self.measure then
         for _, copper in ipairs({ 999999, 99990000 }) do
             self.measure:SetText(SaleTotal.MoneyText(copper))
@@ -242,7 +234,7 @@ function SaleTotal:Fit()
         if type(width) == "number" and width > widest then widest = width end
     end
     widest = math.ceil(widest) + 2
-    if self.holder then self.holder:SetWidth(widest) end
+    self.holder:SetWidth(widest)
     if widest ~= self.counterWidth then
         self.counterWidth = widest
         self.counter:SetWidth(widest)
@@ -282,7 +274,6 @@ end
 function SaleTotal:Pop(size, glow)
     local Motion = ns.Motion
     if not Motion or Level() ~= "full" or not self.holder then return end
-    size = size or 0.12
     local holder = self.holder
     Motion:Run(self, "pop", 0.32, function(p)
         holder:SetScale(1 + math.sin(p * math.pi) * size)
@@ -359,7 +350,5 @@ end
 
 --- Each visit to the auction house starts with nothing listed.
 function SaleTotal:OnInitialize()
-    if ns.RegisterEvent then
-        ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function() SaleTotal:NewVisit() end)
-    end
+    ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function() SaleTotal:NewVisit() end)
 end

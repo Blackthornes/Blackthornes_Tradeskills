@@ -84,6 +84,7 @@ ns.Prices = {
         local entry = prices[itemID]
         return entry and entry[key] or nil
     end,
+    GetScanValue = function(_, itemID, key) return ns.Prices:GetValue(itemID, key) end,
     GetTable = function() return prices end,
     LowestListed = function(record) return record.rivalMin end,
 }

@@ -76,6 +76,7 @@ ns.PrintRaw, ns.Debug, ns.Warn = noop, noop, noop
 -- panel made as a "window".
 local labels, detail = {}, nil
 ns.Theme = setmetatable({
+    Hex = function() return "ffffffff" end,
     FONT = "font",
     sizes = { tiny = 10, small = 11, normal = 12, large = 14, title = 16 },
     CreateLabel = function(parent)

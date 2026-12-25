@@ -25,6 +25,7 @@ local oldMail, oldOpen = _G.MailFrame, _G.OpenMailFrame
 _G.MailFrame = { IsShown = function() return true end }
 _G.OpenMailFrame = { IsShown = function() return false end }
 
+ns.MailReport = { MailboxOpen = function() return MailFrame:IsShown() end }
 assert(loadfile(lfs_cwd .. "/UI/QueueMailPanel.lua"))("Blackthornes_TS", ns)
 local Panel = ns.QueueMailPanel
 

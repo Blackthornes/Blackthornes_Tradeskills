@@ -372,10 +372,6 @@ function Columns:Open(id, anchor, atCursor)
     if popup.Raise then popup:Raise() end
 end
 
-function Columns:Close()
-    if self.popup then self.popup:Hide() end
-end
-
 --- Make a list's headings open its tick list on a right-click, with a
 --- line saying so under the mouse. Call after its SortableHeadings, so its
 --- click areas say so too.

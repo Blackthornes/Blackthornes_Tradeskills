@@ -10,11 +10,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -62,12 +58,7 @@ local function Money(copper)
     return Util.FormatMoney(copper, { short = true })
 end
 
---- A color code from a Theme key.
-local function Hex(key)
-    local r, g, b = Theme.Unpack(key)
-    if type(r) ~= "number" then return "ffffffff" end
-    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-end
+local Hex = Theme.Hex
 
 --- Pieces as sentences; plain words where Util has no Sentences.
 local function Sentence(...)
@@ -244,16 +235,10 @@ local function BuildDetail(parent)
         line.value:SetPoint("TOPRIGHT", 0, -2)
         line.value:SetWidth(106)
 
-        line.sub = Theme.CreateLabel(line, "tiny", "dim")
-        line.sub:SetPoint("TOPLEFT", 0, -18)
-        line.sub:SetPoint("TOPRIGHT", 0, -18)
-        line.sub:SetWordWrap(false)
-        line.sub:Hide()
-
-        -- The line under each name is kept for its words, shown on hover.
+        -- line.note holds the words under its hover.
         line:EnableMouse(true)
         line:SetScript("OnEnter", function(self)
-            local note = self.sub:GetText()
+            local note = self.note
             if not note or note == "" then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(note, 1, 1, 1, 1, true)
@@ -267,11 +252,6 @@ local function BuildDetail(parent)
 
     detail.more = Theme.CreateLabel(detail, "tiny", "dim")
     detail.more:SetPoint("TOPLEFT", 12, -82 - DETAIL_LINES * 22)
-
-    detail.note = Theme.CreateLabel(detail, "tiny", "dim")
-    detail.note:SetPoint("BOTTOMLEFT", 12, 12)
-    detail.note:SetPoint("BOTTOMRIGHT", -12, 12)
-    detail.note:SetWordWrap(true)
 
     return detail
 end
@@ -358,18 +338,17 @@ local function ShowOverview(detail, overview)
 
             local age = row.isCurrent and ns.Inventory and ns.Inventory.bankOpen
                 and L["open now"] or L.Format("read %s", Util.FormatAgeAgo(time() - row.bankAt))
-            line.sub:SetText(Sentence(L.Format("%s items", Util.Comma(row.count)), age))
+            line.note = Sentence(L.Format("%s items", Util.Comma(row.count)), age)
             line.value:SetTextColor(Theme.Unpack("text"))
         else
             line.value:SetText(L["Not opened yet"])
             line.value:SetTextColor(Theme.Unpack("muted"))
-            line.sub:SetText("")
+            line.note = ""
         end
 
         line:Show()
     end
 
-    detail.note:SetText("")
 end
 
 --- An item picked: who holds it and how many.
@@ -400,11 +379,10 @@ local function ShowItem(detail, entry)
         line.name:SetTextColor(Theme.Unpack(NameColor(holder.key)))
         line.value:SetText(Util.Comma(held))
         line.value:SetTextColor(Theme.Unpack("text"))
-        line.sub:SetText(WhereText(holder.bank, holder.bags))
+        line.note = WhereText(holder.bank, holder.bags)
         line:Show()
     end
 
-    detail.note:SetText("")
 end
 
 --------------------------------------------------------------------------------

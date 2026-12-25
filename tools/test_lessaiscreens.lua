@@ -44,7 +44,7 @@ check("Disenchanting leads with Disenchant:",
 
 check("Shopping Lists has no click-a-list helper",
     Code("UI/ShoppingListsView.lua"):find("Click a list to open it.", 1, true) == nil, true)
-check("Deals has no verdict on show", Code("UI/Tab_Deals.lua"):find("block.verdict:Hide()", 1, true) ~= nil, true)
+check("Deals has no verdict on show", Code("UI/Tab_Deals.lua"):find("verdict", 1, true) == nil, true)
 
 check("Welcome has no glow", Code("UI/Welcome.lua"):find("Theme.Halo", 1, true) == nil, true)
 check("Goal Reached has no title", Code("UI/GoldGoal.lua"):find('title = L["Tradeskills"]', 1, true) == nil, true)

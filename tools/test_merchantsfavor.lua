@@ -498,6 +498,7 @@ CreateFrame = function() return Stub() end
 GameTooltip = Stub({ lines = {}, AddLine = function(self, text) self.lines[#self.lines + 1] = text end })
 
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     CreateLabel = function() return Label() end,

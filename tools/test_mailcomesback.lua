@@ -25,6 +25,7 @@ _G.MailFrame = { IsShown = function() return mailShown end }
 _G.OpenMailFrame = { IsShown = function() return false end }
 _G.C_Timer = nil
 
+ns.MailReport = { MailboxOpen = function() return ns.Mail and ns.Mail.isOpen == true end }
 assert(loadfile(lfs_cwd .. "/UI/QueueMailPanel.lua"))("Blackthornes_TS", ns)
 local Panel = ns.QueueMailPanel
 

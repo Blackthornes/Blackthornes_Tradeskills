@@ -18,13 +18,7 @@ local BUTTON_WIDTH = 100
 
 --- The box's title for an item, the item's name in its rarity colour.
 function KeepBox.Title(itemID, label)
-    local name = label or Util.GetItemLabel(itemID)
-    local r, g, b = Util.GetItemQualityColor(itemID)
-    if r and type(name) == "string" and not name:find("|c") then
-        name = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5),
-            math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
-    end
-    return L.Format("Keep %s on this character", name)
+    return L.Format("Keep %s on this character", Util.ColorItemName(itemID, label or Util.GetItemLabel(itemID)))
 end
 
 function KeepBox:Build()

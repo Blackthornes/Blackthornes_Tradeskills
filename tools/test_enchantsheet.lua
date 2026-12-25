@@ -200,6 +200,7 @@ ns.Queue = { GetAll = function() return queue end, IsMine = function(_, entry) r
 
 assert(loadfile(lfs_cwd .. "/UI/Veil.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/Logic/EnchantWindow.lua"))("Blackthornes_TS", ns)
+assert(loadfile(lfs_cwd .. "/UI/EnchantWindow.lua"))("Blackthornes_TS", ns)
 assert(loadfile(lfs_cwd .. "/UI/EnchantSheet.lua"))("Blackthornes_TS", ns)
 ns.EnchantWindowUI = { SHEET_SLOTS = { [5] = "CharacterChestSlot", [9] = "CharacterWristSlot" } }
 local Veil, Logic, Sheet = ns.Veil, ns.EnchantWindow, ns.EnchantSheet

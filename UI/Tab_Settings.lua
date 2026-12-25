@@ -13,15 +13,6 @@ local Widgets = ns.Widgets
 
 local UI = ns.UI
 
---- A button as wide as its words, so a long word never ends in "...".
-local function FitButton(button)
-    local width = Theme.TextWidth(button.label)
-    local have = button:GetWidth()
-    if width and type(have) == "number" and width + 16 > have then
-        button:SetWidth(math.ceil(width) + 16)
-    end
-end
-
 -- UI:OpenSettings, the old page names and UI:RefreshSettings are in
 -- UI/Main.lua, so every window can reach them.
 
@@ -29,8 +20,6 @@ end
 -- Clear price data and Reset to defaults, typed (the owner, 2026-10-15)
 --------------------------------------------------------------------------------
 
---- Delete every stored price for this realm. The other realms keep their
---- prices, so they keep their scan times and sizes too.
 -- Mute All Sounds: kept in this addon's settings and told to every sister.
 function UI:SetMuteSounds(on)
     on = on == true
@@ -42,6 +31,8 @@ function UI:SetMuteSounds(on)
     UI:RefreshSettings()
 end
 
+--- Delete every stored price for this realm. The other realms keep their
+--- prices, so they keep their scan times and sizes too.
 function UI:ClearPriceData()
     local realmKey = ns.Config:GetRealmKey()
     ns.db.prices[realmKey] = {}
@@ -96,10 +87,7 @@ function UI:ResetSettings()
     if ns.KeepHere and ns.KeepHere:OutOfCrafts() then ns.KeepHere:SetOutOfCrafts(false) end
     if ns.KeepHere and not ns.KeepHere:CountsBank() then ns.KeepHere:SetCountsBank(true) end
 
-    -- What each control does on a change, done for the reset too. Only the
-    -- values moved before: queued sub-crafts stayed as they were, the
-    -- profession window kept its old values, and a folded side panel grew
-    -- to full height with nothing in it.
+    -- What each control does on a change, done for the reset too.
     ns.Queue:RebuildDependencies()
     ns.Queue:Notify()
     if ns.RecipeValue then ns.RecipeValue:Refresh() end
@@ -129,29 +117,28 @@ function UI:SetGoldAnHour(on)
     if UI.RefreshActiveTab then UI:RefreshActiveTab() end
 end
 
-ns.RegisterCommand("goldhour", L["show gold an hour for buying the parts or making them (on/off)"], function(args)
+--- "on", "off", or the other way round from `now`.
+local function OnOrOff(args, now)
     local argument = (args or ""):lower():match("^%s*(.-)%s*$")
-    local on
-    if argument == "on" then on = true
-    elseif argument == "off" then on = false
-    else on = ns.Config:Get("profitGoldAnHour") ~= true end
+    if argument == "on" then return true end
+    return argument ~= "off" and not now
+end
+
+ns.RegisterCommand("goldhour", L["show gold an hour for buying the parts or making them (on/off)"], function(args)
+    local on = OnOrOff(args, ns.Config:Get("profitGoldAnHour") == true)
     UI:SetGoldAnHour(on)
     ns.Print(on and L["Gold an hour is on. The Profit tab shows whether buying the parts or making them earns more."]
         or L["Gold an hour is off."])
 end)
 
--- These delete data, so they are typed and never a Settings button.
 ns.RegisterCommand("mute", L["turn every Blackthornes sound off or back on (on/off)"], function(args)
-    local argument = (args or ""):lower():match("^%s*(.-)%s*$")
-    local on
-    if argument == "on" then on = true
-    elseif argument == "off" then on = false
-    else on = not (ns.Muted and ns.Muted()) end
+    local on = OnOrOff(args, ns.Muted and ns.Muted())
     UI:SetMuteSounds(on)
     ns.Print(on and L["All Blackthornes sounds are off. /bts mute off turns them back on."]
         or L["Blackthornes sounds are back on."])
 end)
 
+-- These delete data, so they are typed and never a Settings button.
 ns.RegisterCommand("clearprices", L["delete every saved price on this realm (add confirm)"], function(args)
     if not Confirmed(args) then
         ns.Print(L["This deletes every saved price on this realm. Type /bts clearprices confirm to do it."])
@@ -270,7 +257,7 @@ end
 local function TestButton(row, play)
     local button = Widgets.CreateButton(row, L["Test"], play, { width = 60, height = 20 })
     button:SetPoint("RIGHT", row.control, "LEFT", -8, 0)
-    FitButton(button)
+    Widgets.GrowToFit(button, 16)
     return button
 end
 
@@ -317,10 +304,8 @@ UI.OneSettingsParts = {
                         ns.Config:Set("tooltipDisenchantAllCharacters", on)
                         if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
                     end)
-                if every and every.label then
-                    every.label:ClearAllPoints()
-                    every.label:SetPoint("LEFT", 32, 0)
-                end
+                every.label:ClearAllPoints()
+                every.label:SetPoint("LEFT", 32, 0)
             end
         end
         -- Under Worth More As, set in a little (a Discord ask, 2026-12-06).
@@ -332,10 +317,8 @@ UI.OneSettingsParts = {
                 if ns.ItemTooltip and ns.ItemTooltip.ForgetLines then ns.ItemTooltip:ForgetLines() end
                 if ns.PostPanel and ns.PostPanel.Refresh then pcall(ns.PostPanel.Refresh, ns.PostPanel) end
             end)
-        if minimums and minimums.label then
-            minimums.label:ClearAllPoints()
-            minimums.label:SetPoint("LEFT", 32, 0)
-        end
+        minimums.label:ClearAllPoints()
+        minimums.label:SetPoint("LEFT", 32, 0)
 
         kit:Section(L["Profession Window"])
         kit:Switch(L["Value:"], L["Beside each recipe's name."],
@@ -480,8 +463,6 @@ UI.OneSettingsParts = {
 
         -- Sending your own disenchants and recipe skills to Blackthornes
         -- (Logic/Contribute.lua): off until turned on, North America only.
-        -- It sat on the old About page and was left out when those pages
-        -- went (found 2026-12-05); Farmer and Equipment keep theirs here.
         if ns.Contribute and ns.Contribute:InRegion() then
             kit:Switch(L["Share your data with Blackthornes to improve the Tradeskills AddOn."], nil,
                 function() return ns.Config:Get("shareData") == true end,

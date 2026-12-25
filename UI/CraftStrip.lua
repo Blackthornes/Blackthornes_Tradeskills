@@ -1,9 +1,6 @@
 -- Blackthornes -- UI/CraftStrip.lua
--- The slim strip inside the profession window (the owner said build it,
--- 2026-11-16, recommendation 4 of Docs/handoff/ui-cleanup-tradeskills.md,
--- mockup overlap-4-strip-inside.png). When there is no room beside the
--- profession window for the craft pane, the pane used to fold under the
--- character sheet or run off the screen's edge. Now a strip sits at the foot
+-- The slim strip inside the profession window. When there is no room beside
+-- that window for the craft pane, a strip sits at the foot
 -- of the game's recipe pane instead, with the next craft, Craft Next and
 -- Open Queue. It lifts clear of the game's Create buttons, and over the
 -- enchant strip when that shows, the way EnchantWindowUI.Lift does.
@@ -226,14 +223,14 @@ end
 function CraftStrip:State()
     local panel = ns.CraftPanel
     if not (ns.Queue and ns.Queue.Count) or ns.Queue:Count() == 0 then return { empty = true } end
-    local entry, _, slots = panel and panel.GetNextReadyHere and panel:GetNextReadyHere()
+    local entry = panel and panel.GetNextReadyHere and panel:GetNextReadyHere()
     if not entry then return {} end
     local recipe = ns.Recipes and ns.Recipes.GetAny and ns.Recipes:GetAny(entry.recipeID)
     local count = entry.quantity or 1
     if ns.Profit and ns.Profit.GetCraftableCount then
         count = math.min(count, ns.Profit:GetCraftableCount(entry.recipeID) or count)
     end
-    return { name = (recipe and recipe.name) or L["item"], count = count, slots = slots, entry = entry }
+    return { name = (recipe and recipe.name) or L["item"], count = count, entry = entry }
 end
 
 --- Redraw the line and the button. Cheap: one queue walk.

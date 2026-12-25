@@ -19,11 +19,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 --- One key for a realm name, the same on every account of one player.
 --- Forever's GetRealmName names the server behind the realm, and each of a
@@ -172,18 +168,9 @@ end
 local function RestedText(entry)
     local text = ("%d%%"):format(entry.rested)
     if entry.restCap and entry.rested >= entry.restCap then
-        local r, g, b = Theme.Unpack("accentHi")
-        text = ("%s |cff%02x%02x%02x%s|r"):format(text,
-            math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), L["Full"])
+        text = ("%s |c%s%s|r"):format(text, Theme.Hex("accentHi"), L["Full"])
     end
     return text
-end
-
---- A realm's name to compare by: case, spaces and Forever's "Realm N"
---- server number left out (Util.RealmKey), so every account's characters
---- on one realm list together.
-local function FoldRealm(name)
-    return RealmKey(name)
 end
 
 --- The realm of the character playing: its own record's, else the game's.
@@ -204,19 +191,19 @@ end
 --- before its realm was kept stays under This Realm, so none goes missing.
 local function RealmMatches(entry, here)
     if state.realm == REALM_ALL then return true end
-    local realm = FoldRealm(entry.realm)
+    local realm = RealmKey(entry.realm)
     if state.realm == REALM_HERE then
-        here = FoldRealm(here)
+        here = RealmKey(here)
         return not here or not realm or realm == here
     end
-    return realm == FoldRealm(state.realm)
+    return realm == RealmKey(state.realm)
 end
 
 --- This Realm, All Realms, then every realm a character is on, by name.
 local function RealmOptions(characters)
     local names, seen = {}, {}
     for _, entry in ipairs(characters) do
-        local folded = FoldRealm(entry.realm)
+        local folded = RealmKey(entry.realm)
         if folded and not seen[folded] then
             seen[folded] = true
             names[#names + 1] = entry.realm
@@ -823,10 +810,7 @@ local function RefreshCharacters()
 
     -- One Label: Value line, labels in gold.
     local function Pair(label, value)
-        local r, g, b = Theme.Unpack("accent")
-        local hex = type(r) == "number" and ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-            or "ffffffff"
-        return ("|c%s%s|r %s"):format(hex, label, value)
+        return ("|c%s%s|r %s"):format(Theme.Hex("accent"), label, value)
     end
     local parts = { Pair(L["Characters:"], tostring(totals.count)), Pair(L["Gold:"], Money(totals.gold)) }
     if totals.played > 0 then parts[#parts + 1] = Pair(L["Played:"], PlayedText(totals.played)) end

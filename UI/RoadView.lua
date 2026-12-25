@@ -30,20 +30,6 @@ local widgets = {}
 
 -- Fishing's rows: the pole for a fish row, the lure line in the warn yellow.
 local FISHING_POLE = 6256
-local function WarnCode()
-    local c = Theme.colors and Theme.colors.warn or { 0.910, 0.757, 0.353 }
-    return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
-        math.floor(c[3] * 255 + 0.5))
-end
-
-local function TierColorCode(tier)
-    local skillUp = ns.SkillUp
-    if skillUp and skillUp.GetTierColorCode then
-        local ok, code = pcall(skillUp.GetTierColorCode, skillUp, tier)
-        if ok and type(code) == "string" then return code end
-    end
-    return "|cffffffff"
-end
 
 local function Picked()
     local list = ns.RoadPlan:Professions()
@@ -161,7 +147,7 @@ local function UpdateRow(row, step)
         title = CHECK .. " " .. title
         row.name:SetTextColor(Theme.Unpack("dim"))
     elseif step.kind == "craft" then
-        title = TierColorCode(step.tier or (step.orange and "optimal") or "medium") .. title .. "|r"
+        title = ns.SkillUp:GetTierColorCode(step.tier or (step.orange and "optimal") or "medium") .. title .. "|r"
         row.name:SetTextColor(Theme.Unpack("text"))
     else
         row.name:SetTextColor(Theme.Unpack(current and "accentHi" or "accent"))
@@ -193,7 +179,7 @@ local function UpdateRow(row, step)
 
     local shown = {}
     for i, line in ipairs(texts.lines) do shown[i] = line end
-    if texts.tip then shown[#shown + 1] = WarnCode() .. texts.tip .. "|r" end
+    if texts.tip then shown[#shown + 1] = "|c" .. Theme.Hex("warn") .. texts.tip .. "|r" end
     local text = table.concat(shown, "\n")
     local lines = row.cells.lines
     lines:SetText(text)

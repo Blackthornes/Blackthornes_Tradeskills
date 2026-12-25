@@ -1,12 +1,11 @@
 -- Blackthornes Tradeskills -- UI/BuyQuantity.lua
 -- Fills the auction house's quantity box with what the queue still needs.
 --
--- Asked on 2026-10-06: searching for a material from the Buy list, the
--- Queue tab or the Gather tab put the item in front of you, but Blizzard's
--- buy window still opened at a quantity of 1. Now a search from one of those
--- lists remembers the item, and when you pick that item in Blizzard's
--- results its quantity box is set to what the queue is still short of: the
--- same red number the shopping list shows, after bags and bank.
+-- A search from the Buy list, the Queue tab or the Gather tab remembers the
+-- item, and when you pick that item in Blizzard's results its quantity box
+-- is set to what the queue is still short of: the same red number the
+-- shopping list shows, after bags and bank. A search of a whole list at once
+-- remembers every item with its count (WantMany).
 --
 -- Nothing is bought. The number goes in the box and the Buy Now click stays
 -- the player's. The box is only filled for the item the list searched for,
@@ -18,34 +17,17 @@
 -- The buy window's parts are read by name inside a pcall, as on retail;
 -- `/bts probe` says whether this client has them.
 --
--- Fixed 2026-10-10: the box jumped to the number, then back to 1. The buy
--- window has two halves that each keep a quantity: the box, and the list of
--- listings beside it, which Blizzard sets to 1 for each new item. Every time
--- the list redraws (its results arriving, more rows loading) it tells the
--- box its own number, so a number written into the box alone was put back
--- to 1. Now the number goes in the way typing in the box does: through the
--- auction house's "quantity changed" message, which both halves listen to,
--- so the list keeps it too and its redraws say the same number.
-
+-- The buy window has two halves that each keep a quantity: the box, and the
+-- list of listings beside it, which tells the box its own number at every
+-- redraw. So the number goes in the way typing in the box does, through the
+-- auction house's "quantity changed" message, which both halves listen to.
 --
--- Fixed 2026-10-14: a search of a whole list at once (the Lists view's
--- Search, "From your craft queue" among them, and Butler's quest items)
--- went through ShoppingLists:SearchMany, which remembered nothing, so
--- picking an item in the results left the box at 1. Now it remembers every
--- item it searched for with its count (WantMany), and the box fills for
--- whichever one the player picks, the same number the Buy tab gives.
---
--- Added 2026-10-11: a warning line under the Buy Now button. Buying a
--- queue material can cost far more than the shopping list said, when the
--- cheap listings went since the last scan or the amount reaches up into
--- dearer ones. Whenever the buy window changes (its item, the number in the
--- box, the listings arriving), the live cost of that many is counted up the
--- listings shown and held against the shopping list's estimate from before
--- the search (AHBuys:Estimate). Past "Warn when buying costs more" percent
--- the line shows both and the difference, in coin colours. It is the
--- addon's own frame, placed by the button; the button still buys. The
--- search itself already refreshed the saved price (Scanner's passive
--- capture), so the next estimate starts from what was just seen.
+-- A warning line sits under the Buy Now button. Whenever the buy window
+-- changes (its item, the number in the box, the listings arriving), the live
+-- cost of that many is counted up the listings shown and held against the
+-- shopping list's estimate from before the search (AHBuys:Estimate). Past
+-- "Warn when buying costs more" percent the line shows both and the
+-- difference. It is the addon's own frame; the button still buys.
 
 local _, ns = ...
 
@@ -218,6 +200,14 @@ function BuyQuantity:WantFor(itemID)
     end
 end
 
+--- The shopping list's lines, or nil when it can't be read.
+local function ShoppingLines()
+    local queue = ns.Queue
+    if not (queue and type(queue.GetShoppingList) == "function") then return nil end
+    local ok, lines = pcall(queue.GetShoppingList, queue)
+    return ok and type(lines) == "table" and lines or nil
+end
+
 --- How many of the item the Buy tab is still short of right now: the
 --- queue's line, plus the crates in the bags when the Buy tab lists them.
 --
@@ -230,10 +220,8 @@ end
 -- the queue alone filled 1 for Wool Cloth and Medium Leather that only a
 -- crate was short of (2026-12-04).
 function BuyQuantity:StillNeeded(itemID, fallback)
-    local queue = ns.Queue
-    if not (queue and type(queue.GetShoppingList) == "function") then return fallback end
-    local ok, lines = pcall(queue.GetShoppingList, queue)
-    if not ok or type(lines) ~= "table" then return fallback end
+    local lines = ShoppingLines()
+    if not lines then return fallback end
 
     local found, total = false, 0
     for _, line in ipairs(lines) do
@@ -378,11 +366,8 @@ function BuyQuantity:Hook()
         pcall(list.HookScript, list, "OnShow", function() BuyQuantity:Fill() end)
     end
 
-    -- Fixed 2026-12-11: the window is still hidden when its item is set, so
-    -- the number went in the box alone, and the list kept its 1. For a
-    -- material with a great many listings (Wool Cloth, Medium Leather) they
-    -- arrive after the second look, and the list's redraw put its 1 back.
-    -- Each redraw now fills again, unless the player typed or bought.
+    -- Listings that arrive late redraw the list, which puts its 1 back. So
+    -- each redraw fills again, unless the player typed or bought.
     if type(Field(list, "RefreshScrollFrame")) == "function" then
         pcall(hooksecurefunc, list, "RefreshScrollFrame", function() BuyQuantity:Refill() end)
     end
@@ -475,10 +460,8 @@ end
 
 --- Is the item one the shopping list is buying?
 function BuyQuantity:OnShoppingList(itemID)
-    local queue = ns.Queue
-    if not (queue and type(queue.GetShoppingList) == "function") then return false end
-    local ok, lines = pcall(queue.GetShoppingList, queue)
-    if not ok or type(lines) ~= "table" then return false end
+    local lines = ShoppingLines()
+    if not lines then return false end
     for _, line in ipairs(lines) do
         if type(line) == "table" and line.itemID == itemID then return true end
     end

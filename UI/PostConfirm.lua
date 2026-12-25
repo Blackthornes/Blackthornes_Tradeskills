@@ -36,9 +36,8 @@ local GAP = 12
 local BUTTON_HEIGHT = 22
 
 local function Build()
-    local titan = ns.Titanforged
-    local window = Theme.CreatePanel(UIParent, "window", not titan and "accent" or false)
-    if window.SetSize then window:SetSize(PostConfirm.WIDTH, 140) end
+    local window = Theme.CreatePanel(UIParent, "window", false)
+    window:SetSize(PostConfirm.WIDTH, 140)
     window:SetFrameStrata("DIALOG")
     window:SetClampedToScreen(true)
     window:EnableMouse(true)
@@ -46,12 +45,8 @@ local function Build()
     window:RegisterForDrag("LeftButton")
     window:SetScript("OnDragStart", window.StartMoving)
     window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    window.top = titan and -34 or -PAD
-    if titan then
-        window.trim = titan:Dress(window, { title = L["Auction House"], close = function() PostConfirm:Skip() end })
-    else
-        Theme.TopSheen(window, 0.08)
-    end
+    window.top = -34
+    window.trim = ns.Titanforged:Dress(window, { title = L["Auction House"], close = function() PostConfirm:Skip() end })
     Theme.Halo(window, 8, 0.24)
 
     window.icon = window:CreateTexture(nil, "ARTWORK")
@@ -73,9 +68,7 @@ local function Build()
     end)
 
     window:Hide()
-    if type(UISpecialFrames) == "table" and type(tinsert) == "function" then
-        tinsert(UISpecialFrames, PostConfirm.FRAME_NAME)
-    end
+    tinsert(UISpecialFrames, PostConfirm.FRAME_NAME)
     return window
 end
 

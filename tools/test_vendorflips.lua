@@ -349,12 +349,18 @@ local function Label()
     })
 end
 
-CreateFrame = function() return Stub() end
+local hovers = {}
+CreateFrame = function()
+    return Stub({ SetScript = function(_, name, fn)
+        if name == "OnEnter" then hovers[#hovers + 1] = fn end
+    end })
+end
 C_Timer = { After = function() end }
 GameTooltip = Stub()
 
 local bars, labels = {}, {}
 ns.Theme = {
+    Hex = function() return "ffffffff" end,
     SetRowName = function(label, text) label:SetText(text) end,
     SetItemNameColor = function() return false end,
     CreateLabel = function()
@@ -687,9 +693,11 @@ check("with the other way kept for the detail", both.others and #both.others == 
 
 list.opts.onClick(both, 1, "LeftButton")
 local other
-for _, label in ipairs(labels) do
-    if label.text:find("Other ways: sold to a vendor", 1, true) then other = label.text end
+GameTooltip.SetText = function(_, text)
+    if tostring(text):find("Other ways: sold to a vendor", 1, true) then other = text end
 end
+for _, enter in ipairs(hovers) do pcall(enter, Stub()) end
+GameTooltip.SetText = nil
 check("and the profit hover says what the other way makes", other ~= nil)
 
 sellTo.onSelect({ vendor = true })

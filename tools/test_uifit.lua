@@ -273,6 +273,14 @@ ns.Config = {
 }
 
 ns.Prices = {
+    EachReading = function(history)
+        local i = 0
+        return function()
+            i = i + 1
+            local point = history and history[i]
+            if point then return i, point.t, point.m, point.q end
+        end
+    end,
     GetTable = function() return records end,
     Get = function(_, itemID) return records[itemID] end,
     GetAge = function(_, itemID)
@@ -323,7 +331,7 @@ ns.Scanner = {
 }
 ns.Auctions = { GetAge = function() return nil end }
 ns.Inventory = { GetBankAge = function() return nil end }
-ns.Queue = { RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
+ns.Queue = { Keeping = function(_, draw, ...) return draw(...) end, RebuildDependencies = function() Count("rebuild") end, Notify = function() Count("notify") end }
 ns.RecipeValue = { Refresh = function() Count("recipeValue") end }
 ns.SisterNote = { IsOn = function() return true end, SetOn = noop }
 ns.Transfer = {

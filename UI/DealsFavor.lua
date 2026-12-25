@@ -11,11 +11,7 @@ local _, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Widgets = ns.Widgets
@@ -104,7 +100,8 @@ local function SameRow(a, b)
 end
 
 --- Send a search for one item, so it shows in the auction house list.
-local function Search(itemID, what)
+-- `unseen` is what to say when the game hasn't shown the item yet.
+local function Search(itemID, unseen)
     local scanner = ns.Scanner
     if not scanner or not scanner.isAuctionHouseOpen then
         ns.Print(L["Open the auction house first, then search again."])
@@ -115,19 +112,19 @@ local function Search(itemID, what)
         return
     end
     if not itemID then
-        if what == "crate" then
-            ns.Print(L["The game hasn't shown this crate to the addon yet, so type its name into the auction house search box."])
-        else
-            ns.Print(L["The game hasn't shown this material to the addon yet, so type its name into the auction house search box."])
-        end
+        ns.Print(unseen)
         return
     end
     ns.UI:SearchAuctionHouse(itemID)
 end
+-- The Writs view (UI/DealsWrits.lua) uses these too.
+DealsFavor.Search = Search
+
+local CRATE_UNSEEN = L["The game hasn't shown this crate to the addon yet, so type its name into the auction house search box."]
 
 local function SearchCrate(row)
     if not row then return end
-    Search(row.itemID, "crate")
+    Search(row.itemID, CRATE_UNSEEN)
 end
 
 --- What Search Both looks for: the crate, then the cheapest bundle, or
@@ -154,7 +151,7 @@ local function SearchBoth(row)
     if not row then return end
     local scanner = ns.Scanner
     if not row.itemID or not row.best or not scanner or not scanner.isAuctionHouseOpen or scanner.isScanning then
-        return Search(row.itemID, "crate")
+        return Search(row.itemID, CRATE_UNSEEN)
     end
     local items, reagents = BothItems(row, state.buy)
     local second = reagents and ns.MerchantsFavor.NamesOf(reagents) or ItemName(row.best.itemID)
@@ -181,7 +178,8 @@ end
 
 local function SearchBundle(row)
     if not row or not row.best then return end
-    Search(row.best.itemID, "material")
+    Search(row.best.itemID,
+        L["The game hasn't shown this material to the addon yet, so type its name into the auction house search box."])
 end
 
 --------------------------------------------------------------------------------
@@ -330,13 +328,7 @@ local function PlaceLines(block)
     end
     block:SetHeight(math.max(1, y))
 end
-
---- The muted color as a code, for the word beside the lead number.
-local function MutedHex()
-    local r, g, b = Theme.Unpack("muted")
-    if type(r) ~= "number" then return "ffffffff" end
-    return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-end
+DealsFavor.PlaceLines = PlaceLines
 
 local function Lines(parent, count)
     local block = CreateFrame("Frame", nil, parent)
@@ -395,7 +387,7 @@ local function SetLine(line, label, value, labelColor, valueColor, note)
     PlaceLines(line.block)
 end
 
---- Buy: [-] [3] [+] crates. How many Search Both looks for, 1 to BUY_MOST.
+--- Buy: [-] [3] [+] crates (or writs). How many Search Both looks for, 1 to BUY_MOST.
 local function CreateBuyBox(parent, onChange)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(DETAIL_WIDTH - 24, 22)
@@ -446,18 +438,20 @@ local function CreateBuyBox(parent, onChange)
     function holder:SetWord(text) self.word:SetText(text) end
     return holder
 end
+DealsFavor.CreateBuyBox = CreateBuyBox
 
 local UpdateDetail
 
 --- Size the scrolling part to what it holds now, and again a frame later
 --- once the game has laid out text set this frame.
-local function FitDetail()
+local function FitDetail(detail)
     -- Read raw: the scroll is only there where the client can make one.
-    local scroll = widgets.detail and rawget(widgets.detail, "scroll")
+    local scroll = detail and rawget(detail, "scroll")
     if type(scroll) ~= "table" or type(scroll.FitContent) ~= "function" then return end
     scroll:FitContent(12)
     C_Timer.After(0, function() scroll:FitContent(12) end)
 end
+DealsFavor.FitDetail = FitDetail
 
 local function BuildDetail(parent)
     local detail = Theme.CreatePanel(parent, "window")
@@ -588,7 +582,7 @@ function UpdateDetail(entry)
     Theme.SetItemNameColor(detail.title, entry.itemID, "accent")
     Theme.SetItemIcon(detail.icon, entry.itemID or (entry.best and entry.best.itemID))
     detail.subtitle:SetText(("%s  |c%s%s|r"):format(
-        entry.perFavor and Plain(Round(entry.perFavor)) or L["not known"], MutedHex(), L["Each Favor"]))
+        entry.perFavor and Plain(Round(entry.perFavor)) or L["not known"], Theme.Hex("muted"), L["Each Favor"]))
     detail.subtitle:SetTextColor(Theme.Unpack("text"))
 
     for index = 1, BUNDLE_LINES do
@@ -644,7 +638,7 @@ function UpdateDetail(entry)
     end
     parts[#parts + 1] = L["Prices are the cheapest listings from your last scan, or a vendor's where one sells it."]
     detail.leadNote = table.concat(parts, " ")
-    FitDetail()
+    FitDetail(widgets.detail)
 end
 
 --- The hovers the detail holds now, one string each, for the tests.

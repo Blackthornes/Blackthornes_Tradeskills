@@ -3,8 +3,7 @@
 -- house. Logic/AuctionTracker.lua knows the rows and hears the sales; this
 -- only draws.
 --
--- Asked 2026-11-11, from the mockup the owner approved with its words
--- (previews/ts-auction-tracker/ in the project files). Off until ticked.
+-- Off until ticked.
 --
 -- When something sells (Sold Effects: Full), the row lights gold, a SOLD
 -- stamp lands on it, coins burst and the gold floats up, the row slides
@@ -18,7 +17,7 @@
 -- LEFT words are set. A sold or faded row keeps a frame of its own while
 -- it goes, so the others never jump.
 --
--- Sold Today (2026-11-26, the owner said build it from a mockup): a sold
+-- Sold Today: a sold
 -- row lights up and stamps SOLD as before, then settles in a list under
 -- the auctions still up, headed "Sold Today: N", with the time it sold and
 -- the gold it brought. A sale shows there once its row is done going. The
@@ -31,11 +30,7 @@ local ADDON, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 
 -- Headings and tab words in Title Case under the glass look (Core/Util.lua).
-local function Titled(text)
-    local fn = ns.Util and ns.Util.Titled
-    if fn then return fn(text) end
-    return text
-end
+local Titled = ns.Util.Titled or function(text) return text end
 
 local Theme = ns.Theme
 local Util = ns.Util

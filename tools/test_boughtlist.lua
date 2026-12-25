@@ -55,6 +55,7 @@ local function Load(path, name)
 end
 
 local BuyLog = Load("Logic/BuyLog.lua")
+Load("UI/DisenchantLedgerView.lua")
 local SalesBought = Load("UI/SalesBought.lua")
 
 local failures = 0
