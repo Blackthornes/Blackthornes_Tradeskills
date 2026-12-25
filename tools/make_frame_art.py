@@ -8,7 +8,7 @@ The window's straight edges are not textures: Theme.Titanforged draws them
 from colour gradients, so they stay sharp at any size. Only the shapes a
 gradient cannot make live here.
 
-Like tools/make_star.py: uncompressed 32-bit TGA with power-of-two sides,
+Written as uncompressed 32-bit TGA with power-of-two sides,
 supersampled 4x4 per pixel. Every shape is a polygon, a circle or a band, so
 the whole set can be adjusted by changing a number and rebuilt. Blackthornes
 Farmer, Equipment and Pets copy this file and change EMBLEM.
