@@ -49,7 +49,6 @@ Plaque.FIRST = { 0.97, 0.84, 0.48 }
 Plaque.FIRST_HOT = { 1, 0.95, 0.78 }
 Plaque.SECOND = { 0.80, 0.73, 0.55 }
 
-
 --- A vertical colour gradient, bottom to top; a flat colour when the
 --- client can't draw one.
 local function Gradient(texture, bottom, top)
@@ -83,13 +82,11 @@ local function WrappedHeight(label, size, width)
     local Theme = ns.Theme
     local line = ((Theme.sizes and Theme.sizes[size]) or 11) + 2
     local text = label:GetText()
-    if type(text) ~= "string" or text == "" then return 0 end
     local lines = math.max(1, math.ceil(TextWidth(size, text) / math.max(1, width)))
     local ok, height = pcall(label.GetStringHeight, label)
     height = ok and tonumber(height) or 0
     return math.ceil(math.max(lines * line, height)), line
 end
-Plaque.WrappedHeight = WrappedHeight
 
 --- A plaque may change size only out of a fight when the game guards it.
 local function MayResize(button)
@@ -184,9 +181,7 @@ function Plaque.Create(parent, opts)
     pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
     button.icon, button.iconFrame, button.iconWell = icon, frameTex, well
 
-    -- No gems on the ends (the owner, 2026-11-22: never again, in any
-    -- addon). The empty list stays for code that walks it.
-    button.gems = {}
+    -- No gems on the ends (the owner, 2026-11-22: never again, in any addon).
 
     -- The bright flash a reward lights, over everything but the words.
     local flash = button:CreateTexture(nil, "OVERLAY", nil, 1)
@@ -223,13 +218,13 @@ function Plaque.Create(parent, opts)
             first:SetWidth(room)
             second:SetWidth(room)
         end
-        local tall, line = 0, 0
+        local tall, line, block = 0, 0, nil
         if hasSecond and room then tall, line = WrappedHeight(second, "small", room) end
         if hasSecond and tall > line then
             -- A second line that wraps: both lines sit as one block in the
             -- middle, and the plaque grows to hold it.
             local firstTall = ((Theme.sizes and Theme.sizes.normal) or 12) + 2
-            local block = firstTall + 2 + tall
+            block = firstTall + 2 + tall
             first:SetPoint("TOPLEFT", button, "LEFT", left, math.floor(block / 2))
             second:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, -2)
         elseif hasSecond then
@@ -240,11 +235,7 @@ function Plaque.Create(parent, opts)
         end
         second:SetShown(hasSecond)
         if room then
-            local height = baseHeight
-            if hasSecond and tall > line then
-                local block = ((Theme.sizes and Theme.sizes.normal) or 12) + 4 + tall
-                height = math.max(baseHeight, block + (RIM + PAD) * 2)
-            end
+            local height = block and math.max(baseHeight, block + (RIM + PAD) * 2) or baseHeight
             if math.abs((tonumber(button:GetHeight()) or 0) - height) >= 1 and MayResize(button) then
                 button:SetHeight(height)
                 if opts.onResize then pcall(opts.onResize, button) end

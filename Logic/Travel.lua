@@ -78,7 +78,6 @@ Travel.WALK_SPEED = 8
 Travel.WALK_DETOUR = 1.25
 Travel.FLIGHT_SPEED = 32
 Travel.FLIGHT_DETOUR = 1.3
-Travel.FLIGHT_WAIT = 20
 Travel.RIDE_COST = { boat = 300, zeppelin = 240, skycutter = 300 }
 -- The kinds of step a ship takes you on.
 Travel.SHIPS = Travel.RIDE_COST
@@ -247,6 +246,7 @@ function Travel.Number(value)
 end
 
 local Readable, Number = Travel.Readable, Travel.Number
+Travel.Read = Read
 
 local function Clock()
     return type(GetTime) == "function" and (Read(GetTime) or 0) or 0
@@ -437,11 +437,17 @@ function Travel.IsOn()
     return type(db) == "table" and db.arrowRoute ~= false
 end
 
-function Travel:SetOn(on)
+--- Save a switch and tell the other addons. False with no save yet.
+local function Keep(key, on)
     local db = DB()
-    if type(db) ~= "table" then return end
-    db.arrowRoute = on and true or false
-    if ns.SharedChoices then ns.SharedChoices:Changed("arrowRoute", db.arrowRoute) end
+    if type(db) ~= "table" then return false end
+    db[key] = on and true or false
+    if ns.SharedChoices then ns.SharedChoices:Changed(key, db[key]) end
+    return true
+end
+
+function Travel:SetOn(on)
+    if not Keep("arrowRoute", on) then return end
     self:Forget()
     Host.Changed()
 end
@@ -453,10 +459,7 @@ function Travel.UsesTeleports()
 end
 
 function Travel:SetTeleports(on)
-    local db = DB()
-    if type(db) ~= "table" then return end
-    db.arrowTeleports = on and true or false
-    if ns.SharedChoices then ns.SharedChoices:Changed("arrowTeleports", db.arrowTeleports) end
+    if not Keep("arrowTeleports", on) then return end
     self:Forget()
     Host.Changed()
 end
@@ -496,7 +499,6 @@ end
 
 --- "A", "H", or nil while the client will not say.
 function Travel.Side()
-    if type(UnitFactionGroup) ~= "function" then return nil end
     local faction = Readable(Read(UnitFactionGroup, "player"))
     if faction == "Alliance" then return "A" end
     if faction == "Horde" then return "H" end
@@ -632,7 +634,6 @@ function Travel.SpellName(spell, town)
     if _G.C_Spell and type(_G.C_Spell.GetSpellName) == "function" then
         name = Readable(Read(_G.C_Spell.GetSpellName, spell))
     end
-    if not name and type(_G.GetSpellInfo) == "function" then name = Readable(Read(_G.GetSpellInfo, spell)) end
     return name or ("Teleport: " .. tostring(town or "?"))
 end
 
@@ -1322,10 +1323,7 @@ function Travel.AvoidsDanger()
 end
 
 function Travel:SetDanger(on)
-    local db = DB()
-    if type(db) ~= "table" then return end
-    db.arrowDanger = on and true or false
-    if ns.SharedChoices then ns.SharedChoices:Changed("arrowDanger", db.arrowDanger) end
+    if not Keep("arrowDanger", on) then return end
     self.dangerNow = nil
     self:Forget()
     Host.Changed()
@@ -1350,10 +1348,7 @@ function Travel.LeadsToBody()
 end
 
 function Travel:SetCorpse(on)
-    local db = DB()
-    if type(db) ~= "table" then return end
-    db.arrowCorpse = on and true or false
-    if ns.SharedChoices then ns.SharedChoices:Changed("arrowCorpse", db.arrowCorpse) end
+    if not Keep("arrowCorpse", on) then return end
     Host.Changed()
 end
 
@@ -1363,16 +1358,12 @@ function Travel.ShowsTrail()
 end
 
 function Travel:SetTrail(on)
-    local db = DB()
-    if type(db) ~= "table" then return end
-    db.arrowTrail = on and true or false
-    if ns.SharedChoices then ns.SharedChoices:Changed("arrowTrail", db.arrowTrail) end
+    if not Keep("arrowTrail", on) then return end
     Host.Changed()
 end
 
 --- A ghost after releasing: true only when the client says so.
 function Travel.IsGhost()
-    if type(UnitIsGhost) ~= "function" then return false end
     return Read(UnitIsGhost, "player") == true
 end
 
@@ -1443,7 +1434,6 @@ end
 
 --- The character's level, or nil while the client will not say.
 function Travel.PlayerLevel()
-    if type(UnitLevel) ~= "function" then return nil end
     local level = Number(Read(UnitLevel, "player"))
     return level and level > 0 and level or nil
 end
@@ -2387,21 +2377,17 @@ function Travel:OnSpellCast(spell)
     end
 end
 
-local function Later(seconds, fn)
-    if C_Timer and C_Timer.After then C_Timer.After(seconds, fn) else fn() end
-end
-
 function Travel:OnEnable()
     ns.RegisterEvent(self, "TAXIMAP_OPENED", function() Travel:ReadFlightMap() end)
     ns.RegisterEvent(self, "ZONE_CHANGED_NEW_AREA", function()
-        Later(1, function() Travel:OnZoneChanged() end)
+        C_Timer.After(1, function() Travel:OnZoneChanged() end)
     end)
     ns.RegisterEvent(self, "PLAYER_CONTROL_GAINED", function() Travel:Due() end)
     -- Alive again after a corpse run: the trip is worked out fresh.
     ns.RegisterEvent(self, "PLAYER_UNGHOST", function() Travel:Due() end)
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
         Travel:LoadingDone()
-        Later(2, function() Travel:OnZoneChanged() end)
+        C_Timer.After(2, function() Travel:OnZoneChanged() end)
     end)
     -- Docks are looked at on a ticker, to learn rides: each tick near one,
     -- every few ticks far from all of them.

@@ -19,8 +19,6 @@ The same file is in all six addons; a fix belongs in all.
 import fnmatch
 import sys
 
-FILE_VERSION = 1
-
 # Whole folders an outside PR may not touch.
 STEERING_DIRS = (".claude/", ".github/", "Docs/", "docs/")
 

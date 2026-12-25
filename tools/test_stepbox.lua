@@ -2,9 +2,6 @@
 -- is this test): Your Way There as one small see-through row (the owner
 -- said build it, 2026-11-24).
 --
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
---
 -- What must hold:
 --   1. It shows only the step you are on, how far, "Step 2 of 4" and about
 --      how long.
@@ -17,17 +14,9 @@
 --   5. The big arrow keeps only its name while the box shows.
 --   6. The close gem puts it away for this place only.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "CreateFrame", "UIParent", "InCombatLockdown" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("CreateFrame", "UIParent", "InCombatLockdown")
 
 -- A frame, texture or label that takes any call and remembers a few.
 local function Piece()
@@ -207,7 +196,4 @@ check("Stop ends the trip", stopped and not frame:IsShown())
 TravelCard:Update({})
 check("no trip: hidden", not frame:IsShown())
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(string.format("%d step box check(s) failed", failures)) end
-print("  stepbox: all checks passed")
+kit.Done("stepbox")

@@ -34,9 +34,6 @@
 
 local addonName, ns = ...
 local L = ns.L or setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
-if not L.Format then
-    L.Format = function(key, ...) return string.format(L[key], ...) end
-end
 
 local TravelCard = ns.NewModule("TravelCard")
 
@@ -198,7 +195,6 @@ function TravelCard:Build()
     self.count:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", 0, -2)
     self.count:SetPoint("RIGHT", dial, "LEFT", -6, 0)
     self.count:SetWordWrap(true)
-    self.dial = dial
 
     -- Stop and Show on Map, only while the mouse is on the box.
     self.show = Widgets.CreateButton(frame, L["Show on Map"], function() TravelCard:ShowOnMap() end,
@@ -234,7 +230,6 @@ end
 --- Thin glass while the mouse is away; solid, with the buttons, on it.
 function TravelCard:SetSolid(solid)
     local frame = self.frame
-    if not frame then return end
     solid = solid and true or false
     if self.solid == solid then return end
     self.solid = solid
@@ -251,7 +246,6 @@ end
 --- off them all.
 function TravelCard:Left()
     local frame = self.frame
-    if not frame then return end
     if not MouseOn(frame) then
         self:SetSolid(false)
         return
@@ -307,7 +301,6 @@ end
 --- Sizes the box to its words, and the buttons when they show.
 function TravelCard:Fit()
     local frame = self.frame
-    if not frame then return end
     local room = self:GemRoom()
     if self.dial and self.glassBody then
         self.dial:ClearAllPoints()

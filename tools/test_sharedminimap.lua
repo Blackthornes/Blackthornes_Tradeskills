@@ -19,28 +19,18 @@
 --      its panels and the hover shows Farmer's line for it; without Farmer,
 --      no line and the click opens the menu.
 
-local NAMES = { "CreateFrame", "UIParent", "Minimap", "GameTooltip", "C_Timer", "time",
-    "BlackthornesMinimap", "UISpecialFrames", "IsShiftKeyDown", "GetCursorPosition", "LibStub" }
-local saved = {}
-for _, name in ipairs(NAMES) do saved[name] = _G[name] end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+kit.Keep("CreateFrame", "UIParent", "Minimap", "GameTooltip", "C_Timer", "time",
+    "BlackthornesMinimap", "UISpecialFrames", "IsShiftKeyDown", "GetCursorPosition", "LibStub")
 
 -- A frame that answers any call; the few that matter are real.
 local function Object()
-    local o = { shown = true, scripts = {}, text = nil }
-    function o:Show() self.shown = true end
-    function o:Hide() self.shown = false end
-    function o:IsShown() return self.shown end
-    function o:SetScript(name, fn) self.scripts[name] = fn end
-    function o:SetText(text) self.text = text end
+    local o = kit.Frame()
     function o:GetWidth() return 140 end
     function o:GetHeight() return 600 end
     function o:GetCenter() return 100, 100 end
-    function o:GetEffectiveScale() return 1 end
     function o:GetStringHeight() return 14 end
-    function o:IsMouseOver() return false end
-    function o:CreateTexture() return Object() end
-    function o:CreateFontString() return Object() end
-    return setmetatable(o, { __index = function() return function() end end })
+    return o
 end
 
 CreateFrame = function() return Object() end
@@ -159,7 +149,6 @@ local allAddons = 0
 ns.SharedWindow = { OpenAllAddons = function() allAddons = allAddons + 1; return true end }
 for k in pairs(a.calls) do a.calls[k] = nil end
 for k in pairs(b.calls) do b.calls[k] = nil end
-b.middle = function() b.calls[#b.calls + 1] = "middle" end
 launcher.OnClick(Object(), "RightButton")
 assert(allAddons == 1 and #a.calls == 0, "right-click opens the All Addons page")
 ns.SharedWindow = nil
@@ -225,5 +214,4 @@ shared.scripts.OnClick(shared, "LeftButton")
 assert(menu:IsShown(), "left-click still opens the menu")
 SM.ToggleMenu()
 
-for _, name in ipairs(NAMES) do _G[name] = saved[name] end
-print("test_sharedminimap: ok")
+kit.Done("sharedminimap")

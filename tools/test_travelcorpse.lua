@@ -1,13 +1,8 @@
 -- The corpse run and the minimap trail (guided travel step 4: Logic/Travel.lua
 -- and UI/TravelTrail.lua, the same files in all five addons, and so is this
--- test). As a ghost the arrow kept pointing at the place, or nowhere, and
--- the player had to find their own body. Now Lead Me to My Body: points the
--- arrow at the body ("Your body"), and the trip comes back once you are
--- alive. Trail on Minimap: lays gold dots on the minimap for about 200
--- yards of the walk ahead, fading as you pass them.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
+-- test). Lead Me to My Body: points the arrow at the body ("Your body"), and
+-- the trip comes back once you are alive. Trail on Minimap: lays gold dots on
+-- the minimap for about 200 yards of the walk ahead, fading as you pass them.
 --
 -- The world: one continent (map 100) holding Home (map 1) and Goal (map 3),
 -- north and west in yards. A second continent is map 200.
@@ -30,20 +25,11 @@
 --      none past its edge.
 --  10. Drawn by one copy only, and nothing with Trail on Minimap: off.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
     "GetBindLocation", "C_Timer", "UnitLevel", "UnitIsGhost", "C_DeathInfo", "GetCorpseMapPosition",
-    "CreateVector2D", "Minimap", "CreateFrame", "GetCVar", "GetPlayerFacing", "GetMinimapShape", "IsIndoors" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+    "CreateVector2D", "Minimap", "CreateFrame", "GetCVar", "GetPlayerFacing", "GetMinimapShape", "IsIndoors")
 
 local clock, ghost, faction = 100, false, "Alliance"
 GetTime = function() return clock end
@@ -55,7 +41,6 @@ UnitLevel = function() return 20 end
 UnitIsGhost = function(unit) return unit == "player" and ghost end
 GetBindLocation, C_Timer, GetCorpseMapPosition = nil, nil, nil
 CreateVector2D = function(x, y) return { GetXY = function() return x, y end } end
-_G.BlackthornesTravel = nil
 
 -- Maps: 100 and 200 are continents, 1 and 3 zones on 100.
 local INFO = {
@@ -92,12 +77,7 @@ local ns = {
         inside = {}, aliases = {}, levels = {}, sides = {},
     },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
+local Travel = kit.Travel(ns)
 
 Travel.WorldPos = function(mapID, x, y)
     local box = BOXES[mapID]
@@ -118,10 +98,6 @@ local function Trip()
 end
 
 -- 1. A ghost, the body 150 yards north on the continent map.
-if not Travel.CorpseRun then
-    check("Travel:CorpseRun is there", false)
-    Travel.CorpseRun = function() return nil end
-end
 ghost = true
 body = { map = 100, x = 0.25, y = 0.575 }    -- north 150, west 0
 local trip = Trip()
@@ -200,14 +176,7 @@ ghost = false
 -- The trail
 --------------------------------------------------------------------------------
 
-local trailChunk = loadfile(lfs_cwd .. "/UI/TravelTrail.lua")
-check("UI/TravelTrail.lua is there", trailChunk ~= nil)
-local Trail = trailChunk and (trailChunk("Blackthornes_Test", ns) or ns.TravelTrail)
-if not Trail then
-    for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-    _G.BlackthornesTravel = savedShared
-    error(string.format("%d corpse run and trail check(s) failed", failures))
-end
+local Trail = assert(loadfile(lfs_cwd .. "/UI/TravelTrail.lua"))("Blackthornes_Test", ns) or ns.TravelTrail
 
 -- 6. The aim.
 local at = { continent = 0, north = 0, west = 0 }
@@ -323,7 +292,6 @@ check("and takes over once it stops", Shown() == 8, Shown())
 -- Polestar picked under "Arrow:": it draws its own minimap line, so ours
 -- stays off, and comes back once another arrow is picked.
 local by = "polestar"
-local savedPolestar = rawget(ns, "Polestar")
 ns.Polestar = { ArrowBy = function() return by end }
 Trail:Step()
 check("Polestar picked, no dots", Shown() == 0, Shown())
@@ -333,14 +301,9 @@ check("another arrow picked, the dots come back", Shown() == 8, Shown())
 ns.Polestar = { ArrowBy = function() error("broken") end }
 Trail:Step()
 check("a Polestar link that breaks leaves the dots", Shown() == 8, Shown())
-ns.Polestar = savedPolestar
+ns.Polestar = nil
 state = { mode = "trip", trip = {} }
 Trail:Step()
 check("a ride, no dots", Shown() == 0, Shown())
 
-ns.TravelHost = nil
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-
-if failures > 0 then error(string.format("%d corpse run and trail check(s) failed", failures)) end
-print("  travelcorpse: all checks passed")
+kit.Done("travelcorpse")

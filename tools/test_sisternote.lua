@@ -8,19 +8,9 @@
 --   5. Off in any of them is off in all; the command writes all of them.
 --   6. One timer, no ticker; a client that will not say gives no line.
 
-local suite = { checks = 0 }
-local function check(label, ok, detail)
-    suite.checks = suite.checks + 1
-    if not ok then
-        error(("sisternote: %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""), 0)
-    end
-end
-
-local saved = {
-    C_AddOns = _G.C_AddOns, C_Timer = _G.C_Timer,
-    IsAddOnLoaded = _G.IsAddOnLoaded, GetAddOnInfo = _G.GetAddOnInfo,
-    BlackthornesSisterNote = _G.BlackthornesSisterNote,
-}
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("C_AddOns", "C_Timer", "IsAddOnLoaded", "GetAddOnInfo", "BlackthornesSisterNote")
 
 local chat, timers, tickers
 
@@ -179,5 +169,4 @@ Login({ butler })
 Fire()
 check("a client that will not say gives no line", #chat == 0, chat[1])
 
-for key, value in pairs(saved) do _G[key] = value end
-print(("  sisternote: %d checks passed"):format(suite.checks))
+kit.Done("sisternote")

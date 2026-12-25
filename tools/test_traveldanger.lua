@@ -1,13 +1,8 @@
 -- Walk Around Danger (Logic/Travel.lua, the same file in all five addons,
--- and so is this test). Walks went in a straight line through zones far
--- above your level and through the other side's towns. Now such a zone
--- counts as slower, so a walk goes round it by the zones beside it, and a
--- flight wins when there is no way round; the other side's towns count as
--- slower too, and the arrow aims past their edge. The zone you start in and
--- the zone you walk to never count.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
+-- and so is this test). A zone far above your level, or a town of the other
+-- side, counts as slower, so a walk goes round it by the zones beside it, and
+-- a flight wins when there is no way round; the arrow aims past such a town's
+-- edge. The zone you start in and the zone you walk to never count.
 --
 -- The world, one continent, north and west in yards:
 --
@@ -30,19 +25,10 @@
 --      into, not with the switch off.
 --   7. The other side's capital counts as one town as big as its map.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
-    "GetBindLocation", "C_Timer", "UnitLevel" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "UnitFactionGroup", "UnitOnTaxi", "InCombatLockdown", "UnitGUID", "C_Map",
+    "GetBindLocation", "C_Timer", "UnitLevel")
 
 local clock, level, faction = 100, 10, "Alliance"
 GetTime = function() return clock end
@@ -52,7 +38,6 @@ InCombatLockdown = function() return false end
 UnitGUID = function() return "Player-1-00000001" end
 UnitLevel = function() return level end
 C_Map, GetBindLocation, C_Timer = nil, nil, nil
-_G.BlackthornesTravel = nil
 
 -- Each map as a box: north from n1 to n2, west from w1 to w2.
 local BOXES = {
@@ -80,12 +65,7 @@ local ns = {
         sides = { Orgrimmar = "H" },
     },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
+local Travel = kit.Travel(ns)
 local ZONES = ns.TRAVEL_ZONES
 
 Travel.WorldPos = function(mapID, x, y)
@@ -111,7 +91,6 @@ local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.5 e
 local function Path(walk) return walk and table.concat(walk.path, ",") or "none" end
 
 -- 1. How much slower a zone counts.
-if not Travel.ZoneFactor then Travel.ZoneFactor = function() return 1 end check("ZoneFactor is there", false) end
 ZONES.levels.Test = { 14, 20 }
 check("4 levels above is in reach", Travel.ZoneFactor("Test", 10) == 1, Travel.ZoneFactor("Test", 10))
 ZONES.levels.Test = { 15, 20 }
@@ -227,7 +206,6 @@ ns.db.arrowDanger = false
 trip = Trip()
 check("switched off, the arrow goes straight", trip and trip.around == nil and Near(trip.north, 0), trip and trip.around)
 ns.db.arrowDanger = nil
-ns.TRAVEL_DATA.flights = {}
 
 -- 7. The other side's capital, with its flight master inside.
 ns.TRAVEL_DATA.flights = { [8] = { "Orgrimmar, Durotar", "H", 0, 0, 3200, "Durotar" } }
@@ -237,10 +215,5 @@ check("the capital and its flight master are one town", #danger.towns == 1, #dan
 local town = danger.towns[1]
 check("as big as its map", town and Near(town.yards, 200) and Near(town.west, 3200), town and town.yards)
 check("by the capital's name", town and town.name == "Orgrimmar", town and town.name)
-ns.TRAVEL_DATA.flights = {}
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-
-if failures > 0 then error(string.format("%d walk around danger check(s) failed", failures)) end
-print("  traveldanger: all checks passed")
+kit.Done("traveldanger")

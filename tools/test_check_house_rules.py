@@ -16,6 +16,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_house_rules as rules  # noqa: E402
+import check_locale  # noqa: E402
 
 
 def flags(line):
@@ -32,13 +33,10 @@ def translated_lines():
         print("skip: no git for the translation check")
         return 0
     bad = 0
-    here = os.path.dirname(os.path.abspath(__file__))
     with tempfile.TemporaryDirectory() as root:
         os.makedirs(os.path.join(root, "tools"))
         os.makedirs(os.path.join(root, "UI"))
         os.makedirs(os.path.join(root, "Locale"))
-        for name in ("check_house_rules.py", "check_locale.py"):
-            shutil.copy(os.path.join(here, name), os.path.join(root, "tools", name))
 
         def write(path, text):
             with open(os.path.join(root, path), "w", encoding="utf-8") as handle:
@@ -51,14 +49,10 @@ def translated_lines():
         _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
         _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
         _git(root, "branch", "base")
-        sys.path.insert(0, os.path.join(root, "tools"))
+        real, check_locale.ROOT = check_locale.ROOT, root
         try:
-            import importlib
-            import check_locale as fresh
-            fresh = importlib.reload(fresh)
-
             def missing():
-                return [key for key, _, _ in fresh.new_keys_missing(root, "base")]
+                return [key for key, _, _ in check_locale.new_keys_missing(root, "base")]
 
             # An old key, missing before, written again on a new line: fine.
             write("UI/Main.lua", 'a:SetText(L["Old Words"])\nb:SetText(L["Old Words"])\n')
@@ -71,7 +65,7 @@ def translated_lines():
                 bad += 1
                 print("FAIL: a new key with no translation was not flagged: %r" % missing())
             with contextlib.redirect_stdout(io.StringIO()):
-                if fresh.main(["--new", "--base", "base"]) != 1:
+                if check_locale.main(["--new", "--base", "base"]) != 1:
                     bad += 1
                     print("FAIL: check_locale.py --new should fail on a new key")
             # Marked on purpose: let through.
@@ -82,7 +76,7 @@ def translated_lines():
             # Only in German: still flagged, and French is named.
             write("UI/Main.lua", 'b:SetText(L.Format("New %s", x))\n')
             write("Locale/deDE.lua", 'L["New %s"] = "Neu %s"\n')
-            lacking = [files for _, _, files in fresh.new_keys_missing(root, "base")]
+            lacking = [files for _, _, files in check_locale.new_keys_missing(root, "base")]
             if lacking != [["Locale/frFR.lua"]]:
                 bad += 1
                 print("FAIL: a new key with only a German line should name frFR: %r" % lacking)
@@ -92,7 +86,7 @@ def translated_lines():
                 bad += 1
                 print("FAIL: a new key in every language was flagged")
             with contextlib.redirect_stdout(io.StringIO()):
-                if fresh.main(["--new", "--base", "base"]) != 0:
+                if check_locale.main(["--new", "--base", "base"]) != 0:
                     bad += 1
                     print("FAIL: check_locale.py --new should pass")
             # Keys in comments and in tools/ are not player words.
@@ -103,13 +97,11 @@ def translated_lines():
                 print("FAIL: a key in a comment or tools/ was flagged")
             # No base to compare with: nothing checked, passes.
             with contextlib.redirect_stdout(io.StringIO()):
-                if fresh.main(["--new", "--base", "nowhere"]) != 0:
+                if check_locale.main(["--new", "--base", "nowhere"]) != 0:
                     bad += 1
                     print("FAIL: no base should pass")
         finally:
-            sys.path.remove(os.path.join(root, "tools"))
-            sys.modules.pop("check_locale", None)
-            import check_locale  # noqa: F401  the real one again
+            check_locale.ROOT = real
     return bad
 
 

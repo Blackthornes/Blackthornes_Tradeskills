@@ -1,11 +1,7 @@
 -- The trip line on the world map (UI/TravelMap.lua, the same file in all
--- five addons, and so is this test). Found 2026-11-20:
--- `local x, y = from and Place(...)` keeps only the first value, so y was
--- always nil, Draw raised inside its pcall and the line and dots never
--- showed.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
+-- five addons, and so is this test).
+-- `local x, y = from and Place(...)` keeps only the first value, so y is
+-- always nil: never write it so.
 --
 -- What must hold:
 --   1. Draw runs without an error for a trip with a leg, a stop and a place.
@@ -13,17 +9,9 @@
 --   3. The stop and the place each get a dot.
 --   4. A leg with no start, and a plan with no place, raise nothing.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "CreateFrame", "UIParent", "InCombatLockdown", "WorldMapFrame", "C_Map", "CreateVector2D" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("CreateFrame", "UIParent", "InCombatLockdown", "WorldMapFrame", "C_Map", "CreateVector2D")
 
 -- A frame, texture or line that takes any call and remembers a few.
 local function Piece()
@@ -37,7 +25,6 @@ local function Piece()
     function piece:GetFrameLevel() return 1 end
     function piece:GetWidth() return 1000 end
     function piece:GetHeight() return 600 end
-    function piece:IsShown() return self.shown end
     function piece:GetCanvas() return self.canvas end
     function piece:GetMapID() return 1 end
     function piece:CreateTexture() return Piece() end
@@ -116,7 +103,4 @@ ok, err = pcall(TravelMap.Draw, TravelMap)
 check("a plan with no place raises nothing", ok, err)
 check("only the stop's dot is left", Shown(layer.dots) == 1, Shown(layer.dots))
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-
-if failures > 0 then error(string.format("%d travel map check(s) failed", failures)) end
-print("  travelmap: all checks passed")
+kit.Done("travelmap")

@@ -398,12 +398,7 @@ function SharedMinimap.Build()
     button:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(TITLE)
-        for _, entry in ipairs(SharedMinimap.Entries()) do
-            GameTooltip:AddLine(entry.name, 0.5, 0.5, 0.5)
-        end
-        GameTooltip:AddLine(L["Click to pick an addon"], 0.7, 0.7, 0.7)
-        SharedMinimap.FarmerTip(GameTooltip)
+        SharedMinimap.LauncherTooltip(GameTooltip)
         GameTooltip:AddLine(L["Drag to move it round the minimap"], 0.5, 0.5, 0.5)
         GameTooltip:Show()
     end)
@@ -517,8 +512,6 @@ function SharedMinimap.BuildMenu()
             local left, right, top, bottom = ns.Titanforged.Reach(trim)
             menu:SetClampRectInsets(-left, right, top, -bottom)
         end
-    else
-        Theme.Border(menu, "accent")
     end
 
     menu.rows = {}

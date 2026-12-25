@@ -2,105 +2,10 @@
 -- The glass look: Blackthornes UI's smoked glass with a gold accent (the
 -- owner, 2026-12-10, step two of the Blackthornes UI design).
 --
--- FILE_VERSION 10 (2026-12-17): Glass is a Window Style of its own, the
--- default for a new save, with or without Blackthornes UI. Window Style is
--- Glass, Gold Frame ("titanforged", the house frame) or Game ("blizzard").
--- A saved Gold Frame or Game pick is never changed; Gold Frame with
--- Blackthornes UI loaded still draws glass, as before, until the player
--- keeps their look. A player with an old pick sees a one-time card ("A New
--- Look": Try Glass or Keep My Look), from whichever addon gets there first;
--- the answer is kept in every addon's `lookChoices.glass` (ask, kept,
--- tried). The art ships in each addon's Media/Glass, Blackthornes UI's
--- copies the fallback. The colors are Blackthornes UI's neutral smoke. View
--- tabs and top tabs are words with a gold line under the open one (a
--- quiet strip: `opts.quiet`), a check box is a switch named first, coins
--- are pictures (Glass.Money), a short panel may ask for smaller gems
--- (`opts.smallGems`), and a window may show its short name in the corner
--- where its emblem was (`opts.cornerName`, `opts.cornerAt`).
---
--- FILE_VERSION 11 (2026-12-17): tabs hung below a window can sit inside
--- its glass (Glass.TabsInside): the body reaches down over the tab row and
--- the tabs turn to words with a short gold line under the open one. A
--- window may show its name beside its emblem (`opts.nameBeside`).
---
--- FILE_VERSION 12 (2026-12-17, the owner's pick): windows wear Blackthornes
--- UI's own frame, a thin gold rim with the corners cut on the slant (new
--- art `cut_fill` and `cut_edge` in Media/Glass), and a thin gold edge while
--- See-Through fades the glass. The one-time card asks every save from
--- before Glass once; Keep My Look keeps glass for a player who sees it.
---
--- FILE_VERSION 13 (2026-12-17): a window inside the one window wears no
--- gold rim of its own (its trim put out of sight puts the rim out too), the
--- size grip sits inside the bottom right corner (Glass.TuckGrip), and the
--- shadow reaches into the corners cut on the slant, where it left a pale
--- square.
---
--- FILE_VERSION 14 (2026-12-17): the gold line under an open tab is as wide
--- as its words (Glass.LineUnder, Glass.ShortLine), a pick bar's picked
--- choice has a thin gold line along its foot (Glass.MarkPicked), the
--- emblem beside a window's name is smaller and level with it, and a
--- column sunk into a window has its own darker fill (`wellDeep`), and a
--- size grip in the corner keeps only its dots (its faint top line showed as
--- a dash); words at a window's foot keep clear of it (Glass.GripRoom).
---
--- FILE_VERSION 15 (2026-12-18): the game blocks ReloadUI from addon code,
--- even from a click. A Reload button reloads through a secure button that
--- runs the game's own /reload, laid over it while the mouse is on it
--- (Glass.ReloadOn). Where that can't be, the player is told to type /reload.
---
--- FILE_VERSION 16 (2026-12-18): a check box's name is measured by its own
--- label too (Glass.CheckboxSwitch), at the Text Size picked, so at Larger
--- text the groove never starts on its words. Words with no label yet are
--- measured through SharedWidth: Tradeskills' Theme.TextWidth takes a
--- label, not a size and words.
---
--- FILE_VERSION 17 (2026-12-18, the owner's pick): easier to read. Solid
--- glass is a darker smoke, grey words and red numbers are lighter, every
--- other row is a clearer stripe, and the picked row's gold fill is softer
--- (its gold edge marks it). The row under the mouse is one near-solid
--- shade (`glassHover`, `rowHover`), whether a list paints it in place of
--- the row's stripe or lays it on top, and its gold wash is half as strong
--- (Glass.HOVER_WASH). Item names in poor grey, rare blue and epic purple
--- take a lighter shade on our own labels (Glass.LiftLabel: color codes,
--- Forever's named link colors and the game's colors set on a label), and
--- so do grey words written with a color code. Icon rings, game tooltips
--- and chat keep the game's colors. Every word passes 4.5 to 1 against
--- what is behind it (tools/test_glassread.lua).
---
--- FILE_VERSION 18 (2026-12-19, the owner's pick): easier to see. Every
--- glass word has a soft shadow 1 unit down and right (Glass.Shade; gold
--- words and the window's name a little stronger), words an addon makes its
--- own way take it through Glass.ShadeWords. The glass has three steps: a
--- list or well sinks a step (Glass.Sink, every Recess and scroll list:
--- darker, a soft shadow inside its top edge, its stripe, hover and picked
--- row a step darker too, Glass.SinkRows, and its well ends with its last
--- row, Glass.FitWell), a filter row or a row of headings rises a step
--- (Glass.Raise: a light line along its top, and a tab strip's line right
--- above it is put out, Glass.TidyRules). The top's light fades in a short
--- way (Glass.BODY_FADE), light gathers along the gold rim and meets on a
--- slant at each corner. Every word stays at or above its FILE_VERSION 17
--- contrast; the picked row stands out from its neighbours as before.
---
--- FILE_VERSION 19 (2026-12-21, the owner's pick): one family of gem marks.
--- Every mark on a grey gem (the fold bar, Farmer's padlock, the swap
--- arrows) is the close X's white (`gemMark`). The fold bar and the
--- padlock are drawn by the house code over the whole gem on a grid of 24
--- squares (HouseKit.Mark), so they grow with the gem; the swap arrows keep
--- the size SharedWindow draws them. A smoky dark disc lies just under each grey gem
--- (`foldBacking`), so its mark reads over a bright world. The See-Through
--- button is an empty ring while off and the same ring with its left half
--- in `accent` gold while on (the house button's `seeRing` and `half`);
--- a button from before the ring's art keeps the thin ring. The red close
--- gem is as it was.
---
--- FILE_VERSION 20 (2026-12-21): the padlock is painted again once its gem
--- takes the glass size, so it takes the drawing made for that size (no
--- keyhole on a small gem). A See-Through button the house look drew
--- as a gold gem (`seeGem`) has that gem quieted, as its dark disc is.
---
--- FILE_VERSION 21 (2026-12-25): coloring a label or painting a button makes
--- no function or table of its own to throw away, since a redraw does
--- hundreds of them. The same colors and words as before.
+-- Window Style is Glass, Gold Frame ("titanforged", the house frame) or
+-- Game ("blizzard"). A new save gets Glass. A player with an old pick sees a
+-- one-time card ("A New Look": Try Glass or Keep My Look); the answer is
+-- kept in every addon's `lookChoices.glass` (ask, kept, tried).
 --
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
@@ -138,8 +43,8 @@
 -- or no shadow, never a blank.
 --
 -- It is read once, the first time it is asked after the saved settings are
--- in, as the Blizzard window style is. The same file is in all five addons; a fix to it belongs in
--- all five.
+-- in, as the Blizzard window style is. The same file is in all five addons;
+-- a fix to it belongs in all five.
 
 local ADDON, ns = ...
 
@@ -204,24 +109,15 @@ Glass.COLORS = {
     rimBottom = Rgb(96, 74, 34, 0.60),
     rimDark = Black(0.70),
     topLight = White(0.25),
-    bodyAlpha = 0.88,
-    bodyMidAlpha = 0.86,
     bigAlpha = 0.97,
     bigMidAlpha = 0.96,
     edge = White(0.13),
-    edgeInner = White(0.12),
-    edgeDark = Black(0.35),
     sheen = White(0.055),
     shadow = Black(0.55),
     accent = Rgb(230, 188, 92),
     accentHi = Rgb(255, 226, 160),
-    ink = Rgb(28, 21, 5),
     text = Rgb(244, 240, 232),
     muted = Rgb(190, 183, 170),
-    buttonText = Rgb(232, 236, 239),
-    buttonTop = White(0.09),
-    buttonBottom = White(0.03),
-    buttonEdge = White(0.16),
     -- Bronze Plate in glass (the new look, 2026-12-15): a solid dark metal
     -- face, so the gold words read over a see-through panel too, in a thin
     -- gold edge with a bevel lit from above; the main one bronze. Under
@@ -371,7 +267,6 @@ Glass.GREY_CODE = { ["9b927c"] = "beb7aa", ["857c68"] = "beb7aa", ["7a715e"] = "
 -- Sizes, in game units: Blackthornes UI's mockup pixels at 4K over its
 -- PIXELS_PER_UNIT (2.456).
 local function S(px) return px / 2.456 end
-Glass.RADIUS = S(10)
 -- How far a window's corners are cut on the slant (FILE_VERSION 12).
 Glass.CUT = S(16)
 Glass.SHEEN = S(120)
@@ -427,19 +322,11 @@ end
 function Glass.Loaded()
     local api = rawget(_G, "C_AddOns")
     local ok, loaded = Call(api, "IsAddOnLoaded", Glass.ADDON)
-    if not (ok and loaded ~= nil) then
-        local old = rawget(_G, "IsAddOnLoaded")
-        if type(old) == "function" then ok, loaded = pcall(old, Glass.ADDON) end
-    end
     if ok and loaded == true then return true end
 
     local who
     pcall(function() who = UnitName("player") end)
     local done, state = Call(api, "GetAddOnEnableState", Glass.ADDON, who)
-    if not (done and type(state) == "number") then
-        local old = rawget(_G, "GetAddOnEnableState")
-        if type(old) == "function" then done, state = pcall(old, who, Glass.ADDON) end
-    end
     if not (done and type(state) == "number" and state > 0) then return false end
 
     local can, loadable = Call(api, "IsAddOnLoadable", Glass.ADDON)
@@ -489,18 +376,19 @@ function Glass.Wanted()
     return "glass"
 end
 
+local function GameStyle()
+    local Look = ns.BlizzardLook
+    if not (Look and type(Look.On) == "function") then return false end
+    local ok, on = pcall(Look.On)
+    return ok and on == true
+end
+
 --- Is the glass look on? Read once, after the saved settings are in, so
 --- what is drawn never mixes the two looks.
 function Glass.On()
     if decided ~= nil then return decided end
     if not ns.db then return false end
-    local Look = ns.BlizzardLook
-    local blizzard = false
-    if Look and type(Look.On) == "function" then
-        local ok, on = pcall(Look.On)
-        blizzard = ok and on == true
-    end
-    decided = (not blizzard) and Glass.Wanted() == "glass" or false
+    decided = not GameStyle() and Glass.Wanted() == "glass" or false
     if decided then
         Glass.FindArt()
         Glass.Apply()
@@ -512,12 +400,7 @@ end
 --- The Window Style as drawn this session.
 function Glass.Drawn()
     if Glass.On() then return "glass" end
-    local Look = ns.BlizzardLook
-    if Look and type(Look.On) == "function" then
-        local ok, on = pcall(Look.On)
-        if ok and on then return "blizzard" end
-    end
-    return "titanforged"
+    return GameStyle() and "blizzard" or "titanforged"
 end
 
 --------------------------------------------------------------------------------
@@ -973,7 +856,7 @@ function Glass.Body(frame, opts)
     end
 
     -- The gold rim, brightest at the top.
-    local rimShape = Shape(0, cut, -8, "rimTop", nil, "rimUpper", nil, "rimMid", nil, "rimBottom", nil, S(24))
+    Shape(0, cut, -8, "rimTop", nil, "rimUpper", nil, "rimMid", nil, "rimBottom", nil, S(24))
     for _, tex in ipairs(body.pieces) do body.edges[#body.edges + 1] = tex end
     -- The rim and the dark line inside it, put out while the window sits
     -- inside the one window (body:SetHosted), so its rim is not doubled.
@@ -1038,7 +921,6 @@ function Glass.Body(frame, opts)
         Fade()
         KeepHook(frame, "OnSizeChanged", Fade)
     end
-    body.rim = rimShape
 
     -- A light line just inside the top of the glass, and a little sheen
     -- under it, fading to nothing.
@@ -1416,12 +1298,6 @@ function Glass.Gem(button, kind, size)
         if Glass.HasArt("close_x") then
             cross:SetSize(size * Glass.CLOSE_MARK, size * Glass.CLOSE_MARK)
             cross:SetTexture(Glass.MEDIA .. "close_x")
-            cross:SetVertexColor(Color("gemMark"))
-        elseif Glass.HasArt("cross") then
-            -- A Blackthornes UI from before close_x: its thinner X, drawn
-            -- big enough to span about as much of the gem.
-            cross:SetSize(size * 1.05, size * 1.05)
-            cross:SetTexture(Glass.MEDIA .. "cross")
             cross:SetVertexColor(Color("gemMark"))
         else
             cross:SetColorTexture(Color("gemMark"))
@@ -2002,7 +1878,6 @@ function Glass.Dress(frame, opts)
         local at = type(opts.cornerAt) == "table" and opts.cornerAt or {}
         trim.plate:ClearAllPoints()
         trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", at[1] or Glass.NAME_X, at[2] or Glass.NAME_Y)
-        trim.cornerName = true
     elseif opts.title and opts.portrait and opts.nameBeside then
         -- A window that asks for it (`opts.nameBeside`) keeps the emblem
         -- and shows its name in gold just right of it (FILE_VERSION 11).
@@ -2144,11 +2019,6 @@ function Glass.TuckGrip(frame, grip)
     end
     Place(grip, grip.glassSetPoint)
     return grip
-end
-
---- How far a glass window's pieces reach past its edges: none.
-function Glass.Reach()
-    return 0, 0, 0, 0
 end
 
 --- How far in from `frame`'s right edge a button laid beside its glass gems
@@ -2635,9 +2505,8 @@ if ns.Titanforged then
     Wrap(ns.Titanforged, "Dress", function(_, _, frame, opts)
         return Glass.Dress(frame, opts)
     end)
-    Wrap(ns.Titanforged, "Reach", function(_, trim)
-        return Glass.Reach(trim)
-    end)
+    -- A glass window's pieces never reach past its edges.
+    Wrap(ns.Titanforged, "Reach", function() return 0, 0, 0, 0 end)
     -- The light round the portrait and the glint along the rim belong to
     -- the house frame.
     -- The close gem other pieces wear on their own (the arrows, the trip card).
@@ -3201,7 +3070,6 @@ end
 local function SaysItself(text)
     local L = ns.L
     if type(text) ~= "string" or text == "" then return true end
-    if type(L) ~= "table" then return text == "On" or text == "Show" end
     return text == L["On"] or text == L["Show"]
 end
 
@@ -3394,16 +3262,7 @@ end
 
 --- Set Window Style to `style` in every Blackthornes addon loaded.
 function Glass.SetStyle(style)
-    local One = ns.OneSettings
-    if One and type(One.WriteAll) == "function" then
-        One.WriteAll("windowStyle", style)
-    elseif type(ns.db) == "table" then
-        ns.db.windowStyle = style
-    end
-    local Shared = ns.SharedChoices
-    if Shared and type(Shared.Changed) == "function" and not (One and One.WriteAll) then
-        pcall(Shared.Changed, Shared, "windowStyle", style)
-    end
+    ns.OneSettings.WriteAll("windowStyle", style)
 end
 
 --------------------------------------------------------------------------------
@@ -3420,12 +3279,6 @@ end
 -- tells the player to type /reload.
 
 Glass.RELOAD_WAIT = 2
-
-local function Fighting()
-    local fight = false
-    pcall(function() fight = InCombatLockdown() and true or false end)
-    return fight
-end
 
 --- Tell the player to type /reload.
 function Glass.SayReload()
@@ -3468,7 +3321,7 @@ end
 function Glass.Unplace(target)
     local secure = Glass.reloader
     -- Never inside its own click: the /reload runs after PreClick.
-    if not secure or Glass.reloading or Fighting() then return end
+    if not secure or Glass.reloading or InFight() then return end
     if target and secure.target ~= target then return end
     secure.target, secure.before, secure.tip = nil, nil, nil
     pcall(secure.Hide, secure)
@@ -3477,7 +3330,7 @@ end
 -- The one secure button, made the first time it is needed, out of a fight.
 local function Reloader()
     if Glass.reloader then return Glass.reloader end
-    if Fighting() then return nil end
+    if InFight() then return nil end
     local parent = rawget(_G, "UIParent")
     local ok, secure = pcall(CreateFrame, "Button", nil, parent, "SecureActionButtonTemplate")
     if not (ok and type(secure) == "table" and secure.SetAttribute) then return nil end
@@ -3541,7 +3394,7 @@ end
 --- Lay the secure button over `target` now, out of a fight. `before` runs
 --- first on its click. Returns true when laid.
 function Glass.PlaceReload(target, before, tip)
-    if type(target) ~= "table" or Fighting() then return false end
+    if type(target) ~= "table" or InFight() then return false end
     local secure = Reloader()
     if not secure then return false end
     local ok = pcall(function()
@@ -3671,25 +3524,17 @@ function Glass.WatchCard()
     Glass.cardWatcher = watcher
     local function Try()
         if not Glass.CardNeeded() then return end
-        local fight = false
-        pcall(function() fight = InCombatLockdown() and true or false end)
-        if fight then
+        if InFight() then
             pcall(watcher.RegisterEvent, watcher, "PLAYER_REGEN_ENABLED")
             return
         end
         Glass.ShowCard()
     end
-    Glass.TryCard = Try
     pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
     watcher:SetScript("OnEvent", function(self, event)
         pcall(self.UnregisterEvent, self, event)
         if event == "PLAYER_REGEN_ENABLED" then return Try() end
-        local after = rawget(_G, "C_Timer")
-        if type(after) == "table" and type(after.After) == "function" then
-            after.After(Glass.CARD_WAIT, Try)
-        else
-            Try()
-        end
+        C_Timer.After(Glass.CARD_WAIT, Try)
     end)
 end
 Glass.WatchCard()

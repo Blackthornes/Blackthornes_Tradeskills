@@ -97,25 +97,12 @@ if type(shared) ~= "table" then
 end
 if type(shared.members) ~= "table" then shared.members = {} end
 if type(shared.copies) ~= "table" then shared.copies = {} end
-WhatsNew.shared = shared
 
 -- Signed up as the file loads; read only later, once the saves are in.
 shared.members[ADDON_NAME] = {
-    store = function()
-        local db = ns.db
-        if type(db) == "table" then return db end
-        return nil
-    end,
-    news = function()
-        local news = ns.WHATS_NEW
-        if type(news) == "table" then return news end
-        return nil
-    end,
-    tips = function()
-        local tips = ns.WHATS_NEW_TIPS
-        if type(tips) == "table" then return tips end
-        return nil
-    end,
+    store = function() return ns.db end,
+    news = function() return ns.WHATS_NEW end,
+    tips = function() return ns.WHATS_NEW_TIPS end,
 }
 shared.copies[ADDON_NAME] = WhatsNew
 
@@ -235,15 +222,17 @@ function WhatsNew:MarkSeen()
     end
 end
 
---- Whether the note at the top is still to be shown: seen in no sister.
-function WhatsNew:NoteDue()
-    local About = ns.About
-    if not (About and type(About.NOTE) == "table" and #About.NOTE > 0) then return false end
-    for _, db in ipairs(self:Stores()) do
-        if db.aboutNoteSeen then return false end
+--- Whether `words` are still to be shown: seen (`key`) in no sister.
+local function Due(words, key)
+    if not (type(words) == "table" and #words > 0) then return false end
+    for _, db in ipairs(WhatsNew:Stores()) do
+        if db[key] then return false end
     end
     return true
 end
+
+--- Whether the note at the top is still to be shown.
+function WhatsNew:NoteDue() return Due(ns.About and ns.About.NOTE, "aboutNoteSeen") end
 
 --- The note as a card for the list.
 function WhatsNew:NoteEntry()
@@ -254,16 +243,8 @@ function WhatsNew:NoteEntry()
     }
 end
 
---- Whether the thank-you at the very top is still to be shown: seen in no
---- sister (thanksSeen, account wide).
-function WhatsNew:ThanksDue()
-    local About = ns.About
-    if not (About and type(About.THANKS) == "table" and #About.THANKS > 0) then return false end
-    for _, db in ipairs(self:Stores()) do
-        if db.thanksSeen then return false end
-    end
-    return true
-end
+--- Whether the thank-you at the very top is still to be shown.
+function WhatsNew:ThanksDue() return Due(ns.About and ns.About.THANKS, "thanksSeen") end
 
 --- The thank-you as a card for the list.
 function WhatsNew:ThanksEntry()
@@ -371,7 +352,7 @@ function WhatsNew:Check()
         at = at + 1
     end
     if #list == 0 then return end
-    WhatsNew.Owner():Open(list, true)
+    WhatsNew.Owner():Open(list)
 end
 
 --- The command and the Settings button: open with each sister's newest,
@@ -387,7 +368,7 @@ function WhatsNew:Toggle()
         if ns.Print then ns.Print(L["there is no news to show yet."]) end
         return
     end
-    owner:Open(list, false)
+    owner:Open(list)
 end
 
 function WhatsNew:OnEnable()
@@ -411,28 +392,8 @@ end)
 -- Looks
 --------------------------------------------------------------------------------
 
--- The house palette, for an addon whose Theme lacks a colour. The Theme's
--- own come first, so the Blizzard window style recolours this window too.
-local FALLBACK = {
-    window     = { 0.055, 0.063, 0.078 },
-    well       = { 0.039, 0.047, 0.063 },
-    glass      = { 0.067, 0.075, 0.094 },
-    glassAlt   = { 0.039, 0.047, 0.063 },
-    glassHover = { 0.094, 0.106, 0.129 },
-    border     = { 0.204, 0.224, 0.263 },
-    accent     = { 0.784, 0.643, 0.302 },
-    accentHi   = { 0.945, 0.831, 0.533 },
-    gilt       = { 0.941, 0.824, 0.494 },
-    ink        = { 0.110, 0.078, 0.024 },
-    text       = { 0.902, 0.910, 0.925 },
-    muted      = { 0.478, 0.502, 0.541 },
-}
-
 local function Color(key)
-    local Theme = ns.Theme
-    local colors = Theme and rawget(Theme, "colors")
-    local c = type(colors) == "table" and colors[key]
-    if type(c) ~= "table" then c = FALLBACK[key] or FALLBACK.text end
+    local c = ns.Theme.colors[key]
     return c[1], c[2], c[3]
 end
 
@@ -441,15 +402,8 @@ local function Paint(texture, key, alpha)
     texture:SetColorTexture(r, g, b, alpha or 1)
 end
 
-local BASE_SIZES = { small = 11, normal = 12, large = 14, title = 16 }
-
 --- A text size in points, Text size setting included.
-local function Size(key)
-    local Theme = ns.Theme
-    local ok, size = pcall(function() return Theme.sizes[key] end)
-    size = ok and tonumber(size)
-    return size or BASE_SIZES[key] or 12
-end
+local function Size(key) return ns.Theme.sizes[key] end
 
 local function FontPath()
     local Theme = ns.Theme
@@ -496,25 +450,14 @@ local function WidthOf(region, default)
     return default
 end
 
-local function Media(file)
-    local Titan = ns.Titanforged
-    local base = Titan and rawget(Titan, "MEDIA")
-    if type(base) == "string" then return base .. file end
-    return ([[Interface\AddOns\%s\Media\Frame\%s]]):format(ADDON_NAME, file)
-end
+local function Media(file) return ns.Titanforged.MEDIA .. file end
 
 local function Additive(texture) pcall(texture.SetBlendMode, texture, "ADD") end
 
 --- Shade a texture from one alpha of a colour to another.
 local function Fade(texture, orientation, key, fromAlpha, toAlpha)
     local r, g, b = Color(key)
-    local Titan = ns.Titanforged
-    local gradient = Titan and rawget(Titan, "Gradient")
-    if type(gradient) == "function" then
-        gradient(texture, orientation, { r, g, b }, { r, g, b }, fromAlpha, toAlpha)
-    else
-        texture:SetColorTexture(r, g, b, (fromAlpha + toAlpha) / 2)
-    end
+    ns.Titanforged.Gradient(texture, orientation, { r, g, b }, { r, g, b }, fromAlpha, toAlpha)
 end
 
 --- A gradient lit to `p` (0 to 1). On Forever a gradient keeps its light
@@ -548,11 +491,6 @@ local function Animate(owner, slot, duration, apply, opts)
     if opts and opts.done then pcall(opts.done) end
 end
 
-local function EaseBack()
-    local Motion = ns.Motion
-    return Motion and rawget(Motion, "EaseOutBack") or nil
-end
-
 --- A slow glow behind the main button, played by the game itself while the
 --- window shows: no clock of ours runs for it.
 local function Pulse(texture)
@@ -581,13 +519,8 @@ local ICON = 34
 local SCROLL_STEP = 48
 local THUMB = 6
 
-local function Store()
-    for _, db in ipairs(WhatsNew:Stores()) do return db end
-    return nil
-end
-
 local function SavedScale()
-    local db = Store()
+    local db = WhatsNew:Stores()[1]
     local percent = db and tonumber(db.whatsNewScale)
     if not percent then return 1 end
     return math.max(0.5, math.min(1.5, percent / 100))
@@ -629,48 +562,6 @@ function WhatsNew:Build()
     if type(_G.UISpecialFrames) == "table" then
         table.insert(_G.UISpecialFrames, "BlackthornesWhatsNewFrame")
     end
-
-    -- No header lines (FILE_VERSION 8): the window name says What's New.
-    -- The kicker, the line under it and the divider stay built but hidden,
-    -- so an older copy's calls still land.
-    local kicker = Text(frame, "small", "accent")
-    kicker:SetPoint("TOP", frame, "TOP", 0, -26)
-    pcall(kicker.SetJustifyH, kicker, "CENTER")
-    kicker:SetText("")
-    kicker:Hide()
-    self.kicker = kicker
-
-    local lede = Text(frame, "normal", "muted")
-    lede:SetPoint("TOP", kicker, "BOTTOM", 0, -6)
-    pcall(lede.SetJustifyH, lede, "CENTER")
-    lede:Hide()
-    self.lede = lede
-
-    local divider = CreateFrame("Frame", nil, frame)
-    divider:SetHeight(9)
-    divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(HEAD - 12))
-    divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -(HEAD - 12))
-    local gem = divider:CreateTexture(nil, "ARTWORK", nil, 2)
-    gem:SetSize(7, 7)
-    gem:SetPoint("CENTER")
-    Paint(gem, "accentHi")
-    pcall(gem.SetRotation, gem, math.pi / 4)
-    local leftLine = divider:CreateTexture(nil, "ARTWORK")
-    leftLine:SetHeight(1)
-    leftLine:SetPoint("RIGHT", gem, "LEFT", -5, 0)
-    Fade(leftLine, "HORIZONTAL", "accent", 0, 0.9)
-    local rightLine = divider:CreateTexture(nil, "ARTWORK")
-    rightLine:SetHeight(1)
-    rightLine:SetPoint("LEFT", gem, "RIGHT", 5, 0)
-    Fade(rightLine, "HORIZONTAL", "accent", 0.9, 0)
-    local shine = divider:CreateTexture(nil, "ARTWORK", nil, 1)
-    shine:SetTexture(Media("Glow"))
-    shine:SetSize(60, 18)
-    shine:SetPoint("CENTER")
-    shine:SetVertexColor(Color("accentHi"))
-    Additive(shine)
-    divider:Hide()
-    self.divider = { gem = gem, left = leftLine, right = rightLine, shine = shine }
 
     -- The list, in a well, scrolling when it is taller than the screen allows.
     local well = CreateFrame("Frame", nil, frame)
@@ -746,7 +637,7 @@ function WhatsNew:Build()
     -- Footer: the two switches and the main button.
     local Widgets = ns.Widgets
     -- Switches, as in Settings: the label, then its switch.
-    local MakeSwitch = Widgets.CreateSwitch or Widgets.CreateCheckbox
+    local MakeSwitch = Widgets.CreateSwitch
     local popupLabel = Text(frame, "small", "text")
     popupLabel:SetText(L["Show After Updates:"])
     popupLabel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 23)
@@ -796,7 +687,7 @@ function WhatsNew:Build()
     if Widgets.CreateSizeGrip then
         pcall(Widgets.CreateSizeGrip, frame, {
             get = function()
-                local db = Store()
+                local db = WhatsNew:Stores()[1]
                 return db and db.whatsNewScale
             end,
             save = function(percent)
@@ -808,10 +699,8 @@ function WhatsNew:Build()
 
     frame:SetScript("OnHide", function()
         -- Closed with the scroll thumb held: it never hears the mouse come up.
-        if WhatsNew.thumb then
-            WhatsNew.thumb.dragging = nil
-            WhatsNew.thumb:SetScript("OnUpdate", nil)
-        end
+        WhatsNew.thumb.dragging = nil
+        WhatsNew.thumb:SetScript("OnUpdate", nil)
         if WhatsNew.doneGlowAnim then pcall(WhatsNew.doneGlowAnim.Stop, WhatsNew.doneGlowAnim) end
         WhatsNew.closing = nil
         pcall(frame.SetAlpha, frame, 1)
@@ -883,12 +772,7 @@ function WhatsNew:Card(index)
     card.rule:SetPoint("BOTTOMRIGHT")
     Paint(card.rule, "border", 0.5)
 
-    -- The addon's icon in a gold ring, with a soft light behind it.
-    card.halo = card:CreateTexture(nil, "BORDER")
-    card.halo:SetTexture(Media("Glow"))
-    card.halo:SetSize(ICON + 30, ICON + 30)
-    card.halo:SetVertexColor(Color("accent"))
-    Additive(card.halo)
+    -- The addon's icon in a gold ring.
     card.ring = card:CreateTexture(nil, "ARTWORK", nil, 1)
     Paint(card.ring, "accent")
     card.icon = card:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -941,11 +825,6 @@ local function Fill(card, entry, width, index)
     card.ring:ClearAllPoints()
     card.ring:SetPoint("CENTER", card.icon, "CENTER")
     card.ring:SetSize(ICON, ICON)
-    card.halo:ClearAllPoints()
-    card.halo:SetPoint("CENTER", card.icon, "CENTER")
-    -- No glow behind the icon (FILE_VERSION 8).
-    card.halo:SetAlpha(0)
-    card.halo:Hide()
 
     local column = left + ICON + 14
     local room = width - column - 14
@@ -982,7 +861,6 @@ local function Fill(card, entry, width, index)
         line.text:ClearAllPoints()
         line.text:SetPoint("TOPLEFT", card, "TOPLEFT", column, y)
         line.text:Show()
-        line.y = y
         y = y - Tall(line.text, room) - 9
     end
     -- A one-time card's button, with a word beside it.
@@ -1048,7 +926,6 @@ local function Fill(card, entry, width, index)
             line.dot:ClearAllPoints()
             line.dot:SetPoint("CENTER", card, "TOPLEFT", column + 3, y - math.floor(Size("normal") / 2) - 1)
             line.dot:Show()
-            line.y = y
             y = y - Tall(line.text, room - 14) - 7
         end
     end
@@ -1087,22 +964,14 @@ function WhatsNew:ScrollTo(offset)
     end
 end
 
---- Open on `list` (from Entries). `auto`: the window came up by itself.
-function WhatsNew:Open(list, auto)
+--- Open on `list` (from Entries).
+function WhatsNew:Open(list)
     local frame = self:Build()
     self.list = list
     if ns.Motion and ns.Motion.Stop then pcall(ns.Motion.Stop, ns.Motion, frame) end
     self.closing = nil
 
-    local onlyNote = #list > 0
-    for _, entry in ipairs(list) do
-        if not entry.note then onlyNote = false end
-    end
-    self.lede:SetText(onlyNote and L["A note from Blackthornes."]
-        or auto and L["Here's what changed since you last played."]
-        or L["The newest changes in each of your Blackthornes addons."])
     local width = WidthOf(frame, self.WIDTH)
-    self.lede:SetWidth(width - 2 * PAD)
 
     self.popupBox:SetChecked(self:IsOn())
     self.motionBox:SetChecked(self:IsMotionOn())
@@ -1145,25 +1014,16 @@ function WhatsNew:Open(list, auto)
     self:Arrive()
 end
 
---- The window rises in, the divider draws out, the cards slide up one by one
---- and a light crosses each. With Motion off it all lands at once.
+--- The window rises in, the cards slide up one by one and a light crosses each. With Motion off it all lands at once.
 function WhatsNew:Arrive()
     local frame = self.frame
     local base = SavedScale()
-    local back = EaseBack()
+    local back = ns.Motion.EaseOutBack
 
     Animate(frame, "open", 0.55, function(p)
         frame:SetAlpha(math.min(1, p * 1.6))
         pcall(frame.SetScale, frame, base * (0.8 + 0.2 * p))
     end, { ease = back })
-
-    local divider = self.divider
-    local half = math.max(0, (WidthOf(frame, self.WIDTH) - 2 * PAD) / 2 - 10)
-    Animate(divider.gem, "draw", 0.8, function(p)
-        divider.left:SetWidth(math.max(0.1, half * p))
-        divider.right:SetWidth(math.max(0.1, half * p))
-        divider.shine:SetAlpha(math.sin(math.pi * p))
-    end, { delay = 0.25 })
 
     for index = 1, #(self.list or {}) do
         local card = self.cards[index]

@@ -55,11 +55,7 @@ if type(shared.members) ~= "table" then shared.members = {} end
 Note.shared = shared
 
 --- This addon's account save, or nil before it is loaded.
-local function Store()
-    local db = ns.db
-    if type(db) == "table" then return db end
-    return nil
-end
+local function Store() return ns.db end
 
 --- Every loaded sister's account save, this one's included.
 function Note:Stores()
@@ -188,9 +184,7 @@ function Note:OnEnable()
     if shared.scheduled then return end
     shared.scheduled = true
 
-    local timer = _G.C_Timer
-    if not (timer and type(timer.After) == "function") then return end
-    timer.After(self.DELAY, function()
+    C_Timer.After(self.DELAY, function()
         local ok, err = pcall(Note.Check, Note)
         if not ok then ns.Debug("sister note:", tostring(err)) end
     end)

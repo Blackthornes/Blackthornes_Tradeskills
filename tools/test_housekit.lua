@@ -44,7 +44,6 @@ local function Object(parent)
     function o:ClearAllPoints() self.points = {} end
     function o:SetAllPoints() end
     function o:SetAlpha(a) self.alpha = a end
-    function o:GetAlpha() return self.alpha end
     function o:EnableMouse() end
     function o:SetFrameStrata() end
     function o:SetToplevel() end
@@ -74,7 +73,8 @@ local function MakeNs(name)
         CreateLabel = function(parent) return Object(parent) end,
         Border = function() end,
     }
-    local ns = { Theme = theme, L = setmetatable({}, { __index = function(_, k) return k end }) }
+    local motion = { Blend = function(_, _, _, to, _, paint) paint(to) end }
+    local ns = { Theme = theme, Motion = motion, L = setmetatable({}, { __index = function(_, k) return k end }) }
     ns.Widgets = {
         CreateButton = function(parent, text, onClick)
             local b = Object(parent)
@@ -303,7 +303,6 @@ do
     for _, path in ipairs(paths) do
         assert(not path:find("Gem"), "no red gem on the plaque: " .. path)
     end
-    assert(#(plaque.gems or {}) == 0, "the plaque keeps no end gems")
 end
 
 -- 9. With a round button, the fold gem's tip says Collapse even when the

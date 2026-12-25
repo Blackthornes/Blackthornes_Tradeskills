@@ -245,9 +245,7 @@ function PolestarLink.Installed()
 end
 
 local function TomTomThere()
-    local tomtom = ns.TomTom
-    if not (tomtom and type(tomtom.Installed) == "function") then return false end
-    local ok, there = pcall(tomtom.Installed)
+    local ok, there = pcall(ns.TomTom.Installed)
     return ok and there == true
 end
 
@@ -307,11 +305,8 @@ function PolestarLink.Fits(state)
 end
 
 local function Title(state)
-    local tomtom = ns.TomTom
-    if tomtom and type(tomtom.Title) == "function" then
-        local ok, title = pcall(tomtom.Title, state)
-        if ok and type(title) == "string" and title ~= "" then return title end
-    end
+    local ok, title = pcall(ns.TomTom.Title, state)
+    if ok and type(title) == "string" and title ~= "" then return title end
     return "?"
 end
 

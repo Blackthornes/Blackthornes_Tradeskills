@@ -42,7 +42,6 @@ ns.FoldWindow = FoldWindow
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
 local MEDIA = ([[Interface\AddOns\%s\Media\Frame\]]):format(ADDON)
-FoldWindow.MEDIA = MEDIA
 
 -- The round button, how far it sits out past the window's top right corner
 -- (where the fold gem is),
@@ -139,14 +138,6 @@ end
 local function Shown(object)
     local ok, shown = Call(object, "IsShown")
     return ok and shown == true
-end
-
-local function Later(fn)
-    if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(0, fn)
-    else
-        fn()
-    end
 end
 
 --------------------------------------------------------------------------------
@@ -430,6 +421,22 @@ local function Wire(round)
     end)
 end
 
+--- A bare button for `key`, signed up and ready to drag and click.
+local function Shell(key, width, height)
+    local button = CreateFrame("Button", nil, UIParent)
+    local round = { key = key, button = button }
+    FoldWindow.rounds[key] = round
+    hub.rounds[#hub.rounds + 1] = round
+    button:SetSize(width, height)
+    Call(button, "SetFrameStrata", "HIGH")
+    Call(button, "SetClampedToScreen", true)
+    Call(button, "SetMovable", true)
+    Call(button, "EnableMouse", true)
+    Call(button, "RegisterForDrag", "LeftButton")
+    Call(button, "RegisterForClicks", "LeftButtonUp")
+    return round, button
+end
+
 --- The button for `key`, made the first time it is asked for.
 function FoldWindow.Round(key)
     local round = FoldWindow.rounds[key]
@@ -445,19 +452,9 @@ function FoldWindow.Round(key)
     if type(CreateFrame) ~= "function" then return nil end
     if style == "bar" then return FoldWindow.Bar(key) end
 
-    local button = CreateFrame("Button", nil, UIParent)
-    round = { key = key, button = button }
-    FoldWindow.rounds[key] = round
-    hub.rounds[#hub.rounds + 1] = round
-
     local size = FoldWindow.SIZE
-    button:SetSize(size, size)
-    Call(button, "SetFrameStrata", "HIGH")
-    Call(button, "SetClampedToScreen", true)
-    Call(button, "SetMovable", true)
-    Call(button, "EnableMouse", true)
-    Call(button, "RegisterForDrag", "LeftButton")
-    Call(button, "RegisterForClicks", "LeftButtonUp")
+    local button
+    round, button = Shell(key, size, size)
 
     local host = Host(key)
     local halo = button:CreateTexture(nil, "BACKGROUND")
@@ -476,7 +473,6 @@ function FoldWindow.Round(key)
     emblem:SetTexture(host.emblem or (MEDIA .. "Emblem"))
     emblem:SetSize(math.floor(size * EMBLEM + 0.5), math.floor(size * EMBLEM + 0.5))
     emblem:SetPoint("CENTER", 0, 1)
-    round.emblem = emblem
 
     local lit = button:CreateTexture(nil, "OVERLAY")
     lit:SetTexture(MEDIA .. "Portrait")
@@ -492,23 +488,11 @@ function FoldWindow.Round(key)
     return round
 end
 
-
 --- The small bar for `key` (Fold Gem: Small Bar): the addon's badge, the
 --- window's title and its small number on dark glass with a gold edge.
 function FoldWindow.Bar(key)
-    if type(CreateFrame) ~= "function" then return nil end
-    local button = CreateFrame("Button", nil, UIParent)
-    local round = { key = key, button = button, bar = true, width = BAR_MIN }
-    FoldWindow.rounds[key] = round
-    hub.rounds[#hub.rounds + 1] = round
-
-    button:SetSize(BAR_MIN, FoldWindow.BAR_HEIGHT)
-    Call(button, "SetFrameStrata", "HIGH")
-    Call(button, "SetClampedToScreen", true)
-    Call(button, "SetMovable", true)
-    Call(button, "EnableMouse", true)
-    Call(button, "RegisterForDrag", "LeftButton")
-    Call(button, "RegisterForClicks", "LeftButtonUp")
+    local round, button = Shell(key, BAR_MIN, FoldWindow.BAR_HEIGHT)
+    round.bar, round.width = true, BAR_MIN
 
     local edge = button:CreateTexture(nil, "BACKGROUND")
     edge:SetAllPoints(button)
@@ -529,7 +513,6 @@ function FoldWindow.Bar(key)
     emblem:SetTexture(host.emblem or (MEDIA .. "Emblem"))
     emblem:SetSize(BAR_BADGE, BAR_BADGE)
     emblem:SetPoint("LEFT", BAR_PAD - 2, 0)
-    round.emblem = emblem
 
     if type(button.CreateFontString) == "function" then
         local name = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -588,7 +571,6 @@ local function ShowRound(round, x, y, unstack)
     if unstack then x, y = FoldWindow.Unstack(x, y, OthersShown(round), Tall(round), Wide(round)) end
     PutRound(round, x, y)
     round.moved, round.dropped = false, false
-    FoldWindow.Pill(round)
     Call(round.button, "Show")
     SaveSpot(round.key, x, y)
 end
@@ -925,7 +907,7 @@ local function Showing(state)
     if FoldWindow.restored[key] then return end
     FoldWindow.restored[key] = true
     if FoldWindow.SavedFolded(key) then
-        Later(function()
+        C_Timer.After(0, function()
             if not state.folded and Shown(state.frame) then
                 FoldWindow:Fold(state.frame, { restore = true })
             end
@@ -1108,7 +1090,6 @@ local function Atlas(button)
         and Call(button, "SetHighlightAtlas", ATLAS.highlight, "ADD")) then
         return false
     end
-    button.atlas = true
     return true
 end
 
@@ -1176,11 +1157,7 @@ if type(CreateFrame) == "function" then
         pcall(listener.RegisterEvent, listener, "PLAYER_LOGIN")
         listener:SetScript("OnEvent", function(_, event)
             if event == "PLAYER_LOGIN" then
-                if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-                    C_Timer.After(FoldWindow.RESTORE_AFTER, FoldWindow.Restore)
-                else
-                    FoldWindow.Restore()
-                end
+                C_Timer.After(FoldWindow.RESTORE_AFTER, FoldWindow.Restore)
                 return
             end
             for piece, frame in pairs(FoldWindow.waiting) do

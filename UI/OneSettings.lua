@@ -48,24 +48,6 @@
 -- UI/SharedChoices.lua as before; the rest are each addon's own write, in
 -- turn. No saved key changes name, and nothing changes until the player
 -- picks something.
---
--- FILE_VERSION 4 (2026-12-05): "Use TomTom:" became "Arrow:", a pick of
--- Blackthornes and whichever of TomTom and Polestar are installed (hidden
--- when neither is), saved as `arrowBy` (Logic/Polestar.lua).
---
--- FILE_VERSION 5 (2026-12-17): Window Style picks Glass, Gold Frame or
--- Game (UI/GlassLook.lua), and Colors shows only with Gold Frame.
--- FILE_VERSION 6 (2026-12-17): in the glass look the columns sit on the
--- window's glass parted by cut lines, a picked row is a gold edge and gold
--- words, and the scroll bar is a thin quiet line.
--- FILE_VERSION 7 (2026-12-17, the approved glass mockups): each column is a
--- well of its own, darker than the window; a picked row has a warm gold
--- fill; a small B sits before "Settings".
--- FILE_VERSION 8 (2026-12-18): Reload buttons and a Set Default that
--- reloads run the game's own /reload through the glass file's secure button
--- (Glass.ReloadOn); the game blocks ReloadUI from addon code.
--- FILE_VERSION 9 (2026-12-21): What's New: Open only opens; a second click
--- left the window up instead of closing it.
 
 local ADDON, ns = ...
 
@@ -133,11 +115,6 @@ function OneSettings.Drawer()
         if not best or (copy.version or 0) > (best.version or 0) then best = copy end
     end
     return best
-end
-
-local function IsDrawer()
-    local best = OneSettings.Drawer()
-    return best ~= nil and best.api == OneSettings
 end
 
 --- Every addon that joined, in left column order.
@@ -375,7 +352,7 @@ end
 function Kit:Switch(label, hover, get, set)
     local Widgets = ns.Widgets
     local row = self:Row(label, hover)
-    local make = Widgets.CreateSwitch or Widgets.CreateCheckbox
+    local make = Widgets.CreateSwitch
     local switch = make(row, nil, function(checked) set(checked and true or false) end, false)
     self:Place(row, switch)
     self:OnSync(function() switch:SetChecked(get() and true or false) end)
@@ -390,7 +367,7 @@ function Kit:Pick(label, hover, choices, get, set, opts)
     local widest = 0
     for _, choice in ipairs(choices) do widest = math.max(widest, Measure("small", choice.text)) end
     local options = { maxWidth = (opts and opts.maxWidth) or 300, width = math.max(140, math.ceil(widest) + 34) }
-    local control = (Widgets.CreatePickDropdown or Widgets.CreateDropdown)(row, choices, function(value)
+    local control = Widgets.CreatePickDropdown(row, choices, function(value)
         set(value)
     end, options)
     self:Place(row, control)
@@ -606,15 +583,13 @@ local function BuildVisual(kit)
     end)
 
     local S = Shared()
-    if S and S.LOOKS then
-        local fontNames = { house = L["Blackthornes"], game = L["Game"], clear = L["Plain"] }
-        local choices = {}
-        for _, value in ipairs(S.LOOKS.font) do choices[#choices + 1] = { text = fontNames[value] or value, value = value } end
-        kit:Pick(L["Font:"], L["Plain is easiest to read and has Russian letters."], choices,
-            function() return S:Look("font") end,
-            function(value) S:SetLook("font", value) kit:Sync() end)
-        kit:Reload(kit.rows[#kit.rows].frame, function() return S:NeedsReload("font") end)
-    end
+    local fontNames = { house = L["Blackthornes"], game = L["Game"], clear = L["Plain"] }
+    local fontChoices = {}
+    for _, value in ipairs(S.LOOKS.font) do fontChoices[#fontChoices + 1] = { text = fontNames[value] or value, value = value } end
+    kit:Pick(L["Font:"], L["Plain is easiest to read and has Russian letters."], fontChoices,
+        function() return S:Look("font") end,
+        function(value) S:SetLook("font", value) kit:Sync() end)
+    kit:Reload(kit.rows[#kit.rows].frame, function() return S:NeedsReload("font") end)
 
     local sizes = { "normal", "large", "larger" }
     local sizeNames = { normal = L["Normal"], large = L["Large"], larger = L["Larger"] }
@@ -629,19 +604,17 @@ local function BuildVisual(kit)
         return (steps[OneSettings.Read("textSize", "normal")] or 0) ~= step
     end)
 
-    if S and S.LOOKS then
-        local colorNames = { warm = L["Warm"], darker = L["Dark"], blue = L["Blue"] }
-        local choices = {}
-        for _, value in ipairs(S.LOOKS.colors) do choices[#choices + 1] = { text = colorNames[value] or value, value = value } end
-        local colorsRow = kit:Pick(L["Colors:"], nil, choices,
-            function() return S:Look("colors") end,
-            function(value) S:SetLook("colors", value) kit:Sync() end)
-        kit:Reload(kit.rows[#kit.rows].frame, function() return S:NeedsReload("colors") end)
-        -- Colors belong to Gold Frame: the row shows only while it is picked.
-        -- It is the page's last row, so nothing below it moves.
-        if hasGlass then
-            kit:OnSync(function() colorsRow:SetShown(Wanted() == "titanforged") end)
-        end
+    local colorNames = { warm = L["Warm"], darker = L["Dark"], blue = L["Blue"] }
+    local colorChoices = {}
+    for _, value in ipairs(S.LOOKS.colors) do colorChoices[#colorChoices + 1] = { text = colorNames[value] or value, value = value } end
+    local colorsRow = kit:Pick(L["Colors:"], nil, colorChoices,
+        function() return S:Look("colors") end,
+        function(value) S:SetLook("colors", value) kit:Sync() end)
+    kit:Reload(kit.rows[#kit.rows].frame, function() return S:NeedsReload("colors") end)
+    -- Colors belong to Gold Frame: the row shows only while it is picked.
+    -- It is the page's last row, so nothing below it moves.
+    if hasGlass then
+        kit:OnSync(function() colorsRow:SetShown(Wanted() == "titanforged") end)
     end
     return style
 end
@@ -674,12 +647,10 @@ local function BuildPanels(kit)
     function(value) OneSettings.WriteAll("windowScale", value, "set") end)
 
     local S = Shared()
-    if S and S.LOOKS then
-        kit:Pick(L["Folded Windows:"], nil, {
-            { text = L["Round Button"], value = "round" },
-            { text = L["Small Bar"], value = "bar" },
-        }, function() return S:Look("fold") end, function(value) S:SetLook("fold", value) end)
-    end
+    kit:Pick(L["Folded Windows:"], nil, {
+        { text = L["Round Button"], value = "round" },
+        { text = L["Small Bar"], value = "bar" },
+    }, function() return S:Look("fold") end, function(value) S:SetLook("fold", value) end)
 
     local motionNames = { full = L["Full"], subtle = L["Less"], off = L["Off"] }
     local choices = {}
@@ -794,19 +765,10 @@ end
 
 --- What's New: the window that lists every addon's notes, and when it comes
 --- up by itself.
-local function WhatsNewModule()
-    local found = rawget(ns, "WhatsNew")
-    if found then return found end
-    for _, module in ipairs(rawget(ns, "moduleOrder") or {}) do
-        if module.name == "WhatsNew" then return module end
-    end
-    return nil
-end
-
 local function BuildWhatsNew(kit)
     kit:Space(8)
     kit:Button(L["What's New:"], nil, L["Open"], function()
-        local whatsNew = WhatsNewModule()
+        local whatsNew = ns.WhatsNew
         if not (whatsNew and whatsNew.Toggle) then return end
         -- Toggle closes a window that shows; this button only opens.
         local ok, shown = pcall(function()
@@ -822,7 +784,7 @@ local function BuildWhatsNew(kit)
         { text = words.show, value = "show" },
         { text = words.off, value = "off" },
     }, function()
-        local whatsNew = WhatsNewModule()
+        local whatsNew = ns.WhatsNew
         if not whatsNew then return "motion" end
         local okOn, on = pcall(whatsNew.IsOn, whatsNew)
         if okOn and on == false then return "off" end
@@ -830,7 +792,7 @@ local function BuildWhatsNew(kit)
         if okMotion and motion == false then return "show" end
         return "motion"
     end, function(value)
-        local whatsNew = WhatsNewModule()
+        local whatsNew = ns.WhatsNew
         if not whatsNew then return end
         pcall(whatsNew.SetOn, whatsNew, value ~= "off")
         if value ~= "off" then pcall(whatsNew.SetMotionOn, whatsNew, value == "motion") end
@@ -1112,8 +1074,6 @@ function Window:Build()
         -- The house frame: the gold rim and the red close gem, the name in
         -- plain gold words inside the top left corner (no title plate).
         self.trim = ns.Titanforged:Dress(frame, { title = L["Settings"], close = function() Window:Hide() end })
-    elseif Theme.Border then
-        Theme.Border(frame, "borderLit")
     end
     -- In the glass look a small B, the emblem's own, sits before the name.
     local plate = self.trim and rawget(self.trim, "plate")
@@ -1258,7 +1218,6 @@ function Window:Content(addonKey, pageKey)
     end
     local copy = (addonKey ~= "all" and entry and entry.copy) or OneSettings
     local kit = copy.NewKit(content, self.rowsWidth, where)
-    kit.pageText = pageKey
 
     local ok, problem = pcall(function()
         if addonKey == "all" then
@@ -1473,11 +1432,7 @@ end
 
 --- The window, when the copy that draws it is this one and it is built.
 function OneSettings:Frame()
-    if not IsDrawer() then
-        local drawer = OneSettings.Drawer()
-        return drawer and drawer.api and drawer.api.Window and drawer.api.Window.frame or nil
-    end
-    return Window.frame
+    return OneSettings.Drawer().api.Window.frame
 end
 
 function OneSettings:IsShown()

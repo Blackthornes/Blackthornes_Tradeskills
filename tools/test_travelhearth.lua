@@ -1,12 +1,5 @@
 -- Where your Hearthstone lands (Logic/Travel.lua, the same file in all five
--- addons, and so is this test). Bug pass, 2026-12-10: a Hearthstone that
--- landed in the zone it was cast in brought no zone change, so the next one,
--- a ride into the next zone up to a minute later, was kept as where the
--- Hearthstone lands: trips then counted the Hearthstone step from that zone
--- line.
---
--- The file is loaded by itself with a small world of its own, so the test
--- runs the same in every addon.
+-- addons, and so is this test).
 --
 -- What must hold:
 --   1. A Hearthstone into another zone keeps the spot it lands on.
@@ -18,18 +11,9 @@
 --   4. A loading screen two minutes after a Hearthstone (a boat across the
 --      sea) keeps nothing for it.
 
--- Tests share one Lua state: every global set here is put back at the end.
-local GLOBALS = { "GetTime", "GetBindLocation", "UnitOnTaxi", "C_Timer", "GetInstanceInfo", "UnitGUID", "C_Map" }
-local saved = {}
-for _, key in ipairs(GLOBALS) do saved[key] = _G[key] end
-local savedShared = _G.BlackthornesTravel
-
-local failures = 0
-local function check(label, ok, detail)
-    if ok then return end
-    failures = failures + 1
-    print(("  FAIL %s%s"):format(label, detail and ("  -> " .. tostring(detail)) or ""))
-end
+local kit = dofile(lfs_cwd .. "/tools/sharedkit.lua")
+local check = kit.check
+kit.Keep("GetTime", "GetBindLocation", "UnitOnTaxi", "C_Timer", "GetInstanceInfo", "UnitGUID", "C_Map")
 
 local clock = 100
 local bind = "Goldshire"
@@ -38,7 +22,6 @@ GetBindLocation = function() return bind end
 UnitOnTaxi = function() return false end
 UnitGUID = function() return "Player-1-00000001" end
 C_Timer, GetInstanceInfo, C_Map = nil, nil, nil
-_G.BlackthornesTravel = nil
 
 local where
 local ns = {
@@ -57,12 +40,7 @@ local ns = {
         },
     },
 }
-ns.NewModule = function(name) local m = {} ns[name] = m return m end
-ns.RegisterEvent = function() end
-
-local chunk = assert(loadfile(lfs_cwd .. "/Logic/Travel.lua"))
-chunk("Blackthornes_Test", ns)
-local Travel = ns.Travel
+local Travel = kit.Travel(ns)
 
 local function Kept(name)
     local spot = ns.db.travelHearth and ns.db.travelHearth[name]
@@ -117,8 +95,4 @@ Travel:OnZoneChanged()
 spot, words = Kept("Razor Hill")
 check("a loading screen long after keeps nothing", spot == nil, words)
 
-for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
-_G.BlackthornesTravel = savedShared
-
-if failures > 0 then error(string.format("%d Hearthstone check(s) failed", failures)) end
-print("  travelhearth: all checks passed")
+kit.Done("travelhearth")

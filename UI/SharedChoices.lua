@@ -230,7 +230,6 @@ local function Valid(kind, value)
     end
     return false
 end
-Shared.ValidLook = Valid
 
 local function EachSave(fn)
     for _, read in pairs(board.lookSaves) do
