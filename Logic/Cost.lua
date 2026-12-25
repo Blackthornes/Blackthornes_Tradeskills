@@ -139,6 +139,12 @@ function Cost:Keeping(pass, fn, ...)
     return Finish(self, pcall(fn, ...))
 end
 
+--- The notes of the pass under way (Cost:Keeping), or nil outside one. For
+--- other modules' own notes, under a name of their own.
+function Cost:Notes()
+    return self.kept
+end
+
 local function UnitCost(self, itemID)
     local kept = self.kept
     if not kept or itemID == nil then return self:GetReagentUnitCost(itemID) end
@@ -904,6 +910,18 @@ function Cost:GetShortfall(recipeID, craftCount)
     return missing
 end
 
+-- Who makes what is laid out in a quiet frame this long after login. Left
+-- for the first price asked, it fell on the click that opens the auction
+-- house (2026-12-25).
+Cost.WARM_AFTER = 8
+
 function Cost:OnEnable()
     self:InvalidateIndex()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(Cost.WARM_AFTER, function()
+            -- In a fight it waits for whoever asks first, as before.
+            if InCombatLockdown and InCombatLockdown() then return end
+            self:FindRecipeForItem(0)
+        end)
+    end
 end

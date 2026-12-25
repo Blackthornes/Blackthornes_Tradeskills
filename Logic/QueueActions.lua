@@ -74,7 +74,14 @@ function QueueActions:Choices(entry)
     local itemID = OutputOf(entry)
     if not itemID then return {}, nil end
 
-    local analysis = ns.Profit:Analyse(entry.recipeID, nil, "best")
+    -- Shared over a redraw (Queue:KeptProfit), so only read here.
+    local queue = ns.Queue
+    local analysis
+    if queue and queue.KeptProfit then
+        analysis = queue:KeptProfit(entry.recipeID, "best")
+    else
+        analysis = ns.Profit:Analyse(entry.recipeID, nil, "best")
+    end
     local ways = analysis and analysis.ways
 
     local list = { "auction" }

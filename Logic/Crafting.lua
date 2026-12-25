@@ -504,6 +504,15 @@ function Crafting:NoteMade(recipeID, made, left, sub)
 end
 
 
+--- Run fn(self) with the queue's changes marked as a finished craft's, not
+--- a click's, so a long list may redraw over frames (UI:OnQueueUpdated).
+function Crafting:Landing(fn)
+    self.landing = true
+    local ok, err = pcall(fn, self)
+    self.landing = nil
+    if not ok then error(err, 0) end
+end
+
 function Crafting:OnBagUpdate()
     if ns.Queue:Count() == 0 then return end
 
@@ -823,7 +832,7 @@ function Crafting:OnCastSucceeded(_, unit, _, spellID)
             local recipe = ns.Recipes:GetAny(entry.recipeID)
             if recipe and not recipe.outputItemID then
                 local left = entry.quantity - 1
-                ns.Queue:SetQuantity(entry.recipeID, left)
+                Crafting:Landing(function() ns.Queue:SetQuantity(entry.recipeID, left) end)
                 Crafting:NoteMade(entry.recipeID, 1, left)
             end
             return
@@ -849,7 +858,7 @@ function Crafting:OnEnable()
     -- crafts made after that were never taken off the queue.
     ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function()
         if Crafting:IsFollowing() then
-            Crafting:OnBagUpdate()
+            Crafting:Landing(Crafting.OnBagUpdate)
         end
     end)
 

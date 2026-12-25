@@ -1658,19 +1658,8 @@ function PostPanel:Build()
     if ns.AuctionsView then
         ns.AuctionsView:Build(body, frame, divider, { bottom = LIST_BOTTOM, edge = EDGE_PAD, footHeight = FOOT_HEIGHT })
     end
-    if ns.SnipeView then
-        -- A fault in the Snipe tab never stops the rest of the drawer: its
-        -- pieces are put away and the other tabs build as usual.
-        local Snipe = ns.SnipeView
-        local ok, err = pcall(Snipe.Build, Snipe, body, frame, divider, { bottom = LIST_BOTTOM, edge = EDGE_PAD, footHeight = FOOT_HEIGHT })
-        if not ok then
-            for _, part in ipairs({ Snipe.strip, Snipe.head, Snipe.cols, Snipe.list, Snipe.go, Snipe.buy, Snipe.note, Snipe.empty }) do
-                if part and part.Hide then part:Hide() end
-            end
-            Snipe.parts, Snipe.broken = nil, true
-            if ns.Debug then pcall(ns.Debug, "Snipe tab: " .. tostring(err)) end
-        end
-    end
+    -- Where BuildSnipe puts the Snipe tab's pieces.
+    self.snipeSpot = { body, frame, divider, { bottom = LIST_BOTTOM, edge = EDGE_PAD, footHeight = FOOT_HEIGHT } }
     if ns.FavorsView then
         ns.FavorsView:Build(body, frame, divider, { bottom = LIST_BOTTOM, edge = EDGE_PAD, footHeight = FOOT_HEIGHT })
     end
@@ -3618,6 +3607,23 @@ function PostPanel:Width()
     return width
 end
 
+--- Make the Snipe tab's pieces, the first time it is picked: the tab starts
+--- switched off, and every first open of the auction house made them.
+function PostPanel:BuildSnipe()
+    local Snipe, spot = ns.SnipeView, self.snipeSpot
+    if not (Snipe and spot) then return end
+    self.snipeSpot = nil
+    -- A fault in the Snipe tab never stops the rest of the drawer: its
+    -- pieces are put away and the other tabs go on as usual.
+    local ok, err = pcall(Snipe.Build, Snipe, unpack(spot))
+    if ok then return end
+    for _, part in ipairs({ Snipe.strip, Snipe.head, Snipe.cols, Snipe.list, Snipe.go, Snipe.buy, Snipe.note, Snipe.empty }) do
+        if part and part.Hide then part:Hide() end
+    end
+    Snipe.parts, Snipe.broken = nil, true
+    if ns.Debug then pcall(ns.Debug, "Snipe tab: " .. tostring(err)) end
+end
+
 function PostPanel:FitWidth()
     local frame = self.frame
     if not frame or self.inOne or self.fittingWidth then return end
@@ -3825,6 +3831,8 @@ function PostPanel:Refresh()
     if self.view ~= "sell" and self.priceHistory then self.priceHistory:Hide() end
 
     self:UpdateAuctionsTab()
+    -- Before the tabs are laid out: one that fails to build loses its tab.
+    if self.view == "snipe" and PostPanel.ShowsSnipe() then self:BuildSnipe() end
     if self:LayTabs() and ((self.view == "favors" and not PostPanel.ShowsFavors())
         or (self.view == "snipe" and not PostPanel.ShowsSnipe())) then
         self.view = "sell"

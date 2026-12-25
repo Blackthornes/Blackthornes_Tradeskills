@@ -102,6 +102,22 @@ Demand:Get(12)
 check("a trimmed and refilled ledger folds again", folds, 3)
 ns.db.sellThroughRolledAt.R = 1
 check("so does moving the carried-over day", Demand:Get(12).ended > ended + 1, true)
+do
+  -- Your other account's sales come in after login (2026-12-25).
+  local get, link = ns.Config.Get, ns.AccountLink
+  ns.Config.Get = function(self, key) if key == "linkShareSales" then return true end return get(self, key) end
+  ns.AccountLink = { salesVersion = 1 }
+  Demand:Get(12)
+  local before = folds
+  Demand:Get(12)
+  check("shared sales that stand fold nothing", folds, before)
+  ns.AccountLink.salesVersion = 2
+  Demand:Get(12)
+  check("new shared sales fold again", folds, before + 1)
+  ns.Config.Get, ns.AccountLink = get, link
+  Demand:Get(12)
+  check("so does sharing switched off", folds, before + 2)
+end
 Mail.SoldAndExpired = plainFold
 
 --------------------------------------------------------------------------------

@@ -54,6 +54,19 @@ end
 game:Login()
 local UI, Prices, D = ns.UI, ns.Prices, ns.Disenchant
 
+print("0. made ready in a quiet moment after login")
+do
+    check("who makes what is laid out", ns.Cost.recipeByOutput ~= nil and ns.Cost.recipeIndexStale, false)
+    local folds, Fold = 0, ns.Mail.SoldAndExpired
+    ns.Mail.SoldAndExpired = function(...) folds = folds + 1 return Fold(...) end
+    ns.Demand:Get(1001)
+    check("your own sales are added up", folds, 0)
+    ns.Demand:Forget()
+    ns.Demand:Get(1001)
+    check("which the first question did before", folds, 1)
+    ns.Mail.SoldAndExpired = Fold
+end
+
 print("1. saved prices looked over at login")
 do
     local prices = Prices:GetTable()
@@ -182,6 +195,63 @@ do
     UI:SelectTab("disenchanting")
     game:Frames(240)
     check("Disenchanting leaves its other page unmade", ledgersBuilt, 0)
+
+    -- A page of its own frames is made by the first look at it, once.
+    local function CountBuilds(owner, name)
+        local count, real = { n = 0 }, owner[name]
+        owner[name] = function(...) count.n = count.n + 1 return real(...) end
+        return count
+    end
+    local bank, bought = CountBuilds(ns.BankView, "Build"), CountBuilds(ns.SalesBought, "Build")
+    local chart = CountBuilds(ns.GoldChart, "CreateChart")
+    UI:SelectTab("characters")
+    check("Characters leaves the bank unmade", bank.n, 0)
+    ns.CharactersTab.ShowView("bank")
+    ns.CharactersTab.ShowView("characters")
+    ns.CharactersTab.ShowView("bank")
+    check("made once when shown", bank.n, 1)
+    ns.CharactersTab.ShowView("characters")
+
+    -- The strip of pages along the top of the Sales tab.
+    local strip
+    local CreateTabStrip = ns.Widgets.CreateTabStrip
+    ns.Widgets.CreateTabStrip = function(...)
+        local made = CreateTabStrip(...)
+        strip = strip or { pick = select(3, ...), frame = made }
+        return made
+    end
+    UI:SelectTab("sales")
+    ns.Widgets.CreateTabStrip = CreateTabStrip
+    check("Sales leaves its Bought and Gold pages unmade", bought.n + chart.n, 0)
+    for _ = 1, 2 do
+        strip.pick("bought")
+        strip.pick("gold")
+        strip.pick("sales")
+    end
+    check("Bought made once when shown", bought.n, 1)
+    check("and Gold", chart.n, 1)
+    check("with nothing failing along the way", #game.errors, 0)
+
+    local snipe = CountBuilds(ns.SnipeView, "Build")
+    local panel = ns.PostPanel
+    panel:Build()
+    panel.frame:Show()
+    panel:SetView("sell")
+    check("the auction house drawer leaves Snipe unmade", snipe.n, 0)
+    panel:SetView("snipe")
+    check("nor made while its switch is off", panel.view .. snipe.n, "sell0")
+    ns.Config:Set("snipeTab", true)
+    panel:SetView("snipe")
+    check("made when picked", panel.view .. snipe.n, "snipe1")
+    check("and showing", ns.SnipeView.shown and ns.SnipeView.list:IsShown(), true)
+    panel:SetView("sell")
+    check("put away with the tab", ns.SnipeView.shown or ns.SnipeView.list:IsShown(), false)
+    panel:SetView("snipe")
+    check("made once", snipe.n, 1)
+    panel:SetView("sell")
+    ns.Config:Set("snipeTab", false)
+    panel.frame:Hide()
+    game:Frames(20)
 end
 
 print("4. a scan looked through for things to disenchant")

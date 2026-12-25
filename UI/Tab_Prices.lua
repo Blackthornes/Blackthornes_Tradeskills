@@ -173,8 +173,8 @@ local SortRows, SuffixMatcher, AddSuffixRows, Refresh
 -- house). The sorted rows are now kept until something they are built from
 -- changes: the prices (Prices.changes, counted for stars, own prices and
 -- pruning too), a setting, the day the trend is measured from, or the
--- filters and sort. Kept rows get their age and suffix count read again,
--- since those move with the clock. Not kept while names are wanted (a
+-- filters and sort. Kept rows get their suffix count read again,
+-- since it moves with the clock. Not kept while names are wanted (a
 -- search or a sort by name: names arrive late from the game) or under
 -- Reagents Only (it follows the recipes).
 --
@@ -197,46 +197,44 @@ local function KeptKey(prices, trendDays)
     }, ":")
 end
 
---- The kept rows with what the clock moves read again, or nil. An age is
---- taken off the record the row holds, and a suffix count is counted again
---- only once the first of its suffixes has turned too old (it walked every
---- suffix of every item on each pick, 2026-11-26).
+--- Keep these rows as the list for `key`, as of `changes`.
+local function KeepRows(key, changes, rows)
+    keptRows.key, keptRows.changes, keptRows.rows = key, changes, rows
+    -- The rows with suffixes, picked out on the next draw.
+    keptRows.suffixed = nil
+end
+
+--- The kept rows with what the clock moves read again, or nil. Only rows
+--- with suffixes are looked at: a suffix count is counted again once the
+--- first of its suffixes has turned too old. An age is worked out when a
+--- row is asked for it. Every row was walked for both on each pick, which
+--- was nearly all of it (2026-12-25).
 local function KeptRows(key, changes)
     if keptRows.key ~= key or keptRows.changes ~= changes or not keptRows.rows then return nil end
-    local now = time()
-    local Prices = ns.Prices
-    local rows, never = keptRows.rows, math.huge
-    -- The rows with suffixes, which are few, so only they are looked at for
-    -- an open one (AddSuffixRows).
-    local suffixed, n = keptRows.suffixed or {}, 0
-    keptRows.suffixed = suffixed
-    for index = 1, #rows do
-        local row = rows[index]
-        local seen = row.record.seen
-        row.age = seen and now - seen or never
-        local holds = row.suffixHolds
-        if holds == nil or now > holds then
-            if row.record.suffixes and Prices.SuffixCount then
-                row.suffixCount, row.suffixHolds = Prices:SuffixCount(row.itemID)
-            else
-                row.suffixCount = 0
-            end
-            if not row.suffixHolds then row.suffixHolds = never end
-            row.open = nil
+    local rows, suffixed = keptRows.rows, keptRows.suffixed
+    if not suffixed then
+        suffixed = {}
+        for index = 1, #rows do
+            local row = rows[index]
+            if row.suffixCount > 0 then suffixed[#suffixed + 1] = row end
         end
-        local count = row.suffixCount
-        if count and count > 0 then
-            row.open = nil
-            n = n + 1
-            suffixed[n] = row
+        keptRows.suffixed = suffixed
+    end
+    local now = time()
+    for index = 1, #suffixed do
+        local row = suffixed[index]
+        if now > row.suffixHolds then
+            local count, holds = ns.Prices:SuffixCount(row.itemID)
+            row.suffixCount, row.suffixHolds = count or 0, holds or math.huge
+            -- Asked first: clearing a field a row lacks still takes a slot.
+            if rawget(row, "open") ~= nil then row.open = nil end
         end
     end
-    for index = #suffixed, n + 1, -1 do suffixed[index] = nil end
     return rows, suffixed
 end
 
 --- Forget the kept rows (for the tests, whose pretend prices change).
-function UI._PricesForget() keptRows.key, keptRows.changes, keptRows.rows = nil, nil, nil end
+function UI._PricesForget() KeepRows(nil, nil, nil) end
 
 --- Pick the menu's sort (for the tests).
 function UI._PricesSort(sortBy) state.sortBy = sortBy end
@@ -294,6 +292,31 @@ local function MergeOnce(runs, Before)
     return true
 end
 
+-- The items the search has ruled out by name, so the next letter does not ask
+-- them again: a name without "cop" in it has no "copp" either. Every priced
+-- item's name, and every suffix it has, was read on each key. Only an item
+-- with its real name is noted (a name can arrive late), with the packed
+-- suffixes it had, so new ones are looked at. The notes go when the letters no
+-- longer hold the last ones, the prices are another house's, a suffix's name
+-- is learned, or the box is emptied.
+-- @return { [itemID] = its packed suffixes, or true when it has none }
+local ruled = { needle = nil, prices = nil, items = nil, tails = nil }
+
+local function RuledOut(needle, prices)
+    if not needle then
+        ruled.needle, ruled.prices, ruled.items = nil, nil, nil
+        return nil
+    end
+    local tails = 0
+    for _ in pairs(ns.Prices.SuffixTails and ns.Prices:SuffixTails() or {}) do tails = tails + 1 end
+    if not (ruled.items and ruled.prices == prices and ruled.tails == tails
+        and needle:find(ruled.needle, 1, true)) then
+        ruled.items = {}
+    end
+    ruled.needle, ruled.prices, ruled.tails = needle, prices, tails
+    return ruled.items
+end
+
 --- The list to draw, or nil when `spread` was asked and the rows are being
 --- built over frames: they draw themselves when done.
 local function BuildList(spread)
@@ -336,6 +359,7 @@ local function BuildList(spread)
     -- every priced item only to drop most of the rows.
     local needle = state.search ~= "" and state.search:lower() or nil
     local matcher
+    local ruledOut = RuledOut(needle, prices)
 
     -- How fast an item moves and its trend are read when first asked for:
     -- by the rows on screen, or by every row under a sort on that column.
@@ -354,17 +378,27 @@ local function BuildList(spread)
             local value = ns.Prices.GetTrend and (ns.Prices:GetTrend(row.itemID, trendDays)) or nil
             if value ~= nil then rawset(row, "trend", value) end
             return value
+        elseif key == "age" then
+            -- Never kept: it moves with the clock.
+            local seen = row.record.seen
+            return seen and time() - seen or math.huge
+        elseif key == "name" then
+            return ""
+        elseif key == "open" then
+            return false
         end
         return nil
     end }
 
     local function Add(itemID, record)
+        if ruledOut and ruledOut[itemID] == (record.suffixes or true) then return end
         if reagents and not reagents[itemID] then return end
         if materials and not materials[itemID] then return end
         if state.favouritesOnly and favourites[itemID] == nil then return end
         if state.mineOnly and not AnyMine(itemID) then return end
 
-        local name = wantNames and (PlainName(itemID) or stored[itemID]
+        local known = wantNames and PlainName(itemID) or nil
+        local name = known or wantNames and (stored[itemID]
             or ("~item %d"):format(itemID)) or ""
         local suffixCount, suffixHolds = 0, nil
         if record.suffixes and ns.Prices.SuffixCount then
@@ -374,24 +408,34 @@ local function BuildList(spread)
         local onlySuffixes
         if needle and not name:lower():find(needle, 1, true) then
             -- "of the Bear" finds the item, showing only its Bear.
-            if suffixCount <= 0 then return end
-            matcher = matcher or SuffixMatcher(needle)
-            onlySuffixes = matcher({ itemID = itemID, record = record, name = name })
-            if not onlySuffixes then return end
+            if suffixCount > 0 then
+                matcher = matcher or SuffixMatcher(needle)
+                onlySuffixes = matcher({ itemID = itemID, record = record, name = name })
+            end
+            if not onlySuffixes then
+                -- Suffixes still in a table can gain one unseen.
+                if known and type(record.suffixes) ~= "table" then
+                    ruledOut[itemID] = record.suffixes or true
+                end
+                return
+            end
         end
 
-        rows[#rows + 1] = setmetatable({
+        -- Eight fields and no more: a ninth, or a nil inside the braces,
+        -- doubles what each of the thousands of rows kept here takes. A row
+        -- built without names reads "" for its own (lazy).
+        local row = setmetatable({
             itemID = itemID,
             record = record,
             market = record.market or 0,
             min = record.min or 0,
             quantity = record.quantity or 0,
-            age = ns.Prices:GetAge(itemID) or math.huge,
-            name = name,
             suffixCount = suffixCount,
             suffixHolds = suffixHolds or math.huge,
-            onlySuffixes = onlySuffixes,
         }, lazy)
+        if wantNames then row.name = name end
+        if onlySuffixes then row.onlySuffixes = onlySuffixes end
+        rows[#rows + 1] = row
     end
 
     -- Only a few items' prices moved since the kept rows were built: their
@@ -425,7 +469,7 @@ local function BuildList(spread)
                 end
                 table.insert(stay, low, row)
             end
-            keptRows.rows, keptRows.changes = stay, changes
+            KeepRows(keepKey, changes, stay)
             return AddSuffixRows(KeptRows(keepKey, changes))
         end
     end
@@ -468,17 +512,10 @@ local function BuildList(spread)
         for itemID in pairs(prices) do ids[#ids + 1] = itemID end
         for _ = 1, math.floor(#ids / RUN) + 3 do ids[#ids + 1] = MERGE end
 
-        -- One clock for every row's age, so a second ticking over between
-        -- frames cannot put two rows of one scan out of order.
-        local now = time()
         local Before = RowBefore(state.sortBy)
         local runs = {}
         local function CloseRun()
             if #rows == 0 then return end
-            for _, row in ipairs(rows) do
-                local seen = row.record.seen
-                row.age = seen and now - seen or math.huge
-            end
             table.sort(rows, Before)
             runs[#runs + 1] = rows
             rows = {}
@@ -523,7 +560,7 @@ local function BuildList(spread)
                 -- Kept as of when the build began. The draw then mends
                 -- whatever moved since, as it does for any kept rows: the
                 -- items named, or a fresh build at once.
-                keptRows.key, keptRows.changes, keptRows.rows = keepKey, changes, sorted
+                KeepRows(keepKey, changes, sorted)
                 Refresh()
             end,
         })
@@ -538,7 +575,7 @@ local function BuildList(spread)
     AddUnpriced()
 
     rows = SortRows(rows)
-    if keepKey then keptRows.key, keptRows.changes, keptRows.rows = keepKey, changes, rows end
+    if keepKey then KeepRows(keepKey, changes, rows) end
     return AddSuffixRows(rows)
 end
 
@@ -549,7 +586,13 @@ function RowBefore(sortBy)
         if sortBy == "age" then
             -- One scan prices many items at once; ties go by item so those
             -- rows do not swap places on every redraw.
-            if a.age ~= b.age then return a.age < b.age end
+            -- By when each was seen, not by the age, so a second ticking
+            -- over halfway cannot put two rows of one scan out of order.
+            local left, right = a.record.seen, b.record.seen
+            if left ~= right then
+                if not left or not right then return left ~= nil end
+                return left > right
+            end
             return a.itemID < b.itemID
         end
 
@@ -634,12 +677,32 @@ function SuffixMatcher(needle)
         return function() return nil end
     end
 
+    -- Packed suffixes are asked for these few alone, not read through.
+    local marks = {}
+    for key in pairs(byTail) do marks[key] = "|" .. tostring(key) .. ":" end
+    for key in pairs(spans) do marks[key] = "|" .. tostring(key) .. ":" end
+
     return function(row)
         local record = row.record
         local suffixes = type(record) == "table" and record.suffixes
         if not suffixes then return nil end
         local lowerName = row.name:lower()
         local found
+        if type(suffixes) == "string" then
+            for key, mark in pairs(marks) do
+                if suffixes:find(mark, 1, true) then
+                    local hit = byTail[key]
+                    for _, head in ipairs(not hit and spans[key] or {}) do
+                        if lowerName:sub(-#head) == head then hit = true; break end
+                    end
+                    if hit then
+                        found = found or {}
+                        found[key] = true
+                    end
+                end
+            end
+            return found
+        end
         for suffix in (ns.Prices.EachSuffix or pairs)(suffixes) do
             local key = tonumber(suffix) or suffix
             local hit = byTail[key]
@@ -668,13 +731,12 @@ function AddSuffixRows(rows, suffixed)
         if row.suffixCount and row.suffixCount > 0 then
             local open = state.open[row.itemID]
             if open == nil then open = searching end
-            row.open = open
+            if open or rawget(row, "open") then row.open = open or nil end
             anyOpen = anyOpen or open
         end
     end
     if not anyOpen or not ns.Prices.SuffixRows then return rows end
 
-    local now = time()
     local tails = ns.Prices.SuffixTails and ns.Prices:SuffixTails() or nil
     local out = {}
     for _, row in ipairs(rows) do
@@ -696,7 +758,6 @@ function AddSuffixRows(rows, suffixed)
                         market = suffixRow.market or 0,
                         min = suffixRow.min or 0,
                         quantity = suffixRow.quantity or 0,
-                        age = suffixRow.seen and (now - suffixRow.seen) or math.huge,
                         name = ShortSuffixName(row.itemID, suffixRow.suffix, suffixRow.name, tails),
                     }
                 end
@@ -1881,7 +1942,7 @@ local function BuildDetails(container)
     widgets.sorter = Widgets.SortableHeadings and Widgets.SortableHeadings(sortLabels, {
         name = Field("name"), market = Field("market"), min = Field("min"),
         quantity = Field("quantity"), liquidity = Field("liquidity"), trend = Field("trend"),
-        age = function(row) return row.age ~= math.huge and row.age or nil end,
+        age = function(row) return row.record.seen and -row.record.seen end,
     }, function() ShowFromTop() end)
     if widgets.sorter then widgets.sorter:SetText({ "name" }) end
 
