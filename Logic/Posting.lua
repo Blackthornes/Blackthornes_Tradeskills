@@ -957,7 +957,9 @@ function Posting:EstimateDeposit(itemID, quantity)
     return Posting.DepositFromRecord(ns.db.deposits[itemID], quantity)
 end
 
-function Posting:GetDeposit(itemID, quantity)
+-- @param held  optional: the slot IndexBags found for it, which is the one
+--   FindInBags would, so the bags are not walked again for each row
+function Posting:GetDeposit(itemID, quantity, held)
     -- Away from an auction house the cached figure is the only honest answer.
     if not ns.Scanner.isAuctionHouseOpen then
         return self:EstimateDeposit(itemID, quantity)
@@ -993,7 +995,8 @@ function Posting:GetDeposit(itemID, quantity)
     end
 
     if Util.HasFunction("C_AuctionHouse.CalculateItemDeposit") then
-        local bag, slot = FindInBags(itemID)
+        local bag, slot
+        if held then bag, slot = held.bag, held.slot else bag, slot = FindInBags(itemID) end
         local location = bag and MakeLocation(bag, slot)
 
         if location then
@@ -1476,6 +1479,11 @@ function Posting:BuildPostable(opts)
 
         if wanted then
             local held = slots[itemID]
+            -- Asked of the slot in hand the first time this item is met, so
+            -- the price below does not look through every bag for it.
+            if held.bag and ns.Scanner.LearnFromSlot then
+                ns.Scanner:LearnFromSlot(itemID, held.bag, held.slot)
+            end
 
             local sellable, count = self:GetSellInfo(itemID, held, opts.showNoted)
             local copy = held and held.link and Util.LinkSuffix(held.link) and held.link or nil
@@ -1707,7 +1715,7 @@ function Posting:BuildPostable(opts)
                     quantityChosen = postQuantity ~= maxQuantity,
                     total = price and (price * count) or nil,
                     postTotal = price and (price * postQuantity) or nil,
-                    deposit = self:GetDeposit(itemID, postQuantity),
+                    deposit = self:GetDeposit(itemID, postQuantity, held),
                     isCommodity = isCommodity,
                     -- Whether one of this account's recipes makes it, so the
                     -- tab can tell crafted stock from the rest of the bag.
