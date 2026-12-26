@@ -23,6 +23,39 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.85.0
+
+- Cheaper Books: When the Expert book for Cooking, First Aid or Fishing costs less at the auction house than at its vendor, Road to 300 says to buy it there. The road's total counts that price.
+
+Fixes and changes:
+- At a goblin auction house, profits take off the 15% it keeps. They took off 5% before.
+- A sale is counted once when you have more than 50 mails waiting.
+- A returned auction is no longer counted twice while another one like it is still loading.
+- A bank with tabs no longer counts items from the old bank slots.
+- Talking to a goblin in town no longer counts as a visit to the goblin auction house.
+- A search the game turned down can be tried again at once.
+- Queue Done counts enchants.
+- Runecloth Bag lists the right materials.
+- A recipe price seen at its vendor no longer gets the Bartering discount twice.
+- Disenchanting takes off the auction house's cut before it compares with a vendor's price.
+- A gold goal Tradeskills can't read, like "5k", no longer clears your goal.
+- Snipe skips an item once you have enough of it, and a click on a row no longer drops a buy you are paying for.
+- My Auctions keeps each group together, and overcut listings have their own heading.
+- A number typed in Keep on Hand, Want or Most I'll Pay is saved for the item you typed it for.
+- The Sell drawer stays where you dragged it.
+- Send works again after a mail that could not be filled, and "Sent to" names the right character.
+- The picked suffix's prices follow a new scan.
+- Crafts That Pay counts only the crafts it can show.
+- Cancel in Tidy Up always puts your last pick back.
+- The Welcome card counts as seen when you close it with Escape.
+- Columns fit their words at every Text Size.
+- A window you closed and opened again stays open when you leave the vendor.
+- In the glass look, the fold gem on the sell list and craft pane is glass too.
+- The step box goes away with the arrow.
+- Find a Setting leaves out Colors: when your Window Style hides it.
+- Floating panels close the gap when the step box moves off their shelf.
+- What's New uses the font you picked.
+
 ## 1.84.1
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
