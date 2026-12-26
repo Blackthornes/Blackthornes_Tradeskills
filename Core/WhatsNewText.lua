@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "1.86.0", lines = {
+        "Stop at a Cooldown Craft: Road to 300 can stop at the skill a craft with a cooldown needs: Tailoring 230 for Mooncloth, Alchemy 275 for Arcanite and Leatherworking 250 for the Salt Shaker. The road, its total and Queue To all end there. Each of the three professions keeps its own pick.",
+    } },
     { version = "1.85.0", lines = {
         "Cheaper Books: When the Expert book for Cooking, First Aid or Fishing costs less at the auction house than at its vendor, Road to 300 says to buy it there. The road's total counts that price.",
     } },
@@ -14,8 +17,5 @@ ns.WHATS_NEW = {
         "Auction house and mailbox: Both open in about 50% less time.",
         "Crafting: Working through your queue with Profit open uses up about 40% less memory.",
         "Tabs: Going back to Prices takes about 80% less time, and searching Level Up takes about 65% less.",
-    } },
-    { version = "1.84.0", lines = {
-        "Boats and Skycutters: Take Me There knows more rides: Stormwind Harbor to Auberdine, Menethil Harbor to Southshore and Feathermoon Stronghold to the Forgotten Coast for the Alliance, and Steamwheedle Port to Powderfuse Port for both sides. It also knows the skycutters to Zephras Isle, from Dalaran for the Alliance and from Mulgore for the Horde.",
     } },
 }

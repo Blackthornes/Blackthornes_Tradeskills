@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.86.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Stop at a Cooldown Craft:** Road to 300 can stop at the skill a craft with a cooldown needs: Tailoring 230 for Mooncloth, Alchemy 275 for Arcanite and Leatherworking 250 for the Salt Shaker. The road, its total and Queue To all end there. Each of the three professions keeps its own pick.
+
 ## 1.85.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
