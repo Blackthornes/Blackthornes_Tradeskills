@@ -531,6 +531,12 @@ local DEFAULTS = {
         -- Road to 300's "Stop At:" (2026-11-26): 150, 225 or 300, where the
         -- road ends. Never rename it.
         roadStopAt = 300,
+        -- Stop At's pick for the skill a cooldown craft needs, one for each
+        -- profession (2026-12-26): Mooncloth, Arcanite and the Salt Shaker.
+        -- On, that road ends there and not at roadStopAt. Never rename them.
+        roadStopTailoring = false,
+        roadStopAlchemy = false,
+        roadStopLeatherworking = false,
         -- Road to 300's "Use Merchant's Favor:" (2026-12-01): the road may
         -- pick recipes bought with Merchant's Favor, as far as the favor
         -- held goes. Off unless turned on. Never rename it.

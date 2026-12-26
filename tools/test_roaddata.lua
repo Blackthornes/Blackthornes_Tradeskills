@@ -93,6 +93,11 @@ local stone = ns.RecipeBook:Get(COARSE_STONE)
 check("Coarse Grinding Stone turns yellow at 50", stone and stone.yellow, 50)
 check("Coarse Grinding Stone turns grey at 90", stone and stone.grey, 90)
 
+print("\nthe skill each cooldown craft needs")
+check("Mooncloth's stop", (ns.RoadPlan.CooldownStop(197)), 230)
+check("Arcanite's stop", (ns.RoadPlan.CooldownStop(171)), 275)
+check("the Salt Shaker's stop", (ns.RoadPlan.CooldownStop(165)), 250)
+
 print("\nRunecloth Cuffs from Pexmit")
 local cuffs = ns.RecipeBook:Get(CUFFS)
 local place = cuffs and ns.LearnNext:Place(cuffs)
