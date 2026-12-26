@@ -485,6 +485,27 @@ check("225 once picked", Road.StopAt(), 225)
 settings.roadStopAt = 17
 check("anything else reads as 300", Road.StopAt(), 300)
 settings.roadStopAt = nil
+-- The cooldown's stop: Mooncloth's skill comes from the recipe book.
+local stopBook = ns.RecipeBook
+local bookSkills = { [18560] = 230, [17187] = 275 }
+ns.RecipeBook = { GetSkill = function(_, id) return bookSkills[id] end }
+check("Tailoring's is Mooncloth's skill", Road.CooldownStop(197), 230)
+check("Alchemy's is Arcanite's skill", Road.CooldownStop(171), 275)
+check("Leatherworking's is the Salt Shaker's", Road.CooldownStop(165), 250)
+check("Blacksmithing has none", Road.CooldownStop(164), nil)
+check("not used until picked", Road.StopAt(197), 300)
+settings.roadStopCooldown, settings.roadStopAt = true, 225
+check("picked, Tailoring stops at 230", Road.StopAt(197), 230)
+check("and Alchemy at 275", Road.StopAt(171), 275)
+check("a profession without one keeps its number", Road.StopAt(164), 225)
+bookSkills[18560] = nil
+check("a skill the book doesn't have keeps the number", Road.StopAt(197), 225)
+ns.RecipeBook = { GetSkill = function() error("broken") end }
+check("and so does a broken read", Road.StopAt(197), 225)
+ns.RecipeBook = stopBook
+settings.roadStopCooldown, settings.roadStopAt = nil, nil
+check("short of it, the road stops there", Road.StopFor(100, 230), 230)
+check("once there, the road goes on to 300", Road.StopFor(230, 230), 300)
 check("a stop ahead is kept", Road.StopFor(100, 150), 150)
 check("a stop passed goes on to the next", Road.StopFor(212, 150), 225)
 check("at 300 it stays 300", Road.StopFor(300, 225), 300)
@@ -517,6 +538,14 @@ for _, step in ipairs(to225.steps) do
 end
 check("Expert on the way to 225", trained, true)
 check("the default walks to 300", StopPlan(nil, 100, 150).stop, 300)
+local to230 = StopPlan(230, 210, 225)
+local ends, artisan = 0, false
+for _, step in ipairs(to230.steps) do
+  if not step.done then ends = math.max(ends, step.to or 0) end
+  if not step.done and step.kind == "trainer" and step.cap == 300 then artisan = true end
+end
+check("a cooldown's stop ends the road", ends, 230)
+check("Artisan on the way to 230", artisan, true)
 
 print("\nQueue To adds the same recipe's steps together")
 -- A player's report (2026-11-23): two steps of one recipe, 3 and 14,

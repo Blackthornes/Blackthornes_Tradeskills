@@ -1002,7 +1002,41 @@ end
 --- road ends, 150, 225 or 300. Kept account wide in `roadStopAt` (never
 --- rename it); 300, the whole road, unless picked.
 RoadPlan.STOPS = { 150, 225, 300 }
-function RoadPlan.StopAt()
+
+-- One more stop on professions with a cooldown worth levelling for: the
+-- skill where it unlocks. A recipe's skill is read from the recipe book.
+-- The Salt Shaker is an item, so the skill to use it is written here.
+-- { recipe or skill, the item the button's hover names }.
+RoadPlan.COOLDOWN_STOPS = {
+    [197] = { recipe = 18560, item = 14342 }, -- Tailoring: Mooncloth
+    [171] = { recipe = 17187, item = 12360 }, -- Alchemy: Arcanite Bar
+    [165] = { skill = 250, item = 15846 },    -- Leatherworking: Salt Shaker
+}
+
+--- The skill a profession's cooldown unlocks at and the item it is for, or
+--- nil when the profession has none.
+function RoadPlan.CooldownStop(line)
+    local row = RoadPlan.COOLDOWN_STOPS[line]
+    if not row then return nil end
+    local skill = row.skill
+    local book = ns.RecipeBook
+    if row.recipe and book and book.GetSkill then
+        local ok, value = pcall(book.GetSkill, book, row.recipe)
+        skill = ok and tonumber(value) or nil
+    end
+    if not skill then return nil end
+    return skill, row.item
+end
+
+--- With a line, the cooldown's stop when it is picked (`roadStopCooldown`,
+--- account wide, never rename it) and the profession has one. The others
+--- keep the number in `roadStopAt`.
+function RoadPlan.StopAt(line)
+    if line then
+        local on, picked = pcall(function() return ns.Config and ns.Config:Get("roadStopCooldown") end)
+        local cooldown = on and picked == true and RoadPlan.CooldownStop(line)
+        if cooldown then return cooldown end
+    end
     local ok, value = pcall(function() return ns.Config and ns.Config:Get("roadStopAt") end)
     value = ok and tonumber(value) or nil
     for _, stop in ipairs(RoadPlan.STOPS) do
@@ -1590,7 +1624,7 @@ local function Key(profession, level)
         tostring(ns.Prices and ns.Prices.scanCount or 0),
         tostring(ns.Queue and ns.Queue.version or 0),
         RoadPlan.PickBy(),
-        tostring(RoadPlan.StopAt()),
+        tostring(RoadPlan.StopAt(profession.line)),
         tostring(Me and Me() or ""),
         tostring(RoadPlan.skipVersion),
         tostring(ns.TrainerRecipes and ns.TrainerRecipes.version or 0),
@@ -1629,7 +1663,7 @@ function RoadPlan:Get(profession, onReady)
         local plan = self:Plan({
             line = profession.line, skill = profession.skill, max = profession.max,
             level = level, candidates = candidates, pickBy = RoadPlan.PickBy(),
-            stop = RoadPlan.StopAt(), kept = RoadPlan.Kept(profession.line, Me()),
+            stop = RoadPlan.StopAt(profession.line), kept = RoadPlan.Kept(profession.line, Me()),
         })
         plan.professionName = profession.name
         kept[profession.line] = { key = key, plan = plan }
