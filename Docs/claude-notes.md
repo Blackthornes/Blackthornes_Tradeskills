@@ -5530,6 +5530,28 @@ event handler and the big jobs; ask for it before guessing at a hitch.
   `tools/forever_trainer_recipes.py` at the next fold-in after trainer visits.
 - Tested in `tools/test_roaddata.lua` and `tools/test_forever_vendor_spots.py`.
 
+## Road to 300: a stop at a cooldown craft's skill (2026-12-26)
+
+Three professions have one more Stop At button, between 225 and 300: the
+skill a craft with a cooldown needs. Tailoring 230 (Mooncloth, 18560),
+Alchemy 275 (Transmute: Arcanite, 17187) and Leatherworking 250 (the Salt
+Shaker, item 15846). `RoadPlan.COOLDOWN_STOPS` lists them. The first two
+skills are read with `RecipeBook:GetSkill`, so fresh data moves them. The
+Salt Shaker is an item: its 250 is the Leatherworking skill its tooltip asks
+for, from the Forever client's item table (build 71619).
+
+- Each profession has its own pick, account wide and off to start:
+  `roadStopTailoring`, `roadStopAlchemy`, `roadStopLeatherworking` (never
+  rename them). They are plain switches in the settings, so Set Default and
+  the backup store cover them. `roadStopAt` keeps its name and meaning.
+- `RoadPlan.StopAt(line)` gives the profession's pick, else `roadStopAt`.
+  `RoadPlan.SetStop(line, value)` saves a click: 150, 225 or 300 takes the
+  profession's own pick off and is saved for every road.
+- Past that skill the button is grey and the road goes on to 300 (`StopFor`).
+- A skill not between 225 and 300 shows no button: that is its one place.
+- Tested in `tools/test_roadstops.lua` (the buttons, clicked),
+  `tools/test_roadto300.lua` and `tools/test_roaddata.lua` (the real data).
+
 ## Road to 300: Use Merchant's Favor (2026-12-01)
 
 The owner said build it from a mockup (Job 4 of the road plan).
