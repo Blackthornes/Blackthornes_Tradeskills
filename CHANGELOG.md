@@ -4,6 +4,39 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.85.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Cheaper Books:** When the Expert book for Cooking, First Aid or Fishing costs less at the auction house than at its vendor, Road to 300 says to buy it there. The road's total counts that price.
+- **Fix.** At a goblin auction house, profits take off the 15% it keeps. They took off 5% before.
+- **Fix.** A sale is counted once when you have more than 50 mails waiting.
+- **Fix.** A returned auction is no longer counted twice while another one like it is still loading.
+- **Fix.** A bank with tabs no longer counts items from the old bank slots.
+- **Fix.** Talking to a goblin in town no longer counts as a visit to the goblin auction house.
+- **Fix.** A search the game turned down can be tried again at once.
+- **Fix.** Queue Done counts enchants.
+- **Fix.** Runecloth Bag lists the right materials.
+- **Fix.** A recipe price seen at its vendor no longer gets the Bartering discount twice.
+- **Fix.** Disenchanting takes off the auction house's cut before it compares with a vendor's price.
+- **Fix.** A gold goal Tradeskills can't read, like "5k", no longer clears your goal.
+- **Fix.** Snipe skips an item once you have enough of it, and a click on a row no longer drops a buy you are paying for.
+- **Fix.** My Auctions keeps each group together, and overcut listings have their own heading.
+- **Fix.** A number typed in Keep on Hand, Want or Most I'll Pay is saved for the item you typed it for.
+- **Fix.** The Sell drawer stays where you dragged it.
+- **Fix.** Send works again after a mail that could not be filled, and "Sent to" names the right character.
+- **Fix.** The picked suffix's prices follow a new scan.
+- **Fix.** Crafts That Pay counts only the crafts it can show.
+- **Fix.** Cancel in Tidy Up always puts your last pick back.
+- **Fix.** The Welcome card counts as seen when you close it with Escape.
+- **Fix.** Columns fit their words at every Text Size.
+- **Fix.** A window you closed and opened again stays open when you leave the vendor.
+- **Fix.** In the glass look, the fold gem on the sell list and craft pane is glass too.
+- **Fix.** The step box goes away with the arrow.
+- **Fix.** Find a Setting leaves out Colors: when your Window Style hides it.
+- **Fix.** Floating panels close the gap when the step box moves off their shelf.
+- **Fix.** What's New uses the font you picked.
+
 ## 1.84.1
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
