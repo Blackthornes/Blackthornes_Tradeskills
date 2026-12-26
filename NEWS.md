@@ -27,6 +27,8 @@ tool prints a note for a shipped line that reads like an advert.
 
 - Stop at a Cooldown Craft: Road to 300 can stop at the skill a craft with a cooldown needs: Tailoring 230 for Mooncloth, Alchemy 275 for Arcanite and Leatherworking 250 for the Salt Shaker. The road, its total and Queue To all end there. Each of the three professions keeps its own pick.
 
+Road to 300 stop at a cooldown craft, sent in by FlisherOfatale. Thanks!
+
 ## 1.85.0
 
 - Cheaper Books: When the Expert book for Cooking, First Aid or Fishing costs less at the auction house than at its vendor, Road to 300 says to buy it there. The road's total counts that price.
