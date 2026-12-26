@@ -2210,7 +2210,7 @@ L["Cooldowns"] = "Temps de recharge"
 L["Ready"] = "Prêt"
 L["cooldown ready: %s."] = "temps de recharge fini : %s."
 L["no profession cooldowns saved yet. Open each profession once on the character that has one."] = "aucun temps de recharge de métier gardé pour l'instant. Ouvre chaque métier une fois sur le personnage qui en a un."
-L["profession cooldowns on every character (transmutes, Mooncloth, Salt Shaker)"] = "les temps de recharge des métiers sur chaque personnage (transmutations, Étoffe lunaire, Salière)"
+L["profession cooldowns on every character (transmutes, Mooncloth, Salt Shaker)"] = "les temps de recharge des métiers sur chaque personnage (transmutations, Etoffe lunaire, Tamis à sel)"
 
 -- Logic/CraftRequests.lua: craft requests in Trade
 L["%s in Trade wants %s. %s"] = "%s cherche %s dans Commerce. %s"
@@ -2757,7 +2757,7 @@ L["On an enchant, shows what each material costs and who knows it."] = "Sur un e
 L["Upgrade Arrows:"] = "Flèches d'amélioration :"
 L["A green arrow on gear that's an upgrade for you. Needs Blackthornes Equipment."] = "Une flèche verte sur l'équipement qui est une amélioration pour toi. Demande Blackthornes Equipment."
 L["Profession Cooldowns:"] = "Temps de recharge des métiers :"
-L["Says in chat when a transmute, Mooncloth or the Salt Shaker is ready."] = "Dit dans la discussion quand une transmutation, l'Étoffe lunaire ou la Salière est prête."
+L["Says in chat when a transmute, Mooncloth or the Salt Shaker is ready."] = "Dit dans la discussion quand une transmutation, l'Etoffe lunaire ou le Tamis à sel est prêt."
 L["Trade Requests:"] = "Demandes dans Commerce :"
 L["Says in chat when someone in Trade asks for something you can make."] = "Dit dans la discussion quand quelqu'un dans Commerce demande un objet que tu sais fabriquer."
 L["Sister Addons:"] = "Addons frères :"
