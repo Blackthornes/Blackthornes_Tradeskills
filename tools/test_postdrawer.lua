@@ -41,7 +41,7 @@ ns.Theme = {
     MeasureText = function(_, text) return #text * 6 end,
 }
 ns.Widgets = { CreateButton = function() return Stub() end }
-ns.Util = { GetItemIcon = function() end, FormatMoney = function(c) return tostring(c) end }
+ns.Util = { AuctionCut = function() return 0.05 end, GetItemIcon = function() end, FormatMoney = function(c) return tostring(c) end }
 ns.COLORS = { accent = "ffffd100" }
 
 local settings = {}

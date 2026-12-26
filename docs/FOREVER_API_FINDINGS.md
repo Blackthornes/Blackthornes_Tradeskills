@@ -435,6 +435,10 @@ dust or shard.
   neutral auction house from your own (`Auctions:CurrentHouse`), for
   listings and, since 2026-12-08, for prices kept apart. Not yet seen in
   game (2026-11-17).
+- The goblin houses are taken to keep 15% of a sale and your own side's 5%
+  (`Util.AuctionCut`, 2026-12-26), from a player's report and written
+  guides. Not yet seen in game: a goblin sale's mail shows the cut
+  (`GetInboxInvoiceInfo`, kept as `cut` in the mail ledger).
 
 **Writs are one-time quests (2026-12-08 hotfix).** The reset clock below no
 longer shows on the writs list; `IsQuestFlaggedCompleted` still marks writs

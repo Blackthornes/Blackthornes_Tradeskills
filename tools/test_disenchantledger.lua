@@ -36,7 +36,7 @@ local ns = {}
 ns.NewModule = function(name) local m = {}; ns[name] = m; return m end
 ns.RegisterCommand, ns.RegisterEvent = noop, noop
 ns.Debug, ns.Warn, ns.Print = noop, noop, noop
-ns.Util = {
+ns.Util = { AuctionCut = function() return 0.05 end,
     GetItemLabel = function(id) return "[item " .. id .. "]" end,
     HasFunction = function(name) return type(_G[name]) == "function" end,
     UnitPriceFromStack = function(_, price, n) return price / n end,

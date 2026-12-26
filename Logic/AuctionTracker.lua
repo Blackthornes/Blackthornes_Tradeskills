@@ -31,8 +31,6 @@ local _, ns = ...
 
 local AuctionTracker = ns.NewModule("AuctionTracker")
 
--- What the auction house keeps of a sale.
-AuctionTracker.CUT = 0.05
 -- The longest each rough time band can be, when the game gave no seconds.
 AuctionTracker.BAND_MOST = { [0] = 30 * 60, [1] = 2 * 3600, [2] = 12 * 3600, [3] = 48 * 3600 }
 -- Moved whenever the rows or Sold Today may have changed, so the window
@@ -89,7 +87,7 @@ function AuctionTracker:OnRead()
 end
 
 --- Your auctions, soonest to end first:
---- { key, itemID, link, quantity, unit, ends, roughEnd }.
+--- { key, itemID, link, quantity, unit, ends, roughEnd, house }.
 function AuctionTracker:Rows()
     local now = Now()
     local gone, left = Session(self)
@@ -117,7 +115,7 @@ function AuctionTracker:Rows()
             end
             Add("a:" .. tostring(live.auctionID), {
                 itemID = live.itemID, link = live.link, quantity = live.quantity or 1,
-                unit = live.unit, ends = ends, roughEnd = rough,
+                unit = live.unit, ends = ends, roughEnd = rough, house = liveHouse,
             })
         end
     end
@@ -132,6 +130,7 @@ function AuctionTracker:Rows()
                         tostring(listing.ends), index), {
                         itemID = listing.itemID, link = listing.link, quantity = listing.quantity or 1,
                         unit = listing.unit, ends = listing.ends, roughEnd = listing.roughEnd,
+                        house = listing.house or "home",
                     })
                 end
             end
@@ -174,10 +173,11 @@ local function NameOf(itemID)
     return nil
 end
 
---- The gold one sale brings in, after the auction house's cut.
-function AuctionTracker:Net(unit, count)
+--- The gold one sale brings in, after the cut of the house it was listed at
+--- ("home" or "neutral").
+function AuctionTracker:Net(unit, count, house)
     if not unit or unit <= 0 then return 0 end
-    return math.floor(unit * (count or 1) * (1 - self.CUT))
+    return math.floor(unit * (count or 1) * (1 - ns.Util.AuctionCut(house or "home")))
 end
 
 --- Today's sales for the character playing: copper, count.
@@ -261,7 +261,7 @@ function AuctionTracker:Sold(item, itemID)
         gone[best.key] = "sold"
     end
 
-    local net = self:Net(best.unit, sold)
+    local net = self:Net(best.unit, sold, best.house)
     if net > 0 then AddToday(net, best, sold) end
     self:Changed()
     if ns.AuctionTrackerUI and ns.AuctionTrackerUI.OnSold then

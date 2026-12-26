@@ -473,7 +473,7 @@ local function UpdateResaleDetail(detail, entry)
         describe and Util.Sentences(describe) or nil)
     SetScanned(lines[7], entry)
 
-    local cut = math.floor((ns.Config:Get("auctionCut") or 0.05) * 100 + 0.5)
+    local cut = math.floor(Util.AuctionCut() * 100 + 0.5)
     local parts = {}
     if entry.depositKnown and entry.depositCounts then
         parts[#parts + 1] = L.Format("Buy it, list it again at %s, and keep about %s each after the %d%% cut and the deposit.",
@@ -558,7 +558,7 @@ local function BuildKey()
         tostring(state.routes.auction), tostring(state.routes.vendor),
         tostring(ns.Config:Get("minProfit")),
         tostring(ns.Config:Get("minMarginPercent")),
-        tostring(ns.Config:Get("auctionCut")),
+        tostring(Util.AuctionCut()),
         tostring(ns.Scanner and ns.Scanner.isAuctionHouseOpen and true or false),
     }, "|")
 end

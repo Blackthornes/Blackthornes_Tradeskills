@@ -29,7 +29,8 @@ ns.Config = {
 }
 ns.db = {}
 local names = { [2589] = "Linen Cloth", [2592] = "Wool Cloth", [818] = "Tigerseye" }
-ns.Util = { GetItemName = function(id) return names[id] end }
+ns.Util = { GetItemName = function(id) return names[id] end,
+  AuctionCut = function(house) return house == "neutral" and 0.15 or 0.05 end }
 
 local chunk = assert(loadfile(lfs_cwd .. "/Logic/AuctionTracker.lua"))
 chunk("Blackthornes_TS", ns)

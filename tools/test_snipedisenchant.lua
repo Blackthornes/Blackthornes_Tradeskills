@@ -71,7 +71,7 @@ C_Item = {
     IsItemDataCachedByID = function(id) return items[id] ~= nil and items[id].held == true end,
     RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end,
 }
-ns.Util = {
+ns.Util = { AuctionCut = function() return 0.05 end,
     HasFunction = function(path)
         local at = _G
         for part in path:gmatch("[^.]+") do

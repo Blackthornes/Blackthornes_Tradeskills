@@ -46,7 +46,7 @@ local function ProfitAtPrice(recipe, cost, unitPrice)
 
     local yield = cost.yield or 1
     local revenue = unitPrice * yield
-    local cut = revenue * (ns.Config:Get("auctionCut") or 0.05)
+    local cut = revenue * Util.AuctionCut()
 
     local deposit = Profit.LostDepositEach(recipe.outputItemID) * yield
         * Profit.LostListings(recipe.outputItemID)
@@ -470,7 +470,7 @@ function Profit:LeastProfitablePrice(itemID, minProfit)
     if not recipe or not cost or not cost.priceable then return nil end
 
     local yield = cost.yield or 1
-    local keep = 1 - (ns.Config:Get("auctionCut") or 0.05)
+    local keep = 1 - Util.AuctionCut()
     if yield <= 0 or keep <= 0 then return nil end
 
     -- Profit grows in a straight line with the price, so the break point
@@ -1044,7 +1044,7 @@ end
 --- auction house's cut and the deposits lost to relisting. A deposit not yet
 --- known counts as none, so this never undersells the listing.
 function Profit:NetFromListing(itemID, unitPrice)
-    local cut = ns.Config:Get("auctionCut") or 0.05
+    local cut = Util.AuctionCut()
     local lost = Profit.LostListings(itemID)
     if lost <= 0 then return unitPrice * (1 - cut) end
     return unitPrice * (1 - cut) - Profit.LostDepositEach(itemID) * lost
@@ -1067,7 +1067,7 @@ end
 --- a caller weighing two prices for one item (Butler) asks once.
 -- @return keep, off  -- the net is unitPrice * keep - off
 function Profit.RiskOf(itemID)
-    local cut = ns.Config:Get("auctionCut") or 0.05
+    local cut = Util.AuctionCut()
     local lost = Profit.LostListings(itemID)
     return 1 - cut, Profit.LostDepositEach(itemID) * math.max(1, lost)
 end
@@ -1743,7 +1743,7 @@ function Profit:Analyse(recipeID, characterKey, method, counted, sale)
     analysis.totalCost = cost.total
     analysis.costPerUnit = cost.perUnit
 
-    local auctionCut = ns.Config:Get("auctionCut") or 0.05
+    local auctionCut = Util.AuctionCut()
 
     -- Every way to turn the craft into gold, each costed in full.
     local ways = {}
@@ -2048,7 +2048,7 @@ function Profit:RollRange(analysis)
 
     local oldest = time() - (prices.SUFFIX_KEEP or 0)
     local yield = analysis.yield or 1
-    local cutRate = ns.Config:Get("auctionCut") or 0.05
+    local cutRate = Util.AuctionCut()
     local deposit = analysis.deposit or 0
     local cost = analysis.totalCost or 0
     local low, high
@@ -2081,7 +2081,7 @@ function Profit:Sum(analysis)
         amount = analysis.revenue or 0, sale = true }
 
     if (analysis.cut or 0) > 0 then
-        local rate = ns.Config:Get("auctionCut") or 0.05
+        local rate = Util.AuctionCut()
         local percent = math.floor(rate * 1000 + 0.5) / 10
         local shown = percent == math.floor(percent) and tostring(math.floor(percent)) or tostring(percent)
         lines[#lines + 1] = { label = L["Auction Cut"],

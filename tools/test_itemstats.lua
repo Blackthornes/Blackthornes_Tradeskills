@@ -28,7 +28,7 @@ local BOLT, WOOL, OTHER, STARRED = 2996, 2589, 9999, 4306
 local ns = {}
 ns.L = setmetatable({ Format = string.format }, { __index = function(_, key) return key end })
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.Util = {
+ns.Util = { AuctionCut = function() return 0.05 end,
     Clamp = function(v, l, h) return math.max(l, math.min(h, v)) end,
     Count = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end,
     FormatMoney = function(c) return tostring(c) end,

@@ -73,6 +73,13 @@ local function ReadHouse()
     return "home", false
 end
 
+-- A goblin house has its own prices and its own cut, so a list worked out
+-- before it opened, or while it was open, is worked out again.
+local function PricesMoved()
+    local prices = ns.Prices
+    if prices and prices.Touch then prices:Touch() end
+end
+
 --- The auction house open now ("home" or "neutral"). Read from the
 --- auctioneer once a visit and kept until the house closes.
 --- With no auction house open it is home: any goblin talked to in town
@@ -81,7 +88,10 @@ function Auctions:CurrentHouse()
     if self.house then return self.house end
     if ns.Scanner and ns.Scanner.isAuctionHouseOpen == false then return "home" end
     local kind, read = ReadHouse()
-    if read then self.house = kind end
+    if read then
+        self.house = kind
+        if kind == "neutral" then PricesMoved() end
+    end
     return kind
 end
 
@@ -99,7 +109,9 @@ end
 
 --- Forget which house it was, at the end of a visit.
 function Auctions:OnHouseClosed()
+    local left = self.house
     self.house = nil
+    if left == "neutral" then PricesMoved() end
 end
 
 --- Who is reading: listings are kept per character within the realm.
@@ -1213,6 +1225,7 @@ function Auctions:OnEnable()
 
     ns.RegisterEvent(self, "AUCTION_HOUSE_SHOW", function()
         Auctions:OnHouseClosed()
+        Auctions:CurrentHouse()
         -- Slight delay: the auction house is not ready to answer queries the
         -- instant it opens.
         C_Timer.After(0.5, function()

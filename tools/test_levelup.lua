@@ -14,7 +14,7 @@ ns.RegisterCommand = function() end
 ns.RegisterEvent = function() end
 ns.Print, ns.PrintRaw, ns.Debug, ns.Warn = function() end, function() end, function() end, function() end
 ns.COLORS = setmetatable({}, { __index = function() return "ffffffff" end })
-ns.Util = { HasFunction = function() return false end }
+ns.Util = { AuctionCut = function() return 0.05 end, HasFunction = function() return false end }
 
 time = time or os.time
 
