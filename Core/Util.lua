@@ -994,6 +994,29 @@ end
 -- listing had turned it on and gear went up a silver over the cheapest).
 Util.wholeSilverOnly = false
 
+-- What the auction house keeps of a sale: 5% at your own side's house, 15%
+-- at the goblin ones.
+Util.HOME_CUT = 0.05
+Util.GOBLIN_CUT = 0.15
+
+--- The share of a sale the auction house keeps, as "Auction House Cut:" has
+--- it. Left at the usual 5%, a goblin auction house's own cut counts there.
+--- Any other number the player typed counts at both. Every profit sum asks
+--- this, never the setting itself.
+-- @param house "home" or "neutral"; nil for the auction house open now
+function Util.AuctionCut(house)
+    local config = ns.Config
+    local cut = config and tonumber(config:Get("auctionCut")) or Util.HOME_CUT
+    if math.abs(cut - Util.HOME_CUT) > 0.00001 then return cut end
+    local goblin
+    if house then
+        goblin = house == "neutral"
+    else
+        goblin = config and config.AtNeutralHouse and config:AtNeutralHouse()
+    end
+    return goblin and Util.GOBLIN_CUT or cut
+end
+
 --- A price an item auction will take, rounded down.
 --
 -- Below a silver there is nothing to round down to, so the floor is one

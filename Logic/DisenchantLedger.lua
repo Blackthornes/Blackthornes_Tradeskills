@@ -229,11 +229,6 @@ function DisenchantLedger.Since(period, now)
     return 0
 end
 
-local function Cut()
-    local cut = ns.Config and ns.Config.Get and ns.Config:Get("auctionCut")
-    return type(cut) == "number" and cut or 0.05
-end
-
 --- What a buy's broken ones cost: its price shared over how many it was.
 function DisenchantLedger.SpentOn(buy)
     local n = tonumber(buy.n) or 0
@@ -249,7 +244,7 @@ end
 --- A buy's profit after the cut, at today's prices.
 function DisenchantLedger.ProfitOf(buy)
     local got = DisenchantLedger.GotNow(buy)
-    return math.floor(got * (1 - Cut()) + 0.5) - DisenchantLedger.SpentOn(buy)
+    return math.floor(got * (1 - ns.Util.AuctionCut()) + 0.5) - DisenchantLedger.SpentOn(buy)
 end
 
 --- Rows for the view, one an item, and the totals. `period` as for Since;
@@ -262,7 +257,7 @@ function DisenchantLedger:Rows(period, from, now)
     local log = self:Get(false)
     if not log then return {}, totals end
     local since = self.Since(period, now)
-    local cut = Cut()
+    local cut = ns.Util.AuctionCut()
 
     local byItem, rows = {}, {}
     for _, buy in ipairs(log.buys) do

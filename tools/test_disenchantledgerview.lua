@@ -89,7 +89,7 @@ ns.Widgets = {
     end,
 }
 
-ns.Util = {
+ns.Util = { AuctionCut = function() return 0.05 end,
     FormatMoney = function(copper) return tostring(math.floor(copper or 0)) end,
     FormatAgeAgo = function(age) return math.floor(age / 3600) .. "h ago" end,
     GetItemLabel = function(id) return "[item" .. id .. "]" end,

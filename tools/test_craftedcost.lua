@@ -22,7 +22,7 @@ ns.Config = {
   GetRealmKey = function() return realm end,
 }
 
-ns.Util = {
+ns.Util = { AuctionCut = function() return 0.05 end,
   FormatMoney = function(c) return tostring(c) .. "c" end,
   FormatAgeAgo = function(s) return tostring(s) .. "s ago" end,
   IsBoundOnPickup = function(id) return id == 900 end,

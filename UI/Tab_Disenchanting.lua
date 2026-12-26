@@ -1519,7 +1519,7 @@ local function UpdateDetail(entry)
         if salvagerView.view == "salvager" then
             if salvagerView.value then
                 local value = salvagerView.value
-                local cut = ns.Config and ns.Config:Get("auctionCut") or 0.05
+                local cut = Util.AuctionCut()
                 local net = math.floor(value * (1 - cut) + 0.5)
                 local gain = net - (entry.buy or 0)
                 SetLine(lines[2], L["Disenchant value"], salvagerView.partial
@@ -1568,7 +1568,7 @@ local function BuildKey()
         tostring(state.dealsOnly),
         tostring((DisenchantMinimums())),
         tostring(select(2, DisenchantMinimums())),
-        tostring(ns.Config:Get("auctionCut")),
+        tostring(Util.AuctionCut()),
         tostring(skill),
         tostring(ns.Scanner and ns.Scanner.isAuctionHouseOpen and true or false),
         tostring(PricedBySalvager()),

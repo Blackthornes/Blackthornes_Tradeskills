@@ -323,8 +323,7 @@ local function AfterCut(copper)
         local ok, net = pcall(ns.Profit.NetFromListing, ns.Profit, 0, copper)
         if ok and type(net) == "number" and net > 0 then return net end
     end
-    local cut = tonumber(Get("auctionCut", 0.05)) or 0.05
-    return math.floor(copper * (1 - cut))
+    return math.floor(copper * (1 - Util.AuctionCut()))
 end
 
 --------------------------------------------------------------------------

@@ -6601,6 +6601,16 @@ answers first. A snapshot asked for at another house is let go, never read
 (`Scanner:SnapshotFromElsewhere`). Nothing saved is new. Tested in
 `tools/test_goblinclosed.lua`.
 
+The goblin houses' cut (a player's report, 2026-12-26): they keep 15% of a
+sale, your own side's 5%. Every sum asks `Util.AuctionCut()`, never the
+`auctionCut` setting. While the setting is the usual 5%, a goblin house open
+gives 15%; any other number typed in Settings counts at both houses. Pass
+"home" or "neutral" for a listing's own house (the auction tracker does).
+`Auctions` counts a price change (`Prices:Touch`) when a goblin house opens
+and closes, so kept lists are worked out again. Not yet seen in game: the 15%
+on Forever, and that a goblin auctioneer gives no side. A goblin sale's mail
+shows the first. Tested in `tools/test_goblincut.lua`.
+
 Trimmed and packed like your own (speed and save check, 2026-12-15): goblin
 prices and other realms' tables were never pruned, scrubbed or packed, so
 they piled up as plain lists. `Prices.EachPriceTable(all, ...)` walks every

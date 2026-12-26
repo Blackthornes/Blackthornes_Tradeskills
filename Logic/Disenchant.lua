@@ -1044,7 +1044,7 @@ end
 --- against one the full value is fair; a vendor pays in full.
 local function AgainstSale(value, sellsAt)
     if not value or sellsAt ~= "vendor" then return value end
-    local cut = ns.Config and ns.Config:Get("auctionCut") or 0.05
+    local cut = Util.AuctionCut()
     return math.floor(value * (1 - cut) + 0.5)
 end
 
@@ -1062,7 +1062,7 @@ function Disenchant:GetCraftRows(opts)
     local rows = {}
     -- The materials a disenchant gives still have to be sold, so the profit
     -- here is net of the auction house cut, as it is on the Disenchanting tab.
-    local cut = ns.Config and ns.Config:Get("auctionCut") or 0.05
+    local cut = Util.AuctionCut()
 
     for recipeID, recipe in pairs(ns.Recipes:GetAll()) do
         local itemID = recipe.outputItemID
@@ -1403,7 +1403,7 @@ function Disenchant:AuctionContext(opts)
     end
     return {
         profitableOnly = opts.profitableOnly,
-        cut = ns.Config and ns.Config:Get("auctionCut") or 0.05,
+        cut = Util.AuctionCut(),
         minProfit = opts.minProfit or usualProfit,
         minMargin = (opts.minMargin or usualMargin) / 100,
         skill = skill,
