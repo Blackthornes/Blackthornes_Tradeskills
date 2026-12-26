@@ -96,6 +96,44 @@ check("left of Queue Step without a way", row.skip.points[1][2], row.queue)
 RV.PlaceSkip(row, false)
 check("hidden on a done step", row.skip.shown, false)
 
+print("\nthe cooldown's stop")
+local function Stop()
+  local b = Shown(false)
+  function b:SetText(v) self.text = v end
+  function b:SetEnabledState(v) self.enabled = v end
+  return b
+end
+local function Pair() return { on = Stop(), off = Stop() } end
+local cool, before, last = Pair(), Pair(), Pair()
+ns.RoadPlan.CooldownStop = function(line) if line == 197 then return 230, 14342 end end
+ns.RoadPlan.ItemName = function() return "Mooncloth" end
+RV.PlaceCooldownStop(cool, before, last, 300, 100, 197)
+check("shown on Tailoring", cool.off.shown, true)
+check("with its skill", cool.off.text, "230")
+check("its hover names the craft", cool.off.tooltipText, "Stop at the skill Mooncloth needs.")
+check("open below it", cool.off.enabled, true)
+check("225 moves left of it", before.off.points[1][2], cool.off)
+check("the gold 225 too", before.on.points[1][2], cool.off)
+RV.PlaceCooldownStop(cool, before, last, 230, 100, 197)
+check("gold when picked", cool.on.shown, true)
+check("the plain one away", cool.off.shown, false)
+RV.PlaceCooldownStop(cool, before, last, 300, 230, 197)
+check("grey once reached", cool.off.enabled, false)
+RV.PlaceCooldownStop(cool, before, last, 300, 100, 164)
+check("hidden without a cooldown", cool.off.shown or cool.on.shown, false)
+check("225 back beside 300", before.off.points[1][2], last.off)
+check("one place each", #before.off.points, 1)
+RV.PlaceCooldownStop(cool, before, last, nil, nil, nil)
+check("hidden on Fishing", cool.off.shown or cool.on.shown, false)
+local set = {}
+ns.Config = { Set = function(_, key, value) set[key] = value end }
+RV:SetStopAt("cooldown")
+check("a click picks it", set.roadStopCooldown, true)
+check("and leaves the number alone", set.roadStopAt, nil)
+RV:SetStopAt(225)
+check("another stop turns it off", set.roadStopCooldown, false)
+check("and saves its number", set.roadStopAt, 225)
+
 print("\nthe skipped names")
 ns.RoadPlan.SkippedOn = function() return { 3, 4 } end
 ns.RoadPlan.SkippedName = function(_, id) return id == 4 and "Old Name" or nil end

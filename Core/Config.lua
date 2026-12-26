@@ -531,6 +531,9 @@ local DEFAULTS = {
         -- Road to 300's "Stop At:" (2026-11-26): 150, 225 or 300, where the
         -- road ends. Never rename it.
         roadStopAt = 300,
+        -- The road stops where the profession's cooldown unlocks (Mooncloth
+        -- and the like), on professions that have one. Never rename it.
+        roadStopCooldown = false,
         -- Road to 300's "Use Merchant's Favor:" (2026-12-01): the road may
         -- pick recipes bought with Merchant's Favor, as far as the favor
         -- held goes. Off unless turned on. Never rename it.
