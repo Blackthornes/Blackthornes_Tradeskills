@@ -966,7 +966,19 @@ end
 -- asking. Every read is clamped against what is actually postable right now,
 -- and an item never touched lists everything, which is what the button did
 -- before this existed.
+--
+-- "List This Many:" on the Auction House page (listAmount, never rename it;
+-- 0 is all of them) is what a row starts at when it has no choice of its
+-- own. With it set, "all of them" is a choice too, kept as EVERY.
 Posting.chosenQuantity = {}
+Posting.EVERY = math.huge
+
+--- How many of each item to list with no choice on its row, or nil for all.
+function Posting:ListAmount()
+    local amount = tonumber(ns.Config and ns.Config:Get("listAmount"))
+    if not amount or amount < 1 then return nil end
+    return math.floor(amount)
+end
 
 --- How many of an item to list, given what could go up.
 -- @param maxQuantity the most that can be listed in one go
@@ -974,7 +986,7 @@ function Posting:GetChosenQuantity(itemID, maxQuantity)
     maxQuantity = maxQuantity or 0
     if maxQuantity < 1 then return 0 end
 
-    local chosen = itemID and self.chosenQuantity[itemID]
+    local chosen = itemID and self.chosenQuantity[itemID] or self:ListAmount()
     if not chosen then return maxQuantity end
 
     return math.max(1, math.min(chosen, maxQuantity))
@@ -995,9 +1007,37 @@ function Posting:SetChosenQuantity(itemID, quantity)
 end
 
 --- Forget a choice, so the item goes back to listing everything.
-function Posting:ClearChosenQuantity(itemID)
-    if itemID then self.chosenQuantity[itemID] = nil end
+-- Blackthornes UI calls this when all of them is typed in its Sell form.
+-- With List This Many set, everything has to be remembered, or the row
+-- falls back to that number; not when that number is all of them anyway.
+-- @param most how many can go up now; left out, what the bags hold
+function Posting:ClearChosenQuantity(itemID, most)
+    if itemID then
+        local amount = self:ListAmount()
+        if amount and not most then most = ns.Inventory:GetBagCount(itemID) end
+        self.chosenQuantity[itemID] = amount and (most or 0) > amount and Posting.EVERY or nil
+    end
     Posting.changes = (Posting.changes or 0) + 1
+end
+
+--- A listing went up, from here or from Blackthornes UI's Sell form
+--- (SaleTotal:NoteListed hears both).
+function Posting:CountListed(itemID, quantity)
+    if not itemID then return end
+    if type(rawget(self, "listedCount")) ~= "table" then self.listedCount = {} end
+    self.listedCount[itemID] = (self.listedCount[itemID] or 0) + (tonumber(quantity) or 0)
+    Posting.changes = (Posting.changes or 0) + 1
+end
+
+--- With List This Many set, has this visit listed that many (or the row's
+--- own number)? Then List Next goes on to the next item, or 2 of 10 would
+--- go up again and again until none were left. The row's List still works.
+function Posting:ListedItsAmount(itemID)
+    local amount = self:ListAmount()
+    if not amount or not itemID then return false end
+    local counts = rawget(self, "listedCount")
+    local listed = type(counts) == "table" and counts[itemID] or 0
+    return listed >= (self.chosenQuantity[itemID] or amount)
 end
 
 --- Change how many a line will list, and everything that follows from it.
@@ -1018,7 +1058,7 @@ function Posting:ApplyQuantity(line, quantity)
     -- the item at today's stack size, so crafting ten more would still list
     -- only the old number.
     if quantity >= maxQuantity then
-        self:ClearChosenQuantity(line.itemID)
+        self:ClearChosenQuantity(line.itemID, maxQuantity)
     end
 
     line.postQuantity = quantity
@@ -1814,6 +1854,7 @@ function Posting:GetNextPostable(opts, lines)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
             and not self:IsPassedOver(line.itemID)
+            and not self:ListedItsAmount(line.itemID)
             and (anyway or not self:ButlerWaitsNow(line.itemID)) then
             if skipSettling and self:PendingFor(line.itemID) then
                 settling = true
@@ -1836,7 +1877,8 @@ function Posting:GetSummary(opts, lines)
         if line.unitPrice and (allowLoss or not line.atALoss) and (anyway or not line.belowCrafted)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
-            and not self:IsPassedOver(line.itemID) then
+            and not self:IsPassedOver(line.itemID)
+            and not self:ListedItsAmount(line.itemID) then
             count = count + 1
             total = total + (line.total or 0)
         end
@@ -2781,6 +2823,7 @@ end
 --- Forget every check: the auction house closed, and prices move while away.
 function Posting:ForgetChecks()
     self.passedOver = {}
+    self.listedCount = {}
     self.checkedAt = {}
     self.checkedSuffix = {}
     self.checkedAnySuffix = {}

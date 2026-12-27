@@ -287,3 +287,92 @@ end
 
 ns.Queue.GetReservedItems = function() return { [LINEN] = 40 } end
 check("a stack the queue needs all of is kept", LineFor(LINEN), nil)
+
+--------------------------------------------------------------------------------
+-- List This Many: the number a row starts at
+--------------------------------------------------------------------------------
+
+print("")
+print("List This Many")
+
+ns.Queue.GetReservedItems = nil
+ns.Recipes.GetAccountWide = function() return {} end
+local GetSetting, amount = ns.Config.Get, nil
+ns.Config.Get = function(self, key)
+    if key == "listAmount" then return amount end
+    return GetSetting(self, key)
+end
+-- As the counter hears both windows (Posting's own listings and the ones
+-- Blackthornes UI's Sell form makes).
+assert(loadfile(lfs_cwd .. "/UI/SaleTotal.lua"))("Blackthornes_TS", ns)
+local function Listed(itemID, count) ns.SaleTotal:NoteListed(itemID, count, 40) end
+local function Next()
+    local line = Posting:GetNextPostable({ includeAll = true })
+    return line and line.itemID
+end
+local function Fresh(number)
+    Reset()
+    Posting:ForgetChecks()
+    amount = number
+end
+
+Fresh(0)
+check("0 lists all of them", LineFor(LINEN).postQuantity, 32)
+Listed(LINEN, 32)
+Listed(SWORD, 1)
+check("and never sends List Next past an item", Next(), SWORD)
+
+Fresh(2)
+check("a row starts at the number", LineFor(LINEN).postQuantity, 2)
+check("its worth is for that many", LineFor(LINEN).postTotal, 2 * LineFor(LINEN).unitPrice)
+check("never more than can go up", LineFor(SWORD).postQuantity, 1)
+
+-- Typing the lot is a choice now, or the row would fall back to 2.
+Posting:ApplyQuantity(LineFor(LINEN), 32)
+check("all of them typed on the row stays all", LineFor(LINEN).postQuantity, 32)
+bags[0][3] = { itemID = LINEN, stackCount = 10 }
+check("and still all when more come in", LineFor(LINEN).postQuantity, 42)
+
+Fresh(2)
+Posting:ApplyQuantity(LineFor(LINEN), 5)
+check("another number on the row wins", LineFor(LINEN).postQuantity, 5)
+Posting:ApplyQuantity(LineFor(LINEN), 1)
+check("a smaller one too", LineFor(LINEN).postQuantity, 1)
+
+-- Blackthornes UI's Sell form (Read/Tradeskills.lua, KeepQuantity) sends
+-- the item alone.
+Fresh(2)
+Posting:ClearChosenQuantity(LINEN)
+check("all of them typed in the other window's form stays all", LineFor(LINEN).postQuantity, 32)
+
+-- Holding no more than the number is not a wish for all of them later.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 2 } } }
+Posting:ApplyQuantity(LineFor(LINEN), 2)
+bags[0][1].stackCount = 12
+check("2 of 2 is still 2 after more come in", LineFor(LINEN).postQuantity, 2)
+
+-- List Next puts the number up once and goes on.
+Fresh(2)
+prices[LINEN].market = 9000
+bags = { [0] = { { itemID = LINEN, stackCount = 10 }, { itemID = SWORD, stackCount = 1 },
+    { itemID = SWORD, stackCount = 1 }, { itemID = SWORD, stackCount = 1 } } }
+check("List Next starts with the linen", Next(), LINEN)
+check("two items to list", (Posting:GetSummary({ includeAll = true })), 2)
+Listed(LINEN, 2)
+bags[0][1].stackCount = 8
+check("2 up, so it goes on to the next item", Next(), SWORD)
+check("and counts one item less", (Posting:GetSummary({ includeAll = true })), 1)
+check("the row stays, for its own List button", LineFor(LINEN).postQuantity, 2)
+Listed(SWORD, 1)
+check("gear goes up one at a time until 2 are up", Next(), SWORD)
+Listed(SWORD, 1)
+check("then nothing is left for List Next", Next(), nil)
+Posting:ApplyQuantity(LineFor(LINEN), 8)
+check("asking for all of one brings it back", Next(), LINEN)
+Posting:ForgetChecks()
+Posting.chosenQuantity = {}
+check("the next visit starts over", Next(), LINEN)
+Listed(LINEN, 2)
+amount = 0
+check("back to all, it lists the rest", Next(), LINEN)

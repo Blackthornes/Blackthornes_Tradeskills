@@ -128,6 +128,10 @@ local DEFAULTS = {
         -- click lists (Logic/CheckAhead.lua, 2026-11-29). On unless
         -- unticked; never rename it.
         checkPricesAhead = true,
+
+        -- How many of each item a Sell row starts at (Posting:ListAmount).
+        -- 0 is all of them. Not Keep in Stock, which is about restocking.
+        listAmount = 0,
         -- Post just under the big stack rather than under a few cheap ones
         -- that sell first (2026-10-15). Off unless ticked; never rename it.
         overcutting = false,

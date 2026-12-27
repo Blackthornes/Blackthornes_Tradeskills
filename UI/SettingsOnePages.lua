@@ -965,6 +965,18 @@ function OnePage.auction(kit)
         OnKey("verifyPriceBeforePosting"), Writes("verifyPriceBeforePosting"))
     kit:Switch(L["Check Prices Ahead:"], L["Checks prices on your Sell list when it opens, so one click lists an item."],
         OnKey("checkPricesAhead"), Writes("checkPricesAhead"))
+    -- Empty (or 0) is all of them, as it always was.
+    Number(kit, L["List This Many:"], L["How many of each item your Sell list puts up, unless you change it on the row."],
+        { min = 0, max = 9999, allowEmpty = true, placeholder = L["All"] },
+        function()
+            local amount = tonumber(Get("listAmount")) or 0
+            return amount > 0 and amount or nil
+        end,
+        function(value)
+            Put("listAmount", value or 0)
+            PostRefresh()
+            kit:Sync()
+        end)
     -- Fast Listing and Ask Before Listing as one choice: Ask is either old
     -- way of getting the Yes or No box.
     kit:Pick(L["Before Each Listing:"], nil, {

@@ -114,6 +114,7 @@ end
 --- refreshes once the listing stops being confirmed), so the number holds
 --- still and only glows.
 function SaleTotal:NoteListed(itemID, quantity, unitPrice)
+    if ns.Posting and ns.Posting.CountListed then ns.Posting:CountListed(itemID, quantity) end
     local amount = SaleTotal.Worth(unitPrice, quantity)
     if amount <= 0 then return end
     self.listed = (self.listed or 0) + amount
