@@ -685,3 +685,11 @@ Check: Before a module keeps a table on itself, grep the file for that name.
 Why: The realm price notice and the list of who shared a scan both used
   `RealmPrices.heard`, so with the notice on, prices raised an error or the
   list was wiped (2026-12-25).
+
+## Room above the Profit pane's price lines
+Lines: SummarySkipped|LayoutSummary|ReagentRoom|summaryRoom|summaryOrder|summary:GetTop
+Check: Measure to the first price line that shows, not to the top of the
+  summary: hidden lines leave their room empty there. Draw the materials
+  after the lines and the graph are settled.
+Why: The default window listed no materials, only "+3 more materials", over
+  several empty lines (2026-12-27).

@@ -1564,25 +1564,6 @@ local function BuildDetail(parent)
     return detail
 end
 
--- How many material lines fit between the MATERIALS heading and the summary.
--- Six always fit, which is what is assumed when the pane has not been laid
--- out yet; a seventh ran into the summary.
-local REAGENT_LINE_HEIGHT = 16
-local REAGENT_LINES_FALLBACK = 6
-
-local function ReagentRoom(detail)
-    local ok, top, bottom = pcall(function()
-        return detail.reagentHeading:GetBottom(), detail.summary:GetTop()
-    end)
-    if not (ok and type(top) == "number" and type(bottom) == "number") then
-        return REAGENT_LINES_FALLBACK
-    end
-
-    -- 6 above the first line (its anchor offset) and a little air above the
-    -- summary. A short pane can have room for one line or none.
-    return math.max(0, math.floor((top - bottom - 6 - 4) / REAGENT_LINE_HEIGHT))
-end
-
 --- The craft pane's time rows: how long one takes and the profit a day.
 local function UpdateTimeRows(detail, analysis)
     local CraftTime = ns.CraftTime
@@ -1647,8 +1628,10 @@ local function UpdateHourRows(detail, analysis)
     detail.planValue:SetTextColor(Theme.Unpack("text"))
 end
 
---- How many rows of room sit empty at the top of the summary.
+--- How many rows of room sit empty at the top of the summary: all of them
+--- when it is put away (a craft with no price).
 local function SummarySkipped(detail)
+    if not detail.summary:IsShown() then return detail.summaryRoom or #detail.summaryRows end
     local shown = 0
     for _, row in ipairs(detail.summaryRows) do
         if row.label:IsShown() then shown = shown + 1 end
@@ -1734,7 +1717,6 @@ local function UpdateGraph(detail, analysis)
 
     -- Hidden summary rows leave their room at the top of the block.
     local skipped = SummarySkipped(detail)
-    if not detail.summary:IsShown() then skipped = detail.summaryRoom or #detail.summaryRows end
 
     detail.graph:ClearAllPoints()
     detail.graph:SetPoint("TOPLEFT", detail.reagentHeading, "BOTTOMLEFT", 0, -8)
@@ -1791,6 +1773,111 @@ local function UpdateDisenchantButton(detail, analysis)
         disenchanter:Arm(button, itemID, check.bag, check.slot)
     elseif disenchanter.anchor == button then
         disenchanter:Disarm()
+    end
+end
+
+-- How many material lines fit between the MATERIALS heading and the first
+-- summary row that shows. The hidden rows leave their room at the top of the
+-- summary, so call it once the rows are settled.
+-- Six always fit, which is what is assumed when the pane has not been laid
+-- out yet; a seventh ran into the summary.
+local REAGENT_LINE_HEIGHT = 16
+local REAGENT_LINES_FALLBACK = 6
+
+local function ReagentRoom(detail)
+    local ok, top, bottom = pcall(function()
+        return detail.reagentHeading:GetBottom(),
+            detail.summary:GetTop() - SummarySkipped(detail) * SUMMARY_ROW_HEIGHT
+    end)
+    if not (ok and type(top) == "number" and type(bottom) == "number") then
+        return REAGENT_LINES_FALLBACK
+    end
+
+    -- 6 above the first line (its anchor offset) and a little air above the
+    -- summary. A short pane can have room for one line or none.
+    return math.max(0, math.floor((top - bottom - 6 - 4) / REAGENT_LINE_HEIGHT))
+end
+
+--- List the craft's materials under their heading, as many as fit.
+local function DrawMaterials(detail, analysis)
+    -- Reagent lines. When there are more than fit, the last line that fits
+    -- says how many more there are instead.
+    local anchor = detail.reagentHeading
+
+    -- Costliest first, so the line that says how many more only hides
+    -- the cheapest (a player asked, 2026-11-25).
+    local reagents = CostliestFirst((analysis.cost and analysis.cost.reagents) or {})
+    local shownCount = #reagents
+    local room = ReagentRoom(detail)
+    if shownCount > room then shownCount = math.max(0, room - 1) end
+
+    for index = 1, shownCount do
+        local reagent = reagents[index]
+        local line = detail.reagentLines[index]
+
+        if not line then
+            local frame = CreateFrame("Frame", nil, detail)
+            frame:SetHeight(16)
+
+            local icon = Theme.CreateItemIcon(frame, 14)
+            icon:SetPoint("LEFT", 0, 0)
+            if Widgets.ItemHotspot then Widgets.ItemHotspot(icon, frame) end
+
+            local name = Theme.CreateLabel(frame, "small", "text")
+            name:SetPoint("LEFT", 18, 0)
+            name:SetPoint("RIGHT", -70, 0)
+
+            local value = Theme.CreateLabel(frame, "small", "muted", "RIGHT")
+            value:SetPoint("RIGHT", 0, 0)
+
+            line = { frame = frame, icon = icon, name = name, value = value }
+            detail.reagentLines[index] = line
+        end
+
+        line.frame:ClearAllPoints()
+        line.frame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, index == 1 and -6 or 0)
+        line.frame:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, 0)
+
+        local label = Util.GetItemLabel(reagent.itemID)
+        -- A link carries its rarity colour; a name before the client has the
+        -- item is drawn again when it comes.
+        if not label:find("|c", 1, true) then awaitingItemData = true end
+        Theme.SetItemIcon(line.icon, reagent.itemID)
+        -- Made by an alt and mailed here, priced at its materials.
+        local maker = ns.Cost and ns.Cost.MadeByName and ns.Cost.MadeByName(reagent.madeBy)
+        if maker then
+            label = L.Format("%s (made by %s)", label, maker)
+        end
+
+        -- Showing have/need inline is the whole point: it answers "can I make
+        -- this" without a second screen.
+        if reagent.shortfall > 0 then
+            line.name:SetText(("%dx %s"):format(reagent.quantity, label))
+            line.value:SetText(L.Format("need %d", reagent.shortfall))
+            line.value:SetTextColor(Theme.Unpack("loss"))
+        elseif reagent.source == "mine" then
+            -- Costed at the player's own price from the Prices tab.
+            line.name:SetText(L.Format("%dx %s |c%s(my price)|r", reagent.quantity, label, ns.COLORS.warn))
+            line.value:SetText(Util.FormatMoney(reagent.lineCost, { short = true }))
+            line.value:SetTextColor(Theme.Unpack("warn"))
+        else
+            line.name:SetText(("%dx %s"):format(reagent.quantity, label))
+            line.value:SetText(Util.FormatMoney(reagent.lineCost, { short = true }))
+            line.value:SetTextColor(Theme.Unpack("muted"))
+        end
+
+        line.frame:Show()
+        anchor = line.frame
+    end
+
+    if shownCount < #reagents and room > 0 then
+        local more = detail.moreLine
+        more:ClearAllPoints()
+        more:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, shownCount == 0 and -6 or 0)
+        more:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, 0)
+        more.label:SetText(L.Format("+%d more materials", #reagents - shownCount))
+        more.reagents = reagents
+        more:Show()
     end
 end
 
@@ -1875,91 +1962,9 @@ function UpdateDetail(analysis)
 
     UpdateCrafters(detail, analysis)
 
-    -- Reagent lines. When there are more than fit, the last line that fits
-    -- says how many more there are instead.
-    local anchor = detail.reagentHeading
-
-    -- Costliest first, so the line that says how many more only hides
-    -- the cheapest (a player asked, 2026-11-25).
-    local reagents = CostliestFirst((analysis.cost and analysis.cost.reagents) or {})
-    local shownCount = #reagents
-    -- The gold an hour rows grow the summary upward, so size it before
-    -- measuring the room above it.
-    if analysis.priceable then UpdateHourRows(detail, analysis) end
-    local room = ReagentRoom(detail)
-    if shownCount > room then shownCount = math.max(0, room - 1) end
-
-    for index = 1, shownCount do
-        local reagent = reagents[index]
-        local line = detail.reagentLines[index]
-
-        if not line then
-            local frame = CreateFrame("Frame", nil, detail)
-            frame:SetHeight(16)
-
-            local icon = Theme.CreateItemIcon(frame, 14)
-            icon:SetPoint("LEFT", 0, 0)
-            if Widgets.ItemHotspot then Widgets.ItemHotspot(icon, frame) end
-
-            local name = Theme.CreateLabel(frame, "small", "text")
-            name:SetPoint("LEFT", 18, 0)
-            name:SetPoint("RIGHT", -70, 0)
-
-            local value = Theme.CreateLabel(frame, "small", "muted", "RIGHT")
-            value:SetPoint("RIGHT", 0, 0)
-
-            line = { frame = frame, icon = icon, name = name, value = value }
-            detail.reagentLines[index] = line
-        end
-
-        line.frame:ClearAllPoints()
-        line.frame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, index == 1 and -6 or 0)
-        line.frame:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, 0)
-
-        local label = Util.GetItemLabel(reagent.itemID)
-        -- A link carries its rarity colour; a name before the client has the
-        -- item is drawn again when it comes.
-        if not label:find("|c", 1, true) then awaitingItemData = true end
-        Theme.SetItemIcon(line.icon, reagent.itemID)
-        -- Made by an alt and mailed here, priced at its materials.
-        local maker = ns.Cost and ns.Cost.MadeByName and ns.Cost.MadeByName(reagent.madeBy)
-        if maker then
-            label = L.Format("%s (made by %s)", label, maker)
-        end
-
-        -- Showing have/need inline is the whole point: it answers "can I make
-        -- this" without a second screen.
-        if reagent.shortfall > 0 then
-            line.name:SetText(("%dx %s"):format(reagent.quantity, label))
-            line.value:SetText(L.Format("need %d", reagent.shortfall))
-            line.value:SetTextColor(Theme.Unpack("loss"))
-        elseif reagent.source == "mine" then
-            -- Costed at the player's own price from the Prices tab.
-            line.name:SetText(L.Format("%dx %s |c%s(my price)|r", reagent.quantity, label, ns.COLORS.warn))
-            line.value:SetText(Util.FormatMoney(reagent.lineCost, { short = true }))
-            line.value:SetTextColor(Theme.Unpack("warn"))
-        else
-            line.name:SetText(("%dx %s"):format(reagent.quantity, label))
-            line.value:SetText(Util.FormatMoney(reagent.lineCost, { short = true }))
-            line.value:SetTextColor(Theme.Unpack("muted"))
-        end
-
-        line.frame:Show()
-        anchor = line.frame
-    end
-
-    if shownCount < #reagents and room > 0 then
-        local more = detail.moreLine
-        more:ClearAllPoints()
-        more:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, shownCount == 0 and -6 or 0)
-        more:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, 0)
-        more.label:SetText(L.Format("+%d more materials", #reagents - shownCount))
-        more.reagents = reagents
-        more:Show()
-    end
-
     if analysis.priceable then
         detail.summary:Show()
+        UpdateHourRows(detail, analysis)
         detail.costValue:SetText(Util.FormatMoney(analysis.totalCost))
         detail.yield = analysis.yield
 
@@ -2108,11 +2113,9 @@ function UpdateDetail(analysis)
         LayoutSummary(detail)
     end
 
-    -- After the summary, which decides how much room the graph has.
-    if UpdateGraph(detail, analysis) then
-        for _, line in ipairs(detail.reagentLines) do line.frame:Hide() end
-        detail.moreLine:Hide()
-    end
+    -- After the summary, which decides how much room the graph or the
+    -- materials have.
+    if not UpdateGraph(detail, analysis) then DrawMaterials(detail, analysis) end
 
     -- Limit control reflects the override if there is one, else the default.
     if analysis.outputItemID then
