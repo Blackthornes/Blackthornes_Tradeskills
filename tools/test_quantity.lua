@@ -426,3 +426,14 @@ Posting.pending = { itemID = LINEN, quantity = 2, unitPrice = 40, isCommodity = 
 Posting:ResolvePending(nil)
 Posting.pending = nil
 check("a listing nothing is known about is counted", Next(), nil)
+
+-- The auction house closed before the read back settled.
+for _, posted in ipairs({ 1, false }) do
+    Fresh(2)
+    bags = { [0] = { { itemID = LINEN, stackCount = 8 } } }
+    Posting.pending = { itemID = LINEN, quantity = 2, unitPrice = 40, isCommodity = true, startedAt = 0 }
+    Posting:ForgetChecks()
+    Posting:ResolvePending(posted or nil, posted and true)
+    Posting.pending = nil
+    check("last visit's listing does not count in the next one", Next(), LINEN)
+end

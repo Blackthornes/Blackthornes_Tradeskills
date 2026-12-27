@@ -2850,7 +2850,9 @@ end
 --- Forget every check: the auction house closed, and prices move while away.
 function Posting:ForgetChecks()
     self.passedOver = {}
+    -- One still being confirmed is this visit's, not the next one's.
     self.listedCount = {}
+    for _, pending in ipairs(self:AllPending()) do pending.lastVisit = true end
     self.checkedAt = {}
     self.checkedSuffix = {}
     self.checkedAnySuffix = {}
@@ -3460,6 +3462,8 @@ function Posting:ResolvePending(posted, appeared, target)
     elseif not several and posted and (appeared or posted > (pending.postedBefore or 0)) then
         went = pending.quantity or 1
     end
+    local counts = rawget(self, "listedCount")
+    local countedBefore = type(counts) == "table" and counts[pending.itemID] or nil
     if went and ns.SellOut then
         pcall(ns.SellOut.NotePosted, ns.SellOut, pending.itemID, went, Posting:DurationFor(pending.itemID))
     end
@@ -3480,6 +3484,10 @@ function Posting:ResolvePending(posted, appeared, target)
         -- No telling whether it went up. Counted as if it did, so List Next
         -- does not put the same number up twice (List This Many).
         self:CountListed(pending.itemID, pending.quantity or 1)
+    end
+    -- Settled after the auction house closed: not part of this visit's count.
+    if pending.lastVisit and type(rawget(self, "listedCount")) == "table" then
+        self.listedCount[pending.itemID] = countedBefore
     end
 
     if several and posted and gained >= pending.quantity then
