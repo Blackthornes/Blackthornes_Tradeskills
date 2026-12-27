@@ -144,6 +144,10 @@ SHARED_FILES = (r"^(UI/(GlassLook|SharedWindow|OneSettings|WhatsNew|SharedChoice
                 r"|RowMenu|TravelMap|TravelTrail|Plaque|SpotMarker)"
                 r"|Logic/(Polestar|Travel|ClassTraining)|Core/SisterNote)\.lua$")
 
+# A file that makes a secure button. A shape that is wrong only for one of
+# those is looked for in these files alone.
+SECURE_FILES = r"[\"']Secure\w+Template[\"']"
+
 PATTERNS = [
     {
         "id": "tonumber-many-values",
@@ -274,6 +278,16 @@ PATTERNS = [
         "bad": "local ok, name = pcall(GetItemInfo, id)",
         "good": "local ok, name = pcall(C_Item.GetItemInfo, id)",
     },
+    {
+        "id": "secure-anchor-region",
+        "why": "A secure button was placed against a label or a texture. The game refuses that with an error, and whatever was drawing stops there. Place it against a frame. Looked for in files that make a secure button, whichever button the line places.",
+        "found": "Butler Bags' Disenchant button (error on every draw since it shipped)",
+        "with": SECURE_FILES,
+        "regex": (r"\b\w*([bB]utton|[oO]verlay|[sS]ecure|[cC]over)\s*:\s*(SetPoint\(\s*[\"']\w+[\"']\s*,|SetAllPoints\()"
+                  r"\s*[\w.]*([lL]abel|[tT]ext|[tT]exture|[iI]con|[sS]tripe|[gG]low|[fF]ontString)\s*[,)]"),
+        "bad": "button:SetPoint(\"RIGHT\", heading.rightLabel, \"LEFT\", -8, 0)",
+        "good": "button:SetPoint(\"RIGHT\", heading, \"RIGHT\", -(6 + wide + 8), 0)",
+    },
 ]
 
 
@@ -333,8 +347,11 @@ def hits(code, pattern):
     return re.search(pattern["regex"], code) is not None
 
 
-def applies(pattern, rel):
-    """Whether a pattern is looked for in the file at `rel`."""
+def applies(pattern, rel, text=""):
+    """Whether a pattern is looked for in the file at `rel`, holding `text`."""
+    beside = pattern.get("with")
+    if beside and not re.search(beside, text):
+        return False
     files = pattern.get("files")
     if not files:
         return True
@@ -348,14 +365,16 @@ def check_file(path, rel):
     found = []
     in_long = False
     with open(path, encoding="utf-8", errors="replace") as fh:
-        for n, line in enumerate(fh, 1):
-            code, in_long = strip(line, in_long)
-            if not code.strip():
-                continue
-            waived = set(WAIVER.findall(line))
-            for p in PATTERNS:
-                if p["id"] not in waived and applies(p, rel) and hits(code, p):
-                    found.append((rel, n, p, line.strip()))
+        text = fh.read()
+    patterns = [p for p in PATTERNS if applies(p, rel, text)]
+    for n, line in enumerate(text.split("\n"), 1):
+        code, in_long = strip(line, in_long)
+        if not code.strip():
+            continue
+        waived = set(WAIVER.findall(line))
+        for p in patterns:
+            if p["id"] not in waived and hits(code, p):
+                found.append((rel, n, p, line.strip()))
     return found
 
 
