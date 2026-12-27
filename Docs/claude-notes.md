@@ -7488,3 +7488,26 @@ until a price, the bags, a setting or a skill moves.
 After a full scan and a visit to the auction house the addon itself holds
 about 2 MB more than before it. Tried and left out: reading each item's buys
 once in `Mail:GetItems` (1 ms).
+
+## List This Many on the Sell list (2026-12-27)
+
+A player's ask the owner said yes to: one number for how many of each item
+a Sell row starts at. "List This Many:" on the Auction House page, saved as
+`listAmount` (never rename it). Empty or 0 is all of them, the default.
+Keep in Stock (`maxPostedPerItem`) is about restocking and has no part here.
+
+- `Posting:ListAmount()` gives the number, or nil for all.
+  `GetChosenQuantity` uses it when the row has no choice of its own, never
+  more than can go up. The row's own number still lasts for the session only.
+- With it set, "all of them" on a row must be remembered, or the row falls
+  back to the number. `ClearChosenQuantity` then keeps `Posting.EVERY`.
+  Blackthornes UI's Sell form calls it with the item alone
+  (`Read/Tradeskills.lua` there, `KeepQuantity`), so it reads the bags for
+  how many there are.
+- List Next puts an item up until this visit has listed that many of it (or
+  the row's own number), then goes on to the next item
+  (`Posting:ListedItsAmount`). Without this, 2 of 10 went up five times over.
+  The row stays, and its own List still works. `Posting:CountListed` keeps
+  the count; `SaleTotal:NoteListed` calls it, since both auction house
+  windows report what went up there. `ForgetChecks` clears it on closing.
+- Tested in `tools/test_quantity.lua` and `tools/test_onesettings.lua`.
