@@ -50,11 +50,16 @@ end
 
 --- What the lines on the Sell list that can go up come to, and how many
 --- there are. Held lines (kept for the other addons) and lines with a note
---- (not now) count for nothing.
+--- (not now) count for nothing, and neither does an item this visit listed
+--- as many of as List This Many asks for: its row stays, but it is done.
 function SaleTotal.Left(lines)
     local total, count = 0, 0
+    local Posting = ns.Posting
+    local function Done(itemID)
+        return Posting and Posting.ListedItsAmount and Posting:ListedItsAmount(itemID)
+    end
     for _, line in ipairs(lines or {}) do
-        if not line.held and not line.noted and line.itemID then
+        if not line.held and not line.noted and line.itemID and not Done(line.itemID) then
             count = count + 1
             local worth = tonumber(line.postTotal)
             if not worth then worth = SaleTotal.Worth(line.unitPrice, line.postQuantity) end

@@ -376,3 +376,29 @@ check("the next visit starts over", Next(), LINEN)
 Listed(LINEN, 2)
 amount = 0
 check("back to all, it lists the rest", Next(), LINEN)
+
+-- A new number typed after its listing went up is a new ask.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 5)
+Posting:ApplyQuantity(LineFor(LINEN), 3)
+check("3 typed after 5 went up lists 3 more", Next(), LINEN)
+Listed(LINEN, 3)
+Posting:ApplyQuantity(LineFor(LINEN), 3)
+check("the same 3 again is no new ask", Next(), nil)
+
+-- Listed but not confirmed yet, with Fast Listing off: the same 2 would
+-- go up twice.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Posting.pending = { itemID = LINEN }
+local waiting, settling = Posting:GetNextPostable({ includeAll = true })
+check("one still being confirmed waits", waiting, nil)
+check("and List Next can say so", settling, true)
+Posting.pending = nil
+
+-- Potential Sale Total stays put as things are listed.
+local function Left() return (ns.SaleTotal.Left(Posting:GetPostable({ includeAll = true }))) end
+check("the total counts the 2 to list", Left(), 2 * LineFor(LINEN).unitPrice)
+Listed(LINEN, 2)
+check("and none of the rest once they are up", Left(), 0)

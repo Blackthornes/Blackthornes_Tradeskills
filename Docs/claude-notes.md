@@ -7509,5 +7509,7 @@ Keep in Stock (`maxPostedPerItem`) is about restocking and has no part here.
   (`Posting:ListedItsAmount`). Without this, 2 of 10 went up five times over.
   The row stays, and its own List still works. `Posting:CountListed` keeps
   the count; `SaleTotal:NoteListed` calls it, since both auction house
-  windows report what went up there. `ForgetChecks` clears it on closing.
+  windows report what went up there. `ForgetChecks` clears it on closing, and
+  a new number typed on the row starts it again. Such an item is out of
+  Potential Sale Total too (`SaleTotal.Left`).
 - Tested in `tools/test_quantity.lua` and `tools/test_onesettings.lua`.

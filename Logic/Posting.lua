@@ -1002,7 +1002,12 @@ function Posting:SetChosenQuantity(itemID, quantity)
     quantity = tonumber(quantity)
     if not quantity then return end
 
-    self.chosenQuantity[itemID] = math.max(1, math.floor(quantity))
+    quantity = math.max(1, math.floor(quantity))
+    -- A new number on the row is a new ask: List Next lists that many more.
+    if quantity ~= (self.chosenQuantity[itemID] or self:ListAmount()) and rawget(self, "listedCount") then
+        self.listedCount[itemID] = nil
+    end
+    self.chosenQuantity[itemID] = quantity
     Posting.changes = (Posting.changes or 0) + 1
 end
 
@@ -1856,7 +1861,9 @@ function Posting:GetNextPostable(opts, lines)
             and not self:IsPassedOver(line.itemID)
             and not self:ListedItsAmount(line.itemID)
             and (anyway or not self:ButlerWaitsNow(line.itemID)) then
-            if skipSettling and self:PendingFor(line.itemID) then
+            -- With List This Many set, one being confirmed may be the last it
+            -- asks for, so it waits with Fast Listing off too.
+            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID) then
                 settling = true
             else
                 return line
