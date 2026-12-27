@@ -452,6 +452,11 @@ Why: Picking a longer list under Your Lists grew the page but not the
 Check: When Prices:GetValue changes whose price wins, the cost of many (Prices:GetCostFor) and the age shown beside it follow the same pick. Test a craft that needs two or more of the material.
 Why: With TSM's or a guildmate's newer price in use, one cost that price and two or more went up your own older book (2026-12-06).
 
+## A run of crafts priced up the listings
+Files: ^Logic/(Queue|Cost)\.lua$
+Check: Only the units still to buy go up the auction listings (Cost:CostOfMany, Prices:GetCostFor). Owned ones cost what they do in one craft. Test ten crafts with everything in the bags and a listing at hundreds of gold past the fair ones.
+Why: The Queue tab priced owned materials up the listings into a joke one and showed a loss of 11,979g (2026-12-27).
+
 ## A price written after the auction house shuts
 Files: ^Data/(Scanner|Auctions)\.lua$
 Lines: AtNeutralHouse|GetPriceTable|GetPriceKey|isAuctionHouseOpen|CancelScan|ReadWaitingSnapshot
