@@ -1439,7 +1439,7 @@ function Widgets.CreateNumberBox(parent, opts)
     if opts.allowEmpty then
         placeholder = container:CreateFontString(nil, "OVERLAY")
         placeholder:SetFont(Theme.FONT, Theme.sizes.small, "")
-        placeholder:SetTextColor(Theme.Unpack("dim"))
+        placeholder:SetTextColor(Theme.Unpack(opts.placeholderColor or "dim"))
         if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(placeholder) end
         placeholder:SetPoint("TOPLEFT", inset, 0)
         placeholder:SetPoint("BOTTOMRIGHT", -inset, 0)

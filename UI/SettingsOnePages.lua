@@ -77,6 +77,7 @@ local function Number(kit, label, hover, opts, get, set)
     local box = Widgets.CreateNumberBox(holder, {
         width = opts.width or 70, min = opts.min, max = opts.max, decimals = opts.decimals,
         allowEmpty = opts.allowEmpty, placeholder = opts.placeholder,
+        placeholderColor = opts.placeholderColor,
         onChange = function(value) set(value) end,
     })
     box:SetPoint("LEFT", holder, "LEFT", 0, 0)
@@ -965,6 +966,22 @@ function OnePage.auction(kit)
         OnKey("verifyPriceBeforePosting"), Writes("verifyPriceBeforePosting"))
     kit:Switch(L["Check Prices Ahead:"], L["Checks prices on your Sell list when it opens, so one click lists an item."],
         OnKey("checkPricesAhead"), Writes("checkPricesAhead"))
+    -- Empty (or 0) is all of them, as it always was.
+    local _, amountBox
+    _, amountBox = Number(kit, L["List This Many:"], L["How many of each item your Sell list puts up, unless you change it on the item's row."],
+        { min = 0, max = 9999, allowEmpty = true, placeholder = L["All"],
+            placeholderColor = "muted" },
+        function()
+            local amount = tonumber(Get("listAmount")) or 0
+            return amount > 0 and amount or nil
+        end,
+        function(value)
+            Put("listAmount", value or 0)
+            -- 0 reads as All at once, also while the box has the keyboard.
+            if value == 0 then amountBox:SetValue(nil, true) end
+            PostRefresh()
+            kit:Sync()
+        end)
     -- Fast Listing and Ask Before Listing as one choice: Ask is either old
     -- way of getting the Yes or No box.
     kit:Pick(L["Before Each Listing:"], nil, {

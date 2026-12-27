@@ -966,7 +966,19 @@ end
 -- asking. Every read is clamped against what is actually postable right now,
 -- and an item never touched lists everything, which is what the button did
 -- before this existed.
+--
+-- "List This Many:" on the Auction House page (listAmount, never rename it;
+-- 0 is all of them) is what a row starts at when it has no choice of its
+-- own. With it set, "all of them" is a choice too, kept as EVERY.
 Posting.chosenQuantity = {}
+Posting.EVERY = math.huge
+
+--- How many of each item to list with no choice on its row, or nil for all.
+function Posting:ListAmount()
+    local amount = tonumber(ns.Config and ns.Config:Get("listAmount"))
+    if not amount or amount < 1 then return nil end
+    return math.floor(amount)
+end
 
 --- How many of an item to list, given what could go up.
 -- @param maxQuantity the most that can be listed in one go
@@ -974,8 +986,13 @@ function Posting:GetChosenQuantity(itemID, maxQuantity)
     maxQuantity = maxQuantity or 0
     if maxQuantity < 1 then return 0 end
 
-    local chosen = itemID and self.chosenQuantity[itemID]
+    local chosen = itemID and self.chosenQuantity[itemID] or self:ListAmount()
     if not chosen then return maxQuantity end
+
+    -- Part of it went up this visit already (3 of 5, then more were made):
+    -- only the rest of the number is left to list.
+    local listed = self:ListedSoFar(itemID)
+    if listed < chosen then chosen = chosen - listed end
 
     return math.max(1, math.min(chosen, maxQuantity))
 end
@@ -990,14 +1007,60 @@ function Posting:SetChosenQuantity(itemID, quantity)
     quantity = tonumber(quantity)
     if not quantity then return end
 
-    self.chosenQuantity[itemID] = math.max(1, math.floor(quantity))
+    quantity = math.max(1, math.floor(quantity))
+    -- A new number is a new ask: List Next lists that many more. Not when
+    -- just that many went up: Blackthornes UI's Sell form hands over the
+    -- number typed a moment late, maybe after its listing was counted.
+    if quantity ~= (self.chosenQuantity[itemID] or self:ListAmount())
+            and quantity ~= self:ListedSoFar(itemID) then
+        self:ForgetListed(itemID)
+    end
+    self.chosenQuantity[itemID] = quantity
     Posting.changes = (Posting.changes or 0) + 1
 end
 
 --- Forget a choice, so the item goes back to listing everything.
-function Posting:ClearChosenQuantity(itemID)
-    if itemID then self.chosenQuantity[itemID] = nil end
+-- Blackthornes UI calls this when all of them is typed in its Sell form.
+-- With List This Many set, everything has to be remembered, or the row
+-- falls back to that number; not when that number is all of them anyway.
+-- @param most how many can go up now; left out, what the bags hold
+function Posting:ClearChosenQuantity(itemID, most)
+    if itemID then
+        local amount = self:ListAmount()
+        if amount and not most then most = ns.Inventory:GetBagCount(itemID) end
+        self.chosenQuantity[itemID] = amount and (most or 0) > amount and Posting.EVERY or nil
+    end
     Posting.changes = (Posting.changes or 0) + 1
+end
+
+--- A listing went up, from here or from Blackthornes UI's Sell form
+--- (SaleTotal:NoteListed hears both).
+function Posting:CountListed(itemID, quantity)
+    if not itemID then return end
+    if type(rawget(self, "listedCount")) ~= "table" then self.listedCount = {} end
+    self.listedCount[itemID] = (self.listedCount[itemID] or 0) + (tonumber(quantity) or 0)
+    Posting.changes = (Posting.changes or 0) + 1
+end
+
+function Posting:ForgetListed(itemID)
+    local counts = rawget(self, "listedCount")
+    if type(counts) == "table" then counts[itemID] = nil end
+end
+
+--- How many of an item this visit has listed, with List This Many set; 0
+--- without it.
+function Posting:ListedSoFar(itemID)
+    local counts = self:ListAmount() and rawget(self, "listedCount")
+    return type(counts) == "table" and itemID and counts[itemID] or 0
+end
+
+--- With List This Many set, has this visit listed that many (or the row's
+--- own number)? Then List Next goes on to the next item, or 2 of 10 would
+--- go up again and again until none were left. The row's List still works.
+function Posting:ListedItsAmount(itemID)
+    local amount = self:ListAmount()
+    if not amount or not itemID then return false end
+    return self:ListedSoFar(itemID) >= (self.chosenQuantity[itemID] or amount)
 end
 
 --- Change how many a line will list, and everything that follows from it.
@@ -1011,6 +1074,8 @@ function Posting:ApplyQuantity(line, quantity)
 
     local maxQuantity = line.maxQuantity or line.count or 1
 
+    -- Another number than the row shows is always a new ask.
+    if tonumber(quantity) and tonumber(quantity) ~= line.postQuantity then self:ForgetListed(line.itemID) end
     self:SetChosenQuantity(line.itemID, quantity)
     quantity = self:GetChosenQuantity(line.itemID, maxQuantity)
 
@@ -1018,7 +1083,7 @@ function Posting:ApplyQuantity(line, quantity)
     -- the item at today's stack size, so crafting ten more would still list
     -- only the old number.
     if quantity >= maxQuantity then
-        self:ClearChosenQuantity(line.itemID)
+        self:ClearChosenQuantity(line.itemID, maxQuantity)
     end
 
     line.postQuantity = quantity
@@ -1814,8 +1879,11 @@ function Posting:GetNextPostable(opts, lines)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
             and not self:IsPassedOver(line.itemID)
+            and not self:ListedItsAmount(line.itemID)
             and (anyway or not self:ButlerWaitsNow(line.itemID)) then
-            if skipSettling and self:PendingFor(line.itemID) then
+            -- With List This Many set, one being confirmed may be the last it
+            -- asks for, so it waits with Fast Listing off too.
+            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID) then
                 settling = true
             else
                 return line
@@ -1836,7 +1904,8 @@ function Posting:GetSummary(opts, lines)
         if line.unitPrice and (allowLoss or not line.atALoss) and (anyway or not line.belowCrafted)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
-            and not self:IsPassedOver(line.itemID) then
+            and not self:IsPassedOver(line.itemID)
+            and not self:ListedItsAmount(line.itemID) then
             count = count + 1
             total = total + (line.total or 0)
         end
@@ -2781,6 +2850,9 @@ end
 --- Forget every check: the auction house closed, and prices move while away.
 function Posting:ForgetChecks()
     self.passedOver = {}
+    -- One still being confirmed is this visit's, not the next one's.
+    self.listedCount = {}
+    for _, pending in ipairs(self:AllPending()) do pending.lastVisit = true end
     self.checkedAt = {}
     self.checkedSuffix = {}
     self.checkedAnySuffix = {}
@@ -3390,6 +3462,8 @@ function Posting:ResolvePending(posted, appeared, target)
     elseif not several and posted and (appeared or posted > (pending.postedBefore or 0)) then
         went = pending.quantity or 1
     end
+    local counts = rawget(self, "listedCount")
+    local countedBefore = type(counts) == "table" and counts[pending.itemID] or nil
     if went and ns.SellOut then
         pcall(ns.SellOut.NotePosted, ns.SellOut, pending.itemID, went, Posting:DurationFor(pending.itemID))
     end
@@ -3406,6 +3480,14 @@ function Posting:ResolvePending(posted, appeared, target)
         self:NoteRow("listedAt", pending.itemID)
     elseif posted and not (posted > 0 and not pending.idsBefore) then
         self:NoteRow("missedAt", pending.itemID)
+    else
+        -- No telling whether it went up. Counted as if it did, so List Next
+        -- does not put the same number up twice (List This Many).
+        self:CountListed(pending.itemID, pending.quantity or 1)
+    end
+    -- Settled after the auction house closed: not part of this visit's count.
+    if pending.lastVisit and type(rawget(self, "listedCount")) == "table" then
+        self.listedCount[pending.itemID] = countedBefore
     end
 
     if several and posted and gained >= pending.quantity then

@@ -287,3 +287,153 @@ end
 
 ns.Queue.GetReservedItems = function() return { [LINEN] = 40 } end
 check("a stack the queue needs all of is kept", LineFor(LINEN), nil)
+
+--------------------------------------------------------------------------------
+-- List This Many: the number a row starts at
+--------------------------------------------------------------------------------
+
+print("")
+print("List This Many")
+
+ns.Queue.GetReservedItems = nil
+ns.Recipes.GetAccountWide = function() return {} end
+local GetSetting, amount = ns.Config.Get, nil
+ns.Config.Get = function(self, key)
+    if key == "listAmount" then return amount end
+    return GetSetting(self, key)
+end
+-- As the counter hears both windows (Posting's own listings and the ones
+-- Blackthornes UI's Sell form makes).
+assert(loadfile(lfs_cwd .. "/UI/SaleTotal.lua"))("Blackthornes_TS", ns)
+local function Listed(itemID, count) ns.SaleTotal:NoteListed(itemID, count, 40) end
+local function Next()
+    local line = Posting:GetNextPostable({ includeAll = true })
+    return line and line.itemID
+end
+local function Fresh(number)
+    Reset()
+    Posting:ForgetChecks()
+    amount = number
+end
+
+Fresh(0)
+check("0 lists all of them", LineFor(LINEN).postQuantity, 32)
+Listed(LINEN, 32)
+Listed(SWORD, 1)
+check("and never sends List Next past an item", Next(), SWORD)
+
+Fresh(2)
+check("a row starts at the number", LineFor(LINEN).postQuantity, 2)
+check("its worth is for that many", LineFor(LINEN).postTotal, 2 * LineFor(LINEN).unitPrice)
+check("never more than can go up", LineFor(SWORD).postQuantity, 1)
+
+-- Typing the lot is a choice now, or the row would fall back to 2.
+Posting:ApplyQuantity(LineFor(LINEN), 32)
+check("all of them typed on the row stays all", LineFor(LINEN).postQuantity, 32)
+bags[0][3] = { itemID = LINEN, stackCount = 10 }
+check("and still all when more come in", LineFor(LINEN).postQuantity, 42)
+
+Fresh(2)
+Posting:ApplyQuantity(LineFor(LINEN), 5)
+check("another number on the row wins", LineFor(LINEN).postQuantity, 5)
+Posting:ApplyQuantity(LineFor(LINEN), 1)
+check("a smaller one too", LineFor(LINEN).postQuantity, 1)
+
+-- Blackthornes UI's Sell form (Read/Tradeskills.lua, KeepQuantity) sends
+-- the item alone.
+Fresh(2)
+Posting:ClearChosenQuantity(LINEN)
+check("all of them typed in the other window's form stays all", LineFor(LINEN).postQuantity, 32)
+
+-- Holding no more than the number is not a wish for all of them later.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 2 } } }
+Posting:ApplyQuantity(LineFor(LINEN), 2)
+bags[0][1].stackCount = 12
+check("2 of 2 is still 2 after more come in", LineFor(LINEN).postQuantity, 2)
+
+-- List Next puts the number up once and goes on.
+Fresh(2)
+prices[LINEN].market = 9000
+bags = { [0] = { { itemID = LINEN, stackCount = 10 }, { itemID = SWORD, stackCount = 1 },
+    { itemID = SWORD, stackCount = 1 }, { itemID = SWORD, stackCount = 1 } } }
+check("List Next starts with the linen", Next(), LINEN)
+check("two items to list", (Posting:GetSummary({ includeAll = true })), 2)
+Listed(LINEN, 2)
+bags[0][1].stackCount = 8
+check("2 up, so it goes on to the next item", Next(), SWORD)
+check("and counts one item less", (Posting:GetSummary({ includeAll = true })), 1)
+check("the row stays, for its own List button", LineFor(LINEN).postQuantity, 2)
+Listed(SWORD, 1)
+check("gear goes up one at a time until 2 are up", Next(), SWORD)
+Listed(SWORD, 1)
+check("then nothing is left for List Next", Next(), nil)
+Posting:ApplyQuantity(LineFor(LINEN), 8)
+check("asking for all of one brings it back", Next(), LINEN)
+Posting:ForgetChecks()
+Posting.chosenQuantity = {}
+check("the next visit starts over", Next(), LINEN)
+Listed(LINEN, 2)
+amount = 0
+check("back to all, it lists the rest", Next(), LINEN)
+
+-- A new number typed after its listing went up is a new ask.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 5)
+Posting:ApplyQuantity(LineFor(LINEN), 3)
+check("3 typed after 5 went up lists 3 more", Next(), LINEN)
+Listed(LINEN, 3)
+Posting:ApplyQuantity(LineFor(LINEN), 3)
+check("the same 3 again is no new ask", Next(), nil)
+
+-- Listed but not confirmed yet, with Fast Listing off: the same 2 would
+-- go up twice.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Posting.pending = { itemID = LINEN }
+local waiting, settling = Posting:GetNextPostable({ includeAll = true })
+check("one still being confirmed waits", waiting, nil)
+check("and List Next can say so", settling, true)
+Posting.pending = nil
+
+-- Potential Sale Total stays put as things are listed.
+local function Left() return (ns.SaleTotal.Left(Posting:GetPostable({ includeAll = true }))) end
+check("the total counts the 2 to list", Left(), 2 * LineFor(LINEN).unitPrice)
+Listed(LINEN, 2)
+check("and none of the rest once they are up", Left(), 0)
+
+-- Only the rest of the number, when part of it is up already.
+Fresh(5)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 3)
+check("3 of 5 are up, so 2 are left to list", LineFor(LINEN).postQuantity, 2)
+check("and List Next still offers them", Next(), LINEN)
+Posting:ApplyQuantity(LineFor(LINEN), 5)
+check("5 typed on that row lists 5", LineFor(LINEN).postQuantity, 5)
+
+-- The other window hands over a typed number after its listing counted.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 5)
+Posting:SetChosenQuantity(LINEN, 5)
+check("a number handed over late does not list twice", Next(), nil)
+
+-- The read back never answered: counted, so the same 2 don't go up twice.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Posting.pending = { itemID = LINEN, quantity = 2, unitPrice = 40, isCommodity = true, startedAt = 0 }
+Posting:ResolvePending(nil)
+Posting.pending = nil
+check("a listing nothing is known about is counted", Next(), nil)
+
+-- The auction house closed before the read back settled.
+for _, posted in ipairs({ 1, false }) do
+    Fresh(2)
+    bags = { [0] = { { itemID = LINEN, stackCount = 8 } } }
+    Posting.pending = { itemID = LINEN, quantity = 2, unitPrice = 40, isCommodity = true, startedAt = 0 }
+    Posting:ForgetChecks()
+    Posting:ResolvePending(posted or nil, posted and true)
+    Posting.pending = nil
+    check("last visit's listing does not count in the next one", Next(), LINEN)
+end

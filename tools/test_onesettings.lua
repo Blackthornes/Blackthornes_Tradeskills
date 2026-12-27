@@ -356,6 +356,27 @@ if undercutBox then
     check("Enter saves it", settings.undercutCopper == 25, tostring(settings.undercutCopper))
 end
 
+-- List This Many: empty is all of them, and so is 0.
+local amountHolder = TSControl("auction", "List This Many:")
+local amountBox
+for _, child in ipairs(amountHolder and amountHolder.children or {}) do
+    if child.editBox then amountBox = child end
+end
+check("List This Many has its number box", amountBox ~= nil)
+if amountBox then
+    settings.listAmount = 0
+    One:Refresh()
+    check("it starts empty, showing All", amountBox.editBox:GetText() == "", amountBox.editBox:GetText())
+    amountBox:SetValue(2)
+    check("a number is saved", settings.listAmount == 2, tostring(settings.listAmount))
+    amountBox.editBox:SetFocus()
+    amountBox:SetValue(0)
+    check("0 is all of them", settings.listAmount == 0 and amountBox.editBox:GetText() == "", amountBox.editBox:GetText())
+    amountBox:SetValue(3)
+    amountBox:SetValue(nil)
+    check("so is an empty box", settings.listAmount == 0, tostring(settings.listAmount))
+end
+
 -- Rows write the keys they always have.
 local chatRow = TSControl("chat", "Trade Requests in Chat:")
 chatRow:GetScript("OnClick")(chatRow)
