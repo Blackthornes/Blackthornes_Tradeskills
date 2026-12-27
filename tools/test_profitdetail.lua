@@ -84,6 +84,8 @@ local function Label()
         IsShown = function(self) return self.shown end,
         SetText = function(self, value) self.text = tostring(value) end,
         SetTextColor = function() end,
+        -- How far down its parent a summary row sits.
+        SetPoint = function(self, _, _, y) self.y = y end,
     })
     labels[#labels + 1] = label
     return label
@@ -109,6 +111,7 @@ local function Frame()
         Show = function(self) self.shown = true end,
         Hide = function(self) self.shown = false end,
         SetShown = function(self, v) self.shown = v and true or false end,
+        IsShown = function(self) return self.shown end,
         SetScript = function(self, name, fn) self.scripts[name] = fn end,
     })
 end
@@ -367,14 +370,33 @@ local function ListBottom()
     return headingBottom - 6 - lines * 16
 end
 
+-- Where the first price line that shows starts. The hidden rows leave their
+-- room empty above it.
+local SUMMARY_ROWS = { "Can Make:", "Skill Up:", "None Listed:", "Your Listing:", "You Post At:",
+    "Auction Cut:", "Deposit:", "Materials:", "If Sold at AH:", "If Vendored:", "If Disenchanted:",
+    "Craft Time:", "A Day:", "An Hour:", "Best Plan:" }
+local function PricesTop(rowsOfRoom)
+    local first, shown = nil, 0
+    for _, text in ipairs(SUMMARY_ROWS) do
+        local row = Row(text)
+        if row and row.shown then
+            shown = shown + 1
+            first = math.max(first or row.y, row.y)
+        end
+    end
+    return summaryBottom + rowsOfRoom * 17 + first, shown
+end
+
+-- The rows that show for this craft: with gold an hour, 10 of 15.
 local function Pick(id, linesOfRoom)
-    -- The summary with gold an hour is 15 rows of 17.
     headingBottom = 500
-    summaryBottom = headingBottom - 6 - linesOfRoom * 16 - 15 * 17
+    summaryBottom = headingBottom - 6 - linesOfRoom * 16 - 10 * 17
     analyses[1] = setmetatable({ recipeID = id, hourPlans = { best = { kind = "buy", perHour = 900 } } },
         { __index = analyses[1] })
     list.opts.onClick(analyses[1], 1, "LeftButton")
-    return summaryBottom + 15 * 17
+    local top, shown = PricesTop(15)
+    check("ten price lines show", shown == 10)
+    return top
 end
 
 local top = Pick(5, 3.5)
@@ -387,6 +409,44 @@ check("and it ends above the price lines", ListBottom() >= top)
 
 top = Pick(7, 0.5)
 check("with no room, nothing is drawn over the prices", LinesShown() == 0 and not moreFrame.shown)
+
+print("\na short pane with three materials")
+
+-- Seen in a player's screenshot: "+3 more materials" and nothing else, over
+-- several empty lines. The room the hidden price lines leave at the top of
+-- the summary counted as taken.
+local three = { reagents[1], reagents[2], reagents[3] }
+local function PickThree(id, height, more)
+    headingBottom = 500
+    summaryBottom = headingBottom - height
+    local fields = { recipeID = id, hourPlans = {}, cost = { reagents = three } }
+    for key, value in pairs(more or {}) do fields[key] = value end
+    analyses[1] = setmetatable(fields, { __index = analyses[1] })
+    list.opts.onClick(analyses[1], 1, "LeftButton")
+end
+
+-- The summary's 13 rows start 30 under the heading, and 5 of them are hidden.
+PickThree(8, 30 + 13 * 17)
+local pricesTop, pricesShown = PricesTop(13)
+check("eight price lines show", pricesShown == 8)
+check("all three materials are listed", LinesShown() == 3)
+check("with no more line", not moreFrame.shown)
+check("and they end above the price lines", ListBottom() >= pricesTop)
+
+-- The graph puts more price lines away. They are back before the materials
+-- are drawn, so the list must not count their room.
+settings.profitShowsGraph = true
+PickThree(9, 30 + 8 * 17)
+check("the graph takes the materials' place", LinesShown() == 0 and not moreFrame.shown)
+settings.profitShowsGraph = false
+PickThree(10, 30 + 8 * 17)
+check("back from the graph, only what fits is listed", LinesShown() == 0 and moreFrame.shown)
+check("above the price lines", ListBottom() >= (PricesTop(13)))
+
+-- No price, no summary: the whole space is the materials'.
+PickThree(11, 6 + 3 * 16 + 4, { priceable = false, reason = "no price" })
+check("a craft with no price lists them where the summary would be", LinesShown() == 3)
+analyses[1] = setmetatable({ recipeID = 12, priceable = true, cost = { reagents = reagents } }, { __index = analyses[1] })
 
 summaryBottom = nil
 headingBottom, summaryTop = 400, 200
