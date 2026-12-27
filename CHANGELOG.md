@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.87.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **List This Many:** Pick how many of each item your Sell list puts up. List Next lists that many, then goes on to the next item. Leave the box empty to list all of them. It's in Settings, on the Auction House page.
+
 ## 1.86.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
