@@ -36,6 +36,7 @@ ns.Recipes = {
     GetAll = function() return recipes end,
 }
 
+ns.Util = {}
 ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
