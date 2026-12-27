@@ -402,3 +402,27 @@ local function Left() return (ns.SaleTotal.Left(Posting:GetPostable({ includeAll
 check("the total counts the 2 to list", Left(), 2 * LineFor(LINEN).unitPrice)
 Listed(LINEN, 2)
 check("and none of the rest once they are up", Left(), 0)
+
+-- Only the rest of the number, when part of it is up already.
+Fresh(5)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 3)
+check("3 of 5 are up, so 2 are left to list", LineFor(LINEN).postQuantity, 2)
+check("and List Next still offers them", Next(), LINEN)
+Posting:ApplyQuantity(LineFor(LINEN), 5)
+check("5 typed on that row lists 5", LineFor(LINEN).postQuantity, 5)
+
+-- The other window hands over a typed number after its listing counted.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Listed(LINEN, 5)
+Posting:SetChosenQuantity(LINEN, 5)
+check("a number handed over late does not list twice", Next(), nil)
+
+-- The read back never answered: counted, so the same 2 don't go up twice.
+Fresh(2)
+bags = { [0] = { { itemID = LINEN, stackCount = 10 } } }
+Posting.pending = { itemID = LINEN, quantity = 2, unitPrice = 40, isCommodity = true, startedAt = 0 }
+Posting:ResolvePending(nil)
+Posting.pending = nil
+check("a listing nothing is known about is counted", Next(), nil)

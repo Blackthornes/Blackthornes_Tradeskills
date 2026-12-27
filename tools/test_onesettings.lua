@@ -369,6 +369,7 @@ if amountBox then
     check("it starts empty, showing All", amountBox.editBox:GetText() == "", amountBox.editBox:GetText())
     amountBox:SetValue(2)
     check("a number is saved", settings.listAmount == 2, tostring(settings.listAmount))
+    amountBox.editBox:SetFocus()
     amountBox:SetValue(0)
     check("0 is all of them", settings.listAmount == 0 and amountBox.editBox:GetText() == "", amountBox.editBox:GetText())
     amountBox:SetValue(3)

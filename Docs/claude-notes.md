@@ -7511,5 +7511,6 @@ Keep in Stock (`maxPostedPerItem`) is about restocking and has no part here.
   the count; `SaleTotal:NoteListed` calls it, since both auction house
   windows report what went up there. `ForgetChecks` clears it on closing, and
   a new number typed on the row starts it again. Such an item is out of
-  Potential Sale Total too (`SaleTotal.Left`).
+  Potential Sale Total too (`SaleTotal.Left`). Part of the number up already:
+  the row starts at the rest. A listing nobody can confirm counts as up.
 - Tested in `tools/test_quantity.lua` and `tools/test_onesettings.lua`.

@@ -967,7 +967,8 @@ function OnePage.auction(kit)
     kit:Switch(L["Check Prices Ahead:"], L["Checks prices on your Sell list when it opens, so one click lists an item."],
         OnKey("checkPricesAhead"), Writes("checkPricesAhead"))
     -- Empty (or 0) is all of them, as it always was.
-    Number(kit, L["List This Many:"], L["How many of each item your Sell list puts up, unless you change it on the item's row."],
+    local _, amountBox
+    _, amountBox = Number(kit, L["List This Many:"], L["How many of each item your Sell list puts up, unless you change it on the item's row."],
         { min = 0, max = 9999, allowEmpty = true, placeholder = L["All"],
             placeholderColor = "muted" },
         function()
@@ -976,6 +977,8 @@ function OnePage.auction(kit)
         end,
         function(value)
             Put("listAmount", value or 0)
+            -- 0 reads as All at once, also while the box has the keyboard.
+            if value == 0 then amountBox:SetValue(nil, true) end
             PostRefresh()
             kit:Sync()
         end)

@@ -989,6 +989,11 @@ function Posting:GetChosenQuantity(itemID, maxQuantity)
     local chosen = itemID and self.chosenQuantity[itemID] or self:ListAmount()
     if not chosen then return maxQuantity end
 
+    -- Part of it went up this visit already (3 of 5, then more were made):
+    -- only the rest of the number is left to list.
+    local listed = self:ListedSoFar(itemID)
+    if listed < chosen then chosen = chosen - listed end
+
     return math.max(1, math.min(chosen, maxQuantity))
 end
 
@@ -1003,9 +1008,12 @@ function Posting:SetChosenQuantity(itemID, quantity)
     if not quantity then return end
 
     quantity = math.max(1, math.floor(quantity))
-    -- A new number on the row is a new ask: List Next lists that many more.
-    if quantity ~= (self.chosenQuantity[itemID] or self:ListAmount()) and rawget(self, "listedCount") then
-        self.listedCount[itemID] = nil
+    -- A new number is a new ask: List Next lists that many more. Not when
+    -- just that many went up: Blackthornes UI's Sell form hands over the
+    -- number typed a moment late, maybe after its listing was counted.
+    if quantity ~= (self.chosenQuantity[itemID] or self:ListAmount())
+            and quantity ~= self:ListedSoFar(itemID) then
+        self:ForgetListed(itemID)
     end
     self.chosenQuantity[itemID] = quantity
     Posting.changes = (Posting.changes or 0) + 1
@@ -1034,15 +1042,25 @@ function Posting:CountListed(itemID, quantity)
     Posting.changes = (Posting.changes or 0) + 1
 end
 
+function Posting:ForgetListed(itemID)
+    local counts = rawget(self, "listedCount")
+    if type(counts) == "table" then counts[itemID] = nil end
+end
+
+--- How many of an item this visit has listed, with List This Many set; 0
+--- without it.
+function Posting:ListedSoFar(itemID)
+    local counts = self:ListAmount() and rawget(self, "listedCount")
+    return type(counts) == "table" and itemID and counts[itemID] or 0
+end
+
 --- With List This Many set, has this visit listed that many (or the row's
 --- own number)? Then List Next goes on to the next item, or 2 of 10 would
 --- go up again and again until none were left. The row's List still works.
 function Posting:ListedItsAmount(itemID)
     local amount = self:ListAmount()
     if not amount or not itemID then return false end
-    local counts = rawget(self, "listedCount")
-    local listed = type(counts) == "table" and counts[itemID] or 0
-    return listed >= (self.chosenQuantity[itemID] or amount)
+    return self:ListedSoFar(itemID) >= (self.chosenQuantity[itemID] or amount)
 end
 
 --- Change how many a line will list, and everything that follows from it.
@@ -1056,6 +1074,8 @@ function Posting:ApplyQuantity(line, quantity)
 
     local maxQuantity = line.maxQuantity or line.count or 1
 
+    -- Another number than the row shows is always a new ask.
+    if tonumber(quantity) and tonumber(quantity) ~= line.postQuantity then self:ForgetListed(line.itemID) end
     self:SetChosenQuantity(line.itemID, quantity)
     quantity = self:GetChosenQuantity(line.itemID, maxQuantity)
 
@@ -3456,6 +3476,10 @@ function Posting:ResolvePending(posted, appeared, target)
         self:NoteRow("listedAt", pending.itemID)
     elseif posted and not (posted > 0 and not pending.idsBefore) then
         self:NoteRow("missedAt", pending.itemID)
+    else
+        -- No telling whether it went up. Counted as if it did, so List Next
+        -- does not put the same number up twice (List This Many).
+        self:CountListed(pending.itemID, pending.quantity or 1)
     end
 
     if several and posted and gained >= pending.quantity then
