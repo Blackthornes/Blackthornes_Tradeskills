@@ -45,6 +45,11 @@ def main():
             or not cbp.applies(shared, os.path.join(cbp.ROOT, "UI", "GlassLook.lua"))
             or cbp.applies(shared, "UI/Widgets.lua")):
         failures.append("a pattern for the shared files reads the wrong files")
+    # A pattern for secure buttons is looked for only where one is made.
+    secure = {"with": cbp.SECURE_FILES}
+    if (not cbp.applies(secure, "UI/A.lua", 'CreateFrame("Button", nil, frame, "SecureActionButtonTemplate")')
+            or cbp.applies(secure, "UI/A.lua", 'CreateFrame("Button", nil, frame)')):
+        failures.append("a pattern for secure buttons reads the wrong files")
     for line in failures:
         print("FAIL", line)
     return 1 if failures else 0
