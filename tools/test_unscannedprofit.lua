@@ -40,6 +40,7 @@ ns.Inventory = {
     GetBagCount = function() return 0 end,
     GetBankCount = function() return 0 end,
     GetOwnedCount = function() return 0 end,
+    GetAltTotal = function() return 0 end,
 }
 
 local auction = { [LEATHER] = 100 }

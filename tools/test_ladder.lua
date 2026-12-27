@@ -237,6 +237,82 @@ do
     ns.Profit.Analyse = analyse
 end
 
+print("\na dear listing past the fair ones (a player's report, 2026-12-27)")
+do
+    Reset()
+    local analyse, get = ns.Profit.Analyse, ns.Inventory.GetBagCount
+    local bags, bank = 0, 0
+    ns.Inventory.GetBagCount = function(_, id) return id == CLOTH and bags or 0 end
+    ns.Inventory.GetBankCount = function(_, id) return id == CLOTH and bank or 0 end
+    -- As the Profit tab has one craft: 2 Linen, sold for 100.
+    ns.Profit.Analyse = function()
+        local one = Cost:GetReagentCost(CLOTH, 2)
+        return { priceable = true, totalCost = one, profit = 100 - one }
+    end
+    -- 10 fair ones, then a joke.
+    Scan(CLOTH, { Listing(10, 10), Listing(90000, 5) })
+    Queue:Add(BOLT_RECIPE, 10)          -- 20 Linen
+    local function Row()
+        for _, priced in pairs(Queue:GetEntryCosts()) do return priced end
+    end
+
+    bags = 20
+    check("all in the bags: nothing to buy", Line(CLOTH).shortfall, 0)
+    check("materials cost ten times one craft's", Row().cost, 10 * 20)
+    check("and so does the profit", Row().profit, 10 * 80)
+    check("the footer says the same", Queue:GetTotals().cost, 200)
+    bags, bank = 5, 15
+    check("in the bank counts as owned too", Row().cost, 200)
+
+    bags, bank = 12, 0
+    check("8 still to buy stay in the fair ones", Row().cost, 200)
+    check("as To buy has them", Line(CLOTH).estimatedCost, 80)
+    bags = 5
+    check("15 still to buy: 10 fair, 5 dear, and the 5 owned", Row().cost, 100 + 5 * 90000 + 50)
+    check("To buy is the same without the owned", Line(CLOTH).estimatedCost, 100 + 5 * 90000)
+
+    -- Two crafts of the same cloth share what is owned, and the listings.
+    RECIPES[1] = { recipeID = 1, name = "Linen Bandage", outputItemID = 1251,
+        quantityMin = 1, quantityMax = 1, reagents = { { itemID = CLOTH, quantity = 1 } } }
+    Queue:Add(1, 10)                    -- 30 Linen in all
+    bags = 20
+    local _, bolt = Queue:Find(BOLT_RECIPE)
+    local _, bandage = Queue:Find(1)
+    local costs = Queue:GetEntryCosts()
+    check("the first craft uses the owned ones", costs[bolt].cost, 200)
+    check("the second buys the fair ones", costs[bandage].cost, 100)
+    check("both owned in full", (function() bags = 30 return Queue:GetTotals().cost end)(), 300)
+    Queue:Remove(1)
+    RECIPES[1] = nil
+
+    -- The bags free: only what is not in them costs anything.
+    settings.valueOwnedMaterials = false
+    bags = 20
+    check("bags free: nothing", Row().cost, 0)
+    bags, bank = 5, 15
+    check("bags free: the bank's at the fair price", Row().cost, 150)
+    settings.valueOwnedMaterials = true
+
+    -- Bought the ten fair ones since the scan: the rest are dear in both.
+    bags, bank = 10, 0
+    AHBuys:GetPaidList(true)[1] = { itemID = CLOTH, quantity = 10, paid = 100, at = clock }
+    check("To buy passes over the ones bought", Line(CLOTH).estimatedCost, 10 * 90000)
+    check("and so does the row", Row().cost, 10 * 90000 + 10 * 10)
+
+    -- Asked to buy 20 more for something else: the owned ones still count.
+    Reset()
+    Scan(CLOTH, { Listing(10, 10), Listing(90000, 5) })
+    Queue:Add(BOLT_RECIPE, 10)
+    bags = 20
+    local buys = Queue.GetBuys
+    Queue.GetBuys = function() return { { itemID = CLOTH, count = 20 } } end
+    check("a buy asked for apart does not make the craft dear", Row().cost, 200)
+    Queue.GetBuys = buys
+
+    ns.Inventory.GetBagCount, ns.Inventory.GetBankCount = get, function() return 0 end
+    ns.Profit.Analyse = analyse
+end
+
 print("\ngold that leaves after the purchase event")
 do
     Reset()

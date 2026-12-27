@@ -2536,6 +2536,16 @@ function Queue:GetCraftTime(list)
     return result
 end
 
+--- Units bought since the item's last scan: its listings still show them,
+--- though they are gone.
+local function BoughtSinceScan(itemID)
+    local record = ns.Prices.Get and ns.Prices:Get(itemID)
+    if ns.AHBuys and ns.AHBuys.BoughtSince and type(record) == "table" and record.seen then
+        return ns.AHBuys:BoughtSince(itemID, record.seen)
+    end
+    return 0
+end
+
 --- What each queued craft costs and earns for all the times it is queued.
 --
 -- One craft's cost times the count is right unless "Charge market price" is
@@ -2584,14 +2594,37 @@ function Queue:BuildEntryCosts()
     -- cost more than 20 x 10s, as To buy says. The listings are shared
     -- down the queue, so two crafts using the same cloth do not both buy
     -- the cheap ones.
+    --
+    -- Only what is still to buy goes up them. One already owned costs what
+    -- it does in a single craft, as the Profit tab has it: ten crafts with
+    -- every material in the bags ran past the fair listings into one at
+    -- hundreds of gold and showed a huge loss (a player's report,
+    -- 2026-12-27). What is covered is taken from To buy itself, so the two
+    -- agree, and is shared out down the queue, sub-crafts included.
+    local covered = {}
+    for itemID, needed in pairs(needs) do covered[itemID] = needed end
+    for _, line in ipairs(self:GetShoppingList()) do
+        if covered[line.itemID] then
+            local asked = 0
+            for _, buy in ipairs(line.buys or {}) do asked = asked + (buy.count or 0) end
+            covered[line.itemID] = math.max(0, covered[line.itemID] + asked - line.shortfall)
+        end
+    end
+    local function TakeCovered(itemID, needed)
+        local taken = math.min(needed, covered[itemID] or 0)
+        covered[itemID] = (covered[itemID] or 0) - taken
+        return taken
+    end
+
     local boughtSoFar = {}
     local function BuyMore(reagent, more)
         if more <= 0 then return 0 end
         local itemID, unit, source = reagent.itemID, reagent.unitCost or 0, reagent.source
         local before = boughtSoFar[itemID] or 0
         boughtSoFar[itemID] = before + more
-        local was = ns.Cost:CostOfMany(itemID, before, unit, source) or unit * before
-        local now = ns.Cost:CostOfMany(itemID, before + more, unit, source) or unit * (before + more)
+        local skip = BoughtSinceScan(itemID)
+        local was = ns.Cost:CostOfMany(itemID, before, unit, source, skip) or unit * before
+        local now = ns.Cost:CostOfMany(itemID, before + more, unit, source, skip) or unit * (before + more)
         return now - was
     end
 
@@ -2599,6 +2632,13 @@ function Queue:BuildEntryCosts()
         local analysis = not entry.isDependency and EntryProfit(entry)
         local count = entry.quantity
         local cost
+
+        if entry.isDependency then
+            local recipe = ns.Recipes:GetAny(entry.recipeID)
+            for _, reagent in ipairs(recipe and recipe.reagents or {}) do
+                TakeCovered(reagent.itemID, reagent.quantity * count)
+            end
+        end
 
         -- The materials are costed even when what the craft makes has no
         -- price (an enchant makes no item at all): the footer's materials
@@ -2636,8 +2676,13 @@ function Queue:BuildEntryCosts()
                         bagsLeft[itemID] = bagsLeft[itemID] - free
                     end
 
+                    local toBuy = needed - TakeCovered(itemID, needed)
                     if not reagent.crafted and (reagent.source == "buy" or reagent.source == "mine") then
-                        cost = cost + BuyMore(reagent, needed - free)
+                        toBuy = math.min(toBuy, needed - free)
+                        local owned = needed - free - toBuy
+                        local each = (reagent.lineCost or unit * reagent.quantity)
+                            / math.max(1, reagent.quantity)
+                        cost = cost + BuyMore(reagent, toBuy) + math.floor(each * owned + 0.5)
                     else
                         cost = cost + unit * (needed - free)
                     end
@@ -2875,12 +2920,7 @@ function Queue:BuildShoppingList(scope)
             -- (Prices:GetCostFor), past the ones bought since it.
             local auctionCost
             if auction and shortfall > 0 and ns.Prices.GetCostFor then
-                local skip = 0
-                local record = ns.Prices:Get(itemID)
-                if ns.AHBuys and ns.AHBuys.BoughtSince and type(record) == "table" and record.seen then
-                    skip = ns.AHBuys:BoughtSince(itemID, record.seen)
-                end
-                auctionCost = ns.Prices:GetCostFor(itemID, shortfall, skip)
+                auctionCost = ns.Prices:GetCostFor(itemID, shortfall, BoughtSinceScan(itemID))
             end
             local auctionEach = auctionCost and math.floor(auctionCost / shortfall + 0.5) or auction
 
