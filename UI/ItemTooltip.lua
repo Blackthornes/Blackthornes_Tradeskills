@@ -1273,8 +1273,9 @@ function ItemTooltip:DisenchantLine(itemID)
     if partial then text = L.Format("%s or more", text) end
 
     -- A price, so it follows Value on Tooltips (a player's report,
-    -- 2026-11-24: no setting hid it).
-    return ValueLine({ L["Disenchant value"], text })
+    -- 2026-11-24: no setting hid it). Purple, name and amount, so it stands
+    -- out from the other prices (2026-12-28).
+    return ValueLine({ L["Disenchant value"], text, color = "disenchant", labelColor = "disenchant" })
 end
 
 --- Does the character playing disenchant? The client's spell checks first;
@@ -1416,12 +1417,13 @@ local function Component(hex, first)
     return (tonumber(hex:sub(first, first + 1), 16) or 255) / 255
 end
 
---- Put one `{ label, value, muted }` line on a tooltip.
+--- Put one `{ label, value, muted }` line on a tooltip. `color` tints the
+--- value and `labelColor` the label, both keys in ns.COLORS.
 local function WriteLine(tooltip, line)
     local add = Field(tooltip, "AddDoubleLine")
     if type(add) ~= "function" then return end
 
-    local labelColor = ns.COLORS.accent
+    local labelColor = (line.labelColor and ns.COLORS[line.labelColor]) or ns.COLORS.accent
     local valueColor = (line.color and ns.COLORS[line.color])
         or (line[3] and ns.COLORS[STALE_COLOR]) or ns.COLORS.text
 
@@ -1622,13 +1624,16 @@ local function ToRGB(hex)
     return { Component(hex, 3), Component(hex, 5), Component(hex, 7) }
 end
 
---- One `{ label, value, muted, color = }` line as the block takes it.
+--- One `{ label, value, muted, color =, labelColor = }` line as the block
+--- takes it.
 function ItemTooltip.ToBlock(line)
     local right = line[2]
     if right == "" then right = nil end
     local rightColor = (line.color and ToRGB(ns.COLORS[line.color]))
         or (line[3] and ToRGB(ns.COLORS[STALE_COLOR])) or nil
-    return { ItemTooltip.BlockLabel(line[1]), right, rightColor = rightColor, shift = line.shift or nil }
+    local leftColor = line.labelColor and ToRGB(ns.COLORS[line.labelColor]) or nil
+    return { ItemTooltip.BlockLabel(line[1]), right, leftColor = leftColor, rightColor = rightColor,
+        shift = line.shift or nil }
 end
 
 --- The bag and slot a tooltip's owner is, when it is a bag slot: where

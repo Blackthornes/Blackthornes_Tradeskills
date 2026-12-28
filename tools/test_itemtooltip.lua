@@ -23,6 +23,7 @@ ns.COLORS = {
   accent = "ffc8a44d",
   muted  = "ff7a8089",
   text   = "ffe6e8ec",
+  disenchant = "ffbd85ff",
 }
 
 ns.Print = function() end
@@ -362,6 +363,24 @@ do
   labels = {}
   for _, l in ipairs(ItemTooltip:LinesFor(LINEN_CLOTH, nil)) do labels[#labels + 1] = l[1] end
   check("value on shows it", table.concat(labels, ","):find("Disenchant value", 1, true) ~= nil, true)
+  -- Purple, name and amount, on the block and on the tooltip written
+  -- without it; every other price keeps its colors (2026-12-28).
+  local function Hex(c) return c and ("%02x%02x%02x"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
+  for _, l in ipairs(ItemTooltip:LinesFor(LINEN_CLOTH, nil)) do
+    local block = ItemTooltip.ToBlock(l)
+    local purple = l[1] == "Disenchant value"
+    check(block[1] .. " name color", Hex(block.leftColor), purple and "bd85ff" or nil)
+    check(block[1] .. " amount color", Hex(block.rightColor), purple and "bd85ff" or nil)
+  end
+  local tip, drawn = Tooltip(LINEN_CLOTH), {}
+  local add = tip.AddDoubleLine
+  tip.AddDoubleLine = function(self, left, right, lr, lg, lb, rr, rg, rb)
+    drawn[left] = Hex({ lr, lg, lb }) .. " " .. Hex({ rr, rg, rb })
+    return add(self, left, right, lr, lg, lb, rr, rg, rb)
+  end
+  ItemTooltip:Decorate(tip, nil, nil)
+  check("written without the block, purple too", drawn["Disenchant value"], "bd85ff bd85ff")
+  check("the price beside it is not", drawn["Auction value"], "c8a44d e6e8ec")
   ns.settings.showValueOnItemTooltips = false
   ns.Disenchant = disenchant
 end
