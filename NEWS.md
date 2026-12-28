@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.89.1
+
+Fixes and changes:
+- Show Percent of Value on the game's auction house uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+
 ## 1.89.0
 
 - Disenchant Value: This line on item tooltips is purple.

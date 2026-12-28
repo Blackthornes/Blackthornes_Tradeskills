@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.89.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Show Percent of Value on the game's auction house uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+
 ## 1.89.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
