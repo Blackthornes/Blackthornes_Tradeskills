@@ -20,6 +20,10 @@
 -- A find is a deal when its price is at or under worth * Snipe Below
 -- (for "vendor", under the vendor price).
 --
+-- "of the Monkey" and "of the Wolf" share one item ID, so each suffix is a
+-- find of its own (`find.suffix`), judged by its own price and searched for
+-- and bought by its own key. Snipe.KeyOf tells finds and pool rows apart.
+--
 -- Gentle by design: one small search at a time at scan priority (AHQueue
 -- holds it while the player sells or buys), the cheapest page only, and the
 -- next one only after the last answered. Buying is one click a listing; a
@@ -419,7 +423,7 @@ function Snipe:Ignore(find)
         if other.itemID ~= id then kept[#kept + 1] = other end
     end
     self.finds = kept
-    if self.dinged then self.dinged[id] = nil end
+    if self.dinged then self.dinged[Snipe.KeyOf(find)] = nil end
     Moved()
     local label = (Util.GetItemLabel and Util.GetItemLabel(id)) or name
     if ns.Print then
@@ -428,8 +432,18 @@ function Snipe:Ignore(find)
     return true
 end
 
+--- What a find or a pool row is known by: its item ID, with its random
+--- suffix beside it when it has one.
+function Snipe.KeyOf(row)
+    local id = row.itemID or row.id
+    if row.suffix then return id .. ":" .. row.suffix end
+    return id
+end
+
 --- Worth of one unit, or nil when it is not watched. kind: priced, disenchant.
-function Snipe:WorthOf(itemID, mode)
+-- @param suffix  a random suffix, judged by its own price and never by the
+--   item's, which mixes every suffix together
+function Snipe:WorthOf(itemID, mode, suffix)
     mode = mode or self:Watch()
     if mode ~= "lists" and self:IsIgnored(itemID) then return nil end
     if mode == "vendor" then
@@ -466,19 +480,31 @@ function Snipe:WorthOf(itemID, mode)
         local class = ItemClass(itemID)
         if class == 2 or class == 4 then return nil end
     end
-    local ok, value = pcall(ns.Prices.GetValue, ns.Prices, itemID)
+    local ok, value
+    if suffix then
+        if not ns.Prices.GetSuffixOwnValue then return nil end
+        ok, value = pcall(ns.Prices.GetSuffixOwnValue, ns.Prices,
+            ("item:%d:0:0:0:0:0:%d"):format(itemID, suffix), "market")
+    else
+        ok, value = pcall(ns.Prices.GetValue, ns.Prices, itemID)
+    end
     if not (ok and type(value) == "number") then return nil end
     if value < self.MIN_WORTH then return nil end
     if ns.Prices.IsCredible and not ns.Prices.IsCredible(value) then return nil end
     -- A silly average (68,000g for a grey) made every listing look 100%
     -- under. One far above the cheapest listing the last scan saw is left out.
-    local low = Snipe.LastLow(itemID)
+    local low = Snipe.LastLow(itemID, suffix)
     if low and value > low * self.SILLY_OVER then return nil end
     return value
 end
 
 --- The cheapest listing the last scan saw, or nil.
-function Snipe.LastLow(itemID)
+function Snipe.LastLow(itemID, suffix)
+    if suffix then
+        local entry = ns.Prices.GetSuffixEntry and ns.Prices:GetSuffixEntry(itemID, suffix)
+        local price = entry and tonumber(entry.min)
+        return price and price > 0 and price or nil
+    end
     local record = ns.Prices and ns.Prices.Get and ns.Prices:Get(itemID)
     if type(record) ~= "table" then return nil end
     local low = ns.Prices.LowestListed and ns.Prices.LowestListed(record) or record.min
@@ -525,7 +551,8 @@ function Snipe.Better(a, b)
         x, y = a.deal or 0, b.deal or 0
     end
     if x ~= y then return x > y end
-    return (a.itemID or 0) < (b.itemID or 0)
+    if a.itemID ~= b.itemID then return (a.itemID or 0) < (b.itemID or 0) end
+    return (a.suffix or 0) < (b.suffix or 0)
 end
 
 --- Percent under worth, for sorting and showing.
@@ -555,6 +582,24 @@ function Snipe:BuildListPool()
         end
     end
     return Snipe.OrderPool(out), onLists
+end
+
+--- Add an item's random suffixes to the pool: those the last scan saw at or
+--- near a deal, so a pass is not made long by every suffix ever seen.
+function Snipe:PoolSuffixes(itemID, mode, since, pct)
+    local record = since and ns.Prices.EachSuffixPrice and ns.Prices.Get and ns.Prices:Get(itemID)
+    if type(record) ~= "table" or not record.suffixes then return end
+    for suffix, seen, low, rival, quantity in ns.Prices.EachSuffixPrice(record) do
+        if (tonumber(seen) or 0) >= since then
+            local price = Snipe.ScanPrice({ quantity = quantity, rivalMin = rival, min = low, ownMin = record.ownMin,
+                ignoredLow = low ~= record.ownMin and low or nil })
+            local worth = price and self:WorthOf(itemID, mode, suffix)
+            if worth and price <= Snipe.DealLine(worth, mode, pct) * self.HOT_NEAR then
+                pool[#pool + 1] = { id = itemID, suffix = suffix, worth = worth, listed = true, hot = true,
+                    scan = { price = price, qty = tonumber(quantity) or 1 } }
+            end
+        end
+    end
 end
 
 function Snipe:BuildPool(done)
@@ -613,6 +658,7 @@ function Snipe:BuildPool(done)
                     -- With no scan to go by, every item comes up every pass.
                     hot = not since or (listed and Snipe.IsHot(ids[i], worth, mode, pct)) or false }
             end
+            self:PoolSuffixes(ids[i], mode, since, pct)
             if reads >= self.READS_A_FRAME then last = i; break end
         end
         at = last + 1
@@ -637,7 +683,8 @@ function Snipe.OrderPool(list)
     end
     local function Dearer(a, b)
         if a.worth ~= b.worth then return a.worth > b.worth end
-        return a.id < b.id
+        if a.id ~= b.id then return a.id < b.id end
+        return (a.suffix or 0) < (b.suffix or 0)
     end
     table.sort(listed, Dearer)
     table.sort(rest, Dearer)
@@ -659,6 +706,22 @@ function Snipe.ScanPrice(record)
     if price and price > 0 then return price end
 end
 
+--- The most a deal costs, for this way of watching.
+function Snipe.DealLine(worth, kind, pct)
+    if kind == "lists" or kind == "vendor" then return worth end
+    return worth * (pct or 70) / 100
+end
+
+--- Did the last scan see random suffixes of this item? Its cheapest is then
+--- one of theirs, and no deal of the item's own.
+function Snipe.GoesBySuffix(record, since)
+    if not (record.suffixes and ns.Prices.EachSuffixPrice) then return false end
+    for _, seen, _, _, quantity in ns.Prices.EachSuffixPrice(record) do
+        if (tonumber(seen) or 0) >= since and (tonumber(quantity) or 0) > 0 then return true end
+    end
+    return false
+end
+
 --- A likely deal: the last scan's cheapest came near the deal line, or
 --- many were listed. It comes up every pass.
 function Snipe.IsHot(itemID, worth, kind, pct)
@@ -667,9 +730,7 @@ function Snipe.IsHot(itemID, worth, kind, pct)
     if (tonumber(record.quantity) or 0) >= Snipe.LISTED_A_LOT then return true end
     local low = Snipe.ScanPrice(record)
     if not (low and type(worth) == "number" and worth > 0) then return false end
-    local line = worth
-    if kind ~= "lists" and kind ~= "vendor" then line = worth * (pct or 70) / 100 end
-    return low <= line * Snipe.HOT_NEAR
+    return low <= Snipe.DealLine(worth, kind, pct) * Snipe.HOT_NEAR
 end
 
 --- Lay out the next pass: the last scan's finds first, then the likely
@@ -680,7 +741,7 @@ function Snipe:NewPass(first)
     local every = math.max(1, math.floor(self.COLD_EVERY or 1))
     local scanned = first and self.scanFirst or nil
     for i, row in ipairs(pool) do
-        if scanned and scanned[row.id] then
+        if scanned and scanned[Snipe.KeyOf(row)] then
             front[#front + 1] = row
         elseif row.hot then
             hot[#hot + 1] = row
@@ -732,18 +793,27 @@ function Snipe:FindsFromScan()
     local kind, pct = self:Watch(), self:Percent()
     local fresh = false
     for _, row in ipairs(pool) do
-        local record = ns.Prices:Get(row.id)
-        if type(record) == "table" and (tonumber(record.seen) or 0) >= since then
-            local price = Snipe.ScanPrice(record)
-            if price and not (ns.Prices.IsCredible and not ns.Prices.IsCredible(price))
+        local price, qty
+        if row.scan then
+            price, qty = row.scan.price, row.scan.qty
+        else
+            local record = ns.Prices:Get(row.id)
+            if type(record) == "table" and (tonumber(record.seen) or 0) >= since
+                and not Snipe.GoesBySuffix(record, since) then
+                price, qty = Snipe.ScanPrice(record), tonumber(record.quantity) or 1
+            end
+        end
+        if price then
+            local key = Snipe.KeyOf(row)
+            if not (ns.Prices.IsCredible and not ns.Prices.IsCredible(price))
                 and Snipe.IsDealFor(price, row.worth, kind, pct) and Snipe.Fits(price, self:Left())
-                and not self:WasGone(row.id, price) then
+                and not self:WasGone(key, price) then
                 self.finds[#self.finds + 1] = {
-                    itemID = row.id, price = price, qty = tonumber(record.quantity) or 1, worth = row.worth,
+                    itemID = row.id, suffix = row.suffix, price = price, qty = qty, worth = row.worth,
                     deal = Snipe.Deal(price, row.worth), kind = kind, want = row.want, fromScan = true,
                 }
-                self.scanFirst[row.id] = true
-                if self.dinged then self.dinged[row.id] = price end
+                self.scanFirst[key] = true
+                if self.dinged then self.dinged[key] = price end
                 fresh = true
             end
         end
@@ -878,6 +948,13 @@ local function Busy()
     return false
 end
 
+--- The auction house's key for an item, or for one random suffix of it.
+function Snipe.AuctionKey(itemID, suffix)
+    local key = C_AuctionHouse.MakeItemKey(itemID)
+    if not (key and suffix) then return key end
+    return C_AuctionHouse.MakeItemKey(itemID, key.itemLevel, suffix, key.battlePetSpeciesID)
+end
+
 function Snipe:Next()
     if not self.running or waiting or building then return end
     if #pool == 0 then
@@ -910,22 +987,23 @@ function Snipe:Next()
         if not self:DropMet() then return end
     end
 
-    local batch, keys, wants = {}, {}, {}
+    local batch, keys, wants, ids = {}, {}, {}, {}
     local last = math.min(#lane, cursor + self:BatchSize() - 1)
     for i = cursor, last do
         local row = lane[i]
         local ok, key = false, nil
-        if not self:Hides(row.id) then ok, key = pcall(C_AuctionHouse.MakeItemKey, row.id) end
+        if not self:Hides(row.id) then ok, key = pcall(Snipe.AuctionKey, row.id, row.suffix) end
         if ok and key then
             keys[#keys + 1] = key
-            batch[row.id] = row.worth
-            wants[row.id] = row.want
+            batch[Snipe.KeyOf(row)] = row.worth
+            wants[Snipe.KeyOf(row)] = row.want
+            ids[row.id] = true
         end
     end
     cursor = last + 1
     if #keys == 0 then return After(self.REST, function() Snipe:Next() end) end
 
-    local mine = { batch = batch, wants = wants, at = Now(), count = #keys }
+    local mine = { batch = batch, ids = ids, wants = wants, at = Now(), count = #keys }
     waiting = mine
     local mineSession = session
     ns.AHQueue:Request({
@@ -1031,11 +1109,12 @@ end
 --- Are these rows our own search's? A search the player made (or another
 --- addon made) lists items outside our batch; those rows are left alone, so
 --- a find is never dropped and found again because of them.
-function Snipe.OwnResults(rows, batch)
-    if type(batch) ~= "table" then return false end
+-- @param ids  the item IDs our search asked for, as keys
+function Snipe.OwnResults(rows, ids)
+    if type(ids) ~= "table" then return false end
     for _, row in ipairs(rows) do
         local id = row.itemKey and row.itemKey.itemID
-        if not (id and batch[id]) then return false end
+        if not (id and ids[id]) then return false end
     end
     return true
 end
@@ -1047,7 +1126,7 @@ function Snipe:OnBrowseResults()
     if not (C_AuctionHouse and C_AuctionHouse.GetBrowseResults) then return end
     local ok, rows = pcall(C_AuctionHouse.GetBrowseResults)
     if not (ok and type(rows) == "table") then return end
-    if not Snipe.OwnResults(rows, mine.batch) then return end
+    if not Snipe.OwnResults(rows, mine.ids) then return end
 
     -- Only part of the answer is in: the rest comes with
     -- AUCTION_HOUSE_BROWSE_RESULTS_ADDED, which calls this again and reads
@@ -1070,15 +1149,19 @@ function Snipe:OnBrowseResults()
     for _, row in ipairs(rows) do
         local key = row.itemKey
         local id = key and key.itemID
-        if id and mine.batch[id] and (key.itemSuffix or 0) == 0 and not self:Hides(id) then
+        local suffix = key and tonumber(key.itemSuffix) or 0
+        if suffix == 0 then suffix = nil end
+        local known = id and Snipe.KeyOf({ id = id, suffix = suffix })
+        if id and mine.batch[known] and not self:Hides(id) then
             local price = ns.Posting and ns.Posting.RivalFromRow
                 and ns.Posting.RivalFromRow(id, row.minPrice, row.containsOwnerItem)
                 or row.minPrice
             if type(price) == "number" and price > 0
                 and not (ns.Prices and ns.Prices.IsCredible and not ns.Prices.IsCredible(price)) then
-                local have = cheapest[id]
+                local have = cheapest[known]
                 if not have or price < have.price then
-                    cheapest[id] = { price = price, qty = row.totalQuantity or 1 }
+                    cheapest[known] = { itemID = id, suffix = suffix, itemKey = suffix and key or nil,
+                        price = price, qty = row.totalQuantity or 1 }
                 end
             end
         end
@@ -1096,22 +1179,23 @@ function Snipe:OnBrowseResults()
     -- wait and its place are kept), and the list is drawn again only when
     -- something on it changed.
     local byItem = {}
-    for _, find in ipairs(self.finds) do byItem[find.itemID] = find end
+    for _, find in ipairs(self.finds) do byItem[Snipe.KeyOf(find)] = find end
     local kept, fresh, changed = {}, false, false
     for _, find in ipairs(self.finds) do
-        if not mine.batch[find.itemID] or (not full and not cheapest[find.itemID]) then
+        local known = Snipe.KeyOf(find)
+        if not mine.batch[known] or (not full and not cheapest[known]) then
             kept[#kept + 1] = find
         end
     end
-    for id, hit in pairs(cheapest) do
-        local worth = mine.batch[id]
+    for known, hit in pairs(cheapest) do
+        local worth = mine.batch[known]
         if Snipe.IsDealFor(hit.price, worth, kind, pct) and Snipe.Fits(hit.price, self:Left())
-            and not self:WasGone(id, hit.price)
+            and not self:WasGone(known, hit.price)
             -- Got enough while the search was out: no find any more.
-            and (kind ~= "lists" or Snipe.Need(mine.wants and mine.wants[id], id) > 0
-                or (self.pending and self.pending.find and self.pending.find == byItem[id])) then
-            local find = byItem[id]
-            local want = mine.wants and mine.wants[id] or nil
+            and (kind ~= "lists" or Snipe.Need(mine.wants and mine.wants[known], hit.itemID) > 0
+                or (self.pending and self.pending.find and self.pending.find == byItem[known])) then
+            local find = byItem[known]
+            local want = mine.wants and mine.wants[known] or nil
             if find and find.kind == kind then
                 -- A live search saw it: no longer only from the last scan.
                 if find.fromScan then find.fromScan = nil; changed = true end
@@ -1127,17 +1211,18 @@ function Snipe:OnBrowseResults()
                 end
             else
                 find = {
-                    itemID = id, price = hit.price, qty = hit.qty, worth = worth,
+                    itemID = hit.itemID, suffix = hit.suffix, price = hit.price, qty = hit.qty, worth = worth,
                     deal = Snipe.Deal(hit.price, worth), kind = kind, want = want,
                 }
                 changed = true
             end
+            find.itemKey = hit.itemKey
             kept[#kept + 1] = find
             -- One ding a new item, and again only when it gets cheaper.
-            local rang = self.dinged and self.dinged[id]
+            local rang = self.dinged and self.dinged[known]
             if not rang or hit.price < rang then
                 fresh = true
-                if self.dinged then self.dinged[id] = hit.price end
+                if self.dinged then self.dinged[known] = hit.price end
             end
         end
     end
@@ -1157,16 +1242,17 @@ end
 function Snipe:NoteGone(find)
     if not (find and find.itemID and find.price) then return end
     self.gone = self.gone or {}
-    self.gone[find.itemID] = { price = find.price, at = Now() }
+    self.gone[Snipe.KeyOf(find)] = { price = find.price, at = Now() }
 end
 
 --- Was this item let go at this very price a short while ago? Another
 --- price is another listing, and after GONE_FOR it is looked at again.
-function Snipe:WasGone(itemID, price)
-    local gone = self.gone and self.gone[itemID]
+-- @param key  the find's Snipe.KeyOf
+function Snipe:WasGone(key, price)
+    local gone = self.gone and self.gone[key]
     if not gone then return false end
     if gone.price ~= price or Now() - gone.at >= self.GONE_FOR then
-        self.gone[itemID] = nil
+        self.gone[key] = nil
         return false
     end
     return true
@@ -1191,10 +1277,12 @@ end
 -- Buying: one listing a click
 --------------------------------------------------------------------------
 
-local function Drop(itemID)
+--- Take a buy's find off the list.
+local function Drop(pending)
+    local key = Snipe.KeyOf(pending.find or pending)
     local kept = {}
     for _, find in ipairs(Snipe.finds) do
-        if find.itemID ~= itemID then kept[#kept + 1] = find end
+        if Snipe.KeyOf(find) ~= key then kept[#kept + 1] = find end
     end
     Snipe.finds = kept
 end
@@ -1368,6 +1456,25 @@ function Snipe:Repricing()
     return p ~= nil and p.phase == "quoted" and p.refreshing ~= nil and not p.item
 end
 
+--- The link of one auction of a find with a random suffix, its stats in it:
+--- the readied listing's, else one the game gives for its key. Nil for a
+--- plain item, and when the game has none.
+function Snipe.LinkOf(find)
+    if not (find and find.suffix) then return nil end
+    local link = find.link
+    if not link and Util.HasFunction("C_AuctionHouse.GetItemKeySampleLink") then
+        local ok, given = pcall(function()
+            local key = find.itemKey or Snipe.AuctionKey(find.itemID, find.suffix)
+            local sample = C_AuctionHouse.GetItemKeySampleLink(key)
+            return sample:find("item:", 1, true) and sample
+        end)
+        link = ok and given or nil
+    end
+    -- So the card's own price lines are this suffix's.
+    if link and ns.Prices and ns.Prices.LearnSuffix then ns.Prices:LearnSuffix(link, find.suffix) end
+    return link
+end
+
 --- Is this item sold in stacks? True, false, or nil when nobody can say
 --- yet. Forever's GetItemCommodityStatus takes an item in the bags, never
 --- an item ID (asked with an ID it raises), so an ID alone used to read as
@@ -1458,7 +1565,8 @@ function Snipe:Buy(find, auto)
 
     -- Not known reads as a stack first: the answer's own event says which
     -- it is, and the other path picks it up (StackResults, ItemResults).
-    local stack = IsStack(find.itemID)
+    -- Gear with a random suffix is never a stack.
+    local stack = not find.suffix and IsStack(find.itemID)
     if stack == false then
         return self:AskItem(find, auto)
     end
@@ -1639,7 +1747,7 @@ function Snipe:StackResults(itemID)
     if units < 1 then
         if not anyDeal then
             self:NoteGone(find)
-            Drop(pending.itemID)
+            Drop(pending)
             Tell(pending, L["That auction is gone already."])
         else
             if pending.auto then find.retryAt = Now() + self.READY_KEEP end
@@ -1672,7 +1780,8 @@ function Snipe:AskItem(find, auto)
         if ns.UI and ns.UI.SearchAuctionHouse then ns.UI:SearchAuctionHouse(find.itemID, 1) end
         return
     end
-    local ok, key = pcall(C_AuctionHouse.MakeItemKey, find.itemID)
+    local ok, key = true, find.itemKey
+    if not key then ok, key = pcall(Snipe.AuctionKey, find.itemID, find.suffix) end
     if not (ok and key) then return end
     local mine = { itemID = find.itemID, phase = "asking", find = find, item = true, key = key, auto = auto }
     self.pending = mine
@@ -1716,6 +1825,8 @@ function Snipe:ItemResults(itemKey)
     local again = pending.phase == "quoted" and pending.refreshing ~= nil and not pending.stack
     if pending.stack or not (pending.phase == "asking" or again) then return end
     if named and named ~= pending.itemID then return end
+    -- Another suffix of the same item: some other search's answer.
+    if named and pending.find.suffix and itemKey.itemSuffix ~= pending.find.suffix then return end
     if named then Learn(pending.itemID, false) end
     if not (Util.HasFunction("C_AuctionHouse.GetNumItemSearchResults")
         and Util.HasFunction("C_AuctionHouse.GetItemSearchResultInfo")) then
@@ -1742,7 +1853,8 @@ function Snipe:ItemResults(itemKey)
                 if Snipe.IsDealFor(each, find.worth, find.kind, pct) then
                     anyDeal, deals = true, deals + 1
                     if buyout <= left and (not best or each < best.each) then
-                        best = { auctionID = info.auctionID, total = buyout, count = qty, each = each }
+                        best = { auctionID = info.auctionID, total = buyout, count = qty, each = each,
+                            link = info.itemLink }
                     end
                 end
             end
@@ -1751,7 +1863,7 @@ function Snipe:ItemResults(itemKey)
     if not best then
         if not anyDeal then
             self:NoteGone(find)
-            Drop(pending.itemID)
+            Drop(pending)
             Tell(pending, L["That auction is gone already."])
         else
             if pending.auto then find.retryAt = Now() + self.READY_KEEP end
@@ -1764,6 +1876,7 @@ function Snipe:ItemResults(itemKey)
     pending.refreshing = nil
     pending.phase, pending.total, pending.count, pending.auctionID = "quoted", best.total, best.count, best.auctionID
     pending.others = deals - 1
+    if find.suffix then find.link = best.link end
     Moved()
     self:KeepFresh(pending)
 end
@@ -1842,7 +1955,7 @@ function Snipe:PriceUpdated(total)
         end
     elseif not Snipe.IsDealFor(total / pending.count, pending.find.worth, pending.find.kind, self:Percent()) then
         self:NoteGone(pending.find)
-        Drop(pending.itemID)
+        Drop(pending)
         Tell(pending, L["That auction is gone already."])
         return self:CancelBuy()
     end
@@ -1935,7 +2048,7 @@ function Snipe:Bought()
         find.left, find.retryAt = others, nil
         if not pending.item then find.qty = others end
     else
-        Drop(pending.itemID)
+        Drop(pending)
     end
     -- Nothing is put down as waiting in the mail here: AHBuys watches
     -- PlaceBid and ConfirmCommoditiesPurchase itself and writes every buy

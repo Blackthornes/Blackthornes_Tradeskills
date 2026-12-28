@@ -952,6 +952,11 @@ that suffix: they leave the row out until the next search results come.
 Keep the name, the `(itemID, suffix)` shape and the string it returns;
 a change goes to both repos.
 
+Snipe's random suffixes (2026-12-28): the Snipe tab in Blackthornes UI reads
+a find's `suffix`, `Prices.SuffixName(itemID, suffix)` for its row and
+`Snipe.LinkOf(find)` for its hover (plain functions, called with a dot).
+Keep the names and shapes; a change goes to both repos.
+
 The mouse wheel (2026-12-11, the owner picked it): with "Mouse Wheel" on,
 Blackthornes UI's Sell tab posts the item picked in its own form with a
 turn. Tradeskills still holds the wheel there (the drawer stays on its Sell

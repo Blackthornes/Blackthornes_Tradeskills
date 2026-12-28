@@ -280,6 +280,28 @@ do
     clock = clock + 100
     Scanner:CapturePassiveBrowse()
     check("and finds a cheaper one", Prices:Get(LEAD_BAND).rivalMin == 4000)
+
+    -- Snipe asks for the Wolf by its key, again and again (2026-12-28).
+    local hooks = {}
+    local savedHook, savedQuery = hooksecurefunc, C_AuctionHouse.SearchForItemKeys
+    hooksecurefunc = function(_, name, fn) hooks[name] = fn end
+    C_AuctionHouse.SearchForItemKeys = function() end
+    ns.RegisterEvent = function() return true end
+    Scanner:OnEnable()
+    hooksecurefunc, C_AuctionHouse.SearchForItemKeys = savedHook, savedQuery
+    Scanned(40000)
+    browse[1].minPrice = 20000
+    for _ = 1, 5 do
+        hooks.SearchForItemKeys({ { itemID = LEAD_BAND, itemSuffix = WOLF } }, {})
+        clock = clock + 100
+        Scanner:CapturePassiveBrowse()
+    end
+    Whole("Snipe looking for the Wolf")
+    check("its look moves no average", Prices:GetSuffixValue(LEAD_BAND, WOLF, "market") == 40000)
+    hooks.SearchForItemKeys({ { itemID = LEAD_BAND, itemSuffix = 0 } }, {})
+    Scanner:CapturePassiveBrowse()
+    check("a search for the item itself is read as before", Prices:GetSuffixValue(LEAD_BAND, WOLF, "market") < 40000)
+
     Scanned(3000)
     Rows(1, 6000)
     C_AuctionHouse.HasFullItemSearchResults = function() return false end
