@@ -623,6 +623,11 @@ Read from saved links and saved suffix prices, not from a probe.
 - Still unverified: that `C_AuctionHouse.GetItemKeyInfo(key).itemName`
   carries the suffix, and that it answers with the auction house shut.
 
+- `C_AuctionHouse.GetItemKeySampleLink(itemKey)` gives the link of one
+  auction under a key, its random stats in it, or nil. The game's own
+  window draws its results' tooltips from it (read in the game's interface
+  code for 1.60.1.71619, 2026-12-28; not yet called by us in game).
+
 ## Arcane Salvager (2026-11-24)
 
 - Item 279985, placed with spell 1263056 (needs Enchanting 140 and a

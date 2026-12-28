@@ -305,6 +305,33 @@ item:RefreshScrollFrame()
 RunTimers()
 check("bid only, no number", Shown(itemRows[1]), nil)
 
+-- A random suffix is judged by its own price, not the one every suffix of the
+-- item shares: a browse row by its key's suffix, a listing with no link the
+-- same (the owner's screenshot, 2026-12-28).
+do
+  local plain = ns.ItemTooltip.AuctionValue
+  local bySuffix = { ["14455"] = 14201, ["14306"] = 3504 }
+  ns.ItemTooltip.AuctionValue = function(self, itemID, link)
+    local suffix = type(link) == "string" and link:match("^item:15513:0:0:0:0:0:(%d+)$")
+    if suffix then return bySuffix[suffix], {} end
+    if itemID == 15513 then return 3390, {} end
+    return plain(self, itemID, link)
+  end
+  local kept = { browseRows[1].rowData, browseRows[2].rowData, browseRows[3].rowData }
+  browseRows[1].rowData = { itemKey = { itemID = 15513, itemSuffix = 14455 }, minPrice = 9758 }
+  browseRows[2].rowData = { itemKey = { itemID = 15513, itemSuffix = 14306 }, minPrice = 2070 }
+  browseRows[3].rowData = { itemKey = { itemID = 15513, itemSuffix = 0 }, minPrice = 3390 }
+  itemRows[1].rowData = { itemKey = { itemID = 15513, itemSuffix = 14455 }, buyoutAmount = 14201, quantity = 1 }
+  browse:RefreshScrollFrame()
+  RunTimers()
+  check("of the Monkey by its own price", Shown(browseRows[1]), "|cff4fd18b69%|r")
+  check("of the Wolf by its own", Shown(browseRows[2]), "|cff4fd18b59%|r")
+  check("a plain copy by the item's", Shown(browseRows[3]), "100%")
+  check("a listing with no link by its key's suffix", Shown(itemRows[1]), "100%")
+  for i = 1, 3 do browseRows[i].rowData = kept[i] end
+  ns.ItemTooltip.AuctionValue = plain
+end
+
 -- A grey item in the results: no number, though it has a scan price.
 browseRows[3].rowData = { itemKey = { itemID = 3300 }, minPrice = 40 }
 browse:RefreshScrollFrame()

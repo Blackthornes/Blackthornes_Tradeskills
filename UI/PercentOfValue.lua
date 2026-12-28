@@ -120,6 +120,16 @@ function PercentOfValue:ValueOf(itemID, link)
     if ok then return Number(value) end
 end
 
+-- A browse row stands for one random suffix ("of the Monkey") but carries
+-- no link, only its key: the suffix goes in a link's old field, as
+-- ItemTooltip:LinkForTooltip builds it, so the row is judged by that
+-- suffix's own price. Nil for a key with none.
+local function KeyLink(key)
+    local suffix = type(key) == "table" and tonumber(key.itemSuffix) or 0
+    if suffix == 0 or not key.itemID then return nil end
+    return ("item:%d:0:0:0:0:0:%d"):format(key.itemID, suffix)
+end
+
 --- The unit price, item ID and link a row of `kind` shows.
 function PercentOfValue.PriceOf(kind, data)
     if type(data) ~= "table" then return nil end
@@ -134,14 +144,14 @@ function PercentOfValue.PriceOf(kind, data)
             return nil
         end
         if kind == "browse" then
-            return data.minPrice, id
+            return data.minPrice, id, KeyLink(key)
         end
         -- One listing: its buyout, per item when it holds a stack. A count
         -- beside gear is no stack.
         local buyout = data.buyoutAmount
         if type(buyout) ~= "number" or buyout <= 0 then return nil end
         local quantity = type(data.quantity) == "number" and data.quantity > 1 and data.quantity or 1
-        return ns.Util.UnitPriceFromStack(id, buyout, quantity), id, data.itemLink
+        return ns.Util.UnitPriceFromStack(id, buyout, quantity), id, data.itemLink or KeyLink(key)
     end)
     if not ok then return nil end
     return Number(price), Number(itemID), type(link) == "string" and link or nil

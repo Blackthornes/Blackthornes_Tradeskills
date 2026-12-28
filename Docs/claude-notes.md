@@ -6666,6 +6666,9 @@ or a grey item, means no number. Off until ticked: "Show Percent of
 Value:" on Settings > Auction House, saved as `percentOfValue` (never
 rename). The value comes from `ItemTooltip:AuctionValue(itemID, link)`,
 pulled out of `AllLinesFor` so the tooltip and the lists always agree.
+A browse row names its random suffix only in its key, so the suffix goes in
+the link's old field and the row is judged by that suffix's own price
+(2026-12-28).
 Hooks after each list's `RefreshScrollFrame` and `ScrollBox:Update` ask for
 one pass next frame; the pass walks only the rows shown. The number is the
 addon's own frame on the row (clicks pass through to the row), kept in a
