@@ -338,37 +338,39 @@ check("no Butler: offered as before", (QA:Next("vendor")) == offered)
 -- Runed enchanting rods are tools an enchanter keeps for good. One made from
 -- the queue was marked Vendor, as nothing else pays for a bound rod, and Sell
 -- Marked then offered it at every vendor.
-print("\nenchanting rods")
+print("\nprofession tools")
 do
-    local rods = { 6218, 6339, 11130, 11145, 16207 }
+    -- The rods, then Arclight Spanner, Gyromatic Micro-Adjustor,
+    -- Philosophers' Stone and Salt Shaker.
+    local tools = { 6218, 6339, 11130, 11145, 16207, 6219, 10498, 9149, 15846 }
     analyses[5] = { via = "vendor", ways = { vendor = { profit = 1 } } }
-    for _, rod in ipairs(rods) do
+    for _, tool in ipairs(tools) do
         for slot in pairs(bags) do bags[slot] = nil end
-        qualities[rod] = 1
-        recipes[5] = { outputItemID = rod }
-        bags[1] = { id = rod, count = 1 }
+        qualities[tool] = 1
+        recipes[5] = { outputItemID = tool }
+        bags[1] = { id = tool, count = 1 }
         local all = QA:GetMarks(true)
         for id in pairs(all) do all[id] = nil end
 
-        check(rod .. ": the queue row has no way to sell it", QA:Get({ recipeID = 5, quantity = 1 }) == nil)
-        QA:NoteMade({ recipeID = 5, quantity = 1, action = "vendor" }, rod, 1)
-        check(rod .. ": making one marks nothing", all[rod] == nil)
+        check(tool .. ": the queue row has no way to sell it", QA:Get({ recipeID = 5, quantity = 1 }) == nil)
+        QA:NoteMade({ recipeID = 5, quantity = 1, action = "vendor" }, tool, 1)
+        check(tool .. ": making one marks nothing", all[tool] == nil)
 
         for _, action in ipairs({ "keep", "vendor" }) do
             local kept = { recipeID = 5, quantity = 1, keepOnHand = true, action = action }
             local way, picked, open = QA:Get(kept)
-            check(rod .. ": queued by Keep on Hand it says Keep, whatever was picked (" .. action .. ")",
+            check(tool .. ": queued by Keep on Hand it says Keep, whatever was picked (" .. action .. ")",
                 way == "keep" and picked == true and #open == 1)
-            QA:NoteMade(kept, rod, 1)
-            check(rod .. ": and marks nothing", all[rod] == nil)
+            QA:NoteMade(kept, tool, 1)
+            check(tool .. ": and marks nothing", all[tool] == nil)
         end
 
         -- A mark an older version saved.
-        all[rod] = { action = "vendor", count = 1 }
+        all[tool] = { action = "vendor", count = 1 }
         SellMarked:Update()
-        check(rod .. ": an old mark is not offered", QA:Next("vendor") == nil and not button:IsShown())
+        check(tool .. ": an old mark is not offered", QA:Next("vendor") == nil and not button:IsShown())
         QA:Settle()
-        check(rod .. ": and the old mark goes", all[rod] == nil)
+        check(tool .. ": and the old mark goes", all[tool] == nil)
     end
 end
 
