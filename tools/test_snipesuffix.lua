@@ -52,13 +52,17 @@ C_Item = {
     GetItemInfo = function(id) if tonumber(id) == PANTS then return "Copper Chain Pants", nil, 2 end end,
     GetItemInfoInstant = function(id) return id, "Armor", "Mail", "INVTYPE_LEGS", 1, 4, 3 end,
     GetItemQualityByID = function() return 2 end,
+    GetDetailedItemLevelInfo = function() return 18 end,
 }
 GetItemInfo = C_Item.GetItemInfo
 
 local browse, listings, asked, searched, bids = {}, {}, {}, nil, {}
-local function KeyText(key) return key.itemID .. ":" .. (key.itemSuffix or 0) end
+-- The real rows' keys carry the item's level: a key without it finds none.
+local function KeyText(key)
+    if key.itemSuffix ~= 0 and key.itemLevel ~= 18 then return "nothing" end
+    return key.itemID .. ":" .. (key.itemSuffix or 0)
+end
 C_AuctionHouse = {
-    -- The game's keys for gear carry a level of their own.
     MakeItemKey = function(id, level, suffix, pet)
         return { itemID = id, itemLevel = level or 0, itemSuffix = suffix or 0, battlePetSpeciesID = pet or 0 }
     end,
@@ -146,11 +150,23 @@ check("the Monkey by its own price", monkey and monkey.price == 97 * G and monke
 check("the Wolf by its own", wolf and wolf.price == 20 * G and wolf.worth == 35 * G)
 check("no deal made by the mixed price", FindOf(OWL) == nil and FindOf(nil) == nil)
 
+-- A price from TSM is the item's, whatever the suffix.
+Prices.PreferredTSM = function() return 80 * G end
+check("no worth from the item's TSM price", Snipe:WorthOf(PANTS, "priced", OWL) == 51 * G
+    and Snipe:WorthOf(PANTS, "priced", WOLF) == 35 * G)
+Prices.PreferredTSM = function() return nil end
+
+-- Readied only once a search has brought its row, so none reads as gone.
+if monkey then
+    Snipe:Buy(monkey, true)
+    check("a suffix from the last scan waits for its row", Snipe.pending == nil and monkey.retryAt ~= nil)
+end
+
 -- 2. The search.
 check("the answer is read", Answer({ Row(MONKEY, 97), Row(WOLF, 20), Row(OWL, 50) }))
 check("each suffix is asked for", asked[PANTS .. ":" .. MONKEY] and asked[PANTS .. ":" .. WOLF])
 check("the same finds stay", FindOf(MONKEY) == monkey and FindOf(WOLF) == wolf and #Snipe:Finds() == 2)
-check("seen live now", monkey and not monkey.fromScan)
+check("seen live now", monkey and not monkey.fromScan and monkey.retryAt == nil)
 
 -- 3. The row and its hover.
 if monkey and View.FindName then
@@ -187,6 +203,8 @@ if monkey then
     check("the buy asks with the row's own key", searched and searched.itemSuffix == MONKEY and searched.itemLevel == 18)
     Snipe:ItemResults(Row(WOLF, 20).itemKey)
     same("another suffix's listings are not its answer", Snipe.pending and Snipe.pending.phase, "asking")
+    check("the scanner is told whose listings these are", Snipe:IsReading(PANTS, MONKEY)
+        and not Snipe:IsReading(PANTS, WOLF))
     Snipe:ItemResults(searched)
     check("the cheapest Monkey is readied", Snipe.pending and Snipe.pending.auctionID == 11
         and Snipe.pending.total == 97 * G)
@@ -214,6 +232,17 @@ Wait(0.1)
 same("and every suffix of it", #Snipe:Finds(), 0)
 Snipe:Stop(nil, true)
 Snipe:SetIgnored(PANTS, false)
+
+-- Two of the player's own up, nobody else's: no deal in either.
+prices[PANTS] = nil
+Prices:Record(PANTS, 80 * G, 10 * G, 2, clock, nil, 10 * G)
+Prices:RecordSuffix(PANTS, WOLF, 35 * G, 10 * G, nil, 1, clock)
+Prices:RecordSuffix(PANTS, OWL, 51 * G, 30 * G, nil, 1, clock)
+Snipe:Start()
+Wait(0.1)
+same("the player's own are no deals", #Snipe:Finds(), 0)
+Snipe:Stop(nil, true)
+Scan()
 
 -- 6. To Disenchant, and My Lists.
 settings.snipeWatch = "disenchant"

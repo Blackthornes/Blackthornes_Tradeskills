@@ -3273,7 +3273,12 @@ listing). `Snipe.KeyOf` is what a find or pool row is known by; never go by
   item's. To Disenchant and Below Vendor pay the same for every suffix.
 - A search by a suffix's key brings that suffix alone, every few seconds.
   `Scanner:KeySearchSent` marks it and `CapturePassiveBrowse` passes it
-  over, or the other suffixes would count as sold.
+  over, or the other suffixes would count as sold. `Snipe:IsReading` does
+  the same for a readied deal's listings, read twice a minute: the average
+  sank to the deal's price.
+- A suffix's search asks by the made key and by one with the item's level,
+  and the background check waits for the row's own key (`find.itemKey`): the
+  level in Forever's keys has not been seen in game.
 - `Snipe.LinkOf(find)` is the card the hover shows, here and in Blackthornes
   UI.
 

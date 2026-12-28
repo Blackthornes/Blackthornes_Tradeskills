@@ -302,6 +302,15 @@ do
     Scanner:CapturePassiveBrowse()
     check("a search for the item itself is read as before", Prices:GetSuffixValue(LEAD_BAND, WOLF, "market") < 40000)
 
+    -- Nor do the listings of a deal it keeps readied, read twice a minute.
+    Scanned(40000)
+    Rows(1, 20000)
+    ns.Snipe = { IsReading = function(_, id, suffix) return id == LEAD_BAND and suffix == WOLF end }
+    for _ = 1, 5 do Look(false) end
+    Whole("a readied Wolf")
+    check("a readied deal moves no average", Prices:GetSuffixValue(LEAD_BAND, WOLF, "market") == 40000)
+    ns.Snipe = nil
+
     Scanned(3000)
     Rows(1, 6000)
     C_AuctionHouse.HasFullItemSearchResults = function() return false end

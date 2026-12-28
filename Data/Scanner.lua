@@ -2837,7 +2837,8 @@ function Scanner:ITEM_SEARCH_RESULTS_UPDATED(_, itemKey)
     if only ~= 0 then
         if ours then
             self:FinishItemScan(itemID, listings, false, partial, only)
-        elseif self:CapturePassiveListings(itemID, listings, partial, bySuffix, only) then
+        elseif not (ns.Snipe and ns.Snipe.IsReading and ns.Snipe:IsReading(itemID, only))
+            and self:CapturePassiveListings(itemID, listings, partial, bySuffix, only) then
             ns.Prices:RecordSuffixLook(itemID, only, listings, time(), partial)
         end
         return
