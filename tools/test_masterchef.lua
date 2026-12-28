@@ -132,14 +132,16 @@ do
     check("the switch shows on", switch.get(), true)
 
     local cost = ns.Cost:GetCraftCost(DISH)
-    local redraws, notes = 0, 0
+    local redraws, notes, panes = 0, 0, 0
     ns.UI.RefreshActiveTabOverFrames = function() redraws = redraws + 1 end
     ns.ItemTooltip.ForgetLines = function() notes = notes + 1 end
+    ns.CraftPanel.RequestRefresh = function() panes = panes + 1 end
     game:Do(function() switch.set(false) end)
     game:Frames(2, 0.05)
     check("off: the switch shows off", switch.get(), false)
     check("off: the open tab is redrawn once", redraws, 1)
     check("off: tooltip lines are worked out again", notes, 1)
+    check("off: the craft pane is redrawn", panes, 1)
     local a = VendorAnalysis(game)
     check("off: the dish sells one a craft", a.revenue, game.vendor)
     check("off: profit follows", a.profit, game.vendor - a.totalCost)

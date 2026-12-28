@@ -598,6 +598,8 @@ function Legacy:YieldMoved()
         for _, shows in ipairs({ ns.RecipeValue or false, ns.CraftProfitCard or false, ns.PostPanel or false }) do
             if shows and shows.Refresh then pcall(shows.Refresh, shows) end
         end
+        local pane = ns.CraftPanel
+        if pane and pane.RequestRefresh then pcall(pane.RequestRefresh, pane) end
     end
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(0, Redraw)
