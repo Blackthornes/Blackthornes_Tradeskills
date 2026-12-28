@@ -378,6 +378,15 @@ Why: With the Profit or Level Up tab up, every loot and coin ranked the
   whole list in one frame, and login ranked both with the window shut
   (2026-12-04). Each tab's own test passed: they drove one tab alone.
 
+## Words two places set on one button
+Lines: ApplyWaitLabel|waitingLabel|LabelPost|PostLabel
+Check: A button whose words a ticker also sets gets them from one function,
+  called by the redraw and the ticker alike. Test a redraw while the wait is
+  on, and a row reused for another item.
+Why: Each redraw of the Sell list put "List" over "wait", and the label
+  ticker put "wait" back up to a quarter second later, so every row flashed
+  through a scan (2026-12-28).
+
 ## A click that lists, buys or crafts (Tradeskills)
 Lines: Posting:Request|Posting:Post|:AcceptConfirm|PostItem|PostCommodity|PlaceBid|StartCommoditiesPurchase|CraftRecipe
 Check: The click sends the game call first. Closing a window, letting go of

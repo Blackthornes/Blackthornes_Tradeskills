@@ -20,6 +20,8 @@
 --      lists in that click, Skip passes it over. List Next lists as before,
 --      and a listing under what it cost to make still asks in the box.
 --   8. A scan marking thousands of prices does not redo rows one by one.
+--   9. While a scan runs every row reads "wait", through any redraw, and a
+--      row reused for another item never keeps the last one's wait.
 
 local GLOBALS = { "CreateFrame", "C_Container", "ItemLocation", "GetTime", "time", "C_Timer",
     "C_AuctionHouse", "IsShiftKeyDown", "GameTooltip", "hooksecurefunc" }
@@ -221,6 +223,8 @@ end
 ns.UI = {
     RefreshActiveTab = noop, UpdatePostButton = noop,
     ApplyWaitLabel = function(button, name, seconds, reason)
+        local waits = seconds and seconds > 0.05 or reason ~= nil
+        button.waitingLabel, button.waitTip = waits, waits and reason or nil
         if seconds and seconds > 0.05 then button:SetText(("%ds"):format(math.ceil(seconds)))
         elseif reason then button:SetText("wait")
         else button:SetText(name) end
@@ -716,6 +720,78 @@ FavouritesShow()
 Reset()
 Tick()
 check("the next visit without favourites checks the whole list", QueuedKey("price-check-all") ~= nil, true)
+
+--------------------------------------------------------------------------------
+print("")
+print("a scan runs: the rows read wait and stay that way")
+
+-- As UI:UpdateWaitLabels calls it, four times a second.
+local function WaitTick() PostPanel:UpdateWaitLabels(Posting:SecondsUntilPostable()) end
+
+do
+    Reset()
+    lastScanStamp = wall - 60
+    ns.Scanner.isScanning = true
+    -- Butler says wait on the ring, so its own words are Sell Anyway.
+    lines[3].butlerWait = { short = "Better price soon" }
+
+    -- Every word put on a row's button from here on.
+    local shown = {}
+    for _, row in ipairs(rows) do
+        local set = row.post.SetText
+        row.post.SetText = function(self, value) shown[value] = true; set(self, value) end
+    end
+    local function Only(want)
+        for word in pairs(shown) do if word ~= want then return word end end
+        return want
+    end
+
+    WaitTick()
+    for _ = 1, 5 do
+        PostPanel:Refresh()
+        WaitTick()
+    end
+    check("the list drawn again five times shows only wait", Only("wait"), "wait")
+    PostPanel:RedoRow(POTION)
+    check("so does one row drawn again", Only("wait"), "wait")
+    check("the hover says what it waits for", rows[1].post.waitTip, "waiting for the scan to finish")
+
+    -- Shift held on a row that is held back, then let go.
+    lines[1].held = "Kept for the queue"
+    IsShiftKeyDown = function() return true end
+    PostPanel:ShowShift(rows[1], true)
+    IsShiftKeyDown = function() return false end
+    PostPanel:ShowShift(rows[1], false)
+    lines[1].held = nil
+    check("and Shift held on a row", Only("wait"), "wait")
+
+    -- Rows are reused as the list scrolls and sorts.
+    local unpriced = Line(OIL, 3, 0, "Wizard Oil")
+    unpriced.unitPrice, unpriced.postTotal = nil, nil
+    rows[1].data = unpriced
+    PostPanel._UpdateRow(rows[1], rows[1].data)
+    check("a row reused for an item with no price drops the wait", rows[1].post.text ~= "wait", true)
+    check("and its hover's reason", rows[1].post.waitTip == nil, true)
+    WaitTick()
+    check("and keeps its own words after the next look", rows[1].post.text ~= "wait", true)
+
+    rows[1].data = lines[1]
+    PostPanel._UpdateRow(rows[1], lines[1])
+    check("reused for one with a price, it waits at once", rows[1].post.text, "wait")
+
+    rows[1].data = lines[2]
+    Posting.requesting = { [OIL] = 1 }
+    PostPanel._UpdateRow(rows[1], lines[2])
+    check("reused for one being checked, it reads Checking", rows[1].post.text, "Checking")
+    Posting.requesting = {}
+    rows[1].data = lines[1]
+
+    ns.Scanner.isScanning = false
+    PostPanel:Refresh()
+    check("the scan over, the row reads List", rows[1].post.text, "List")
+    check("and Butler's row Sell Anyway", rows[3].post.text, "Sell Anyway")
+    check("with no wait left on the hover", rows[3].post.waitTip == nil, true)
+end
 
 for _, key in ipairs(GLOBALS) do _G[key] = saved[key] end
 

@@ -478,6 +478,40 @@ local function PostLabel(line)
 end
 PostPanel._PostLabel = PostLabel
 
+--- Put the words on a row's List button: its wait while there is one, else
+--- what a click does. The one place that sets them, for a redraw and for the
+--- label ticker alike. A redraw used to put "List" over the wait, and the
+--- ticker put the wait back up to a quarter second later, so every row
+--- flashed each time a scan redrew the list (tools/test_quicklist.lua).
+-- `seconds` and `reason` are the wait every row shares, when the caller has
+-- read it already.
+local function LabelPost(row, line, seconds, reason)
+    local button = row.post
+    local label = PostLabel(line)
+    local Apply = ns.UI and ns.UI.ApplyWaitLabel
+    if not Apply then
+        if button.SetText then button:SetText(label) end
+        return
+    end
+
+    local posting = ns.Posting
+    local state = line and posting.RowState and posting:RowState(line.itemID)
+    if not (line and line.unitPrice) or state == "listing" or state == "listed" or state == "checking" then
+        -- No price to list at, or what the row is doing: not a wait. This
+        -- also clears the wait a reused row had from its last item.
+        seconds, reason = nil, nil
+    elseif posting.SecondsUntilPostable then
+        -- Another copy of the item being confirmed does not wait for it.
+        local pending = posting.pending
+        if pending and pending.itemID == line.itemID then
+            seconds, reason = posting:SecondsUntilPostable(line.itemID)
+        elseif seconds == nil then
+            seconds, reason = posting:SecondsUntilPostable()
+        end
+    end
+    Apply(button, label, seconds, reason)
+end
+
 local function DetailTooWide(row)
     local label = row.detail
     -- Theme.TextWidth, because a label's own GetStringWidth can stop at the
@@ -857,7 +891,7 @@ function UpdateRow(row, line)
         row.detail:SetText(wait.short and (tag .. "   " .. wait.short) or tag)
         if DetailTooWide(row) then row.detail:SetText(tag) end
     end
-    if row.post.SetText then row.post:SetText(PostLabel(line)) end
+    LabelPost(row, line)
 
     -- The field round the price line, as wide as its words.
     if row.priceField then
@@ -1110,7 +1144,7 @@ function PostPanel:ShowShift(row, over)
         row.shiftQuantity = nil
         if line then UpdateRow(row, line) end
     end
-    if row.post.SetText then row.post:SetText(PostLabel(line)) end
+    LabelPost(row, line)
     return true
 end
 
@@ -3950,18 +3984,7 @@ function PostPanel:UpdateWaitLabels(seconds, reason)
         -- alone keeps that reason visible rather than replacing it with a
         -- countdown it is not really serving.
         if row and row.data and row.post and not row.post.disabled then
-            -- Another copy of the item being confirmed does not wait for it.
-            local pending = ns.Posting and ns.Posting.pending
-            local label = PostLabel(row.data)
-            local state = ns.Posting.RowState and ns.Posting:RowState(row.data.itemID)
-            if state == "listing" or state == "listed" or state == "checking" then
-                -- What the row is doing, not a wait.
-                Apply(row.post, label)
-            elseif pending and pending.itemID == row.data.itemID then
-                Apply(row.post, label, ns.Posting:SecondsUntilPostable(row.data.itemID))
-            else
-                Apply(row.post, label, seconds, reason)
-            end
+            LabelPost(row, row.data, seconds, reason)
         end
     end
 end
