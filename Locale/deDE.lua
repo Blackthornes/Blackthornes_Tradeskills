@@ -4482,6 +4482,8 @@ L["Show Percent of Value:"] = "Prozent vom Wert zeigen:"
 L["Profit at Average Price:"] = "Gewinn zum Durchschnittspreis:"
 L["Uses the week's average price, or today's cheapest listing when that is lower."] = "Nimmt den Durchschnittspreis der Woche oder das billigste Angebot von heute, wenn das niedriger ist."
 L["Average price this week"] = "Durchschnittspreis dieser Woche"
+L["Count Master Chef:"] = "Meisterkoch mitzählen:"
+L["Prices and profit count the extra food this Legacy perk gives."] = "Preise und Gewinn zählen das zusätzliche Essen mit, das dieser Vermächtnisbonus gibt."
 
 -- The glass look as a Window Style, and its one-time card (2026-12-17)
 L["Glass"] = "Glas"

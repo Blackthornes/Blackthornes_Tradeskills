@@ -4481,6 +4481,8 @@ L["Show Percent of Value:"] = "显示占价值的百分比："
 L["Profit at Average Price:"] = "按平均价算利润："
 L["Uses the week's average price, or today's cheapest listing when that is lower."] = "使用本周的平均价格；如果今天最便宜的挂单更低，就用那个价格。"
 L["Average price this week"] = "本周平均价格"
+L["Count Master Chef:"] = "计算厨师长："
+L["Prices and profit count the extra food this Legacy perk gives."] = "价格和利润会算上这个传承专长多给的食物。"
 
 -- The glass look as a Window Style, and its one-time card (2026-12-17)
 L["Glass"] = "玻璃"

@@ -750,6 +750,10 @@ local DEFAULTS = {
         -- week's average price, or today's cheapest listing when that is
         -- lower. Off by default. Never rename.
         profitAverage = false,
+        -- "Count Master Chef:" on the Pricing page (2026-12-28): the extra
+        -- food the Master Chef perk gives counts in prices and profit
+        -- (Legacy:CookingYield). On by default. Never rename.
+        countMasterChef = true,
         -- Gold an hour, buying the parts or making them (Logic/HourPlans.lua).
         profitGoldAnHour = false,
 

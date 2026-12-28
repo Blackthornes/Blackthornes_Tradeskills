@@ -491,6 +491,13 @@ for one craft. The row's hover and the price's hover now both say "Each craft
 makes 1.5." (`Profit.YieldText`; "%d" had cut it to 1). The other report's
 old costs came from Prefer TSM Prices, which was on: TSM's DBMinBuyout, a day
 old, stood in for a scan made minutes before. That switch now waits an hour.
+"Count Master Chef:" (Settings, Pricing, What Counts as Profit; a player's
+ask, 2026-12-28): `countMasterChef`, on by default, never rename. Off,
+`Legacy:CookingYield` answers 1, the one place the perk enters any number.
+The switch and Set Default run `CheckYield`, which redraws what shows a
+cooking craft: the open tab, tooltips, the profession window's values and
+card, and the Sell list. The perk's name and "Legacy perk" in each language
+are the game's own words. Leaving out the Iron Oven alone was turned down.
 
 ## Rested cap with Well Rested
 
