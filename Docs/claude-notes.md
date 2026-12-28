@@ -6453,7 +6453,7 @@ the player's own use.
 - Buy instead on a sub-craft made from materials in hand is saved as `queueBoughtInstead[itemID]` (never rename), emptied by Clear All or when no asked-for craft is left.
 - `Queue:MakesFromHeld` is asked for what is still short (`Queue:StillShort` across characters), not the whole need.
 - Sell Marked and Disenchant Next leave out an item on Butler's Always keep, Always bank or Always mail (to another character) list (`QueueActions:ButlerKeeps`, read only, in a pcall). It does not wait on Hold What Other Addons Keep, which is off unless ticked.
-- The runed enchanting rods (`QueueActions.RODS`, 2026-12-28) get no AH/DE/Vendor button on their queue row and are never marked or offered by Sell Marked: a bound rod's best way to sell was a vendor, so each one made from the queue was offered there. `Settle` drops a rod's old mark.
+- The runed enchanting rods (`QueueActions.RODS`, 2026-12-28) get no AH/DE/Vendor button on their queue row (only Keep, when Keep on Hand queued it) and are never marked or offered by Sell Marked: a bound rod's best way to sell was a vendor, so each one made from the queue was offered there. `Settle` drops a rod's old mark.
 
 ## The Polestar tab (2026-12-05)
 

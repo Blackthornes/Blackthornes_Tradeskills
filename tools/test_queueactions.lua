@@ -354,6 +354,15 @@ do
         QA:NoteMade({ recipeID = 5, quantity = 1, action = "vendor" }, rod, 1)
         check(rod .. ": making one marks nothing", all[rod] == nil)
 
+        for _, action in ipairs({ "keep", "vendor" }) do
+            local kept = { recipeID = 5, quantity = 1, keepOnHand = true, action = action }
+            local way, picked, open = QA:Get(kept)
+            check(rod .. ": queued by Keep on Hand it says Keep, whatever was picked (" .. action .. ")",
+                way == "keep" and picked == true and #open == 1)
+            QA:NoteMade(kept, rod, 1)
+            check(rod .. ": and marks nothing", all[rod] == nil)
+        end
+
         -- A mark an older version saved.
         all[rod] = { action = "vendor", count = 1 }
         SellMarked:Update()

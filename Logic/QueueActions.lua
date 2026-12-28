@@ -60,11 +60,12 @@ end
 
 --- Does this queue row get an action? Only crafts the player queued that
 --- make an item: a sub-craft is used up in another craft, an enchant
---- makes nothing to sell, and an enchanting rod is kept.
+--- makes nothing to sell, and an enchanting rod is kept
+--- (its row says so only when Keep on Hand queued it).
 function QueueActions:Applies(entry)
     if entry == nil or entry.isDependency then return false end
     local itemID = OutputOf(entry)
-    return itemID ~= nil and not self.RODS[itemID]
+    return itemID ~= nil and (not self.RODS[itemID] or entry.keepOnHand == true)
 end
 
 local function Disenchantable(itemID)
@@ -121,6 +122,7 @@ function QueueActions:Get(entry)
     if not self:Applies(entry) then return nil end
 
     local choices, analysis = self:Choices(entry)
+    if self.RODS[OutputOf(entry)] then return "keep", true, { "keep" }, analysis end
 
     if entry.action and Contains(choices, entry.action) then
         return entry.action, true, choices, analysis
