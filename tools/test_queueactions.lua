@@ -335,6 +335,34 @@ check("Butler raising: offered as before", (QA:Next("vendor")) == offered)
 _G.BlackthornesButler = savedButler
 check("no Butler: offered as before", (QA:Next("vendor")) == offered)
 
+-- Runed enchanting rods are tools an enchanter keeps for good. One made from
+-- the queue was marked Vendor, as nothing else pays for a bound rod, and Sell
+-- Marked then offered it at every vendor.
+print("\nenchanting rods")
+do
+    local rods = { 6218, 6339, 11130, 11145, 16207 }
+    analyses[5] = { via = "vendor", ways = { vendor = { profit = 1 } } }
+    for _, rod in ipairs(rods) do
+        for slot in pairs(bags) do bags[slot] = nil end
+        qualities[rod] = 1
+        recipes[5] = { outputItemID = rod }
+        bags[1] = { id = rod, count = 1 }
+        local all = QA:GetMarks(true)
+        for id in pairs(all) do all[id] = nil end
+
+        check(rod .. ": the queue row has no way to sell it", QA:Get({ recipeID = 5, quantity = 1 }) == nil)
+        QA:NoteMade({ recipeID = 5, quantity = 1, action = "vendor" }, rod, 1)
+        check(rod .. ": making one marks nothing", all[rod] == nil)
+
+        -- A mark an older version saved.
+        all[rod] = { action = "vendor", count = 1 }
+        SellMarked:Update()
+        check(rod .. ": an old mark is not offered", QA:Next("vendor") == nil and not button:IsShown())
+        QA:Settle()
+        check(rod .. ": and the old mark goes", all[rod] == nil)
+    end
+end
+
 ns.settings.sellMarkedButton = false
 SellMarked:Update()
 check("Settings can hide it", not button:IsShown())

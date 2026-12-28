@@ -38,6 +38,10 @@ QueueActions.LONG = {
     vendor = L["Sell to a vendor"],
 }
 
+-- The runed enchanting rods (Copper, Silver, Golden, Truesilver, Arcanite):
+-- tools the enchanter keeps to work with, never something to sell.
+QueueActions.RODS = { [6218] = true, [6339] = true, [11130] = true, [11145] = true, [16207] = true }
+
 -- Greens and below. A blue or purple is never disenchanted or sold from here.
 QueueActions.MAX_QUALITY = 2
 
@@ -55,10 +59,12 @@ local function OutputOf(entry)
 end
 
 --- Does this queue row get an action? Only crafts the player queued that
---- make an item: a sub-craft is used up in another craft, and an enchant
---- makes nothing to sell.
+--- make an item: a sub-craft is used up in another craft, an enchant
+--- makes nothing to sell, and an enchanting rod is kept.
 function QueueActions:Applies(entry)
-    return entry ~= nil and not entry.isDependency and OutputOf(entry) ~= nil
+    if entry == nil or entry.isDependency then return false end
+    local itemID = OutputOf(entry)
+    return itemID ~= nil and not self.RODS[itemID]
 end
 
 local function Disenchantable(itemID)
@@ -206,7 +212,8 @@ function QueueActions:NoteMade(entry, itemID, count)
     Changed()
 end
 
---- Cut every mark down to what the bags hold now.
+--- Cut every mark down to what the bags hold now. A rod's mark, saved by
+--- an older version, goes.
 function QueueActions:Settle()
     local marks = self:GetMarks(false)
     if not marks then return end
@@ -218,7 +225,7 @@ function QueueActions:Settle()
         local held = ns.Inventory:GetBagCount(itemID)
         local count = type(mark) == "table" and tonumber(mark.count) or nil
 
-        if not count or held <= 0 then
+        if not count or held <= 0 or self.RODS[itemID] then
             marks[itemID] = nil
             changed = true
         elseif count > held then
@@ -279,7 +286,8 @@ function QueueActions:ButlerKeeps(itemID)
 end
 
 --- Marked items with this action that the buttons may act on, in item order.
---- One Butler keeps (ButlerKeeps) is never offered, to sell or disenchant.
+--- One Butler keeps (ButlerKeeps) is never offered, to sell or disenchant,
+--- nor is an enchanting rod.
 -- @return list of { itemID, count }, total count
 function QueueActions:List(action)
     local marks = self:GetMarks(false)
@@ -288,8 +296,8 @@ function QueueActions:List(action)
 
     for itemID, mark in pairs(marks) do
         local count = type(mark) == "table" and tonumber(mark.count) or 0
-        if mark.action == action and count > 0 and self:SafeQuality(itemID)
-            and not self:ButlerKeeps(itemID) then
+        if mark.action == action and count > 0 and not self.RODS[itemID]
+            and self:SafeQuality(itemID) and not self:ButlerKeeps(itemID) then
             list[#list + 1] = { itemID = itemID, count = count }
             total = total + count
         end
