@@ -28,7 +28,7 @@ tool prints a note for a shipped line that reads like an advert.
 - Disenchant Value: This line on item tooltips is purple.
 
 Fixes and changes:
-- While a scan runs, every button on the Sell list stays on "wait" until you can list again.
+- While a scan runs, the List buttons on the Sell list stay on "wait" until you can list again.
 - Sell Marked no longer offers the tools you craft to keep: the five runed enchanting rods, Arclight Spanner, Gyromatic Micro-Adjustor, Philosophers' Stone and Salt Shaker.
 - Those tools no longer get an AH, DE or Vendor button on the Queue tab.
 
