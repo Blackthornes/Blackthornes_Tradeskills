@@ -4485,6 +4485,8 @@ L["Show Percent of Value:"] = "Показывать процент от цены
 L["Profit at Average Price:"] = "Прибыль по средней цене:"
 L["Uses the week's average price, or today's cheapest listing when that is lower."] = "Берёт среднюю цену за неделю или самый дешёвый лот сегодня, если он дешевле."
 L["Average price this week"] = "Средняя цена за неделю"
+L["Count Master Chef:"] = "Учитывать «Шеф-повар»:"
+L["Prices and profit count the extra food this Legacy perk gives."] = "Цены и прибыль учитывают дополнительную еду от этого старинного бонуса."
 
 -- The glass look as a Window Style, and its one-time card (2026-12-17)
 L["Glass"] = "Стекло"

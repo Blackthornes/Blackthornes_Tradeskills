@@ -405,8 +405,10 @@ function Legacy:MasterChefNode()
 end
 
 --- How many cooking results one craft gives, as a multiplier: 1 with no
---- Master Chef (or nothing read), up to 1.5 at its last rank.
+--- Master Chef (or nothing read), up to 1.5 at its last rank. Always 1
+--- with "Count Master Chef:" off in Settings (`countMasterChef`).
 function Legacy:CookingYield()
+    if ns.Config and ns.Config:Get("countMasterChef") == false then return 1 end
     local rank, most = self:Rank("masterChef")
     if rank <= 0 then return 1 end
     if most <= 0 then most = 5 end
@@ -590,6 +592,14 @@ function Legacy:YieldMoved()
         if ns.Cost and ns.Cost.InvalidateIndex then pcall(ns.Cost.InvalidateIndex, ns.Cost) end
         local redraw = ns.UI and (ns.UI.RefreshActiveTabOverFrames or ns.UI.RefreshActiveTab)
         if redraw then pcall(redraw, ns.UI) end
+        -- The other places a cooking craft's numbers show.
+        local tooltip = ns.ItemTooltip
+        if tooltip and tooltip.ForgetLines then pcall(tooltip.ForgetLines, tooltip) end
+        for _, shows in ipairs({ ns.RecipeValue or false, ns.CraftProfitCard or false, ns.PostPanel or false }) do
+            if shows and shows.Refresh then pcall(shows.Refresh, shows) end
+        end
+        local pane = ns.CraftPanel
+        if pane and pane.RequestRefresh then pcall(pane.RequestRefresh, pane) end
     end
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(0, Redraw)
@@ -598,8 +608,8 @@ function Legacy:YieldMoved()
     end
 end
 
---- Master Chef found, changed or taken back: everything showing a cooking
---- craft's yield follows it.
+--- Master Chef found, changed or taken back, or its switch in Settings
+--- moved: everything showing a cooking craft's yield follows it.
 function Legacy:CheckYield()
     if not self.configID then return end
     local now = self:CookingYield()

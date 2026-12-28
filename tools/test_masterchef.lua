@@ -105,3 +105,63 @@ do
     local game = NewGame(function() return { ranksPurchased = 0, currentRank = 0, activeRank = 0 } end)
     check("no ranks: the dish sells at its vendor price", VendorAnalysis(game).revenue, game.vendor)
 end
+
+print("")
+print("\"Count Master Chef:\" in Settings (a player's ask, 2026-12-28)")
+do
+    local game = NewGame(function() return { ranksPurchased = 5, currentRank = 5, activeRank = 5 } end)
+    local ns = game.ns
+    check("on to start", ns.Config:Get("countMasterChef"), true)
+    check("on: the dish counts 1.5", VendorAnalysis(game).revenue, game.vendor * 1.5)
+
+    -- The switch as the player finds it on the Pricing page.
+    local switches, sections, section = {}, {}, nil
+    local kit = setmetatable({
+        Section = function(_, text) section = text end,
+        Switch = function(_, label, _, get, set)
+            switches[label], sections[label] = { get = get, set = set }, section
+            return {}, {}
+        end,
+        Row = function() return setmetatable({}, { __index = function() return function() end end }) end,
+        content = game.env.UIParent, width = 600, y = 0,
+    }, { __index = function() return function() return {}, {} end end })
+    game:Do(function() ns.UI.OnePage.pricing(kit) end)
+    local switch = switches["Count Master Chef:"]
+    check("it is on the Pricing page", switch ~= nil, true)
+    check("under What Counts as Profit", sections["Count Master Chef:"], "What Counts as Profit")
+    check("the switch shows on", switch.get(), true)
+
+    local cost = ns.Cost:GetCraftCost(DISH)
+    local redraws, notes, panes = 0, 0, 0
+    ns.UI.RefreshActiveTabOverFrames = function() redraws = redraws + 1 end
+    ns.ItemTooltip.ForgetLines = function() notes = notes + 1 end
+    ns.CraftPanel.RequestRefresh = function() panes = panes + 1 end
+    game:Do(function() switch.set(false) end)
+    game:Frames(2, 0.05)
+    check("off: the switch shows off", switch.get(), false)
+    check("off: the open tab is redrawn once", redraws, 1)
+    check("off: tooltip lines are worked out again", notes, 1)
+    check("off: the craft pane is redrawn", panes, 1)
+    local a = VendorAnalysis(game)
+    check("off: the dish sells one a craft", a.revenue, game.vendor)
+    check("off: profit follows", a.profit, game.vendor - a.totalCost)
+    check("off: one craft's cost is the same", ns.Cost:GetCraftCost(DISH).total, cost.total)
+    check("off: the cost of one dish is the whole craft", ns.Cost:GetCraftCost(DISH).perUnit, cost.perUnit * 1.5)
+
+    -- A trait event does not bring it back.
+    game:Do(function() ns.Legacy:Changed() end)
+    game:Frames(2, 0.05)
+    check("off stays off after a trait event", VendorAnalysis(game).revenue, game.vendor)
+
+    game:Do(function() switch.set(true) end)
+    game:Frames(2, 0.05)
+    check("on again: 1.5", VendorAnalysis(game).revenue, game.vendor * 1.5)
+
+    game:Do(function() switch.set(false) end)
+    game:Frames(2, 0.05)
+    redraws = 0
+    game:Do(function() ns.UI:ResetSettings() end)
+    game:Frames(2, 0.05)
+    check("Set Default turns it back on", VendorAnalysis(game).revenue, game.vendor * 1.5)
+    check("and redraws for it", redraws > 0, true)
+end

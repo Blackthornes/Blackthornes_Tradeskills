@@ -4484,6 +4484,8 @@ L["Show Percent of Value:"] = "Mostrar porcentaje del valor:"
 L["Profit at Average Price:"] = "Beneficio a precio medio:"
 L["Uses the week's average price, or today's cheapest listing when that is lower."] = "Usa el precio medio de la semana, o la oferta más barata de hoy si es más baja."
 L["Average price this week"] = "Precio medio de esta semana"
+L["Count Master Chef:"] = "Contar Maestro cocinero:"
+L["Prices and profit count the extra food this Legacy perk gives."] = "Los precios y el beneficio cuentan la comida extra que da esta ventaja de legado."
 
 -- The glass look as a Window Style, and its one-time card (2026-12-17)
 L["Glass"] = "Cristal"

@@ -90,6 +90,7 @@ function UI:ResetSettings()
     -- What each control does on a change, done for the reset too.
     ns.Queue:RebuildDependencies()
     ns.Queue:Notify()
+    if ns.Legacy and ns.Legacy.CheckYield then ns.Legacy:CheckYield() end
     if ns.RecipeValue then ns.RecipeValue:Refresh() end
     if ns.Columns then ns.Columns:Reload() end
     if UI.ApplyScale then UI:ApplyScale() end

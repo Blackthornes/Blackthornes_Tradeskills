@@ -362,6 +362,10 @@ function OnePage.pricing(kit)
         OffKey("profitGoldAnHour"), function(on) UI:SetGoldAnHour(on == true) end)
     kit:Switch(L["Profit at Average Price:"], L["Uses the week's average price, or today's cheapest listing when that is lower."],
         OffKey("profitAverage"), Writes("profitAverage", Redraw))
+    kit:Switch(L["Count Master Chef:"], L["Prices and profit count the extra food this Legacy perk gives."],
+        OnKey("countMasterChef"), Writes("countMasterChef", function()
+            if ns.Legacy and ns.Legacy.CheckYield then ns.Legacy:CheckYield() end
+        end))
 
     kit:Section(L["Other Price Addons"])
     local function PricesChanged()
