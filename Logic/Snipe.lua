@@ -498,18 +498,15 @@ function Snipe:WorthOf(itemID, mode, suffix)
     if ns.Prices.IsCredible and not ns.Prices.IsCredible(value) then return nil end
     -- A silly average (68,000g for a grey) made every listing look 100%
     -- under. One far above the cheapest listing the last scan saw is left out.
-    local low = Snipe.LastLow(itemID, suffix)
+    -- A suffix keeps no note of a lone low listing, so its best deal would
+    -- make its average look silly: it is held to the item's average instead.
+    local low = suffix and ns.Prices:GetScanValue(itemID, "market") or Snipe.LastLow(itemID)
     if low and value > low * self.SILLY_OVER then return nil end
     return value
 end
 
 --- The cheapest listing the last scan saw, or nil.
-function Snipe.LastLow(itemID, suffix)
-    if suffix then
-        local entry = ns.Prices.GetSuffixEntry and ns.Prices:GetSuffixEntry(itemID, suffix)
-        local price = entry and tonumber(entry.min)
-        return price and price > 0 and price or nil
-    end
+function Snipe.LastLow(itemID)
     local record = ns.Prices and ns.Prices.Get and ns.Prices:Get(itemID)
     if type(record) ~= "table" then return nil end
     local low = ns.Prices.LowestListed and ns.Prices.LowestListed(record) or record.min
@@ -964,18 +961,25 @@ function Snipe.AuctionKey(itemID, suffix)
     return C_AuctionHouse.MakeItemKey(itemID, key.itemLevel, suffix, key.battlePetSpeciesID)
 end
 
---- Put a pool row's keys on the end of `keys`. A suffix's rows may carry the
---- item's level, which its made key leaves out, so it is asked for both ways.
+--- A suffix's key with the item's level in it, when the made key leaves the
+--- level out. The game's own rows may carry one, so both are asked for.
+local function LevelKey(itemID, suffix)
+    if not (suffix and C_Item and C_Item.GetDetailedItemLevelInfo) then return nil end
+    local ok, key = pcall(function()
+        local made = Snipe.AuctionKey(itemID, suffix)
+        local level = C_Item.GetDetailedItemLevelInfo(itemID)
+        if type(level) ~= "number" or level <= 0 or level == made.itemLevel then return nil end
+        return C_AuctionHouse.MakeItemKey(itemID, level, suffix, made.battlePetSpeciesID)
+    end)
+    return ok and key or nil
+end
+
+--- Put a pool row's keys on the end of `keys`.
 local function AddKeys(keys, row)
     local key = Snipe.AuctionKey(row.id, row.suffix)
     if not key then return false end
     keys[#keys + 1] = key
-    if row.suffix and C_Item and C_Item.GetDetailedItemLevelInfo then
-        local ok, level = pcall(C_Item.GetDetailedItemLevelInfo, row.id)
-        if ok and type(level) == "number" and level > 0 and level ~= key.itemLevel then
-            keys[#keys + 1] = C_AuctionHouse.MakeItemKey(row.id, level, row.suffix, key.battlePetSpeciesID)
-        end
-    end
+    keys[#keys + 1] = LevelKey(row.id, row.suffix)
     return true
 end
 
@@ -1803,7 +1807,8 @@ end
 
 --- Sold one at a time: ask for the item's own listings, cheapest first,
 --- then the next click buys the cheapest one that is still a deal.
-function Snipe:AskItem(find, auto)
+-- @param otherKey  asks by this key instead: a suffix's second try
+function Snipe:AskItem(find, auto, otherKey)
     local q = ns.AHQueue
     if not (Util.HasFunction("C_AuctionHouse.MakeItemKey")
         and Util.HasFunction("C_AuctionHouse.SendSearchQuery") and q and q.Request) then
@@ -1812,10 +1817,12 @@ function Snipe:AskItem(find, auto)
         if ns.UI and ns.UI.SearchAuctionHouse then ns.UI:SearchAuctionHouse(find.itemID, 1) end
         return
     end
-    local ok, key = true, find.itemKey
+    local ok, key = true, find.itemKey or otherKey
     if not key then ok, key = pcall(Snipe.AuctionKey, find.itemID, find.suffix) end
     if not (ok and key) then return end
-    local mine = { itemID = find.itemID, phase = "asking", find = find, item = true, key = key, auto = auto }
+    local mine = { itemID = find.itemID, phase = "asking", find = find, item = true, key = key, auto = auto,
+        -- Asked by a key we made, before a search brought the row's own.
+        made = find.suffix and not find.itemKey or nil, second = otherKey ~= nil }
     self.pending = mine
     if not auto then Yield() end
     Moved()
@@ -1903,7 +1910,17 @@ function Snipe:ItemResults(itemKey)
     end
     if not best then
         if not anyDeal then
-            self:NoteGone(find)
+            if pending.made and count == 0 then
+                local other = not pending.second and LevelKey(find.itemID, find.suffix)
+                if other then
+                    self:CancelBuy()
+                    return self:AskItem(find, pending.auto, other)
+                end
+                -- A made key may only have missed it: a search that sees
+                -- the row can bring it straight back.
+            else
+                self:NoteGone(find)
+            end
             Drop(pending)
             Tell(pending, L["That auction is gone already."])
         else

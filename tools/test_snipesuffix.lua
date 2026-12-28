@@ -98,7 +98,12 @@ ns.AHQueue = {
     BUDGET_MAX = 8, PRIORITY = { urgent = 10, scan = 90 },
     RecentSendCount = function() return 0 end,
     Request = function(_, r) requests[r.key] = r; return true end,
-    Cancel = function(_, key) requests[key] = nil; return true end,
+    Cancel = function(_, key, silent)
+        local r = requests[key]
+        requests[key] = nil
+        if r and r.onGiveUp and not silent then r.onGiveUp() end
+        return true
+    end,
 }
 ns.Theme = {}
 ns.Widgets = {}
@@ -232,6 +237,39 @@ Wait(0.1)
 same("and every suffix of it", #Snipe:Finds(), 0)
 Snipe:Stop(nil, true)
 Snipe:SetIgnored(PANTS, false)
+
+-- A click before the first search answers: asked by a made key, then by one
+-- with the item's level, which finds it.
+Snipe:Start()
+Wait(0.1)
+monkey = FindOf(MONKEY)
+Snipe:Buy(monkey)
+requests["snipe-buy"].send()
+Snipe:ItemResults(searched)
+check("nothing by the made key: asked with the level", Snipe.pending and Snipe.pending.phase == "asking")
+requests["snipe-buy"].send()
+same("the second key has it", searched.itemLevel, 18)
+Snipe:ItemResults(searched)
+check("and the Monkey is readied", Snipe.pending and Snipe.pending.auctionID == 11)
+Snipe:CancelBuy()
+local up = listings[PANTS .. ":" .. MONKEY]
+listings[PANTS .. ":" .. MONKEY] = nil
+Snipe:Buy(monkey)
+for _ = 1, 2 do requests["snipe-buy"].send(); Snipe:ItemResults(searched) end
+check("neither finds it: off the list", Snipe.pending == nil and FindOf(MONKEY) == nil)
+listings[PANTS .. ":" .. MONKEY] = up
+Wait(5)
+Answer({ Row(MONKEY, 97), Row(WOLF, 20) })
+check("a search that sees it brings it back", FindOf(MONKEY) ~= nil)
+Snipe:Stop(nil, true)
+
+-- The best deal of all: one Monkey at 1g.
+Prices:RecordSuffix(PANTS, MONKEY, 1 * G, 1 * G, 1 * G, 1, clock)
+Snipe:Start()
+Wait(0.1)
+check("one far under its average still shows", FindOf(MONKEY) and FindOf(MONKEY).price == 1 * G
+    and FindOf(MONKEY).worth == 142 * G)
+Snipe:Stop(nil, true)
 
 -- Two of the player's own up, nobody else's: no deal in either.
 prices[PANTS] = nil
