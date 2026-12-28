@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.88.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Count Master Chef:** A new switch for cooks. Turn it off and prices and profit leave out the extra food the Master Chef perk gives. It starts on. It's in Settings, on the Pricing page.
+
 ## 1.87.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
