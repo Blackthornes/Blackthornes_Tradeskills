@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.87.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Queue tab no longer shows a big loss on a craft when its materials are already in your bags.
+- **Fix.** Picking a craft on the Profit tab lists its materials when there is room. It used to show only "+3 more materials".
+
 ## 1.87.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

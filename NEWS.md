@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.87.1
+
+Fixes and changes:
+- The Queue tab no longer shows a big loss on a craft when its materials are already in your bags.
+- Picking a craft on the Profit tab lists its materials when there is room. It used to show only "+3 more materials".
+
 ## 1.87.0
 
 - List This Many: Pick how many of each item your Sell list puts up. List Next lists that many, then goes on to the next item. Leave the box empty to list all of them. It's in Settings, on the Auction House page.
