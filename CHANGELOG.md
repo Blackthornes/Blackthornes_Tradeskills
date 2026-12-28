@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.89.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Disenchant Value:** This line on item tooltips is purple.
+- **Fix.** While a scan runs, every button on the Sell list stays on "wait" until you can list again.
+- **Fix.** Sell Marked no longer offers the tools you craft to keep: the five runed enchanting rods, Arclight Spanner, Gyromatic Micro-Adjustor, Philosophers' Stone and Salt Shaker.
+- **Fix.** Those tools no longer get an AH, DE or Vendor button on the Queue tab.
+
 ## 1.88.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
