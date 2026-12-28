@@ -65,6 +65,8 @@ do
             return bar
         end }
     ns.Titanforged = { Dress = noop }
+    ns.AHQueue = { PRIORITY = {}, SecondsUntilReady = function() return 0, nil end,
+        WhyNotReady = noop }
 
     Load(ns, "/Core/Util.lua")
     Load(ns, "/Logic/Posting.lua")
