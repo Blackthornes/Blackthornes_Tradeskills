@@ -702,3 +702,12 @@ Check: Measure to the first price line that shows, not to the top of the
   after the lines and the graph are settled.
 Why: The default window listed no materials, only "+3 more materials", over
   several empty lines (2026-12-27).
+
+## A random suffix in an auction key
+Lines: SetItemKey|itemKey\.itemID|browseResult|minPrice|GetPrice\(|:Price\(
+Check: "of the Monkey" is part of the key (`itemSuffix`), so a price asked by
+  item ID alone is every suffix's together: ask by the suffix too. A key's
+  own card (`SetItemKey`) leaves the random stats out: show the card of
+  `C_AuctionHouse.GetItemKeySampleLink(itemKey)`, as the game does.
+Why: Every suffix showed one mixed value, and our auction house's hovers had
+  no stats (2026-12-28).
