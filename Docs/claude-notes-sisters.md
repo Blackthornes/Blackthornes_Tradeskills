@@ -787,6 +787,16 @@ ticked. An item that comes in versions ("of the Bear") holds every copy.
 Blackthornes UI's auction house lists through the same path. Tested in
 `tools/test_sisterkeeps.lua`.
 
+## What Butler keeps, slot by slot (2026-12-29)
+
+Sell Marked and Disenchant Next ask `Verdicts:KeepsCopy(itemID, bag, slot)`
+(`SisterKeeps:KeepsCopy`, inside the usual pcall) for each copy they could
+use, and leave every copy it says true for: any kind of keep, also one Butler
+adds later. An older Butler has no such call; then `Verdicts:KeptForNow`,
+`Learning:Get` with `Verdicts:RuleOn("buyback")`, and `Verdicts:InSet` answer
+for Keep For Now, a buyback and equipment sets. Tested in
+`tools/test_queueactions.lua`.
+
 ## Common gear Butler sells to a vendor (2026-12-23)
 
 With Butler's "Sell Common Gear Drops:" on, common gear the player looted

@@ -14,6 +14,11 @@
 --   _G.BlackthornesButler.Verdicts:Choice(itemID)        -- "keep", "bank", "mail" (and to whom)
 --   _G.BlackthornesButler.Verdicts:IsMe(name)            -- the character playing
 --   _G.BlackthornesButler.Verdicts:InSet(itemID)         -- an equipment set's name
+--   _G.BlackthornesButler.Verdicts:KeepsCopy(itemID, bag, slot)
+--                                                        -- true when Butler keeps this copy,
+--                                                        -- whichever rule says so
+--   _G.BlackthornesButler.Verdicts:KeptForNow(itemID)    -- "Keep For Now"
+--   _G.BlackthornesButler.Verdicts:RuleOn("buyback")     -- off, a buyback isn't kept
 --   _G.BlackthornesButler.Quests:Reason(itemID)          -- an open quest's need
 --   _G.BlackthornesButler.Ammo:Keeps(itemID)             -- a hunter's own ammo
 --   _G.BlackthornesButler.Learning:Get(itemID)           -- "keep" once bought back
@@ -350,6 +355,25 @@ function SisterKeeps:NumberHeld(itemID, count, held)
         keep = math.max(keep, ok and tonumber(inBags) or 0)
     end
     return math.min(count, keep)
+end
+
+--- Did the player keep every copy of this item in Butler, by Keep For Now
+--- or by buying it back? Its Always lists are QueueActions:ButlerKeeps's.
+function SisterKeeps:PickedInButler(itemID)
+    if Ask("BlackthornesButler", "Verdicts", "KeptForNow", itemID) == true then return true end
+    return Ask("BlackthornesButler", "Learning", "Get", itemID) == "keep"
+        and Ask("BlackthornesButler", "Verdicts", "RuleOn", "buyback") ~= false
+end
+
+--- Does Butler keep the copy in this bag slot? One question for every kind
+--- of keep, so a new one in Butler is left alone here too. An older Butler
+--- can't say, so every copy of an item its equipment sets need waits. Sell
+--- Marked and Disenchant Next ask (QueueActions:Copies).
+function SisterKeeps:KeepsCopy(itemID, bag, slot)
+    local keeps = Ask("BlackthornesButler", "Verdicts", "KeepsCopy", itemID, bag, slot)
+    if type(keeps) == "boolean" then return keeps end
+    return Ask("BlackthornesButler", "Verdicts", "InSet", itemID) ~= nil
+        and SisterKeeps.SetCopiesInBags(itemID) > 0
 end
 
 --- What Butler itself says to keep, and how many. Asked whether or not

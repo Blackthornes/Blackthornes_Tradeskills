@@ -452,6 +452,114 @@ do
     ns.Vendor.isMerchantOpen = true
 end
 
+-- What Butler keeps in other ways: Keep For Now, an equipment set, bought
+-- back. The buttons asked only its Always lists and numbers, so all three
+-- were still offered (2026-12-29). A newer Butler answers for each bag slot
+-- (Verdicts:KeepsCopy); an older one is asked about the three.
+print("\nwhat Butler keeps, slot by slot")
+do
+    local function Bag(id, action, ...)
+        for slot in pairs(bags) do bags[slot] = nil end
+        local all = QA:GetMarks(true)
+        for old in pairs(all) do all[old] = nil end
+        local made = 0
+        for slot, count in ipairs({ ... }) do
+            bags[slot] = { id = id, count = count }
+            made = made + count
+        end
+        QA:NoteMade({ recipeID = id == 2001 and 1 or 3, quantity = made, action = action }, id, made)
+    end
+    local function Slots(action)
+        local at = {}
+        for _, item in ipairs((QA:Slots(action))) do at[#at + 1] = item.slot end
+        return table.concat(at, ",")
+    end
+
+    for _, case in ipairs({ { 2003, "vendor" }, { 2001, "disenchant" } }) do
+        local id, action = case[1], case[2]
+        local kept, answer = {}, nil
+        local verdicts = {
+            Choice = function() end,
+            KeepsCopy = function(_, _, _, slot)
+                if answer then return answer() end
+                return kept[slot] == true
+            end,
+        }
+        _G.BlackthornesButler = { Verdicts = verdicts }
+
+        Bag(id, action, 1, 1, 1)
+        check(action .. ": nothing kept, all offered", Slots(action) == "1,2,3")
+        kept = { true }
+        check(action .. ": the copy Butler keeps is left, the others go", Slots(action) == "2,3")
+        check(action .. ": Next passes it over", select(3, QA:Next(action)) == 2)
+        check(action .. ": the total is what may go", select(2, QA:List(action)) == 2)
+        kept = { true, true, true }
+        check(action .. ": all kept, nothing offered", Slots(action) == "" and #QA:List(action) == 0)
+        answer = function() error("boom") end
+        check(action .. ": Butler raising: offered as before", Slots(action) == "1,2,3")
+
+        -- An older Butler has no KeepsCopy.
+        verdicts.KeepsCopy = nil
+        local now, learned, set, ruleOn = false, nil, nil, true
+        verdicts.KeptForNow = function() return now end
+        verdicts.InSet = function() return set end
+        verdicts.RuleOn = function(_, rule) return rule ~= "buyback" or ruleOn end
+        _G.BlackthornesButler.Learning = { Get = function() return learned end }
+        check(action .. ": older Butler, nothing kept", Slots(action) == "1,2,3")
+        now = true
+        check(action .. ": older Butler, Keep For Now", Slots(action) == "")
+        now, learned = false, "keep"
+        check(action .. ": older Butler, bought back", Slots(action) == "")
+        ruleOn = false
+        check(action .. ": bought back, with that rule off", Slots(action) == "1,2,3")
+        ruleOn, learned = true, "sell"
+        check(action .. ": older Butler, a habit of selling it", Slots(action) == "1,2,3")
+        learned, set = nil, "Tank"
+        check(action .. ": older Butler, in an equipment set", Slots(action) == "")
+        local savedSets, savedWorn = rawget(_G, "C_EquipmentSet"), rawget(_G, "GetInventoryItemID")
+        _G.C_EquipmentSet = { GetEquipmentSetIDs = function() return { 1 } end,
+            GetItemIDs = function() return { id } end }
+        _G.GetInventoryItemID = function(_, at) return at == 5 and id or nil end
+        check(action .. ": the set's own copy is worn, so new ones go", Slots(action) == "1,2,3")
+        _G.C_EquipmentSet, _G.GetInventoryItemID = savedSets, savedWorn
+    end
+
+    -- Butler keeps by slot and a number keeps too: whichever leaves less.
+    _G.BlackthornesButler = {
+        Verdicts = { Choice = function() end, KeepsCopy = function(_, _, _, slot) return slot == 1 end },
+        KeepHere = { Count = function() return 20 end, Effective = function() return 20 end,
+            InBag = function() return 20 end, IsAll = function() return false end },
+    }
+    Bag(2003, "vendor", 20, 20, 5)
+    check("a kept stack and a kept number are the same copies", Slots("vendor") == "2,3")
+    Bag(2003, "vendor", 5, 20)
+    check("a number past what Butler's slots hold still holds", Slots("vendor") == "")
+
+    -- Kept for now with the button already up: the click sells nothing, not
+    -- even the next marked item, whose name the button doesn't show.
+    local keepID
+    _G.BlackthornesButler = { Verdicts = { Choice = function() end,
+        KeepsCopy = function(_, id) return id == keepID end } }
+    Bag(2001, "vendor", 1)
+    bags[2] = { id = 2003, count = 1 }
+    QA:NoteMade({ recipeID = 3, quantity = 1, action = "vendor" }, 2003, 1)
+    ns.db.sellTest = nil
+    SellMarked.soldThisVisit = 0
+    SellMarked:Update()
+    keepID = 2001
+    button.scripts.PreClick(button)
+    check("kept since the button was named: the click sells nothing", button:GetAttribute("type") == nil)
+    button.scripts.PostClick(button)
+    button.scripts.PreClick(button)
+    check("and the next click sells what the button now names",
+        button:GetAttribute("macrotext") == "/use 0 2")
+    keepID = 2003
+    button.scripts.PreClick(button)
+    check("nothing left to sell: nothing aimed", button:GetAttribute("type") == nil)
+    for _, field in ipairs({ "sellAll", "pending" }) do button[field] = nil end
+    _G.BlackthornesButler = savedButler
+end
+
 -- Runed enchanting rods are tools an enchanter keeps for good. One made from
 -- the queue was marked Vendor, as nothing else pays for a bound rod, and Sell
 -- Marked then offered it at every vendor.

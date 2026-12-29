@@ -4,7 +4,7 @@
 -- It sells what the craft queue made on Vendor (Logic/QueueActions.lua), and
 -- nothing else: never an item the player looted, bought or wears, never blue
 -- or better, never a stack bigger than what the queue made of it, never a
--- copy the player keeps on this character (QueueActions:PastKeep). It is
+-- copy the player or Butler keeps (QueueActions:PastKeep). It is
 -- never automatic: one click, and no more than 12 sales a visit, because the
 -- vendor's buyback keeps the last 12 and every sale stays undoable.
 --
@@ -116,7 +116,9 @@ function SellMarked:Create()
         end
 
         local itemID, bag, slot, _, count = ns.QueueActions:Next("vendor")
-        if not itemID then
+        -- Kept in Butler since the button was named, say: the click sells
+        -- only what the button shows. PostClick names it again.
+        if not itemID or itemID ~= SellMarked.named then
             frame:SetAttribute("type", nil)
             return
         end
@@ -225,6 +227,7 @@ function SellMarked:Update()
 
     local room = self:Room()
     local itemID, _, _, _, count = ns.QueueActions:Next("vendor")
+    self.named = itemID
 
     local text
     if self.selling then
