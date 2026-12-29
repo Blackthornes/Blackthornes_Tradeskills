@@ -16,9 +16,13 @@
 --     first time it is used, without being listed here.
 --   * The Salt Shaker, an item with its own cooldown, while it is carried
 --     or banked.
+--   * Dedicated Study, a Legacy perk with a 23 hour cooldown (PERKS below),
+--     for a character that has it. It is no craft, so its entry has no
+--     recipeID and Butler never gets a step for it.
 --
 -- What is kept, account wide, in professionCooldowns[characterKey][id] =
--- { name, group, readyAt, recipeID or itemID, told, seen, wait } (never rename it):
+-- { name, group, readyAt, recipeID or itemID, told, seen, wait, lost } (never
+-- rename it):
 -- `id` is "spell:N" or "item:N", `readyAt` is time() when it is (or was)
 -- ready, `told` the readyAt last said in chat. Crafts that share one
 -- cooldown (every transmute) are shown once, as their `group`: the name
@@ -34,6 +38,9 @@
 -- `wait` is how long the wait was, in seconds, as the game said when the
 -- craft was cast (2026-11-28, the Profit tab's A DAY counts one per wait).
 -- Before that is seen, WAITS below gives Classic's lengths.
+--
+-- `lost` marks a perk the character no longer has: its time is kept, but it
+-- is not shown or said until the character has it again.
 --
 -- One key per character: the character playing writes only under its GUID,
 -- and nothing at all when the client will not say who is playing.
@@ -92,6 +99,13 @@ Cooldowns.OWN_WAIT = {
 -- Salt), with the English name the data uses when the client has none yet.
 Cooldowns.ITEMS = {
     [15846] = "Salt Shaker",
+}
+
+-- Legacy perks with a cooldown, by spell ID, with the English name for when
+-- the client gives none. Read in the game 2026-12-29: 82800 seconds, and
+-- IsPlayerSpell is true for a character that has the perk.
+Cooldowns.PERKS = {
+    [1225469] = "Dedicated Study",
 }
 
 -- Shorter than this is the global cooldown or a cast, not a craft's. A
@@ -238,6 +252,22 @@ local function ItemName(itemID)
     return Cooldowns.ITEMS[itemID]
 end
 
+--- Does the character playing have this perk? True or false as the game
+--- says; nil when it won't say (a secret value, or no such call).
+local function HasPerk(spellID)
+    local book = rawget(_G, "C_SpellBook")
+    local answer
+    for _, call in ipairs({ rawget(_G, "IsPlayerSpell") or false, rawget(_G, "IsSpellKnown") or false,
+        type(book) == "table" and book.IsSpellKnown or false }) do
+        if type(call) == "function" then
+            local ok, has = pcall(function() return call(spellID) and true or false end)
+            if ok and has then return true end
+            if ok then answer = false end
+        end
+    end
+    return answer
+end
+
 --------------------------------------------------------------------------------
 -- Keeping
 --------------------------------------------------------------------------------
@@ -263,7 +293,7 @@ local function Note(characterKey, id, fields, left, wait, sure)
         entry = {}
         entries[id] = entry
     end
-    if long and not entry.seen then
+    if long and not entry.seen and not fields.perk then
         entry.seen = true
         Cooldowns.seenVersion = Cooldowns.seenVersion + 1
         -- A craft first seen waiting stops being priced as a sub-craft
@@ -300,6 +330,18 @@ local function RecipeName(record, recipeID)
     return nil
 end
 
+--- The character playing has this perk: read its cooldown.
+local function NotePerk(characterKey, spellID)
+    local id = "spell:" .. spellID
+    Note(characterKey, id, { name = RecipeName(nil, spellID) or Cooldowns.PERKS[spellID], perk = true, track = true },
+        Cooldowns.SpellLeft(spellID))
+    local entry = Store()[characterKey][id]
+    if entry.lost then
+        entry.lost = nil
+        Moved()
+    end
+end
+
 --- A kept entry's group, worked out again from its name, so an old save
 --- that filed a lesser transmute under "Transmute" reads right.
 function Cooldowns.GroupOf(entry, id)
@@ -307,10 +349,17 @@ function Cooldowns.GroupOf(entry, id)
         or (id ~= nil and tostring(id) or nil)
 end
 
---- Is this kept entry a real cooldown? An item's, Classic's own, or a
---- craft seen waiting longer than the global cooldown.
+--- The perk a kept entry's id stands for, or nil.
+local function PerkOf(id)
+    local spellID = tonumber(tostring(id):match("^spell:(%d+)$"))
+    return spellID and Cooldowns.PERKS[spellID] and spellID or nil
+end
+
+--- Is this kept entry a real cooldown? An item's, Classic's own, a perk the
+--- character has, or a craft seen waiting longer than the global cooldown.
 function Cooldowns.Counts(id, entry)
     if type(entry) ~= "table" then return false end
+    if PerkOf(id) then return not entry.lost end
     if entry.itemID or tostring(id):find("^item:") then return true end
     if entry.recipeID and Cooldowns.KNOWN[entry.recipeID] then return true end
     return entry.seen == true
@@ -383,18 +432,30 @@ function Cooldowns:Read()
             Moved()
         end
     end
+
+    for spellID in pairs(Cooldowns.PERKS) do
+        local entry = store[key] and store[key]["spell:" .. spellID]
+        local has = HasPerk(spellID)
+        -- With no answer, one already kept is read as before.
+        if has or (has == nil and entry and not entry.lost) then
+            NotePerk(key, spellID)
+        elseif has == false and entry and not entry.lost then
+            entry.lost = true
+            Moved()
+        end
+    end
     self:Schedule()
 end
 
---- A cast by the character playing: if it is one of its recipes, read
---- whether it started a cooldown.
+--- A cast by the character playing: if it is one of its recipes or a perk,
+--- read whether it started a cooldown.
 function Cooldowns:OnCast(spellID)
     local key = SelfKey()
     if not key or type(spellID) ~= "number" then return end
     local record = ns.db.characters and ns.db.characters[key]
     local entries = Store() and Store()[key]
     local tracked = entries and entries["spell:" .. spellID]
-    if not tracked and not (record and record.recipes and record.recipes[spellID]) then return end
+    if not tracked and not Cooldowns.PERKS[spellID] and not (record and record.recipes and record.recipes[spellID]) then return end
     self.casts = self.casts or {}
     self.casts[spellID] = true
     self:ReadSoon()
@@ -413,8 +474,11 @@ function Cooldowns:ReadSoon()
         local key = SelfKey()
         local record = key and ns.db.characters and ns.db.characters[key]
         for spellID in pairs(Cooldowns.casts or {}) do
-            Note(key, "spell:" .. spellID, { name = RecipeName(record, spellID), recipeID = spellID },
-                Cooldowns.SpellLeft(spellID))
+            -- The read below takes the perks.
+            if not Cooldowns.PERKS[spellID] then
+                Note(key, "spell:" .. spellID, { name = RecipeName(record, spellID), recipeID = spellID },
+                    Cooldowns.SpellLeft(spellID))
+            end
         end
         Cooldowns.casts = nil
         Cooldowns:Read()
@@ -426,7 +490,7 @@ end
 --------------------------------------------------------------------------------
 
 --- One character's cooldowns, one per group, soonest ready first:
---- { group, name, readyAt, ready, recipeID, itemID, told }.
+--- { group, name, readyAt, ready, recipeID, itemID, told, perk }.
 function Cooldowns:Groups(characterKey)
     local store = Store()
     local entries = store and store[characterKey]
@@ -438,7 +502,8 @@ function Cooldowns:Groups(characterKey)
             local group = groups[name]
             if not group then
                 group = { group = name, name = entry.name or name, readyAt = entry.readyAt,
-                    recipeID = entry.recipeID, itemID = entry.itemID, told = true, ids = {} }
+                    recipeID = entry.recipeID, itemID = entry.itemID, told = true, ids = {},
+                    perk = PerkOf(id) }
                 groups[name] = group
                 list[#list + 1] = group
             end
@@ -521,14 +586,15 @@ function Cooldowns:All()
     return list
 end
 
---- Every ready cooldown, for Butler's step list: { key, group, name,
---- recipeID, itemID }. Empty while the setting is off.
+--- Every ready craft, for Butler's step list: { key, group, name, recipeID,
+--- itemID }. A perk is no craft, so it is left out. Empty while the setting
+--- is off.
 function Cooldowns:ReadyList()
     local list = {}
     if not IsOn() then return list end
     for _, character in ipairs(self:All()) do
         for _, group in ipairs(character.groups) do
-            if group.ready then
+            if group.ready and not group.perk then
                 list[#list + 1] = { key = character.key, group = group.group, name = group.name,
                     recipeID = group.recipeID, itemID = group.itemID }
             end

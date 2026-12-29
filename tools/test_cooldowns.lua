@@ -19,6 +19,10 @@
 --   9. The transmutes are one group, by a whole word, in every language: a
 --      Russian name was cut in the middle of a letter, and French names have
 --      no colon, so each transmute had a line of its own (2026-12-29).
+--  10. Dedicated Study, a Legacy perk, is kept for a character that has it
+--      and no other. No answer from the game keeps what is saved, and a perk
+--      given up is put out of sight, never deleted. It is no craft: Butler
+--      gets no step for it and nothing is priced by it.
 
 local now, clock = 1000000, 500
 time = function() return now end
@@ -315,3 +319,82 @@ check("a transmute with a wait of its own keeps its whole French name",
   Cooldowns.Group("Transmutation du Fer en Or", 11479), "Transmutation du Fer en Or")
 check("a craft the game added keeps its whole name",
   Cooldowns.Group("Камень для мастера", 90001), "Камень для мастера")
+
+print("\nDedicated Study")
+local STUDY, HOURS23 = 1225469, 82800
+local HELD = "spell:" .. STUDY
+local secret = setmetatable({}, { __eq = error, __lt = error, __le = error, __sub = error, __add = error })
+local has = {}              -- the answer of each spell; "raise" for one that can't be read
+IsPlayerSpell = function(id)
+  if has[id] == "raise" then error("secret value") end
+  return has[id] or false
+end
+C_Spell.GetSpellName = function(id) return id == STUDY and "Engagiertes Studium" or nil end
+now, clock, timers, printed = now + 100000, 5000, {}, {}
+ns.db.professionCooldowns = {}
+ns.db.characters[ANA].recipes, ns.db.characters[WITHER].recipes = {}, {}
+local function Kept(key) return (ns.db.professionCooldowns[key] or {})[HELD] end
+local function Lines(key)
+  local out = {}
+  for _, group in ipairs(Cooldowns:Groups(key)) do out[#out + 1] = group.group end
+  return table.concat(out, ", ")
+end
+
+Cooldowns:Read()
+check("a character without the perk has no line", Kept(ANA), nil)
+has[STUDY] = "raise"
+Cooldowns:Read()
+check("nor one the game won't answer for", Kept(ANA), nil)
+
+has[STUDY] = true
+cooling[STUDY] = { clock - 3600, HOURS23 }
+local priced, seenBefore = 0, Cooldowns.seenVersion
+ns.Cost = { InvalidateIndex = function() priced = priced + 1 end }
+Cooldowns:Read()
+check("kept for one that has it", Lines(ANA), "Engagiertes Studium")
+check("ready 23 hours after its use", Kept(ANA).readyAt, now + HOURS23 - 3600)
+check("its wait is kept", Kept(ANA).wait, HOURS23)
+check("it is no recipe", Kept(ANA).recipeID, nil)
+check("no price or road is worked out again", priced + Cooldowns.seenVersion - seenBefore, 0)
+check("not ready, not said", #printed, 0)
+
+local readyAt = Kept(ANA).readyAt
+cooling[STUDY] = { secret, secret }
+Cooldowns:Read()
+check("a cooldown that can't be read keeps its time", Kept(ANA).readyAt, readyAt)
+has[STUDY] = "raise"
+Cooldowns:Read()
+check("so does a perk that can't be read", Lines(ANA), "Engagiertes Studium")
+
+selfKey, has[STUDY], cooling[STUDY] = WITHER, false, nil
+Cooldowns:Read()
+check("another character without it has no line", Kept(WITHER), nil)
+check("and the first one's stays", Kept(ANA).readyAt, readyAt)
+selfKey, has[STUDY] = ANA, true
+
+now, clock = now + HOURS23, clock + HOURS23
+Cooldowns:Read()
+Cooldowns:Announce()
+check("said once it is ready", printed[1], "cooldown ready: Engagiertes Studium here.")
+check("Butler gets no step", #Cooldowns:ReadyList(), 0)
+
+timers = {}
+cooling[STUDY] = { clock, HOURS23 }
+handlers.UNIT_SPELLCAST_SUCCEEDED(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", STUDY)
+RunTimers()
+check("its use starts the wait", Kept(ANA).readyAt, now + HOURS23)
+
+readyAt, has[STUDY] = Kept(ANA).readyAt, false
+Cooldowns:Read()
+check("a perk given up is not shown", Lines(ANA), "")
+check("but its time is kept", Kept(ANA).readyAt, readyAt)
+has[STUDY] = "raise"
+Cooldowns:Read()
+check("no answer does not bring it back", Lines(ANA), "")
+has[STUDY] = true
+Cooldowns:Read()
+check("learned again, it is back", Lines(ANA), "Engagiertes Studium")
+
+C_Spell.GetSpellName, ns.db.professionCooldowns = nil, {}
+Cooldowns:Read()
+check("with no name from the game, the English one", Lines(ANA), "Dedicated Study")

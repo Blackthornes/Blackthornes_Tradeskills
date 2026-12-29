@@ -694,3 +694,11 @@ A TOC line can name the languages its file is for:
 returns. Tested on 1.60.1 (build 71542) in an English game with two marked
 files: the one marked `enUS` loaded and the one marked `deDE` did not. The
 comma form was not tested in the game; retail's documents give it.
+
+## A Legacy perk's cooldown (probed 2026-12-29)
+
+On a character that had used Dedicated Study (spell 1225469) that day,
+`C_Spell.GetSpellCooldown` gave a duration of 82800 (23 hours) and a start
+on the game's clock, both readable, and `IsPlayerSpell` was true. Not
+probed: what `IsPlayerSpell` says on a character without the perk, and
+whether `UNIT_SPELLCAST_SUCCEEDED` names the same spell when it is used.
