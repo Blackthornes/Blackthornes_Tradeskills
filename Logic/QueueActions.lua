@@ -293,7 +293,7 @@ function QueueActions:ButlerKeeps(itemID)
 end
 
 --- How many of `marked` copies are past what the player keeps on this
---- character (Keep on This Character, Keep on Hand), and so may go. 0 when
+--- character (SisterKeeps:NumberHeld), and so may go. 0 when
 --- no whole stack fits in that: a stack is never sold for part of it.
 --- Locked copies are on their way out, so they don't count as held.
 function QueueActions:PastKeep(itemID, marked)

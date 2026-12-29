@@ -209,8 +209,12 @@ function SellMarked:Update()
     local show = MerchantOpen() and not InCombat()
         and ns.Config:Get("sellMarkedButton") ~= false
 
-    local list, total = ns.QueueActions:List("vendor")
-    if show and #list == 0 then show = false end
+    -- Only while it could show: List walks the bags for each marked item.
+    local list, total
+    if show then
+        list, total = ns.QueueActions:List("vendor")
+        if #list == 0 then show = false end
+    end
 
     if not show then
         if button and not InCombat() then button:Hide() end

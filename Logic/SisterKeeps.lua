@@ -335,8 +335,8 @@ local function KeepHereHold(itemID, count, held)
 end
 
 --- How many of `count` bag copies the player's numbers keep on this
---- character: Keep on This Character (Butler's or Tradeskills' own) or Keep
---- on Hand, the biggest. 0 for none. Sell Marked and Disenchant Next ask
+--- character: Keep on This Character (Butler's or Tradeskills' own), Keep
+--- on Hand or its list's Keep in Bags, the biggest. 0 for none. Sell Marked and Disenchant Next ask
 --- (QueueActions:List).
 function SisterKeeps:NumberHeld(itemID, count, held)
     local keep = KeepHereHold(itemID, count, held) or 0
@@ -344,6 +344,10 @@ function SisterKeeps:NumberHeld(itemID, count, held)
     if ns.KeepOnHand and ns.KeepOnHand.HoldHere then
         local ok, onHand = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, count)
         keep = math.max(keep, ok and tonumber(onHand) or 0)
+    end
+    if ns.ListRules and ns.ListRules.Rule then
+        local ok, inBags = pcall(ns.ListRules.Rule, ns.ListRules, itemID, "bags")
+        keep = math.max(keep, ok and tonumber(inBags) or 0)
     end
     return math.min(count, keep)
 end

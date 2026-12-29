@@ -436,6 +436,20 @@ do
     Fill(20, 11)
     check("Keep on Hand holds without Butler too", Sold() == 11)
     ns.KeepOnHand = nil
+    ns.ListRules = { Rule = function(_, _, field) if field == "bags" then return 20, "Bandages" end end }
+    Fill(20, 11)
+    check("a list's Keep in Bags holds too", Sold() == 11)
+    ns.ListRules = nil
+
+    -- Away from a vendor the bags are not walked for a hidden button.
+    Fill(20)
+    ns.Vendor.isMerchantOpen = false
+    local realList, asked = QA.List, 0
+    QA.List = function(...) asked = asked + 1; return realList(...) end
+    SellMarked:Update()
+    check("no vendor: hidden, and nothing looked up", asked == 0 and not button:IsShown())
+    QA.List = realList
+    ns.Vendor.isMerchantOpen = true
 end
 
 -- Runed enchanting rods are tools an enchanter keeps for good. One made from
