@@ -3,7 +3,8 @@
 --
 -- It sells what the craft queue made on Vendor (Logic/QueueActions.lua), and
 -- nothing else: never an item the player looted, bought or wears, never blue
--- or better, never a stack bigger than what the queue made of it. It is
+-- or better, never a stack bigger than what the queue made of it, never a
+-- copy the player keeps on this character (QueueActions:PastKeep). It is
 -- never automatic: one click, and no more than 12 sales a visit, because the
 -- vendor's buyback keeps the last 12 and every sale stays undoable.
 --
@@ -239,8 +240,9 @@ function SellMarked:Update()
     local first, second = text, nil
     if not self.selling and room > 0 and itemID then
         if self:CanSellAll() then first = L["Sell Marked"] end
-        local stacks = math.min(total, room)
-        second = L.Format(stacks == 1 and "%d stack to sell" or "%d stacks to sell", stacks)
+        -- Stacks, not items: each is one sale.
+        local stacks = #ns.QueueActions:Slots("vendor", room)
+        second = stacks == 1 and L.Format("%d stack to sell", stacks) or L.Format("%d stacks to sell", stacks)
     end
     button:SetLines(first, second)
     button:SetGlowing(not self.selling and room > 0 and itemID ~= nil)

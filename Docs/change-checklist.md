@@ -713,3 +713,11 @@ Check: "of the Monkey" is part of the key (`itemSuffix`), so a price asked by
   at the whole item (`Scanner:KeySearchSent`).
 Why: Every suffix showed one mixed value, and our auction house's hovers had
   no stats (2026-12-28).
+
+## Selling or using up what the bags hold
+Lines: UseContainerItem|/use %d|QueueActions:Slots|GetMarks\(
+Check: Anything that sells, breaks or mails bag items leaves what the player
+  keeps, by list (`QueueActions:ButlerKeeps`) and by number
+  (`SisterKeeps:NumberHeld`), and its words count stacks as stacks.
+Why: Sell Marked asked only Butler's lists, so it offered 11 bandages while
+  Butler kept 20, and called one stack of 11 "11 stacks" (2026-12-29).
