@@ -16,6 +16,9 @@
 --   7. Butler's Craft makes a ready cooldown craft that is not queued.
 --   8. A spell or item read of 0 at login never makes a saved cooldown
 --      with days left ready; only the profession window can (seen 2026-12-07).
+--   9. The transmutes are one group, by a whole word, in every language: a
+--      Russian name was cut in the middle of a letter, and French names have
+--      no colon, so each transmute had a line of its own (2026-12-29).
 
 local now, clock = 1000000, 500
 time = function() return now end
@@ -288,3 +291,27 @@ Cooldowns:NoteRecipe(18560, { name = "Mooncloth" })
 check("the profession window saying ready is believed",
   ns.db.professionCooldowns[WITHER]["spell:18560"].readyAt, now)
 selfKey = ANA
+
+print("\nthe transmutes in every language")
+-- { language, Arcanite, Air to Fire, their group, Mooncloth }
+for _, names in ipairs({
+  { "Russian", "Трансмутация: арканит", "Трансмутация: воздух в огонь", "Трансмутация", "Луноткань" },
+  { "French", "Transmutation d'arcanite", "Transmutation de l'Air en Feu", "Transmutation", "Etoffe lunaire" },
+  { "French with a colon", "Transmutation : Arcanite", "Transmutation : Air en feu", "Transmutation", "Etoffe lunaire" },
+  { "Chinese", "转化：奥金", "转化：空气归于火焰", "转化", "月布" },
+  { "Spanish", "Transmutar: arcanita", "Transmutar: aire en fuego", "Transmutar", "Tela lunar" },
+}) do
+  local language, arcanite, fire, shared, cloth = unpack(names)
+  ns.db.professionCooldowns[ANA] = {
+    ["spell:17187"] = { name = arcanite, recipeID = 17187, readyAt = now + 7200 },
+    ["spell:17559"] = { name = fire, recipeID = 17559, readyAt = now + 7200 },
+  }
+  local lines = Cooldowns:Groups(ANA)
+  check(language .. ": one line", #lines, 1)
+  check(language .. ": by a whole word", lines[1].group, shared)
+  check(language .. ": Mooncloth keeps its name", Cooldowns.Group(cloth, 18560), cloth)
+end
+check("a transmute with a wait of its own keeps its whole French name",
+  Cooldowns.Group("Transmutation du Fer en Or", 11479), "Transmutation du Fer en Or")
+check("a craft the game added keeps its whole name",
+  Cooldowns.Group("Камень для мастера", 90001), "Камень для мастера")

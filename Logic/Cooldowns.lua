@@ -80,10 +80,12 @@ Cooldowns.WAITS = {
 -- Crafts with a wait of their own, shared with no other craft even though
 -- their name says "Transmute". On Forever the lesser transmutes wait an hour
 -- each, apart from Arcanite and the rest (a Discord report, 2026-12-03:
--- after an Arcanite cast they showed its 2 day wait).
+-- after an Arcanite cast they showed its 2 day wait). A craft in KNOWN and
+-- not here is one of the transmutes that share a wait.
 Cooldowns.OWN_WAIT = {
     [11479] = true, -- Transmute: Iron to Gold
     [11480] = true, -- Transmute: Mithril to Truesilver
+    [18560] = true, -- Mooncloth
 }
 
 -- Items with a cooldown of their own (the Salt Shaker makes Refined Deeprock
@@ -142,12 +144,17 @@ local function SelfKey()
 end
 
 --- The craft's group: what comes before a colon, else its whole name. A
---- craft in OWN_WAIT is its own group, by its whole name.
+--- craft in OWN_WAIT is its own group, by its whole name. French names have
+--- no colon ("Transmutation d'arcanite"), so a transmute that shares its wait
+--- goes by its first word there.
 function Cooldowns.Group(name, recipeID)
     if type(name) ~= "string" or name == "" then return nil end
     if recipeID and Cooldowns.OWN_WAIT[recipeID] then return name end
-    local before = name:match("^(.-)%s*[:：]")
+    -- One pattern for each colon: in a set, the wide one is three bytes, each
+    -- matched alone, and it cut Russian names in the middle of a letter.
+    local before = name:match("^(.-)%s*:") or name:match("^(.-)%s*：")
     if before and before ~= "" then return before end
+    if recipeID and Cooldowns.KNOWN[recipeID] then return name:match("^%S+") or name end
     return name
 end
 
