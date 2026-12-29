@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.90.0
+
+- Cooldowns: The Characters tab has a Cooldowns page. It lists the craft cooldowns of all your characters and the time left on each. Ready ones come first.
+- Dedicated Study: This perk is on the Cooldowns page too, for each character who has it. Chat tells you when it is ready.
+- Crafting Tools: When your queue's materials come out of the bank, the tools those crafts need come too, like a Blacksmith Hammer or a runed rod. A tool stays in the bank when you already have one that does the job.
+
+Fixes and changes:
+- A tool your queue needs stays in your bags. Butler keeps it, and the Mail page no longer offers it to another character.
+- The arrow beside a sorted column heading shows whole. It looked cut in half before.
+- In Русский, transmute names show whole in chat and on the Characters tab.
+- In Français, transmutes that share a cooldown show as one line, "Transmutation".
+- In 简体中文, the colon on the Writs list's "Done" line shows right.
+
 ## 1.89.3
 
 Fixes and changes:

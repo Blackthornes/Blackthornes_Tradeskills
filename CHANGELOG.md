@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.90.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Cooldowns:** The Characters tab has a Cooldowns page. It lists the craft cooldowns of all your characters and the time left on each. Ready ones come first.
+- **Dedicated Study:** This perk is on the Cooldowns page too, for each character who has it. Chat tells you when it is ready.
+- **Crafting Tools:** When your queue's materials come out of the bank, the tools those crafts need come too, like a Blacksmith Hammer or a runed rod. A tool stays in the bank when you already have one that does the job.
+- **Tools You Need:** A tool your queue needs stays in your bags. Butler keeps it, and the Mail page no longer offers it to another character.
+- **Fix.** The arrow beside a sorted column heading shows whole. It looked cut in half before.
+- **Fix.** In Русский, transmute names show whole in chat and on the Characters tab.
+- **Fix.** In Français, transmutes that share a cooldown show as one line, "Transmutation".
+- **Fix.** In 简体中文, the colon on the Writs list's "Done" line shows right.
+
 ## 1.89.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
