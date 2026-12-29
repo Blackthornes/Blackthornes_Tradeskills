@@ -194,7 +194,16 @@ function Disenchanter:CreateOverlay()
             return
         end
 
-        local bag, slot = Disenchanter:FindSlot(wanted)
+        -- The Queue tab's Disenchant Next says which copy may go; the first
+        -- one in the bags can be a copy Butler keeps.
+        local aimed = Disenchanter.anchor
+        local bag, slot
+        local find = aimed and rawget(aimed, "findSlot")
+        if type(find) == "function" then
+            bag, slot = find(wanted)
+        else
+            bag, slot = Disenchanter:FindSlot(wanted)
+        end
 
         if not bag then
             button:SetAttribute("type", nil)

@@ -717,7 +717,9 @@ Why: Every suffix showed one mixed value, and our auction house's hovers had
 ## Selling or using up what the bags hold
 Lines: UseContainerItem|/use %d|QueueActions:Slots|GetMarks\(
 Check: Anything that sells, breaks or mails bag items leaves what the player
-  keeps, by list (`QueueActions:ButlerKeeps`) and by number
-  (`SisterKeeps:NumberHeld`), and its words count stacks as stacks.
+  keeps, by list (`QueueActions:ButlerKeeps`), by number
+  (`SisterKeeps:NumberHeld`) and by bag slot (`SisterKeeps:KeepsCopy`), aims
+  at a slot that may go, and its words count stacks as stacks.
 Why: Sell Marked asked only Butler's lists, so it offered 11 bandages while
-  Butler kept 20, and called one stack of 11 "11 stacks" (2026-12-29).
+  Butler kept 20, and called one stack of 11 "11 stacks". It also missed
+  Keep For Now, equipment sets and buybacks (2026-12-29).

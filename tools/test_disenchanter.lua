@@ -133,6 +133,19 @@ overlay.scripts.PreClick(overlay, "LeftButton", false)
 check("an item that has left the bags casts nothing", overlay:GetAttribute("type") == nil)
 check("and says why", printed[#printed]:find("no longer in your bags") ~= nil)
 
+-- The Queue tab's Disenchant Next names the copy that may go. Butler can
+-- keep the first copy in the bags, and the click broke that one (2026-12-29).
+bag0[2], bag0[5] = 1001, 1001
+local may = 5
+tabButton.findSlot = function(itemID) if itemID == 1001 and may then return 0, may end end
+overlay.scripts.PreClick(overlay, "LeftButton", false)
+check("the copy the button may use is broken, not the first in the bags",
+    overlay:GetAttribute("type") == "spell" and overlay:GetAttribute("target-slot") == 5)
+may = nil
+overlay.scripts.PreClick(overlay, "LeftButton", false)
+check("all of them kept by now: nothing is broken", overlay:GetAttribute("type") == nil)
+tabButton.findSlot, bag0[2], bag0[5] = nil, nil, nil
+
 Disenchanter:Disarm()
 check("disarmed, it hides", not overlay:IsShown())
 check("and aims at nothing", overlay:GetAttribute("target-slot") == nil)
