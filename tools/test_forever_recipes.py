@@ -138,6 +138,30 @@ with tempfile.TemporaryDirectory() as folder:
     check("the file lists the station", "[3778] = 2249," in text, True)
     check("and the rods", "{ 3, 7795, 6339, \"Runed Silver Rod\" }," in text, True)
 
+    # The other tools a recipe needs carried (a player's request, 2026-12-29).
+    write(folder, "TotemCategory", ["ID", "Name_lang", "TotemCategoryType", "TotemCategoryMask"],
+          [[373, "Runed Copper Rod", 3, 1], [162, "Blacksmith Hammer", 24, 4],
+           [161, "Gnomish Army Knife", 24, 127], [166, "Skinning Knife", 24, 16]])
+    write(folder, "SpellTotems",
+          ["ID", "SpellID", "RequiredTotemCategoryID_0", "RequiredTotemCategoryID_1", "Totem_0", "Totem_1"],
+          [[1, 13419, 373, 0, 0, 0], [2, 2663, 162, 0, 0, 0], [3, 3778, 0, 0, 4471, 0],
+           [4, 1263041, 162, 0, 0, 0], [5, 99, 162, 0, 0, 0]])
+    write(folder, "SpellReagents", ["ID", "SpellID"], [[1, 13419], [2, 2663], [3, 3778], [4, 99]])
+    write(folder, "ItemSparse", ["ID", "Display_lang", "TotemCategoryID"],
+          [[5956, "Blacksmith Hammer", 162], [260811, "Gnomish Army Knife", 161], [6218, "Runed Copper Rod", 373],
+           [7005, "Skinning Knife", 166], [25, "Worn Shortsword", 0]])
+    tools, needs, items = tool.tools_needed(folder)
+    print("\ntools")
+    check("a smith's recipe needs a hammer", needs[tools[2663] - 1], ((24, 4),))
+    check("one item nothing else stands in for", needs[tools[3778] - 1], ((0, 4471),))
+    check("a rod is listed with the rods, not here", 13419 in tools, False)
+    check("nor a spell with no materials, nor one of no profession", 1263041 in tools or 99 in tools, False)
+    check("the items that do a job", sorted(items), [5956, 6218, 260811])
+    lines = tool.render_stations(stations, makers, rods, rod_makers, tool.render_tools(tools, needs, items))
+    text = "\n".join(lines)
+    check("the file lists the tool", "[5956] = { 24, 4 }, -- Blacksmith Hammer" in text, True)
+    check("inside the part that is kept", text.endswith(tool.STATIONS_END), True)
+
     # A folder without those tables keeps what the file had.
     with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False, encoding="utf-8") as f:
         f.write("local x = 1\n" + text + "\nfor id in pairs(items) do end\n")

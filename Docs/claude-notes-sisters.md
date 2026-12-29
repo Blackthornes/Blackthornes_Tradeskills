@@ -317,6 +317,7 @@ answers the suffix's own price when one is recent, else the item's.
   `GetDisenchantDelivery` uses the same rule, so the two never disagree.
 - `need`: what this character's own queued crafts use from its bags (use,
   less what it makes, less its bank), as `QueueMail:GetDeliveries` keeps back.
+  A tool in the bags those crafts use counts as 1 (2026-12-29).
 - `mailTo`, `mailCount`: the alt `GetDeliveries` would send the most of it
   to, full name, and how many. Since 2026-11-07 it can be a linked
   account's character (Share Craft Queue ticked on both accounts, same

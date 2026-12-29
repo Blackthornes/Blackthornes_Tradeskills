@@ -54,6 +54,7 @@
 --   need           how many the character playing's own queued crafts still
 --                  use from its bags (what they use, less what it makes and
 --                  what is in its bank), as the Mail panel works it out.
+--                  A tool in the bags they use counts as 1.
 --   mailTo,        the alt whose queued crafts this character's bags can
 --   mailCount      supply, and how many (QueueMail:GetDeliveries). Can be
 --                  a linked account's character while Share Craft Queue is
@@ -148,7 +149,7 @@
 -- QueueMail's own SendMail hook, as for the Mail panel. FromBank says what
 -- the character playing's own queued crafts still want from its bank: what
 -- they use, less what it makes and what it carries, no more than its bank
--- holds.
+-- holds, and a tool they use that is not worn or in the bags.
 --
 -- Butler's step list for jobs on other characters (the owner asked
 -- 2026-10-11 for a way to "go craft Medium Leather on another, then send it
@@ -432,6 +433,12 @@ local function OwnNeeds(selfKey)
         local bank = inventory and inventory.GetBankCount and inventory:GetBankCount(itemID) or 0
         local left = used - (myMake[itemID] or 0) - bank
         if left > 0 then needs[itemID] = left end
+    end
+    -- And one of each tool they use, whatever the bank holds.
+    if ns.Crafting and ns.Crafting.QueueTools then
+        for itemID in pairs((ns.Crafting:QueueTools(selfKey))) do
+            needs[itemID] = math.max(needs[itemID] or 0, 1)
+        end
     end
     return needs
 end
@@ -1484,6 +1491,12 @@ local function FromBank()
         local short = used - (myMake[itemID] or 0) - carried
         local take = math.min(short, banked)
         if take > 0 then wants[itemID] = take end
+    end
+
+    -- And the tools they use, when nothing worn or in the bags does the job.
+    if ns.Crafting and ns.Crafting.QueueTools then
+        local _, tools = ns.Crafting:QueueTools(selfKey)
+        for itemID in pairs(tools) do wants[itemID] = math.max(wants[itemID] or 0, 1) end
     end
 
     -- And what its mail for another character's craft has to take out of
