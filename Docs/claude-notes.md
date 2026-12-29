@@ -7248,10 +7248,12 @@ saves nothing of its own.
   and writes only the time cells. The list is drawn again when one comes
   ready or `Cooldowns.version` moves (`CooldownsView.Changed`, once for a
   burst). Hidden, it stops; its OnShow starts it again.
-- **Not in yet: Dedicated Study**, a Legacy perk (spell 1225469, 23 hour
-  cooldown). It waits on a check in the game that its cooldown can be read.
-  It is no recipe: keep it out of `ReadyList` and anything Butler crafts
-  from, and show it only for a character that has the perk.
+- **Dedicated Study**, a Legacy perk (spell 1225469, 23 hour cooldown), is
+  in `Cooldowns.PERKS`. It is no recipe: its entry has no `recipeID` and
+  `ReadyList` leaves it out, so Butler never gets a craft step for it. It is
+  kept only for a character the game says has it. A "no" later marks the
+  entry `lost` (never rename), which hides it and deletes nothing; no answer
+  changes nothing. Opening the page reads once, so a perk just learned shows.
 
 Not seen in game yet. Tested in `tools/test_cooldownsview.lua`.
 

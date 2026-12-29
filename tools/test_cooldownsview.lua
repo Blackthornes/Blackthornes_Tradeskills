@@ -13,7 +13,9 @@
 --   5. A cast while the page shows draws it again, once for a burst.
 --   6. A cooldown the game won't give (in a dungeon) keeps its saved time.
 --   7. With nothing saved the page says what to do, with no search box.
---   8. The words are translated, and long times fit before the icon.
+--   8. Dedicated Study, a Legacy perk, has a row by its own spell icon for a
+--      character that has it. Opening the page finds one just learned.
+--   9. The words are translated, and long times fit before the icon.
 
 local Full = dofile(lfs_cwd .. "/tools/fullgame.lua")
 
@@ -196,7 +198,21 @@ check("no box or headings over nothing", empty.search:IsShown() or empty.heading
 check("and no button", rawget(empty.empty, "emptyButton") ~= nil and empty.empty.emptyButton:IsShown(), false)
 check("no errors", #bare.errors, 0)
 
-print("8. other languages")
+print("8. Dedicated Study")
+local study = Start()
+study.cooling[1225469] = 82800
+check("no row without the perk", Rows(study.view, "name"):find("Dedicated Study", 1, true), nil)
+rawset(study.env, "IsPlayerSpell", function(id) return id == 1225469 end)
+local page = study.view._widgets.list:GetParent()
+page:GetScript("OnShow")(page)
+study:Frames(4, 0.5)
+check("a row with it", Rows(study.view, "name"),
+    "Mooncloth, Transmute, Transmute: Iron to Gold, Salt Shaker, Dedicated Study, Mooncloth")
+check("counting down", study.view._widgets.list.data[5].spell == 1225469 and Rows(study.view, "time"),
+    "Ready, Ready, 40m, 2h 0m, 22h 59m, 1d 8h")
+check("no errors", #study.errors, 0)
+
+print("9. other languages")
 for _, locale in ipairs({ "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     local there, tns = Start({ locale = locale })
     local L, state = tns.L, there.view._state

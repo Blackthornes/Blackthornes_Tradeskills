@@ -298,7 +298,11 @@ function View.Build(view)
     widgets.empty = empty
     if Widgets.DressEmpty then Widgets.DressEmpty(empty) end
 
-    view:SetScript("OnShow", View.Tick)
+    view:SetScript("OnShow", function()
+        View.Tick()
+        -- A perk learned since the login read is found here, before its first use.
+        ns.Cooldowns:ReadSoon()
+    end)
 end
 
 --- For the tests: the view's state and what it drew.
