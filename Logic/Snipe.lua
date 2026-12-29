@@ -498,9 +498,15 @@ function Snipe:WorthOf(itemID, mode, suffix)
     if ns.Prices.IsCredible and not ns.Prices.IsCredible(value) then return nil end
     -- A silly average (68,000g for a grey) made every listing look 100%
     -- under. One far above the cheapest listing the last scan saw is left out.
-    -- A suffix keeps no note of a lone low listing, so its best deal would
-    -- make its average look silly: it is held to the item's average instead.
-    local low = suffix and ns.Prices:GetScanValue(itemID, "market") or Snipe.LastLow(itemID)
+    local low = Snipe.LastLow(itemID)
+    if suffix then
+        -- Its cheapest may be the very deal, and the item's average follows
+        -- the junk suffixes: only far above both is silly.
+        local entry = ns.Prices:GetSuffixEntry(itemID, suffix)
+        low = entry and entry.min
+        local usual = ns.Prices:GetScanValue(itemID, "market")
+        if low and usual and usual > low then low = usual end
+    end
     if low and value > low * self.SILLY_OVER then return nil end
     return value
 end

@@ -271,6 +271,17 @@ check("one far under its average still shows", FindOf(MONKEY) and FindOf(MONKEY)
     and FindOf(MONKEY).worth == 142 * G)
 Snipe:Stop(nil, true)
 
+-- A dear suffix among cheap ones: the item's average is the cheap ones'.
+prices[PANTS] = nil
+Prices:Record(PANTS, 1 * G, 1 * G, 5, clock, 1 * G, nil)
+Prices:RecordSuffix(PANTS, MONKEY, 12 * G, 5 * G, 5 * G, 1, clock)
+Snipe:Start()
+Wait(0.1)
+check("a suffix worth far more than the rest shows", FindOf(MONKEY) and FindOf(MONKEY).worth == 12 * G)
+Snipe:Stop(nil, true)
+Prices:RecordSuffix(PANTS, WOLF, 6000 * G, 2 * G, 2 * G, 1, clock)
+check("an average far above everything is still silly", Snipe:WorthOf(PANTS, "priced", WOLF) == nil)
+
 -- Two of the player's own up, nobody else's: no deal in either.
 prices[PANTS] = nil
 Prices:Record(PANTS, 80 * G, 10 * G, 2, clock, nil, 10 * G)
