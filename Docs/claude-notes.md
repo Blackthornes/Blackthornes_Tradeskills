@@ -7232,6 +7232,26 @@ loaded (`UI.ButlerLoaded`), whose windows have the same button.
 
 Tested in `tools/test_takematerials.lua`.
 
+## Crafting tools come out of the bank (2026-12-29)
+
+A player's request: the queue's materials came out of the bank, but the
+blacksmith hammer stayed there. `Crafting:QueueTools(selfKey)` returns
+`keep` (tools in the bags the character's own queued crafts use) and `take`
+(tools in the bank, for a job nothing worn or in the bags does).
+
+- `Butler:FromBank` adds one of each `take`, so Butler's Take From Bank and
+  our Take Materials both bring it out, with no change in Butler.
+- `Butler:Advise`'s `need` is at least 1 for each `keep`, so Butler keeps it
+  while the queue uses it and never says to bank, mail or sell it.
+  `QueueMail:GetDeliveries` holds it back from an alt's mail as well.
+- Which tool a recipe needs, and which items do its job, comes from the
+  client tables: `Book.TOOLS`, `TOOL_NEEDS`, `TOOL_ITEMS` and `RODS` in
+  `Data/ForeverRecipes.lua`. A better rod does a lower one's job, and a
+  Gnomish Army Knife a hammer's, so nobody gets a second tool. The game's
+  `GetRecipeRequirements` gives only a shown name.
+
+Not seen in game yet. Tested in `tools/test_crafttools.lua`.
+
 ## Trades with other players count as sales (2026-12-21)
 
 **Not seen in game yet:** the events and the "Trade complete" message are

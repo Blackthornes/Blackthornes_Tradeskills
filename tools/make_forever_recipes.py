@@ -20,6 +20,9 @@ SpellCastingRequirements and SpellFocusObject (which recipes need a camp
 station the player builds, such as a Tanning Rack, Loom or Iron Oven, and
 which recipe makes that station), and SpellTotems and TotemCategory
 (which enchants need which Runed Rod, and which recipe makes each rod).
+From the last two and ItemSparse it also lists the other tools a recipe
+needs in the bags (a Blacksmith Hammer, an Arclight Spanner) and every item
+that does each tool's job, so a queued craft's tool comes out of the bank.
 Without them the file keeps the station and rod lists it had.
 
 Only recipes in Forever's own spell range (FOREVER_FIRST and up) are kept.
@@ -368,11 +371,75 @@ def stations_and_rods(folder):
     return stations, makers, rods, rod_makers
 
 
+def tools_needed(folder):
+    """The tools recipes need carried, other than the Runed Rods.
+
+    Returns (tools, needs, items):
+    tools  { recipe: index into needs, from 1 }
+    needs  [ ((kind, mask) or (0, item), ...) ]: all of them are needed;
+           kind 0 is one item and nothing else will do
+    items  { item: (kind, mask, name) } for every item that does one of them,
+           and the rods: it does each job of its kind whose mask its own
+           mask holds
+    """
+    categories = {}
+    for r in rows(folder, "TotemCategory"):
+        kind, mask = number(r["TotemCategoryType"]), number(r["TotemCategoryMask"])
+        if kind > 0 and mask > 0:
+            categories[number(r["ID"])] = (kind, mask)
+    professional = {number(r["Spell"]) for r in rows(folder, "SkillLineAbility")
+                    if number(r["SkillLine"]) in PROFESSIONS}
+    # A profession's own spells ("Mining") take no materials: not recipes.
+    recipes = professional & {number(r["SpellID"]) for r in rows(folder, "SpellReagents")}
+    found = {}
+    for r in rows(folder, "SpellTotems"):
+        spell = number(r["SpellID"])
+        if spell not in recipes:
+            continue
+        needs = found.setdefault(spell, set())
+        for i in (0, 1):
+            category = categories.get(number(r.get(f"RequiredTotemCategoryID_{i}")))
+            if category and category[0] != int(ROD_TYPE):
+                needs.add(category)
+            item = number(r.get(f"Totem_{i}"))
+            if item > 0:
+                needs.add((0, item))
+    found = {spell: tuple(sorted(needs)) for spell, needs in found.items() if needs}
+    needs = sorted(set(found.values()))
+    tools = {spell: needs.index(need) + 1 for spell, need in found.items()}
+    jobs = {job for need in needs for job in need}
+    items = {}
+    for r in rows(folder, "ItemSparse"):
+        category = categories.get(number(r.get("TotemCategoryID")))
+        if category and (category[0] == int(ROD_TYPE)
+                         or any(kind == category[0] and category[1] & mask == mask for kind, mask in jobs)):
+            items[number(r["ID"])] = category + (r.get("Display_lang") or "",)
+    return tools, needs, items
+
+
 STATIONS_START = "-- Road to 300: stations and rods"
 STATIONS_END = "-- End of stations and rods"
 
 
-def render_stations(stations, makers, rods, rod_makers):
+def render_tools(tools, needs, items):
+    out = ["-- The tools a recipe needs carried, besides the rods: { kind, mask }, all of",
+           "-- them. Kind 0 is one item ID that nothing else stands in for.",
+           "Book.TOOL_NEEDS = {"]
+    for need in needs:
+        out.append("    { " + ", ".join(f"{{ {kind}, {mask} }}" for kind, mask in need) + " },")
+    out += ["}", "-- [recipe ID] = its line in TOOL_NEEDS", "Book.TOOLS = {"]
+    cells = [f"[{spell}] = {tools[spell]}," for spell in sorted(tools)]
+    for i in range(0, len(cells), 6):
+        out.append("    " + " ".join(cells[i:i + 6]))
+    out += ["}", "-- [item ID] = { kind, mask }: it does every job of its kind that its mask holds",
+            "Book.TOOL_ITEMS = {"]
+    for item in sorted(items):
+        kind, mask, name = items[item]
+        out.append(f"    [{item}] = {{ {kind}, {mask} }}, -- {name}")
+    return out + ["}"]
+
+
+def render_stations(stations, makers, rods, rod_makers, tool_lines=()):
     out = [
         STATIONS_START,
         "-- [recipe ID] = the camp station it needs (a spell focus ID)",
@@ -392,7 +459,9 @@ def render_stations(stations, makers, rods, rod_makers):
             "Book.ROD_MAKERS = {"]
     for mask, spell, item, name in rod_makers:
         out.append(f"    {{ {mask}, {spell}, {item}, {lua_string(name)} }},")
-    out += ["}", STATIONS_END]
+    out.append("}")
+    out += tool_lines
+    out.append(STATIONS_END)
     return out
 
 
@@ -515,7 +584,8 @@ def main(argv):
     trained = trained_starters(args[0], book_starters(BOOK), gone)
     if has_tables(args[0], STATION_TABLES):
         station_parts = stations_and_rods(args[0])
-        station_lines = render_stations(*station_parts)
+        tools, needs, tool_items = tools_needed(args[0])
+        station_lines = render_stations(*station_parts, render_tools(tools, needs, tool_items))
     else:
         station_parts = None
         station_lines = old_stations(OUTPUT)
@@ -538,7 +608,7 @@ def main(argv):
         stations, makers, rods, rod_makers = station_parts
         print(f"{len(stations)} recipes need one of {len(makers)} camp stations"
               f" ({', '.join(m[2] for m in makers.values())}); {len(rods)} need a rod,"
-              f" {len(rod_makers)} rods")
+              f" {len(rod_makers)} rods; {len(tools)} need another tool")
 
 
 if __name__ == "__main__":

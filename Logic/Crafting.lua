@@ -195,6 +195,123 @@ function Crafting:OnZoneChanged()
     end
 end
 
+--------------------------------------------------------------------------------
+-- Tools the queue needs carried
+--------------------------------------------------------------------------------
+
+-- A player's request (2026-12-29): the queue's materials came out of the
+-- bank and the blacksmith hammer stayed there. The game's own answer names a
+-- tool only by its shown name, so the client tables say which tools a recipe
+-- needs and which items do each job (Book.RODS, TOOLS, TOOL_NEEDS and
+-- TOOL_ITEMS in Data/ForeverRecipes.lua). A Runed Golden Rod does a copper
+-- one's job, and a Gnomish Army Knife a hammer's.
+
+local ROD_KIND = 3
+
+--- Does this item do the job { kind, mask }? Kind 0 is one item ID.
+local function DoesJob(book, itemID, need)
+    if need[1] == 0 then return itemID == need[2] end
+    local does = book.TOOL_ITEMS[itemID]
+    return does ~= nil and does[1] == need[1] and ns.RoadPlan.Covers(does[2], need[2])
+end
+
+--- The jobs the character's own queued crafts need a tool for, each once.
+local function ToolJobs(book, selfKey)
+    local jobs, seen = {}, {}
+    local function Add(kind, mask)
+        local key = kind .. ":" .. mask
+        if seen[key] then return end
+        seen[key] = true
+        jobs[#jobs + 1] = { kind, mask }
+    end
+    for _, entry in ipairs(ns.Queue:GetAll()) do
+        if ns.Queue:GetCrafter(entry) == selfKey then
+            local rod = book.RODS and book.RODS[entry.recipeID]
+            if rod then Add(ROD_KIND, rod) end
+            for _, need in ipairs(book.TOOL_NEEDS[book.TOOLS[entry.recipeID]] or {}) do
+                Add(need[1], need[2])
+            end
+        end
+    end
+    return jobs
+end
+
+--- The jobs none of these items does.
+local function JobsLeft(book, jobs, items)
+    local left = {}
+    for _, need in ipairs(jobs) do
+        local done = false
+        for itemID in pairs(items) do
+            if DoesJob(book, itemID, need) then done = true break end
+        end
+        if not done then left[#left + 1] = need end
+    end
+    return left
+end
+
+--- As few tools as do the jobs, out of those `held` counts one of: the one
+--- that does the most first, then the lowest item ID.
+-- @return { [itemID] = true }, the jobs still left
+local function PickTools(book, jobs, held)
+    local able = {}
+    for itemID in pairs(book.TOOL_ITEMS) do able[itemID] = true end
+    for _, need in ipairs(jobs) do
+        if need[1] == 0 then able[need[2]] = true end
+    end
+    for itemID in pairs(able) do
+        if (held(itemID) or 0) <= 0 then able[itemID] = nil end
+    end
+
+    local picked = {}
+    while #jobs > 0 do
+        local best, bestDone
+        for itemID in pairs(able) do
+            local done = 0
+            for _, need in ipairs(jobs) do
+                if DoesJob(book, itemID, need) then done = done + 1 end
+            end
+            if done > 0 and (not best or done > bestDone or (done == bestDone and itemID < best)) then
+                best, bestDone = itemID, done
+            end
+        end
+        if not best then break end
+        picked[best] = true
+        jobs = JobsLeft(book, jobs, { [best] = true })
+    end
+    return picked, jobs
+end
+
+--- What the character is wearing, { [itemID] = true }: a worn tool works.
+local function Worn()
+    local worn = {}
+    if type(GetInventoryItemID) ~= "function" then return worn end
+    for slot = 1, 19 do
+        pcall(function()
+            local itemID = GetInventoryItemID("player", slot)
+            if itemID then worn[itemID + 0] = true end
+        end)
+    end
+    return worn
+end
+
+--- The tools the character playing's own queued crafts use.
+-- @return keep  { [itemID] = true } in the bags, to leave there
+-- @return take  { [itemID] = true } in the bank, for a job nothing worn or
+--               in the bags does
+function Crafting:QueueTools(selfKey)
+    local book, inventory = ns.RECIPE_BOOK, ns.Inventory
+    if not (selfKey and book and book.TOOLS and book.TOOL_NEEDS and book.TOOL_ITEMS
+        and ns.Queue and ns.Queue.GetCrafter and ns.RoadPlan and inventory) then return {}, {} end
+
+    local jobs = ToolJobs(book, selfKey)
+    if #jobs == 0 then return {}, {} end
+    local keep, take
+    jobs = JobsLeft(book, jobs, Worn())
+    keep, jobs = PickTools(book, jobs, function(itemID) return inventory:GetBagCount(itemID) end)
+    take = PickTools(book, jobs, function(itemID) return inventory:GetBankCount(itemID) end)
+    return keep, take
+end
+
 --- For /bts probe: whether the game says what a recipe needs nearby.
 function Crafting:ProbeText()
     local api = _G.C_TradeSkillUI

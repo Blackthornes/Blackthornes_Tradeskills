@@ -458,6 +458,9 @@ function QueueMail:GetDeliveries()
     local myUse, myMake = uses[selfKey] or {}, makes[selfKey] or {}
     local canMake = OwnOutputs()
 
+    -- A tool your own crafts use stays too (Crafting:QueueTools).
+    local tools = ns.Crafting and ns.Crafting.QueueTools and ns.Crafting:QueueTools(selfKey) or {}
+
     -- What these bags can spare, item by item, worked out as it is asked for.
     local spare = {}
     local function Spare(itemID)
@@ -470,6 +473,7 @@ function QueueMail:GetDeliveries()
             end
             -- Your own crafts come first, and use the bank before the bags.
             local own = math.max(0, (myUse[itemID] or 0) - (myMake[itemID] or 0) - bank)
+            if tools[itemID] then own = math.max(own, 1) end
             spare[itemID] = math.max(0, bags - own)
         end
         return spare[itemID]
