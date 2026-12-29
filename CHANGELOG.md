@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.89.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On the Snipe tab, hovering a green like "of the Monkey" shows its stats, and its row shows the full name.
+- **Fix.** Snipe uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+- **Fix.** These greens stay on the Snipe list when a search starts, and Buy works on them.
+
 ## 1.89.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

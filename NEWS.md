@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.89.2
+
+Fixes and changes:
+- On the Snipe tab, hovering a green like "of the Monkey" shows its stats, and its row shows the full name.
+- Snipe uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+- These greens stay on the Snipe list when a search starts, and Buy works on them.
+
 ## 1.89.1
 
 Fixes and changes:
