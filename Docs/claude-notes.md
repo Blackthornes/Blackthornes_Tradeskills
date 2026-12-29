@@ -3255,6 +3255,37 @@ second call counted a stack buy twice. Tested in
 every handler.
 
 
+### Random suffixes on Snipe (2026-12-28)
+
+Snipe knew a find by item ID alone. A green "of the Monkey" came up only
+from the last scan, judged by one price mixed from every suffix, with no
+stats on its hover, and the first search dropped it. Now each suffix is a
+find of its own: `find.suffix` (the auction key's number), `find.itemKey`
+(the row's key, once a search saw it) and `find.link` (the readied
+listing). `Snipe.KeyOf` is what a find or pool row is known by; never go by
+`itemID` alone.
+
+- The pool gains only the suffixes the last scan saw at or near a deal
+  (`PoolSuffixes`), so a pass stays short. My Lists goes by item: no
+  suffixes. An item the scan saw by suffix gives no scan find of its own
+  (`GoesBySuffix`).
+- `WorthOf(itemID, mode, suffix)` uses the suffix's own price, never the
+  item's. To Disenchant and Below Vendor pay the same for every suffix.
+- A search by a suffix's key brings that suffix alone, every few seconds.
+  `Scanner:KeySearchSent` marks it and `CapturePassiveBrowse` passes it
+  over, or the other suffixes would count as sold. `Snipe:IsReading` does
+  the same for a readied deal's listings, read twice a minute: the average
+  sank to the deal's price.
+- A suffix's search asks by the made key and by one with the item's level,
+  and the background check waits for the row's own key (`find.itemKey`): the
+  level in Forever's keys has not been seen in game.
+- `Snipe.LinkOf(find)` is the card the hover shows, here and in Blackthornes
+  UI.
+
+Not yet seen in game: that `SearchForItemKeys` and `SendSearchQuery` answer
+a key made with a suffix, and `GetItemKeySampleLink`. Tested in
+`tools/test_snipesuffix.lua` and `tools/test_suffixsearch.lua`.
+
 ### A faster Snipe tab (2026-11-28)
 
 The owner said build it all from `Docs/mockups/ts-snipe-faster.html`.

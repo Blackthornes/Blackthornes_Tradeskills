@@ -2290,6 +2290,22 @@ function Scanner:SearchedBySuffix(item)
     return false
 end
 
+--- A search for certain auction house keys went out, or another search
+--- (nil). An item asked for by one suffix's key (Snipe) answers with that
+--- suffix alone, and is asked again every few seconds: read as a look at
+--- the item, the rest would count as sold and the average would sink to the
+--- deal's price. CapturePassiveBrowse leaves such an item be.
+function Scanner:KeySearchSent(keys)
+    self.askedBySuffix = nil
+    if type(keys) ~= "table" then return end
+    for _, key in ipairs(keys) do
+        if type(key) == "table" and key.itemID and (tonumber(key.itemSuffix) or 0) ~= 0 then
+            self.askedBySuffix = self.askedBySuffix or {}
+            self.askedBySuffix[key.itemID] = true
+        end
+    end
+end
+
 --- Read the shared browse results after somebody else's query filled them.
 function Scanner:CapturePassiveBrowse()
     if not self:PassiveCaptureEnabled() then return 0 end
@@ -2307,13 +2323,15 @@ function Scanner:CapturePassiveBrowse()
     for _, item in ipairs((CombineBrowseRows(results))) do
         local held = self:HeldAfterBuy(item.itemID, item.price)
         local part = self:SearchedBySuffix(item)
-        if held then
-            -- The listing just bought, still in the browse row: not read.
+        local bySuffix = self.askedBySuffix and self.askedBySuffix[item.itemID]
+        if held or bySuffix then
+            -- The listing just bought, still in the browse row, or a look
+            -- at one suffix (KeySearchSent): not read.
         elseif self:RecordPassive(item.itemID, item.price, item.price, item.quantity,
             item.rivalMin, item.ownMin, nil, nil, nil, nil, part and "browse" or nil) then
             learned = learned + 1
         end
-        Scanner.RecordRowSuffixes(item, time(), part and not held)
+        if not bySuffix then Scanner.RecordRowSuffixes(item, time(), part and not held) end
     end
 
     if learned > 0 and ns.Persist then ns.Persist:SaveLater() end
@@ -2819,7 +2837,8 @@ function Scanner:ITEM_SEARCH_RESULTS_UPDATED(_, itemKey)
     if only ~= 0 then
         if ours then
             self:FinishItemScan(itemID, listings, false, partial, only)
-        elseif self:CapturePassiveListings(itemID, listings, partial, bySuffix, only) then
+        elseif not (ns.Snipe and ns.Snipe.IsReading and ns.Snipe:IsReading(itemID, only))
+            and self:CapturePassiveListings(itemID, listings, partial, bySuffix, only) then
             ns.Prices:RecordSuffixLook(itemID, only, listings, time(), partial)
         end
         return
@@ -3001,6 +3020,7 @@ function Scanner:OnEnable()
                     -- Whichever query went last owns the results, so only a
                     -- browse by name can be read as "not listed" (NameSearchSent).
                     pcall(Scanner.NameSearchSent, Scanner, name == "SendBrowseQuery" and query or nil)
+                    pcall(Scanner.KeySearchSent, Scanner, name == "SearchForItemKeys" and query or nil)
                 end)
             end
         end

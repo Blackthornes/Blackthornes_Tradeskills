@@ -704,10 +704,12 @@ Why: The default window listed no materials, only "+3 more materials", over
   several empty lines (2026-12-27).
 
 ## A random suffix in an auction key
-Lines: SetItemKey|itemKey\.itemID|browseResult|minPrice|GetPrice\(|:Price\(
+Lines: SetItemKey|itemKey\.itemID|browseResult|minPrice|GetPrice\(|:Price\(|SearchForItemKeys|MakeItemKey
 Check: "of the Monkey" is part of the key (`itemSuffix`), so a price asked by
   item ID alone is every suffix's together: ask by the suffix too. A key's
   own card (`SetItemKey`) leaves the random stats out: show the card of
-  `C_AuctionHouse.GetItemKeySampleLink(itemKey)`, as the game does.
+  `C_AuctionHouse.GetItemKeySampleLink(itemKey)`, as the game does. A list
+  of finds goes by the suffix too, and a search by a suffix's key is no look
+  at the whole item (`Scanner:KeySearchSent`).
 Why: Every suffix showed one mixed value, and our auction house's hovers had
   no stats (2026-12-28).

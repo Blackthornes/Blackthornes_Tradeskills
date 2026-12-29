@@ -70,6 +70,12 @@ local function ItemName(itemID)
     return label or L["that item"]
 end
 
+--- A find's name as its row shows it, random suffix and all.
+function SnipeView.FindName(find)
+    local name = find.suffix and ns.Prices and ns.Prices.SuffixName(find.itemID, find.suffix)
+    return name and Util.ColorItemName(find.itemID, name) or ItemName(find.itemID)
+end
+
 function SnipeView:Changed()
     self.key = nil
     if ns.PostPanel and ns.PostPanel.Refresh then ns.PostPanel:Refresh() end
@@ -111,11 +117,12 @@ function SnipeView:SortedFinds()
     end
     local byItem, kept, waiting = {}, {}, 0
     for _, find in ipairs(rows) do
-        byItem[find.itemID] = find
-        if not held.seen[find.itemID] then waiting = waiting + 1 end
+        local key = Snipe().KeyOf(find)
+        byItem[key] = find
+        if not held.seen[key] then waiting = waiting + 1 end
     end
-    for _, itemID in ipairs(held.order) do
-        if byItem[itemID] then kept[#kept + 1] = byItem[itemID] end
+    for _, key in ipairs(held.order) do
+        if byItem[key] then kept[#kept + 1] = byItem[key] end
     end
     self.newCount = waiting
     return kept
@@ -126,8 +133,9 @@ function SnipeView:Hold(on)
     if on then
         local held = { order = {}, seen = {} }
         for _, find in ipairs(self:FreshOrder()) do
-            held.order[#held.order + 1] = find.itemID
-            held.seen[find.itemID] = true
+            local key = Snipe().KeyOf(find)
+            held.order[#held.order + 1] = key
+            held.seen[key] = true
         end
         self.held = held
     else
@@ -155,7 +163,7 @@ end
 local function RankOf(find, key)
     if key == "price" then return find.price or 0 end
     if key == "average" then return find.worth or 0 end
-    if key == "name" then return ItemName(find.itemID) end
+    if key == "name" then return SnipeView.FindName(find) end
     return DealOf(find)
 end
 
@@ -186,7 +194,10 @@ function SnipeView:FreshOrder()
     for i = 1, #finds do rows[i], held[i] = finds[i], finds[i] end
     table.sort(rows, function(a, b)
         local x, y = ranks[a], ranks[b]
-        if x == y then return (a.itemID or 0) < (b.itemID or 0) end
+        if x == y then
+            if a.itemID == b.itemID then return (a.suffix or 0) < (b.suffix or 0) end
+            return (a.itemID or 0) < (b.itemID or 0)
+        end
         if down then return x > y end
         return x < y
     end)
@@ -410,7 +421,8 @@ end
 --- "Buy Linen Cloth x20 for 1g 20s": what one click on Buy It does.
 local function ReadyText(pending)
     local count = pending.count or (pending.find and pending.find.qty) or 1
-    return L.Format("Buy %s x%d for %s", ItemName(pending.itemID), count, Money(pending.total or pending.expected))
+    return L.Format("Buy %s x%d for %s", pending.find and SnipeView.FindName(pending.find)
+        or ItemName(pending.itemID), count, Money(pending.total or pending.expected))
 end
 
 local function UpdateRow(row, find)
@@ -469,7 +481,7 @@ local function UpdateRow(row, find)
     DressScanChip(row, find)
 
     Theme.SetItemIcon(row.icon, find.itemID)
-    local label = ItemName(find.itemID)
+    local label = SnipeView.FindName(find)
     if Theme.SetRowName then Theme.SetRowName(row.name, label) else row.name:SetText(label) end
     local r, g, b
     if Util.GetItemQualityColor then r, g, b = Util.GetItemQualityColor(find.itemID) end
@@ -479,7 +491,9 @@ end
 
 local function ShowTooltip(row, find)
     if find and Widgets.ShowItemTooltip then
-        Widgets.ShowItemTooltip(row, "ANCHOR_LEFT", find.itemID)
+        -- A random suffix: one auction's own card, its stats and all.
+        local name = find.suffix and Util.Uncolored(SnipeView.FindName(find)) or nil
+        Widgets.ShowItemTooltip(row, "ANCHOR_LEFT", find.itemID, name, find.suffix and Snipe().LinkOf(find))
         if find.kind == "vendor" then
             GameTooltip:AddLine(L.Format("%1$s each, a vendor pays %2$s", Colored(find.price), Colored(find.worth)), 1, 1, 1, true)
             GameTooltip:Show()
@@ -508,6 +522,7 @@ local function ClickRow(find, _, mouseButton)
 end
 SnipeView.ClickRow = ClickRow
 SnipeView._CreateRow, SnipeView._UpdateRow, SnipeView._CellRight = CreateRow, UpdateRow, CellRight
+SnipeView._ShowTooltip = ShowTooltip
 
 --------------------------------------------------------------------------------
 -- Settings strip
