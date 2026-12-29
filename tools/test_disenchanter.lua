@@ -142,8 +142,10 @@ overlay.scripts.PreClick(overlay, "LeftButton", false)
 check("the copy the button may use is broken, not the first in the bags",
     overlay:GetAttribute("type") == "spell" and overlay:GetAttribute("target-slot") == 5)
 may = nil
+local said = #printed
 overlay.scripts.PreClick(overlay, "LeftButton", false)
 check("all of them kept by now: nothing is broken", overlay:GetAttribute("type") == nil)
+check("and chat doesn't say it left the bags", #printed == said)
 tabButton.findSlot, bag0[2], bag0[5] = nil, nil, nil
 
 Disenchanter:Disarm()

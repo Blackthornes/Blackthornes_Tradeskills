@@ -207,6 +207,9 @@ function Disenchanter:CreateOverlay()
 
         if not bag then
             button:SetAttribute("type", nil)
+            -- Disenchant Next names its next item instead: this one can still
+            -- be in the bags, kept.
+            if type(find) == "function" then return end
             ns.Print(L["that item is no longer in your bags, so nothing was disenchanted"])
             return
         end
