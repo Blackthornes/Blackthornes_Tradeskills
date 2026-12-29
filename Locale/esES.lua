@@ -4517,6 +4517,7 @@ ns.TitleWords = {
     ["BUY AT"] = "Comprar en",
     ["CHARACTER"] = "Personaje",
     ["CHEAPEST"] = "Más barato",
+    ["COOLDOWN"] = "Reutilización",
     ["COST"] = "Coste",
     ["COST EACH"] = "Coste por unidad",
     ["CRAFT"] = "Fabricación",
@@ -4579,6 +4580,7 @@ ns.TitleWords = {
     ["SUB-CRAFT"] = "Intermedio",
     ["TAKEN IN"] = "Ingresado",
     ["TIME"] = "Tiempo",
+    ["TIME LEFT"] = "Tiempo restante",
     ["TOTAL"] = "Total",
     ["TREND"] = "Tendencia",
     ["UNDERCUT"] = "Rebajada",
@@ -4630,3 +4632,8 @@ L["Buy Button at Vendors:"] = "Botón de compra en vendedores:"
 L["At the Bank"] = "En el banco"
 L["Take Materials Button:"] = "Botón Sacar materiales:"
 L["Hidden while Butler is on."] = "Oculto mientras Butler está activo."
+
+-- UI/CooldownsView.lua
+L["TIME LEFT"] = "TIEMPO RESTANTE"
+L["COOLDOWN"] = "REUTILIZACIÓN"
+L["No cooldowns saved yet. Open each character's professions once."] = "Aún no hay tiempos de reutilización guardados. Abre una vez las profesiones de cada personaje."

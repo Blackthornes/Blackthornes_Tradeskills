@@ -4516,6 +4516,7 @@ ns.TitleWords = {
     ["BUY AT"] = "Achat chez",
     ["CHARACTER"] = "Personnage",
     ["CHEAPEST"] = "Moins cher",
+    ["COOLDOWN"] = "Recharge",
     ["COST"] = "Coût",
     ["COST EACH"] = "Coût à l'unité",
     ["CRAFT"] = "Fabrication",
@@ -4578,6 +4579,7 @@ ns.TitleWords = {
     ["SUB-CRAFT"] = "Sous-fab.",
     ["TAKEN IN"] = "Encaissé",
     ["TIME"] = "Temps",
+    ["TIME LEFT"] = "Temps restant",
     ["TOTAL"] = "Total",
     ["TREND"] = "Tendance",
     ["UNDERCUT"] = "Passé en dessous",
@@ -4629,3 +4631,8 @@ L["Buy Button at Vendors:"] = "Bouton Acheter chez les marchands :"
 L["At the Bank"] = "À la banque"
 L["Take Materials Button:"] = "Bouton Prendre les composants :"
 L["Hidden while Butler is on."] = "Caché tant que Butler est activé."
+
+-- UI/CooldownsView.lua
+L["TIME LEFT"] = "TEMPS RESTANT"
+L["COOLDOWN"] = "RECHARGE"
+L["No cooldowns saved yet. Open each character's professions once."] = "Aucun temps de recharge gardé pour l'instant. Ouvre une fois les métiers de chaque personnage."
