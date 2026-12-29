@@ -292,9 +292,48 @@ function QueueActions:ButlerKeeps(itemID)
     return false
 end
 
+--- How many of `marked` copies are past what the player keeps on this
+--- character (SisterKeeps:NumberHeld), and so may go. 0 when
+--- no whole stack fits in that: a stack is never sold for part of it.
+--- Locked copies are on their way out, so they don't count as held.
+function QueueActions:PastKeep(itemID, marked)
+    local keeps = ns.SisterKeeps
+    if not (keeps and keeps.NumberHeld) then return marked end
+
+    local copies, carried = {}, 0
+    for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
+        local gotSlots, slots = pcall(C_Container.GetContainerNumSlots, bag)
+        if gotSlots and type(slots) == "number" then
+            for slot = 1, slots do
+                local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
+                if ok and id == itemID then
+                    local count, locked = SlotInfo(bag, slot)
+                    if count and not locked then
+                        copies[#copies + 1] = { bag = bag, slot = slot, count = count }
+                        carried = carried + count
+                    end
+                end
+            end
+        end
+    end
+
+    -- Butler can answer differently for two copies: the biggest holds.
+    local keep = 0
+    for _, copy in ipairs(copies) do
+        keep = math.max(keep, keeps:NumberHeld(itemID, carried, copy))
+    end
+    if keep <= 0 then return marked end
+
+    local past = math.min(marked, carried - keep)
+    for _, copy in ipairs(copies) do
+        if copy.count <= past then return past end
+    end
+    return 0
+end
+
 --- Marked items with this action that the buttons may act on, in item order.
 --- One Butler keeps (ButlerKeeps) is never offered, to sell or disenchant,
---- nor is a profession tool.
+--- nor is a profession tool, nor a copy a number keeps (PastKeep).
 -- @return list of { itemID, count }, total count
 function QueueActions:List(action)
     local marks = self:GetMarks(false)
@@ -305,8 +344,11 @@ function QueueActions:List(action)
         local count = type(mark) == "table" and tonumber(mark.count) or 0
         if mark.action == action and count > 0 and not self.TOOLS[itemID]
             and self:SafeQuality(itemID) and not self:ButlerKeeps(itemID) then
-            list[#list + 1] = { itemID = itemID, count = count }
-            total = total + count
+            count = self:PastKeep(itemID, count)
+            if count > 0 then
+                list[#list + 1] = { itemID = itemID, count = count }
+                total = total + count
+            end
         end
     end
 

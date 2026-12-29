@@ -335,6 +335,123 @@ check("Butler raising: offered as before", (QA:Next("vendor")) == offered)
 _G.BlackthornesButler = savedButler
 check("no Butler: offered as before", (QA:Next("vendor")) == offered)
 
+-- Keep on This Character: Butler kept 20 bandages, 11 were in the bags, and
+-- Sell Marked offered all 11 (2026-12-29). Only what is past the number may
+-- go, and the plaque counts stacks, not items ("11 stacks" for one of 11).
+print("\nkept numbers, and stacks")
+do
+    assert(loadfile(lfs_cwd .. "/Logic/KeepHere.lua"))("Blackthornes_TS", ns)
+    assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
+    local words
+    button.SetLines = function(_, first, second) words = { first, second } end
+    ns.db.sellTest = nil
+
+    local function Fill(...)
+        for slot in pairs(bags) do bags[slot] = nil end
+        local all = QA:GetMarks(true)
+        for id in pairs(all) do all[id] = nil end
+        local made = 0
+        for slot, count in ipairs({ ... }) do
+            bags[slot] = { id = 2003, count = count }
+            made = made + count
+        end
+        QA:NoteMade({ recipeID = 3, quantity = made, action = "vendor" }, 2003, made)
+        SellMarked.soldThisVisit = 0
+        words = nil
+        SellMarked:Update()
+    end
+    local function Sold(limit)
+        local n = 0
+        for _, item in ipairs((QA:Slots("vendor", limit))) do n = n + item.count end
+        return n
+    end
+
+    -- Without Butler, and with one that keeps none.
+    Fill(11)
+    check("one stack of 11 reads as one stack", words and words[2] == "1 stack to sell")
+    Fill(20, 20, 4)
+    check("three stacks read as three", words and words[2] == "3 stacks to sell")
+    SellMarked.soldThisVisit = 10
+    SellMarked:Update()
+    check("no more stacks than the visit has room for", words[2] == "2 stacks to sell")
+
+    -- With the numbers: Butler's, then Tradeskills' own without Butler.
+    local number
+    local function Suite(who)
+        number(20)
+        Fill(11)
+        check(who .. "keeps 20, 11 held: nothing offered", Sold() == 0 and QA:Next("vendor") == nil
+            and not button:IsShown())
+        button.scripts.PreClick(button)
+        check(who .. "and a click sells nothing", button:GetAttribute("type") == nil)
+        Fill(20, 20, 5)
+        check(who .. "keeps 20 of 45: only the 25 past it", Sold() == 25 and words[2] == "2 stacks to sell")
+        Fill(20, 11)
+        check(who .. "keeps 20 of 31: only the stack of 11", Sold() == 11 and words[2] == "1 stack to sell")
+        Fill(20, 20)
+        number(30)
+        SellMarked:Update()
+        check(who .. "only part of a stack is past the number: left alone, no button",
+            Sold() == 0 and not button:IsShown())
+        number(20)
+        Fill(20, 20)
+        bags[1].locked = true
+        check(who .. "a stack on its way out no longer counts as held", Sold() == 0)
+        number(9999)
+        Fill(20, 20)
+        check(who .. "Keep All: nothing offered", Sold() == 0 and not button:IsShown())
+        number(0)
+        Fill(20, 20)
+        check(who .. "no number: all of it", Sold() == 40 and button:IsShown())
+    end
+
+    local keep = 0
+    _G.BlackthornesButler = { KeepHere = {
+        Count = function() return keep > 0 and keep or nil end,
+        Effective = function() return keep > 0 and keep or nil end,
+        InBag = function() return keep end,
+        IsAll = function(n) return type(n) == "number" and n >= 9999 end,
+    } }
+    number = function(n) keep = n end
+    Suite("Butler: ")
+
+    -- Two bag copies Butler answers differently about: the bigger holds.
+    _G.BlackthornesButler.KeepHere.InBag = function(_, _, _, slot) return slot == 2 and 20 or 0 end
+    Fill(10, 10)
+    check("the biggest answer for any copy is the one kept by", Sold() == 0)
+
+    _G.BlackthornesButler.KeepHere = { Count = function() error("boom") end,
+        Effective = function() error("boom") end, InBag = function() error("boom") end }
+    Fill(20)
+    check("Butler raising: offered as before", Sold() == 20)
+    _G.BlackthornesButler = savedButler
+
+    ns.Config.GetCharacterKey = function() return "Player-1-0000000A" end
+    number = function(n) ns.KeepHere:Set(2003, n) end
+    Suite("no Butler: ")
+    ns.Config.GetCharacterKey = function() return "Ana-Realm" end
+
+    -- Keep on Hand, which Butler reads through its own number.
+    ns.KeepOnHand = { HoldHere = function(_, _, count) return math.min(count, 20), 20 end }
+    Fill(20, 11)
+    check("Keep on Hand holds without Butler too", Sold() == 11)
+    ns.KeepOnHand = nil
+    ns.ListRules = { Rule = function(_, _, field) if field == "bags" then return 20, "Bandages" end end }
+    Fill(20, 11)
+    check("a list's Keep in Bags holds too", Sold() == 11)
+    ns.ListRules = nil
+
+    -- Away from a vendor the bags are not walked for a hidden button.
+    Fill(20)
+    ns.Vendor.isMerchantOpen = false
+    local realList, asked = QA.List, 0
+    QA.List = function(...) asked = asked + 1; return realList(...) end
+    SellMarked:Update()
+    check("no vendor: hidden, and nothing looked up", asked == 0 and not button:IsShown())
+    QA.List = realList
+    ns.Vendor.isMerchantOpen = true
+end
+
 -- Runed enchanting rods are tools an enchanter keeps for good. One made from
 -- the queue was marked Vendor, as nothing else pays for a bound rod, and Sell
 -- Marked then offered it at every vendor.

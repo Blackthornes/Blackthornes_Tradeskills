@@ -334,6 +334,24 @@ local function KeepHereHold(itemID, count, held)
     return keep, L.Format("Keeping %d on this character", shown)
 end
 
+--- How many of `count` bag copies the player's numbers keep on this
+--- character: Keep on This Character (Butler's or Tradeskills' own), Keep
+--- on Hand or its list's Keep in Bags, the biggest. 0 for none. Sell Marked and Disenchant Next ask
+--- (QueueActions:List).
+function SisterKeeps:NumberHeld(itemID, count, held)
+    local keep = KeepHereHold(itemID, count, held) or 0
+    -- Butler's number has Keep on Hand in it; without Butler it is asked here.
+    if ns.KeepOnHand and ns.KeepOnHand.HoldHere then
+        local ok, onHand = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, count)
+        keep = math.max(keep, ok and tonumber(onHand) or 0)
+    end
+    if ns.ListRules and ns.ListRules.Rule then
+        local ok, inBags = pcall(ns.ListRules.Rule, ns.ListRules, itemID, "bags")
+        keep = math.max(keep, ok and tonumber(inBags) or 0)
+    end
+    return math.min(count, keep)
+end
+
 --- What Butler itself says to keep, and how many. Asked whether or not
 --- "Keep What Other Addons Need" is ticked: these are the player's own
 --- picks in Butler, and the Sell list should never offer what Butler
