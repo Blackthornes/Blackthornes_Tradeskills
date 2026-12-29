@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.89.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Sell Marked and Disenchant Next leave alone the crafted items Butler keeps: ones set to Keep For Now, ones in an equipment set, ones you bought back and anything else it keeps.
+- **Fix.** Disenchant Next picks the spare copy when Butler keeps another one.
+- **Fix.** The My Bags list on the Disenchanting tab leaves out items you bought back or set to Keep For Now in Butler.
+
 ## 1.89.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

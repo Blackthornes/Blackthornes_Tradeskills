@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.89.3
+
+Fixes and changes:
+- Sell Marked and Disenchant Next leave alone the crafted items Butler keeps: ones set to Keep For Now, ones in an equipment set, ones you bought back and anything else it keeps.
+- Disenchant Next picks the spare copy when Butler keeps another one.
+- The My Bags list on the Disenchanting tab leaves out items you bought back or set to Keep For Now in Butler.
+
 ## 1.89.2
 
 Fixes and changes:
