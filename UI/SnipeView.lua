@@ -1010,8 +1010,8 @@ function SnipeView:Refresh(force)
         head.arrow:SetShown(active)
         if active then
             -- The house arrow points down for biggest first, flipped otherwise.
-            if self.sortDown then head.arrow:SetTexCoord(0, 0.5625, 0, 1)
-            else head.arrow:SetTexCoord(0, 0.5625, 1, 0) end
+            if self.sortDown then head.arrow:SetTexCoord(0, 1, 0, 1)
+            else head.arrow:SetTexCoord(0, 1, 1, 0) end
             if not head.cell then
                 -- After the name head's words, measured in the client's font.
                 head.arrow:ClearAllPoints()

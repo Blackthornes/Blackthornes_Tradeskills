@@ -936,6 +936,18 @@ UnitLevel = function() error("secret value") end
 check("a level the game won't give shows them all", #ns.Writs:GetRows() == #ns.CRAFTSMANS_WRITS)
 UnitLevel = nil
 
+-- The Done line's count is green after the colon. The Chinese colon was cut
+-- in the middle, so it showed as broken letters (2026-12-29).
+do
+    local plain = ns.COLORS
+    ns.COLORS = { profit = "ff00ff00" }
+    local count = "|cff00ff002 / 5|r"
+    check("Done in English", ns.DealsWrits.DoneText("Done: 2 / 5") == "Done: " .. count)
+    check("Done in Chinese keeps its colon whole", ns.DealsWrits.DoneText("已完成：2 / 5") == "已完成：" .. count)
+    check("Done with no colon is all green", ns.DealsWrits.DoneText("2 / 5") == count)
+    ns.COLORS = plain
+end
+
 for key, value in pairs(savedDone) do _G[key] = value end
 
 show.onSelect("flips")
