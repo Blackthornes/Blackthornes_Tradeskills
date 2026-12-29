@@ -4515,6 +4515,7 @@ ns.TitleWords = {
     ["BUY AT"] = "Kauf bei",
     ["CHARACTER"] = "Charakter",
     ["CHEAPEST"] = "Günstigstes",
+    ["COOLDOWN"] = "Abklingzeit",
     ["COST"] = "Kosten",
     ["COST EACH"] = "Kosten je",
     ["CRAFT"] = "Herstellung",
@@ -4577,6 +4578,7 @@ ns.TitleWords = {
     ["SUB-CRAFT"] = "Vorprodukt",
     ["TAKEN IN"] = "Eingenommen",
     ["TIME"] = "Zeit",
+    ["TIME LEFT"] = "Restzeit",
     ["TOTAL"] = "Gesamt",
     ["TREND"] = "Trend",
     ["UNDERCUT"] = "Unterboten",
@@ -4628,3 +4630,8 @@ L["Buy Button at Vendors:"] = "Kaufknopf bei Händlern:"
 L["At the Bank"] = "Auf der Bank"
 L["Take Materials Button:"] = "Knopf „Materialien nehmen“:"
 L["Hidden while Butler is on."] = "Ausgeblendet, solange Butler an ist."
+
+-- UI/CooldownsView.lua
+L["TIME LEFT"] = "RESTZEIT"
+L["COOLDOWN"] = "ABKLINGZEIT"
+L["No cooldowns saved yet. Open each character's professions once."] = "Noch keine Abklingzeiten gespeichert. Öffne einmal die Berufe jedes Charakters."

@@ -4541,3 +4541,8 @@ L["Buy Button at Vendors:"] = "商人处购买按钮："
 L["At the Bank"] = "在银行"
 L["Take Materials Button:"] = "取出材料按钮："
 L["Hidden while Butler is on."] = "启用 Butler 时隐藏。"
+
+-- UI/CooldownsView.lua
+L["TIME LEFT"] = "剩余时间"
+L["COOLDOWN"] = "冷却"
+L["No cooldowns saved yet. Open each character's professions once."] = "还没有保存冷却。把每个角色的专业都打开一次。"

@@ -4518,6 +4518,7 @@ ns.TitleWords = {
     ["BUY AT"] = "Где купить",
     ["CHARACTER"] = "Персонаж",
     ["CHEAPEST"] = "Дешевле всего",
+    ["COOLDOWN"] = "Восстановление",
     ["COST"] = "Цена",
     ["COST EACH"] = "Цена за штуку",
     ["CRAFT"] = "Создание",
@@ -4580,6 +4581,7 @@ ns.TitleWords = {
     ["SUB-CRAFT"] = "Заготовка",
     ["TAKEN IN"] = "Получено",
     ["TIME"] = "Время",
+    ["TIME LEFT"] = "Осталось",
     ["TOTAL"] = "Всего",
     ["TREND"] = "Тренд",
     ["UNDERCUT"] = "Перебито",
@@ -4631,3 +4633,8 @@ L["Buy Button at Vendors:"] = "Кнопка покупки у торговцев
 L["At the Bank"] = "В банке"
 L["Take Materials Button:"] = "Кнопка «Забрать материалы»:"
 L["Hidden while Butler is on."] = "Скрыта, пока включён Butler."
+
+-- UI/CooldownsView.lua
+L["TIME LEFT"] = "ОСТАЛОСЬ"
+L["COOLDOWN"] = "ВОССТАНОВЛЕНИЕ"
+L["No cooldowns saved yet. Open each character's professions once."] = "Время восстановления пока не сохранено. Открой один раз профессии каждого персонажа."

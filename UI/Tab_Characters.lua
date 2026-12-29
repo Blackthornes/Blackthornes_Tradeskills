@@ -56,11 +56,12 @@ local REALM_HERE, REALM_ALL = "\1here", "\1all"
 local state = { view = "characters", realm = REALM_HERE, show = "both", search = "", open = nil, folded = {} }
 local widgets = {}
 
--- The tab has two views: the characters themselves, and every character's
--- bank in one list (UI/BankView.lua).
+-- The tab has three views: the characters themselves, every character's bank
+-- in one list (UI/BankView.lua) and every craft cooldown (UI/CooldownsView.lua).
 local VIEWS = {
     { key = "characters", text = L["Characters"] },
     { key = "bank",       text = L["Bank"] },
+    { key = "cooldowns",  text = L["Cooldowns"] },
 }
 
 -- Right to left, as every list lays them out; the name has the rest.
@@ -824,12 +825,14 @@ end
 local function Refresh()
     if state.view == "bank" then
         if ns.BankView then ns.BankView.Refresh() end
+    elseif state.view == "cooldowns" then
+        if ns.CooldownsView then ns.CooldownsView.Refresh() end
     else
         RefreshCharacters()
     end
 end
 
---- Show one of the two views and paint the switch to match.
+--- Show one of the views and paint the switch to match.
 local function ShowView(key)
     if not widgets.views then
         state.view = key
@@ -838,10 +841,13 @@ local function ShowView(key)
 
     state.view = widgets.views[key] and key or "characters"
 
-    -- The Bank view is made when it is first shown.
+    -- The Bank and Cooldowns views are each made when first shown.
     if state.view == "bank" and ns.BankView and not widgets.bankBuilt then
         widgets.bankBuilt = true
         ns.BankView.Build(widgets.views.bank)
+    elseif state.view == "cooldowns" and ns.CooldownsView and not widgets.cooldownsBuilt then
+        widgets.cooldownsBuilt = true
+        ns.CooldownsView.Build(widgets.views.cooldowns)
     end
 
     for viewKey, view in pairs(widgets.views) do
@@ -857,10 +863,10 @@ local function ShowView(key)
     Refresh()
 end
 
-ns.CharactersTab = { ShowView = ShowView }
+ns.CharactersTab = { ShowView = ShowView, ClassColor = ClassColor }
 
---- CHARACTERS | BANK, drawn as the tab's heading: the view showing is lit
---- gold and underlined, the other waits in grey.
+--- Characters, Bank, Cooldowns, drawn as the tab's heading: the view showing
+--- is lit gold and underlined, the others wait in grey.
 local function BuildSwitch(container)
     local buttons = {}
     local previous
@@ -910,7 +916,8 @@ local function BuildSwitch(container)
     rule:SetColorTexture(Theme.Unpack("border"))
     rule:SetHeight(1)
     rule:SetPoint("LEFT", previous, "RIGHT", 6, 0)
-    rule:SetPoint("RIGHT", container, "RIGHT", -8, 0)
+    -- Level with the words: a button is 18 tall and starts 5 down.
+    rule:SetPoint("RIGHT", container, "TOPRIGHT", -8, -14)
 
     return buttons
 end

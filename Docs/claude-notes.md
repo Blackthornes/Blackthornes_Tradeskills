@@ -7232,6 +7232,29 @@ loaded (`UI.ButlerLoaded`), whose windows have the same button.
 
 Tested in `tools/test_takematerials.lua`.
 
+## The Cooldowns page (2026-12-29)
+
+The Characters tab's third page: every character's craft cooldowns in one
+list. `UI/CooldownsView.lua` draws what `Logic/Cooldowns.lua` keeps and
+saves nothing of its own.
+
+- **Order.** Ready first (the character playing leads), then the shortest
+  wait. In a sort by Time Left all ready ones tie, so they keep that order.
+- **Who is on it.** This account's characters. Linked characters on another
+  account send no cooldowns.
+- **Icons.** Crafts that share a cooldown are one row with the icon of the
+  lowest spell ID, so it never changes with the materials carried.
+- **The clock.** One timer waits until the next time shown reads differently
+  and writes only the time cells. The list is drawn again when one comes
+  ready or `Cooldowns.version` moves (`CooldownsView.Changed`, once for a
+  burst). Hidden, it stops; its OnShow starts it again.
+- **Not in yet: Dedicated Study**, a Legacy perk (spell 1225469, 23 hour
+  cooldown). It waits on a check in the game that its cooldown can be read.
+  It is no recipe: keep it out of `ReadyList` and anything Butler crafts
+  from, and show it only for a character that has the perk.
+
+Not seen in game yet. Tested in `tools/test_cooldownsview.lua`.
+
 ## Crafting tools come out of the bank (2026-12-29)
 
 A player's request: the queue's materials came out of the bank, but the
