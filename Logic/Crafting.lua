@@ -250,9 +250,11 @@ local function JobsLeft(book, jobs, items)
 end
 
 --- As few tools as do the jobs, out of those `held` counts one of: the one
---- that does the most first, then the lowest item ID.
+--- that does the most first. Of two that do as much, `better` picks the
+--- higher item ID (each better rod and hammer has a higher one), so the
+--- plain rod just made for someone else is free to go; else the lower.
 -- @return { [itemID] = true }, the jobs still left
-local function PickTools(book, jobs, held)
+local function PickTools(book, jobs, held, better)
     local able = {}
     for itemID in pairs(book.TOOL_ITEMS) do able[itemID] = true end
     for _, need in ipairs(jobs) do
@@ -270,7 +272,11 @@ local function PickTools(book, jobs, held)
             for _, need in ipairs(jobs) do
                 if DoesJob(book, itemID, need) then done = done + 1 end
             end
-            if done > 0 and (not best or done > bestDone or (done == bestDone and itemID < best)) then
+            local wins = not best or done > bestDone
+            if not wins and done == bestDone then
+                if better then wins = itemID > best else wins = itemID < best end
+            end
+            if done > 0 and wins then
                 best, bestDone = itemID, done
             end
         end
@@ -307,7 +313,7 @@ function Crafting:QueueTools(selfKey)
     if #jobs == 0 then return {}, {} end
     local keep, take
     jobs = JobsLeft(book, jobs, Worn())
-    keep, jobs = PickTools(book, jobs, function(itemID) return inventory:GetBagCount(itemID) end)
+    keep, jobs = PickTools(book, jobs, function(itemID) return inventory:GetBagCount(itemID) end, true)
     take = PickTools(book, jobs, function(itemID) return inventory:GetBankCount(itemID) end)
     return keep, take
 end

@@ -160,6 +160,16 @@ do
     game:Clean()
 end
 
+print("== 4b. Two in the bags that do the same job: the better one is kept")
+do
+    local game = NewGame({ bags = { COPPER, GOLDEN }, rod = 1 })
+    check("the better rod is the one needed", game:Need(GOLDEN), 1)
+    check("the copper one is free to go", game:Need(COPPER), nil)
+    game:Clean()
+    game = NewGame({ bank = { HAMMER, MITHRIL }, tools = SMITH })
+    check("out of the bank, the plain one will do", game:Wants(), HAMMER .. "x1")
+end
+
 print("== 5. Two tools for one craft")
 do
     local game = NewGame({ bank = { SPANNER, ADJUSTOR }, tools = ENGINEER })
