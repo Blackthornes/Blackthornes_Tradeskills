@@ -24,6 +24,9 @@
 --      given up is put out of sight, never deleted. It is no craft: Butler
 --      gets no step for it and nothing is priced by it.
 
+-- Tests share one Lua state: these are put back at the end.
+Suite.Keep({ "IsPlayerSpell", "C_SpellBook" })
+
 local now, clock = 1000000, 500
 time = function() return now end
 GetTime = function() return clock end
@@ -343,6 +346,7 @@ end
 Cooldowns:Read()
 check("a character without the perk has no line", Kept(ANA), nil)
 has[STUDY] = "raise"
+C_SpellBook = { IsSpellKnown = function() return false end }
 Cooldowns:Read()
 check("nor one the game won't answer for", Kept(ANA), nil)
 
@@ -364,7 +368,7 @@ Cooldowns:Read()
 check("a cooldown that can't be read keeps its time", Kept(ANA).readyAt, readyAt)
 has[STUDY] = "raise"
 Cooldowns:Read()
-check("so does a perk that can't be read", Lines(ANA), "Engagiertes Studium")
+check("so does a perk only one of the game's calls can't read", Lines(ANA), "Engagiertes Studium")
 
 selfKey, has[STUDY], cooling[STUDY] = WITHER, false, nil
 Cooldowns:Read()

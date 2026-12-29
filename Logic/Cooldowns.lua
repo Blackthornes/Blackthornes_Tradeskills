@@ -256,15 +256,16 @@ end
 --- says; nil when it won't say (a secret value, or no such call).
 local function HasPerk(spellID)
     local book = rawget(_G, "C_SpellBook")
-    local answer
+    local answer, unread
     for _, call in ipairs({ rawget(_G, "IsPlayerSpell") or false, rawget(_G, "IsSpellKnown") or false,
         type(book) == "table" and book.IsSpellKnown or false }) do
         if type(call) == "function" then
             local ok, has = pcall(function() return call(spellID) and true or false end)
             if ok and has then return true end
-            if ok then answer = false end
+            if ok then answer = false else unread = true end
         end
     end
+    if unread then return nil end
     return answer
 end
 
