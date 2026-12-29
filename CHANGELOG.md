@@ -9,7 +9,7 @@ the top; a release is refused if its version has no section here.
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
 
 - **Fix.** On the Snipe tab, hovering a green like "of the Monkey" shows its stats, and its row shows the full name.
-- **Fix.** Snipe uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+- **Fix.** With Watch on Priced Items, Snipe uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
 - **Fix.** These greens stay on the Snipe list when a search starts, and Buy works on them.
 - **Fix.** Sell Marked no longer sells crafted items you keep on this character. Only whole stacks past that number are sold.
 - **Fix.** Sell Marked counts stacks right. One stack of 11 says "1 stack to sell".
