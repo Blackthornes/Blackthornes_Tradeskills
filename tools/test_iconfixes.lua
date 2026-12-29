@@ -163,6 +163,18 @@ for _, name in ipairs({ "MarkFold", "MarkRing", "MarkLockShut", "MarkLockOpen", 
     "SortArrow" }) do
     check(name .. " is still there", Size(name) ~= nil)
 end
+-- The small triangle fills its picture's width, so a part of it is a cut
+-- triangle (the sort arrow, 2026-12-29).
+for _, path in ipairs({ "UI/Widgets.lua", "UI/SnipeView.lua", "UI/Tab_Profit.lua", "UI/Tab_Queue.lua",
+    "UI/Theme.lua" }) do
+    local whole, uses = true, false
+    for line in io.lines(lfs_cwd .. "/" .. path) do
+        if line:find("SortArrow", 1, true) then uses = true end
+        local coords = line:match("[aA]rrow:SetTexCoord(%b())") or line:match("tex:SetTexCoord(%b())")
+        if coords and coords:find("%.") then whole = false end
+    end
+    check(path .. " draws the small triangle whole", uses and whole)
+end
 -- The swap mark is drawn 22 across, and the glass gem under it is only 16.3
 -- across: its face ends 8.9 squares from the middle.
 for _, name in ipairs({ "MarkSwapJoin", "MarkSwapSplit" }) do

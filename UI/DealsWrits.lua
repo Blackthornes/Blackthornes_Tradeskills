@@ -901,6 +901,15 @@ function DealsWrits:Refresh()
     UpdateWrit(fresh)
 end
 
+--- "Done: 2 of 5" with the label muted and the count green, as in the mockup.
+function DealsWrits.DoneText(text)
+    -- One pattern for each colon: the wide one is three bytes, and a set
+    -- matches each alone.
+    local head, tail = text:match("^(.-:%s*)(.+)$")
+    if not head then head, tail = text:match("^(.-：%s*)(.+)$") end
+    return head and (head .. Colored("profit", tail)) or Colored("profit", text)
+end
+
 --- The line over the list: how many writs are priced and how many of
 --- those are done. `rows` is what the list shows; nil keeps the last count.
 function DealsWrits:UpdateSummary(rows)
@@ -919,10 +928,7 @@ function DealsWrits:UpdateSummary(rows)
 
     local doneText = ""
     if (state.priced or 0) > 0 then
-        local text = L.Format("Done: %d of %d", state.done or 0, state.priced)
-        -- The label muted, the count green, as in the mockup.
-        local head, tail = text:match("^(.-[:：]%s*)(.+)$")
-        doneText = head and (head .. Colored("profit", tail)) or Colored("profit", text)
+        doneText = DealsWrits.DoneText(L.Format("Done: %d of %d", state.done or 0, state.priced))
     end
     widgets.doneLabel:SetText(doneText)
     widgets.doneLabel:SetShown(doneText ~= "")

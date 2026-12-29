@@ -7,6 +7,8 @@
 --   2. Rows with no value go last either way round; ties keep their order.
 --   3. The rows handed in are not reordered: the list keeps its own order.
 --   4. A heading hidden by its tab stops sorting the list.
+--   5. The arrow is drawn whole: the triangle fills our picture's width, and
+--      only its left part was shown (2026-12-29).
 
 local saved = { CreateFrame = CreateFrame, UIParent = UIParent, GameTooltip = GameTooltip,
     C_Timer = C_Timer, GetTime = GetTime }
@@ -28,6 +30,7 @@ local function NewFrame(parent)
     f.GetStringWidth = function(self) return #tostring(self.text or "") * 6 end
     f.CreateTexture = function(self) return NewFrame(self) end
     f.CreateFontString = function(self) return NewFrame(self) end
+    f.SetTexCoord = function(self, ...) self.coords = table.concat({ ... }, " ") end
     f.SetTextColor = function(self, r, g, b) self.color = { r, g, b } end
     f.GetTextColor = function() return 0.5, 0.5, 0.5 end
     return f
@@ -98,12 +101,14 @@ Click("profit")
 check("PROFIT once: biggest first, unknown last, ties in order",
     Names(sorter:Sort(rows)), "Cloak,Bolt,Belt,apron")
 check("the list was redrawn", redrawn, 1)
+check("the whole arrow points down", sorter.buttons.profit.arrow.coords, "0 1 0 1")
 check("PROFIT is lit", labels.profit.color and labels.profit.color[1], "text")
 check("the rows handed in kept their order", Names(rows), "Bolt,apron,Cloak,Belt")
 
 Click("profit")
 check("PROFIT twice: smallest first, unknown still last",
     Names(sorter:Sort(rows)), "Bolt,Belt,Cloak,apron")
+check("the whole arrow points up", sorter.buttons.profit.arrow.coords, "0 1 1 0")
 
 Click("profit")
 check("PROFIT a third time: the list's own order", Names(sorter:Sort(rows)), "Bolt,apron,Cloak,Belt")

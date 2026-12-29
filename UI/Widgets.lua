@@ -2643,9 +2643,9 @@ function Widgets.SortableHeadings(labels, values, onChange)
             arrow:SetShown(active)
             if active then
                 if sorter.ascending then
-                    arrow:SetTexCoord(0, 0.5625, 1, 0)
+                    arrow:SetTexCoord(0, 1, 1, 0)
                 else
-                    arrow:SetTexCoord(0, 0.5625, 0, 1)
+                    arrow:SetTexCoord(0, 1, 0, 1)
                 end
 
                 -- Beside the words, in the room the heading keeps for it
