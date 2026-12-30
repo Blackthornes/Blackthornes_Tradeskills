@@ -9,6 +9,7 @@
 --   _G.BlackthornesFarmer.Butler:Advise(itemID)          -- { need, target, have }: a goal
 --   _G.BlackthornesFarmer.Value:Contents(name)           -- a clam's worth opened, copper
 --   _G.BlackthornesEquipment.Butler:Advise(link, bag, slot)
+--   _G.BlackthornesEquipment.GearSets:LetsGo(setID, itemID) -- a replaced piece in one of its own game sets
 --                                                        -- { upgrade, gain, tool, alt }
 --   _G.BlackthornesPets.Butler:Advise(itemID)            -- { eats, buff }
 --   _G.BlackthornesButler.Verdicts:Choice(itemID)        -- "keep", "bank", "mail" (and to whom)
@@ -227,7 +228,12 @@ function SisterKeeps.SetCopiesInBags(itemID)
         local fine, ids = pcall(sets.GetItemIDs, setID)
         if not fine or type(ids) ~= "table" then return math.huge end
         for _, id in pairs(ids) do
-            if tonumber(id) == itemID then needed = needed + 1 end
+            -- One of Equipment's BT Gear Sets that holds it only until it is
+            -- saved again, a better piece having taken its place, keeps none.
+            if tonumber(id) == itemID
+                and Ask("BlackthornesEquipment", "GearSets", "LetsGo", setID, itemID) ~= true then
+                needed = needed + 1
+            end
         end
     end
     -- Not in any set the client lists: Butler knows something we don't.

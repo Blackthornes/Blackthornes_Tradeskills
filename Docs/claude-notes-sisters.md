@@ -798,6 +798,12 @@ adds later. An older Butler has no such call; then `Verdicts:KeptForNow`,
 for Keep For Now, a buyback and equipment sets. Tested in
 `tools/test_queueactions.lua`.
 
+Equipment can keep game gear sets of its own ("BT - Fury", 2026-12-30).
+`SisterKeeps.SetCopiesInBags` asks `_G.BlackthornesEquipment.GearSets:LetsGo(setID,
+itemID)`, inside the usual pcall: true means the set is Equipment's and a
+better piece has taken the item's place, so that set keeps no copy. Keep the
+name stable; Butler asks it too. Tested in `tools/test_sisterkeeps.lua`.
+
 ## Common gear Butler sells to a vendor (2026-12-23)
 
 With Butler's "Sell Common Gear Drops:" on, common gear the player looted

@@ -551,6 +551,17 @@ do
     local lines = Posting:GetPostable({ includeAll = true, showHeld = true })
     check("a third copy, beyond both sets, can go", LineFor(lines, SET).count, 1)
 end
+do
+    -- Equipment's BT Gear Sets (2026-12-30): set 2 is its own and a better
+    -- piece took the item's place, so only the player's set 1 keeps a copy.
+    local savedEquipment, savedWornNow = rawget(_G, "BlackthornesEquipment"), worn
+    _G.BlackthornesEquipment = { GearSets = { LetsGo = function(_, setID) return setID == 2 end } }
+    worn = {}
+    check("a replaced piece in Equipment's own set is not counted", ns.SisterKeeps.SetCopiesInBags(SET), 1)
+    _G.BlackthornesEquipment.GearSets.LetsGo = function() error("broken") end
+    check("an error in Equipment counts every set", ns.SisterKeeps.SetCopiesInBags(SET), 2)
+    _G.BlackthornesEquipment, worn = savedEquipment, savedWornNow
+end
 check("it never asks where set pieces are", asked, 0)
 do
     local handle = io.open("Logic/SisterKeeps.lua", "r")
