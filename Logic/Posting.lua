@@ -2922,8 +2922,14 @@ function Posting:NoteChecked(itemID, itemKey, quiet)
     if not itemID then return end
     -- A question on the row was asked with the prices from before this
     -- check: it comes down, and the next click asks with the new ones.
-    if self:AskingFor(itemID) then self:EndAsking() end
+    -- Not for another suffix's check: that price is not the one asked about.
     local suffix = type(itemKey) == "table" and tonumber(itemKey.itemSuffix) or 0
+    local asking = self:AskingFor(itemID)
+    if asking then
+        local asked, sure
+        if asking.link then asked, sure = Util.LinkSuffix(asking.link) end
+        if suffix == 0 or not sure or asked == suffix then self:EndAsking() end
+    end
     if suffix ~= 0 then
         -- That one suffix's price, kept apart: only the copy with it may be
         -- listed on the click, and only while the box is off.

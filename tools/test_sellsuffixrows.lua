@@ -178,6 +178,14 @@ same("the other still needs its check", Posting:ClickChecksFirst(SWORD, A), true
 Posting:Request(SWORD, 1, 9000, { link = B })
 same("and the next click lists it", sent[1] and sent[1].link, B)
 
+print("\na question on one row outlasts the other's price check")
+Fresh(Sword(A), Sword(B))
+Posting.asking = { itemID = SWORD, link = A, quantity = 1, unitPrice = 4000 }
+Posting:NoteChecked(SWORD, { itemID = SWORD, itemSuffix = MONKEY })
+same("the Monkey's check leaves Strength's question", Posting:RowState(SWORD, A), "asking")
+Posting:NoteChecked(SWORD, { itemID = SWORD, itemSuffix = STRENGTH })
+same("its own check takes it down", Posting:AskingFor(SWORD, A), nil)
+
 print("\na keep is a number of the item, shared by its rows")
 Fresh(Sword(A), Sword(B))
 ns.KeepOnHand = { HoldHere = function(_, id, count) return id == SWORD and math.min(count, 1) or 0, 1 end }
