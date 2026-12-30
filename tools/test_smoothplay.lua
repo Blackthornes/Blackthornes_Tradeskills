@@ -11,6 +11,8 @@
 --      out in one frame. Now over frames, under "Working it out...".
 --   3. With Profit or Level Up up, every loot or coin picked up ranked
 --      the whole list again in one frame. Now over frames, old rows kept.
+--      The end of a fight did it twice (2026-12-30). Now once, over frames.
+--      The craft and Disenchant buttons still come back after it.
 --   4. Level Up built Learn next's rows in one frame at the end of each
 --      redraw. Now with the rest, a few a frame.
 --   5. At the mailbox every paid sale walked the whole ledger on every
@@ -60,6 +62,24 @@ end
 
 local game = Full.New({ db = db, items = items, slots = slots, inbox = inbox })
 local ns = game.ns
+
+-- The lists as the tabs make them, with the rows each was last given, so a
+-- row can be clicked below.
+local lists = {}
+do
+    local Create = ns.Widgets.CreateScrollList
+    ns.Widgets.CreateScrollList = function(parent, config, ...)
+        local list = Create(parent, config, ...)
+        local made = { list = list, config = config, rows = {} }
+        lists[#lists + 1] = made
+        local SetData = list.SetData
+        list.SetData = function(self, rows, ...)
+            made.rows = rows
+            return SetData(self, rows, ...)
+        end
+        return list
+    end
+end
 check("every file loads", #game.loadFailed, 0)
 
 -- How often the whole save is sized.
@@ -125,6 +145,76 @@ for _, key in ipairs({ "profit", "levelup" }) do
     worst, total = After(Loot)
     atMost(key .. ": an item looted (was 120 and more)", worst, FRAME)
     check(key .. ": and the list is worked out again", total >= RECIPES, true)
+    -- Two modules each redrew the tab as a fight ended (2026-12-30).
+    local once = total
+    worst, total = After(function() game:Fire("PLAYER_REGEN_ENABLED") end)
+    atMost(key .. ": a fight ends (was 240 and more)", worst, FRAME)
+    check(key .. ": and the list is worked out once", total, once)
+end
+
+print("3b. the buttons a fight takes away come back after it")
+do
+    local fighting = false
+    game.env.InCombatLockdown = function() return fighting end
+    game.env.IsPlayerSpell = function() return true end
+    local IsDisenchantable = ns.Disenchant.IsDisenchantable
+    ns.Disenchant.IsDisenchantable = function() return true end
+
+    --- Click the row of this recipe in the list on screen.
+    local function Click(recipeID)
+        for _, made in ipairs(lists) do
+            if made.config.onClick and made.list:IsVisible() then
+                for _, row in ipairs(made.rows) do
+                    if row.recipeID == recipeID then
+                        made.config.onClick(row, nil, "LeftButton")
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    --- A fight with loot in it, which redraws the tab while it is locked.
+    local function Fight()
+        game:Fire("PLAYER_REGEN_DISABLED")
+        fighting = true
+        After(Loot)
+        fighting = false
+    end
+
+    -- Craft 1 is made from Thing 1, which the bags hold.
+    local opener, opens = ns.ProfessionOpener, { name = "Tailoring", spell = "Tailoring" }
+    local ProfessionFor, WindowShowsRecipe = opener.ProfessionFor, opener.WindowShowsRecipe
+    opener.ProfessionFor = function() return opens end
+    opener.WindowShowsRecipe = function() return false end
+    After(function() UI:SelectTab("levelup") end)
+    check("a Level Up row is picked", Click(50001), true)
+    check("its Open button is set", opener:IsArmed(), true)
+    Fight()
+    check("gone in the fight", opener:IsArmed(), false)
+    game:Fire("PLAYER_REGEN_ENABLED")
+    check("back as the fight ends, before the list is done", opener:IsArmed(), true)
+    After()
+    check("and still there after", opener:IsArmed(), true)
+    opener.ProfessionFor, opener.WindowShowsRecipe = ProfessionFor, WindowShowsRecipe
+
+    -- What Craft 1 makes, in the bags to be disenchanted.
+    local held = game.slots[2].itemID
+    game.slots[2].itemID = 1000 + ITEMS - 1
+    local disenchanter = ns.Disenchanter
+    local function Set() return disenchanter.overlay ~= nil and disenchanter.overlay:IsShown() end
+    After(function() UI:SelectTab("profit") end)
+    check("a Profit row is picked", Click(50001), true)
+    check("its Disenchant button is set", Set(), true)
+    Fight()
+    check("gone in the fight", Set(), false)
+    After(function() game:Fire("PLAYER_REGEN_ENABLED") end)
+    check("back once the list is worked out", Set(), true)
+
+    game.slots[2].itemID = held
+    ns.Disenchant.IsDisenchantable = IsDisenchantable
+    game.env.IsPlayerSpell = nil
+    After(Loot)
 end
 
 print("4. Learn next's rows on the Level Up tab")

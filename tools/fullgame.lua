@@ -311,6 +311,10 @@ function M.New(opts)
     env.C_Container = {
         GetContainerNumSlots = function(bag) return (bag >= 0 and bag <= 4) and 20 or 0 end,
         GetContainerItemInfo = function(bag, slot) return Slot(bag, slot) end,
+        GetContainerItemID = function(bag, slot)
+            local info = Slot(bag, slot)
+            return info and info.itemID
+        end,
         GetContainerNumFreeSlots = function() return 2, 0 end,
     }
     env.C_Item = {
