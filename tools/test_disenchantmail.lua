@@ -255,6 +255,16 @@ check("hers was never marked: the marked one goes", Count(QueueMail:GetDisenchan
 Send("Ana", 1)
 QueueMail:OnSendSuccess()
 check("and still does once hers went", Count(QueueMail:GetDisenchantDelivery(), GREEN_BOOTS), 1)
+
+-- A mark saved before crafts for others were counted apart.
+ns.db.queueMail = nil
+Boots(2)
+ns.db.queueMarks = { ["Player-BOB"] = { [GREEN_BOOTS] = { action = "disenchant", count = 1 } } }
+QueueMail:NoteMadeFor("Player-ANA", GREEN_BOOTS, 1)
+check("an old mark on her craft: it is not offered", QueueMail:GetDisenchantDelivery(), nil)
+Send("Ana", 1)
+QueueMail:OnSendSuccess()
+check("nor the plain copy once hers went", QueueMail:GetDisenchantDelivery(), nil)
 ns.db.queueMail, ns.db.characters["Player-ANA"] = nil, nil
 
 -- What the player keeps stays, as Disenchant Next leaves it.

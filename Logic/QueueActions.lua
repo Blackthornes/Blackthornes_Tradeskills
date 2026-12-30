@@ -18,7 +18,8 @@
 --
 -- A craft made for another character who queued it is counted apart too,
 -- `mark.made = { [characterKey] = count }`: it goes to them, not to the
--- disenchanter (QueueMail:MarkedToBreak).
+-- disenchanter (QueueMail:MarkedToBreak). A mark saved by an older version
+-- has no `made`.
 --
 -- Blue and better items are never offered, whatever they are marked. Nothing
 -- here casts, sells or moves an item: that is the player's own click on a
@@ -219,11 +220,10 @@ function QueueActions:NoteMade(entry, itemID, count)
     if mark and mark.action == action then
         mark.count = (tonumber(mark.count) or 0) + count
     else
-        mark = { action = action, count = count }
+        mark = { action = action, count = count, made = {} }
         marks[itemID] = mark
     end
-    if entry.owner and entry.owner ~= SelfKey() then
-        mark.made = type(mark.made) == "table" and mark.made or {}
+    if entry.owner and entry.owner ~= SelfKey() and type(mark.made) == "table" then
         mark.made[entry.owner] = (tonumber(mark.made[entry.owner]) or 0) + count
     end
 
@@ -264,11 +264,11 @@ function QueueActions:Marked(itemID, action)
 end
 
 --- The copies marked with this action that were made for other characters:
---- { [characterKey] = count }. Read only.
+--- { [characterKey] = count }, or nil for a mark that does not say. Read only.
 function QueueActions:MadeFor(itemID, action)
     if self:Marked(itemID, action) <= 0 then return {} end
     local made = self:GetMarks(false)[itemID].made
-    return type(made) == "table" and made or {}
+    return type(made) == "table" and made or nil
 end
 
 --- `count` copies made for a character went to it.

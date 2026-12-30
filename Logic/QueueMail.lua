@@ -763,6 +763,15 @@ local function Crafted(itemID)
     return ok and made == true
 end
 
+--- How many copies marked Disenchant are still owed to a character who
+--- queued them. An older mark does not say whose its copies are, so all
+--- that is owed counts.
+local function MarkedFor(itemID, toKey)
+    local owed = tonumber(QueueMail:GetOwed(toKey)[itemID]) or 0
+    local made = ns.QueueActions:MadeFor(itemID, "disenchant")
+    return made and math.min(owed, tonumber(made[toKey]) or 0) or owed
+end
+
 --- How many copies the craft queue marked Disenchant (Logic/QueueActions.lua)
 --- may go to the disenchanter: less those made for a character who queued
 --- them, which go to that character (GetDeliveries).
@@ -771,11 +780,10 @@ function QueueMail:MarkedToBreak(itemID)
     local count = actions and actions.Marked and actions:Marked(itemID, "disenchant") or 0
     if count <= 0 then return 0 end
     local selfKey, queue = SelfKey(), ns.Queue
-    local owed = self:GetOwedBy(selfKey)
-    for toKey, made in pairs(actions:MadeFor(itemID, "disenchant")) do
+    for toKey in pairs(self:GetOwedBy(selfKey)) do
         if toKey ~= selfKey and not self:IsPlaying(toKey)
             and (not (queue and queue.CanMail) or queue:CanMail(selfKey, toKey)) then
-            count = count - math.min(tonumber(made) or 0, tonumber(owed[toKey] and owed[toKey][itemID]) or 0)
+            count = count - MarkedFor(itemID, toKey)
         end
     end
     return math.max(0, count)
@@ -1566,7 +1574,7 @@ local function MarksLeft(items, toKey, toBreak)
     for itemID, count in pairs(sent) do
         local marked = actions:Marked(itemID, "disenchant")
         if not toBreak then
-            count = math.min(count, toKey and tonumber(actions:MadeFor(itemID, "disenchant")[toKey]) or 0)
+            count = math.min(count, toKey and MarkedFor(itemID, toKey) or 0)
         end
         if marked > 0 and count > 0 then left[itemID] = math.max(0, marked - count) end
     end
