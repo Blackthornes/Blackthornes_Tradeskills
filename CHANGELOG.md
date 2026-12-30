@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.90.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Gear you craft with DE picked on the Queue tab gets a button at the mailbox to send it to your disenchanter. Only as many copies as you picked DE for are sent. If you use Butler, update it to 1.46.3 too.
+- **Fix.** On the Sell list, two copies of an item with different stats, like one "of Strength" and one "of the Monkey", each get their own row, price and amount.
+
 ## 1.90.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
