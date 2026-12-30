@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.90.1
+
+Fixes and changes:
+- With BT Gear Sets on in Blackthornes Equipment 2.21.0, Tradeskills stops keeping a piece of gear once a better one takes its place in the set.
+
 ## 1.90.0
 
 - Cooldowns: The Characters tab has a Cooldowns page. It lists the craft cooldowns of all your characters and the time left on each. Ready ones come first.
