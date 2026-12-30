@@ -304,7 +304,10 @@ answers the suffix's own price when one is recent, else the item's.
 - `disenchanter`: the disenchanter typed in Settings (full name) when the
   item is gear the Mail page sends there (`QueueMail:GoesToDisenchanter`:
   green up to the quality picked, can be disenchanted, does not bind when
-  picked up, not crafted (`RecipeBook:IsCrafted`: any recipe makes it),
+  picked up, not crafted (`RecipeBook:IsCrafted`: any recipe makes it)
+  unless the craft queue marked it Disenchant (`QueueMail:MarkedToBreak`,
+  2026-12-30; `disenchanterCount` then says how many copies go, nil for
+  other gear, and a mail to the disenchanter takes its marks off),
   no upgrade for the character playing; the owner asked 2026-10-11 for
   Butler to follow that setting, for "disenchantable, non-crafted items").
   With the box empty it is the one picked for the player
