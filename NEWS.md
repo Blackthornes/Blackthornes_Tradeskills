@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.90.3
+
+Fixes and changes:
+- Gear you craft with DE picked on the Queue tab gets a button at the mailbox to send it to your disenchanter. Only as many copies as you picked DE for are sent. If you use Butler, update it to 1.46.3 too.
+- On the Sell list, two copies of an item with different stats, like one "of Strength" and one "of the Monkey", each get their own row, price and amount.
+
 ## 1.90.2
 
 Fixes and changes:

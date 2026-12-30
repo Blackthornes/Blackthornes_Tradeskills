@@ -20,7 +20,7 @@ ns.WRIT_CUSTOMERS = {
     [3485] = { name = "\"Sea Wolf\" MacKinley", zone = "Stranglethorn Vale", mapID = 1434, x = 27.7, y = 77.1 },
     [3491] = { name = "Gorgrash", zone = "Hillsbrad Foothills", mapID = 1424, x = 80, y = 48.4 },
     [3823] = { name = "Centaur Pariah", zone = "Desolace", mapID = 1443, x = 46.1, y = 86.5 },
-    [3827] = { name = "Spek", zone = "Riverglades", mapID = 2548, x = 76.9, y = 54.2 },
+    [3827] = { name = "Spek", zone = "Riverglades", mapID = 2548, x = 76.9, y = 54 },
     [3837] = { name = "Spek", zone = "Riverglades", mapID = 2548, x = 76.9, y = 54 },
     [3848] = { name = "\"Plucky\" Johnson", zone = "Thousand Needles", mapID = 1441, x = 79.7, y = 75.7 },
     [3853] = { name = "Meliri", zone = "Moonglade", mapID = 1450, x = 51.3, y = 42.4 },
