@@ -473,7 +473,7 @@ function PriceEditor:List()
     end
 
     local itemID, quantity, price = line.itemID, line.postQuantity, line.unitPrice
-    ns.Posting:Request(itemID, quantity, price)
+    ns.Posting:Request(itemID, quantity, price, { link = ns.Posting.LineCopy(line) })
 
     self:Flush()
     self:KeepIfTicked()

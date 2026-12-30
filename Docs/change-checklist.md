@@ -723,3 +723,12 @@ Check: Anything that sells, breaks or mails bag items leaves what the player
 Why: Sell Marked asked only Butler's lists, so it offered 11 bandages while
   Butler kept 20, and called one stack of 11 "11 stacks". It also missed
   Keep For Now, equipment sets and buybacks (2026-12-29).
+
+## A row or a price kept by item number
+Lines: IndexBags|PostPanel\.(KeepSteady|HoldOrder)|RowKey|LineCopy
+Check: Copies of one item with different random suffixes are different rows.
+  What a Sell row keeps goes under `Posting.RowKey(itemID, link)`, and a call
+  for a row takes its copy (`Posting.LineCopy`). A keep is one number for the
+  item, shared by its rows.
+Why: Two swords, of Strength and of the Monkey, showed as one row, and a price
+  typed for one was used for the other (2026-12-30).

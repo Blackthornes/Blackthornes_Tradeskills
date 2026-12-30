@@ -1661,7 +1661,7 @@ function UI:AttachPostButton()
             end
 
             if line then
-                ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice)
+                ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice, { link = ns.Posting.LineCopy(line) })
             else
                 ns.Print(L["nothing in your bags worth listing right now"])
             end

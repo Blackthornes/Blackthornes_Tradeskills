@@ -75,9 +75,11 @@ function CheckAhead:On()
 end
 
 --- Is this item's price being checked ahead right now?
-function CheckAhead:IsChecking(itemID)
+-- @param link  only this copy (Posting.RowKey), when given
+function CheckAhead:IsChecking(itemID, link)
     local current = rawget(self, "current")
     return type(current) == "table" and itemID ~= nil and current.itemID == itemID
+        and (link == nil or current.key == ns.Posting.RowKey(itemID, link))
 end
 
 --- Let go of the search that is out, without an answer.
@@ -88,7 +90,7 @@ local function Drop(self)
     if ns.Scanner and ns.Scanner.AbandonItemScan then
         pcall(ns.Scanner.AbandonItemScan, ns.Scanner, current.callback)
     end
-    return current.itemID
+    return current.itemID, current.key
 end
 
 --- The player clicked List: the search that is out is let go, so the
@@ -191,14 +193,14 @@ end
 local function Needs(line)
     if type(line) ~= "table" or not line.itemID or line.noted then return false end
     local posting = ns.Posting
-    if line.link then return not posting:IsFreshCopy(line.itemID) end
+    if line.link then return not posting:IsFreshCopy(line.itemID, line.link) end
     return not posting:IsFresh(line.itemID)
 end
 
 --- Was a single search for this item tried lately without an answer?
-local function Tried(self, itemID)
+local function Tried(self, line)
     local tried = rawget(self, "tried")
-    local at = type(tried) == "table" and tried[itemID]
+    local at = type(tried) == "table" and tried[ns.Posting.LineKey(line)]
     return type(at) == "number" and (GetTime() - at) < CheckAhead.TRY_AGAIN
 end
 
@@ -229,7 +231,8 @@ end
 function CheckAhead:CheckOne(line)
     local posting, scanner = ns.Posting, ns.Scanner
     local itemID = line.itemID
-    local current = { itemID = itemID, at = GetTime() }
+    local key = posting.LineKey(line)
+    local current = { itemID = itemID, key = key, at = GetTime() }
 
     current.callback = function(_, _, _, _, _, _, status)
         if rawget(CheckAhead, "current") ~= current then return end
@@ -237,7 +240,7 @@ function CheckAhead:CheckOne(line)
         -- Pushed aside by the player's own search: asked again later.
         if status ~= "superseded" then
             if type(rawget(CheckAhead, "tried")) ~= "table" then CheckAhead.tried = {} end
-            CheckAhead.tried[itemID] = GetTime()
+            CheckAhead.tried[key] = GetTime()
         end
         CheckAhead.nextLook = GetTime() + CheckAhead.BETWEEN
         posting:RowChanged(itemID)
@@ -247,12 +250,12 @@ function CheckAhead:CheckOne(line)
     local started = scanner:ScanItem(itemID, current.callback, {
         priority = ns.AHQueue.PRIORITY.normal,
         quiet = true,
-        itemKey = posting:GetSearchKey(itemID),
+        itemKey = posting:GetSearchKey(itemID, posting.LineCopy(line)),
     })
     if not started then
         if rawget(self, "current") == current then self.current = nil end
         if type(rawget(self, "tried")) ~= "table" then self.tried = {} end
-        self.tried[itemID] = GetTime()
+        self.tried[key] = GetTime()
         return false
     end
     -- Answered at once (a search made moments ago) and already let go.
@@ -279,9 +282,9 @@ function CheckAhead:Look(lines, onShow)
     local current = rawget(self, "current")
     if type(current) == "table" then
         if now - current.at < CheckAhead.GIVE_UP then return nil end
-        local itemID = Drop(self)
+        local itemID, key = Drop(self)
         if type(rawget(self, "tried")) ~= "table" then self.tried = {} end
-        self.tried[itemID] = now
+        self.tried[key] = now
         ns.Posting:RowChanged(itemID)
     end
 
@@ -299,7 +302,7 @@ function CheckAhead:Look(lines, onShow)
     local answered = type(all) == "table" and all.answeredAt ~= nil
 
     for _, line in ipairs(onShow or {}) do
-        if Needs(line) and not Tried(self, line.itemID)
+        if Needs(line) and not Tried(self, line)
                 and (answered or not posting:CheckPending(line.itemID)) then
             if self:CheckOne(line) then return "one" end
         end

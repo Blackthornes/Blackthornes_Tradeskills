@@ -1012,6 +1012,15 @@ calls:
 Keep these names, their arguments and the order of their values; a change
 goes to both repos. A missing call only turns that check off there.
 
+Since 2026-12-30 Sell has a row for each random suffix, so Blackthornes UI
+also hands over the copy's link, as the last argument, to
+`Posting:RowState`, `AskingFor`, `FarUnderUsual`, `GetPriceFloor`,
+`MarketAndLowest`, `SetChosenPrice(itemID, price, link)`,
+`SetChosenQuantity(itemID, quantity, link)`,
+`ClearChosenQuantity(itemID, most, link)` and
+`SaleTotal:NoteListed(itemID, quantity, unitPrice, link)`, as `opts.link` to
+`Posting:Request`, and reads `Posting.RowKey(itemID, link)`.
+
 ## Calls between addons (moved from CLAUDE.md, 2026-12-17)
 
 All read only, inside a pcall, no TOC dependency unless noted. If one changes, change the other repo in the same breath.

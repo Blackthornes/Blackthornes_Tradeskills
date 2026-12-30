@@ -55,11 +55,11 @@ end
 function SaleTotal.Left(lines)
     local total, count = 0, 0
     local Posting = ns.Posting
-    local function Done(itemID)
-        return Posting and Posting.ListedItsAmount and Posting:ListedItsAmount(itemID)
+    local function Done(line)
+        return Posting and Posting.ListedItsAmount and Posting:ListedItsAmount(line.itemID, line.link)
     end
     for _, line in ipairs(lines or {}) do
-        if not line.held and not line.noted and line.itemID and not Done(line.itemID) then
+        if not line.held and not line.noted and line.itemID and not Done(line) then
             count = count + 1
             local worth = tonumber(line.postTotal)
             if not worth then worth = SaleTotal.Worth(line.unitPrice, line.postQuantity) end
@@ -118,8 +118,9 @@ end
 --- listed; the list it left is read again on the next Update (the drawer
 --- refreshes once the listing stops being confirmed), so the number holds
 --- still and only glows.
-function SaleTotal:NoteListed(itemID, quantity, unitPrice)
-    if ns.Posting and ns.Posting.CountListed then ns.Posting:CountListed(itemID, quantity) end
+-- @param link  the copy, when it has a random suffix
+function SaleTotal:NoteListed(itemID, quantity, unitPrice, link)
+    if ns.Posting and ns.Posting.CountListed then ns.Posting:CountListed(itemID, quantity, link) end
     local amount = SaleTotal.Worth(unitPrice, quantity)
     if amount <= 0 then return end
     self.listed = (self.listed or 0) + amount
