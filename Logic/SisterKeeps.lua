@@ -447,7 +447,8 @@ function SisterKeeps:Hold(itemID, held, count, price)
         kept[key] = answer
     end
     -- The third answer says which keep it was: "craft" for Craft First,
-    -- so the Sell list knows the row can be queued.
+    -- so the Sell list knows the row can be queued, and "copy" for one about
+    -- this very copy, which rows of its other suffixes don't share.
     return answer[1], answer[2], answer[3]
 end
 
@@ -591,15 +592,17 @@ function SisterKeeps:Work(itemID, held, count, price)
     local alt, altWhy = SisterKeeps.AltHold(itemID, count)
     if alt and alt > (butler or 0) then butler, butlerWhy = alt, altWhy end
     local wait, waitWhy = LevelHold(itemID, count, held)
-    if wait and wait > (butler or 0) then butler, butlerWhy = wait, waitWhy end
+    -- "copy": held for this very copy, not a number of the item.
+    local kind
+    if wait and wait > (butler or 0) then butler, butlerWhy, kind = wait, waitWhy, "copy" end
     local drops, dropsWhy = DropHold(itemID, count, held)
-    if drops and drops > (butler or 0) then butler, butlerWhy = drops, dropsWhy end
-    if butler and butler >= count then return count, butlerWhy end
+    if drops and drops > (butler or 0) then butler, butlerWhy, kind = drops, dropsWhy, "copy" end
+    if butler and butler >= count then return count, butlerWhy, kind end
 
     local craftWhy = self:CraftReason(itemID, count, price)
     if craftWhy then return count, craftWhy, "craft" end
     if not self:IsOn() then
-        if butler and butler > 0 then return butler, butlerWhy end
+        if butler and butler > 0 then return butler, butlerWhy, kind end
         return 0, nil
     end
 
@@ -613,8 +616,8 @@ function SisterKeeps:Work(itemID, held, count, price)
     local gear = GearReason(itemID, held and held.link, held and held.bag, held and held.slot)
     if gear then
         local wear = math.min(count, SisterKeeps.Wears(itemID))
-        if butler and butler > wear then return butler, butlerWhy end
-        return wear, gear
+        if butler and butler > wear then return butler, butlerWhy, kind end
+        return wear, gear, "copy"
     end
 
     local goal, why = GoalHold(itemID, count)
@@ -627,6 +630,6 @@ function SisterKeeps:Work(itemID, held, count, price)
         return count, L.Format("Worth more opened (%s)", money)
     end
 
-    if butler and butler > 0 then return butler, butlerWhy end
+    if butler and butler > 0 then return butler, butlerWhy, kind end
     return 0, nil
 end

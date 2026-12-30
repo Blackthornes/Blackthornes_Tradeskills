@@ -7603,3 +7603,29 @@ Keep in Stock (`maxPostedPerItem`) is about restocking and has no part here.
   Potential Sale Total too (`SaleTotal.Left`). Part of the number up already:
   the row starts at the rest. A listing nobody can confirm counts as up.
 - Tested in `tools/test_quantity.lua` and `tools/test_onesettings.lua`.
+
+## One Sell row a random suffix (2026-12-30)
+
+Two swords in the bags, one of Strength and one of the Monkey, made one row
+on Sell: `IndexBags` went by item number. Now each suffix is a row, with its
+own price, amount, state and listing. Copies of the same suffix stay one row.
+
+- `Posting.RowKey(itemID, link)` is the item number, or "15210:17" for a copy
+  with a suffix. A typed price, a chosen amount, Listed, Did not go up,
+  Checking, passed over and Shift-click once are all kept under it.
+- Calls on a row take the copy last: a link, `false` for a plain copy
+  (`Posting.LineCopy(line)`), or nil for the first copy the bags could list
+  (older callers). `Request` takes it as `opts.link`.
+- Hiding an item, its list, its saved price and Keep on Hand still go by item
+  number. A keep is one number for the item, so its rows share it
+  (`shared` in `BuildPostable`). `SisterKeeps:Hold` answers "copy" as its
+  third value for a keep about that very copy (an upgrade), which is not
+  shared.
+- Your auctions are counted by item, so suffixes listed back to back are
+  still confirmed together (`pending.copies` says which). When only some went
+  up, no row claims it.
+- A suffix not placed yet has a stand-in number. `Posting:PlaceSuffix` asks
+  the auction house's key for it before the row is made, so its key holds.
+- The drawer keeps rows by the same key (`KeepSteady`, `HoldOrder`, the
+  picked row).
+- Tested in `tools/test_sellsuffixrows.lua`.

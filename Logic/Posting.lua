@@ -232,11 +232,21 @@ end
 --
 -- `pending` is the newest listing; older ones of other items wait in
 -- `others`, by item ID, until their own check settles them.
-function Posting:PendingFor(itemID)
+--
+-- All copies of an item share one, since your auctions are counted by item.
+-- With `link` given, only when that copy is among those going up.
+function Posting:PendingFor(itemID, link)
     if itemID == nil then return nil end
-    if self.pending and self.pending.itemID == itemID then return self.pending end
-    local others = rawget(self, "others")
-    return type(others) == "table" and others[itemID] or nil
+    local pending = self.pending
+    if not (pending and pending.itemID == itemID) then
+        local others = rawget(self, "others")
+        pending = type(others) == "table" and others[itemID] or nil
+    end
+    if pending and link ~= nil and pending.copies
+            and not pending.copies[Posting.RowKey(itemID, link)] then
+        return nil
+    end
+    return pending
 end
 
 --- Every listing still being confirmed, newest last.
@@ -294,6 +304,43 @@ function Posting:ConfirmingFull(itemID)
     return count >= MAX_CONFIRMING
 end
 
+--------------------------------------------------------------------------------
+-- One row a copy
+--------------------------------------------------------------------------------
+--
+-- Copies of one item with different random suffixes ("of Strength", "of the
+-- Monkey") are different things to a buyer, so each has its own row, price
+-- and listing (a player's report, 2026-12-30: two swords, one row).
+--
+-- `link` in the calls below names the copy: its item link, or false for a
+-- plain copy, or nil for whichever copy the bags hold first (the calls from
+-- before this, and Blackthornes UI's older ones). A line's own is
+-- Posting.LineCopy(line).
+
+--- What a row's price, amount and state are kept under: the item's number,
+--- or "15210:17" for a copy with a random suffix.
+function Posting.RowKey(itemID, link)
+    local suffix = link and Util.LinkSuffix(link)
+    if suffix then return tostring(itemID) .. ":" .. tostring(suffix) end
+    return itemID
+end
+
+--- The copy a Sell line lists, for the calls that take one.
+function Posting.LineCopy(line)
+    return line and line.link or false
+end
+
+--- The same for a line's own key.
+function Posting.LineKey(line)
+    return Posting.RowKey(line.itemID, line.link)
+end
+
+--- An item's name in a message, with its suffix when the copy has one.
+local function CopyLabel(itemID, link)
+    if link and Util.LinkSuffix(link) then return link end
+    return Util.GetItemLabel(itemID)
+end
+
 --- Is the auction house still catching up?
 -- CanPost refuses while it is.
 function Posting:IsThrottled()
@@ -330,11 +377,21 @@ local function MadeCostOf(itemID, recipeID)
     return UnitCostOf(recipeID)
 end
 
+--- The link of the copy in a slot, from the slot's info or asked for.
+local function SlotLink(bag, slot, info)
+    if info.hyperlink ~= nil then return info.hyperlink end
+    if not (C_Container and C_Container.GetContainerItemLink) then return nil end
+    local ok, link = pcall(C_Container.GetContainerItemLink, bag, slot)
+    return ok and link or nil
+end
+
 --- Bag slot holding an item, skipping locked slots. With `locked`, only a
 --- locked one: a copy goes locked while its listing goes up, while it is on
 --- the cursor, and while it sits in the game's own Sell slot.
+-- @param link  optional: only this copy (see "One row a copy")
 -- @return bag, slot, stackCount, or nil
-local function FindInBags(itemID, locked)
+local function FindInBags(itemID, locked, link)
+    local wanted = link ~= nil and Posting.RowKey(itemID, link) or nil
     -- Inventory owns the list of containers the character is carrying, reagent
     -- bag included. Keeping a second list here is how the sell list came to
     -- offer a different set of items than the counts said you had.
@@ -347,12 +404,41 @@ local function FindInBags(itemID, locked)
 
                 if infoOk and info and info.itemID == itemID
                         and (info.isLocked or false) == (locked or false)
-                        and info.isBound ~= true then
+                        and info.isBound ~= true
+                        and (wanted == nil or Posting.RowKey(itemID, SlotLink(bag, slot, info)) == wanted) then
                     return bag, slot, info.stackCount or 1
                 end
             end
         end
     end
+end
+
+--- How many of one copy the bags hold: every copy of an item with no
+--- suffix, else only those with this one.
+function Posting:CopiesInBags(itemID, link)
+    local wanted = Posting.RowKey(itemID, link)
+    if wanted == itemID and link ~= false then return ns.Inventory:GetBagCount(itemID) end
+    local total = 0
+    for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
+        local slotsOk, slots = pcall(C_Container.GetContainerNumSlots, bag)
+        for slot = 1, slotsOk and slots or 0 do
+            local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+            if ok and info and info.itemID == itemID
+                    and Posting.RowKey(itemID, SlotLink(bag, slot, info)) == wanted then
+                total = total + (info.stackCount or 1)
+            end
+        end
+    end
+    return total
+end
+
+--- The copy a call that names none means: the first the bags could list.
+local function CopyFor(self, itemID, link)
+    if link ~= nil then return link end
+    local copy = self:ListedCopy(itemID)
+    -- Kept until the bags are counted again, so it may just have gone up.
+    if copy and not FindInBags(itemID, false, copy) then return nil end
+    return copy
 end
 
 --- Everything the character is carrying, from one walk of the bags.
@@ -363,12 +449,13 @@ end
 -- item, three times a second while the auction house is open, so the list is
 -- built from a single pass instead.
 --
--- @return order  the itemIDs found, in bag order
--- @return slots  { [itemID] = { bag, slot, stackCount } } naming the first
+-- @return order  the rows found, in bag order: an entry of `slots` each,
+--   one a copy when copies have different random suffixes (Posting.RowKey)
+-- @return slots  { [key] = { itemID, bag, slot, stackCount } } naming the first
 --   unlocked slot holding each -- the slot a listing is actually made from.
 --   An item held only in locked slots gets an entry with no bag, which reads
 --   the same as FindInBags finding nothing: it cannot be listed right now.
-local function IndexBags()
+local function IndexBags(self)
     local order, slots = {}, {}
 
     for _, bag in ipairs(ns.Inventory:GetCarriedBags()) do
@@ -380,13 +467,17 @@ local function IndexBags()
                 local itemID = infoOk and info and info.itemID
 
                 if itemID then
-                    local entry = slots[itemID]
+                    local link = SlotLink(bag, slot, info)
+                    self:PlaceSuffix(itemID, link)
+                    local key = Posting.RowKey(itemID, link)
+                    local entry = slots[key]
 
                     if not entry then
-                        entry = {}
-                        slots[itemID] = entry
-                        order[#order + 1] = itemID
+                        entry = { itemID = itemID, key = key, count = 0 }
+                        slots[key] = entry
+                        order[#order + 1] = entry
                     end
+                    entry.count = entry.count + (info.stackCount or 1)
 
                     -- A soulbound copy can't be listed, so it is never
                     -- the slot a listing comes from: one bound bag among
@@ -400,7 +491,7 @@ local function IndexBags()
                         -- The copy that will be listed, so a random suffix
                         -- item shows as "Lead Band of the Wolf", not "Lead
                         -- Band". Read inside the pcall'd info above.
-                        entry.link = info.hyperlink
+                        entry.link = link
                     end
                     if entry.quality == nil then
                         entry.quality = tonumber(info.quality)
@@ -485,10 +576,11 @@ end
 -- 2026-10-02). The key the client gives the bag copy names its suffix, so the
 -- check undercuts that suffix's own listings. Items with no suffix keep the
 -- search they had.
-function Posting:GetSearchKey(itemID)
+function Posting:GetSearchKey(itemID, copy)
+    if copy == false then return nil end
     if not (C_AuctionHouse and C_AuctionHouse.GetItemKeyFromItem) then return nil end
 
-    local bag, slot = FindInBags(itemID)
+    local bag, slot = FindInBags(itemID, false, copy)
     if not bag then return nil end
 
     local linkOk, link = pcall(C_Container.GetContainerItemLink, bag, slot)
@@ -506,6 +598,21 @@ function Posting:GetSearchKey(itemID)
 
     ns.Debug(("searching %s by its suffix (%s)"):format(link, tostring(key.itemSuffix)))
     return key
+end
+
+-- Links whose suffix the game was asked to place, this visit.
+local placeAsked = {}
+
+--- A copy whose suffix is not placed yet goes by a stand-in, and its row's
+--- key would change once the first search placed it, losing a price typed on
+--- it. The auction house's own key says which it is, so it is asked once,
+--- before the row is made.
+function Posting:PlaceSuffix(itemID, link)
+    if not link or placeAsked[link] or not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return end
+    local suffix, sure = Util.LinkSuffix(link)
+    if not suffix or sure then return end
+    placeAsked[link] = true
+    self:GetSearchKey(itemID, link)
 end
 
 -- Enum.ItemBind values meaning a copy sitting in a bag is already soulbound:
@@ -591,6 +698,7 @@ end
 --- Forget what the auction house said this visit (it closed).
 function Posting:ForgetSellInfo()
     sellSeen = {}
+    placeAsked = {}
 end
 
 --- Whether an item can be listed, and how many.
@@ -600,13 +708,14 @@ end
 --- it took a moment before, and the row went away and came back (the owner,
 --- 2026-11-24). So the last yes this visit stands while the bags still hold
 --- the same number. Listing asks without it and takes the game's answer.
-function Posting:GetSellInfo(itemID, held, steady)
+function Posting:GetSellInfo(itemID, held, steady, link)
+    if held and link == nil then link = held.link or false end
     local bag, slot
 
     if held then
         bag, slot = held.bag, held.slot
     else
-        bag, slot = FindInBags(itemID)
+        bag, slot = FindInBags(itemID, false, link)
     end
 
     if not bag then return false, 0 end
@@ -622,7 +731,9 @@ function Posting:GetSellInfo(itemID, held, steady)
         sellable = not LooksBound(itemID)
     end
 
-    local inBags = ns.Inventory:GetBagCount(itemID)
+    local key = Posting.RowKey(itemID, link)
+    local inBags = key == itemID and ns.Inventory:GetBagCount(itemID)
+        or held and held.count or self:CopiesInBags(itemID, link)
     local count = inBags
     if Util.HasFunction("C_AuctionHouse.GetAvailablePostCount") then
         local ok, available = pcall(C_AuctionHouse.GetAvailablePostCount, location)
@@ -631,10 +742,12 @@ function Posting:GetSellInfo(itemID, held, steady)
     -- Soulbound copies never go up: offer only the free ones.
     local free = held and tonumber(held.free)
     if free and count and count > free then count = free end
+    -- Nor does the auction house's number for the item cover its other copies.
+    if key ~= itemID and count and count > inBags then count = inBags end
 
-    local seen = sellSeen[itemID]
+    local seen = sellSeen[key]
     if sellable and count and count > 0 then
-        sellSeen[itemID] = { bags = inBags, count = count, at = Now() }
+        sellSeen[key] = { bags = inBags, count = count, at = Now() }
     elseif steady and seen and inBags and inBags > 0 and seen.bags == inBags then
         return true, math.min(seen.count, inBags)
     end
@@ -683,10 +796,10 @@ end
 --- listing goes up? Only when a listing of ours truly is going up.
 --- A recent yes for the item does not count: the Sell list asks about every
 --- row each time it draws, so that yes is always fresh.
-function Posting:StillListing(itemID)
+function Posting:StillListing(itemID, link)
     if not self:ListingInFlight() then return false end
-    local bag = FindInBags(itemID)
-    if not bag then return FindInBags(itemID, true) ~= nil end
+    local bag = FindInBags(itemID, false, link)
+    if not bag then return FindInBags(itemID, true, link) ~= nil end
     return true
 end
 
@@ -982,16 +1095,16 @@ end
 
 --- How many of an item to list, given what could go up.
 -- @param maxQuantity the most that can be listed in one go
-function Posting:GetChosenQuantity(itemID, maxQuantity)
+function Posting:GetChosenQuantity(itemID, maxQuantity, link)
     maxQuantity = maxQuantity or 0
     if maxQuantity < 1 then return 0 end
 
-    local chosen = itemID and self.chosenQuantity[itemID] or self:ListAmount()
+    local chosen = itemID and self.chosenQuantity[Posting.RowKey(itemID, link)] or self:ListAmount()
     if not chosen then return maxQuantity end
 
     -- Part of it went up this visit already (3 of 5, then more were made):
     -- only the rest of the number is left to list.
-    local listed = self:ListedSoFar(itemID)
+    local listed = self:ListedSoFar(itemID, link)
     if listed < chosen then chosen = chosen - listed end
 
     return math.max(1, math.min(chosen, maxQuantity))
@@ -1001,8 +1114,9 @@ end
 --
 -- Stored unclamped: the player may set 20 while holding 5, craft more, and
 -- expect the 20 back. Clamping happens on the way out instead.
-function Posting:SetChosenQuantity(itemID, quantity)
+function Posting:SetChosenQuantity(itemID, quantity, link)
     if not itemID then return end
+    local key = Posting.RowKey(itemID, link)
 
     quantity = tonumber(quantity)
     if not quantity then return end
@@ -1011,11 +1125,11 @@ function Posting:SetChosenQuantity(itemID, quantity)
     -- A new number is a new ask: List Next lists that many more. Not when
     -- just that many went up: Blackthornes UI's Sell form hands over the
     -- number typed a moment late, maybe after its listing was counted.
-    if quantity ~= (self.chosenQuantity[itemID] or self:ListAmount())
-            and quantity ~= self:ListedSoFar(itemID) then
-        self:ForgetListed(itemID)
+    if quantity ~= (self.chosenQuantity[key] or self:ListAmount())
+            and quantity ~= self:ListedSoFar(itemID, link) then
+        self:ForgetListed(itemID, link)
     end
-    self.chosenQuantity[itemID] = quantity
+    self.chosenQuantity[key] = quantity
     Posting.changes = (Posting.changes or 0) + 1
 end
 
@@ -1024,43 +1138,44 @@ end
 -- With List This Many set, everything has to be remembered, or the row
 -- falls back to that number; not when that number is all of them anyway.
 -- @param most how many can go up now; left out, what the bags hold
-function Posting:ClearChosenQuantity(itemID, most)
+function Posting:ClearChosenQuantity(itemID, most, link)
     if itemID then
         local amount = self:ListAmount()
-        if amount and not most then most = ns.Inventory:GetBagCount(itemID) end
-        self.chosenQuantity[itemID] = amount and (most or 0) > amount and Posting.EVERY or nil
+        if amount and not most then most = self:CopiesInBags(itemID, link) end
+        self.chosenQuantity[Posting.RowKey(itemID, link)] = amount and (most or 0) > amount and Posting.EVERY or nil
     end
     Posting.changes = (Posting.changes or 0) + 1
 end
 
 --- A listing went up, from here or from Blackthornes UI's Sell form
 --- (SaleTotal:NoteListed hears both).
-function Posting:CountListed(itemID, quantity)
+function Posting:CountListed(itemID, quantity, link)
     if not itemID then return end
+    local key = Posting.RowKey(itemID, link)
     if type(rawget(self, "listedCount")) ~= "table" then self.listedCount = {} end
-    self.listedCount[itemID] = (self.listedCount[itemID] or 0) + (tonumber(quantity) or 0)
+    self.listedCount[key] = (self.listedCount[key] or 0) + (tonumber(quantity) or 0)
     Posting.changes = (Posting.changes or 0) + 1
 end
 
-function Posting:ForgetListed(itemID)
+function Posting:ForgetListed(itemID, link)
     local counts = rawget(self, "listedCount")
-    if type(counts) == "table" then counts[itemID] = nil end
+    if type(counts) == "table" then counts[Posting.RowKey(itemID, link)] = nil end
 end
 
 --- How many of an item this visit has listed, with List This Many set; 0
 --- without it.
-function Posting:ListedSoFar(itemID)
+function Posting:ListedSoFar(itemID, link)
     local counts = self:ListAmount() and rawget(self, "listedCount")
-    return type(counts) == "table" and itemID and counts[itemID] or 0
+    return type(counts) == "table" and itemID and counts[Posting.RowKey(itemID, link)] or 0
 end
 
 --- With List This Many set, has this visit listed that many (or the row's
 --- own number)? Then List Next goes on to the next item, or 2 of 10 would
 --- go up again and again until none were left. The row's List still works.
-function Posting:ListedItsAmount(itemID)
+function Posting:ListedItsAmount(itemID, link)
     local amount = self:ListAmount()
     if not amount or not itemID then return false end
-    return self:ListedSoFar(itemID) >= (self.chosenQuantity[itemID] or amount)
+    return self:ListedSoFar(itemID, link) >= (self.chosenQuantity[Posting.RowKey(itemID, link)] or amount)
 end
 
 --- Change how many a line will list, and everything that follows from it.
@@ -1075,15 +1190,15 @@ function Posting:ApplyQuantity(line, quantity)
     local maxQuantity = line.maxQuantity or line.count or 1
 
     -- Another number than the row shows is always a new ask.
-    if tonumber(quantity) and tonumber(quantity) ~= line.postQuantity then self:ForgetListed(line.itemID) end
-    self:SetChosenQuantity(line.itemID, quantity)
-    quantity = self:GetChosenQuantity(line.itemID, maxQuantity)
+    if tonumber(quantity) and tonumber(quantity) ~= line.postQuantity then self:ForgetListed(line.itemID, line.link) end
+    self:SetChosenQuantity(line.itemID, quantity, line.link)
+    quantity = self:GetChosenQuantity(line.itemID, maxQuantity, line.link)
 
     -- Asking for everything is not a choice to remember: keeping it would pin
     -- the item at today's stack size, so crafting ten more would still list
     -- only the old number.
     if quantity >= maxQuantity then
-        self:ClearChosenQuantity(line.itemID, maxQuantity)
+        self:ClearChosenQuantity(line.itemID, maxQuantity, line.link)
     end
 
     line.postQuantity = quantity
@@ -1129,22 +1244,23 @@ function Posting:PriceFromTotal(total, quantity, isCommodity)
 end
 
 --- The price the player set for this item this session, or nil.
-function Posting:GetChosenPrice(itemID)
-    return itemID and self.chosenPrice[itemID] or nil
+function Posting:GetChosenPrice(itemID, link)
+    return itemID and self.chosenPrice[Posting.RowKey(itemID, link)] or nil
 end
 
 --- Set the price for this item this session; nil goes back to the suggested
 --- price. Saved rules (the Prices tab's My price) are not touched.
-function Posting:SetChosenPrice(itemID, price)
+function Posting:SetChosenPrice(itemID, price, link)
     if not itemID then return end
+    local key = Posting.RowKey(itemID, link)
     price = tonumber(price)
     if price and price >= 1 then
-        self.chosenPrice[itemID] = math.floor(price)
+        self.chosenPrice[key] = math.floor(price)
     else
-        self.chosenPrice[itemID] = nil
+        self.chosenPrice[key] = nil
     end
     local passed = rawget(self, "passedOver")
-    if type(passed) == "table" then passed[itemID] = nil end
+    if type(passed) == "table" then passed[key] = nil end
     Posting.changes = (Posting.changes or 0) + 1
 end
 
@@ -1163,7 +1279,7 @@ function Posting:ApplyPrice(line, price)
         commodity = ns.Scanner:IsCommodity(line.itemID)
     end
     price = self:NormalisePrice(price, commodity)
-    self:SetChosenPrice(line.itemID, price)
+    self:SetChosenPrice(line.itemID, price, line.link)
 
     if price then
         line.unitPrice, line.priceBasis = price, "chosen"
@@ -1338,10 +1454,10 @@ end
 --- comes, or ANYWAY_ONCE_SECONDS pass. Asked with an itemID, the one-shot
 --- counts; asked without, only the setting does, so the list itself, List
 --- Next, List All and the Far Under ask never see it.
-function Posting:PostsAnyway(itemID)
+function Posting:PostsAnyway(itemID, link)
     if ns.Config:Get("postAnyway") == true then return true end
     local once = rawget(self, "anywayOnce")
-    if itemID == nil or type(once) ~= "table" or once.itemID ~= itemID then return false end
+    if itemID == nil or type(once) ~= "table" or once.key ~= Posting.RowKey(itemID, link) then return false end
     if GetTime() - (once.at or 0) > Posting.ANYWAY_ONCE_SECONDS then
         self.anywayOnce = nil
         return false
@@ -1353,14 +1469,14 @@ end
 Posting.ANYWAY_ONCE_SECONDS = 120
 
 --- List this one item as if "Bypass Disallowed Postings" were ticked.
-function Posting:ListAnywayOnce(itemID)
-    self.anywayOnce = itemID and { itemID = itemID, at = GetTime() } or nil
+function Posting:ListAnywayOnce(itemID, link)
+    self.anywayOnce = itemID and { key = Posting.RowKey(itemID, link), at = GetTime() } or nil
 end
 
 --- The one-shot for this item is used up (listed, or a plain click came).
-function Posting:EndAnywayOnce(itemID)
+function Posting:EndAnywayOnce(itemID, link)
     local once = rawget(self, "anywayOnce")
-    if type(once) == "table" and once.itemID == itemID then self.anywayOnce = nil end
+    if type(once) == "table" and once.key == Posting.RowKey(itemID, link) then self.anywayOnce = nil end
 end
 
 --- After a "not listing" line while the Sell list is open: how to list it
@@ -1375,10 +1491,10 @@ end
 --- How many one listing of this item could take with nothing held back:
 --- every free copy for a commodity or copies the auction house lists one
 --- each, else the stack in the first slot. Nil when it cannot be listed.
-function Posting:WholeStack(itemID)
-    local sellable, count = self:GetSellInfo(itemID)
+function Posting:WholeStack(itemID, copy)
+    local sellable, count = self:GetSellInfo(itemID, nil, nil, copy)
     if not sellable or not count or count < 1 then return nil end
-    local bag, slot, slotStack = FindInBags(itemID)
+    local bag, slot, slotStack = FindInBags(itemID, false, copy)
     if not bag then return nil end
     if ns.Scanner:IsCommodity(itemID) then return count end
     local okLink, link = pcall(C_Container.GetContainerItemLink, bag, slot)
@@ -1447,7 +1563,11 @@ function Posting:BuildPostable(opts)
     end
 
     local lines = {}
-    local order, slots = IndexBags()
+    local order = IndexBags(self)
+
+    -- What earlier rows of the same item (another suffix) offered and kept.
+    -- A keep is a number of the item, so the rows share it.
+    local shared = {}
 
     -- Why each item in the bags was left out, for /bts readysell.
     local skipped = {}
@@ -1455,7 +1575,8 @@ function Posting:BuildPostable(opts)
     -- How many were left for a vendor, for the drawer's summary line.
     local vendorPile = 0
 
-    for _, itemID in ipairs(order) do
+    for _, held in ipairs(order) do
+        local itemID = held.itemID
         -- Reagents the queue needs are offered too, less the number it needs
         -- (held back below), as crafted stock is: one queued craft needing
         -- six Linen Cloth kept all two hundred off the whole-bag lists.
@@ -1469,14 +1590,13 @@ function Posting:BuildPostable(opts)
         elseif self:IsIgnored(itemID) then
             wanted = false
             skipped[itemID] = "ignored (Settings, Ignored items)"
-        elseif IsGrey(itemID, slots[itemID]) then
+        elseif IsGrey(itemID, held) then
             -- Greys never show, not even dimmed (the owner, 2026-11-06).
             skipped[itemID] = "grey, sells to a vendor"
             wanted = false
         end
 
         if wanted then
-            local held = slots[itemID]
             -- Asked of the slot in hand the first time this item is met, so
             -- the price below does not look through every bag for it.
             if held.bag and ns.Scanner.LearnFromSlot then
@@ -1490,15 +1610,27 @@ function Posting:BuildPostable(opts)
             -- A price the player set this session wins, with the suggested
             -- one kept beside it for the editor's reset.
             local suggested, suggestedBasis = price, basis
-            local chosen = self:GetChosenPrice(itemID)
+            local chosen = self:GetChosenPrice(itemID, copy)
             if chosen then
                 price, basis = self:NormalisePrice(chosen, ns.Scanner:IsCommodity(itemID)), "chosen"
             end
 
             local keep = not anyway and reserved[itemID]
             local bagCount = count
+            local before = shared[itemID]
+            if not before then
+                before = { queued = 0, count = 0, kept = 0 }
+                shared[itemID] = before
+            end
             if keep and count then
-                count = count - (type(keep) == "number" and keep or count)
+                if type(keep) == "number" then
+                    -- Less what earlier rows of this item kept for the queue.
+                    keep = math.max(0, keep - before.queued)
+                    before.queued = before.queued + math.min(keep, count)
+                    if keep == 0 then keep = nil else count = count - keep end
+                else
+                    count = 0
+                end
             end
             -- Some kept back for the queue: Shift-click List lists them too.
             local queueKept = keep and bagCount and count and count < bagCount or nil
@@ -1517,16 +1649,31 @@ function Posting:BuildPostable(opts)
             local listRule = ns.ListRules and ns.ListRules:For(itemID)
             if count and count > 0 and not anyway then
                 local hold, why, kind = 0, nil, nil
+                -- Each keep is asked for this row and the item's earlier
+                -- ones together; what those kept comes off (`mine`).
+                local all = before.count + count
+                local function Mine(kept)
+                    return math.min(count, math.max(0, kept - before.kept))
+                end
+                local shareable = 0
                 if ns.SisterKeeps then
-                    local ok, sister, sisterWhy, sisterKind = pcall(ns.SisterKeeps.Hold, ns.SisterKeeps, itemID, held, count, price)
+                    local ok, sister, sisterWhy, sisterKind = pcall(ns.SisterKeeps.Hold, ns.SisterKeeps, itemID, held, all, price)
+                    if ok and before.count > 0 and sisterKind == "copy" then
+                        -- About this very copy (an upgrade): its own answer.
+                        ok, sister, sisterWhy, sisterKind = pcall(ns.SisterKeeps.Hold, ns.SisterKeeps, itemID, held, count, price)
+                    elseif ok then
+                        sister = Mine(tonumber(sister) or 0)
+                        shareable = sister
+                    end
                     sister = ok and tonumber(sister) or 0
                     if sister > 0 and type(sisterWhy) == "string" then hold, why, kind = sister, sisterWhy, sisterKind end
                 end
                 -- Keep on Hand (Logic/KeepOnHand.lua): what the keep still
                 -- needs from this character's bags is never listed.
                 if ns.KeepOnHand then
-                    local ok, onHand, keepCount = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, count)
-                    onHand = ok and tonumber(onHand) or 0
+                    local ok, onHand, keepCount = pcall(ns.KeepOnHand.HoldHere, ns.KeepOnHand, itemID, all)
+                    onHand = ok and Mine(tonumber(onHand) or 0) or 0
+                    shareable = math.max(shareable, onHand)
                     -- Butler's number now holds the same copies; a tie
                     -- still says Keep on Hand, unless Craft First held it.
                     if onHand > hold or (onHand > 0 and onHand == hold and kind ~= "craft") then
@@ -1534,9 +1681,14 @@ function Posting:BuildPostable(opts)
                     end
                 end
                 local bags = listRule and listRule.rules.bags
+                if bags then
+                    bags = math.max(0, bags - before.kept)
+                    shareable = math.max(shareable, math.min(count, bags))
+                end
                 if bags and bags > hold then
                     hold, why, kind = bags, L.Format("Following your %s list.", listRule.name), nil
                 end
+                before.count, before.kept = all, before.kept + shareable
                 if hold > 0 and why then
                     if hold >= count then
                         heldAll = why
@@ -1660,7 +1812,7 @@ function Posting:BuildPostable(opts)
                 and count
                 or math.min(count, (held and held.stackCount) or 1)
 
-            local postQuantity = self:GetChosenQuantity(itemID, maxQuantity)
+            local postQuantity = self:GetChosenQuantity(itemID, maxQuantity, copy)
 
             -- Without a price there is nothing to list it at, and a guess on
             -- someone's bag contents is worse than a skip -- so the buttons
@@ -1761,7 +1913,8 @@ function Posting:BuildPostable(opts)
         -- whole bag on show, every unpriced row is worth the same nothing, so
         -- the bottom of the list reshuffled itself once a second. itemID is
         -- an arbitrary order, but it is the same arbitrary order every time.
-        return (a.itemID or 0) < (b.itemID or 0)
+        if a.itemID ~= b.itemID then return (a.itemID or 0) < (b.itemID or 0) end
+        return tostring(a.link or "") < tostring(b.link or "")
     end)
 
     if opts.includeAll and not opts.includeUnpriced then
@@ -1842,7 +1995,7 @@ end)
 --- stuck behind it.
 function Posting:IsUnderFloor(line)
     if not line.unitPrice or self:PostsAnyway() then return false end
-    local floor = self:GetPriceFloor(line.itemID, line.priceBasis == "chosen")
+    local floor = self:GetPriceFloor(line.itemID, line.priceBasis == "chosen", Posting.LineCopy(line))
     return floor ~= nil and line.unitPrice < floor
 end
 
@@ -1851,9 +2004,9 @@ end
 --- copy even when the line shown was a free one, or Butler may have changed
 --- its mind since the list was drawn. Only a click on the row's Sell Anyway
 --- lists a waiting item; List Next and the scroll wheel never do.
-function Posting:ButlerWaitsNow(itemID)
+function Posting:ButlerWaitsNow(itemID, link)
     if not itemID or not ns.SisterKeeps or not ns.SisterKeeps.ButlerWait then return false end
-    local bag, slot = FindInBags(itemID)
+    local bag, slot = FindInBags(itemID, false, link)
     if not bag then return false end
     local ok, wait = pcall(ns.SisterKeeps.ButlerWait, ns.SisterKeeps, itemID, { bag = bag, slot = slot })
     return ok and type(wait) == "table"
@@ -1878,12 +2031,12 @@ function Posting:GetNextPostable(opts, lines)
         if line.unitPrice and (allowLoss or not line.atALoss) and (anyway or not line.belowCrafted)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
-            and not self:IsPassedOver(line.itemID)
-            and not self:ListedItsAmount(line.itemID)
-            and (anyway or not self:ButlerWaitsNow(line.itemID)) then
+            and not self:IsPassedOver(line.itemID, line.link)
+            and not self:ListedItsAmount(line.itemID, line.link)
+            and (anyway or not self:ButlerWaitsNow(line.itemID, Posting.LineCopy(line))) then
             -- With List This Many set, one being confirmed may be the last it
             -- asks for, so it waits with Fast Listing off too.
-            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID) then
+            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID, Posting.LineCopy(line)) then
                 settling = true
             else
                 return line
@@ -1904,8 +2057,8 @@ function Posting:GetSummary(opts, lines)
         if line.unitPrice and (allowLoss or not line.atALoss) and (anyway or not line.belowCrafted)
             and not line.held and not line.butlerWait and not line.carried
             and not self:IsUnderFloor(line)
-            and not self:IsPassedOver(line.itemID)
-            and not self:ListedItsAmount(line.itemID) then
+            and not self:IsPassedOver(line.itemID, line.link)
+            and not self:ListedItsAmount(line.itemID, line.link) then
             count = count + 1
             total = total + (line.total or 0)
         end
@@ -1951,7 +2104,7 @@ function Posting:OnEnable()
         ask:Close()
         if data then
             ns.Print(L.Format("the auction house closed, so %s was not listed.",
-                Util.GetItemLabel(data.itemID)))
+                CopyLabel(data.itemID, data.link)))
         end
     end)
 end
@@ -2000,7 +2153,7 @@ function Posting.ConfirmWithGame(name, ...)
 end
 
 --- List one item. Must be called from a hardware event.
-function Posting:Post(itemID, quantity, unitPrice, byHand)
+function Posting:Post(itemID, quantity, unitPrice, byHand, copy)
     local allowed, reason = self:CanPost(itemID)
     if not allowed then
         ns.Print(reason)
@@ -2012,17 +2165,18 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- carry on beside it.
     local previous = self:PendingFor(itemID)
 
-    local sellable, available = self:GetSellInfo(itemID)
+    copy = CopyFor(self, itemID, copy)
+    local sellable, available = self:GetSellInfo(itemID, nil, nil, copy)
     -- Set when the only copy left is locked but free to list (see below).
     local fromLocked
     if not sellable then
-        if self:StillListing(itemID) then
+        if self:StillListing(itemID, copy) then
             ns.Print(L["Still listing the last one. Try again in a moment."])
             return false
         end
-        local freeBag, _, freeStack = FindInBags(itemID)
+        local freeBag, _, freeStack = FindInBags(itemID, false, copy)
         local lockedBag, lockedSlot, lockedStack
-        if not freeBag then lockedBag, lockedSlot, lockedStack = FindInBags(itemID, true) end
+        if not freeBag then lockedBag, lockedSlot, lockedStack = FindInBags(itemID, true, copy) end
         if freeBag then
             -- A free copy that is not locked, and nothing of ours going up:
             -- the game's own Sell tab lists such a copy, so this listing is
@@ -2034,7 +2188,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
             -- On the cursor, or the game's own Sell tab is listing it.
             -- Kept on the list.
             ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.",
-                Util.GetItemLabel(itemID)))
+                CopyLabel(itemID, copy)))
             return false
         elseif lockedBag then
             -- Locked with nothing of ours going up and nothing truly using
@@ -2044,8 +2198,8 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
             fromLocked = { bag = lockedBag, slot = lockedSlot, stack = lockedStack or 1 }
             available = fromLocked.stack
         else
-            ns.Print(L.Format("%s cannot be auctioned", Util.GetItemLabel(itemID)))
-            self:PassOver(itemID)
+            ns.Print(L.Format("%s cannot be auctioned", CopyLabel(itemID, copy)))
+            self:PassOver(itemID, copy)
             return false
         end
     end
@@ -2055,7 +2209,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- The slot the listing will draw from, found once and used throughout:
     -- for the commodity question below, which the client only answers for a
     -- location, and for the post call itself.
-    local bag, slot, slotStack = FindInBags(itemID)
+    local bag, slot, slotStack = FindInBags(itemID, false, copy)
     if not bag and fromLocked then
         bag, slot, slotStack = fromLocked.bag, fromLocked.slot, fromLocked.stack
     end
@@ -2086,7 +2240,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         return false
     end
 
-    unitPrice = math.floor(unitPrice or self:GetPostPrice(itemID) or 0)
+    unitPrice = math.floor(unitPrice or self:GetPostPrice(itemID, copy) or 0)
     if unitPrice < 1 then
         ns.Print(L["no price data for that item. Scan the auction house first"])
         return false
@@ -2108,17 +2262,17 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     -- A nonsense price is caught before anything irreversible happens. This
     -- is separate from the material-cost check below: that one is about
     -- profit, this one is about the number being wrong.
-    local anyway = self:PostsAnyway(itemID)
+    local anyway = self:PostsAnyway(itemID, copy)
     local floor, why
-    if not anyway then floor, why = self:GetPriceFloor(itemID, byHand) end
+    if not anyway then floor, why = self:GetPriceFloor(itemID, byHand, copy) end
 
     if floor and unitPrice < floor then
         ns.Warn(L.Format("not listing %s at %s: %s.",
-            Util.GetItemLabel(itemID), Util.FormatMoney(unitPrice), why or L["the price looks wrong"]))
+            CopyLabel(itemID, copy), Util.FormatMoney(unitPrice), why or L["the price looks wrong"]))
         ns.Warn(L.Format("expected at least %s. Run a scan, or list it by hand.",
             Util.FormatMoney(floor)))
         self:HintShiftClick()
-        self:PassOver(itemID)
+        self:PassOver(itemID, copy)
         return false
     end
 
@@ -2128,7 +2282,7 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
     local unitCost = not anyway and self:BelowCost(itemID, unitPrice)
     if unitCost then
         ns.Warn(L.Format("not listing %s at %s, the materials cost %s",
-            Util.GetItemLabel(itemID),
+            CopyLabel(itemID, copy),
             Util.FormatMoney(unitPrice), Util.FormatMoney(unitCost)))
         ns.Warn(L["turn on 'Recommend selling at a loss' in Settings to allow it."])
         self:HintShiftClick()
@@ -2174,7 +2328,14 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         postedBefore = ns.Auctions:GetOwnPostedCount(itemID),
         idsBefore = ns.Auctions.GetOwnedIDs and ns.Auctions:GetOwnedIDs(itemID) or nil,
         startedAt = GetTime(),
+        copies = {},
     }
+    -- Which copies go up in it, each with its own price: an item's suffixes
+    -- are confirmed together, and each row is told about its own.
+    local copies, key = self.pending.copies, Posting.RowKey(itemID, copy)
+    for other, up in pairs(previous and previous.copies or {}) do copies[other] = up end
+    copies[key] = { link = copy or nil, unitPrice = unitPrice,
+        quantity = quantity + (copies[key] and copies[key].quantity or 0) }
     SellListSoon()
 
     -- Joining a listing still being confirmed: measured from before the
@@ -2237,19 +2398,19 @@ function Posting:Post(itemID, quantity, unitPrice, byHand)
         else
             ns.Warn(L.Format("the game refused the listing: %s",
                 (tostring(err):gsub("^.-:%d+: ", ""))))
-            self:NoteRow("missedAt", itemID)
+            self:NoteRow("missedAt", itemID, nil, copy)
         end
         return false
     end
-    self:NoteRow("missedAt", itemID, false)
+    self:NoteRow("missedAt", itemID, false, copy)
 
     -- The return value is not a success flag. PostCommodity returns false on
     -- a listing that is genuinely created, so reading it as a refusal reports
     -- failure on every successful commodity sale. Only the server's own view
     -- settles this, which is what VerifyPending goes and asks for.
     ns.Print(L.Format("listing %dx %s at %s each",
-        quantity, Util.GetItemLabel(itemID), Util.FormatMoney(unitPrice)))
-    self:EndAnywayOnce(itemID)
+        quantity, CopyLabel(itemID, copy), Util.FormatMoney(unitPrice)))
+    self:EndAnywayOnce(itemID, copy)
 
     if ns.CraftedCost then ns.CraftedCost:NotePosted(itemID, unitPrice) end
 
@@ -2278,8 +2439,8 @@ Posting.FLOOR_LISTED_FRESH = 24 * 3600
 --- FLOOR_LISTED_FRESH, or nil. For a copy with a random suffix, what its own
 --- suffix is listed at, when that was read as lately: a check of the copy
 --- reads that suffix alone.
-function Posting.ListedRecently(itemID)
-    local copy = Posting:ListedCopy(itemID)
+function Posting.ListedRecently(itemID, copy)
+    if copy == nil then copy = Posting:ListedCopy(itemID) end
     local entry = copy and ns.Prices and ns.Prices.GetSuffixEntry
         and ns.Prices:GetSuffixEntry(itemID, Util.LinkSuffix(copy))
     if entry and time() - (tonumber(entry.seen) or 0) <= Posting.FLOOR_LISTED_FRESH then
@@ -2309,7 +2470,7 @@ end
 --   fifth-of-market guard stands aside, since selling far under market is
 --   then the point. The vendor floor still holds.
 -- @return floor, why, kind ("vendor" or "market": which floor it is)
-function Posting:GetPriceFloor(itemID, byHand)
+function Posting:GetPriceFloor(itemID, byHand, copy)
     local floor, why, kind = 0, nil, nil
 
     -- Below what a vendor pays, selling it to a vendor is strictly better.
@@ -2331,7 +2492,7 @@ function Posting:GetPriceFloor(itemID, byHand)
     -- listings keeps it high for days. Others listing near this price in a
     -- recent scan says the price is real (the owner, 2026-10-28: a cloak
     -- selling for 55s was refused against a market of 14g).
-    local listed = market and Posting.ListedRecently(itemID)
+    local listed = market and Posting.ListedRecently(itemID, copy)
     if listed and listed < market then market = listed end
     if market and market > 0 then
         local fraction = math.floor(market * 0.2)
@@ -2349,18 +2510,18 @@ end
 --- The usual price is a running average, so it can sit well above today's
 --- after prices fall. The vendor floor still refuses. With "Bypass
 --- Disallowed Postings" ticked nothing asks: it lists as it would.
-function Posting:FarUnderUsual(itemID, price, byHand)
+function Posting:FarUnderUsual(itemID, price, byHand, copy)
     if byHand or type(price) ~= "number" or self:PostsAnyway() then return false end
-    local floor, _, kind = self:GetPriceFloor(itemID)
+    local floor, _, kind = self:GetPriceFloor(itemID, nil, copy)
     if not (floor and kind == "market" and price < floor) then return false end
-    local hard = self:GetPriceFloor(itemID, true)
+    local hard = self:GetPriceFloor(itemID, true, copy)
     return not (hard and price < hard)
 end
 
 --- Ask before listing a price far under the usual one. Yes lists it with
 --- the market guard stood aside, as a typed price is.
-function Posting:AskFarUnder(itemID, quantity, price, state)
-    self:Confirm(itemID, quantity, price, { state = state, farUnder = true })
+function Posting:AskFarUnder(itemID, quantity, price, state, copy)
+    self:Confirm(itemID, quantity, price, { state = state, farUnder = true, link = copy })
     return true
 end
 
@@ -2382,7 +2543,7 @@ function Posting:AcceptConfirm(data)
 
     self.confirming = nil
     self:EndAsking(data)
-    self:Post(data.itemID, data.quantity, data.unitPrice, data.byHand)
+    self:Post(data.itemID, data.quantity, data.unitPrice, data.byHand, data.link)
 end
 
 --- Skip in the confirmation (or Escape, or its close gem).
@@ -2390,7 +2551,7 @@ function Posting:SkipConfirm(data)
     data = data or self.confirming
     self.confirming = nil
     self:EndAsking(data)
-    if data then self:PassOver(data.itemID) end
+    if data then self:PassOver(data.itemID, data.link) end
     ns.Print(L["skipped."])
 end
 
@@ -2401,13 +2562,13 @@ end
 -- more buried the one number that matters.
 --
 -- @param check what the price check found, or nil when there was none:
---   { state }. state is "fresh" (the auction house answered and had
+--   { state, link }. link is the copy asked about. state is "fresh" (the auction house answered and had
 --   listings), "recent" (answered moments ago), "empty" (answered, nothing
 --   listed) or "unavailable" (no answer).
 function Posting:Confirm(itemID, quantity, unitPrice, check)
     if self:AskOnRow(itemID, quantity, unitPrice, check) then return end
     self:ShowConfirm(itemID, quantity, unitPrice, self:BuildConfirmText(itemID, quantity, unitPrice, check),
-        check and (check.byHand or check.farUnder))
+        check and (check.byHand or check.farUnder), check and check.link)
 end
 
 --- Ask on the Sell list's own row, not in the box (Quick List, the owner
@@ -2419,18 +2580,18 @@ end
 function Posting:AskOnRow(itemID, quantity, unitPrice, check)
     if not (type(check) == "table" and check.onRow) or check.farUnder or check.byHand then return false end
     local panel = ns.PostPanel
-    if not (panel and panel.CanAskOnRow and panel:CanAskOnRow(itemID)) then return false end
+    if not (panel and panel.CanAskOnRow and panel:CanAskOnRow(itemID, check.link)) then return false end
 
     local unitCost = MadeCostOf(itemID, ns.Cost:FindAnyRecipeForItem(itemID))
     if unitCost and unitPrice < unitCost then return false end
 
-    local marketText, lowestText = self:MarketAndLowest(itemID)
+    local marketText, lowestText = self:MarketAndLowest(itemID, check.link)
     if check.state == "unavailable" then
         lowestText = L.Format("%s (could not check, last seen)", lowestText)
     end
 
     local earlier = rawget(self, "asking")
-    local asking = { itemID = itemID, quantity = quantity, unitPrice = unitPrice,
+    local asking = { itemID = itemID, link = check.link, quantity = quantity, unitPrice = unitPrice,
         text = L.Format("Market %s. Lowest %s.", marketText, lowestText) }
     self.asking = asking
     self.confirming = asking
@@ -2440,9 +2601,12 @@ function Posting:AskOnRow(itemID, quantity, unitPrice, check)
 end
 
 --- The question waiting on this item's row, if any.
-function Posting:AskingFor(itemID)
+function Posting:AskingFor(itemID, link)
     local asking = rawget(self, "asking")
-    if type(asking) == "table" and itemID ~= nil and asking.itemID == itemID then return asking end
+    if type(asking) == "table" and itemID ~= nil and asking.itemID == itemID
+            and (link == nil or Posting.RowKey(itemID, asking.link) == Posting.RowKey(itemID, link)) then
+        return asking
+    end
     return nil
 end
 
@@ -2469,15 +2633,16 @@ Posting.LISTED_FOR = 3
 
 --- Stamp a row state for an item (`listedAt`, `missedAt`) and redo its row.
 --- `on` false clears it.
-function Posting:NoteRow(field, itemID, on)
+function Posting:NoteRow(field, itemID, on, link)
     if not itemID then return end
+    local key = Posting.RowKey(itemID, link)
     if type(rawget(self, field)) ~= "table" then self[field] = {} end
-    local had = self[field][itemID] ~= nil
+    local had = self[field][key] ~= nil
     if on == false then
         if not had then return end
-        self[field][itemID] = nil
+        self[field][key] = nil
     else
-        self[field][itemID] = GetTime()
+        self[field][key] = GetTime()
     end
     self:RowChanged(itemID)
 end
@@ -2491,32 +2656,41 @@ end
 --- What this item's row should say now: "asking", "listing", "listed",
 --- "checking", "missed", "checked" or nil. Read four times a second by the
 --- label ticker, so it never walks the bags.
-function Posting:RowState(itemID)
+function Posting:RowState(itemID, link)
     if not itemID then return nil end
-    if self:AskingFor(itemID) then return "asking" end
-    if self:PendingFor(itemID) then return "listing" end
+    if self:AskingFor(itemID, link) then return "asking" end
+    if self:PendingFor(itemID, link) then return "listing" end
+    local key = Posting.RowKey(itemID, link)
 
     local now = GetTime()
     local listed = rawget(self, "listedAt")
-    local at = type(listed) == "table" and listed[itemID]
+    local at = type(listed) == "table" and listed[key]
     if type(at) == "number" and now - at <= Posting.LISTED_FOR then return "listed" end
 
     local requesting = rawget(self, "requesting")
-    if type(requesting) == "table" and (requesting[itemID] or 0) > 0 then return "checking" end
+    if type(requesting) == "table" and (requesting[key] or 0) > 0 then return "checking" end
     local ahead = ns.CheckAhead
-    if ahead and ahead.IsChecking and ahead:IsChecking(itemID) then return "checking" end
+    if ahead and ahead.IsChecking and ahead:IsChecking(itemID, link) then return "checking" end
 
     local missed = rawget(self, "missedAt")
-    if type(missed) == "table" and missed[itemID] then return "missed" end
+    if type(missed) == "table" and missed[key] then return "missed" end
 
-    if ns.Scanner and ns.Scanner.isAuctionHouseOpen and self:IsCheckedForRow(itemID) then return "checked" end
+    if ns.Scanner and ns.Scanner.isAuctionHouseOpen and self:IsCheckedForRow(itemID, link) then return "checked" end
     return nil
 end
 
 --- Has the price a click on this row would list at been checked? The plain
 --- item's check, or a check of one of its random suffix copies while the
 --- box is off (CanListOnClick lists that copy on the click then).
-function Posting:IsCheckedForRow(itemID)
+function Posting:IsCheckedForRow(itemID, link)
+    local suffix, sure
+    if link then suffix, sure = Util.LinkSuffix(link) end
+    if suffix and sure and not self:AsksFirst() then
+        if self:ScannedLately() then return true end
+        local checked = rawget(self, "checkedSuffix")
+        local at = type(checked) == "table" and checked[itemID .. ":" .. suffix]
+        return type(at) == "number" and (GetTime() - at) <= FRESH_FOR
+    end
     if self:IsFresh(itemID) then return true end
     if self:AsksFirst() then return false end
     local any = rawget(self, "checkedAnySuffix")
@@ -2531,10 +2705,10 @@ end
 --- What an item usually sells for and the cheapest listing from someone
 --- else, as words for the question before a listing (the box, and the row's
 --- own line). Also returns the market figure in copper.
-function Posting:MarketAndLowest(itemID)
+function Posting:MarketAndLowest(itemID, copy)
     -- The auction house's own figure, beside the price the player set. A
     -- random suffix reads its own, when one is kept.
-    local copy = self:ListedCopy(itemID)
+    if copy == nil then copy = self:ListedCopy(itemID) end
     local suffixMarket = copy and ns.Prices.GetSuffixValue
         and ns.Prices:GetSuffixValue(itemID, Util.LinkSuffix(copy), "market")
     local market = suffixMarket or (ns.Prices.GetScanValue and ns.Prices:GetScanValue(itemID, "market"))
@@ -2578,12 +2752,14 @@ end
 function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
     check = check or {}
 
-    local marketText, lowestText, market = self:MarketAndLowest(itemID)
+    local copy = check.link
+    if copy == nil then copy = self:ListedCopy(itemID) end
+    local marketText, lowestText, market = self:MarketAndLowest(itemID, copy or false)
 
     -- A lone listing far below the rest is not undercut. Say so, or the
     -- dialog disagrees with the auction house the player is looking at.
     local record = ns.Prices:Get(itemID)
-    if record and record.ignoredLow and not self:ListedCopy(itemID) then
+    if record and record.ignoredLow and not copy then
         lowestText = L.Format("%s (ignored a lone one at %s)", lowestText, Money(record.ignoredLow))
     end
 
@@ -2595,9 +2771,9 @@ function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
     -- drawn in gold to stand out from the two it is being compared with.
     local postingText = ("|c%s%s|r"):format(ns.COLORS.accent, Money(unitPrice))
     if quantity > 1 then
-        postingText = L.Format("%s each, %d x %s", postingText, quantity, Util.GetItemLabel(itemID))
+        postingText = L.Format("%s each, %d x %s", postingText, quantity, CopyLabel(itemID, copy))
     else
-        postingText = ("%s, %s"):format(postingText, Util.GetItemLabel(itemID))
+        postingText = ("%s, %s"):format(postingText, CopyLabel(itemID, copy))
     end
 
     local text = L.Format("Average Market Value: %s\nLowest Market Posting: %s\nPosting at: %s",
@@ -2633,8 +2809,8 @@ function Posting:BuildConfirmText(itemID, quantity, unitPrice, check)
     return text .. "\n\n" .. L["List it at this price, or skip it."]
 end
 
-function Posting:ShowConfirm(itemID, quantity, unitPrice, text, byHand)
-    local confirming = { itemID = itemID, quantity = quantity, unitPrice = unitPrice, byHand = byHand or nil }
+function Posting:ShowConfirm(itemID, quantity, unitPrice, text, byHand, link)
+    local confirming = { itemID = itemID, link = link, quantity = quantity, unitPrice = unitPrice, byHand = byHand or nil }
     self.confirming = confirming
 
     local ask = ns.PostConfirm
@@ -2677,17 +2853,17 @@ end
 --- about it. Asking "Do you wish to continue?" and refusing after Yes is the
 --- same answer, one click later and after a question it had no use for.
 -- @return true when it would be refused (and was said)
-function Posting:RefusesEarly(itemID, price, byHand)
-    if self:PostsAnyway(itemID) then return false end
+function Posting:RefusesEarly(itemID, price, byHand, copy)
+    if self:PostsAnyway(itemID, copy) then return false end
 
     -- Under what a vendor pays, or a fraction of market after a dump.
-    local floor, why = self:GetPriceFloor(itemID, byHand)
+    local floor, why = self:GetPriceFloor(itemID, byHand, copy)
     if floor and price and price < floor then
         ns.Warn(L.Format("not listing %s at %s: %s. Expected at least %s.",
-            Util.GetItemLabel(itemID), Util.FormatMoney(price), why or L["the price looks wrong"],
+            CopyLabel(itemID, copy), Util.FormatMoney(price), why or L["the price looks wrong"],
             Util.FormatMoney(floor)))
         self:HintShiftClick()
-        self:PassOver(itemID)
+        self:PassOver(itemID, copy)
         return true
     end
 
@@ -2695,10 +2871,10 @@ function Posting:RefusesEarly(itemID, price, byHand)
     local unitCost = self:BelowCost(itemID, price)
     if unitCost then
         ns.Warn(L.Format("not listing %s at %s, the materials cost %s",
-            Util.GetItemLabel(itemID), Util.FormatMoney(price), Util.FormatMoney(unitCost)))
+            CopyLabel(itemID, copy), Util.FormatMoney(price), Util.FormatMoney(unitCost)))
         ns.Warn(L["turn on 'Recommend selling at a loss' in Settings to allow it."])
         self:HintShiftClick()
-        self:PassOver(itemID)
+        self:PassOver(itemID, copy)
         return true
     end
 
@@ -2708,7 +2884,7 @@ function Posting:RefusesEarly(itemID, price, byHand)
         ns.Warn(ns.CraftedCost:RefusalText(itemID, price, paid, net) .. ".")
         ns.Warn(L["turn off 'Never below what I paid' in Settings to allow it."])
         self:HintShiftClick()
-        self:PassOver(itemID)
+        self:PassOver(itemID, copy)
         return true
     end
 
@@ -2819,9 +2995,9 @@ end
 
 --- Was the price of the copy that would be listed checked lately? For a
 --- copy with a random suffix, that suffix's own search counts.
-function Posting:IsFreshCopy(itemID)
+function Posting:IsFreshCopy(itemID, link)
     if self:ScannedLately() then return true end
-    local key = self:GetSearchKey(itemID)
+    local key = self:GetSearchKey(itemID, link)
     if not key then return self:IsFresh(itemID) end
     local checked = rawget(self, "checkedSuffix")
     local at = type(checked) == "table" and checked[itemID .. ":" .. (tonumber(key.itemSuffix) or 0)]
@@ -2832,11 +3008,11 @@ end
 --- button says Check Price, not List (the owner, 2026-11-14). Read four
 --- times a second by the label ticker, so it never walks the bags: a copy
 --- with a random suffix is judged by the plain item's check.
-function Posting:ClickChecksFirst(itemID)
+function Posting:ClickChecksFirst(itemID, link)
     if not itemID or not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
     if ns.Config:Get("verifyPriceBeforePosting") == false then return false end
     if self:AsksFirst() and not self:FastListing() then return true end
-    return not self:IsCheckedForRow(itemID)
+    return not self:IsCheckedForRow(itemID, link)
 end
 
 --- Was this item's price checked recently enough to list on the click?
@@ -2869,16 +3045,16 @@ end
 --- wheel turn refused or asked about it again and nothing after it was ever
 --- listed (the owner's report, 2026-11-08). Closing the auction house or setting the item's price
 --- by hand gives it another go.
-function Posting:PassOver(itemID)
+function Posting:PassOver(itemID, link)
     if not itemID then return end
     if type(rawget(self, "passedOver")) ~= "table" then self.passedOver = {} end
-    self.passedOver[itemID] = true
+    self.passedOver[Posting.RowKey(itemID, link)] = true
     Posting.changes = (Posting.changes or 0) + 1
 end
 
-function Posting:IsPassedOver(itemID)
+function Posting:IsPassedOver(itemID, link)
     local passed = rawget(self, "passedOver")
-    return type(passed) == "table" and itemID ~= nil and passed[itemID] == true
+    return type(passed) == "table" and itemID ~= nil and passed[Posting.RowKey(itemID, link)] == true
 end
 
 --- Was this item in a search of the whole list lately? Then one that came
@@ -3092,16 +3268,16 @@ end
 --- List this item on this click, without the Yes/No box? Only while its
 --- price is fresh, it is not a copy with a random suffix, and the box would
 --- not have warned about anything (a listing under what it cost to make).
-function Posting:CanListOnClick(itemID, price)
+function Posting:CanListOnClick(itemID, price, link)
     if not (ns.Scanner and ns.Scanner.isAuctionHouseOpen) then return false end
 
     -- With the box off, a checked price is all it takes: Post and
     -- RefusesEarly still refuse what the box would have warned about.
-    if not self:AsksFirst() then return self:IsFreshCopy(itemID) end
+    if not self:AsksFirst() then return self:IsFreshCopy(itemID, link) end
 
     if not self:FastListing() then return false end
     if not self:IsFresh(itemID) then return false end
-    if self:GetSearchKey(itemID) then return false end
+    if self:GetSearchKey(itemID, link) then return false end
 
     local recipeID = ns.Cost:FindAnyRecipeForItem(itemID)
     local unitCost = MadeCostOf(itemID, recipeID)
@@ -3126,20 +3302,25 @@ end
 -- @param opts.anyway  Shift-click List: this one listing goes up as if
 --   "Bypass Disallowed Postings" were ticked (ListAnywayOnce). A plain click
 --   on the item ends that.
+-- @param opts.link  the copy whose row was clicked (Posting.LineCopy).
 -- @param opts.row  the click was on the item's own row of the Sell list:
 --   with "Ask Before Listing" on, the question shows on that row (AskOnRow).
 function Posting:Request(itemID, quantity, unitPrice, opts)
+    local copy
+    if type(opts) == "table" then copy = opts.link end
+    copy = CopyFor(self, itemID, copy)
+    local rowKey = Posting.RowKey(itemID, copy)
     if type(opts) == "table" and opts.anyway then
-        self:ListAnywayOnce(itemID)
+        self:ListAnywayOnce(itemID, copy)
     else
-        self:EndAnywayOnce(itemID)
+        self:EndAnywayOnce(itemID, copy)
     end
     local onRow = type(opts) == "table" and opts.row == true or nil
 
     -- A click is the player's: prices being checked ahead step aside for it,
     -- and a miss the row was showing is let go.
     if ns.CheckAhead and ns.CheckAhead.StandAside then ns.CheckAhead:StandAside() end
-    self:NoteRow("missedAt", itemID, false)
+    self:NoteRow("missedAt", itemID, false, copy)
 
     local allowed, reason = self:CanPost(itemID)
     if not allowed then
@@ -3151,55 +3332,55 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
 
     -- A price the player set in the price editor is the one listed, checked
     -- or not: the check only brings the market figures up to date beside it.
-    local chosen = self:GetChosenPrice(itemID)
+    local chosen = self:GetChosenPrice(itemID, copy)
     if chosen then
         unitPrice = self:NormalisePrice(chosen, ns.Scanner:IsCommodity(itemID))
     end
-    unitPrice = unitPrice or self:GetPostPrice(itemID) or 0
+    unitPrice = unitPrice or self:GetPostPrice(itemID, copy) or 0
 
     -- Fast listing: the price was checked moments ago, so this click lists
     -- it, read back from the check rather than the number the row was drawn
     -- with. Post refuses anything the box would have (CanPost, the floors,
     -- the costs), and says why.
-    local fastPrice = chosen and unitPrice or self:GetPostPrice(itemID) or unitPrice
-    if self:CanListOnClick(itemID, fastPrice) then
-        if self:FarUnderUsual(itemID, fastPrice, chosen ~= nil) then
-            return self:AskFarUnder(itemID, quantity, fastPrice)
+    local fastPrice = chosen and unitPrice or self:GetPostPrice(itemID, copy) or unitPrice
+    if self:CanListOnClick(itemID, fastPrice, copy) then
+        if self:FarUnderUsual(itemID, fastPrice, chosen ~= nil, copy) then
+            return self:AskFarUnder(itemID, quantity, fastPrice, nil, copy)
         end
-        if self:RefusesEarly(itemID, fastPrice, chosen ~= nil) then return false end
+        if self:RefusesEarly(itemID, fastPrice, chosen ~= nil, copy) then return false end
         -- "Ask Before Listing" on, and the click was on the row itself: the
         -- question shows there, with List It under the mouse. Prices checked
         -- ahead must not take the question away from a player who asked
         -- for it. List Next and the wheel list on the click, as before.
         if onRow and self:AsksFirst() and self:AskOnRow(itemID, quantity, fastPrice,
-                { onRow = true, state = "recent", byHand = chosen ~= nil }) then
+                { link = copy, onRow = true, state = "recent", byHand = chosen ~= nil }) then
             return true
         end
-        return self:Post(itemID, quantity, fastPrice, chosen ~= nil) and true or false
+        return self:Post(itemID, quantity, fastPrice, chosen ~= nil, copy) and true or false
     end
 
     local verify = ns.Config:Get("verifyPriceBeforePosting") ~= false
 
     if not verify or not ns.Scanner.isAuctionHouseOpen then
-        if ns.Scanner.isAuctionHouseOpen and self:FarUnderUsual(itemID, unitPrice, chosen ~= nil) then
-            return self:AskFarUnder(itemID, quantity, unitPrice)
+        if ns.Scanner.isAuctionHouseOpen and self:FarUnderUsual(itemID, unitPrice, chosen ~= nil, copy) then
+            return self:AskFarUnder(itemID, quantity, unitPrice, nil, copy)
         end
-        if self:RefusesEarly(itemID, unitPrice, chosen ~= nil) then return false end
+        if self:RefusesEarly(itemID, unitPrice, chosen ~= nil, copy) then return false end
         if not self:AsksFirst() and ns.Scanner.isAuctionHouseOpen then
-            return self:Post(itemID, quantity, unitPrice, chosen ~= nil) and true or false
+            return self:Post(itemID, quantity, unitPrice, chosen ~= nil, copy) and true or false
         end
-        self:Confirm(itemID, quantity, unitPrice, { byHand = chosen ~= nil, onRow = onRow })
+        self:Confirm(itemID, quantity, unitPrice, { link = copy, byHand = chosen ~= nil, onRow = onRow })
         return true
     end
 
-    ns.Print(L.Format("checking the current price of %s", Util.GetItemLabel(itemID)))
+    ns.Print(L.Format("checking the current price of %s", CopyLabel(itemID, copy)))
 
     -- Whether an earlier click on this item is still waiting for its check.
     -- Only then is a "recent" answer already on its way to a dialog; the
     -- search still out may be anybody's (a scan's follow-up, a deep scan).
     self.requesting = self.requesting or {}
-    local alreadyAsking = (self.requesting[itemID] or 0) > 0
-    self.requesting[itemID] = (self.requesting[itemID] or 0) + 1
+    local alreadyAsking = (self.requesting[rowKey] or 0) > 0
+    self.requesting[rowKey] = (self.requesting[rowKey] or 0) + 1
     -- The row's button reads Checking until the answer is in.
     self:RowChanged(itemID)
 
@@ -3209,7 +3390,7 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
 
     local function Settle(state)
         settled = true
-        Posting.requesting[itemID] = math.max(0, (Posting.requesting[itemID] or 1) - 1)
+        Posting.requesting[rowKey] = math.max(0, (Posting.requesting[rowKey] or 1) - 1)
 
         -- Another search took the slot before this one answered, so the
         -- price was never checked. Verifying is on, so nothing is listed on
@@ -3218,10 +3399,10 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
             -- Taken over by a newer click on this same item, whose check is
             -- still out and will bring up the dialog itself. Saying "click
             -- it again" then was wrong, with the dialog about to appear.
-            if (Posting.requesting[itemID] or 0) > 0 then return end
+            if (Posting.requesting[rowKey] or 0) > 0 then return end
 
             ns.Print(L.Format("the price check for %s was interrupted by another search; nothing was listed. Click it again.",
-                Util.GetItemLabel(itemID)))
+                CopyLabel(itemID, copy)))
             return
         end
 
@@ -3230,7 +3411,7 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
         -- asks about something that cannot happen.
         if ns.Scanner.isAuctionHouseOpen == false then
             ns.Print(L.Format("the auction house closed before the price check for %s came back; nothing was listed.",
-                Util.GetItemLabel(itemID)))
+                CopyLabel(itemID, copy)))
             return
         end
 
@@ -3247,28 +3428,28 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
         -- found nothing has just cleared the rival price, and this is where
         -- that becomes a listing at market value instead of an undercut of
         -- a seller who is not there.
-        local price = self:GetPostPrice(itemID) or unitPrice
+        local price = self:GetPostPrice(itemID, copy) or unitPrice
         if chosen then price = unitPrice end
 
         -- A price the listing step will refuse (under what a vendor pays, a
         -- fraction of market after a rival's dump, or under what it cost to
         -- make) is said now rather than after Yes. Far under the usual
         -- price alone is asked about instead, box or no box.
-        if self:FarUnderUsual(itemID, price, chosen ~= nil) then
-            self:AskFarUnder(itemID, quantity, price, state)
+        if self:FarUnderUsual(itemID, price, chosen ~= nil, copy) then
+            self:AskFarUnder(itemID, quantity, price, state, copy)
             return
         end
-        if self:RefusesEarly(itemID, price, chosen ~= nil) then return end
+        if self:RefusesEarly(itemID, price, chosen ~= nil, copy) then return end
 
         -- With the box off the check's answer has no click left to list
         -- with, so it is kept as checked and the next click lists it.
         if not self:AsksFirst() then
-            self:NoteChecked(itemID, self:GetSearchKey(itemID))
-            ns.Print(L.Format("checked the price of %s. Click again to list it.", Util.GetItemLabel(itemID)))
+            self:NoteChecked(itemID, self:GetSearchKey(itemID, copy))
+            ns.Print(L.Format("checked the price of %s. Click again to list it.", CopyLabel(itemID, copy)))
             return
         end
 
-        self:Confirm(itemID, quantity, price, { state = state, byHand = chosen ~= nil, onRow = onRow })
+        self:Confirm(itemID, quantity, price, { link = copy, state = state, byHand = chosen ~= nil, onRow = onRow })
     end
 
     -- Whatever the answer led to, the row says it now.
@@ -3300,7 +3481,7 @@ function Posting:Request(itemID, quantity, unitPrice, opts)
         Proceed("unavailable")
     end)
 
-    local started = ns.Scanner:ScanItem(itemID, OnAnswer, { itemKey = self:GetSearchKey(itemID) })
+    local started = ns.Scanner:ScanItem(itemID, OnAnswer, { itemKey = self:GetSearchKey(itemID, copy) })
 
     if not started then
         Proceed("unavailable")
@@ -3462,51 +3643,82 @@ function Posting:ResolvePending(posted, appeared, target)
     elseif not several and posted and (appeared or posted > (pending.postedBefore or 0)) then
         went = pending.quantity or 1
     end
+    -- Which copies it was: one, or several suffixes of the item listed one
+    -- after another, each told on its own row.
+    local copies, kinds = {}, 0
+    for key, copy in pairs(pending.copies or {}) do
+        copies[key], kinds = copy, kinds + 1
+    end
+    if kinds == 0 then
+        copies[pending.itemID], kinds = { quantity = pending.quantity or 1, unitPrice = pending.unitPrice }, 1
+    end
+    local only = kinds == 1 and select(2, next(copies)) or nil
+    local label = CopyLabel(pending.itemID, only and only.link)
+    -- Your auctions are counted by item, so when only some of several
+    -- suffixes went up, which ones is not known and no row claims it.
+    local allWent = went ~= nil and went >= (pending.quantity or 1)
+
     local counts = rawget(self, "listedCount")
-    local countedBefore = type(counts) == "table" and counts[pending.itemID] or nil
+    local countedBefore = {}
+    for key in pairs(copies) do countedBefore[key] = type(counts) == "table" and counts[key] or nil end
     if went and ns.SellOut then
         pcall(ns.SellOut.NotePosted, ns.SellOut, pending.itemID, went, Posting:DurationFor(pending.itemID))
     end
     if went and ns.SaleTotal then
         -- The drawer's Sale Total counts up by what this listing should bring in.
-        pcall(ns.SaleTotal.NoteListed, ns.SaleTotal, pending.itemID, went, pending.unitPrice)
+        if only then
+            pcall(ns.SaleTotal.NoteListed, ns.SaleTotal, pending.itemID, went, pending.unitPrice, only.link)
+        else
+            local worth, units = 0, 0
+            for _, copy in pairs(copies) do
+                if allWent then
+                    pcall(ns.SaleTotal.NoteListed, ns.SaleTotal, pending.itemID, copy.quantity, copy.unitPrice, copy.link)
+                end
+                worth, units = worth + copy.unitPrice * copy.quantity, units + copy.quantity
+            end
+            if not allWent then
+                pcall(ns.SaleTotal.NoteListed, ns.SaleTotal, pending.itemID, went, math.floor(worth / units))
+            end
+        end
     end
     if went and ns.StatsLog then
         -- A commodity goes up as one auction, however many units it holds.
         pcall(ns.StatsLog.NotePosted, ns.StatsLog, pending.itemID, pending.isCommodity and 1 or went)
     end
     -- The row says so too (RowState): Listed, or that it did not go up.
-    if went then
-        self:NoteRow("listedAt", pending.itemID)
-    elseif posted and not (posted > 0 and not pending.idsBefore) then
-        self:NoteRow("missedAt", pending.itemID)
-    else
-        -- No telling whether it went up. Counted as if it did, so List Next
-        -- does not put the same number up twice (List This Many).
-        self:CountListed(pending.itemID, pending.quantity or 1)
+    for _, copy in pairs(copies) do
+        if went and (only or allWent) then
+            self:NoteRow("listedAt", pending.itemID, nil, copy.link)
+        elseif not went and posted and not (posted > 0 and not pending.idsBefore) then
+            self:NoteRow("missedAt", pending.itemID, nil, copy.link)
+        else
+            -- No telling whether it went up. Counted as if it did, so List Next
+            -- does not put the same number up twice (List This Many).
+            self:CountListed(pending.itemID, copy.quantity or 1, copy.link)
+        end
     end
     -- Settled after the auction house closed: not part of this visit's count.
     if pending.lastVisit and type(rawget(self, "listedCount")) == "table" then
-        self.listedCount[pending.itemID] = countedBefore
+        for key in pairs(copies) do self.listedCount[key] = countedBefore[key] end
     end
 
     if several and posted and gained >= pending.quantity then
-        ns.Print(L.Format("listed %d x %s", pending.quantity, Util.GetItemLabel(pending.itemID)))
+        ns.Print(L.Format("listed %d x %s", pending.quantity, label))
 
     elseif several and posted and posted > 0 and not pending.idsBefore then
         -- Measured against last visit's count (see below), so a shortfall
         -- may only be listings that sold since. Nothing is concluded from it.
         ns.Print(L.Format("%s: you have %d listed now. This was the first check since the auction house opened, so the new listings could not be told apart from older ones.",
-            Util.GetItemLabel(pending.itemID), posted))
+            label, posted))
 
     elseif several and posted and gained > 0 then
-        ns.Print(L.Format("listed %d of %d x %s.", gained, pending.quantity, Util.GetItemLabel(pending.itemID)))
+        ns.Print(L.Format("listed %d of %d x %s.", gained, pending.quantity, label))
         if refused then
             ns.Print(L["the auction house took one at a time, so the rest go up one per click."])
         end
 
     elseif posted and (appeared or posted > (pending.postedBefore or 0)) then
-        ns.Print(L.Format("listed %s", Util.GetItemLabel(pending.itemID)))
+        ns.Print(L.Format("listed %s", label))
 
     elseif posted and posted > 0 and not pending.idsBefore then
         -- Listed before your auctions had been read this visit, so the count
@@ -3514,12 +3726,12 @@ function Posting:ResolvePending(posted, appeared, target)
         -- then made a good listing read as missing. What is there can only be
         -- reported, not told apart.
         ns.Print(L.Format("%s: you have %d listed now. This was the first check since the auction house opened, so the new listing could not be told apart from older ones.",
-            Util.GetItemLabel(pending.itemID), posted))
+            label, posted))
 
     elseif posted then
         -- The server answered and it is not there: it genuinely did not go up.
         ns.Warn(L.Format("%s did not appear in your auctions.",
-            Util.GetItemLabel(pending.itemID)))
+            label))
         if pending.many and not pending.joined then
             ns.Warn(L["listing several at once may not work here, so the next click lists one."])
         else

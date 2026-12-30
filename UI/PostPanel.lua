@@ -27,6 +27,15 @@ local Widgets = ns.Widgets
 local Util = ns.Util
 local unpack = unpack or table.unpack
 
+--- The copy a Sell line lists, and what its row goes by: two random
+--- suffixes of one item are two rows (Posting.RowKey).
+local function Copy(line) return line.link or false end
+local function RowKey(line)
+    local posting = ns.Posting
+    if not (line.link and posting and posting.RowKey) then return line.itemID end
+    return posting.RowKey(line.itemID, line.link)
+end
+
 -- Wider than it needs to be for the text alone: the amount to list sits beside
 -- the button, and squeezing it in would have cost the item names their width.
 -- At Normal text; Large and Larger make it wider by as much as the words grow
@@ -343,7 +352,7 @@ local function CreateRow(row)
 
         -- "Ask Before Listing" asked on this row: the button is List It,
         -- and this click is the one that lists.
-        local asking = ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID)
+        local asking = ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID, Copy(row.data))
         if asking then
             ns.Posting:AcceptConfirm(asking)
             return
@@ -422,7 +431,7 @@ local function CreateRow(row)
     -- (Quick List, 2026-11-29). It stands where the amount box and the x
     -- are, which hide for the question.
     row.skip = Widgets.CreateButton(row, L["Skip"], function()
-        local asking = row.data and ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID)
+        local asking = row.data and ns.Posting.AskingFor and ns.Posting:AskingFor(row.data.itemID, Copy(row.data))
         if asking then ns.Posting:SkipConfirm(asking) end
     end, { width = SKIP_WIDTH, height = 18 })
     row.skip:SetPoint("RIGHT", -6, 0)
@@ -461,7 +470,7 @@ PostPanel._TypingInList = TypingInList
 --- Cheap enough for the label ticker: it never walks the bags.
 local function PostLabel(line)
     -- What the listing is doing comes first (Posting:RowState).
-    local state = line and ns.Posting and ns.Posting.RowState and ns.Posting:RowState(line.itemID)
+    local state = line and ns.Posting and ns.Posting.RowState and ns.Posting:RowState(line.itemID, Copy(line))
     if state == "asking" then return L["List It"] end
     if state == "listing" then return LISTING_WORD end
     if state == "listed" then return LISTED_WORD end
@@ -471,7 +480,7 @@ local function PostLabel(line)
         return L["List Anyway"]
     end
     local posting = ns.Posting
-    if line and posting and posting.ClickChecksFirst and posting:ClickChecksFirst(line.itemID) then
+    if line and posting and posting.ClickChecksFirst and posting:ClickChecksFirst(line.itemID, line.link) then
         return L["Check Price"]
     end
     return L["List"]
@@ -495,7 +504,7 @@ local function LabelPost(row, line, seconds, reason)
     end
 
     local posting = ns.Posting
-    local state = line and posting.RowState and posting:RowState(line.itemID)
+    local state = line and posting.RowState and posting:RowState(line.itemID, Copy(line))
     if not (line and line.unitPrice) or state == "listing" or state == "listed" or state == "checking" then
         -- No price to list at, or what the row is doing: not a wait. This
         -- also clears the wait a reused row had from its last item.
@@ -572,7 +581,7 @@ PostPanel._PlaceDetail = PlaceDetail
 --   sits at the end of the price line, so a check never moves the rows.
 local function RowNote(line, state)
     if state == "asking" then
-        local asking = ns.Posting:AskingFor(line.itemID)
+        local asking = ns.Posting:AskingFor(line.itemID, Copy(line))
         return asking and asking.text or nil, "muted", true
     end
     if state == "missed" then
@@ -733,7 +742,7 @@ function UpdateRow(row, line)
     -- Queue From Sell List: the Queue button stands in the amount box's
     -- place, and the text gives way by what it needs past the box.
     local craft = PostPanel:CraftToQueue(line)
-    local state = ns.Posting.RowState and ns.Posting:RowState(line.itemID) or nil
+    local state = ns.Posting.RowState and ns.Posting:RowState(line.itemID, Copy(line)) or nil
     local inset = (craft and QUEUE_INSET or TEXT_INSET) + (state == "asking" and SKIP_EXTRA or 0)
     local queue = rawget(row, "queue")
     -- The name's line ends further left than the price line when the
@@ -810,12 +819,12 @@ function UpdateRow(row, line)
     -- though: it was for the item that scrolled away, and pressing Enter
     -- would have set that many of this one. The Queue tab does the same.
     local typing = BeingTyped(row.quantity)
-    if not typing or row.boundItemID ~= line.itemID then
+    if not typing or row.boundItemID ~= RowKey(line) then
         row.quantity:SetLimits(1, math.max(1, maxQuantity))
         row.quantity:SetValue(line.postQuantity or maxQuantity, true)
         if typing then row.quantity.editBox:ClearFocus() end
     end
-    row.boundItemID = line.itemID
+    row.boundItemID = RowKey(line)
 
     -- Shift held over List: the box keeps the whole stack through a redraw,
     -- and lets go when the row shows another item or nothing is held back.
@@ -868,7 +877,7 @@ function UpdateRow(row, line)
     -- it over, so the row says why; its own List asks first (the owner,
     -- 2026-10-31).
     local farUnder = not line.held and ns.Posting.FarUnderUsual
-        and ns.Posting:FarUnderUsual(line.itemID, line.unitPrice, line.priceBasis == "chosen")
+        and ns.Posting:FarUnderUsual(line.itemID, line.unitPrice, line.priceBasis == "chosen", Copy(line))
     if farUnder then
         local note = ("|c%s%s|r"):format(ns.COLORS.warn, L["Far under its usual price"])
         row.detail:SetText(each .. "   " .. note)
@@ -969,7 +978,7 @@ end
 --- How many a Shift-click lists: the whole stack, or the row's own amount
 --- when nothing is held back.
 function PostPanel.AnywayQuantity(line)
-    local whole = PostPanel.HoldsBack(line) and ns.Posting.WholeStack and ns.Posting:WholeStack(line.itemID)
+    local whole = PostPanel.HoldsBack(line) and ns.Posting.WholeStack and ns.Posting:WholeStack(line.itemID, Copy(line))
     return whole or line.postQuantity
 end
 
@@ -977,9 +986,10 @@ end
 --- a Butler Says Wait row.
 function PostPanel:ListRow(line, shift)
     if shift and not (line.butlerWait and not line.held) then
-        ns.Posting:Request(line.itemID, PostPanel.AnywayQuantity(line), line.unitPrice, { anyway = true, row = true })
+        ns.Posting:Request(line.itemID, PostPanel.AnywayQuantity(line), line.unitPrice,
+            { anyway = true, row = true, link = Copy(line) })
     else
-        ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice, { row = true })
+        ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice, { row = true, link = Copy(line) })
     end
 end
 
@@ -1007,11 +1017,14 @@ end
 
 --- May "Ask Before Listing" ask on this item's row? Only while the Sell
 --- list shows and the row is on it.
-function PostPanel:CanAskOnRow(itemID)
+function PostPanel:CanAskOnRow(itemID, link)
     if not (self.frame and self.frame:IsShown()) or self.view ~= "sell" then return false end
     if self.IsCollapsed and self:IsCollapsed() then return false end
     for _, line in ipairs(self:RowsOnShow()) do
-        if line.itemID == itemID then return true end
+        if line.itemID == itemID and (link == nil
+                or RowKey(line) == RowKey({ itemID = itemID, link = link })) then
+            return true
+        end
     end
     return false
 end
@@ -1822,18 +1835,25 @@ function PostPanel.KeepSteady(previous, all)
 
     local now = {}
     for _, line in ipairs(all) do
-        if line.itemID then now[line.itemID] = true end
+        if line.itemID then now[RowKey(line)] = true end
     end
     local kept
     for _, old in ipairs(previous) do
         local id = old.itemID
-        if id and not now[id] then
-            local ok, inBags = pcall(Inventory.GetBagCount, Inventory, id)
+        local key = id and RowKey(old)
+        if id and not now[key] then
+            -- Of this very copy: another suffix still in the bags is not it.
+            local ok, inBags
+            if old.link and Posting and Posting.CopiesInBags then
+                ok, inBags = pcall(Posting.CopiesInBags, Posting, id, old.link)
+            else
+                ok, inBags = pcall(Inventory.GetBagCount, Inventory, id)
+            end
             inBags = ok and tonumber(inBags) or 0
             local ignored = Posting and Posting.IsIgnored and Posting:IsIgnored(id)
             if inBags > 0 and not ignored then
                 local copy = {}
-                for key, value in pairs(old) do copy[key] = value end
+                for field, value in pairs(old) do copy[field] = value end
                 copy.carried = true
                 -- Made while the game had not loaded the item: read the
                 -- name again, so the row never keeps "item 12345".
@@ -1846,7 +1866,7 @@ function PostPanel.KeepSteady(previous, all)
                     for i, line in ipairs(all) do kept[i] = line end
                 end
                 kept[#kept + 1] = copy
-                now[id] = true
+                now[key] = true
             end
         end
     end
@@ -1874,15 +1894,15 @@ function PostPanel.HoldOrder(previous, lines, all)
     if type(previous) ~= "table" or #previous == 0 then return lines end
     local now, anyNow = {}, {}
     for _, line in ipairs(lines or {}) do
-        if line.itemID then now[line.itemID] = line end
+        if line.itemID then now[RowKey(line)] = line end
     end
     for _, line in ipairs(all or {}) do
-        if line.itemID then anyNow[line.itemID] = line end
+        if line.itemID then anyNow[RowKey(line)] = line end
     end
 
     local held, placed = {}, {}
     for _, old in ipairs(previous) do
-        local id = old.itemID
+        local id = old.itemID and RowKey(old)
         local line = id and (now[id] or anyNow[id])
         if line and not placed[id] then
             held[#held + 1] = line
@@ -1890,9 +1910,9 @@ function PostPanel.HoldOrder(previous, lines, all)
         end
     end
     for _, line in ipairs(lines or {}) do
-        if not (line.itemID and placed[line.itemID]) then
+        if not (line.itemID and placed[RowKey(line)]) then
             held[#held + 1] = line
-            if line.itemID then placed[line.itemID] = true end
+            if line.itemID then placed[RowKey(line)] = true end
         end
     end
     return held
@@ -2004,7 +2024,7 @@ function PostPanel:ListNext()
         return
     end
 
-    ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice)
+    ns.Posting:Request(line.itemID, line.postQuantity, line.unitPrice, { link = Copy(line) })
 end
 
 --- List all's label and tooltip, from the lines Sell shows.
@@ -2179,12 +2199,13 @@ end
 --- True for the row picked for Price History.
 function PostPanel:IsPicked(line)
     return type(line) == "table" and self.picked ~= nil and line.itemID == self.picked
+        and RowKey(line) == RowKey({ itemID = self.picked, link = self.pickedLink })
 end
 
 --- Pick a row for Price History, or let it go when it is the one picked.
 --- `link` is the row's copy, so a random suffix opens as itself.
 function PostPanel:Pick(itemID, link)
-    if self.picked == itemID then itemID = nil end
+    if itemID and self:IsPicked({ itemID = itemID, link = link }) then itemID = nil end
     self.picked = itemID
     self.pickedLink = itemID and link or nil
     if self.list then self.list:Refresh() end
@@ -3805,7 +3826,7 @@ function PostPanel:Refresh()
     if self.picked then
         local still = false
         for _, line in ipairs(lines) do
-            if line.itemID == self.picked then still = true break end
+            if self:IsPicked(line) then still = true break end
         end
         if not still then self.picked, self.pickedLink = nil, nil end
     end
