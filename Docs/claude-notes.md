@@ -7619,8 +7619,9 @@ own price, amount, state and listing. Copies of the same suffix stay one row.
 - Hiding an item, its list, its saved price and Keep on Hand still go by item
   number. A keep is one number for the item, so its rows share it
   (`shared` in `BuildPostable`). `SisterKeeps:Hold` answers "copy" as its
-  third value for a keep about that very copy (an upgrade), which is not
-  shared.
+  third value for a keep about that very copy (an upgrade, `HoldCopy`), not
+  shared. Keep Listed counts all suffixes, so List Next waits for any copy
+  still being confirmed (`line.listLimited`).
 - Your auctions are counted by item, so suffixes listed back to back are
   still confirmed together (`pending.copies` says which). When only some went
   up, no row claims it.

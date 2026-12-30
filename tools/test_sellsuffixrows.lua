@@ -189,10 +189,36 @@ held = 0
 for _, l in ipairs(Lines()) do if l.held then held = held + 1 end end
 same("keeping two holds both", held, 2)
 ns.KeepOnHand = nil
-ns.SisterKeeps = { Hold = function(_, _, slot, count) return slot.link == B and math.min(count, 1) or 0, "An upgrade", "copy" end }
+local function Upgrade(_, _, slot, count) return slot.link == B and math.min(count, 1) or 0, "An upgrade", "copy" end
+ns.SisterKeeps = { Hold = Upgrade, HoldCopy = Upgrade }
 same("an upgrade is held", Row(B).held, "An upgrade")
 same("the other suffix is not", Row(A).held, nil)
+Fresh(Sword(A), Sword(A), Sword(B))
+ns.SisterKeeps.Hold = function(_, _, _, count) return math.min(count, 2), "Keeping 2" end
+same("a number kept in full by the first suffix", Row(A).held, "Keeping 2")
+same("still leaves the other's upgrade held", Row(B).held, "An upgrade")
 ns.SisterKeeps = nil
+
+-- The real one: the upgrade answers though Butler's number is bigger.
+_G.BlackthornesEquipment = { Butler = { Advise = function(_, link)
+    return link == B and { upgrade = "now", gain = 10 } or nil
+end } }
+assert(loadfile(lfs_cwd .. "/Logic/SisterKeeps.lua"))("Blackthornes_TS", ns)
+ns.SisterKeeps.IsOn = function() return true end
+same("this copy is held as an upgrade", (ns.SisterKeeps:HoldCopy(SWORD, { link = B, bag = 0, slot = 1 }, 1)), 1)
+same("a copy that is none is not", (ns.SisterKeeps:HoldCopy(SWORD, { link = A, bag = 0, slot = 2 }, 1)), 0)
+ns.SisterKeeps, _G.BlackthornesEquipment = nil, nil
+
+print("\nKeep Listed counts both suffixes")
+Fresh(Sword(A), Sword(B))
+Posting:NoteWholeScan()
+ns.ListRules = { For = function() return { name = "Swords", rules = {} } end, Duration = function() end,
+    ListedRoom = function() return 1, 0 end, OwnPriceWins = function() end }
+Posting:Request(SWORD, 1, 9000, { link = B })
+table.remove(rig.bags[0], 2)
+local waits, settling = Posting:GetNextPostable({ skipSettling = true }, Lines())
+same("the other waits until the first is confirmed", waits == nil and settling, true)
+ns.ListRules = nil
 
 print("\nthe drawer keeps both rows")
 local function Stub()
@@ -214,3 +240,8 @@ table.remove(rig.bags[0], 1)
 ns.Inventory.changes = ns.Inventory.changes + 1
 local after = Panel.KeepSteady(first, Lines())
 same("listed, its row goes though the other is in the bags", #after == 1 and after[1].link, B)
+
+print("\na row read before its suffix was known does not stay")
+Fresh(Sword(A), Sword(B))
+local early = { { itemID = SWORD, count = 2, postQuantity = 1, maxQuantity = 1, label = "Raider Shortsword" } }
+same("two rows, no third", #Panel.KeepSteady(early, Lines()), 2)

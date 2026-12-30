@@ -584,6 +584,22 @@ local function DropHold(itemID, count, held)
     return math.min(count, copies), L["Sell to a vendor"]
 end
 
+--- The keeps about this very copy alone (an alt's upgrade, Butler's vendor
+--- pile, an upgrade), whatever number of the item is kept: for a row whose
+--- item has an earlier row with another suffix.
+-- @return how many to hold (0 for none), why
+function SisterKeeps:HoldCopy(itemID, held, count)
+    local hold, why = LevelHold(itemID, count, held)
+    local drops, dropsWhy = DropHold(itemID, count, held)
+    if drops and drops > (hold or 0) then hold, why = drops, dropsWhy end
+    if self:IsOn() and (hold or 0) < count then
+        local gear = GearReason(itemID, held and held.link, held and held.bag, held and held.slot)
+        local wear = gear and math.min(count, SisterKeeps.Wears(itemID)) or 0
+        if wear > (hold or 0) then hold, why = wear, gear end
+    end
+    return hold or 0, why
+end
+
 function SisterKeeps:Work(itemID, held, count, price)
     local butler, butlerWhy = ButlerHold(itemID, count, held)
     if butler and butler >= count then return count, butlerWhy end

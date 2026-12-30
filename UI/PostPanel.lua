@@ -1844,8 +1844,8 @@ function PostPanel.KeepSteady(previous, all)
         if id and not now[key] then
             -- Of this very copy: another suffix still in the bags is not it.
             local ok, inBags
-            if old.link and Posting and Posting.CopiesInBags then
-                ok, inBags = pcall(Posting.CopiesInBags, Posting, id, old.link)
+            if Posting and Posting.CopiesInBags then
+                ok, inBags = pcall(Posting.CopiesInBags, Posting, id, Copy(old))
             else
                 ok, inBags = pcall(Inventory.GetBagCount, Inventory, id)
             end

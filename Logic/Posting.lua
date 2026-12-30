@@ -1658,14 +1658,18 @@ function Posting:BuildPostable(opts)
                 local shareable = 0
                 if ns.SisterKeeps then
                     local ok, sister, sisterWhy, sisterKind = pcall(ns.SisterKeeps.Hold, ns.SisterKeeps, itemID, held, all, price)
-                    if ok and before.count > 0 and sisterKind == "copy" then
-                        -- About this very copy (an upgrade): its own answer.
-                        ok, sister, sisterWhy, sisterKind = pcall(ns.SisterKeeps.Hold, ns.SisterKeeps, itemID, held, count, price)
-                    elseif ok then
-                        sister = Mine(tonumber(sister) or 0)
+                    sister = ok and tonumber(sister) or 0
+                    -- One about this very copy (an upgrade) is not shared.
+                    if sisterKind ~= "copy" then
+                        sister = Mine(sister)
                         shareable = sister
                     end
-                    sister = ok and tonumber(sister) or 0
+                    if before.count > 0 and ns.SisterKeeps.HoldCopy then
+                        if sisterKind == "copy" then sister = 0 end
+                        local copyOk, own, ownWhy = pcall(ns.SisterKeeps.HoldCopy, ns.SisterKeeps, itemID, held, count)
+                        own = copyOk and tonumber(own) or 0
+                        if own > sister then sister, sisterWhy, sisterKind = own, ownWhy, "copy" end
+                    end
                     if sister > 0 and type(sisterWhy) == "string" then hold, why, kind = sister, sisterWhy, sisterKind end
                 end
                 -- Keep on Hand (Logic/KeepOnHand.lua): what the keep still
@@ -1886,6 +1890,8 @@ function Posting:BuildPostable(opts)
                     -- Keep Listed (Shift-click List lists the rest too).
                     queueKept = queueKept or nil,
                     listCapped = listCapped,
+                    -- Keep Listed counts every suffix together.
+                    listLimited = listRoom ~= nil or nil,
                     -- The copy itself when it has a random suffix: the item
                     -- ID alone names only "Lead Band".
                     link = held and Util.LinkSuffix(held.link) and held.link or nil,
@@ -2036,7 +2042,10 @@ function Posting:GetNextPostable(opts, lines)
             and (anyway or not self:ButlerWaitsNow(line.itemID, Posting.LineCopy(line))) then
             -- With List This Many set, one being confirmed may be the last it
             -- asks for, so it waits with Fast Listing off too.
-            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID, Posting.LineCopy(line)) then
+            -- Keep Listed counts the item, so one with it waits for any copy.
+            local settles = nil
+            if not line.listLimited then settles = Posting.LineCopy(line) end
+            if (skipSettling or self:ListAmount()) and self:PendingFor(line.itemID, settles) then
                 settling = true
             else
                 return line
