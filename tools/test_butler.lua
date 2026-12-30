@@ -213,6 +213,11 @@ check("the disenchanter typed in Settings comes first", Butler:Advise(1).enchant
 check("but not above the quality picked: an alt instead", Butler:Advise(4).enchanter, "Ana")
 check("gear the Mail page sends there names it", Butler:Advise(1).disenchanter, "Zed")
 check("gear it does not send names nobody", Butler:Advise(4).disenchanter, nil)
+check("found gear has no number", Butler:Advise(1).disenchanterCount, nil)
+local rule = ns.QueueMail.GoesToDisenchanter
+ns.QueueMail.GoesToDisenchanter = function() return true, 2 end
+check("marked crafted gear says how many", Butler:Advise(1).disenchanterCount, 2)
+ns.QueueMail.GoesToDisenchanter = rule
 typed = nil
 Butler:Forget()
 check("no disenchanter typed names nobody", Butler:Advise(1).disenchanter, nil)
