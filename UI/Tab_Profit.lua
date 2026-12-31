@@ -98,8 +98,10 @@ end
 -- re-anchor rather than keeping a stale layout.
 local layoutVersion = 1
 
--- Forward declaration: defined below, used by the toolbar built after it.
+-- Forward declarations: defined below, used by the toolbar built after it
+-- and by the Columns menu.
 local ApplyHeadingLayout
+local RefreshProfessionOptions
 
 -- Defined with the cells below, used by the rows.
 local UpdateTimeCells
@@ -181,6 +183,40 @@ local function ColumnWanted(column)
     if column.goldHourOnly then return ns.HourPlans ~= nil and ns.HourPlans:IsOn() end
     return true
 end
+
+--- Per Day on from the Columns menu: its switch in the top bar follows. The
+--- switch's own click never comes here, or its knob would jump, not slide.
+local function TurnOnPerDay()
+    ns.Config:Set("profitShowsPerHour", true)
+    local switch = UI.perDaySwitch
+    if switch and switch.SetChecked then switch:SetChecked(true) end
+end
+
+-- The Columns menu ticks what the list shows, and a tick turns on what the
+-- column needs (a player's report, 2026-12-31: Time and Gold/hr were ticked
+-- but never showed). VIA and DISENCHANT have no switch of their own, so the
+-- menu leaves them out while the list has no use for them.
+ns.Columns:Follow("profit", {
+    wanted = function(column)
+        -- Before the first draw nobody knows if anything can be disenchanted.
+        if column.disenchantOnly and not state.drawn then return true end
+        return ColumnWanted(column)
+    end,
+    turnOn = {
+        time = TurnOnPerDay,
+        perHour = TurnOnPerDay,
+        goldHour = function()
+            ns.Config:Set("profitGoldAnHour", true)
+            UI:RefreshSettings()
+        end,
+        who = function()
+            state.accountWide = true
+            if widgets.accountWide then widgets.accountWide:SetChecked(true) end
+            RefreshProfessionOptions()
+        end,
+    },
+    redraw = function() UI:RefreshActiveTab() end,
+})
 
 local function IsColumnVisible(column)
     if not ns.Columns:Shown("profit", column) then return false end
@@ -3103,6 +3139,7 @@ function Draw(data)
         state.showDisenchant = anyDisenchantable
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
+        ns.Columns:Sync("profit")
     end
 
     if FitSells(data, state.near or {}) then
@@ -3116,6 +3153,7 @@ function Draw(data)
         state.goldHour = goldHour
         layoutVersion = layoutVersion + 1
         ApplyHeadingLayout()
+        ns.Columns:Sync("profit")
     end
 
     -- Rows set this again while they draw if an item is still uncached.
@@ -3215,7 +3253,7 @@ end
 -- With "All characters" ticked the list shows every character's recipes, so
 -- the choices come from all of them too; otherwise an alt's profession could
 -- not be picked at all.
-local function RefreshProfessionOptions()
+function RefreshProfessionOptions()
     local dropdown = widgets.professionDropdown
     if not dropdown then return end
 
@@ -3400,8 +3438,9 @@ local function BuildCrafts(container)
         ApplyHeadingLayout()
 
         Refresh()
-    end, false)
+    end, state.accountWide)
     accountWide:SetPoint("LEFT", unpriceable, "RIGHT", 12, 0)
+    widgets.accountWide = accountWide
 
     local showMaxed = Widgets.CreateSwitch(toolbar, L["Show Maxed:"], function(checked)
         state.ignorePostLimit = checked

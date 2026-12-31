@@ -6988,6 +6988,21 @@ Disenchant changes. The arrows are Bronze Plate buttons with the sort arrow
 turned on its side; the thumb is dressed by `Widgets.LightThumb`. Tested in
 tools/test_profitscroll.lua.
 
+## Columns menu follows the switches (2026-12-31)
+
+A list that shows some columns only while a switch is on tells
+`UI/Columns.lua` with `Columns:Follow(id, { wanted, turnOn, redraw })`. The
+menu then ticks a column only when the list shows it (`Columns:Ticked`), and
+ticking one turns on what it needs, then draws the list once. Only Profit
+uses it: Time and A day turn on Per Day, Gold/hr turns on Buy or Make
+(`profitGoldAnHour`), Who turns on All Characters. Unticking hides the column
+and leaves the switch on. Via and Disenchant have no switch, so the menu
+leaves them out (`Columns:Offered`) while the list has no use for them. The
+menu's Show All turns the switches on too; Show All in Settings only brings
+back hidden columns. Nothing changes until the player clicks. A column set
+aside for room stays ticked, since the sideways bar reaches it. Tested in
+tools/test_profitscroll.lua.
+
 ## Big files map (moved from CLAUDE.md, 2026-12-17)
 
 Reading a huge file whole runs the session out of room. Sizes are

@@ -322,3 +322,109 @@ check("Per Day off and wide: no bar", bar():IsShown(), false)
 
 Resize(0)
 check("a width not known yet: no bar", bar():IsShown(), false)
+
+-- The Columns menu showed Time, A day and Gold/hr ticked while their
+-- switches were off, and ticking them did nothing (a player's report,
+-- 2026-12-31). The menu shows what the list shows, and a tick turns on the
+-- switch a column needs.
+print("")
+print("the Columns menu and the switches")
+
+do
+    assert(loadfile(lfs_cwd .. "/Logic/HourPlans.lua"))("Blackthornes_TS", ns)
+    local Columns, UI = ns.Columns, ns.UI
+    settings.profitShowsPerHour, settings.profitGoldAnHour, settings.hiddenColumns = false, false, ""
+    Columns:Reload()
+
+    local redraws = 0
+    UI.RefreshActiveTab = function() redraws = redraws + 1; tabs.profit.refresh() end
+    UI.perDaySwitch = NewFrame()
+    UI.perDaySwitch.SetChecked = function(self, on) self.checked = on end
+    tabs.profit.refresh()
+    Resize(2000)
+
+    -- A box's words are set through its label.
+    local function Box(key)
+        for _, box in ipairs(Columns.popup.boxes) do
+            if box.shown and box.column.key == key then return box end
+        end
+    end
+    local function Ticked(key)
+        local box = Box(key)
+        if not box then return "not there" end
+        return box:GetChecked()
+    end
+    local function Click(key) local box = Box(key); box.scripts.OnClick(box) end
+
+    Columns:Open("profit", headings)
+    check("PROFIT shows and is ticked", Ticked("profit"), true)
+    check("Per Day off: Time is not ticked", Ticked("time"), false)
+    check("Per Day off: A day is not ticked", Ticked("perHour"), false)
+    check("Buy or Make off: Gold/hr is not ticked", Ticked("goldHour"), false)
+    check("All Characters off: Who is not ticked", Ticked("who"), false)
+    check("ranked by the best way: Via is ticked", Ticked("via"), true)
+    check("nothing to disenchant: no Disenchant to tick", Ticked("disenchant"), "not there")
+    check("opening the menu saves nothing", settings.hiddenColumns, "")
+    check("and turns nothing on", settings.profitShowsPerHour or settings.profitGoldAnHour, false)
+
+    Click("time")
+    check("a tick on Time shows TIME", Shown("TIME"), true)
+    check("and is ticked", Ticked("time"), true)
+    check("Per Day is on", settings.profitShowsPerHour, true)
+    check("its switch in the top bar too", UI.perDaySwitch.checked, true)
+    check("A day comes with it, ticked and shown", Ticked("perHour") and Shown("A DAY"), true)
+
+    Click("time")
+    check("unticking Time hides it", Shown("TIME"), false)
+    check("and leaves A day", Shown("A DAY"), true)
+    check("and leaves Per Day on", settings.profitShowsPerHour, true)
+
+    -- A click on the switch itself leaves its knob to slide.
+    UI.perDaySwitch.checked = "sliding"
+    ns.ProfitTab.SetPerDay(false)
+    check("the switch's own click does not set it again", UI.perDaySwitch.checked, "sliding")
+
+    -- The report's own steps: untick, then tick, with the switches off.
+    for _, key in ipairs({ "time", "goldHour" }) do
+        Columns:SetShown("profit", key, false)
+        Columns:SetShown("profit", key, true)
+    end
+    check("unticked and ticked: TIME shows", Shown("TIME"), true)
+    check("unticked and ticked: GOLD/HR shows", Shown("GOLD/HR"), true)
+    check("Buy or Make is on", settings.profitGoldAnHour, true)
+
+    Click("who")
+    check("a tick on Who shows WHO", Shown("WHO"), true)
+    Click("who")
+    check("and unticking hides it", Shown("WHO"), false)
+
+    -- Nothing a tick could turn on: left out until the list has it.
+    settings.profitBy = "vendor"
+    Columns:Open("profit", headings)
+    check("ranked one way: no Via to tick", Ticked("via"), "not there")
+    settings.profitBy = "best"
+    extra.disenchantable = true
+    tabs.profit.refresh()
+    check("something to disenchant: the open menu gets it, ticked", Ticked("disenchant"), true)
+    check("and DISENCHANT shows", Shown("DISENCHANT"), true)
+
+    settings.profitShowsPerHour, settings.profitGoldAnHour = false, false
+    tabs.profit.refresh()
+    Columns:Open("profit", headings)
+    redraws = 0
+    buttons["Show All"]()
+    local unticked = {}
+    for _, box in ipairs(Columns.popup.boxes) do
+        if box.shown and not box:GetChecked() then unticked[#unticked + 1] = box.column.key end
+    end
+    check("Show All ticks every column", table.concat(unticked, ","), "")
+    check("and TIME, GOLD/HR and WHO show", Shown("TIME") and Shown("GOLD/HR") and Shown("WHO"), true)
+    check("with one redraw", redraws, 1)
+
+    settings.profitShowsPerHour = false
+    settings.hiddenColumns = "profit.age"
+    Columns:Reload()
+    Columns:ShowAll()
+    check("Settings' Show All brings hidden columns back", Shown("AGE"), true)
+    check("and turns no switch on", settings.profitShowsPerHour, false)
+end
