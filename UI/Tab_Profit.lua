@@ -184,11 +184,12 @@ local function ColumnWanted(column)
     return true
 end
 
---- Per Day on or off: saved, and its switch in the top bar follows.
-local function KeepPerDay(checked)
-    ns.Config:Set("profitShowsPerHour", checked == true)
+--- Per Day on from the Columns menu: its switch in the top bar follows. The
+--- switch's own click never comes here, or its knob would jump, not slide.
+local function TurnOnPerDay()
+    ns.Config:Set("profitShowsPerHour", true)
     local switch = UI.perDaySwitch
-    if switch and switch.SetChecked then switch:SetChecked(checked == true) end
+    if switch and switch.SetChecked then switch:SetChecked(true) end
 end
 
 -- The Columns menu ticks what the list shows, and a tick turns on what the
@@ -202,8 +203,8 @@ ns.Columns:Follow("profit", {
         return ColumnWanted(column)
     end,
     turnOn = {
-        time = function() KeepPerDay(true) end,
-        perHour = function() KeepPerDay(true) end,
+        time = TurnOnPerDay,
+        perHour = TurnOnPerDay,
         goldHour = function()
             ns.Config:Set("profitGoldAnHour", true)
             UI:RefreshSettings()
@@ -3921,7 +3922,7 @@ ns.ProfitTab = {
     --- The Per Day switch in the window's top bar (UI/Main.lua) was
     --- clicked: kept as before, and My Crafts redraws its columns.
     SetPerDay = function(checked)
-        KeepPerDay(checked)
+        ns.Config:Set("profitShowsPerHour", checked == true)
         if widgets.perDayChanged then widgets.perDayChanged() end
     end,
     --- /bts recipes and the Settings button: the window, on this tab, on

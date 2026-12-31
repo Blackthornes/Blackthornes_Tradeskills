@@ -379,8 +379,12 @@ do
     check("and leaves A day", Shown("A DAY"), true)
     check("and leaves Per Day on", settings.profitShowsPerHour, true)
 
+    -- A click on the switch itself leaves its knob to slide.
+    UI.perDaySwitch.checked = "sliding"
+    ns.ProfitTab.SetPerDay(false)
+    check("the switch's own click does not set it again", UI.perDaySwitch.checked, "sliding")
+
     -- The report's own steps: untick, then tick, with the switches off.
-    settings.profitShowsPerHour = false
     for _, key in ipairs({ "time", "goldHour" }) do
         Columns:SetShown("profit", key, false)
         Columns:SetShown("profit", key, true)
