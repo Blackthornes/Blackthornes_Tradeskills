@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 1.90.4
+
+Fixes and changes:
+- On the Profit tab, ticking Time, A day, Gold/hr or Who in the Columns menu shows that column.
+- Butler goes by the price you type on the Sell list for a crafted piece with random stats, like one "of the Monkey".
+
 ## 1.90.3
 
 Fixes and changes:
