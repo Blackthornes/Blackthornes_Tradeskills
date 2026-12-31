@@ -12,7 +12,9 @@
 --
 -- A list registers its columns when its file loads, so Settings can name
 -- them before the tab has ever been opened, and is told when they change
--- (Columns:OnChange) so it can lay its headings and rows out again. Rows
+-- (Columns:OnChange) so it can lay its headings and rows out again. A list
+-- whose columns also hang on switches says so (Columns:Follow), so the tick
+-- list shows what the list shows. Rows
 -- are recycled, so each compares Columns.version with the one it was laid
 -- out at.
 
@@ -68,19 +70,57 @@ function Columns:Shown(id, column)
     return not Read()[id .. "." .. tostring(column.key)]
 end
 
---- Show or hide one column, and tell its list.
+--- Is it ticked in the tick list: not hidden, and its switch is on?
+function Columns:Ticked(id, column)
+    local list = lists[id]
+    return self:Shown(id, column) and not (list and list.wanted and not list.wanted(column))
+end
+
+--- Is it in the tick list at all? Left out while the list has no use for it
+--- and a tick could not bring it (Profit's DISENCHANT with nothing to
+--- disenchant).
+function Columns:Offered(id, column)
+    if not Columns.Hideable(column) then return false end
+    local list = lists[id]
+    if not (list and list.wanted) or list.wanted(column) then return true end
+    return list.turnOn[column.key] ~= nil
+end
+
+--- Turn on the switches the list's columns need, or one column's by key.
+-- @return true when one was turned on
+local function TurnOn(id, key)
+    local list, any = lists[id], false
+    if not (list and list.wanted) then return false end
+    for _, column in ipairs(list.columns) do
+        local turnOn = list.turnOn[column.key]
+        if turnOn and (key == nil or key == column.key) and not list.wanted(column) then
+            turnOn()
+            any = true
+        end
+    end
+    return any
+end
+
+--- Show or hide one column, and tell its list. Showing one turns on the
+--- switch it needs.
 function Columns:SetShown(id, key, shown)
     local entry = id .. "." .. tostring(key)
     local set = Read()
-    if (not set[entry]) == (shown and true or false) then return end
+    local changed = (not set[entry]) ~= (shown and true or false)
+    if changed then
+        set[entry] = (not shown) or nil
+        Write()
+    end
 
-    set[entry] = (not shown) or nil
-    Write()
-    self:Changed(id)
+    local turned = shown and TurnOn(id, key)
+    if changed or turned then self:Changed(id) end
+    if turned then lists[id].redraw() end
 end
 
---- Show every column of one list, or of every list with no id.
+--- Show every column of one list and turn on the switches they need, or
+--- bring back the hidden columns of every list with no id.
 function Columns:ShowAll(id)
+    local turned = id ~= nil and TurnOn(id)
     local set, any = Read(), false
     for entry in pairs(set) do
         if id == nil or entry:sub(1, #id + 1) == id .. "." then
@@ -88,11 +128,12 @@ function Columns:ShowAll(id)
             any = true
         end
     end
-    if not any then return end
+    if any then Write() end
+    if not (any or turned) then return end
 
-    Write()
     if id then
         self:Changed(id)
+        if turned then lists[id].redraw() end
     else
         for _, listID in ipairs(order) do self:Changed(listID) end
     end
@@ -125,6 +166,11 @@ function Columns:Changed(id)
         for _, listener in ipairs(list.listeners) do pcall(listener) end
     end
 
+    self:Sync(id)
+end
+
+--- Draw the tick list again if it is open on this list.
+function Columns:Sync(id)
     if self.popup and self.popup:IsShown() and self.popup.list == id then self:Fill() end
 end
 
@@ -150,6 +196,17 @@ end
 function Columns:OnChange(id, fn)
     local list = lists[id] or self:Register(id, id, {})
     list.listeners[#list.listeners + 1] = fn
+end
+
+--- For a list that shows some columns only while a switch is on, so its
+--- tick list and its rows agree. Nothing is turned on until a column is
+--- ticked.
+-- @param opts  wanted(column): does the list have this column now;
+--   turnOn = { [key] = fn } turns on what a column needs, without drawing;
+--   redraw() draws the list once after
+function Columns:Follow(id, opts)
+    local list = lists[id] or self:Register(id, id, {})
+    list.wanted, list.turnOn, list.redraw = opts.wanted, opts.turnOn, opts.redraw
 end
 
 --- The registered lists, in order: { id, title, columns }.
@@ -314,7 +371,7 @@ function Columns:Fill()
     local y = -8 - (type(titleHeight) == "number" and math.ceil(titleHeight) or 12) - 6
     local count = 0
     for _, column in ipairs(list.columns) do
-        if Columns.Hideable(column) then
+        if Columns:Offered(popup.list, column) then
             count = count + 1
             local box = popup.boxes[count]
             if not box then
@@ -325,7 +382,7 @@ function Columns:Fill()
             end
             box.column = column
             box:SetLabel(Words(column))
-            box:SetChecked(self:Shown(popup.list, column))
+            box:SetChecked(self:Ticked(popup.list, column))
             box:ClearAllPoints()
             box:SetPoint("TOPLEFT", 10, y)
             box:Show()

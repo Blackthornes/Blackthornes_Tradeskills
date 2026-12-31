@@ -732,3 +732,11 @@ Check: Copies of one item with different random suffixes are different rows.
   item, shared by its rows.
 Why: Two swords, of Strength and of the Monkey, showed as one row, and a price
   typed for one was used for the other (2026-12-30).
+
+## A list column that only shows with a switch on
+Lines: \w+Only = true
+Check: The Columns menu knows the rule too (`Columns:Follow` in
+  UI/Columns.lua), so it never ticks a column the list leaves out, and a
+  tick turns on what the column needs.
+Why: Time, A day and Gold/hr were ticked in the Profit tab's Columns menu
+  with their switches off, and ticking them did nothing (2026-12-31).
