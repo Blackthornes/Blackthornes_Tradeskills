@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.90.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On the Profit tab, ticking Time, A day, Gold/hr or Who in the Columns menu shows that column.
+- **Fix.** Butler goes by the price you type on the Sell list for a crafted piece with random stats, like one "of the Monkey".
+
 ## 1.90.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
