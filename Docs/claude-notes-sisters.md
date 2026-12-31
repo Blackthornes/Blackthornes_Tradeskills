@@ -291,6 +291,8 @@ answers the suffix's own price when one is recent, else the item's.
   "Never below what I paid" on); nil for anything not crafted, a price that
   covers it, or "Recommend selling at a loss" ticked. Butler holds such an
   item back instead of saying Auction (2026-10-13).
+  The price is the asked copy's own, by random suffix. A price typed on the
+  Sell list tells Butler to judge again (`Butler:PriceTyped`, 2026-12-31).
 - `fast`: `Demand:Get` "high" is true, "low" false, "some" or no reading nil.
 - `disenchant`: `Disenchant:GetValue`, copper for one; nil when it cannot
   be broken or its material has no price.

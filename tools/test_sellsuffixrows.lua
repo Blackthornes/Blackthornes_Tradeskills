@@ -127,6 +127,55 @@ same("not on the other", Row(B).unitPrice, 9000)
 table.remove(rig.bags[0], 1)
 same("nor once the first is gone", Row(B).unitPrice, 9000)
 
+print("\na price typed on a crafted suffix reaches Butler")
+do
+    -- Selling under cost is off, and one costs 60s to make.
+    local util, prices = ns.Util, ns.Prices
+    assert(loadfile(lfs_cwd .. "/Logic/Butler.lua"))("Blackthornes_TS", ns)
+    ns.Util = setmetatable({ IsBoundOnPickup = function() return false end }, { __index = util })
+    ns.Prices = setmetatable({ GetLinkValue = function() return 5000, true end }, { __index = prices })
+    C_Item.GetItemQualityByID = function() return 2 end
+    local net, recipe, below = ns.Profit.NetAfterRisk, ns.Cost.FindAnyRecipeForItem, Posting.BelowCost
+    ns.Profit.NetAfterRisk = function(_, _, unit) return unit end
+    ns.Cost.FindAnyRecipeForItem = function(_, id) return id == SWORD and 1 or nil end
+    Posting.BelowCost = function(_, _, price) return price < 6000 and 6000 or nil end
+    config.allowPostingAtALoss = false
+    ns.Scanner.MayHaveSuffix = function() return true end
+    local function Cost(item) return ns.Butler:Advise(item).belowCost end
+
+    Fresh(Sword(A), Sword(B))
+    same("Strength's own price is under cost", Cost(A), 6000)
+    same("the Monkey's is not, though it sits second", Cost(B), nil)
+    Posting:ApplyPrice(Row(A), 8000)
+    same("a price typed over cost clears it", Cost(A), nil)
+    same("asked by the item's number too", Cost(SWORD), nil)
+    Posting:ApplyPrice(Row(B), 5000)
+    same("one typed under cost says so", Cost(B), 6000)
+    same("and only for its own suffix", Cost(A), nil)
+
+    -- Butler keeps its answers, so it is told, once for a price being typed.
+    local told = 0
+    _G.BlackthornesButler = { Verdicts = { Changed = function() told = told + 1 end } }
+    ns.Butler.pricePending, timers = nil, {}
+    Posting:ApplyPrice(Row(A), 700)
+    Posting:ApplyPrice(Row(A), 7000)
+    same("one wait for a burst", #timers, 1)
+    local changes = Posting.changes
+    timers[1].fn()
+    same("Butler judges again", told, 1)
+    same("and the Sell list asks it again", Posting.changes > changes, true)
+    Posting:ApplyPrice(Row(A), 7000)
+    same("the same price tells it nothing", #timers, 1)
+    config.allowPostingAtALoss = true
+    Posting:ApplyPrice(Row(A), 7500)
+    same("nor does one with no cost guard on", #timers, 1)
+
+    _G.BlackthornesButler, ns.Scanner.MayHaveSuffix = nil, nil
+    ns.Util, ns.Prices, ns.Butler = util, prices, nil
+    ns.Profit.NetAfterRisk, ns.Cost.FindAnyRecipeForItem, Posting.BelowCost = net, recipe, below
+    config.allowPostingAtALoss, C_Item.GetItemQualityByID = nil, nil
+end
+
 print("\nList lists the copy whose row was clicked")
 Fresh(Sword(A), Sword(B))
 Posting:NoteWholeScan()

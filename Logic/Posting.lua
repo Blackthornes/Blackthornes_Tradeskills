@@ -1253,6 +1253,7 @@ end
 function Posting:SetChosenPrice(itemID, price, link)
     if not itemID then return end
     local key = Posting.RowKey(itemID, link)
+    local before = self.chosenPrice[key]
     price = tonumber(price)
     if price and price >= 1 then
         self.chosenPrice[key] = math.floor(price)
@@ -1262,6 +1263,9 @@ function Posting:SetChosenPrice(itemID, price, link)
     local passed = rawget(self, "passedOver")
     if type(passed) == "table" then passed[key] = nil end
     Posting.changes = (Posting.changes or 0) + 1
+    if self.chosenPrice[key] ~= before and ns.Butler and ns.Butler.PriceTyped then
+        pcall(ns.Butler.PriceTyped, ns.Butler, itemID)
+    end
 end
 
 --- Change the price a line will list at, in place, as ApplyQuantity does.

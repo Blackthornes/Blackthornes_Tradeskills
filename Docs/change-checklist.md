@@ -725,13 +725,15 @@ Why: Sell Marked asked only Butler's lists, so it offered 11 bandages while
   Keep For Now, equipment sets and buybacks (2026-12-29).
 
 ## A row or a price kept by item number
-Lines: IndexBags|PostPanel\.(KeepSteady|HoldOrder)|RowKey|LineCopy
+Lines: IndexBags|PostPanel\.(KeepSteady|HoldOrder)|RowKey|LineCopy|GetChosenPrice
 Check: Copies of one item with different random suffixes are different rows.
   What a Sell row keeps goes under `Posting.RowKey(itemID, link)`, and a call
   for a row takes its copy (`Posting.LineCopy`). A keep is one number for the
-  item, shared by its rows.
+  item, shared by its rows. When a call starts to take a copy, every file
+  that calls it is changed too.
 Why: Two swords, of Strength and of the Monkey, showed as one row, and a price
-  typed for one was used for the other (2026-12-30).
+  typed for one was used for the other (2026-12-30). Then Logic/Butler.lua
+  still asked for the typed price by item number and missed it (2026-12-31).
 
 ## A list column that only shows with a switch on
 Lines: \w+Only = true

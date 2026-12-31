@@ -766,26 +766,38 @@ local function AuctionNow(itemID, auction, link, risk)
     return math.max(0, math.floor(net + 0.5))
 end
 
---- What one costs to make, when the Sell list's price for it is under that
---- and Posting would refuse the listing. Only crafts are priced here, so the
---- other bag items cost one table read.
-local function BelowCost(itemID, auction)
-    if not auction then return nil end
+--- Can a guard on selling under cost hold this item back? Only crafts are
+--- guarded, so the other bag items cost one table read.
+local function CostGuarded(itemID)
     local posting, cost, made = ns.Posting, ns.Cost, ns.CraftedCost
-    if not (posting and posting.BelowCost and posting.GetPostPrice) then return nil end
+    if not (posting and posting.BelowCost and posting.GetPostPrice) then return false end
     -- With selling at a loss allowed and "Never below what I paid" off (both
     -- as they come), neither guard below holds anything back, so the price
     -- and the cost are not worked out to find that.
     local config = ns.Config
     if config and config.Get and config:Get("allowPostingAtALoss") == true
         and config:Get("neverBelowCraftedCost") ~= true then
-        return nil
+        return false
     end
-    local craft = cost and cost.FindAnyRecipeForItem and cost:FindAnyRecipeForItem(itemID)
-    if not craft and not (made and made.Get and made:Get(itemID)) then return nil end
+    if cost and cost.FindAnyRecipeForItem and cost:FindAnyRecipeForItem(itemID) then return true end
+    return made and made.Get and made:Get(itemID) and true or false
+end
 
-    local price = posting.GetChosenPrice and posting:GetChosenPrice(itemID)
-    if not price then price = posting:GetPostPrice(itemID) end
+--- What one costs to make, when the Sell list's price for it is under that
+--- and Posting would refuse the listing.
+-- @param link  the copy Butler asked about: a price typed on the Sell list is
+--   kept per random suffix. nil for whichever copy the bags hold first.
+local function BelowCost(itemID, auction, link)
+    if not auction or not CostGuarded(itemID) then return nil end
+    local posting = ns.Posting
+    local copy
+    if link then
+        copy = ns.Util.LinkSuffix and ns.Util.LinkSuffix(link) and link or false
+    elseif posting.ListedCopy then
+        copy = posting:ListedCopy(itemID) or false
+    end
+    local price = posting.GetChosenPrice and posting:GetChosenPrice(itemID, copy)
+    if not price then price = posting:GetPostPrice(itemID, copy) end
     if type(price) ~= "number" or price <= 0 then return nil end
 
     local unitCost = posting:BelowCost(itemID, price)
@@ -794,6 +806,34 @@ local function BelowCost(itemID, auction)
     end
     if type(unitCost) ~= "number" then return nil end
     return math.floor(unitCost + 0.5)
+end
+
+-- Butler keeps each answer until it is told something moved. Once per burst,
+-- as the queue tells it (Queue.BUTLER_AFTER).
+Butler.PRICE_AFTER = 0.2
+
+local function TellPrice()
+    Butler.pricePending = nil
+    local butler = rawget(_G, "BlackthornesButler")
+    local verdicts = type(butler) == "table" and rawget(butler, "Verdicts")
+    if type(verdicts) ~= "table" or type(verdicts.Changed) ~= "function" then return end
+    pcall(verdicts.Changed, verdicts)
+    -- The Sell list asks Butler again (UI.SellListKey).
+    if ns.Posting then ns.Posting.changes = (ns.Posting.changes or 0) + 1 end
+end
+
+--- A price was typed on the Sell list, or let go: when a cost guard could
+--- hold the item back, Butler's Wait on it may be over.
+function Butler:PriceTyped(itemID)
+    if Butler.pricePending or not rawget(_G, "BlackthornesButler") then return end
+    if not CostGuarded(itemID) then return end
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        Butler.pricePending = true
+        timer.After(Butler.PRICE_AFTER, TellPrice)
+    else
+        TellPrice()
+    end
 end
 
 local function Fast(itemID)
@@ -883,7 +923,7 @@ local function Answer(itemID, link)
     return {
         auction = auction,
         auctionNow = AuctionNow(itemID, auction, link, risk),
-        belowCost = BelowCost(itemID, auction),
+        belowCost = BelowCost(itemID, auction, link),
         fast = Fast(itemID),
         disenchant = disenchant,
         canDisenchant = canDisenchant,
